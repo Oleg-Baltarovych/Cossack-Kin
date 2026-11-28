@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildAllLuts, buildLut, lutLookup, paletteColors, type Rgb } from '../../../assets-src/luts/gen.ts';
 import { GRASS_FLECK } from '../../../assets-src/gen/lib/recipes.ts';
 import {
+  FIRE_GRADE,
   GRADE_LOOKS,
   LUT_SIZE,
   RAIN_GRADE_LOOKS,
@@ -205,5 +206,73 @@ describe('buildLut', () => {
     const night = lutLookup(buildLut(GRADE_LOOKS.night, palette), grey);
     expect(luma(dusk)).toBeLessThan(luma(grey));
     expect(luma(night)).toBeLessThan(luma(dusk));
+  });
+});
+
+describe('fire LUT (M4-15a, ADR 015): «under fire», mixed with the time grade by the light map', () => {
+  const night = buildLut(GRADE_LOOKS.night, palette);
+  const fire = buildAllLuts(palette).fire;
+  /** What the lit grade draws at light level `l`: mix(grade(c), fire(c), l). */
+  const litNight = (c: Rgb, l: number): Rgb => {
+    const n = lutLookup(night, c);
+    const f = lutLookup(fire, c);
+    const at = (k: 0 | 1 | 2): number => n[k] * (1 - l) + f[k] * l;
+    return [at(0), at(1), at(2)];
+  };
+
+  it('is one deterministic opaque strip, the same as building FIRE_GRADE', () => {
+    expect(fire).toEqual(buildLut(FIRE_GRADE, palette));
+    expect(buildAllLuts(palette).fire).toEqual(fire);
+    for (let i = 3; i < fire.length; i += 4) expect(fire[i]).toBe(255);
+  });
+
+  it('keeps the order of tones: along every ramp each colour stays brighter than the one before', () => {
+    for (const [name, colors] of Object.entries(master.ramps)) {
+      let last = -1;
+      colors.forEach((h, i) => {
+        const y = luma(lutLookup(fire, hex(h)));
+        expect(y, `${name} ${String(i)}`).toBeGreaterThan(last);
+        last = y;
+      });
+    }
+  });
+
+  it('warms faces and whitewash by the fire (r > b) where the night grade alone leaves them blue', () => {
+    // A face from the pool's middle ring (0.6 × ½ → 0.375 after the 1/8 rounding) in; the whitewash (paler, colder at
+    // night) from the next step in.
+    for (const [name, i, from] of [
+      ['skin', 3, 0.375],
+      ['plaster', 4, 0.5],
+    ] as const) {
+      const c = ramp(name, i);
+      const cold = lutLookup(night, c);
+      expect(cold[2], `${name} ${String(i)} night`).toBeGreaterThan(cold[0]);
+      for (const l of [0.375, 0.5, 0.625].filter((v) => v >= from)) {
+        const warm = litNight(c, l);
+        expect(warm[0], `${name} ${String(i)} at ${String(l)}`).toBeGreaterThan(warm[2]);
+      }
+    }
+  });
+
+  it('a pool on bare night ground reads as the ART-16 amber (gold 2 at 0.6 over the night ground ≈ #916037)', () => {
+    const gold2 = ramp('gold', 2);
+    for (const [name, i] of [
+      ['earth', 3],
+      ['earth', 4],
+      ['grass', 3],
+    ] as const) {
+      const c = ramp(name, i);
+      const n = lutLookup(night, c);
+      const old = [0, 1, 2].map((k) => (n[k] ?? 0) * 0.4 + (gold2[k] ?? 0) * 0.6);
+      const now = litNight(c, 0.6);
+      // Euclidean RGB distance: within a ramp step of the old pool.
+      const d = Math.hypot(...[0, 1, 2].map((k) => (now[k] ?? 0) - (old[k] ?? 0)));
+      expect(d, `${name} ${String(i)}`).toBeLessThan(40);
+    }
+  });
+
+  it('shadows under fire lean violet, not orange: the darkest ink keeps blue ≥ green', () => {
+    const shade = lutLookup(fire, ramp('ink', 0));
+    expect(shade[2]).toBeGreaterThanOrEqual(shade[1]);
   });
 });

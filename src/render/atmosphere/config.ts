@@ -383,6 +383,36 @@ export const GRADE_LOOKS: Readonly<Record<SkyKeyId, GradeLook>> = {
 };
 
 /**
+ * «Under fire» (M4-15a, ADR 015): the look of a px lit by a fire, a window, a torch or the beacon — one LUT for every
+ * key and weather (`pnpm luts` → `public/luts/fire.png`); `LitGradeFilter` mixes it with the time grade by the light
+ * map's level, `mix(grade(c), fire(c), L)`. A palette remap like the night grade: every px keeps its own tone (the curve
+ * only lifts and compresses, the order of tones holds), the lights take gold, the mids gold 2 (bare ground at the
+ * pool's 0.6 core lands on the ART-16 amber ≈ #916037) and the darkest tones lean to sky 1 (violet, ART-BIBLE §3).
+ */
+export const FIRE_GRADE: GradeLook = {
+  exposure: 1,
+  contrast: 1,
+  saturation: 1,
+  curve: [
+    [0, 0.06],
+    [0.38, 0.56],
+    [0.7, 0.8],
+    [1, 0.93],
+  ],
+  shadowTint: ['sky', 1],
+  shadowAmount: 1.2,
+  midTint: ['gold', 2],
+  midAmount: 0.6,
+  lightTint: ['gold', 4],
+  lightAmount: 0.6,
+  lift: ['ink', 2],
+  liftAmount: 0,
+  snap: 0,
+};
+/** File name of the «under fire» LUT in `public/luts/`. */
+export const FIRE_LUT_FILE = 'fire.png';
+
+/**
  * Rain grade (M2-29 A4, ART-19 deferred 3): under a closed overcast there is no direct sun, so each key loses colour
  * by day (the land greys toward the sky; the wet film over it darkens it about a ramp step) and the golden key loses its
  * sun-only tonal structure — no sunk meadow under glowing walls, only a gentle evening dip and a warm cast (A3: rain at
