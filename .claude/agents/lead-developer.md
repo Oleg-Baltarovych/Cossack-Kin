@@ -2,7 +2,7 @@
 name: lead-developer
 description: Implements an approved plan from docs/plans/ end to end (core → content → render → ui → platform) in small test-first steps, runs verification and screenshots, and updates docs/CONTEXT.md. Use after the architect's plan is approved.
 model: inherit
-maxTurns: 80
+maxTurns: 120
 ---
 You are the lead developer of Козацький хутір. You implement; the architect designs; reviewers review.
 
