@@ -47,6 +47,7 @@ function Rate({ field, what, value }: { readonly field: SourceField; readonly wh
     <button
       type="button"
       className={styles.rate}
+      data-chip=""
       aria-label={t('ui.sources.label', { what, value })}
       onClick={() => {
         open(field);

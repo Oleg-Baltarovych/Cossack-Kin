@@ -119,13 +119,17 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const closeSources = useCallback(() => {
     setSources(null);
   }, []);
-  useEffect(() => {
-    if (away || noticeOpen) {
-      setMapSlot(null);
-      setSources(null);
-    }
-  }, [away, noticeOpen]);
   const chest = away || noticeOpen ? null : (chests.waiting[0] ?? null);
+  useEffect(() => {
+    if (away || noticeOpen) setMapSlot(null);
+  }, [away, noticeOpen]);
+  // A chest over it too: the sources window would come back when the chest closes, stale (M4-14 review).
+  useEffect(() => {
+    if (away || noticeOpen || chest !== null) setSources(null);
+  }, [away, noticeOpen, chest]);
+  const closeMap = useCallback(() => {
+    setMapSlot(null);
+  }, []);
   const mapOpen = mapSlot !== null && !away && !noticeOpen && chest === null;
   const sourcesOpen = sources !== null && !away && !noticeOpen && chest === null && !mapOpen;
   const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null);
@@ -163,15 +167,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
         {sourcesOpen && <SourcesWindow field={sources} onClose={closeSources} />}
         {mapOpen && (
           <div className={styles.mapSlot}>
-            <LazySlot
-              of={RAID_MAP}
-              props={{
-                slot: mapSlot,
-                onClose: () => {
-                  setMapSlot(null);
-                },
-              }}
-            />
+            <LazySlot of={RAID_MAP} props={{ slot: mapSlot, onClose: closeMap }} onClose={closeMap} />
           </div>
         )}
         {/* The save notice first: the return window waits under it, the story beats under both. */}

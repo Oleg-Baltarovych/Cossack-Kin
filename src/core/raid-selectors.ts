@@ -65,8 +65,8 @@ export type RaidSlotView =
       readonly again: RaidSlotBlock;
       /**
        * Seconds the «Ще раз» start would roll: the tier's duration × the steady `raidTimeMult` of now (M4-14), not the
-       * span of the raid that came back. The claim it follows could bring the Характерник (his beat counts wins); that
-       * once-per-game start is shorter than this reads.
+       * span of the raid that came back. A claim that brings the Характерник (his beat counts wins) still starts at this
+       * time: the beat fires after the action (test).
        */
       readonly againSec: number;
     };

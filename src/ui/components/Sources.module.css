@@ -47,9 +47,26 @@
   color: var(--ui-gain);
 }
 
+/* An absolute number (income/s, glory/s, power): tabular figures, plain body colour — the gain is the percent. */
+.amount {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-name);
+}
+
 .none {
   margin: 0;
   color: var(--ui-desc);
+}
+
+.now {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(6 * var(--px));
+  overflow-wrap: anywhere;
+  color: var(--ui-heading);
 }
 
 .total {

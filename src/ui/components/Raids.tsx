@@ -327,20 +327,23 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
           {text.t('ui.raids.title')}
         </h2>
         {/* The army's power opens its sources (M4-14); the chip adds no height (the half sheet's peek). */}
-        <button
-          type="button"
-          className={styles.power}
-          aria-label={text.t('ui.sources.label', {
-            what: text.t('ui.sources.field.powerMult'),
-            value: text.num(power),
-          })}
-          onClick={() => {
-            openSources('powerMult');
-          }}
-        >
+        <span className={styles.powerLine}>
           <Icon id="cossack" />
-          {text.t('ui.raids.power', { value: text.num(power) })}
-        </button>
+          <button
+            type="button"
+            className={styles.power}
+            data-chip=""
+            aria-label={text.t('ui.sources.label', {
+              what: text.t('ui.sources.field.powerMult'),
+              value: text.num(power),
+            })}
+            onClick={() => {
+              openSources('powerMult');
+            }}
+          >
+            {text.t('ui.raids.power', { value: text.num(power) })}
+          </button>
+        </span>
         {relics.length > 0 && (
           <ul className={styles.relics} aria-label={text.t('ui.raids.relics')}>
             {relics.map((r) => {

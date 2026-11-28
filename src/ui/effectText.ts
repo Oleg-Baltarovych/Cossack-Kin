@@ -3,6 +3,7 @@
 // from a core view (`heroesView`, `cultureView`).
 import type { Big } from '../core/big.ts';
 import type { EffectAmount, EffectPreview } from '../core/culture-selectors.ts';
+import { NBSP } from '../i18n/index.ts';
 import type { Text } from './hooks/useText.ts';
 
 /** A share as shown: a percent (`effectPercent` already applied by the view) or a span of seconds. */
@@ -40,7 +41,8 @@ export function effectLineParts(text: Text, e: EffectPreview): EffectLineParts {
   const unit = /^\s?%/u.exec(tail)?.[0] ?? '';
   return {
     before: head.slice(0, head.length - sign.length),
-    after: sign + shareText(text, e, e.after) + unit,
+    // The «%» joins its number with a no-break space, as every filled line has it (i18n `fill`).
+    after: sign + shareText(text, e, e.after) + (unit === '' ? '' : `${NBSP}%`),
     rest: tail.slice(unit.length),
   };
 }

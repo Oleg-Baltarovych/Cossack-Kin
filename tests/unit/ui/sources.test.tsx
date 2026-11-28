@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
-import { modifierBreakdown, type ModifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown, sourcesAmount, type ModifierBreakdown } from '../../../src/core/culture-selectors.ts';
 import { raidSlotsView } from '../../../src/core/raid-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
@@ -79,8 +79,17 @@ describe('«… — джерела» (M4-14)', () => {
     expect(b.sources.every((x) => x.shown !== 0)).toBe(true);
     expect(b.sources.reduce((sum, x) => sum + x.shown, 0)).toBe(b.shownTotal);
     expect(dialog.querySelector('[data-row="total"]')?.textContent).toBe(`Разом${share(b, b.shownTotal)}`);
+    // The number itself (core sourcesAmount): without these bonuses, then now — the HUD's own.
+    const a = sourcesAmount(s, 'incomeMult');
+    const perSec = (v: Big | number): string =>
+      t('uk', 'ui.amount.ducatsPerSec', { value: formatBig(typeof v === 'number' ? Big.from(v) : v, 'uk', 'words') });
+    expect(dialog.querySelector('[data-row="base"]')?.textContent).toBe(`Без цих бонусів${perSec(a.without)}`);
+    expect(dialog.querySelector('[data-row="now"]')?.textContent).toBe(`Тепер${perSec(a.now)}`);
+    // Esc closes the window only: the half sheet under it stays open.
+    const panel = screen.getByRole('tabpanel');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(panel.hidden).toBe(false);
     expect(document.activeElement).toBe(button);
   });
 
@@ -126,6 +135,8 @@ describe('«… — джерела» (M4-14)', () => {
     const dialog = screen.getByRole('dialog');
     expect(await within(dialog).findByText(t('uk', 'ui.sources.none'))).toBeTruthy();
     expect(dialog.querySelectorAll('[data-row="source"]')).toHaveLength(0);
+    expect(dialog.querySelector('[data-row="total"]')).toBeNull();
+    expect(dialog.querySelector('[data-row="now"]')).not.toBeNull();
   });
 });
 
@@ -145,7 +156,12 @@ describe('who shortens and who lowers (M4-14)', () => {
       fireEvent.click(screen.getByRole('tab', { name: /^Січ/ }));
     });
     const again = screen.getByRole('button', { name: /^Забрати й знову вирушити/ });
-    expect(again.getAttribute('aria-label')).toContain(formatDuration('uk', view.againSec));
-    expect(again.getAttribute('aria-label')).not.toContain(formatDuration('uk', raidTier('h1').durationSec));
+    expect(view.againSec).toBeLessThan(raidTier('h1').durationSec);
+    expect(again.getAttribute('aria-label')).toBe(
+      t('uk', 'ui.raids.againLabel', {
+        tier: t('uk', 'raid.tier.h1.name'),
+        time: formatDuration('uk', view.againSec),
+      }),
+    );
   });
 });

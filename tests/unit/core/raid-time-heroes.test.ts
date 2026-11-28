@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEROES, type HeroDef } from '../../../src/content/heroes.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { applyAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -191,5 +191,34 @@ describe('«Ще раз» names the time its start would roll (M4-14, open item 
     expect(next).toBeLessThan(durMs(tier) / SEC);
     const roll = rollIn(up, 0);
     expect(next).toBeLessThan((roll.returnAt - roll.startedAt) / SEC);
+  });
+});
+
+describe('«Ще раз» on the claim that brings the Характерник (M4-14 review)', () => {
+  it('the start rolls with the state after the claim, the card reads it', () => {
+    const beat = 'khortytsia.kharakternyk';
+    const trigger = STORY_BEATS.find((b) => b.id === beat)?.trigger;
+    if (trigger?.kind !== 'raidsWon') throw new Error('content: his beat counts wins');
+    const base = game(0);
+    const before: GameState = {
+      ...base,
+      story: { seen: base.story.seen.filter((id) => id !== beat) },
+      stats: { ...base.stats, raidsWon: trigger.count - 1 },
+    };
+    const sent = start(before, 'h1', T0).state;
+    const roll = rollIn(sent, 0);
+    const won: GameState = {
+      ...sent,
+      raids: {
+        ...sent.raids,
+        slots: sent.raids.slots.map((x, i) => (i === 0 ? { kind: 'running', raid: { ...roll, success: true } } : x)),
+      },
+    };
+    const view = raidSlotsView(won, roll.returnAt)[0];
+    if (view?.kind !== 'returned') throw new Error('slot 0 is not back');
+    const after = applyAction(won, { type: 'claimRaid', slot: 0, again: true }, roll.returnAt).state;
+    expect(heroLevel('kharakternyk', after)).toBe(1);
+    const again = rollIn(after, 0);
+    expect(again.returnAt - again.startedAt).toBe(view.againSec * SEC);
   });
 });

@@ -471,6 +471,32 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
   };
 }
 
+/** A field whose sources window shows the number it moves (income/s, glory/s, power). */
+export type AmountField = 'incomeMult' | 'gloryMult' | 'powerMult';
+
+/** The number the sources move, without them (the field folded to 1, the rest as the HUD has it) and as it is now. */
+export type SourcesAmount =
+  | { readonly unit: 'ducatsPerSec' | 'gloryPerSec'; readonly without: Big; readonly now: Big }
+  | { readonly unit: 'power'; readonly without: number; readonly now: number };
+
+/**
+ * «Без цих бонусів 28,2 млн/с … Тепер 43,2 млн/с» (M4-14 review): the HUD's own functions on its own fold, once as it
+ * is and once with `field` at 1. The shares add up in the field and the field multiplies the number, so
+ * without × (1 + Σ shares) = now (test).
+ */
+export function sourcesAmount(state: GameState, field: AmountField): SourcesAmount {
+  const mods = collectModifiers(state, state.time.lastSeen);
+  const bare: Modifiers = { ...mods, [field]: 1 };
+  switch (field) {
+    case 'incomeMult':
+      return { unit: 'ducatsPerSec', without: farmIncomeRate(state, bare), now: farmIncomeRate(state, mods) };
+    case 'gloryMult':
+      return { unit: 'gloryPerSec', without: gloryRate(state, bare), now: gloryRate(state, mods) };
+    case 'powerMult':
+      return { unit: 'power', without: armyPower(state, bare), now: armyPower(state, mods) };
+  }
+}
+
 /** Who of the heroes render may show (M4-15): the ones who came — no levels, no numbers. */
 export interface HeroesSceneView {
   readonly present: Readonly<Record<HeroId, boolean>>;

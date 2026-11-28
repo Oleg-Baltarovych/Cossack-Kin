@@ -19,8 +19,9 @@
   padding: var(--px) calc(6 * var(--px));
 }
 
+/* No stitch here (M4-14 review): the power chip beside it is the line's one accent. */
 .heading {
-  composes: sectionHeading from '../skin.module.css';
+  color: var(--ui-heading);
   margin: 0;
   font-size: inherit;
   font-weight: normal;
@@ -33,19 +34,28 @@
   padding: 0 calc(6 * var(--px)) calc(4 * var(--px));
 }
 
-.power {
-  composes: tapNumber from '../skin.module.css';
-  position: relative;
+/* The cossack, then the chip (M4-14 review): the icon stands beside it, so the chip is only the text's height plus
+   2 px of padding — inset in the band, like the HUD's rate chips. */
+.powerLine {
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));
+}
+
+.power {
+  composes: tapNumber from '../skin.module.css';
+  position: relative;
+  margin: 0;
+  padding: calc(2 * var(--px)) calc(3 * var(--px));
+  line-height: 1;
   white-space: nowrap;
   color: var(--ui-body);
 }
 
 /* Its tap box grows down into the first squad card's text, never up over the mode picker (M4-14); the cards' own
-   buttons are positioned and later in the tree, so they stay on top of it. */
-.power::after {
+   buttons are positioned and later in the tree, so they stay on top of it. Two classes: it must beat the
+   centred box of `tapNumber`, whose sheet may load after this one. */
+.powerLine .power::after {
   top: 0;
   height: var(--tap, 44px);
   transform: none;

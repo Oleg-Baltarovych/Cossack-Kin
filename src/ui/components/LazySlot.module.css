@@ -44,3 +44,21 @@
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
 }
+
+/* A window's way out while its chunk loads or after it failed (M4-14 review): a raised control, never gold. */
+.close {
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(8 * var(--px));
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.close:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}

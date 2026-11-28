@@ -28,7 +28,11 @@ export function SourcesWindow({ field, onClose }: SourcesWindowProps) {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      // Its own Esc: the sheet under it must not also collapse (M4-14 review).
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => {

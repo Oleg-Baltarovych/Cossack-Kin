@@ -240,6 +240,7 @@ function OfflineLimit() {
         <button
           type="button"
           className={styles.offlineValue}
+          data-chip=""
           aria-label={t('ui.sources.label', { what, value: dur(cap) })}
           onClick={() => {
             open('offlineCapSec');

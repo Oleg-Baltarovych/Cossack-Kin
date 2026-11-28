@@ -26,13 +26,11 @@ const T = {
 /** The tap box (the chip's ::after) of every number that opens its sources, in css px. */
 const tapBoxes = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('button[aria-label$="джерела"], button[aria-label$="sources"]')].map(
-      (b) => ({
-        name: b.getAttribute('aria-label') ?? '',
-        height: parseFloat(getComputedStyle(b, '::after').height),
-        tap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap')),
-      }),
-    ),
+    [...document.querySelectorAll<HTMLElement>('button[data-chip]')].map((b) => ({
+      name: b.getAttribute('aria-label') ?? '',
+      height: parseFloat(getComputedStyle(b, '::after').height),
+      tap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap')),
+    })),
   );
 
 test.describe('M4-14 buff sources', () => {

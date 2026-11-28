@@ -41,11 +41,20 @@ const blockProblems = (page: Page, name: string) =>
     const root = document.documentElement;
     const tap = parseFloat(getComputedStyle(root).getPropertyValue('--tap'));
     const out: string[] = [];
-    // A chip's tap box is its ::after (the power that opens its sources, M4-14: no layout height to spare).
+    const block = box.getBoundingClientRect();
     for (const b of box.querySelectorAll<HTMLElement>('button')) {
-      const height = Math.max(b.offsetHeight, parseFloat(getComputedStyle(b, '::after').height) || 0);
-      if (height < tap - 1 || b.scrollWidth > b.clientWidth + 1)
-        out.push(`button ${b.textContent}: ${String(height)} px`);
+      if (b.scrollWidth > b.clientWidth + 1) out.push(`cut: ${b.textContent}`);
+      if (!b.hasAttribute('data-chip')) {
+        if (b.offsetHeight < tap - 1) out.push(`button ${b.textContent}: ${String(b.offsetHeight)} px`);
+        continue;
+      }
+      // A chip (the power that opens its sources, M4-14) has no layout height to spare: its tap box is its ::after,
+      // from its top down, and lies inside the block.
+      const after = parseFloat(getComputedStyle(b, '::after').height);
+      const r = b.getBoundingClientRect();
+      if (!(after >= tap - 1)) out.push(`chip ${b.textContent}: ${String(after)} px`);
+      if (r.top + after > block.bottom + 0.5 || r.left < block.left || r.right > block.right)
+        out.push(`chip ${b.textContent}: tap box outside the block`);
     }
     for (const e of box.querySelectorAll<HTMLElement>('p:not([role="status"]), li span'))
       if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);

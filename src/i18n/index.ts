@@ -25,11 +25,16 @@ const pluralRules = (lang: Lang): Intl.PluralRules => {
 
 export type Params = Readonly<Record<string, string | number>>;
 
+/** A number and its «%» read as one, a no-break space between them, in every locale and line (M4-14 review). */
+const PERCENT = /(\d) ?%/gu;
+
 const fill = (text: string, params: Params): string =>
-  text.replace(/\{(\w+)\}/g, (whole, name: string) => {
-    const v = params[name];
-    return v === undefined ? whole : String(v);
-  });
+  text
+    .replace(/\{(\w+)\}/g, (whole, name: string) => {
+      const v = params[name];
+      return v === undefined ? whole : String(v);
+    })
+    .replace(PERCENT, (_, digit: string) => `${digit}${NBSP}%`);
 
 /** The text of `key` in `lang`; a plural key picks its form by `params.count`. */
 export function t(lang: Lang, key: string, params: Params = {}): string {

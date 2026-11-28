@@ -612,7 +612,7 @@
   "ui.sources.title": "{what}: джерела",
   "ui.sources.base": "Основа",
   "ui.sources.total": "Разом",
-  "ui.sources.none": "Поки нічого не додає. Будівлі Січі, реліквії, культура й герої з'являться тут.",
+  "ui.sources.none": "Поки нічого не додає. Будівлі Січі, реліквії, культура й герої зʼявляться тут.",
   "ui.sources.plus": "+{value} %",
   "ui.sources.minus": "-{value} %",
   "ui.sources.plusTime": "+{value}",
@@ -620,5 +620,8 @@
   "ui.sources.defence": "Спокій на хуторах",
   "ui.sources.land": "Особливість краю: {land}",
   "ui.sources.close": "Закрити",
-  "ui.offline.title": "Поки тебе немає"
+  "ui.offline.title": "Поки тебе немає",
+  "ui.sources.without": "Без цих бонусів",
+  "ui.sources.now": "Тепер",
+  "ui.sources.adds": "Відсотки додаються до основи."
 }

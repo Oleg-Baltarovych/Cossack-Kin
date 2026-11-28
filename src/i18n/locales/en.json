@@ -558,5 +558,8 @@
   "ui.sources.defence": "Peace on the farmsteads",
   "ui.sources.land": "Land trait: {land}",
   "ui.sources.close": "Close",
-  "ui.offline.title": "While you are away"
+  "ui.offline.title": "While you are away",
+  "ui.sources.without": "Without these bonuses",
+  "ui.sources.now": "Now",
+  "ui.sources.adds": "The percentages add up on the base."
 }
