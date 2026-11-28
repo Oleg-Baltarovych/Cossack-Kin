@@ -6,7 +6,7 @@ import { isVariantPlot } from '../content/variants.ts';
 import type { Plot, PlotBuilding } from '../content/villages/khortytsia.layout.ts';
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import { WIND } from './atmosphere/config.ts';
-import type { SquadScene } from './agents/sim.ts';
+import type { HeroesScene, SquadScene } from './agents/sim.ts';
 import type { PlotMark } from './fx/outline.ts';
 
 export interface SceneState {
@@ -35,6 +35,11 @@ export interface SceneState {
    * the last change was seen live (a parade) or not (a load, an absence). Absent = no game: no raids.
    */
   readonly raids?: readonly SquadScene[];
+  /**
+   * The heroes (M4-15, core `heroesSceneView`): who has come, and whether his `HeroJoined` was seen live (he walks out
+   * of his door) or not (an absence, a load: he is at his place). Absent = no game: no heroes.
+   */
+  readonly heroes?: HeroesScene;
   /**
    * Buildings popping in right now (plan M2-12, Q5): their props are drawn at this scale about their pivots, in whole
    * px. Set by render/fx/build.ts for one frame at a time, never by the bridge.

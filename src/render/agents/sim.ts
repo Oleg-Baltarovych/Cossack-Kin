@@ -38,6 +38,7 @@ import {
   isCossackAnim,
   isGuardAnim,
   isGuardSprite,
+  isKharakternykSprite,
   isKobzarAnim,
   isKobzarSprite,
   isKozakSprite,
@@ -59,6 +60,8 @@ import {
   type GirlSprite,
   type GuardAnim,
   type GuardSprite,
+  type HeroSpawn,
+  type KharakternykSprite,
   type KobzarAnim,
   type KobzarSprite,
   type KozakSprite,
@@ -79,6 +82,7 @@ import {
   type WalkerVisitorSprite,
   type WorkAnim,
 } from '../../content/agents.ts';
+import type { HeroId } from '../../content/heroes.ts';
 import type { VisitorId } from '../../content/visitors.ts';
 import type { VisualTiers } from '../../core/selectors.ts';
 import { checkGraph, findPath, mayEnter, nodeOf } from './graph.ts';
@@ -140,7 +144,19 @@ export interface AgentContext {
   readonly raids?: readonly SquadScene[] | undefined;
   /** «Менше руху» (SPEC §6.8): decorative motion stops — villagers greeting a squad stand instead of cheering. */
   readonly lessMotion?: boolean | undefined;
+  /** The heroes as the scene shows them (M4-15, core `heroesSceneView` via the bridge); absent = no game: none. */
+  readonly heroes?: HeroesScene | undefined;
 }
+
+/**
+ * A hero as the scene shows him (M4-15): whether he has come, and whether he came while the game ran (`live`: he walks
+ * out of his door) or not (an absence, a loaded save: he is simply at his place).
+ */
+export interface HeroScene {
+  readonly present: boolean;
+  readonly live: boolean;
+}
+export type HeroesScene = Readonly<Record<HeroId, HeroScene>>;
 
 /**
  * A raid slot as the scene shows it (M3-14): its squad home (`idle`), on the road (`away`) or back with a chest on the
@@ -236,7 +252,8 @@ type Errand =
   | 'unload'
   | 'depot'
   | 'muster'
-  | 'cheer';
+  | 'cheer'
+  | 'hero';
 
 /** What an agent is doing (villager and Cossack states included; a wanderer stands, rests, walks and goes indoors). */
 export type Activity =
@@ -288,7 +305,9 @@ export type Activity =
   /** Back, standing in the halted file by the chest (M3-14). */
   | { readonly kind: 'halt' }
   /** A villager greeting a returned squad at the Sich's threshold (M3-14); stands under «менше руху». */
-  | { kind: 'cheer'; ticksLeft: number; readonly anim: 'cheer' | 'idle' };
+  | { kind: 'cheer'; ticksLeft: number; readonly anim: 'cheer' | 'idle' }
+  /** A hero at his place (M4-15) in its pose; `night` = the night place (he moves at the turn of the hour). */
+  | { readonly kind: 'hero'; readonly anim: 'idle' | KobzarAnim | 'sit-smoke'; readonly night: boolean };
 
 /** One agent; mutated in place by `stepInPlace` (treat as read-only outside this module). */
 export interface Agent {
@@ -448,6 +467,7 @@ type Look =
   | { sprite: GuardSprite; anim: BasicAnim | GuardAnim }
   | { sprite: GirlSprite; anim: BasicAnim }
   | { sprite: KobzarSprite; anim: BasicAnim | KobzarAnim }
+  | { sprite: KharakternykSprite; anim: BasicAnim | 'sit-smoke' }
   | { sprite: WalkerVisitorSprite; anim: BasicAnim }
   | { sprite: CartSprite; anim: BasicAnim }
   | { sprite: RaidSprite; anim: 'idle' | RaidAnim }
@@ -555,6 +575,7 @@ function replan(ctx: AgentContext, pool: AgentPool, agent: Agent, t: number): vo
   if (spawn.routine === 'cart') homeward(ctx, pool, agent, spawn, t);
   else if (spawn.routine === 'villager') plan(ctx, pool, agent, spawn, t);
   else if (spawn.routine === 'cossack') duty(ctx, pool, agent, spawn, t);
+  else if (spawn.routine === 'hero') heroGo(ctx, pool, agent, spawn, t);
   else rest(agent, restTicks(spawn));
 }
 
@@ -572,6 +593,10 @@ function arrive(ctx: AgentContext, pool: AgentPool, agent: Agent, then: Errand, 
   }
   if (spawn.routine === 'cart') {
     cartArrive(agent, then);
+    return;
+  }
+  if (spawn.routine === 'hero') {
+    heroArrive(ctx, agent, spawn);
     return;
   }
   if (then === 'cheer') {
@@ -921,6 +946,7 @@ function misplaced(ctx: AgentContext, graph: PathGraph, agent: Agent, spawn: Cos
     depot: 'depot',
     muster: 'muster',
     cheer: 'cheer',
+    hero: 'hero',
   };
   return want[goal.then] !== kind;
 }
@@ -1238,7 +1264,8 @@ function visitorStep(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: Vi
     return;
   }
   if (agent.routeSlot !== v.slot) {
-    if (!workingHours(ctx.minutes)) {
+    // The hero who stayed in this visitor's place (M4-15): no new visit while he is there.
+    if (!workingHours(ctx.minutes) || (spawn.hero !== undefined && heroHere(ctx, spawn.hero))) {
       agent.activity = AWAY;
       return;
     }
@@ -1271,6 +1298,77 @@ function visitorStep(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: Vi
   }
 }
 
+// ── heroes (M4-15) ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Whether `hero` has come (the scene says so); no game, no heroes. */
+const heroHere = (ctx: AgentContext, hero: HeroId): boolean => ctx.heroes?.[hero].present === true;
+
+/** The place the hour sends a hero to: his night place outside the Cossacks' hours. */
+const heroPlace = (ctx: AgentContext, spawn: HeroSpawn): HeroSpawn['day'] =>
+  cossackHours(ctx.minutes) ? spawn.day : spawn.night;
+
+/** Settles a hero at the hour's place, facing its way, in its pose. */
+function heroSettle(ctx: AgentContext, agent: Agent, spawn: HeroSpawn): void {
+  const place = heroPlace(ctx, spawn);
+  agent.facing = place.facing;
+  setActivity(agent, { kind: 'hero', anim: place.anim, night: place === spawn.night });
+}
+
+/** Off to the hour's place (this tick); a pause when he cannot get there. */
+function heroGo(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: HeroSpawn, t: number): void {
+  const place = heroPlace(ctx, spawn);
+  goTo(ctx, pool, agent, place.at, 'hero', place.dx, t);
+}
+
+/** At the end of his walk: settled when it ended at the hour's place, else (the hour turned meanwhile) off again. */
+function heroArrive(ctx: AgentContext, agent: Agent, spawn: HeroSpawn): void {
+  if (agent.at === heroPlace(ctx, spawn).at) heroSettle(ctx, agent, spawn);
+  else rest(agent, 1);
+}
+
+/** Puts a hero at the hour's place (one who came in an absence, or before the pool was made). */
+function placeHero(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: HeroSpawn): void {
+  const place = heroPlace(ctx, spawn);
+  atNode(pool.graph, agent, place.at, place.dx);
+  heroSettle(ctx, agent, spawn);
+}
+
+/**
+ * One tick of a hero: absent until he has come; then, if he came live, out of his door and off to his place, else
+ * straight there; at the turn of the hour he walks to his other place. Gone from the state (a reset): gone at once.
+ */
+function heroTick(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: HeroSpawn, t: number): void {
+  const a = agent.activity;
+  if (!heroHere(ctx, spawn.hero)) {
+    if (a.kind !== 'absent') setActivity(agent, { kind: 'absent' });
+    return;
+  }
+  switch (a.kind) {
+    case 'absent':
+      if (ctx.heroes?.[spawn.hero].live === true) {
+        atNode(pool.graph, agent, spawn.home, 0);
+        heroGo(ctx, pool, agent, spawn, t);
+      } else placeHero(ctx, pool, agent, spawn);
+      return;
+    case 'walk':
+      walk(ctx, pool, agent, t);
+      return;
+    case 'rest':
+      if (a.ticksLeft <= 0) heroGo(ctx, pool, agent, spawn, t);
+      else {
+        a.ticksLeft -= 1;
+        agent.animTicks += 1;
+      }
+      return;
+    case 'hero':
+      if (a.night === cossackHours(ctx.minutes)) heroGo(ctx, pool, agent, spawn, t);
+      else agent.animTicks += 1;
+      return;
+    default:
+      heroGo(ctx, pool, agent, spawn, t);
+  }
+}
+
 /** One tick of `agent`; `t` = the pool's clock at this tick (the drill). */
 function tick(ctx: AgentContext, pool: AgentPool, agent: Agent, t: number): void {
   // A raid squad's man steps with his squad (`squadsTick`), tick by tick with the others.
@@ -1280,6 +1378,7 @@ function tick(ctx: AgentContext, pool: AgentPool, agent: Agent, t: number): void
   else if (spawn.routine === 'cart') cartTick(ctx, pool, agent, spawn, t);
   else if (spawn.routine === 'cossack') cossackTick(ctx, pool, agent, spawn, t);
   else if (spawn.routine === 'visitor') visitorStep(ctx, pool, agent, spawn);
+  else if (spawn.routine === 'hero') heroTick(ctx, pool, agent, spawn, t);
   else wanderTick(ctx, pool, agent, t);
 }
 
@@ -1949,6 +2048,11 @@ function place(ctx: AgentContext, pool: AgentPool, agent: Agent): void {
     visitorStep(ctx, pool, agent, spawn);
     return;
   }
+  if (spawn.routine === 'hero') {
+    if (heroHere(ctx, spawn.hero)) placeHero(ctx, pool, agent, spawn);
+    else setActivity(agent, { kind: 'absent' });
+    return;
+  }
   if (!settled(ctx, agent)) {
     setActivity(agent, { kind: 'absent' });
     return;
@@ -2006,7 +2110,7 @@ export function createAgents(
   raid: RaidRoute | null = null,
 ): AgentPool {
   checkGraph(graph);
-  const used: Record<AgentRole, number> = { villager: 0, cossack: 0, visitor: 0, cart: 0 };
+  const used: Record<AgentRole, number> = { villager: 0, cossack: 0, visitor: 0, cart: 0, hero: 0 };
   const pool: AgentPool = {
     graph,
     agents: [],
@@ -2125,6 +2229,7 @@ function animOf(a: Activity, animTicks: number, t: number): { readonly anim: Per
     case 'night':
     case 'post':
     case 'visit':
+    case 'hero':
       return { anim: a.anim, ticks: animTicks };
     case 'march':
       return { anim: 'march', ticks: animTicks };
@@ -2151,6 +2256,7 @@ function hasFrames(sprite: AgentSprite, anim: PersonAnim): boolean {
   if (isOtamanSprite(sprite)) return isOtamanAnim(anim);
   if (isGuardSprite(sprite)) return isGuardAnim(anim);
   if (isKobzarSprite(sprite)) return isKobzarAnim(anim);
+  if (isKharakternykSprite(sprite)) return anim === 'sit-smoke';
   return false;
 }
 
@@ -2312,7 +2418,7 @@ export function workingCount(pool: AgentPool): number {
  * віз is part of his visit, not a cart); `AGENT_BUDGET.visitor` bounds their poses (tests/unit/render/visitors.test.ts).
  */
 export function agentCounts(pool: AgentPool): AgentCounts {
-  const counts = { total: 0, villager: 0, cossack: 0, visitor: 0, cart: 0 };
+  const counts = { total: 0, villager: 0, cossack: 0, visitor: 0, cart: 0, hero: 0 };
   for (const a of pool.agents) {
     if (a.activity.kind === 'absent' || a.activity.kind === 'depot' || a.activity.kind === 'away') continue;
     counts.total += 1;

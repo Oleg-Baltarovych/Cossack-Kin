@@ -1,6 +1,7 @@
 // Visitors (plan M2-21): the core timetable brings one traveller at a time along the road into the suburb. `@screens
 // @visitors` writes the review shots to reports/screens/<date>/visitors-*.png: the кобзар playing by the tavern at
-// 13:00 on `state=tiers&tier=6` (the tavern stands) on 390×844, and the same view by day on 360 and 412. Seed 171 has
+// 13:00 on `state=tiers&tier=1` (the tavern stands, below the level whose beat brings the Кобзар-hero, M4-15 — while he
+// is there the wandering кобзар takes up no visit) on 390×844, and the same view by day on 360 and 412. Seed 171 has
 // a кобзар visit starting 137 s after the frozen game clock (FROZEN_NOW), so `freeze=13` is 150 s into it — past his
 // walk in, seated and playing (the timetable is pinned by tests/unit/core/visitors.test.ts); plus the гончар at the
 // fair on 390; the лірник at the well and the чумак with his віз at the layby (M2-29 B1); on 390 the four also at
@@ -30,6 +31,8 @@ const WELL_CAM = 860;
 const LAYBY_CAM = 930;
 const KOBZAR_SEED = 171;
 const KOBZAR_FREEZE = 13;
+/** The tavern stands but has not brought the Кобзар-hero (M4-15): the wandering кобзар still comes. */
+const KOBZAR_STATE = 'tiers&tier=1';
 /** Camera left edge (logical px) with the tavern and the кобзар left of its door in view. */
 const TAVERN_CAM = 790;
 
@@ -40,13 +43,18 @@ test.describe('M2-21 visitors', () => {
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
   test('a visitor by day within the budget; nobody at night or on the showcase', async ({ page }) => {
-    await gotoReady(page, url('tiers&tier=6', '13:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
+    await gotoReady(page, url(KOBZAR_STATE, '13:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
     const day = await readStats(page);
     expect(day.agents.visitor).toBe(1);
     expect(day.drawCalls).toBeLessThanOrEqual(MAX_DRAW_CALLS);
     expect(day.particles).toBeLessThanOrEqual(PARTICLE_BUDGET);
-    await gotoReady(page, url('tiers&tier=6', '23:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
+    await gotoReady(page, url(KOBZAR_STATE, '23:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
     expect((await readStats(page)).agents.visitor).toBe(0);
+    // M4-15: the tavern of tier 6 has brought the Кобзар-hero — he plays there, the wandering кобзар stays away.
+    await gotoReady(page, url('tiers&tier=6', '13:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
+    const hero = (await readStats(page)).agents;
+    expect(hero.visitor).toBe(0);
+    expect(hero.hero).toBeGreaterThan(0);
     await gotoReady(page, url('showcase', '13:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
     expect((await readStats(page)).agents.visitor).toBe(0);
   });
@@ -81,7 +89,7 @@ async function shoot(page: Page, testInfo: TestInfo, name: string, cam: number):
 
 test.describe('M2-21 visitors in the suburb @screens @visitors', () => {
   test('кобзар 1300: playing by the tavern', async ({ page }, testInfo) => {
-    await gotoReady(page, url('tiers&tier=6', '13:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
+    await gotoReady(page, url(KOBZAR_STATE, '13:00', KOBZAR_SEED, KOBZAR_FREEZE, TAVERN_CAM));
     await shoot(page, testInfo, 'kobzar-1300', TAVERN_CAM);
   });
 
@@ -95,7 +103,8 @@ test.describe('M2-21 visitors in the suburb @screens @visitors', () => {
       if (name === 'kobzar' && hhmm === '1300') continue;
       test(`${name} ${hhmm}`, async ({ page }, testInfo) => {
         test.skip(testInfo.project.use.viewport?.width !== 390, 'one shot on 390');
-        await gotoReady(page, url('tiers&tier=6', `${hhmm.slice(0, 2)}:${hhmm.slice(2)}`, seed, freeze, cam));
+        const state = name === 'kobzar' ? KOBZAR_STATE : 'tiers&tier=6';
+        await gotoReady(page, url(state, `${hhmm.slice(0, 2)}:${hhmm.slice(2)}`, seed, freeze, cam));
         await shoot(page, testInfo, `${name}-${hhmm}`, cam);
       });
     }

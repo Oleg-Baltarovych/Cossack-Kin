@@ -18,7 +18,8 @@ import { createAgentDriver, MAX_CATCH_UP_S, stepCap } from '../../../src/render/
 const W = KHORTYTSIA_WORLD;
 /** The people (one pose each, on the graph); the carts and their drivers have their own tests (carts.test.ts). */
 // Carts and visitors come and go on their own timetables (carts.test.ts, visitors.test.ts).
-const PEOPLE = W.agents.filter((a) => a.routine !== 'cart' && a.routine !== 'visitor');
+// Carts, visitors and heroes (M4-15: none without a game) come and go; everyone else is always on the scene.
+const PEOPLE = W.agents.filter((a) => a.routine !== 'cart' && a.routine !== 'visitor' && a.routine !== 'hero');
 
 /** A straight road a—b, 60 px long on row 100, and a Cossack-only node c behind b. */
 const LINE: PathGraph = {
@@ -145,6 +146,7 @@ describe('agents (plan M2-16)', () => {
       cossack: AGENT_BUDGET.cossack,
       visitor: 0,
       cart: 0,
+      hero: 0,
     });
     // Agent ids are spawn indices: the first 25 villagers (0–24) and the first 16 Cossacks (40–55) stay.
     const ids = pool.agents.map((a) => a.id);

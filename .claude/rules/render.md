@@ -42,3 +42,4 @@ paths:
 - `assignCrews` runs in `stepInPlace` AND in the driver before its zero-tick early-out (else a new scaffold starts with no crew for a frame).
 - Halt spots of the raid squad sit clear of the drill block and the cannon: moving maidan props needs a new look at `sich.raid.*`. Review raid shots with `state=chests` (`state=raids` has too small a squad).
 - The work-done cue is a `glint` star, never the coin (nothing from the economy); none under `?freeze`.
+- New spawns go at the END of the land's agent list: an agent's id is its spawn index and seeds its walk — an insert moves every later agent in old baselines. Heroes (`routine: 'hero'`) follow `ctx.heroes` (absent = none, so no-game shots stay put); a hero is live only when the bridge saw his `HeroJoined` without an absence.

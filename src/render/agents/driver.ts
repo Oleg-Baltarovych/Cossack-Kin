@@ -52,7 +52,7 @@ export interface AgentDriver {
   squads(): readonly SquadPhase[];
 }
 
-const NO_COUNTS: AgentCounts = { total: 0, villager: 0, cossack: 0, visitor: 0, cart: 0 };
+const NO_COUNTS: AgentCounts = { total: 0, villager: 0, cossack: 0, visitor: 0, cart: 0, hero: 0 };
 const NO_DONE: WorkDoneLog = { count: 0, slots: [] };
 
 /** Makes its pool with `make` on the first `advance` and owns it (it is stepped in place). */

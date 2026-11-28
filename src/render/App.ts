@@ -283,6 +283,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       builds: undefined,
       raids: undefined,
       lessMotion: settings.lessMotion,
+      heroes: undefined,
     };
     // The visitors' timetable (M2-21): the core's, on the game's seed and time, read through the scene's feed.
     const visits = createVisitClock(settings.frozenAt !== null);
@@ -508,6 +509,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       agentCtx.visit = visits.at(scene.visitors, seconds);
       agentCtx.builds = build.scaffolds();
       agentCtx.raids = scene.raids;
+      agentCtx.heroes = scene.heroes;
       agentCtx.lessMotion = lessMotion;
       agents.advance(seconds, agentCtx);
       // A finished work spell sparks a glint over the worker (M2-18, decoration only — never the coin; at most

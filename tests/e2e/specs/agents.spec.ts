@@ -13,7 +13,7 @@ import { screensDir } from '../helpers/reports.ts';
 import { gotoReady, readStats } from '../helpers/world.ts';
 import { MAX_DRAW_CALLS } from '../helpers/budgets.ts';
 
-const ROLES: readonly AgentRole[] = ['villager', 'cossack', 'visitor', 'cart'];
+const ROLES: readonly AgentRole[] = ['villager', 'cossack', 'visitor', 'cart', 'hero'];
 
 async function worldShot(page: Page): Promise<Buffer> {
   return page.screenshot({ scale: 'device' });
@@ -26,16 +26,17 @@ test.describe('M2-16 agents', () => {
     await gotoReady(page, '/?time=13:00&freeze=6&seed=1&zone=farm');
     const { agents, drawCalls } = await readStats(page);
     // People: every spawn is on the scene (showcase: the household at its full budget, M2-29 D; the whole army). Food carts (M2-20) and visitors (M2-21) come and go: those in the village
-    // count — carts on the road (≤ 3), visitors on a visit (agents, one at a time; the чумак's віз is his, not a cart).
-    const comeAndGo: readonly AgentRole[] = ['cart', 'visitor'];
+    // count — carts on the road (≤ 3), visitors on a visit (agents, one at a time; the чумак's віз is his, not a cart), heroes once they have come (M4-15).
+    const comeAndGo: readonly AgentRole[] = ['cart', 'visitor', 'hero'];
     const people = KHORTYTSIA_WORLD.agents.filter((a) => !comeAndGo.includes(a.role));
     const expected = Object.fromEntries(
       ROLES.filter((r) => !comeAndGo.includes(r)).map((r) => [r, people.filter((a) => a.role === r).length]),
     );
     expect(agents).toEqual({
-      total: people.length + agents.cart + agents.visitor,
+      total: people.length + agents.cart + agents.visitor + agents.hero,
       cart: agents.cart,
       visitor: agents.visitor,
+      hero: agents.hero,
       ...expected,
     });
     expect(agents.visitor).toBeLessThanOrEqual(1);

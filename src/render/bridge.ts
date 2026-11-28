@@ -11,7 +11,11 @@
 // M3-14: the raid slots (`raidSceneView`) go into the scene once per change with all its events (`onEvents`): a slot
 // that changed is `live` (its squad marches) unless the state was replaced (a load, a reset) or — for a return — the
 // change came with an absence (`OfflineApplied`: the squad is simply home, its chest on the maidan, Q14).
+// M4-15: the heroes (`heroesSceneView`) the same way — one who came is `live` (walks out of his door) only when his
+// `HeroJoined` came in the batch with no absence and no replaced state; else he is simply at his place.
+import { HERO_IDS } from '../content/heroes.ts';
 import { SHAKE } from '../content/juice.ts';
+import { heroesSceneView } from '../core/culture-selectors.ts';
 import type { GameEvent } from '../core/events.ts';
 import { raidSceneView } from '../core/raid-selectors.ts';
 import { villageOf } from '../core/modifiers.ts';
@@ -19,7 +23,7 @@ import { plotVariants, populationView, visualTiers, type PlotVariants, type Visu
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
 import { windAt } from '../core/systems/village-mechanics/wind.ts';
-import type { SquadScene } from './agents/sim.ts';
+import type { HeroesScene, HeroScene, SquadScene } from './agents/sim.ts';
 import type { WorldApp, WorldTap } from './App.ts';
 import { WIND_STRENGTH } from './atmosphere/config.ts';
 import type { SceneState, VisitorFeed } from './scene.ts';
@@ -46,11 +50,13 @@ export function sceneOf(
   variantsOf: VariantsOf = plotVariants,
   visitors: VisitorFeed | null = null,
   raids: readonly SquadScene[] = squadsOf(state, null, []),
+  heroes: HeroesScene = heroesOf(state, null, []),
 ): SceneState {
   const people = populationView(state);
   return {
     visitors,
     raids,
+    heroes,
     tiers: tiersOf(state),
     variants: variantsOf(state),
     wind: WIND_STRENGTH[windAt(state.seed, state.time.lastSeen, villageOf(state))],
@@ -81,6 +87,30 @@ export function squadsOf(
   });
 }
 
+/**
+ * The heroes for the scene after a change with `events`: the same object when nobody came or went; one who came is
+ * live only when his `HeroJoined` is in `events` with neither an absence (`OfflineApplied`) nor a replaced state.
+ * `prev` null = the first look (nobody live).
+ */
+export function heroesOf(state: GameState, prev: HeroesScene | null, events: readonly GameEvent[]): HeroesScene {
+  const { present } = heroesSceneView(state);
+  if (prev && HERO_IDS.every((id) => prev[id].present === present[id])) return prev;
+  const quiet = !events.some((e) => e.type === 'StateReplaced' || e.type === 'OfflineApplied');
+  const next: Partial<Record<(typeof HERO_IDS)[number], HeroScene>> = {};
+  for (const id of HERO_IDS) {
+    const was = prev?.[id];
+    next[id] =
+      was?.present === present[id]
+        ? was
+        : {
+            present: present[id],
+            live: prev !== null && present[id] && quiet && events.some((e) => e.type === 'HeroJoined' && e.id === id),
+          };
+  }
+  // Every hero id was written above.
+  return next as HeroesScene;
+}
+
 // Object.keys widens to string[]; the keys of a VisualTiers / PlotVariants are exactly its ids.
 function sameRecord<T extends Readonly<Record<string, number>>>(a: T | null, b: T | null): boolean {
   if (a === null || b === null) return a === b;
@@ -99,10 +129,11 @@ export function connectWorld(
   const seed = visitorsOf(game.getState());
   const visitors: VisitorFeed | null = seed === null ? null : { seed, gameMs: () => game.getState().time.lastSeen };
   let raids = squadsOf(game.getState(), null, []);
-  let scene = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids);
+  let heroes = heroesOf(game.getState(), null, []);
+  let scene = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
   world.setScene(scene);
   const refresh = (): void => {
-    const next = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids);
+    const next = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
     // A new object only when something shows differently: the layers compare nothing, they just read it.
     if (
       next.wind === scene.wind &&
@@ -110,6 +141,7 @@ export function connectWorld(
       next.villagers === scene.villagers &&
       next.cartPeriodS === scene.cartPeriodS &&
       next.raids === scene.raids &&
+      next.heroes === scene.heroes &&
       sameRecord(next.tiers, scene.tiers) &&
       sameRecord(next.variants, scene.variants)
     )
@@ -151,11 +183,13 @@ export function connectWorld(
         refresh();
     }
   });
-  // After every `onEvent` above: the change's events together say whether a raid slot changed live.
+  // After every `onEvent` above: the change's events together say whether a raid slot changed or a hero came live.
   const offBatch = game.onEvents((events) => {
-    const next = squadsOf(game.getState(), raids, events);
-    if (next === raids) return;
-    raids = next;
+    const nextRaids = squadsOf(game.getState(), raids, events);
+    const nextHeroes = heroesOf(game.getState(), heroes, events);
+    if (nextRaids === raids && nextHeroes === heroes) return;
+    raids = nextRaids;
+    heroes = nextHeroes;
     refresh();
   });
   return () => {

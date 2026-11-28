@@ -77,6 +77,7 @@ export type KhortytsiaNode =
   | 'sich.fire.w'
   | 'sich.fire.e'
   | 'sich.fire.se'
+  | 'sich.fire.s'
   | 'sich.fire2.w'
   | 'sich.fire2.sw'
   | 'sich.wall'
@@ -90,7 +91,8 @@ export type KhortytsiaNode =
   | 'sich.raid.chest.b';
 
 /** Behind the gate: Cossacks only. */
-const SICH_ONLY = ['cossack'] as const;
+// The heroes (M4-15) may go in too: the Кобзар plays by the Sich fire at night, the Характерник lives there.
+const SICH_ONLY = ['cossack', 'hero'] as const;
 
 /**
  * The farm: the road along the middle row, the khata's door and the fence where people stop to talk; three spots
@@ -225,6 +227,8 @@ export const SICH_PATHS: ZonePaths<KhortytsiaNode> = {
     { id: 'sich.fire.w', kind: 'campfire', x: 180, ground: 177, only: SICH_ONLY },
     { id: 'sich.fire.e', kind: 'campfire', x: 210, ground: 177, only: SICH_ONLY },
     { id: 'sich.fire.se', kind: 'campfire', x: 208, ground: 190, only: SICH_ONLY },
+    // In front of the flames, below them (M4-15): the Характерник's night place, in the brightest of the light.
+    { id: 'sich.fire.s', kind: 'campfire', x: 200, ground: 194, only: SICH_ONLY },
     // The second fire with the kazan by the far kurins (maidan IV, layout MAIDAN): fire at 586/200, kazan at 604.
     { id: 'sich.fire2.w', kind: 'campfire', x: 570, ground: 197, only: SICH_ONLY, building: 'maidan', from: 4 },
     { id: 'sich.fire2.sw', kind: 'campfire', x: 574, ground: 208, only: SICH_ONLY, building: 'maidan', from: 4 },
@@ -266,6 +270,7 @@ export const SICH_PATHS: ZonePaths<KhortytsiaNode> = {
     ['sich.maidan', 'sich.fire.w'],
     ['sich.maidan', 'sich.fire.e'],
     ['sich.fire', 'sich.fire.se'],
+    ['sich.fire', 'sich.fire.s'],
     ['sich.maidan.e', 'sich.fire2.w'],
     ['sich.fire2.w', 'sich.fire2.sw'],
     ['sich.brama', 'sich.wall'],
@@ -431,7 +436,7 @@ const visitor = (
   id: VisitorId,
   speed: number,
   spots: readonly Spot<KhortytsiaNode>[],
-  extra: { stay?: 'play'; cart?: true } = {},
+  extra: { stay?: 'play'; cart?: true; hero?: 'kobzar' } = {},
 ): AgentSpawn<KhortytsiaNode> => ({
   routine: 'visitor',
   role: 'visitor',
@@ -442,6 +447,7 @@ const visitor = (
   spots,
   stay: extra.stay ?? 'idle',
   ...(extra.cart ? { cart: true as const } : {}),
+  ...(extra.hero ? { hero: extra.hero } : {}),
   speed,
   phase: 0,
 });
@@ -453,7 +459,7 @@ const VISITORS: readonly AgentSpawn<KhortytsiaNode>[] = [
       { at: 'suburb.tavern', dx: -28, facing: 1 },
       { at: 'suburb.well', dx: -12, facing: 1 },
     ],
-    { stay: 'play' },
+    { stay: 'play', hero: 'kobzar' },
   ),
   visitor('lirnyk', 14, [{ at: 'suburb.well', dx: 12, facing: -1 }]),
   visitor('chumak', 18, [{ at: 'suburb.layby', dx: 0, facing: 1 }], { cart: true }),
@@ -465,6 +471,38 @@ const VISITORS: readonly AgentSpawn<KhortytsiaNode>[] = [
     { at: 'suburb.square', dx: 24, facing: -1 },
     { at: 'farm.fence', dx: -12, facing: 1 },
   ]),
+];
+
+/**
+ * The heroes (M4-15, plan Q10): the Кобзар who stayed — by day he plays left of the tavern door (beside the wandering
+ * кобзар's place: one of them may still be finishing his visit when the hero comes), at night by the Sich fire on its
+ * east side, clear of the Cossacks' places; he comes out of the tavern. The Характерник sits with his pipe by the
+ * cold fire by day and at night in front of the flames, below them, in the brightest of the light (night readability,
+ * M4-11); he comes out of the kurin.
+ */
+const HEROES_ON_SCENE: readonly AgentSpawn<KhortytsiaNode>[] = [
+  {
+    routine: 'hero',
+    role: 'hero',
+    hero: 'kobzar',
+    sprite: VISITOR_SPRITES.kobzar,
+    home: 'suburb.tavern',
+    day: { at: 'suburb.tavern', dx: -40, facing: 1, anim: 'play' },
+    night: { at: 'sich.fire.e', dx: 14, facing: -1, anim: 'play' },
+    speed: 12,
+    phase: 0,
+  },
+  {
+    routine: 'hero',
+    role: 'hero',
+    hero: 'kharakternyk',
+    sprite: 'kharakternyk.a',
+    home: KURIN,
+    day: { at: 'sich.fire', dx: -4, facing: 1, anim: 'sit-smoke' },
+    night: { at: 'sich.fire.s', dx: 0, facing: -1, anim: 'sit-smoke' },
+    speed: 14,
+    phase: 0,
+  },
 ];
 
 /** A villager who comes and goes about the village: no work of its own, from one chat spot to another; indoors at night. */
@@ -653,4 +691,6 @@ export const KHORTYTSIA_AGENTS: readonly AgentSpawn<KhortytsiaNode>[] = [
   ...VISITORS,
   // After everyone else, so the first eleven keep their ids (seeded walks) when the household grows (M2-29 D).
   ...SETTLERS,
+  // Last (M4-15): every earlier agent keeps its id and its seeded walk.
+  ...HEROES_ON_SCENE,
 ];
