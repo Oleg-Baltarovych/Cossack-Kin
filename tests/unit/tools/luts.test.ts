@@ -256,9 +256,14 @@ describe('fire LUT (M4-15a, ADR 015): «under fire», mixed with the time grade 
 
   it('a pool on bare night ground reads as the ART-16 amber (gold 2 at 0.6 over the night ground ≈ #916037)', () => {
     const gold2 = ramp('gold', 2);
+    // The night ground under the fires: the Sich maidan and the meadow (earth 0–3, grass 1–3).
     for (const [name, i] of [
+      ['earth', 0],
+      ['earth', 1],
+      ['earth', 2],
       ['earth', 3],
-      ['earth', 4],
+      ['grass', 1],
+      ['grass', 2],
       ['grass', 3],
     ] as const) {
       const c = ramp(name, i);
@@ -267,12 +272,14 @@ describe('fire LUT (M4-15a, ADR 015): «under fire», mixed with the time grade 
       const now = litNight(c, 0.6);
       // Euclidean RGB distance: within a ramp step of the old pool.
       const d = Math.hypot(...[0, 1, 2].map((k) => (now[k] ?? 0) - (old[k] ?? 0)));
-      expect(d, `${name} ${String(i)}`).toBeLessThan(40);
+      expect(d, `${name} ${String(i)}`).toBeLessThan(25);
     }
   });
 
-  it('shadows under fire lean violet, not orange: the darkest ink keeps blue ≥ green', () => {
-    const shade = lutLookup(fire, ramp('ink', 0));
-    expect(shade[2]).toBeGreaterThanOrEqual(shade[1]);
+  it('at a pool’s rim (the lowest step) the night stays cool: dark ground keeps blue over red', () => {
+    for (const c of [ramp('ink', 0), ramp('earth', 1), ramp('grass', 2)]) {
+      const rim = litNight(c, 0.125);
+      expect(rim[2]).toBeGreaterThan(rim[0]);
+    }
   });
 });

@@ -49,6 +49,13 @@ test.describe('M4-15a light map', () => {
     expect(right, 'the right probe lights its px').toBeGreaterThan(0);
   });
 
+  test('figures by the fire are lit as a whole at night, nobody by day (stats.lit)', async ({ page }) => {
+    await gotoReady(page, '/?time=23:00&freeze=3&seed=1&zone=sich&state=culture');
+    expect((await readStats(page)).lit, 'night').toBeGreaterThan(0);
+    await gotoReady(page, '/?time=13:00&freeze=3&seed=1&zone=sich&state=culture');
+    expect((await readStats(page)).lit, 'day').toBe(0);
+  });
+
   test('a frozen night frame with pools is the same twice', async ({ page }) => {
     await gotoReady(page, NIGHT);
     const a = await shot(page);

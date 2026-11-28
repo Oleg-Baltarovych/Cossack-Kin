@@ -387,22 +387,26 @@ export const GRADE_LOOKS: Readonly<Record<SkyKeyId, GradeLook>> = {
  * key and weather (`pnpm luts` → `public/luts/fire.png`); `LitGradeFilter` mixes it with the time grade by the light
  * map's level, `mix(grade(c), fire(c), L)`. A palette remap like the night grade: every px keeps its own tone (the curve
  * only lifts and compresses, the order of tones holds), the lights take gold, the mids gold 2 (bare ground at the
- * pool's 0.6 core lands on the ART-16 amber ≈ #916037) and the darkest tones lean to sky 1 (violet, ART-BIBLE §3).
+ * pool's 0.6 core lands on the ART-16 amber ≈ #916037). Cool shadows come from the mix: at a pool's rim (low L) the
+ * night grade still dominates (ART-BIBLE §3).
  */
 export const FIRE_GRADE: GradeLook = {
   exposure: 1,
   contrast: 1,
-  saturation: 1,
+  saturation: 0.5,
+  // The darks are lifted hard (the Sich maidan and the meadow at night are earth 0–2 / grass 1–2): bare ground at the
+  // pool's core lands on the ART-16 amber whatever its own tone, the tones above it stay in order.
   curve: [
-    [0, 0.06],
-    [0.38, 0.56],
+    [0, 0.4],
+    [0.1, 0.5],
+    [0.38, 0.62],
     [0.7, 0.8],
     [1, 0.93],
   ],
   shadowTint: ['sky', 1],
   shadowAmount: 1.2,
   midTint: ['gold', 2],
-  midAmount: 0.6,
+  midAmount: 1,
   lightTint: ['gold', 4],
   lightAmount: 0.6,
   lift: ['ink', 2],

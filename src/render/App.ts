@@ -53,7 +53,7 @@ import { createVisitClock } from './agents/visits.ts';
 import { LINEUP, lineupPoses, raidLineupPoses } from './debug/lineup.ts';
 import type { AgentContext, AgentCounts, SquadPhase } from './agents/sim.ts';
 import { AGENT_BUDGET, BUILDERS } from '../content/agents.ts';
-import { propFrames } from './layers/Ground.ts';
+import { propFrames, type Figure } from './layers/Ground.ts';
 import { horizonY } from './layers/Layer.ts';
 import { createWater } from './water.ts';
 import { createBoats } from './boats.ts';
@@ -124,6 +124,8 @@ export interface WorldApp {
   knocks(): number;
   /** The newest work glint: world x and age in ms (M2-18; debug stats, e2e finds one on screen). */
   lastGlint(): { readonly x: number; readonly ageMs: number } | null;
+  /** Figures lit by night light this frame (M4-15a; debug stats). */
+  litFigures(): number;
   /** The seed of the cosmetic RNG and the agents (`?seed`, else random per session). */
   readonly seed: number;
   /**
@@ -312,7 +314,10 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     disposers.push(() => {
       outlines.destroy();
     });
+    /** The agents' figures by id: the ground layer keeps them, the light map lights them (M4-15a). */
+    const figures = new Map<number, Figure>();
     const layers = createWorldLayers({
+      figures,
       outlines,
       layout,
       frame: sceneFrame,
@@ -321,7 +326,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       lessMotion: settings.lessMotion,
     });
     // Night light (M4-15a, ADR 015): fires, windows, torches and the beacon light the graded world through a light map.
-    const lightMap = createLightMap({ layout, findFrame, probe: __CK_DEBUG__ && settings.lightProbe });
+    const lightMap = createLightMap({ layout, findFrame, figures, probe: __CK_DEBUG__ && settings.lightProbe });
     disposers.push(() => {
       grading.setLightMap(null);
       lightMap.destroy();
@@ -818,6 +823,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       working: () => agents.working(),
       squads: () => agents.squads(),
       knocks: () => knocks,
+      litFigures: () => lightMap.lit(),
       lastGlint: () => (lastGlint ? { x: lastGlint.x, ageMs: performance.now() - lastGlint.bornMs } : null),
       seed,
       onZoneChange: (listener) => {

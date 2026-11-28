@@ -12,6 +12,7 @@ import { POOLS, TORCH_LIGHT } from './atmosphere/config.ts';
 import type { DayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel } from './atmosphere/emissive.ts';
 import {
+  lightAt,
   lightLevel,
   paintPool,
   paintSpill,
@@ -22,7 +23,7 @@ import {
 } from './atmosphere/nightLights.ts';
 import type { AgentPose } from './agents/sim.ts';
 import { layerOffset } from './camera.ts';
-import { propFrames } from './layers/Ground.ts';
+import { propFrames, type Figure } from './layers/Ground.ts';
 import { plotShown, type SceneState } from './scene.ts';
 
 /** How far the pools are on (0 by day and at golden hour, 1 from full night): ART-16, `POOLS.from`. */
@@ -49,6 +50,8 @@ export interface LightMap {
   render(renderer: Renderer): void;
   /** The lights on this frame with their levels (world px), for `lightAt`. */
   spots(): readonly LitSpot[];
+  /** Figures lit this frame (dev/test stats). */
+  lit(): number;
   destroy(): void;
 }
 
@@ -56,11 +59,13 @@ export interface LightMapOptions {
   readonly layout: WorldLayout;
   /** Scene atlas lookup, `null` for a missing frame (which props have a night mask, and its width). */
   readonly findFrame: (name: string) => Texture | null;
+  /** The agents' figures by agent id, kept by the ground layer (step 5: lit as a whole). */
+  readonly figures?: ReadonlyMap<number, Figure>;
   /** Dev/test: full light at px (0, h − 2) and (w − 2, h − 2) of the map (`?lightprobe`, the grade's mapping check). */
   readonly probe?: boolean;
 }
 
-export function createLightMap({ layout, findFrame, probe = false }: LightMapOptions): LightMap {
+export function createLightMap({ layout, findFrame, figures, probe = false }: LightMapOptions): LightMap {
   const rt = RenderTexture.create({
     width: 1,
     height: 1,
@@ -70,7 +75,34 @@ export function createLightMap({ layout, findFrame, probe = false }: LightMapOpt
   });
   const root = new Container({ label: 'light-map' });
   const pools = new Container({ label: 'light-pools' });
-  root.addChild(pools);
+  // Lit figures: their silhouettes first clear the pools' dither (erase), then carry one level each (normal, in their
+  // Y order so the front figure wins where two overlap). Two batches (the people atlas), only while someone is lit.
+  const erased = new Container({ label: 'light-figures-erase' });
+  const shapes = new Container({ label: 'light-figures', sortableChildren: true });
+  root.addChild(pools, erased, shapes);
+  const silhouettes: { erase: Sprite; shape: Sprite }[] = [];
+  let litFigures = 0;
+  const silhouette = (i: number, of: Sprite, offset: number, level: number): void => {
+    let pair = silhouettes[i];
+    if (!pair) {
+      const erase = new Sprite({ roundPixels: true });
+      erase.blendMode = 'erase';
+      const shape = new Sprite({ roundPixels: true });
+      erased.addChild(erase);
+      shapes.addChild(shape);
+      pair = { erase, shape };
+      silhouettes[i] = pair;
+    }
+    for (const s of [pair.erase, pair.shape]) {
+      s.visible = true;
+      s.texture = of.texture;
+      s.anchor.copyFrom(of.anchor);
+      s.scale.copyFrom(of.scale);
+      s.position.set(of.x + offset, of.y);
+    }
+    pair.shape.alpha = level;
+    pair.shape.zIndex = of.zIndex;
+  };
   // One white texture per pool size, shared by its sprites (alpha = the dithered step).
   const textures = new Map<string, Texture>();
   const poolTexture = (rx: number, ry: number, spill: boolean): Texture => {
@@ -134,6 +166,7 @@ export function createLightMap({ layout, findFrame, probe = false }: LightMapOpt
     update({ cycle, ambient, camX, scene, agents }) {
       const level = poolLevel(cycle);
       lit = [];
+      litFigures = 0;
       if (level <= 0) return false;
       const offset = layerOffset(camX, 1);
       const place = (sprite: Sprite, light: NightLight): void => {
@@ -160,12 +193,31 @@ export function createLightMap({ layout, findFrame, probe = false }: LightMapOpt
         const sprite = torches[i];
         if (sprite) sprite.visible = false;
       }
+      // Figures: one level at the feet (no dither), the корогва with its bearer.
+      let k = 0;
+      litFigures = 0;
+      if (figures) {
+        for (const pose of agents) {
+          const figure = figures.get(pose.id);
+          if (!figure?.sprite.visible || !figure.sprite.renderable) continue;
+          const at = lightAt(lit, pose.x, pose.ground);
+          if (at <= 0) continue;
+          litFigures += 1;
+          silhouette(k++, figure.sprite, offset, at);
+          if (figure.cloth) silhouette(k++, figure.cloth, offset, at);
+        }
+      }
+      for (let i = k; i < silhouettes.length; i++) {
+        const pair = silhouettes[i];
+        if (pair) pair.erase.visible = pair.shape.visible = false;
+      }
       return true;
     },
     render(renderer) {
       renderer.render({ container: root, target: rt, clear: true, clearColor: [0, 0, 0, 0] });
     },
     spots: () => lit,
+    lit: () => litFigures,
     destroy() {
       root.destroy({ children: true });
       for (const texture of textures.values()) texture.destroy(true);
