@@ -1,6 +1,6 @@
 # 015. Night light as a light map inside the grade, not an overlay over the figures
 
-- Status: Accepted (owner 2026-11-28: one «fire» LUT for every key; `MAX_DRAW_CALLS` 14 → 17 at night; task M4-15a)
+- Status: Accepted, built in M4-15a (owner 2026-11-28: one «fire» LUT for every key; `MAX_DRAW_CALLS` 14 → 17 at night; task M4-15a)
 - Date: 2026-11-28
 - Amends: ADR 001 (atmosphere pipeline: «one blended `ColorMapFilter` LUT», light pools in the ungraded light layer)
 

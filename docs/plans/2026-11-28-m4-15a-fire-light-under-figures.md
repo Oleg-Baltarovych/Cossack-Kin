@@ -1,6 +1,6 @@
 # M4-15a — Render: світло вогнища під фігурами
 
-- Status: **Approved** (власник 2026-11-28) · Owner: lead-developer · Рев'юери: art-director, code-reviewer · Розмір: **L**
+- Status: **Done** (2026-11-29; approved by the owner 2026-11-28) · Owner: lead-developer · Рев'юери: art-director, code-reviewer · Розмір: **L**
 - Залежн.: M4-15. Блокує: M4-17 (baselines нічних кадрів знімаються вже з новим світлом).
 - SPEC refs: §6.2 (шар 7), §6.3 (порядок рендеру), §12.4 (бюджети) · ART-BIBLE §3, §8.2, §8.3, §8.7 · ADR 001, **015** (нове) · `.claude/rules/{render,art,testing}.md`
 - Звідки: art-director, рев'ю M4-15 («Відкладено» у плані M4). Уночі пул світла вогнища — спрайт зі змішуванням альфа в шарі 7, **поверх** агентів: дизер gold 2 × 0.6 заміщує пікселі спрайта, фігура в ядрі розчиняється до контуру (Характерник), обличчя козака на `sich.fire.w` — холодний синій «череп» (нічний LUT без жодного теплого світла на шкірі). M4-15 обійшов це, посадивши героїв на рідкий край пулу; кожен наступний край з вогнищами впав би в ту саму пастку.
@@ -48,3 +48,9 @@
 1. Один LUT «під вогнем» на всі ключі (у сутінки `L` малий).
 2. `MAX_DRAW_CALLS` 14 → 17 для нічних кадрів — погоджено (SPEC-ліміт 30).
 3. Героїв ближче до серця вогнища — лише за словом art-director після цієї задачі, у ній же.
+
+## Результат (2026-11-29)
+- Збудовано: `lightAt`/`propLights`/`torchLight` (`nightLights.ts`), `FIRE_GRADE` → `public/luts/fire.png`, `LitGradeFilter` (`atmosphere/litGrade.ts`) замість `ColorMapFilter`, карта світла `render/lightMap.ts` (калюжі, смолоскипи, маяк; силуети фігур erase + normal), `?lightprobe` + `light-map.spec`, `stats.lit`. Коміти bd5aaed, 5e4205f, e21fefa, 9cfad85, 9667ed1, 8427fe6 + docs.
+- Крок 3: `screens.spec` + `raid-squad.spec` @screens на 390 — 255 з 256 PNG байт у байт із main (різниця — лише цифри fps в оверлеї). Нічні кадри +3 draw calls, `MAX_DRAW_CALLS` 17.
+- Відхилення: Pixi компілює GLSL фільтрів як WebGL1 — карта читається `texture()` у центрі px, а не `texelFetch`; `FIRE_GRADE` сильно піднімає темні (земля Січі — earth 0–2) і має saturation 0.5 (порядок тонів у червоних); Кобзар уночі — `dx` 18 → 12 (art-director: середнє кільце світла).
+- Відкрито: baselines Linux (dispatch `update_snapshots`); art-director (опційно) — крива `[0, 0.32]`/`[0.1, 0.45]` для контрасту фігур; `pixi-filters` більше не імпортується в `src/` — прибрати залежність окремою задачею.
