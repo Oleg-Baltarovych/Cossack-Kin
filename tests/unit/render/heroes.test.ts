@@ -21,6 +21,7 @@ import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import type { VisualTiers } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { applyOffline } from '../../../src/core/offline.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { nodeOf } from '../../../src/render/agents/graph.ts';
 import {
@@ -46,7 +47,14 @@ const heroSpawn = (id: HeroId): HeroSpawn => {
 };
 const KOBZAR = heroSpawn('kobzar');
 const KHARAKTERNYK = heroSpawn('kharakternyk');
-const KOBZAR_VISITOR = SPAWNS.find((s): s is VisitorSpawn => s.routine === 'visitor' && s.visitor === 'kobzar');
+const KOBZAR_VISITOR = ((): VisitorSpawn => {
+  const s = SPAWNS.find((v): v is VisitorSpawn => v.routine === 'visitor' && v.visitor === 'kobzar');
+  if (!s) throw new Error('no wandering кобзар on the scene');
+  return s;
+})();
+const VISITOR_ID = SPAWNS.indexOf(KOBZAR_VISITOR);
+const VISIT_S = VISITOR_SCHEDULE.visitors.kobzar.durationS;
+const visit = (slot: number, elapsedS: number) => ({ visitor: 'kobzar' as const, slot, elapsedS, durationS: VISIT_S });
 const NOON = 13 * 60;
 const NIGHT = 23 * 60;
 
@@ -155,6 +163,50 @@ describe('heroes in the agents (M4-15)', () => {
     expect(poseOf(agentPoses(pool), KOBZAR)).toMatchObject({ ...placeOf(KOBZAR.night), anim: KOBZAR.night.anim });
   });
 
+  it('at dawn the Кобзар walks from the Sich fire back to the tavern', () => {
+    const heroes = scene(['kobzar']);
+    const pool = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NIGHT, heroes));
+    expect(poseOf(agentPoses(pool), KOBZAR)).toMatchObject(placeOf(KOBZAR.night));
+    const dawn = ctxOf(COSSACK_DAY.from, heroes);
+    stepInPlace(pool, 1, dawn);
+    expect(poseOf(agentPoses(pool), KOBZAR)?.anim).toBe('walk');
+    stepInPlace(pool, 120 * TICK_HZ, dawn);
+    expect(poseOf(agentPoses(pool), KOBZAR)).toMatchObject({ ...placeOf(KOBZAR.day), anim: KOBZAR.day.anim });
+  });
+
+  it("a hero mid-walk when the hour turns again goes on to the new hour's place", () => {
+    const heroes = scene(['kobzar']);
+    const pool = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, heroes));
+    stepInPlace(pool, 10 * TICK_HZ, ctxOf(COSSACK_DAY.until, heroes));
+    const midway = poseOf(agentPoses(pool), KOBZAR);
+    expect(midway?.anim).toBe('walk');
+    expect(midway).not.toMatchObject(placeOf(KOBZAR.day));
+    // The hour turns back to day before he reaches the fire: he ends at the tavern, not in the Sich.
+    stepInPlace(pool, 120 * TICK_HZ, ctxOf(COSSACK_DAY.from, heroes));
+    expect(poseOf(agentPoses(pool), KOBZAR)).toMatchObject({ ...placeOf(KOBZAR.day), anim: KOBZAR.day.anim });
+  });
+
+  it('a pool made while a hero is present puts him at his place even if his join was live (a stale `live` never replays)', () => {
+    for (const minutes of [NOON, NIGHT]) {
+      const pool = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(minutes, scene(['kobzar'], ['kobzar'])));
+      const place = minutes === NOON ? KOBZAR.day : KOBZAR.night;
+      expect(poseOf(agentPoses(pool), KOBZAR)).toMatchObject({ ...placeOf(place), anim: place.anim });
+      stepInPlace(pool, TICK_HZ, ctxOf(minutes, scene(['kobzar'], ['kobzar'])));
+      expect(poseOf(agentPoses(pool), KOBZAR)).toMatchObject({ ...placeOf(place), anim: place.anim });
+    }
+  });
+
+  it('the Кобзар who comes while the wandering кобзар still plays sits aside; with no visit he takes his own place', () => {
+    if (KOBZAR.aside === undefined) throw new Error('content: the Кобзар has no aside place');
+    const tavern = nodeOf(GRAPH, KOBZAR.day.at);
+    const pool = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, scene([]), { visit: visit(7, 200) }));
+    stepInPlace(pool, 1, ctxOf(NOON, scene(['kobzar']), { visit: visit(7, 201) }));
+    expect(poseOf(agentPoses(pool), KOBZAR)).toMatchObject({ x: tavern.x + KOBZAR.aside, ground: tavern.ground });
+    const alone = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, scene([])));
+    stepInPlace(alone, 1, ctxOf(NOON, scene(['kobzar'])));
+    expect(poseOf(agentPoses(alone), KOBZAR)).toMatchObject(placeOf(KOBZAR.day));
+  });
+
   it('a hero gone from the state (a reset) is gone from the scene', () => {
     const pool = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, scene(['kobzar'])));
     stepInPlace(pool, 1, ctxOf(NOON, scene([])));
@@ -162,22 +214,48 @@ describe('heroes in the agents (M4-15)', () => {
   });
 
   it('while the Кобзар is there the wandering кобзар takes up no new visit; one under way runs to its end', () => {
-    expect(KOBZAR_VISITOR?.hero).toBe('kobzar');
-    const visitorId = SPAWNS.indexOf(KOBZAR_VISITOR as VisitorSpawn);
-    const durationS = VISITOR_SCHEDULE.visitors.kobzar.durationS;
-    const visit = (slot: number, elapsedS: number) => ({ visitor: 'kobzar' as const, slot, elapsedS, durationS });
+    expect(KOBZAR_VISITOR.hero).toBe('kobzar');
     const visitorPose = (heroes: HeroesScene, slot: number, elapsedS: number) => {
       const pool = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, heroes, { visit: visit(slot, elapsedS) }));
-      return agentPoses(pool).find((p) => p.id === visitorId);
+      return agentPoses(pool).find((p) => p.id === VISITOR_ID);
     };
-    expect(visitorPose(scene([]), 7, durationS / 2)).toBeDefined();
-    expect(visitorPose(scene(['kobzar']), 7, durationS / 2)).toBeUndefined();
+    expect(visitorPose(scene([]), 7, VISIT_S / 2)).toBeDefined();
+    expect(visitorPose(scene(['kobzar']), 7, VISIT_S / 2)).toBeUndefined();
 
-    const pool = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, scene([]), { visit: visit(7, 100) }));
-    stepInPlace(pool, 1, ctxOf(NOON, scene(['kobzar'], ['kobzar']), { visit: visit(7, 101) }));
-    expect(agentPoses(pool).find((p) => p.id === visitorId)).toBeDefined();
-    stepInPlace(pool, 1, ctxOf(NOON, scene(['kobzar'], ['kobzar']), { visit: visit(8, 1) }));
-    expect(agentPoses(pool).find((p) => p.id === visitorId)).toBeUndefined();
+    // The same visit goes on exactly as it would without the hero: walking in, then playing at his spot.
+    const withHero = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, scene([]), { visit: visit(7, 1) }));
+    const without = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 1, ctxOf(NOON, scene([]), { visit: visit(7, 1) }));
+    for (const e of [2, 60, VISIT_S / 2]) {
+      stepInPlace(withHero, 1, ctxOf(NOON, scene(['kobzar'], ['kobzar']), { visit: visit(7, e) }));
+      stepInPlace(without, 1, ctxOf(NOON, scene([]), { visit: visit(7, e) }));
+      const a = agentPoses(withHero).find((p) => p.id === VISITOR_ID);
+      expect(a, `${String(e)} s`).toBeDefined();
+      expect(a).toEqual(agentPoses(without).find((p) => p.id === VISITOR_ID));
+    }
+    expect(agentPoses(withHero).find((p) => p.id === VISITOR_ID)?.anim).toBe('play');
+    stepInPlace(withHero, 1, ctxOf(NOON, scene(['kobzar'], ['kobzar']), { visit: visit(8, 1) }));
+    expect(agentPoses(withHero).find((p) => p.id === VISITOR_ID)).toBeUndefined();
+  });
+
+  it('appending the heroes and their fire place moves nobody else: same seed, same poses', () => {
+    // The land before M4-15: no hero spawns, no `sich.fire.s` (a leaf off `sich.fire`).
+    const old = {
+      nodes: GRAPH.nodes.filter((n) => n.id !== 'sich.fire.s'),
+      edges: GRAPH.edges.filter((e) => e[0] !== 'sich.fire.s' && e[1] !== 'sich.fire.s'),
+    };
+    const others = SPAWNS.filter((sp) => sp.routine !== 'hero');
+    for (const heroes of [undefined, scene(['kobzar', 'kharakternyk'])])
+      for (const minutes of [NOON, NIGHT]) {
+        const ctx = ctxOf(minutes, heroes, { cossacks: AGENT_BUDGET.cossack });
+        const now = createAgents(GRAPH, SPAWNS, AGENT_BUDGET, 3, ctx);
+        const before = createAgents(old, others, AGENT_BUDGET, 3, ctx);
+        for (let k = 0; k < 4; k++) {
+          stepInPlace(now, 30 * TICK_HZ, ctx);
+          stepInPlace(before, 30 * TICK_HZ, ctx);
+          const ids = new Set(HEROES.map((h) => SPAWNS.indexOf(h)));
+          expect(agentPoses(now).filter((p) => !ids.has(p.id))).toEqual(agentPoses(before));
+        }
+      }
   });
 });
 
@@ -223,11 +301,20 @@ describe('heroes through the bridge (M4-15)', () => {
     const after = { ...before, heroes: { ...before.heroes, kobzar: 1 }, story: { seen: [...STORY_BEAT_IDS] } };
     const joined: GameEvent[] = [{ type: 'HeroJoined', id: 'kobzar' }];
     expect(heroesOf(after, first, joined).kobzar).toEqual({ present: true, live: true });
-    expect(heroesOf(after, first, [...joined, { type: 'OfflineApplied' } as GameEvent]).kobzar.live).toBe(false);
-    expect(heroesOf(after, first, [{ type: 'StateReplaced' }]).kobzar.live).toBe(false);
+    const absence = applyOffline(before, T0 + 3600_000).events.filter((e) => e.type === 'OfflineApplied');
+    expect(absence).toHaveLength(1);
+    expect(heroesOf(after, first, [...joined, ...absence]).kobzar.live).toBe(false);
     expect(heroesOf(after, null, joined).kobzar.live).toBe(false);
     // The others keep their entries.
     expect(heroesOf(after, first, joined).kharakternyk).toBe(first.kharakternyk);
+  });
+
+  it('a join that comes with a replaced state (a load, a reset) is not live', () => {
+    const before = beforeKobzar();
+    const first = heroesOf(before, null, []);
+    const after = { ...before, heroes: { ...before.heroes, kobzar: 1 }, story: { seen: [...STORY_BEAT_IDS] } };
+    const replaced: GameEvent[] = [{ type: 'StateReplaced' }, { type: 'HeroJoined', id: 'kobzar' }];
+    expect(heroesOf(after, first, replaced).kobzar).toEqual({ present: true, live: false });
   });
 
   it('a Кобзар who comes on a tick is live; one who came in an absence or with a loaded save is not', () => {

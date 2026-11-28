@@ -543,6 +543,11 @@ interface HeroBase<Id extends string> extends SpawnBase<Id> {
   readonly routine: 'hero';
   readonly role: 'hero';
   readonly hero: HeroId;
+  /**
+   * Px beside his day node instead of `day.dx` when he goes to his day place while the visitor he replaces (the
+   * visitor whose `hero` he is) is still in the village, finishing a visit at his own place; absent = never aside.
+   */
+  readonly aside?: number;
 }
 
 /**

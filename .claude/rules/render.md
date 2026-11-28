@@ -43,3 +43,4 @@ paths:
 - Halt spots of the raid squad sit clear of the drill block and the cannon: moving maidan props needs a new look at `sich.raid.*`. Review raid shots with `state=chests` (`state=raids` has too small a squad).
 - The work-done cue is a `glint` star, never the coin (nothing from the economy); none under `?freeze`.
 - New spawns go at the END of the land's agent list: an agent's id is its spawn index and seeds its walk — an insert moves every later agent in old baselines. Heroes (`routine: 'hero'`) follow `ctx.heroes` (absent = none, so no-game shots stay put); a hero is live only when the bridge saw his `HeroJoined` without an absence.
+- A fire's warm light pool is a dither drawn over the agents: a mid-grey figure in its bright core dissolves into an outline. Seat night people on the pool's sparse edge (heads dark against the core), and look at the zoomed night shot at 390 and 412.

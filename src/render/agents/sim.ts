@@ -150,7 +150,9 @@ export interface AgentContext {
 
 /**
  * A hero as the scene shows him (M4-15): whether he has come, and whether he came while the game ran (`live`: he walks
- * out of his door) or not (an absence, a loaded save: he is simply at his place).
+ * out of his door) or not (an absence, a loaded save: he is simply at his place). `live` is read once, on the tick he
+ * turns from absent to present; a pool made later (one per world) puts a present hero at his place whatever `live`
+ * says, so a stale `live` never walks him out again (tested).
  */
 export interface HeroScene {
   readonly present: boolean;
@@ -1307,6 +1309,18 @@ const heroHere = (ctx: AgentContext, hero: HeroId): boolean => ctx.heroes?.[hero
 const heroPlace = (ctx: AgentContext, spawn: HeroSpawn): HeroSpawn['day'] =>
   cossackHours(ctx.minutes) ? spawn.day : spawn.night;
 
+/** Whether the visitor `hero` replaces is in the village now, on a visit taken up before he came. */
+const replacedVisiting = (pool: AgentPool, hero: HeroId): boolean =>
+  pool.agents.some((a) => a.spawn.routine === 'visitor' && a.spawn.hero === hero && a.activity.kind === 'visit');
+
+/** Px beside the hour's place: aside by day while the visitor he replaces still finishes a visit (looked up then). */
+const heroDx = (ctx: AgentContext, pool: AgentPool, spawn: HeroSpawn): number => {
+  const place = heroPlace(ctx, spawn);
+  return place === spawn.day && spawn.aside !== undefined && replacedVisiting(pool, spawn.hero)
+    ? spawn.aside
+    : place.dx;
+};
+
 /** Settles a hero at the hour's place, facing its way, in its pose. */
 function heroSettle(ctx: AgentContext, agent: Agent, spawn: HeroSpawn): void {
   const place = heroPlace(ctx, spawn);
@@ -1316,8 +1330,7 @@ function heroSettle(ctx: AgentContext, agent: Agent, spawn: HeroSpawn): void {
 
 /** Off to the hour's place (this tick); a pause when he cannot get there. */
 function heroGo(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: HeroSpawn, t: number): void {
-  const place = heroPlace(ctx, spawn);
-  goTo(ctx, pool, agent, place.at, 'hero', place.dx, t);
+  goTo(ctx, pool, agent, heroPlace(ctx, spawn).at, 'hero', heroDx(ctx, pool, spawn), t);
 }
 
 /** At the end of his walk: settled when it ended at the hour's place, else (the hour turned meanwhile) off again. */
@@ -1328,8 +1341,7 @@ function heroArrive(ctx: AgentContext, agent: Agent, spawn: HeroSpawn): void {
 
 /** Puts a hero at the hour's place (one who came in an absence, or before the pool was made). */
 function placeHero(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: HeroSpawn): void {
-  const place = heroPlace(ctx, spawn);
-  atNode(pool.graph, agent, place.at, place.dx);
+  atNode(pool.graph, agent, heroPlace(ctx, spawn).at, heroDx(ctx, pool, spawn));
   heroSettle(ctx, agent, spawn);
 }
 
