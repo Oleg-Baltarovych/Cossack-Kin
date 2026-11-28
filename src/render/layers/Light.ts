@@ -8,9 +8,8 @@
 //   reaching the meadow through the gaps; `low` = a fan of 5 static beams clipped by the bluffs and the horizon, faded
 //   out while the sun is behind a cloud. The GodrayFilter variant was dropped (blur over the pixel grid, no occlusion,
 //   the slowest). Additive, plus ≤ 40 dust motes in the brighter light;
-// - night lights (ART-16): warm pools on the ground under the campfire (flickering) and in front of every building
-//   with a night mask (alpha-blended right after the haze band, so they batch with it), and summer fireflies (≤ 40,
-//   additive, with the dust) — sprites in world positions, by the emissive level.
+// - summer fireflies at night (ART-16, ≤ 40, additive, with the dust) — sprites in world positions, by the emissive
+//   level. The warm pools of fires, windows and torches left this layer for the light map (M4-15a, render/lightMap.ts).
 import { BufferImageSource, Container, Sprite, Texture, type BLEND_MODES } from 'pixi.js';
 import type { WorldLayout } from '../../content/villages/khortytsia.layout.ts';
 import { layerOffset } from '../camera.ts';
@@ -23,12 +22,10 @@ import {
   LOW_CLOUD,
   RAY_LOOKS,
   RAYS,
-  POOLS,
   QUALITY_TIERS,
-  TORCH_LIGHT,
 } from '../atmosphere/config.ts';
 import { emissiveLevel } from '../atmosphere/emissive.ts';
-import { fireflies, flicker, paintPool, paintSpill, poolLook } from '../atmosphere/nightLights.ts';
+import { fireflies } from '../atmosphere/nightLights.ts';
 import { claimParticles } from '../fx/registry.ts';
 import type { DayCycle } from '../atmosphere/dayCycle.ts';
 import { lutBucket } from '../atmosphere/grading.ts';
@@ -48,10 +45,8 @@ import {
 } from '../atmosphere/rays.ts';
 import { skyPixel } from '../atmosphere/skyPaint.ts';
 import { rampColor } from '../palette.ts';
-import { plotShown } from '../scene.ts';
 import type { Quality, Weather } from '../settings.ts';
 import { cloudX } from './Clouds.ts';
-import { propFrames } from './Ground.ts';
 import { createRain } from './rainLayer.ts';
 import { hazeCover } from '../zones.ts';
 import { airHaze, PLANE_ROWS } from './landscape.ts';
@@ -95,13 +90,11 @@ export interface LightLayerOptions {
   readonly weather: Weather;
   readonly quality: Quality | null;
   readonly layout: WorldLayout;
-  /** Scene atlas lookup, `null` for a missing frame (which props have a night mask, and their width). */
-  readonly findFrame: (name: string) => Texture | null;
   /** «Менше руху»: no dust, fireflies or splashes; everything else holds a still frame (ART-18). */
   readonly lessMotion: boolean;
 }
 
-export function createLightLayer({ weather, quality, layout, findFrame, lessMotion }: LightLayerOptions): WorldLayer {
+export function createLightLayer({ weather, quality, layout, lessMotion }: LightLayerOptions): WorldLayer {
   // Mutable: the auto-detect may switch the tier once (ART-18); the shafts are rebuilt on the next resize.
   let variant = rayVariant(quality);
   let tier: typeof RAYS.high | typeof RAYS.med = variant === 'occlusion-full' ? RAYS.high : RAYS.med;
@@ -110,58 +103,11 @@ export function createLightLayer({ weather, quality, layout, findFrame, lessMoti
     const haze = new Sprite({ roundPixels: true, label: 'haze-band' });
     const rays = new Container({ label: 'rays' });
     const dust = new Container({ label: 'dust' });
-    const night = new Container({ label: 'light-pools' });
     const flyLayer = new Container({ label: 'fireflies' });
-    // Rain (ART-17) after the pools: normal blend, so haze, pools and rain are one batch.
+    // Rain (ART-17) right after the haze band: normal blend, so haze and rain are one batch.
     const rain = weather === 'rain' ? createRain(layout) : null;
     rain?.setBudget(lessMotion ? 0 : budget.splashes, budget.rainFar);
-    container.addChild(haze, night, ...(rain ? [rain.container] : []), rays, dust, flyLayer);
-    // Light pools: one texture per size, shared by the sprites (fire: round; windows: a spill from the wall foot, by
-    // the building's width).
-    const poolTextures = new Map<string, CpuTexture>();
-    const poolTexture = (rx: number, ry: number, color: number, spill = false): Texture => {
-      const key = `${spill ? 's' : 'p'}:${String(rx)}:${String(ry)}:${String(color)}`;
-      let tex = poolTextures.get(key);
-      if (!tex) {
-        const img = (spill ? paintSpill : paintPool)(rx, ry, color);
-        tex = cpuTexture(img.w, img.h, img.pixels);
-        poolTextures.set(key, tex);
-      }
-      return tex.texture;
-    };
-    // Flicker seeds count props from their zone's first one (M2-01): each zone keeps the flicker of its M-ART scene.
-    const zoneOf = (x: number): number => layout.zones.findIndex((z) => x >= z.x0 && x < z.x1);
-    const pools = layout.props.flatMap((prop, i) => {
-      const zone = zoneOf(prop.x);
-      const seed = i - layout.props.findIndex((q) => zoneOf(q.x) === zone);
-      const mask = findFrame(propFrames(prop.sprite).emissive);
-      const look = poolLook(prop, mask ? mask.width : null);
-      if (!look) return [];
-      const sprite = new Sprite({
-        texture: poolTexture(look.rx, look.ry, rampColor(look.color[0], look.color[1]), look.spill),
-        roundPixels: true,
-      });
-      // A spill's top row (the wall foot) sits on its row; a round pool centres on it.
-      sprite.anchor.set(0.5, look.spill ? 0 : 0.5);
-      night.addChild(sprite);
-      // A fire's pool centres on the flames; a window spill lies on the ground in front of the wall.
-      const { fire, below, dx } = look;
-      return [{ prop, sprite, fire, seed, below, dx, alpha: look.alpha }];
-    });
-    // Guards' torches (M2-19): one pool per guard holding a torch this frame, made on first need and reused.
-    const torchPools: Sprite[] = [];
-    const torchPool = (i: number): Sprite => {
-      const known = torchPools[i];
-      if (known) return known;
-      const sprite = new Sprite({
-        texture: poolTexture(TORCH_LIGHT.rx, TORCH_LIGHT.ry, rampColor(TORCH_LIGHT.color[0], TORCH_LIGHT.color[1])),
-        roundPixels: true,
-      });
-      sprite.anchor.set(0.5);
-      night.addChild(sprite);
-      torchPools[i] = sprite;
-      return sprite;
-    };
+    container.addChild(haze, ...(rain ? [rain.container] : []), rays, dust, flyLayer);
     // A firefly at its blink peak: the lit px with a dim + of 4 neighbours (1/4), white so the tint colours it.
     const flyPeakBuf = cpuTexture(
       3,
@@ -243,9 +189,7 @@ export function createLightLayer({ weather, quality, layout, findFrame, lessMoti
       free();
       claim.release();
       rain?.dispose();
-      for (const tex of poolTextures.values()) tex.texture.destroy(true);
       flyPeak.destroy(true);
-      poolTextures.clear();
     };
 
     /** Clouds on screen this frame as ellipses (footprints of the generated sprites). */
@@ -320,7 +264,7 @@ export function createLightLayer({ weather, quality, layout, findFrame, lessMoti
         applyBudget();
         if (size) rebuild(size);
       },
-      update: ({ minutes, ambient: seconds, cycle, camX, scene, cameraMoving, nowMs, skyY, agents }) => {
+      update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY }) => {
         if (!size || !hazeBuf) return;
         const bucket = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
         if (bucket !== hazeKey) {
@@ -336,44 +280,11 @@ export function createLightLayer({ weather, quality, layout, findFrame, lessMoti
           hazeBuf.source.update();
         }
 
-        // Night lights: pools and fireflies follow the emissive level (off by day), in world positions.
+        // Fireflies follow the emissive level (off by day), in world positions.
         const level = emissiveLevel(cycle);
-        const poolLevel = Math.max(0, (level - POOLS.from) / (1 - POOLS.from));
-        night.visible = poolLevel > 0;
         flyLayer.visible = level > 0.5 && weather === 'clear';
         rain?.update(seconds, cycle, camX);
         haze.x = layerOffset(camX, 1);
-        if (level > 0.01) {
-          const offset = layerOffset(camX, 1);
-          for (const p of pools) {
-            // A window pool only in front of a building that stands (M1-19).
-            p.sprite.visible = plotShown(p.prop.plot, scene.tiers, scene.variants);
-            p.sprite.position.set(p.prop.x + p.dx + offset, horizon + p.prop.ground + p.below);
-            const f = p.fire ? flicker(seconds, p.seed) : flicker(seconds * 0.25, p.seed, 0.125);
-            p.sprite.alpha = Math.round(p.alpha * poolLevel * f * 8) / 8;
-          }
-        }
-        // Torch pools follow the guards (agent poses, M2-19); seeded per guard so two torches never flicker as one.
-        let torches = 0;
-        if (level > 0.01) {
-          const offset = layerOffset(camX, 1);
-          for (const pose of agents) {
-            if (pose.anim !== 'torch' || torches >= TORCH_LIGHT.max) continue;
-            const sprite = torchPool(torches);
-            torches += 1;
-            sprite.visible = true;
-            sprite.position.set(
-              pose.x + (TORCH_LIGHT.dx ?? 0) * pose.facing + offset,
-              horizon + pose.ground + TORCH_LIGHT.below,
-            );
-            const f = flicker(seconds, TORCH_LIGHT.seedBase + pose.id);
-            sprite.alpha = Math.round(TORCH_LIGHT.alpha * poolLevel * f * 8) / 8;
-          }
-        }
-        for (let i = torches; i < torchPools.length; i++) {
-          const sprite = torchPools[i];
-          if (sprite) sprite.visible = false;
-        }
         // Fireflies of each zone's area on screen (M2-01): one shared pool; an area gets the tier's limit per
         // FIREFLIES.span px of its width (the M-ART farm: all of it), so the density holds across a zone edge.
         if (flyLayer.visible && flyLimit > 0 && flies.length > 0) {

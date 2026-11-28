@@ -42,6 +42,8 @@ export interface DebugParams {
   readonly lineup: false | LineupSet;
   /** Wind level for shots of calm / storm (M2-29 B3); `null` = the game's wind. */
   readonly wind: Wind | null;
+  /** Fully lit light-map px at the bottom corners of the frame (M4-15a: the grade ↔ light-map mapping, e2e). */
+  readonly lightprobe: boolean;
 }
 
 export const DEBUG_DEFAULTS: DebugParams = {
@@ -58,6 +60,7 @@ export const DEBUG_DEFAULTS: DebugParams = {
   still: false,
   lineup: false,
   wind: null,
+  lightprobe: false,
 };
 
 type Parser<T> = (raw: string) => T | undefined;
@@ -145,6 +148,7 @@ export function parseDebugParams(search: string, mode: string): DebugParams {
     still: read('still', parseFlag),
     lineup: read('lineup', parseLineup),
     wind: read('wind', oneOf(WINDS)),
+    lightprobe: read('lightprobe', parseFlag),
   };
 }
 
@@ -169,5 +173,6 @@ export function toRenderSettings(params: DebugParams): RenderSettings {
     lessMotion: params.still,
     lineup: params.lineup,
     fixedWind: params.wind,
+    lightProbe: params.lightprobe,
   };
 }

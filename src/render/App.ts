@@ -23,6 +23,7 @@ import { KHORTYTSIA_WORLD, type ZoneId } from '../content/villages/khortytsia.la
 import { dayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel } from './atmosphere/emissive.ts';
 import { createGrading, gradeCycle, loadLuts } from './atmosphere/grading.ts';
+import { createLightMap } from './lightMap.ts';
 import { frame, frameLookup, loadAtlases, unloadAtlases, WORLD_ATLASES, type Atlases } from './atlases.ts';
 import { framedY, layerOffset, levelView, revealY, skyShift, split } from './camera.ts';
 import { skyPixel } from './atmosphere/skyPaint.ts';
@@ -318,7 +319,12 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       weather: settings.weather,
       quality: settings.quality ?? AUTO_QUALITY.start,
       lessMotion: settings.lessMotion,
-      findFrame,
+    });
+    // Night light (M4-15a, ADR 015): fires, windows, torches and the beacon light the graded world through a light map.
+    const lightMap = createLightMap({ layout, findFrame, probe: __CK_DEBUG__ && settings.lightProbe });
+    disposers.push(() => {
+      grading.setLightMap(null);
+      lightMap.destroy();
     });
     const water = createWater(worldRT, layout.river, settings.weather);
     disposers.push(() => {
@@ -447,6 +453,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       canvas.style.width = `${String(vp.deviceW / dpr)}px`;
       canvas.style.height = `${String(vp.deviceH / dpr)}px`;
       worldRT.resize(target.width, target.height, 1);
+      lightMap.resize(target.width, target.height, horizonY(target.height));
       const size = { viewW: target.width, viewH: target.height, worldW: WORLD.width };
       for (const layer of layers) layer.resize(size);
       post.resize(size);
@@ -609,6 +616,10 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
         if (shakeY === 0) shakeFrom = null;
       }
       upscale.y = (shakeY - camY) * lv.scale;
+      // The light map first, only on a night with light (its own target; by day the grade reads none).
+      const lit = lightMap.update(frameInfo);
+      grading.setLightMap(lit ? lightMap.source : null);
+      if (lit) lightMap.render(app.renderer);
       app.renderer.render({ container: world, target: worldRT, clear: true });
       water.render(app.renderer, frameInfo.ambient, frameInfo.cycle, cam.worldPx, skyY);
       app.renderer.render({ container: worldTop, target: worldRT, clear: false });

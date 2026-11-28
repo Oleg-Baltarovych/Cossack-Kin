@@ -46,6 +46,8 @@ export interface RenderSettings {
   readonly lineup: false | LineupSet;
   /** Dev/test: sails, sway and smoke at this wind level whatever the game's wind is; `null` = the game's. */
   readonly fixedWind: Wind | null;
+  /** Dev/test (`?lightprobe`): two fully lit light-map px at the frame's bottom corners (M4-15a mapping check). */
+  readonly lightProbe: boolean;
 }
 
 /** The dev lineups (`?lineup`, `?lineup=raid`). */
@@ -65,4 +67,5 @@ export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
   lessMotion: false,
   lineup: false,
   fixedWind: null,
+  lightProbe: false,
 };
