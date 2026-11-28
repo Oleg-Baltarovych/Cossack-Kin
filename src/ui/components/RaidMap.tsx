@@ -48,6 +48,7 @@ import { useDeviceSnap } from '../hooks/useDeviceSnap.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
+import { SourceLines } from './SourceLines.tsx';
 import { raidWhere, regionName } from '../raidText.ts';
 import { squadStride, useRaidMapAtlas, type MapSprite, type RaidMapAtlas } from '../raidMap.ts';
 import { grantedText } from '../rewards.ts';
@@ -256,6 +257,7 @@ function OfferCard({ offer, slot, onStarted }: { offer: RaidOfferView; slot: num
             {name}
           </h3>
           <p className={styles.when}>{text.t('ui.map.when', { time: text.dur(offer.durationSec), back })}</p>
+          <SourceLines field="raidTimeMult" className={styles.when} />
         </header>
         {weak && (
           <p className={styles.need}>

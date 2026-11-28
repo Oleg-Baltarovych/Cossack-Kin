@@ -13,8 +13,10 @@ import { DocumentPhase } from './components/DocumentPhase.tsx';
 import { Hud } from './components/Hud.tsx';
 import { Panel, type Reveal } from './components/Panel.tsx';
 import { RaidChest } from './components/RaidChest.tsx';
-import { RaidMap } from './components/RaidMap.tsx';
+import { LazySlot, retryable } from './components/LazySlot.tsx';
+import type { RaidMapProps } from './components/RaidMap.tsx';
 import { ReturnModal } from './components/ReturnModal.tsx';
+import { SourcesWindow } from './components/Sources.tsx';
 import { StoryModal } from './components/StoryModal.tsx';
 import { TapFeedback } from './components/TapFeedback.tsx';
 import { TierBanner } from './components/TierBanner.tsx';
@@ -26,8 +28,15 @@ import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
+import { SourcesContext, type SourceField } from './sources.ts';
 import { EMPTY_QUEUE, shownBeat, storyQueue } from './storyQueue.ts';
 import styles from './App.module.css';
+
+// The raid map is its own chunk (M4-14): a window never on screen at start, and the start scripts have a budget
+// (check:dist, startup.spec). While it loads, or if it failed, an opaque plate stands where it will be.
+const RAID_MAP = retryable<RaidMapProps>(() =>
+  import('./components/RaidMap.tsx').then((m) => ({ default: m.RaidMap })),
+);
 
 export function App({ game }: { game: Game }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -86,6 +95,8 @@ export function App({ game }: { game: Game }) {
  * return window, before the story beats (a beat a claim fired waits for the chest). The map is opaque and covers the
  * whole screen, so under it HUD and panel are also hidden (laid out, not painted): at 412@3.5 the screen's last device
  * row is half outside the 915-css viewport and showed the sheet's text through the map's edge (M3 deferred 8).
+ * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
+ * wait for it, the save notice and the return window close it.
  */
 export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game['notice'] }) {
   const away = useGame((s) => s.returnReport !== null);
@@ -104,13 +115,21 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
     }, []),
   );
   const [mapSlot, setMapSlot] = useState<number | null>(null);
+  const [sources, setSources] = useState<SourceField | null>(null);
+  const closeSources = useCallback(() => {
+    setSources(null);
+  }, []);
   useEffect(() => {
-    if (away || noticeOpen) setMapSlot(null);
+    if (away || noticeOpen) {
+      setMapSlot(null);
+      setSources(null);
+    }
   }, [away, noticeOpen]);
   const chest = away || noticeOpen ? null : (chests.waiting[0] ?? null);
   const mapOpen = mapSlot !== null && !away && !noticeOpen && chest === null;
-  const beat = shownBeat(queue, away || noticeOpen || mapOpen || chest !== null);
-  const windowOpen = away || noticeOpen || mapOpen || chest !== null || beat !== null;
+  const sourcesOpen = sources !== null && !away && !noticeOpen && chest === null && !mapOpen;
+  const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null);
+  const windowOpen = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null;
   useDialogFocus(windowOpen);
   // A tap on a building opens its row in the sheet (SPEC §3.3, M2-13); a tap on open ground earns (TapFeedback).
   const [reveal, setReveal] = useState<Reveal | null>(null);
@@ -128,24 +147,32 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
       <CoinFlight buildingAt={buildingAt}>
         <TapFeedback world={world} />
         <div className={styles.layer} inert={windowOpen} data-covered={mapOpen ? '' : undefined}>
-          <Hud />
-          <Panel
-            onZone={(zone) => world?.focusZone(zone)}
-            zoneSource={world?.onZoneChange}
-            reveal={reveal}
-            onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
-            onSelect={(building) => world?.mark(building)}
-            onChooseRaid={setMapSlot}
-          />
+          <SourcesContext value={setSources}>
+            <Hud />
+            <Panel
+              onZone={(zone) => world?.focusZone(zone)}
+              zoneSource={world?.onZoneChange}
+              reveal={reveal}
+              onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
+              onSelect={(building) => world?.mark(building)}
+              onChooseRaid={setMapSlot}
+            />
+          </SourcesContext>
         </div>
         <TierBanner />
+        {sourcesOpen && <SourcesWindow field={sources} onClose={closeSources} />}
         {mapOpen && (
-          <RaidMap
-            slot={mapSlot}
-            onClose={() => {
-              setMapSlot(null);
-            }}
-          />
+          <div className={styles.mapSlot}>
+            <LazySlot
+              of={RAID_MAP}
+              props={{
+                slot: mapSlot,
+                onClose: () => {
+                  setMapSlot(null);
+                },
+              }}
+            />
+          </div>
         )}
         {/* The save notice first: the return window waits under it, the story beats under both. */}
         {noticeOpen ? (

@@ -126,6 +126,14 @@
   gap: calc(4 * var(--px)) calc(6 * var(--px));
 }
 
+/* Who lowers the price («-5 % · Кобзар», M4-14): a quiet line of its own over the note and the button. */
+.discount {
+  flex: 1 0 100%;
+  margin: 0;
+  text-align: right;
+  color: var(--ui-desc);
+}
+
 .note {
   flex: 1 1 auto;
   display: flex;

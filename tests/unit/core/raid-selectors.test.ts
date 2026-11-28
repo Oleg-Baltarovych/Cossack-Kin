@@ -119,6 +119,8 @@ describe('raidSlotsView (§0.1 П4)', () => {
       region: 'porohy',
       returnAt: running.returnAt,
       again: null,
+      // No hero shortens raids here: «Ще раз» reads the tier's own duration.
+      againSec: raidTier('h1').durationSec,
     });
     expect(v.filter((x) => x.kind === 'returned')).toHaveLength(2);
     for (const key of ['success', 'loot', 'raid', 'ducats', 'glory', 'relic']) expect(v[0]).not.toHaveProperty(key);

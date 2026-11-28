@@ -296,7 +296,7 @@ export interface RaidPreview {
  * ms — fixed at the start and stored as `returnAt` (ADR 013, Q8). `raidTimeMult` ≥ `RAIDS.minTimeMult` (its floor), so
  * this stays in the v5 gate's window [ceil(durMs × minTimeMult), durMs]: IEEE multiplication is monotone.
  */
-function raidDurationMs(state: GameState, tier: RaidTierId): number {
+export function raidDurationMs(state: GameState, tier: RaidTierId): number {
   return Math.ceil(raidTier(tier).durationSec * MS_PER_SEC * steadyModifiers(state).raidTimeMult);
 }
 

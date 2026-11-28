@@ -32,13 +32,14 @@ import { BUY_MODES } from '../../content/economy.ts';
 import { LANGS, type GameState } from '../../core/state.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
-import { cultureClaimable } from '../../core/culture-selectors.ts';
+import { cultureClaimable, modifierBreakdown } from '../../core/culture-selectors.ts';
 import { raidClaimable } from '../../core/raid-selectors.ts';
 import { farmRowView, questClaimable, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lessMotion } from '../motion.ts';
+import { useOpenSources } from '../sources.ts';
 import { QuestList, QuestStrip } from './QuestStrip.tsx';
 import { RaidsBlock } from './Raids.tsx';
 import { Treasury } from './Treasury.tsx';
@@ -219,6 +220,35 @@ function SichList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
         <SichRow key={id} id={id} mode={mode} highlighted={id === marks.lit} current={id === marks.current} />
       ))}
     </ul>
+  );
+}
+
+/** The offline limit the game uses now (seconds), from the breakdown's own fold. */
+const selectOfflineCap = (s: GameState): number => modifierBreakdown(s, 'offlineCapSec').value;
+
+/** «Поки тебе немає»: the offline limit, a tap opens its sources (M4-14, SPEC §3.5 «Подача»). */
+function OfflineLimit() {
+  const { t, dur } = useText();
+  const open = useOpenSources();
+  const cap = useGame(selectOfflineCap);
+  const what = t('ui.sources.field.offlineCapSec');
+  return (
+    <section className={styles.settings}>
+      <h2 className={styles.title}>{t('ui.offline.title')}</h2>
+      <p className={styles.offline}>
+        <span>{what}</span>
+        <button
+          type="button"
+          className={styles.offlineValue}
+          aria-label={t('ui.sources.label', { what, value: dur(cap) })}
+          onClick={() => {
+            open('offlineCapSec');
+          }}
+        >
+          {dur(cap)}
+        </button>
+      </p>
+    </section>
   );
 }
 
@@ -714,6 +744,7 @@ export function Panel({
             <>
               <QuestList onGo={onGo} />
               <Treasury />
+              <OfflineLimit />
               <Settings />
             </>
           )}

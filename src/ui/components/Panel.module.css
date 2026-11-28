@@ -209,6 +209,23 @@
   font-weight: normal;
 }
 
+/* «Поки тебе немає» (M4-14): the limit's line is the tap box of its chip (≥ 44 px). */
+.offline {
+  position: relative;
+  margin: 0;
+  min-height: var(--tap, 44px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6 * var(--px));
+  color: var(--ui-body);
+}
+
+.offlineValue {
+  composes: tapNumber from '../skin.module.css';
+  color: var(--ui-name);
+}
+
 /* Something to claim (M2-25, SPEC §6.7): a 4×4 crimson dot with an ink rim at the tab's top right. */
 .tab {
   position: relative;

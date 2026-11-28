@@ -34,12 +34,21 @@
 }
 
 .power {
-  margin: 0;
+  composes: tapNumber from '../skin.module.css';
+  position: relative;
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));
   white-space: nowrap;
   color: var(--ui-body);
+}
+
+/* Its tap box grows down into the first squad card's text, never up over the mode picker (M4-14); the cards' own
+   buttons are positioned and later in the tree, so they stay on top of it. */
+.power::after {
+  top: 0;
+  height: var(--tap, 44px);
+  transform: none;
 }
 
 .relics {
@@ -212,6 +221,7 @@
 }
 
 .button {
+  position: relative;
   flex: none;
   min-width: calc(72 * var(--px));
   min-height: var(--tap, 44px);

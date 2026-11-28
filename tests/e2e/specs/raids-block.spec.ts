@@ -41,9 +41,12 @@ const blockProblems = (page: Page, name: string) =>
     const root = document.documentElement;
     const tap = parseFloat(getComputedStyle(root).getPropertyValue('--tap'));
     const out: string[] = [];
-    for (const b of box.querySelectorAll<HTMLElement>('button'))
-      if (b.offsetHeight < tap - 1 || b.scrollWidth > b.clientWidth + 1)
-        out.push(`button ${b.textContent}: ${String(b.offsetHeight)} px`);
+    // A chip's tap box is its ::after (the power that opens its sources, M4-14: no layout height to spare).
+    for (const b of box.querySelectorAll<HTMLElement>('button')) {
+      const height = Math.max(b.offsetHeight, parseFloat(getComputedStyle(b, '::after').height) || 0);
+      if (height < tap - 1 || b.scrollWidth > b.clientWidth + 1)
+        out.push(`button ${b.textContent}: ${String(height)} px`);
+    }
     for (const e of box.querySelectorAll<HTMLElement>('p:not([role="status"]), li span'))
       if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
     for (const li of box.querySelectorAll<HTMLElement>('li'))

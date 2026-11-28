@@ -21,3 +21,12 @@
 .layer > * {
   pointer-events: auto;
 }
+
+/* Where the lazy raid map stands (M4-14): opaque like the map, so its loading line or retry never shows the covered
+   layer; the map itself is a full-screen window over it. */
+.mapSlot {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: var(--ui-panel);
+}

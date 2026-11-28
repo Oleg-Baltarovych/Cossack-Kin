@@ -18,3 +18,41 @@
     inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-plinth-lo),
     inset 0 calc(-1 * var(--plinth, 6) * var(--px)) 0 var(--ui-plinth);
 }
+
+/* A number that opens its sources (plan M4-14, UX audit H3): a raised wood chip around the number itself (ADR 014's
+   control recipe), 1 px of padding inside a -1-px margin — the line keeps its height (the HUD's and the half sheet's
+   budgets, ui.md). Its tap box is a transparent ::after over the nearest positioned ancestor (the whole block is the
+   target), at least 44 px high and centred on it. */
+.tapNumber {
+  margin: calc(-1 * var(--px)) calc(-1 * var(--px));
+  padding: var(--px) calc(2 * var(--px));
+  font: inherit;
+  line-height: inherit;
+  word-spacing: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: var(--ui-control);
+  border: none;
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tapNumber::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: max(100%, var(--tap, 44px));
+  transform: translateY(-50%);
+}
+
+.tapNumber:active {
+  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
+}
+
+.tapNumber:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}

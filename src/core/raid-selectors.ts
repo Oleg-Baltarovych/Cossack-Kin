@@ -10,6 +10,7 @@ import {
   MS_PER_SEC,
   powerEnough,
   previewRaid,
+  raidDurationMs,
   raidPower,
   raidReady,
   raidTier,
@@ -62,6 +63,12 @@ export type RaidSlotView =
        * is too weak for that tier now (the claim itself frees the slot).
        */
       readonly again: RaidSlotBlock;
+      /**
+       * Seconds the «Ще раз» start would roll: the tier's duration × the steady `raidTimeMult` of now (M4-14), not the
+       * span of the raid that came back. The claim it follows could bring the Характерник (his beat counts wins); that
+       * once-per-game start is shorter than this reads.
+       */
+      readonly againSec: number;
     };
 
 /**
@@ -75,7 +82,15 @@ export function raidSlotsView(state: GameState, now: number): readonly RaidSlotV
     if (x.kind === 'idle') return { kind: 'idle', slot, blocked: ready };
     const { tier, region, startedAt, returnAt } = x.raid;
     if (x.kind === 'returned' || returnAt <= now)
-      return { kind: 'returned', slot, tier, region, returnAt, again: powerEnough(power, tier) ? null : 'power' };
+      return {
+        kind: 'returned',
+        slot,
+        tier,
+        region,
+        returnAt,
+        again: powerEnough(power, tier) ? null : 'power',
+        againSec: raidDurationMs(state, tier) / MS_PER_SEC,
+      };
     const span = returnAt - startedAt;
     return {
       kind: 'running',

@@ -59,12 +59,16 @@ export function lastTwoTokens(line: string): readonly [string, string] {
 
 const DURATION: ReadonlySet<EffectAmount['unit']> = new Set(['offlineCapSec', 'gloryCapSec', 'raidSec']);
 
-/** The absolute line (П4): «Дохід: 1,2тис./с → 1,3тис./с»; at the max only the number now. */
+/**
+ * The absolute line (П4): «Дохід: 1,2тис./с → 1,3тис./с»; at the max only the number now. A raid's time names the raid
+ * it measures, the map's suggested one (M4-14): «Похід: 4 год → 3 год 52 хв».
+ */
 export function amountLine(text: Text, a: EffectAmount): string {
   const f = (v: Big | number): string => (typeof v === 'number' && DURATION.has(a.unit) ? text.dur(v) : text.num(v));
+  const tier = a.unit === 'raidSec' ? { tier: text.t(`raid.tier.${a.tier}.name`) } : {};
   return a.after === null
-    ? text.t(`ui.amount.${a.unit}`, { value: f(a.now) })
-    : text.t(`ui.amount.${a.unit}.change`, { now: f(a.now), after: f(a.after) });
+    ? text.t(`ui.amount.${a.unit}`, { ...tier, value: f(a.now) })
+    : text.t(`ui.amount.${a.unit}.change`, { ...tier, now: f(a.now), after: f(a.after) });
 }
 
 export const sameBig = (a: Big | null, b: Big | null): boolean => (a === null || b === null ? a === b : a.eq(b));
@@ -73,7 +77,12 @@ const sameValue = (a: Big | number | null, b: Big | number | null): boolean =>
   a === null || b === null || typeof a === 'number' || typeof b === 'number' ? a === b : a.eq(b);
 
 const sameAmount = (a: EffectAmount | null, b: EffectAmount | null): boolean =>
-  a === null || b === null ? a === b : a.unit === b.unit && sameValue(a.now, b.now) && sameValue(a.after, b.after);
+  a === null || b === null
+    ? a === b
+    : a.unit === b.unit &&
+      sameValue(a.now, b.now) &&
+      sameValue(a.after, b.after) &&
+      (a.unit !== 'raidSec' || (b.unit === 'raidSec' && a.tier === b.tier));
 
 /** Equal lines, absolute numbers included. */
 export const sameEffects = (a: readonly EffectPreview[], b: readonly EffectPreview[]): boolean =>

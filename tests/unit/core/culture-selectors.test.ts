@@ -239,7 +239,8 @@ describe('preview = the state after the real action (M4-07, П4)', () => {
     expect(amount(ownerOf('gloryCapSec'), 'gloryCapSec')).toMatchObject({ now: mods.gloryCapSec });
     const tier = raidSuggested(s);
     const card = raidBoardView(s).offers.find((x) => x.tier === tier);
-    expect(amount(ownerOf('raidTime'), 'raidTime')).toMatchObject({ unit: 'raidSec', now: card?.durationSec });
+    // It names the raid it measures (M4-14): the map's suggested one, «Похід: 4 год → …».
+    expect(amount(ownerOf('raidTime'), 'raidTime')).toMatchObject({ unit: 'raidSec', tier, now: card?.durationSec });
   });
 
   it('a hero preview follows the picker: ×10 shows ten levels at their summed price', () => {
@@ -381,6 +382,8 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
             .filter((x) => same(x, f))
             .map((x) => x.source),
         );
+        // No row reads 0 (M4-14): the player never sees a source that adds nothing.
+        expect(b.sources.every((x) => x.shown !== 0)).toBe(true);
         for (const x of b.sources) expect(x.shown).toBe(b.unit === 'percent' ? effectPercent(x.share) : x.share);
         const total = b.sources.reduce((sum, x) => sum + x.share, 0);
         expect(b.shownTotal).toBe(b.unit === 'percent' ? effectPercent(total) : total);

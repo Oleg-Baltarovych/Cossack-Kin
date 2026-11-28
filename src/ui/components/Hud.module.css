@@ -24,6 +24,7 @@
 }
 
 .currency {
+  position: relative;
   margin: 0;
   display: grid;
   gap: calc(2 * var(--px));
@@ -50,9 +51,16 @@
   line-height: 1;
 }
 
+/* The income opens its sources (M4-14): the chip keeps the line's height; the block is its tap box. */
 .rate {
+  composes: tapNumber from '../skin.module.css';
+  justify-self: start;
   font-size: var(--font-s);
   color: var(--ui-gain);
+}
+
+.currency:last-child .rate {
+  justify-self: end;
 }
 
 .stats {
