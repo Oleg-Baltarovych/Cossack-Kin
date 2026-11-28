@@ -129,3 +129,17 @@ describe('scene lights (M4-15a): fires, windows, torches, the beacon', () => {
     expect(right.seed).toBe(TORCH_LIGHT.seedBase + 7);
   });
 });
+
+describe('the Кобзар by the Sich fire (M4-15a, art-director): warm, not on the pool’s rim', () => {
+  it('his night seat is in the fire pool’s middle ring, as lit as the kozaks round the fire', () => {
+    const kobzar = KHORTYTSIA_WORLD.agents.find((s) => s.routine === 'hero' && s.hero === 'kobzar');
+    if (kobzar?.routine !== 'hero') throw new Error('no Кобзар on the scene');
+    const node = KHORTYTSIA_WORLD.paths.nodes.find((n) => n.id === kobzar.night.at);
+    if (!node) throw new Error(`no node ${kobzar.night.at}`);
+    const fires = propLights(KHORTYTSIA_WORLD, () => null)
+      .filter((l) => l.prop.sprite === 'campfire')
+      .map((l) => ({ ...l.light, level: 1 }));
+    // At full light (level 1) the middle ring is ½; the rim ⅛.
+    expect(lightAt(fires, node.x + kobzar.night.dx, node.ground)).toBeGreaterThanOrEqual(0.5);
+  });
+});

@@ -477,7 +477,8 @@ const VISITORS: readonly AgentSpawn<KhortytsiaNode>[] = [
 /**
  * The heroes (M4-15, plan Q10): the Кобзар who stayed — by day he plays left of the tavern door, before the whitewashed
  * wall by the window and the bench (10 px further left while the wandering кобзар still finishes a visit at his own
- * place), at night by the Sich fire on its east side, 4 px clear of the standing Cossack there; he comes out of the
+ * place), at night by the Sich fire on its east side in the middle ring of its light (M4-15a, art-director: the warmest
+ * figure, not on the rim), 8 px right of the Cossack with the pipe there; he comes out of the
  * tavern. The Характерник sits with his pipe by the cold fire by day (no Cossack stands there by day: it is the free
  * Cossack's night place) and at night below the fire on the left edge of its light (night readability, M4-11); he comes
  * out of the kurin.
@@ -491,7 +492,7 @@ const HEROES_ON_SCENE: readonly AgentSpawn<KhortytsiaNode>[] = [
     home: 'suburb.tavern',
     day: { at: 'suburb.tavern', dx: -30, facing: 1, anim: 'play' },
     aside: -40,
-    night: { at: 'sich.fire.e', dx: 18, facing: -1, anim: 'play' },
+    night: { at: 'sich.fire.e', dx: 12, facing: -1, anim: 'play' },
     speed: 12,
     phase: 0,
   },
