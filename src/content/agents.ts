@@ -1,22 +1,25 @@
 // People and carts walking the settlement (plan M2-16, SPEC §6.4, §12.4): who may walk, how many, and the shape of a
 // land's path graph. Data and types only — path finding and stepping live in render/agents/ (cosmetic, never state).
+import type { HeroId } from './heroes.ts';
 import type { SichBuildingId } from './sich.ts';
 import type { FarmBuildingId } from './villages/khortytsia.ts';
 import type { VisitorId } from './visitors.ts';
 
 /** Who walks (plan Q11): villagers stay outside the Sich; Cossacks go anywhere; visitors and carts come in M2-20/21. */
-export type AgentRole = 'villager' | 'cossack' | 'visitor' | 'cart';
+export type AgentRole = 'villager' | 'cossack' | 'visitor' | 'cart' | 'hero';
 
 /**
  * Agents alive at once on the whole world (plan Q11, SPEC §12.4 «селян ≤ 25»): Cossacks beyond 16 stay abstract (UI
  * count only), food carts ≤ 3. Visitors: ≤ 2 poses on the scene — the timetable brings one visitor at a time (M2-21),
- * and the чумак comes with his віз; every visitor kind has its agent, out of sight between visits.
+ * and the чумак comes with his віз; every visitor kind has its agent, out of sight between visits. Heroes (M4-15): the
+ * Кобзар and the Характерник, each once he has come (the otaman walks among the Cossacks) — not counted as Cossacks.
  */
 export const AGENT_BUDGET: Readonly<Record<AgentRole, number>> = {
   villager: 25,
   cossack: 16,
   visitor: 2,
   cart: 3,
+  hero: 2,
 };
 
 /**
@@ -143,9 +146,19 @@ export type KobzarSprite = typeof VISITOR_SPRITES.kobzar;
 /** Visitors with walk/idle only. */
 export type WalkerVisitorSprite = Exclude<VisitorSprite, KobzarSprite>;
 
+/** The Характерник (M4-11, `people` atlas): walk 6@10, idle 4@6 and the Cossacks' `sit-smoke` 2@2. */
+export type KharakternykSprite = 'kharakternyk.a';
+
 /** Person sprites (`<stem>/walk/NN`, `<stem>/idle/NN`, `<entity>.<variant>@shadow/<anim>/NN`). */
 export type PersonSprite =
-  KozakSprite | OtamanSprite | GuardSprite | GirlSprite | VillagerSprite | VisitorSprite | RaidSprite;
+  | KozakSprite
+  | OtamanSprite
+  | GuardSprite
+  | GirlSprite
+  | VillagerSprite
+  | VisitorSprite
+  | RaidSprite
+  | KharakternykSprite;
 
 /**
  * Villager animations beyond walk/idle (M2-17, SPEC §6.4), frames `<VillagerSprite>/<anim>/<nn>` in the `people` atlas,
@@ -335,6 +348,7 @@ export const isKobzarAnim = (anim: PersonAnim): anim is KobzarAnim => anim in KO
 export const isVisitorSprite = (sprite: AgentSprite): sprite is VisitorSprite =>
   (Object.values(VISITOR_SPRITES) as readonly string[]).includes(sprite);
 export const isKobzarSprite = (sprite: AgentSprite): sprite is KobzarSprite => sprite === VISITOR_SPRITES.kobzar;
+export const isKharakternykSprite = (sprite: AgentSprite): sprite is KharakternykSprite => sprite === 'kharakternyk.a';
 
 /**
  * Food carts (M2-20, `people` atlas `viz.<load>`): a pair of oxen and a віз, loaded on the way to the Sich gate, empty
@@ -515,10 +529,49 @@ export interface VisitorSpawn<Id extends string = string> extends SpawnBase<Id> 
   readonly spots: readonly Spot<Id>[];
   readonly stay: 'idle' | KobzarAnim;
   readonly cart?: true;
+  /**
+   * The hero who stays for good in this visitor's place (M4-15, plan Q10): once he has come, the visitor takes up no
+   * new visit (a visit already under way runs to its end); the core timetable is unchanged.
+   */
+  readonly hero?: HeroId;
 }
 
+/** Where a hero is at an hour (M4-15): `dx` px beside a node, facing, in a pose his sprite has. */
+export type HeroPlace<Id extends string, Anim extends string> = Spot<Id> & { readonly anim: Anim };
+
+interface HeroBase<Id extends string> extends SpawnBase<Id> {
+  readonly routine: 'hero';
+  readonly role: 'hero';
+  readonly hero: HeroId;
+  /**
+   * Px beside his day node instead of `day.dx` when he goes to his day place while the visitor he replaces (the
+   * visitor whose `hero` he is) is still in the village, finishing a visit at his own place; absent = never aside.
+   */
+  readonly aside?: number;
+}
+
+/**
+ * A hero on the scene (M4-15, SPEC §3.5, plan Q10): there once he has come (core `heroesSceneView`, never before), by
+ * day (`COSSACK_DAY` hours) at his `day` place, at night at his `night` place, walking between them at the turn of the
+ * hour; one who comes while the game runs walks out of his `home` door, one who came in an absence is simply there.
+ * Nothing magic: he sits, plays, smokes, stands.
+ */
+export type HeroSpawn<Id extends string = string> = HeroBase<Id> &
+  (
+    | {
+        readonly sprite: KobzarSprite;
+        readonly day: HeroPlace<Id, 'idle' | KobzarAnim>;
+        readonly night: HeroPlace<Id, 'idle' | KobzarAnim>;
+      }
+    | {
+        readonly sprite: KharakternykSprite;
+        readonly day: HeroPlace<Id, 'idle' | 'sit-smoke'>;
+        readonly night: HeroPlace<Id, 'idle' | 'sit-smoke'>;
+      }
+  );
+
 export type AgentSpawn<Id extends string = string> =
-  WanderSpawn<Id> | VillagerSpawn<Id> | CossackSpawn<Id> | CartSpawn<Id> | VisitorSpawn<Id>;
+  WanderSpawn<Id> | VillagerSpawn<Id> | CossackSpawn<Id> | CartSpawn<Id> | VisitorSpawn<Id> | HeroSpawn<Id>;
 
 /**
  * A cart's trip (plan M2-20), cosmetic: `reach` = px from the cart's pivot to the leading ox's nose (the generator's
@@ -589,6 +642,7 @@ export function spawnNodes<Id extends string>(s: AgentSpawn<Id>): readonly Id[] 
   if (s.routine === 'villager') return [s.home, ...s.work, ...s.chat, s.night.at];
   if (s.routine === 'cart') return [s.home, s.depot.at, s.gate];
   if (s.routine === 'visitor') return [s.home, s.entry.at, ...s.spots.map((p) => p.at)];
+  if (s.routine === 'hero') return [s.home, s.day.at, s.night.at];
   switch (s.duty) {
     case 'rank':
       return [s.home, s.rank.at, ...s.haunts, ...(s.night.anim === 'indoors' ? [] : [s.night.at])];

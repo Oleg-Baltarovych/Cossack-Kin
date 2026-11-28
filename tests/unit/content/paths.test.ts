@@ -45,7 +45,7 @@ describe('khortytsia path graph content (plan M2-16)', () => {
   });
 
   it('spawns start and walk to known nodes their role may use, within the Q11 budgets', () => {
-    const counts: Record<AgentRole, number> = { villager: 0, cossack: 0, visitor: 0, cart: 0 };
+    const counts: Record<AgentRole, number> = { villager: 0, cossack: 0, visitor: 0, cart: 0, hero: 0 };
     for (const a of KHORTYTSIA_WORLD.agents) {
       counts[a.role] += 1;
       for (const id of spawnNodes(a)) {
@@ -91,7 +91,8 @@ describe('khortytsia villagers (plan M2-18)', () => {
   });
 
   it('homes are always open (no building), so everyone has somewhere to be on an empty plot', () => {
-    for (const a of KHORTYTSIA_WORLD.agents)
+    // A hero's home is the door he comes out of once he has come (M4-15): the Кобзар's tavern stands by then.
+    for (const a of KHORTYTSIA_WORLD.agents.filter((q) => q.routine !== 'hero'))
       expect(node(a.home)?.building, `${a.sprite} home ${a.home}`).toBeUndefined();
   });
 
@@ -139,7 +140,8 @@ describe('khortytsia night spots (art-director M2-18)', () => {
   it('a villager whose night spot is not standing goes in at a door that always stands', () => {
     for (const a of KHORTYTSIA_WORLD.agents) {
       // A food cart's or a visitor's home is the road node its depot / entry hangs off (M2-20, M2-21), not a door.
-      if (a.routine === 'cart' || a.routine === 'visitor') continue;
+      // A hero has no night spot to miss (M4-15): his places are where his hero beat finds the village.
+      if (a.routine === 'cart' || a.routine === 'visitor' || a.routine === 'hero') continue;
       const door = a.routine === 'wander' ? a.indoors : a.home;
       if (door === undefined) continue;
       const node = G.nodes.find((n) => n.id === door);

@@ -28,6 +28,8 @@ export interface WorldStats {
     readonly cossack: number;
     readonly visitor: number;
     readonly cart: number;
+    /** The Кобзар and the Характерник once they have come (M4-15). */
+    readonly hero: number;
   };
 }
 

@@ -64,9 +64,9 @@ describe('khortytsia sich layout (ART-11)', () => {
   it('is all Cossacks (no women on the Sich), stays inside the world and has the gate and towers on the rampart', () => {
     const s = KHORTYTSIA_SICH;
     // People on the graph (M2-16): whoever starts or walks to a Sich node past the gate is a Cossack (the gate is open
-    // to all: villagers stop there, food carts unload there, M2-20).
+    // to all: villagers stop there, food carts unload there, M2-20) — or a hero (M4-15: the Кобзар, the Характерник).
     const sichNodes = new Set(s.paths.nodes.filter((n) => n.kind !== 'gate').map((n) => n.id));
-    for (const a of W.agents.filter((q) => spawnNodes(q).some((n) => sichNodes.has(n)))) {
+    for (const a of W.agents.filter((q) => q.routine !== 'hero' && spawnNodes(q).some((n) => sichNodes.has(n)))) {
       expect(/^(kozak|otaman|vartovyi)\./.test(a.sprite), a.sprite).toBe(true);
     }
     for (const p of sceneProps(s.props)) {
@@ -193,17 +193,20 @@ describe('the continuous world (M2-01)', () => {
     // Only Cossacks walk the Sich's inside: a woman's sprite is always a villager, a Cossack's a Cossack (a food cart,
     // M2-20, is a cart; the visitors, M2-21, are visitors — the visitor role never enters a Cossack-only node).
     for (const a of W.agents) {
-      const role = /^(kozak|otaman|vartovyi)\./.test(a.sprite)
-        ? 'cossack'
-        : a.sprite.startsWith('viz.')
-          ? 'cart'
-          : isVisitorSprite(a.sprite)
-            ? 'visitor'
-            : 'villager';
+      const role =
+        a.routine === 'hero'
+          ? 'hero'
+          : /^(kozak|otaman|vartovyi)\./.test(a.sprite)
+            ? 'cossack'
+            : a.sprite.startsWith('viz.')
+              ? 'cart'
+              : isVisitorSprite(a.sprite)
+                ? 'visitor'
+                : 'villager';
       expect(a.role, a.sprite).toBe(role);
     }
     for (const n of W.paths.nodes.filter((q) => q.x >= sich.x0 && q.kind !== 'gate')) {
-      expect(n.only, n.id).toEqual(['cossack']);
+      expect(n.only, n.id).toEqual(['cossack', 'hero']);
     }
     for (const [id, scene] of SCENES) {
       for (const p of [...scene.props, ...scene.decals, ...scene.puddles]) {
