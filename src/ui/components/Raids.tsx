@@ -18,11 +18,12 @@ import type { RaidTierId, RegionId } from '../../content/raids.ts';
 import type { GameEvent } from '../../core/events.ts';
 import { raidSlotsView, relicsView, type RaidSlotView, type RelicView } from '../../core/raid-selectors.ts';
 import type { GameState } from '../../core/state.ts';
-import { raidPower, raidTier } from '../../core/systems/raids.ts';
+import { raidPower } from '../../core/systems/raids.ts';
 import { countdownShown, formatCountdown, formatReturnAt } from '../../i18n/index.ts';
 import { sameView, useAct, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lootText, raidWhere, tierName } from '../raidText.ts';
+import { useOpenSources } from '../sources.ts';
 import { Icon } from './Icon.tsx';
 import styles from './Raids.module.css';
 
@@ -215,7 +216,7 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
             disabled={again !== null}
             aria-label={text.t('ui.raids.againLabel', {
               tier: tierName(text, v.tier),
-              time: text.dur(raidTier(v.tier).durationSec),
+              time: text.dur(v.againSec),
             })}
             aria-describedby={again !== null ? noteId : undefined}
             onClick={(e) => {
@@ -300,6 +301,7 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
   const ref = useRef<HTMLElement>(null);
   const cards = useSlotCards();
   const power = useGame(selectPower);
+  const openSources = useOpenSources();
   const relics = useGame(selectRelics, sameRelics);
   const said = useRaidNews(cards);
   const returned = cards.filter((c) => c.v.kind === 'returned').length;
@@ -324,10 +326,24 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
         <h2 id={headingId} className={styles.heading}>
           {text.t('ui.raids.title')}
         </h2>
-        <p className={styles.power}>
+        {/* The army's power opens its sources (M4-14); the chip adds no height (the half sheet's peek). */}
+        <span className={styles.powerLine}>
           <Icon id="cossack" />
-          {text.t('ui.raids.power', { value: text.num(power) })}
-        </p>
+          <button
+            type="button"
+            className={styles.power}
+            data-chip=""
+            aria-label={text.t('ui.sources.label', {
+              what: text.t('ui.sources.field.powerMult'),
+              value: text.num(power),
+            })}
+            onClick={() => {
+              openSources('powerMult');
+            }}
+          >
+            {text.t('ui.raids.power', { value: text.num(power) })}
+          </button>
+        </span>
         {relics.length > 0 && (
           <ul className={styles.relics} aria-label={text.t('ui.raids.relics')}>
             {relics.map((r) => {

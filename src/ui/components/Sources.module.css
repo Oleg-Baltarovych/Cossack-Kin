@@ -1,0 +1,100 @@
+/* «… — джерела» (plan M4-14): the return window's wood panel and title band (one look for every window), the rows on
+   a sunken card, «Разом» under a rule, «Закрити» a raised control (no gold: nothing is bought or claimed here). */
+.backdrop {
+  composes: backdrop from './ReturnModal.module.css';
+}
+
+.dialog {
+  composes: dialog from './ReturnModal.module.css';
+}
+
+.title {
+  composes: title from './ReturnModal.module.css';
+}
+
+.body {
+  composes: body scroll from './ReturnModal.module.css';
+  padding: calc(6 * var(--px));
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: calc(4 * var(--px));
+}
+
+.row,
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(6 * var(--px));
+  overflow-wrap: anywhere;
+}
+
+.row {
+  color: var(--ui-name);
+}
+
+.value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-gain);
+}
+
+/* An absolute number (income/s, glory/s, power): tabular figures, plain body colour — the gain is the percent. */
+.amount {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-name);
+}
+
+.none {
+  margin: 0;
+  color: var(--ui-desc);
+}
+
+.now {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(6 * var(--px));
+  overflow-wrap: anywhere;
+  color: var(--ui-heading);
+}
+
+.total {
+  margin: 0;
+  padding-top: calc(4 * var(--px));
+  color: var(--ui-heading);
+  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
+}
+
+.close {
+  flex: none;
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(8 * var(--px));
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.close:active {
+  transform: translateY(var(--press-y));
+  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
+}
+
+.close:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}

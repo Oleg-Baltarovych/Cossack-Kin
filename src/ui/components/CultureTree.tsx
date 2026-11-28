@@ -20,6 +20,7 @@ import { EffectLine } from './EffectLine.tsx';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
+import { SourceLines } from './SourceLines.tsx';
 import { CULTURE_ICON } from '../icons.ts';
 import { Icon } from './Icon.tsx';
 import styles from './Culture.module.css';
@@ -314,6 +315,7 @@ function NodeCard({
         <span className={styles.factText}>{t(n.factKey)}</span>
       </button>
       <div className={styles.foot}>
+        {n.price !== null && <SourceLines field="cultureCostMult" className={styles.discount} />}
         {n.blocked !== null && (
           // Glory short on a node: quiet, like a ducat shortage — it comes by itself (M4-16a review); locks keep their icon.
           <p id={noteId} className={styles.note}>

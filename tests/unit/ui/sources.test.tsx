@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+// «… — джерела» (plan M4-14, §0.1 П3, Q15): a tap on the HUD income or glory, the army's power or the offline limit
+// opens a window with every source of that number from core `modifierBreakdown` — no zero rows, the rows add up to
+// «Разом» (`shownTotal`; a time field from its base to the limit the game uses). It focuses «Закрити», Esc closes it and
+// the focus comes back to the number. The raid card names who shortens the raid, a node's price who lowers it, and
+// «Ще раз» reads the time its start would roll.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { Big } from '../../../src/core/big.ts';
+import { modifierBreakdown, sourcesAmount, type ModifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { raidSlotsView } from '../../../src/core/raid-selectors.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { createStore } from '../../../src/core/store.ts';
+import { raidTier } from '../../../src/core/systems/raids.ts';
+import { formatBig, formatDuration, t } from '../../../src/i18n/index.ts';
+import { GameUi } from '../../../src/ui/App.tsx';
+import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+
+const T0 = 1_763_400_000_000;
+
+vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+afterEach(cleanup);
+
+/** A played land: every beat seen, the heroes at a few levels, a culture node learned, the Sich built up. */
+function late(): GameState {
+  const s = createInitialState({ seed: 5, now: T0 });
+  const levels = { ...s.village.levels };
+  for (const id of FARM_BUILDING_IDS) levels[id] = 25;
+  return {
+    ...s,
+    story: { seen: [...STORY_BEAT_IDS] },
+    currencies: { ...s.currencies, ducats: Big.from(1e9), glory: Big.from(1e9) },
+    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church: 1, maidan: 10 } },
+    army: { infantry: 400 },
+    culture: { 'music.dumy': 2, 'customs.vechornytsi': 1 },
+    heroes: { otaman: 3, kobzar: 2, kharakternyk: 5 },
+  };
+}
+
+function mount(state: GameState) {
+  const store = createStore(state);
+  render(
+    <GameProvider store={store} now={() => store.getState().time.lastSeen}>
+      <GameUi world={null} notice="none" />
+    </GameProvider>,
+  );
+  return store;
+}
+
+const num = (v: number): string => formatBig(Big.from(v), 'uk', 'words');
+const share = (b: ModifierBreakdown, v: number): string =>
+  b.unit === 'seconds'
+    ? t('uk', 'ui.sources.plusTime', { value: formatDuration('uk', v) })
+    : t('uk', b.reducing ? 'ui.sources.minus' : 'ui.sources.plus', { value: num(v) });
+
+async function rowsOf(dialog: HTMLElement): Promise<HTMLElement[]> {
+  await within(dialog).findByText(t('uk', 'ui.sources.total'));
+  return [...dialog.querySelectorAll<HTMLElement>('[data-row="source"]')];
+}
+
+describe('«… — джерела» (M4-14)', () => {
+  it('HUD income: the rows are the breakdown without zeros, they add up to «Разом»; Esc gives the focus back', async () => {
+    const s = late();
+    mount(s);
+    const b = modifierBreakdown(s, 'incomeMult');
+    expect(b.sources.length).toBeGreaterThan(1);
+    const button = screen.getByRole('button', { name: /^Дохід .* — джерела$/ });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.sources.title', { what: 'Дохід' }) });
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Закрити' }));
+    const rows = await rowsOf(dialog);
+    expect(rows).toHaveLength(b.sources.length);
+    for (const [i, x] of b.sources.entries()) expect(rows[i]?.textContent).toContain(share(b, x.shown));
+    expect(b.sources.every((x) => x.shown !== 0)).toBe(true);
+    expect(b.sources.reduce((sum, x) => sum + x.shown, 0)).toBe(b.shownTotal);
+    expect(dialog.querySelector('[data-row="total"]')?.textContent).toBe(`Разом${share(b, b.shownTotal)}`);
+    // The number itself (core sourcesAmount): without these bonuses, then now — the HUD's own.
+    const a = sourcesAmount(s, 'incomeMult');
+    const perSec = (v: Big | number): string =>
+      t('uk', 'ui.amount.ducatsPerSec', { value: formatBig(typeof v === 'number' ? Big.from(v) : v, 'uk', 'words') });
+    expect(dialog.querySelector('[data-row="base"]')?.textContent).toBe(`Без цих бонусів${perSec(a.without)}`);
+    expect(dialog.querySelector('[data-row="now"]')?.textContent).toBe(`Тепер${perSec(a.now)}`);
+    // Esc closes the window only: the half sheet under it stays open.
+    const panel = screen.getByRole('tabpanel');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(panel.hidden).toBe(false);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('HUD glory and the army power open their own fields', async () => {
+    const s = late();
+    mount(s);
+    fireEvent.click(screen.getByRole('button', { name: /^Слава .* — джерела$/ }));
+    let dialog = screen.getByRole('dialog', { name: 'Слава: джерела' });
+    expect(await rowsOf(dialog)).toHaveLength(modifierBreakdown(s, 'gloryMult').sources.length);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Закрити' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Січ/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Сила війська .* — джерела$/ }));
+    dialog = screen.getByRole('dialog', { name: 'Сила війська: джерела' });
+    const power = modifierBreakdown(s, 'powerMult');
+    const rows = await rowsOf(dialog);
+    expect(rows).toHaveLength(power.sources.length);
+    expect(rows.some((r) => r.textContent.startsWith(t('uk', 'hero.otaman.name')))).toBe(true);
+  });
+
+  it('the offline limit in «Ще»: from its base to the limit the game uses', async () => {
+    const s = late();
+    mount(s);
+    const b = modifierBreakdown(s, 'offlineCapSec');
+    expect(b.sources.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: /^Ще/ }));
+    const what = t('uk', 'ui.sources.field.offlineCapSec');
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('uk', 'ui.sources.label', { what, value: formatDuration('uk', b.value) }),
+      }),
+    );
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.sources.title', { what }) });
+    await rowsOf(dialog);
+    expect(dialog.querySelector('[data-row="base"]')?.textContent).toBe(`Основа${formatDuration('uk', b.base)}`);
+    expect(b.base + b.shownTotal).toBe(b.value);
+    expect(dialog.querySelector('[data-row="total"]')?.textContent).toBe(`Разом${formatDuration('uk', b.value)}`);
+  });
+
+  it('nothing gives a share yet: one line that says so, «Разом +0 %»', async () => {
+    const s = createInitialState({ seed: 5, now: T0 });
+    mount({ ...s, story: { seen: [...STORY_BEAT_IDS] } });
+    fireEvent.click(screen.getByRole('button', { name: /^Дохід .* — джерела$/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByText(t('uk', 'ui.sources.none'))).toBeTruthy();
+    expect(dialog.querySelectorAll('[data-row="source"]')).toHaveLength(0);
+    expect(dialog.querySelector('[data-row="total"]')).toBeNull();
+    expect(dialog.querySelector('[data-row="now"]')).not.toBeNull();
+  });
+});
+
+describe('who shortens and who lowers (M4-14)', () => {
+  it('«Ще раз» reads the time its start would roll, with the Характерник', () => {
+    const s0 = late();
+    const sent = createStore(s0);
+    sent.dispatch({ type: 'startRaid', slot: 0, tier: 'h1' }, T0);
+    const s = sent.getState();
+    const roll = s.raids.slots[0];
+    if (roll?.kind !== 'running') throw new Error('not sent');
+    const back = { ...s, time: { ...s.time, lastSeen: roll.raid.returnAt, maxSeen: roll.raid.returnAt } };
+    const view = raidSlotsView(back, back.time.lastSeen)[0];
+    if (view?.kind !== 'returned') throw new Error('not back');
+    mount(back);
+    act(() => {
+      fireEvent.click(screen.getByRole('tab', { name: /^Січ/ }));
+    });
+    const again = screen.getByRole('button', { name: /^Забрати й знову вирушити/ });
+    expect(view.againSec).toBeLessThan(raidTier('h1').durationSec);
+    expect(again.getAttribute('aria-label')).toBe(
+      t('uk', 'ui.raids.againLabel', {
+        tier: t('uk', 'raid.tier.h1.name'),
+        time: formatDuration('uk', view.againSec),
+      }),
+    );
+  });
+});

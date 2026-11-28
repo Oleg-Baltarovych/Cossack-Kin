@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEROES, type HeroDef } from '../../../src/content/heroes.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { applyAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -15,6 +15,7 @@ import { heroLevel, steadyModifiers } from '../../../src/core/modifiers.ts';
 import { applyOffline, tick } from '../../../src/core/offline.ts';
 import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { raidSlotsView } from '../../../src/core/raid-selectors.ts';
 import { previewRaid, rollRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
 
 const T0 = 1_763_400_000_000;
@@ -172,5 +173,52 @@ describe('a shortened raid: 0.1-s ticks = one advance = applyOffline', () => {
     expect(of(away.events, 'RaidReturned')).toEqual(returned);
     // Not a moment earlier: 1 ms before its returnAt the 30-min raid still runs.
     expect(advance(s, rollIn(s, 0).returnAt - 1).state.raids.slots[0]?.kind).toBe('running');
+  });
+});
+
+describe('«Ще раз» names the time its start would roll (M4-14, open item of M4-06)', () => {
+  it('a returned card carries the next start of its tier with the raidTimeMult of now, not the stored span', () => {
+    const tier: RaidTierId = 'h4';
+    const sent = start(game(5), tier, T0).state;
+    // He levels up while the squad is on the road: the raid keeps its time, the next start is shorter still.
+    const up = applyAction(sent, { type: 'levelHero', id: 'kharakternyk', mode: 10 }, T0 + SEC).state;
+    expect(heroLevel('kharakternyk', up)).toBe(15);
+    const back = T0 + durMs(tier);
+    const view = raidSlotsView(up, back)[0];
+    if (view?.kind !== 'returned') throw new Error('slot 0 is not back');
+    const next = previewRaid(up, tier).durationMs / SEC;
+    expect(view.againSec).toBe(next);
+    expect(next).toBeLessThan(durMs(tier) / SEC);
+    const roll = rollIn(up, 0);
+    expect(next).toBeLessThan((roll.returnAt - roll.startedAt) / SEC);
+  });
+});
+
+describe('«Ще раз» on the claim that brings the Характерник (M4-14 review)', () => {
+  it('the start rolls with the state after the claim, the card reads it', () => {
+    const beat = 'khortytsia.kharakternyk';
+    const trigger = STORY_BEATS.find((b) => b.id === beat)?.trigger;
+    if (trigger?.kind !== 'raidsWon') throw new Error('content: his beat counts wins');
+    const base = game(0);
+    const before: GameState = {
+      ...base,
+      story: { seen: base.story.seen.filter((id) => id !== beat) },
+      stats: { ...base.stats, raidsWon: trigger.count - 1 },
+    };
+    const sent = start(before, 'h1', T0).state;
+    const roll = rollIn(sent, 0);
+    const won: GameState = {
+      ...sent,
+      raids: {
+        ...sent.raids,
+        slots: sent.raids.slots.map((x, i) => (i === 0 ? { kind: 'running', raid: { ...roll, success: true } } : x)),
+      },
+    };
+    const view = raidSlotsView(won, roll.returnAt)[0];
+    if (view?.kind !== 'returned') throw new Error('slot 0 is not back');
+    const after = applyAction(won, { type: 'claimRaid', slot: 0, again: true }, roll.returnAt).state;
+    expect(heroLevel('kharakternyk', after)).toBe(1);
+    const again = rollIn(after, 0);
+    expect(again.returnAt - again.startedAt).toBe(view.againSec * SEC);
   });
 });

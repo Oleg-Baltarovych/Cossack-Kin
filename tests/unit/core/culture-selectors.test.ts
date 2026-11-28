@@ -17,6 +17,7 @@ import {
   heroesSceneView,
   heroesView,
   modifierBreakdown,
+  sourcesAmount,
   type BreakdownField,
   type CultureNodeView,
   type EffectAmount,
@@ -239,7 +240,8 @@ describe('preview = the state after the real action (M4-07, П4)', () => {
     expect(amount(ownerOf('gloryCapSec'), 'gloryCapSec')).toMatchObject({ now: mods.gloryCapSec });
     const tier = raidSuggested(s);
     const card = raidBoardView(s).offers.find((x) => x.tier === tier);
-    expect(amount(ownerOf('raidTime'), 'raidTime')).toMatchObject({ unit: 'raidSec', now: card?.durationSec });
+    // It names the raid it measures (M4-14): the map's suggested one, «Похід: 4 год → …».
+    expect(amount(ownerOf('raidTime'), 'raidTime')).toMatchObject({ unit: 'raidSec', tier, now: card?.durationSec });
   });
 
   it('a hero preview follows the picker: ×10 shows ten levels at their summed price', () => {
@@ -381,6 +383,8 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
             .filter((x) => same(x, f))
             .map((x) => x.source),
         );
+        // No row reads 0 (M4-14): the player never sees a source that adds nothing.
+        expect(b.sources.every((x) => x.shown !== 0)).toBe(true);
         for (const x of b.sources) expect(x.shown).toBe(b.unit === 'percent' ? effectPercent(x.share) : x.share);
         const total = b.sources.reduce((sum, x) => sum + x.share, 0);
         expect(b.shownTotal).toBe(b.unit === 'percent' ? effectPercent(total) : total);
@@ -485,5 +489,38 @@ describe('heroesSceneView (M4-07): who is present, no numbers', () => {
       present: { otaman: true, kobzar: false, kharakternyk: false },
     });
     expect(heroesSceneView({ ...fresh, heroes: { otaman: 1 } }).present.otaman).toBe(false);
+  });
+});
+
+describe("sourcesAmount (M4-14 review): the number without the field's sources and with them", () => {
+  const FIELDS = ['incomeMult', 'gloryMult', 'powerMult'] as const;
+  const asNum = (v: Big | number): number => (typeof v === 'number' ? v : v.toNumber());
+  it('now = the HUD number; without × (1 + Σ shares) = now (the shares add up on the base)', () => {
+    const s = late({
+      culture: { 'music.dumy': 2, 'music.maidan': 1, 'music.bandura': 1 },
+      heroes: { otaman: 3, kobzar: 2 },
+    });
+    const hud = hudView(s);
+    const live = {
+      incomeMult: hud.ducatsPerSec.toNumber(),
+      gloryMult: hud.gloryPerSec.toNumber(),
+      powerMult: hud.power,
+    };
+    for (const f of FIELDS) {
+      const a = sourcesAmount(s, f);
+      const b = modifierBreakdown(s, f);
+      expect(b.sources.length, f).toBeGreaterThan(0);
+      expect(asNum(a.now), f).toBe(live[f]);
+      const total = b.sources.reduce((sum, x) => sum + x.share, 0);
+      expect(Math.abs(asNum(a.without) * (1 + total) - asNum(a.now)) / asNum(a.now), f).toBeLessThan(1e-9);
+      expect(asNum(a.without), f).toBeLessThan(asNum(a.now));
+    }
+  });
+
+  it('with nothing in the field, without = now', () => {
+    const s = createInitialState({ seed: 5, now: T0 });
+    const a = sourcesAmount(s, 'powerMult');
+    expect(a).toMatchObject({ unit: 'power' });
+    expect(asNum(a.without)).toBe(asNum(a.now));
   });
 });

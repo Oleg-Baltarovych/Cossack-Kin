@@ -6,6 +6,7 @@ import {
   Component,
   lazy,
   Suspense,
+  useEffect,
   useState,
   type ComponentType,
   type LazyExoticComponent,
@@ -49,10 +50,44 @@ class Boundary extends Component<BoundaryProps, { readonly failed: boolean }> {
   }
 }
 
-export function LazySlot<P extends object>({ of, props }: { readonly of: Retryable<P>; readonly props: P }) {
+/**
+ * A way out while a window's chunk loads or after it failed (the raid map, M4-14 review): the rest of the UI is inert
+ * under it, so «Закрити» and Esc close it. Mounted only in those states — the loaded window has its own.
+ */
+function Exit({ onClose }: { readonly onClose: () => void }) {
+  const { t } = useText();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+  return (
+    <button type="button" className={styles.close} onClick={onClose}>
+      {t('ui.sources.close')}
+    </button>
+  );
+}
+
+export function LazySlot<P extends object>({
+  of,
+  props,
+  onClose,
+}: {
+  readonly of: Retryable<P>;
+  readonly props: P;
+  /** A window's chunk: its loading line and its failure get a «Закрити» (and Esc). */
+  readonly onClose?: () => void;
+}) {
   const { t } = useText();
   const [attempt, setAttempt] = useState(0);
   const Tab = of.current();
+  const exit = onClose && <Exit onClose={onClose} />;
   return (
     <Boundary
       key={attempt}
@@ -69,10 +104,22 @@ export function LazySlot<P extends object>({ of, props }: { readonly of: Retryab
           >
             {t('world.failed.retry')}
           </button>
+          {exit}
         </div>
       }
     >
-      <Suspense fallback={<p className={styles.loading}>{t('ui.loading')}</p>}>
+      <Suspense
+        fallback={
+          exit ? (
+            <div className={styles.failed}>
+              <p className={styles.text}>{t('ui.loading')}</p>
+              {exit}
+            </div>
+          ) : (
+            <p className={styles.loading}>{t('ui.loading')}</p>
+          )
+        }
+      >
         <Tab {...props} />
       </Suspense>
     </Boundary>

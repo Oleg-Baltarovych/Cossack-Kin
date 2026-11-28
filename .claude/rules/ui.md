@@ -15,7 +15,7 @@ paths:
 - No mock data in production UI; ads only through `AdsService` (`MockAds` in web/dev).
 
 ## Boundaries
-- Load `render/index.ts` only by dynamic `import()`; never import render runtime values statically (types and pure helpers like `render/viewport.ts`, `render/debug/params.ts` are fine; never `render/atmosphere/config.ts` — it pulls the layout into the start chunk). `check:dist` fails above 500 000 bytes of start scripts (≈ 494 KB after M4-13): a new tab or window that is not on screen at start goes in its own chunk (`React.lazy`, like «Культура»; its unit tests `await findBy…`).
+- Load `render/index.ts` only by dynamic `import()`; never import render runtime values statically (types and pure helpers like `render/viewport.ts`, `render/debug/params.ts` are fine; never `render/atmosphere/config.ts` — it pulls the layout into the start chunk). `check:dist` fails above 500 000 bytes of start scripts (≈ 484 KB prod after M4-14; the `--mode test` build that startup.spec measures carries ≈ 8 KB of debug code more, so keep prod ≤ ≈ 491 KB): a new tab or window that is not on screen at start goes in its own chunk (`React.lazy`, like «Культура»; its unit tests `await findBy…`). A lazy window passes `onClose` to `LazySlot`: its loading line and its failure need «Закрити» + Esc (the UI under it is inert).
 - Global CSS lives in `src/ui/global.css` (no inline `<style>`: CSP). React `style` (CSSOM) is allowed.
 - Time in components = the store's `time.lastSeen` (10 Hz, frozen under `?freeze`), never `Date.now`. Local clock text: `ms + settings.tzOffsetMin` formatted in `UTC`, the day by core `dayAt` — never the device zone.
 - Percents, chances and prices come from core views (`core/percent.ts`: `wholePercent` for chances, `effectPercent` — half-percent steps — for bonus lines; both floored); never computed in UI.
@@ -25,6 +25,7 @@ paths:
 
 ## Pixel and font
 - Press Start 2P: 1000 units/em = 8 font px; crisp only at whole device px (`uiScale`). Its space is a full cell → `word-spacing: -0.5em` on #root, buttons need `word-spacing: inherit`. No ⚙ or − (U+2212) glyphs.
+- «45 %»: i18n `fill` joins every digit and «%» with an NBSP — write `{value} %` in locales, never build a percent outside `t`.
 - NBSP: Prettier/the format hook turns a `' '` escape into a literal NBSP — build it with `String.fromCharCode(0xa0)` (i18n `NBSP`).
 - Icons are DOM CSS sprites at natural size + `transform: scale(var(--px-n))` (a `background-size` in `--px` rounds to 1/64 css px → seams at 3.5 dpr). Frames 18×18 (16×16 + 1-px margin), no `overflow: hidden`; `Icon` snaps its box to whole device px (`pixelSnap.ts`); `useDeviceSnap` re-measures on any ancestor's resize (a sheet height tween moves the box without resizing its parent) — never snap only on mount/parent, never mask a snapped box in a baseline. `ICON_IDS` must equal the generator's `ICONS`.
 - Do not grow the `ui` atlas (at 113×56 the HUD icons went soft at 412@3.5): new DOM icons go to another sheet (`useIconAtlas(id)`). Every `RelicId` needs `<id>` and `<id>-unknown` in `loot`; every culture node/branch its `CULTURE_ICON` frame in `culture` (frame ids: `.` → `-`, a name segment allows no dot).
@@ -52,4 +53,5 @@ paths:
 - A tab with no world zone («Культура», «Ще»): `zoneOf` null — choosing it moves no camera and the camera's zone never switches the sheet off it.
 - DOM «менше руху» = `html[data-motion=reduced]` as well as `prefers-reduced-motion`.
 - Culture tree lines: place nodes and line stubs on one box's 25/50/75 % (four quarter columns), never a gap-based grid — a 1-device-px seam where a stub meets the bar. A node's words drop under its icon (flex-wrap, `min-width: min-content`) rather than clip at larger text.
+- A number that opens its sources composes `tapNumber` (`skin.module.css`): a raised chip with 1-px padding in a −1-px margin (no line height) and a ≥ 44-px `::after` tap box over its nearest positioned ancestor; it opens through `useOpenSources()` (GameUi owns the window), never its own dialog. Mark it `data-chip` (e2e checks its ::after instead of its height); an icon stands beside the chip, not in it.
 - Durations shared with render (tier banner) live in `content/juice.ts`, passed to CSS as vars.

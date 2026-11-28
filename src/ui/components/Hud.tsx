@@ -7,6 +7,7 @@ import { hudView } from '../../core/selectors.ts';
 import { sameView, useGame } from '../hooks/useGame.ts';
 import { useCounter } from '../hooks/useCounter.ts';
 import { useText } from '../hooks/useText.ts';
+import { useOpenSources, type SourceField } from '../sources.ts';
 import { Icon } from './Icon.tsx';
 import styles from './Hud.module.css';
 
@@ -38,6 +39,25 @@ function Amount({
   );
 }
 
+/** The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. */
+function Rate({ field, what, value }: { readonly field: SourceField; readonly what: string; readonly value: string }) {
+  const { t } = useText();
+  const open = useOpenSources();
+  return (
+    <button
+      type="button"
+      className={styles.rate}
+      data-chip=""
+      aria-label={t('ui.sources.label', { what, value })}
+      onClick={() => {
+        open(field);
+      }}
+    >
+      {value}
+    </button>
+  );
+}
+
 export const Hud = memo(function Hud() {
   const v = useGame(hudView, sameView);
   const { t, num } = useText();
@@ -66,7 +86,11 @@ export const Hud = memo(function Hud() {
             {t('ui.hud.ducats')}
           </span>
           <Amount currency="ducats" value={v.ducats} format={num} />
-          <span className={styles.rate}>{t('ui.hud.perSec', { value: num(v.ducatsPerSec) })}</span>
+          <Rate
+            field="incomeMult"
+            what={t('ui.sources.field.incomeMult')}
+            value={t('ui.hud.perSec', { value: num(v.ducatsPerSec) })}
+          />
         </p>
         <p className={styles.currency}>
           <span className={styles.label}>
@@ -74,7 +98,11 @@ export const Hud = memo(function Hud() {
             {t('ui.hud.glory')}
           </span>
           <Amount currency="glory" value={v.glory} format={num} />
-          <span className={styles.rate}>{t('ui.hud.perSec', { value: num(v.gloryPerSec) })}</span>
+          <Rate
+            field="gloryMult"
+            what={t('ui.sources.field.gloryMult')}
+            value={t('ui.hud.perSec', { value: num(v.gloryPerSec) })}
+          />
         </p>
       </div>
       <ul className={styles.stats}>

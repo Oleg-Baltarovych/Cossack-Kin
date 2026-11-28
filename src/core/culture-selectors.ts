@@ -103,10 +103,14 @@ const KIND_METRIC: Readonly<Record<EffectKind, BigMetric | NumberMetric | null>>
   raidTime: 'raidSec',
 };
 
-/** The absolute number now and after the purchase (null after: at the max). */
+/**
+ * The absolute number now and after the purchase (null after: at the max). A raid's duration names the tier it
+ * measures (the map's suggested raid, M4-14): «Похід: 4 год → 3 год 52 хв».
+ */
 export type EffectAmount =
   | { readonly unit: BigMetric; readonly now: Big; readonly after: Big | null }
-  | { readonly unit: NumberMetric; readonly now: number; readonly after: number | null };
+  | { readonly unit: Exclude<NumberMetric, 'raidSec'>; readonly now: number; readonly after: number | null }
+  | { readonly unit: 'raidSec'; readonly tier: RaidTierId; readonly now: number; readonly after: number | null };
 
 /** One effect line of a card: «+8 % → +12 % доходу · 1,2тис./с → 1,3тис./с». */
 export interface EffectPreview {
@@ -185,6 +189,8 @@ function shown(unit: ShareUnit, share: number): number {
 
 /** The absolute numbers of one state, each measured at most once (a view builds many previews of one state). */
 interface Meter {
+  /** The tier `raidSec` measures. */
+  readonly tier: RaidTierId;
   big(metric: BigMetric): Big;
   num(metric: NumberMetric): number;
 }
@@ -218,6 +224,7 @@ function meter(state: GameState, tier: RaidTierId): Meter {
     }
   };
   return {
+    tier,
     big(metric) {
       const v = bigs.get(metric) ?? measureBig(metric);
       bigs.set(metric, v);
@@ -240,8 +247,9 @@ function amountOf(metric: BigMetric | NumberMetric, now: Meter, after: Meter | n
     case 'power':
     case 'offlineCapSec':
     case 'gloryCapSec':
-    case 'raidSec':
       return { unit: metric, now: now.num(metric), after: after ? after.num(metric) : null };
+    case 'raidSec':
+      return { unit: metric, tier: now.tier, now: now.num(metric), after: after ? after.num(metric) : null };
   }
 }
 
@@ -461,6 +469,32 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
     wind,
     value: mods.buildingMult[field.building],
   };
+}
+
+/** A field whose sources window shows the number it moves (income/s, glory/s, power). */
+export type AmountField = 'incomeMult' | 'gloryMult' | 'powerMult';
+
+/** The number the sources move, without them (the field folded to 1, the rest as the HUD has it) and as it is now. */
+export type SourcesAmount =
+  | { readonly unit: 'ducatsPerSec' | 'gloryPerSec'; readonly without: Big; readonly now: Big }
+  | { readonly unit: 'power'; readonly without: number; readonly now: number };
+
+/**
+ * «Без цих бонусів 28,2 млн/с … Тепер 43,2 млн/с» (M4-14 review): the HUD's own functions on its own fold, once as it
+ * is and once with `field` at 1. The shares add up in the field and the field multiplies the number, so
+ * without × (1 + Σ shares) = now (test).
+ */
+export function sourcesAmount(state: GameState, field: AmountField): SourcesAmount {
+  const mods = collectModifiers(state, state.time.lastSeen);
+  const bare: Modifiers = { ...mods, [field]: 1 };
+  switch (field) {
+    case 'incomeMult':
+      return { unit: 'ducatsPerSec', without: farmIncomeRate(state, bare), now: farmIncomeRate(state, mods) };
+    case 'gloryMult':
+      return { unit: 'gloryPerSec', without: gloryRate(state, bare), now: gloryRate(state, mods) };
+    case 'powerMult':
+      return { unit: 'power', without: armyPower(state, bare), now: armyPower(state, mods) };
+  }
 }
 
 /** Who of the heroes render may show (M4-15): the ones who came — no levels, no numbers. */

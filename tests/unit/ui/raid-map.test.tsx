@@ -74,11 +74,15 @@ function mount(state: GameState, refuse?: GameEvent) {
 }
 
 /** «Обрати похід» of squad `n` (1-based) → the map window. */
-function openMap(n: number, lang: Lang = 'uk'): HTMLElement {
+async function openMap(n: number, lang: Lang = 'uk'): Promise<HTMLElement> {
   const label = lang === 'uk' ? `Загін ${String(n)}: обрати похід` : `Squad ${String(n)}: choose a raid`;
   const button = screen.getByRole('button', { name: label });
   button.focus();
   fireEvent.click(button);
+  // The map is its own chunk (M4-14): it comes after its import (microtasks only, so fake timers still work).
+  await act(async () => {
+    await import('../../../src/ui/components/RaidMap.tsx');
+  });
   return screen.getByRole('dialog', { name: lang === 'uk' ? /^Мапа походів/ : /^Raid map/ });
 }
 
@@ -124,8 +128,11 @@ afterEach(() => {
 
 describe('the map window: the day board as flag buttons (M3-11)', () => {
   it('opens over an inert game: one button per offer named by tier, duration, region and chance or need', async () => {
+    // The art stays on its way until the loading line is checked, then fails (the map's chunk loads first, M4-14).
+    const held: ((e: Error) => void)[] = [];
+    vi.stubGlobal('fetch', () => new Promise((_, reject: (e: Error) => void) => held.push(reject)));
     const { store } = mount(game({ infantry: 120 }));
-    const map = openMap(2);
+    const map = await openMap(2);
     expect(document.querySelector('[inert]')).not.toBeNull();
     const flags = within(group(map)).getAllByRole('button');
     const board = raidBoardView(store.getState());
@@ -141,15 +148,17 @@ describe('the map window: the day board as flag buttons (M3-11)', () => {
     // No countdown to a new board (П2).
     expect(within(map).getByText('Завтра — нові чутки')).toBeTruthy();
     expect(within(map).getByText('Мапа розгортається…')).toBeTruthy();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    for (const reject of held) reject(new Error('offline'));
     // The art never comes: the note says so, and it is true — the list is there to choose from.
     expect(await within(map).findByText('Мапу не вдалося завантажити — походи можна обрати й так')).toBeTruthy();
     expect(within(group(map)).getAllByRole('button')).toHaveLength(RAID_TIER_IDS.length);
   });
 
-  it('opens on the suggested offer (raidSuggested) with its card, the window focused — no flag focused', () => {
+  it('opens on the suggested offer (raidSuggested) with its card, the window focused — no flag focused', async () => {
     const s = game({ infantry: 2000 });
     mount(s);
-    const map = openMap(1);
+    const map = await openMap(1);
     const tier = raidSuggested(s);
     expect(tier).not.toBeNull();
     const o = offerOf(s, tier ?? 'm5');
@@ -160,9 +169,9 @@ describe('the map window: the day board as flag buttons (M3-11)', () => {
     expect(map.querySelector('[data-lit]')).toBeNull();
   });
 
-  it('a flag opens its card with exactly the numbers of raidBoardView (shown = granted, §0.1 П3), and says so', () => {
+  it('a flag opens its card with exactly the numbers of raidBoardView (shown = granted, §0.1 П3), and says so', async () => {
     const { store } = mount(game({ infantry: 300 }));
-    const map = openMap(1);
+    const map = await openMap(1);
     for (const tier of RAID_TIER_IDS) {
       const o = offerOf(store.getState(), tier);
       fireEvent.click(flag(map, o));
@@ -213,10 +222,10 @@ describe('the map window: the day board as flag buttons (M3-11)', () => {
     expect(offers.some((o) => o.blocked === null && o.powerToFull > 0)).toBe(true);
   });
 
-  it('«реліквія близько» only when the offer says a success is sure to bring a relic (§0.1 П5)', () => {
+  it('«реліквія близько» only when the offer says a success is sure to bring a relic (§0.1 П5)', async () => {
     const s = game({ infantry: 900, pity: pityThreshold(0) - 1 });
     mount(s);
-    const map = openMap(1);
+    const map = await openMap(1);
     for (const tier of RAID_TIER_IDS) {
       const o = offerOf(s, tier);
       fireEvent.click(flag(map, o));
@@ -226,10 +235,10 @@ describe('the map window: the day board as flag buttons (M3-11)', () => {
     expect(RAID_TIER_IDS.some((tier) => offerOf(s, tier).relicSure)).toBe(true);
   });
 
-  it('en: plural pysanky and the English names', () => {
+  it('en: plural pysanky and the English names', async () => {
     const s = game({ infantry: 900, lang: 'en' });
     mount(s);
-    const map = openMap(1, 'en');
+    const map = await openMap(1, 'en');
     const o = offerOf(s, 'h8');
     fireEvent.click(flag(map, o, 'en'));
     const c = card(map, o, 'en');
@@ -240,9 +249,9 @@ describe('the map window: the day board as flag buttons (M3-11)', () => {
 });
 
 describe('«Вирушити» (M3-11)', () => {
-  it('starts the tier from the squad the map was opened for, closes the map and puts that squad on the road', () => {
+  it('starts the tier from the squad the map was opened for, closes the map and puts that squad on the road', async () => {
     const { store, sent } = mount(game({ infantry: 120 }));
-    const map = openMap(2);
+    const map = await openMap(2);
     const o = offerOf(store.getState(), 'm30');
     fireEvent.click(flag(map, o));
     fireEvent.click(within(map).getByRole('button', { name: `Вирушити: Дозор — ${regionName('uk', o)}, загін 2` }));
@@ -257,9 +266,9 @@ describe('«Вирушити» (M3-11)', () => {
     expect(within(squad).getByText(`Дозор — ${regionName('uk', o)}`)).toBeTruthy();
   });
 
-  it('the chosen squad taken meanwhile: the board’s free squad goes (the header names it); none free: off', () => {
+  it('the chosen squad taken meanwhile: the board’s free squad goes (the header names it); none free: off', async () => {
     const { store, sent } = mount(game({ infantry: 120 }));
-    const map = openMap(2);
+    const map = await openMap(2);
     expect(within(map).getByRole('heading', { level: 2 }).textContent).toBe('Мапа походівЗагін 2');
     // Squad 2 sets off from elsewhere while the map is open (the store, as «Ще раз» would).
     act(() => {
@@ -282,12 +291,12 @@ describe('«Вирушити» (M3-11)', () => {
     expect(sent).toEqual([]);
   });
 
-  it('too little power for a tier: «Вирушити» off with the reason; the card still shows what it would bring', () => {
+  it('too little power for a tier: «Вирушити» off with the reason; the card still shows what it would bring', async () => {
     const s = game({ infantry: 30 });
     const o = offerOf(s, 'h8');
     expect(o.blocked).toBe('power');
     const { sent } = mount(s);
-    const map = openMap(1);
+    const map = await openMap(1);
     fireEvent.click(flag(map, o));
     const go = within(map).getByRole('button', { name: /^Вирушити/ });
     expect((go as HTMLButtonElement).disabled).toBe(true);
@@ -297,11 +306,11 @@ describe('«Вирушити» (M3-11)', () => {
     expect(sent.filter((a) => a.type === 'startRaid')).toEqual([]);
   });
 
-  it('a start the core refuses keeps the map open and says why', () => {
+  it('a start the core refuses keeps the map open and says why', async () => {
     const refuse: GameEvent = { type: 'ActionRejected', action: 'startRaid', reason: 'slotBusy' };
     const s = game({ infantry: 120 });
     const { sent } = mount(s, refuse);
-    const map = openMap(1);
+    const map = await openMap(1);
     const o = offerOf(s, 'm5');
     fireEvent.click(flag(map, o));
     const go = within(map).getByRole('button', { name: /^Вирушити/ });
@@ -317,11 +326,11 @@ describe('«Вирушити» (M3-11)', () => {
 });
 
 describe('onboarding, keyboard and closing', () => {
-  it('on the first-raid step the map opens on the 5-minute flag, focused, its card open, lit for highlightMs (П9)', () => {
+  it('on the first-raid step the map opens on the 5-minute flag, focused, its card open, lit for highlightMs (П9)', async () => {
     vi.useFakeTimers();
     const s = onRaid1(game({ infantry: 1 }));
     mount(s);
-    const map = openMap(1);
+    const map = await openMap(1);
     const m5 = offerOf(s, 'm5');
     const first = flag(map, m5);
     expect(document.activeElement).toBe(first);
@@ -334,11 +343,11 @@ describe('onboarding, keyboard and closing', () => {
     expect(first.hasAttribute('data-lit')).toBe(false);
   });
 
-  it('arrows move between the flags in tier order (one Tab stop), Enter opens the card, Esc closes the map', () => {
+  it('arrows move between the flags in tier order (one Tab stop), Enter opens the card, Esc closes the map', async () => {
     const s = game();
     mount(s);
     const opener = screen.getByRole('button', { name: 'Загін 1: обрати похід' });
-    const map = openMap(1);
+    const map = await openMap(1);
     const flags = within(group(map)).getAllByRole('button');
     expect(flags.filter((f) => f.tabIndex === 0)).toHaveLength(1);
     // The Tab stop is the suggested offer's flag; walk from the first one.
@@ -360,9 +369,9 @@ describe('onboarding, keyboard and closing', () => {
     expect(screen.getByRole('region', { name: 'Походи' })).toBeTruthy();
   });
 
-  it('«Закрити» closes it too', () => {
+  it('«Закрити» closes it too', async () => {
     mount(game());
-    const map = openMap(1);
+    const map = await openMap(1);
     fireEvent.click(within(map).getByRole('button', { name: 'Закрити мапу походів' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
