@@ -3,7 +3,8 @@
 // ripple frames live in their own container in the world's top part (after the water, before the haze/light layer).
 // Graded exactly like the land:
 // - the same grading filter instance (one LUT, already blended for the time of day and the weather by `gradeCycle`;
-//   ColorMapFilter has no positional term, so the container's own bounds as filter area give the same colours) —
+//   its only positional term, the night light map, is read at the output px in worldRT, so the container's own bounds
+//   as filter area give the same colours) —
 //   +2 draw calls (the filter pass) only while a boat is on screen; off screen the container is not renderable;
 // - in rain, the land's wet film (ink at `wetAlpha`, light layer, after the grade) never reaches the river rows, so the
 //   hulls get their own: black silhouettes of the hull frames at that alpha, after the grade (`film`, ungraded). The

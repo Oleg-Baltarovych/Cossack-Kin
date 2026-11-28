@@ -2,7 +2,8 @@
 // with nearest sampling, then one upscale sprite draws it ×scale to the canvas, shifted by
 // −fracDevicePx device px. The camera moves the world by whole logical px only.
 // Inside worldRT (ART-04/08): sky (ungraded light source) → far + mid landscape (ungraded, painted in the sky's
-// colours) → graded container (clouds, ground … fx, one ColorMapFilter with the CPU-blended time-of-day LUT) →
+// colours) → graded container (clouds, ground … fx, one LitGradeFilter: the CPU-blended time-of-day LUT, mixed at night
+// with the «under fire» LUT by the light map, M4-15a) →
 // [water passes, ART-09 water.ts: the band above the horizon mirrored into the river under it, two draw calls] →
 // light layer (haze band) → post-grade container (emissive hook, debug swatch).
 // CSP (M0-12): without this Pixi probes `new Function` (a CSP violation under `script-src 'self'`) and
