@@ -111,7 +111,7 @@ describe('the chest window (M3-12)', () => {
     const ducats = formatBig(Big.from(2e6), 'uk', 'words');
     const glory = formatBig(Big.from(3e5), 'uk', 'words');
     expect(description(box)).toBe(
-      `Загін 1 · Похід — Пороги. Удача: уся здобич: +${ducats} дук., +${glory} слави, +2 писанки, реліквія «Пернач».`,
+      `Загін 1 · Похід — Пороги. Удача: уся здобич: +${ducats} дук., +${glory} слави, +2${NBSP}писанки, реліквія «Пернач».`,
     );
     expect(document.activeElement).toBe(within(box).getByRole('button', { name: 'Забрати' }));
 
@@ -170,7 +170,7 @@ describe('the chest window (M3-12)', () => {
   it('a claim that brought nothing to list still tells its outcome (no empty loot list)', () => {
     const empty = back({ success: false, loot: { ducats: Big.from(0), glory: Big.from(0), pysanky: 0, relic: null } });
     mount(game([back(), empty, IDLE]));
-    fireEvent.click(screen.getByRole('button', { name: 'Забрати все: 2 загони' }));
+    fireEvent.click(screen.getByRole('button', { name: `Забрати все: 2${NBSP}загони` }));
     step(RAID_REVEAL.shakeMs);
     const part = within(chest()).getAllByRole('region')[1] as HTMLElement;
     expect(told(within(part).getByText('Повернулися з частиною здобичі'))).toBe(true);
@@ -237,9 +237,9 @@ describe('the chest window (M3-12)', () => {
       'm30',
     );
     mount(game([back(), failed, IDLE]));
-    fireEvent.click(screen.getByRole('button', { name: 'Забрати все: 2 загони' }));
+    fireEvent.click(screen.getByRole('button', { name: `Забрати все: 2${NBSP}загони` }));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    const box = screen.getByRole('dialog', { name: 'Здобич 2 походів' });
+    const box = screen.getByRole('dialog', { name: `Здобич 2${NBSP}походів` });
     fireEvent.click(box);
     const parts = within(box).getAllByRole('region');
     expect(parts.map((p) => p.getAttribute('aria-label')?.split(' · ')[0])).toEqual(['Загін 1', 'Загін 2']);
@@ -255,7 +255,7 @@ describe('the chest window (M3-12)', () => {
   it('English, with its plurals', () => {
     mount(game([back(), back({}, 'm30'), IDLE], 'en'));
     fireEvent.click(screen.getByRole('button', { name: /^Collect all/ }));
-    const box = screen.getByRole('dialog', { name: 'Loot of 2 raids' });
+    const box = screen.getByRole('dialog', { name: `Loot of 2${NBSP}raids` });
     expect(box.textContent).not.toMatch(/\p{Script=Cyrillic}/u);
     within(box).getByRole('button', { name: 'Collect' });
   });

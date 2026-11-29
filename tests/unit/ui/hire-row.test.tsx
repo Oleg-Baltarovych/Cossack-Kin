@@ -10,6 +10,7 @@ import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { Hud } from '../../../src/ui/components/Hud.tsx';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { NBSP } from '../../../src/i18n/index.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -47,7 +48,7 @@ describe('hire row (M2-14)', () => {
     const panel = mountSich(store);
     fireEvent.click(screen.getByRole('button', { name: '×10' }));
     const button = hireButton(panel);
-    expect(button.getAttribute('aria-label')).toMatch(/^Найняти 10 козаків за .+ дук\.$/);
+    expect(button.getAttribute('aria-label')).toMatch(new RegExp(`^Найняти 10${NBSP}козаків за .+ дук\\.$`, 'u'));
     within(panel).getByText('+10 козаків');
     fireEvent.click(button);
     expect(store.getState().army.infantry).toBe(10);

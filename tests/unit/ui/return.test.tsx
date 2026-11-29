@@ -5,7 +5,7 @@ import { OFFLINE } from '../../../src/content/economy.ts';
 import { Big } from '../../../src/core/big.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
-import { formatBig } from '../../../src/i18n/index.ts';
+import { formatBig, NBSP } from '../../../src/i18n/index.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
@@ -48,7 +48,7 @@ describe('ReturnModal (M1-18)', () => {
     if (!report) throw new Error('no report');
     const store = mount(back, T0 + 2 * HOUR + 5 * 60_000);
     const dialog = screen.getByRole('dialog', { name: 'З поверненням!' });
-    expect(dialog.textContent).toContain('Час відсутності: 2 години 5 хвилин');
+    expect(dialog.textContent).toContain(`Час відсутності: 2${NBSP}години 5${NBSP}хвилин`);
     expect(dialog.textContent).not.toContain('ліміт');
     // 20 fields + 10 gardens (both at tier 10: ×2) for 7500 s (M2-27: 12/s + 48/s = 450 тис.): the window prints the
     // report's own number.
@@ -69,8 +69,8 @@ describe('ReturnModal (M1-18)', () => {
     const back = applyOffline(farm('uk', 1), now).state;
     mount(back, now);
     const text = screen.getByRole('dialog').textContent;
-    expect(text).toContain('Час відсутності: 11 годин');
-    expect(text).toContain(`Зараховано: ${String(OFFLINE.capSec / 3600)} годин (ліміт досягнуто).`);
+    expect(text).toContain(`Час відсутності: 11${NBSP}годин`);
+    expect(text).toContain(`Зараховано: ${String(OFFLINE.capSec / 3600)}${NBSP}годин (ліміт досягнуто).`);
     expect(text).toContain('Слава');
   });
 
@@ -92,7 +92,7 @@ describe('ReturnModal (M1-18)', () => {
     const now = T0 + HOUR;
     mount(applyOffline(farm('en'), now).state, now);
     const dialog = screen.getByRole('dialog', { name: 'Welcome back!' });
-    expect(dialog.textContent).toContain('Time away: 1 hour');
+    expect(dialog.textContent).toContain(`Time away: 1${NBSP}hour`);
     expect(dialog.textContent).not.toMatch(/\p{Script=Cyrillic}/u);
     screen.getByRole('button', { name: 'Collect' });
   });
@@ -132,7 +132,7 @@ describe('ReturnModal: the raids line (M3-12, §0.1 П8)', () => {
     const now = T0 + HOUR;
     mount(applyOffline(s, now).state, now);
     expect(screen.getByRole('dialog').textContent).toContain(
-      'Походи: 2 повернулися (Пороги, Тавань) — скрині чекають на Січі',
+      `Походи: 2${NBSP}повернулися (Пороги, Тавань) — скрині чекають на Січі`,
     );
     cleanup();
     const one = withRaids([
@@ -142,8 +142,8 @@ describe('ReturnModal: the raids line (M3-12, §0.1 П8)', () => {
     ]);
     mount(applyOffline(one, now).state, now);
     const text = screen.getByRole('dialog').textContent;
-    expect(text).toContain('Походи: 1 повернувся (Самара) — скриня чекає на Січі');
-    expect(text).toMatch(/Ще в дорозі: 1 загін\. Повернуться о \d\d:\d\d/u);
+    expect(text).toContain(`Походи: 1${NBSP}повернувся (Самара) — скриня чекає на Січі`);
+    expect(text).toMatch(new RegExp(`Ще в дорозі: 1${NBSP}загін\\. Повернуться о \\d\\d:\\d\\d`, 'u'));
   });
 
   it('no raid back or away: no line; English plurals', () => {
@@ -155,7 +155,7 @@ describe('ReturnModal: the raids line (M3-12, §0.1 П8)', () => {
       'en',
     );
     mount(applyOffline(s, T0 + HOUR).state, T0 + HOUR);
-    expect(screen.getByRole('dialog').textContent).toContain('Raids: 2 came back (');
+    expect(screen.getByRole('dialog').textContent).toContain(`Raids: 2${NBSP}came back (`);
     expect(screen.getByRole('dialog').textContent).toContain('the chests wait at the Sich');
   });
 });

@@ -192,7 +192,7 @@ test.describe('M3-17 raids end to end', () => {
     // The raid's length and a little more, away: the return window names the squad, the chest waits on «Січ».
     await awayUntil(page, roll.returnAt + 5_000);
     await expect(returnWindow(page).locator('[data-return="raids"]')).toHaveText(
-      /^Походи: 1 повернувся \(.+\) — скриня чекає на Січі$/,
+      /^Походи: 1\u00a0повернувся \(.+\) — скриня чекає на Січі$/u,
     );
     await closeReturnWindow(page);
     expect(raidOf(await gameState(page)).kind).toBe('returned');
@@ -217,7 +217,7 @@ test.describe('M3-17 raids end to end', () => {
     expect(raid.returnAt - raid.startedAt).toBe(durationMs('h8'));
     await openGame(page, sent(BIG, 'h8'), T0 + 9 * HOUR_MS);
     await expect(returnWindow(page).locator('[data-return="raids"]')).toHaveText(
-      /^Походи: 1 повернувся \(.+\) — скриня чекає на Січі$/,
+      /^Походи: 1\u00a0повернувся \(.+\) — скриня чекає на Січі$/u,
     );
     const back = await gameState(page);
     // The income is capped by the offline limit, the raid is not: it came home at its own time.
@@ -231,7 +231,7 @@ test.describe('M3-17 raids end to end', () => {
 
   test('away less than the raid lasts: it is still on the road', async ({ page }) => {
     await openGame(page, sent(BIG, 'h8'), T0 + durationMs('h8') - HOUR_MS);
-    await expect(returnWindow(page).locator('[data-return="raidsAway"]')).toHaveText(/^Ще в дорозі: 1 загін\./);
+    await expect(returnWindow(page).locator('[data-return="raidsAway"]')).toHaveText(/^Ще в дорозі: 1\u00a0загін\./u);
     await expect(returnWindow(page).locator('[data-return="raids"]')).toHaveCount(0);
     expect(raidOf(await gameState(page)).kind).toBe('running');
   });
@@ -242,7 +242,7 @@ test.describe('M3-17 raids end to end', () => {
     const seen = (await gameState(page)).time.lastSeen;
     await awayUntil(page, T0 - 2 * HOUR_MS);
     await expect(returnWindow(page)).toContainText(/годинник/i);
-    await expect(returnWindow(page).locator('[data-return="raidsAway"]')).toHaveText(/^Ще в дорозі: 1 загін\./);
+    await expect(returnWindow(page).locator('[data-return="raidsAway"]')).toHaveText(/^Ще в дорозі: 1\u00a0загін\./u);
     await closeReturnWindow(page);
     const after = await gameState(page);
     expect(runningRaid(after)).toEqual(roll);

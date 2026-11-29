@@ -27,6 +27,12 @@ export type Params = Readonly<Record<string, string | number>>;
 
 /** A number and its «%» read as one, a no-break space between them, in every locale and line (M4-14 review). */
 const PERCENT = /(\d) ?%/gu;
+/**
+ * In a plural form `{count}` governs the next word — «59 хвилин», «3 загони», «Найняти 2 козаків» — so the space after
+ * it is a no-break space, in every locale and key: a line never ends on the bare number. Counts outside a plural form
+ * («Вивчено 0 з 1», «Рів. 10») and the space between two units («1 година 30 хвилин») stay breakable.
+ */
+const COUNT_WORD = /\{count\} /gu;
 
 const fill = (text: string, params: Params): string =>
   text
@@ -45,7 +51,8 @@ export function t(lang: Lang, key: string, params: Params = {}): string {
   }
   if (typeof entry === 'string') return fill(entry, params);
   const count = typeof params['count'] === 'number' ? params['count'] : 0;
-  return fill(entry[pluralRules(lang).select(count)] ?? entry.other, params);
+  const form = entry[pluralRules(lang).select(count)] ?? entry.other;
+  return fill(form.replace(COUNT_WORD, `{count}${NBSP}`), params);
 }
 
 // --- durations -------------------------------------------------------------------------------------------------

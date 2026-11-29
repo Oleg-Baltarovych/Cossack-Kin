@@ -2,35 +2,37 @@
 // minute, and the absolute «повернуться о 21:40» / «завтра о 06:10» on the device's clock (Intl, UI only).
 import { describe, expect, it } from 'vitest';
 import { dayAt } from '../../../src/core/systems/quests.ts';
-import { formatCountdown, formatReturnAt } from '../../../src/i18n/index.ts';
+import { formatCountdown, formatReturnAt, NBSP } from '../../../src/i18n/index.ts';
 
 const MIN = 60;
 const HOUR = 3600;
+/** The expected text with a no-break space between each number and the word after it (a count and its unit). */
+const nb = (s: string): string => s.replace(/(\d) /gu, `$1${NBSP}`);
 
 describe('formatCountdown (M3-09)', () => {
   it('the last minute in seconds, with plurals (1…60)', () => {
-    expect(formatCountdown('uk', 1)).toBe('1 секунда');
-    expect(formatCountdown('uk', 3)).toBe('3 секунди');
-    expect(formatCountdown('uk', 45)).toBe('45 секунд');
-    expect(formatCountdown('uk', 60)).toBe('60 секунд');
-    expect(formatCountdown('en', 1)).toBe('1 second');
-    expect(formatCountdown('en', 59)).toBe('59 seconds');
+    expect(formatCountdown('uk', 1)).toBe(nb('1 секунда'));
+    expect(formatCountdown('uk', 3)).toBe(nb('3 секунди'));
+    expect(formatCountdown('uk', 45)).toBe(nb('45 секунд'));
+    expect(formatCountdown('uk', 60)).toBe(nb('60 секунд'));
+    expect(formatCountdown('en', 1)).toBe(nb('1 second'));
+    expect(formatCountdown('en', 59)).toBe(nb('59 seconds'));
   });
 
   it('past a minute: no seconds, minutes rounded up — «1 хвилина» never stands for 1:59', () => {
-    expect(formatCountdown('uk', 61)).toBe('2 хвилини');
-    expect(formatCountdown('uk', 2 * MIN)).toBe('2 хвилини');
-    expect(formatCountdown('uk', 25 * MIN - 30)).toBe('25 хвилин');
-    expect(formatCountdown('en', 5 * MIN)).toBe('5 minutes');
+    expect(formatCountdown('uk', 61)).toBe(nb('2 хвилини'));
+    expect(formatCountdown('uk', 2 * MIN)).toBe(nb('2 хвилини'));
+    expect(formatCountdown('uk', 25 * MIN - 30)).toBe(nb('25 хвилин'));
+    expect(formatCountdown('en', 5 * MIN)).toBe(nb('5 minutes'));
   });
 
   it('two units past an hour, whole hours alone', () => {
-    expect(formatCountdown('uk', HOUR)).toBe('1 година');
-    expect(formatCountdown('uk', HOUR + 1)).toBe('1 година 1 хвилина');
-    expect(formatCountdown('uk', 3 * HOUR + 20 * MIN + 30)).toBe('3 години 21 хвилина');
-    expect(formatCountdown('uk', 8 * HOUR)).toBe('8 годин');
-    expect(formatCountdown('en', 4 * HOUR - 1)).toBe('4 hours');
-    expect(formatCountdown('en', 2 * HOUR + 59 * MIN + 1)).toBe('3 hours');
+    expect(formatCountdown('uk', HOUR)).toBe(nb('1 година'));
+    expect(formatCountdown('uk', HOUR + 1)).toBe(nb('1 година 1 хвилина'));
+    expect(formatCountdown('uk', 3 * HOUR + 20 * MIN + 30)).toBe(nb('3 години 21 хвилина'));
+    expect(formatCountdown('uk', 8 * HOUR)).toBe(nb('8 годин'));
+    expect(formatCountdown('en', 4 * HOUR - 1)).toBe(nb('4 hours'));
+    expect(formatCountdown('en', 2 * HOUR + 59 * MIN + 1)).toBe(nb('3 hours'));
   });
 });
 

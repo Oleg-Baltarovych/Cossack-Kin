@@ -194,7 +194,7 @@ describe('the map window: the day board as flag buttons (M3-11)', () => {
       else expect(within(c).queryByText('Реліквія')).toBeNull();
       if (o.pysankyPct > 0)
         expect(fact(c, 'Писанки')).toBe(
-          `${pct('uk', o.pysankyPct)} при успіху: ${String(RAIDS.pysanky.min)}–${String(RAIDS.pysanky.max)} писанки`,
+          `${pct('uk', o.pysankyPct)} при успіху: ${String(RAIDS.pysanky.min)}–${String(RAIDS.pysanky.max)}${NBSP}писанки`,
         );
       else expect(within(c).queryByText('Писанки')).toBeNull();
       const toFull = within(c).queryByText(/сили — і 100/);
@@ -242,8 +242,10 @@ describe('the map window: the day board as flag buttons (M3-11)', () => {
     const o = offerOf(s, 'h8');
     fireEvent.click(flag(map, o, 'en'));
     const c = card(map, o, 'en');
-    expect(fact(c, 'Pysanky')).toBe(`${pct('en', o.pysankyPct)} on success: 1–2 pysanky`);
-    expect(flag(map, o, 'en').getAttribute('aria-label')).toMatch(/^Long campaign, 8 hours, overnight — /);
+    expect(fact(c, 'Pysanky')).toBe(`${pct('en', o.pysankyPct)} on success: 1–2${NBSP}pysanky`);
+    expect(flag(map, o, 'en').getAttribute('aria-label')).toMatch(
+      new RegExp(`^Long campaign, 8${NBSP}hours, overnight — `, 'u'),
+    );
     expect(flag(map, o, 'en').textContent).toMatch(/^night · /);
   });
 });

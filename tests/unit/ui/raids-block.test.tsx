@@ -216,7 +216,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
   it('«Ще раз»: the loot is in the purse and the same tier is on the road again from the same slot', () => {
     const { store } = mount(game({ slots: [back('m30'), IDLE, IDLE] }));
     const before = store.getState().currencies.ducats;
-    fireEvent.click(within(card(1)).getByRole('button', { name: 'Забрати й знову вирушити: Дозор, 30 хвилин' }));
+    fireEvent.click(within(card(1)).getByRole('button', { name: `Забрати й знову вирушити: Дозор, 30${NBSP}хвилин` }));
     expect(store.getState().currencies.ducats.sub(before).eq(500)).toBe(true);
     const slot = store.getState().raids.slots[0];
     expect(slot?.kind === 'running' ? slot.raid.tier : slot?.kind).toBe('m30');
@@ -253,7 +253,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
     expect(within(block()).queryByRole('button', { name: /Забрати все/ })).toBeNull();
     one.view.unmount();
     const { store, sent } = mount(game({ slots: [back('m5'), back('m30'), IDLE] }));
-    const all = within(block()).getByRole('button', { name: 'Забрати все: 2 загони' });
+    const all = within(block()).getByRole('button', { name: `Забрати все: 2${NBSP}загони` });
     // The count is on the face too, and the button stands over the cards.
     expect(all.textContent).toBe('Забрати все · 2');
     expect(all.compareDocumentPosition(card(1)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
