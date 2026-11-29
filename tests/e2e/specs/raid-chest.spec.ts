@@ -96,7 +96,7 @@ test.describe('M3-12 chest and return', () => {
     await gotoReady(page, '/?seed=1&state=raids&ui=1&time=13:00');
     const back = await comeBack(page, 'uk');
     await expect(back.locator('[data-return="raids"]')).toHaveText(
-      /^Походи: 2 повернулися \(.+, .+\) — скрині чекають на Січі$/,
+      /^Походи: 2 повернулися \(.+, .+\) — скрині чекають на Січі$/u,
     );
     await back.getByRole('button', { name: 'Забрати' }).click();
     await page.getByRole('tab', { name: T.uk.sich }).click();
