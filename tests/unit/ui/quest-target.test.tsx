@@ -2,10 +2,11 @@
 // A tap on a quest leads to its target (plan M3-15, SPEC §10.3, SPEC-REVIEW R-M2-25): the title is a button; it opens
 // the target's tab at half with the row lit and current (a building, the hire row, a raid slot), the camera follows
 // (`onReveal` for a building, `onZone` for the Sich), and a counter with no row shows a hint instead. Read out.
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SHEET } from '../../../src/content/juice.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
+import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
@@ -223,5 +224,76 @@ describe('the quest strip leads to its target (M3-15)', () => {
       .map((id) => document.getElementById(id)?.textContent ?? '')
       .join(' ');
     expect(described).toContain('0 з 1');
+  });
+});
+
+describe('culture targets lead into «Культура» (M4-16)', () => {
+  /** The music branch open (the tavern), glory for its root, every beat seen; `heroes` stored as after their beats. */
+  function cultured(extra: Partial<GameState> = {}): GameState {
+    const s = game();
+    return {
+      ...s,
+      village: { ...s.village, levels: { ...s.village.levels, tavern: 1 } },
+      currencies: { ...s.currencies, glory: Big.from(1e9) },
+      story: { seen: [...STORY_BEAT_IDS] },
+      ...extra,
+    };
+  }
+  const node = (id: string) => document.querySelector<HTMLElement>(`[data-node="${id}"]`);
+
+  it('«culture1»: the tab, no camera, the node lit with its card open, read out', async () => {
+    const onZone = vi.fn();
+    mount(onStep(cultured(), 'khortytsia.culture1'), { onZone });
+    fireEvent.click(go(strip()));
+    expect(tab('Культура').getAttribute('aria-selected')).toBe('true');
+    expect(onZone).not.toHaveBeenCalled();
+    // Full: the node and its sticky card do not fit a half sheet.
+    expect(toggle().getAttribute('aria-label')).toBe('Згорнути панель');
+    // The tab is a lazy chunk: the node comes with it, its card open, and only then is it called lit.
+    const card = await screen.findByRole('region', { name: 'Кобзарські думи' });
+    expect(card.getAttribute('data-card')).toBe('music.dumy');
+    expect(node('music.dumy')?.hasAttribute('data-lit')).toBe(true);
+    expect(node('music.dumy')?.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(
+      () => {
+        expect(readOut()).toBe('Ціль — на вкладці «Культура», рядок підсвічено.');
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it('«culture1» with the branch still closed: the node, but the branch condition instead of «lit»', async () => {
+    const s = cultured();
+    mount(
+      onStep({ ...s, village: { ...s.village, levels: { ...s.village.levels, tavern: 0 } } }, 'khortytsia.culture1'),
+    );
+    fireEvent.click(go(strip()));
+    await screen.findByRole('region', { name: 'Кобзарські думи' });
+    const reason = 'Ще закрито. Відкриється, коли в передмісті стане шинок.';
+    await waitFor(
+      () => {
+        expect(readOut()).toBe(reason);
+      },
+      { timeout: 3000 },
+    );
+    expect(hint()?.textContent).toBe(reason);
+  });
+
+  it('«Підвищ героя»: the hero’s card lit and current', async () => {
+    const s = cultured({ heroes: { otaman: 1 } });
+    mount({ ...s, quests: { ...s.quests, chores: { ...s.quests.chores, active: 'chore.hero1', base: 0 } } });
+    // The chain step shows on the strip; the chores' own line is on «Ще».
+    fireEvent.click(tab('Ще'));
+    const chore = within(screen.getByRole('tabpanel')).getAllByRole('button', { name: /показати ціль$/ })[1];
+    if (!chore) throw new Error('no chore line');
+    fireEvent.click(chore);
+    expect(tab('Культура').getAttribute('aria-selected')).toBe('true');
+    const card = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-target="hero.otaman"]');
+      if (!el) throw new Error('no card yet');
+      return el;
+    });
+    expect(card.hasAttribute('data-lit')).toBe(true);
+    expect(card.getAttribute('aria-current')).toBe('true');
   });
 });

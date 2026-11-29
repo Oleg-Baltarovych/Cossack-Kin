@@ -4,8 +4,20 @@
 // alone. A tap (Enter/Space) opens its card, sticky at the bottom of the tab: ranks, each effect «зараз → після» with
 // the absolute number, the fact (SPEC §16), «Вивчити» — one rank a press (the shared picker is the heroes') — or the
 // reason it is off (`aria-describedby`). One tab stop for the tree; the arrows move along it (`treeStep`). Every
-// number is `cultureView`'s.
-import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+// number is `cultureView`'s. A node opened by a tap scrolls in above its sticky card (M4-16, UX audit M7); a quest's
+// node (`openNode`) opens its card the same way, and the sheet scrolls it in.
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { CULTURE_NODE_IDS, CULTURE_NODES, type CultureNodeId } from '../../content/culture.ts';
 import {
   cultureView,
@@ -20,6 +32,8 @@ import { EffectLine } from './EffectLine.tsx';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
+import { scrollerOf, scrollNearest } from '../scrollNearest.ts';
+import type { OpenNode } from './Culture.tsx';
 import { SourceLines } from './SourceLines.tsx';
 import { CULTURE_ICON } from '../icons.ts';
 import { Icon } from './Icon.tsx';
@@ -86,6 +100,8 @@ const placeOf = (id: CultureNodeId): Place => {
 interface TreeNav {
   readonly focus: CultureNodeId;
   readonly open: CultureNodeId | null;
+  /** The quest target's node, lit for SHEET.highlightMs (`node.<id>`), or null. */
+  readonly lit: string | null;
   readonly cardId: string;
   readonly onKey: (from: CultureNodeId, e: KeyboardEvent<HTMLButtonElement>) => void;
   readonly onFocus: (id: CultureNodeId) => void;
@@ -108,6 +124,8 @@ const NodeButton = memo(function NodeButton({ n, nav }: { readonly n: CultureNod
       data-state={state}
       data-place={placeOf(n.id)}
       data-learned={n.rank > 0 ? '' : undefined}
+      data-target={`node.${n.id}`}
+      data-lit={nav.lit === `node.${n.id}` ? '' : undefined}
       tabIndex={nav.focus === n.id ? 0 : -1}
       aria-label={t('ui.node.label', { name, rank: n.rank, max: n.maxRank, state: t(`ui.node.state.${state}`) })}
       aria-expanded={open}
@@ -280,7 +298,7 @@ function NodeCard({
   const top = n.blocked === 'max';
   const price = n.price === null ? t('ui.price.none') : t('ui.price.glory', { value: text.num(n.price) });
   return (
-    <section id={id} className={styles.nodeCard} aria-labelledby={nameId} data-card={n.id}>
+    <section id={id} className={styles.nodeCard} aria-labelledby={nameId} data-card={n.id} data-sticky="">
       <div className={styles.cardHead}>
         <span className={styles.niche} data-learned={n.rank > 0 ? '' : undefined}>
           <Icon id={CULTURE_ICON[n.id]} />
@@ -351,20 +369,46 @@ function NodeCard({
 /** The first node of the tree (content orders the nodes branch by branch, row by row — the tree's own order). */
 const FIRST: CultureNodeId = CULTURE_NODE_IDS[0];
 
-export function CultureTree() {
+export interface CultureTreeProps {
+  /** The sheet's lit target (`node.<id>` lights that node), or null. */
+  readonly lit?: string | null;
+  /** A quest's node to open (a new object per tap); its card is open in the same render, so the sheet scrolls past it. */
+  readonly openNode?: OpenNode | null;
+}
+
+export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
   const { t } = useText();
   const headingId = useId();
   const cardId = useId();
   const view = useGame(cultureView, sameCulture);
-  const [focus, setFocus] = useState<CultureNodeId>(FIRST);
-  const [open, setOpen] = useState<CultureNodeId | null>(null);
+  const [focus, setFocus] = useState<CultureNodeId>(openNode?.id ?? FIRST);
+  const [open, setOpen] = useState<CultureNodeId | null>(openNode?.id ?? null);
+  // A new request opens its node during render (not in an effect): the card stands in the DOM when the sheet measures.
+  const [request, setRequest] = useState(openNode);
+  if (openNode !== request) {
+    setRequest(openNode);
+    if (openNode) {
+      setOpen(openNode.id);
+      setFocus(openNode.id);
+    }
+  }
+  // A node opened by a tap: scrolled in above its card once the card is laid out (UX audit M7).
+  const tapped = useRef(false);
   const buttons = useRef(new Map<CultureNodeId, HTMLButtonElement>());
+  useLayoutEffect(() => {
+    if (!tapped.current || open === null) return;
+    tapped.current = false;
+    const button = buttons.current.get(open);
+    const scroll = button && scrollerOf(button);
+    if (button && scroll) scrollNearest(scroll, button);
+  }, [open]);
   // One stable ref callback per node, so a re-render does not detach and re-attach every button.
   const binders = useRef(new Map<CultureNodeId, (el: HTMLButtonElement | null) => void>());
   const nav = useMemo<TreeNav>(
     () => ({
       focus,
       open,
+      lit,
       cardId,
       onKey: (from, e) => {
         if (!isTreeKey(e.key)) return;
@@ -375,6 +419,7 @@ export function CultureTree() {
       },
       onFocus: setFocus,
       onToggle: (id) => {
+        tapped.current = true;
         setOpen((o) => (o === id ? null : id));
       },
       bind: (id) => {
@@ -389,7 +434,7 @@ export function CultureTree() {
         return f;
       },
     }),
-    [focus, open, cardId],
+    [focus, open, lit, cardId],
   );
   /** Focus back to the open card's node: after its button turned off under the finger, or on close. */
   const toNode = useCallback(() => {

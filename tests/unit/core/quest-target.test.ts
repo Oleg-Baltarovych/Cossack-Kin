@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { CHORES, QUEST_CHAIN, type QuestGoal } from '../../../src/content/quests.ts';
 import type { SichUnlock } from '../../../src/content/sich.ts';
 import { Big } from '../../../src/core/big.ts';
-import { questTarget, stripQuestKind, type QuestTarget } from '../../../src/core/selectors.ts';
+import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { applyAction } from '../../../src/core/actions.ts';
+import { firstBuyTarget, questTarget, stripQuestKind, type QuestTarget } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { raidTier, type RaidSlot } from '../../../src/core/systems/raids.ts';
 
@@ -160,5 +162,29 @@ describe('questTarget: the strip (M3-15)', () => {
     const done = { ...s, stats: { ...s.stats, taps: 50 } };
     expect(stripQuestKind(done)).toBe('chore');
     expect(questTarget(done)).toEqual({ kind: 'tap' });
+  });
+});
+
+describe('firstBuyTarget: the fresh game’s first purchase (M4-16, UX audit M9)', () => {
+  const seen = (s: GameState): GameState => ({ ...s, story: { seen: [...STORY_BEAT_IDS] } });
+  const rich = (s: GameState): GameState => ({ ...s, currencies: { ...s.currencies, ducats: Big.from(1e9) } });
+
+  it('nothing bought and no beat waiting: the first chain step’s target', () => {
+    const s = seen(game());
+    expect(firstBuyTarget(s)).toEqual(questTarget(s, 'chain'));
+    expect(firstBuyTarget(s)).not.toBeNull();
+  });
+
+  it('a beat still due (the welcome scene comes first): none yet', () => {
+    expect(firstBuyTarget(game())).toBeNull();
+  });
+
+  it('after the first purchase: none, for good', () => {
+    const s = rich(seen(game()));
+    const target = questTarget(s, 'chain');
+    if (target.kind !== 'farm') throw new Error('the first chain step leads to a farm building');
+    const r = applyAction(s, { type: 'buyBuilding', id: target.id, mode: 1 }, T0);
+    expect(r.state.stats.purchases).toBe(1);
+    expect(firstBuyTarget(r.state)).toBeNull();
   });
 });

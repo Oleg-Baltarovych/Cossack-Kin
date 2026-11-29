@@ -291,6 +291,7 @@
   "story.reward": "Reward",
   "story.next": "Next",
   "story.ok": "Got it",
+  "story.toHero": "Meet the hero",
   "ui.quest.chainProgress": "Koshovyi's order: {progress} of {target}",
   "ui.quest.choreProgress": "Chore: {progress} of {target}",
   "raid.tier.m5.name": "Scouting",

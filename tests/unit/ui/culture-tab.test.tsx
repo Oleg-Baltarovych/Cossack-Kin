@@ -3,8 +3,10 @@
 // came (level of the cap, each effect «зараз → після» for the shared picker, «Підвищити» with its price, the refusal in
 // its description), a silhouette and «Прийде, коли…» for one who did not — the branch trees below (M4-13), and the red dot from
 // core `cultureClaimable` while the sheet is down.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CULTURE_NODES } from '../../../src/content/culture.ts';
+import { STORY_BEATS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
 import { cultureClaimable, heroesView } from '../../../src/core/culture-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -148,9 +150,9 @@ describe('«Культура» tab (M4-12)', () => {
   });
 });
 
-describe('red dot on «Культура» (M4-12, Q13)', () => {
-  const dot = () => screen.getByRole('tab', { name: 'Культура' }).querySelector('[data-dot]');
+const dot = () => screen.getByRole('tab', { name: 'Культура' }).querySelector('[data-dot]');
 
+describe('red dot on «Культура» (M4-12, Q13)', () => {
   it('the sheet down and something new to take: the dot, said in the tab’s description', () => {
     const s = culture();
     expect(cultureClaimable(s)).toBe(true);
@@ -169,5 +171,33 @@ describe('red dot on «Культура» (M4-12, Q13)', () => {
     cleanup();
     mount(createStore(rich), 'half');
     expect(dot()).toBeNull();
+  });
+});
+
+describe('red dot comes with something new during play (M4-16, Q13)', () => {
+  it('a hero arriving lights it; further ranks of learned nodes never do', () => {
+    const base = culture();
+    // Every node learned once, the otaman levelled: plenty of glory, nothing new — no dot.
+    const all = Object.fromEntries(CULTURE_NODES.map((n) => [n.id, 1]));
+    const kobzarBeat = STORY_BEATS.find((b) => b.reward?.kind === 'unlock' && b.reward.hero === 'kobzar');
+    if (kobzarBeat?.trigger.kind !== 'building') throw new Error('the kobzar comes with a building level');
+    const { id, level } = kobzarBeat.trigger;
+    const s: GameState = {
+      ...base,
+      culture: all,
+      heroes: { otaman: 4 },
+      currencies: { ...base.currencies, ducats: Big.from(1e30), glory: Big.from(1e30) },
+      village: { ...base.village, levels: { ...base.village.levels, [id]: level - 1 } },
+      story: { seen: base.story.seen.filter((x) => x !== kobzarBeat.id) },
+    };
+    expect(cultureClaimable(s)).toBe(false);
+    const store = createStore(s);
+    mount(store, 'collapsed');
+    expect(dot()).toBeNull();
+    act(() => {
+      store.dispatch({ type: 'buyBuilding', id, mode: 1 }, FROZEN_NOW);
+    });
+    expect(store.getState().heroes.kobzar).toBe(1);
+    expect(dot()).not.toBeNull();
   });
 });

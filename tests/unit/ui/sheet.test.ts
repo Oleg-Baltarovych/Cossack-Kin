@@ -23,6 +23,8 @@ describe('bottom sheet states (M2-13)', () => {
     expect(sheetReducer('full', { type: 'open' })).toBe('full');
     // A quest's target (M3-15): exactly half, from any state.
     for (const s of ['collapsed', 'half', 'full'] as const) expect(sheetReducer(s, { type: 'half' })).toBe('half');
+    // A quest's culture node (M4-16): full, from any state — the node and its card do not fit a half sheet.
+    for (const s of ['collapsed', 'half', 'full'] as const) expect(sheetReducer(s, { type: 'full' })).toBe('full');
   });
 
   it('a release snaps to the drag result', () => {

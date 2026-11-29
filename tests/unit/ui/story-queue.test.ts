@@ -74,3 +74,23 @@ describe('story queue', () => {
     expect(shownBeat(storyQueue(q, { type: 'StateReplaced' }), false)).toBeNull();
   });
 });
+
+describe('the hero a queue brought (M4-16 review: «До героя» on its last window)', () => {
+  it('a hero beat followed by another: the last window carries the hero; the first carries none', () => {
+    let q = storyQueue(EMPTY_QUEUE, reached('khortytsia.council'));
+    q = storyQueue(q, reached('khortytsia.pokrova', glory));
+    expect(shownBeat(q, false)).toMatchObject({ id: 'khortytsia.council', hero: null });
+    q = storyQueue(q, close(q));
+    expect(shownBeat(q, false)).toMatchObject({ id: 'khortytsia.pokrova', more: 0, hero: 'otaman' });
+  });
+
+  it('the last window’s own hero; none for a queue without one; forgotten once the queue empties', () => {
+    let q = storyQueue(EMPTY_QUEUE, reached('khortytsia.messenger', glory));
+    q = storyQueue(q, reached('khortytsia.kobzar'));
+    q = storyQueue(q, close(q));
+    expect(shownBeat(q, false)?.hero).toBe('kobzar');
+    q = storyQueue(q, close(q));
+    q = storyQueue(q, reached('khortytsia.pokrova', glory));
+    expect(shownBeat(q, false)?.hero).toBeNull();
+  });
+});

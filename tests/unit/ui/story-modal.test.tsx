@@ -2,8 +2,9 @@
 // Story beat windows in the game UI (plan M2-25, SPEC §2.5): beats reached while away wait for the return window and
 // then come one at a time in the core's order; each is a dialog named by its title, with its portrait, text and what
 // it paid; Esc or the button moves on; the focus goes back where it was; the rest of the UI is inert meanwhile.
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SHEET } from '../../../src/content/juice.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
@@ -105,18 +106,20 @@ describe('story beat windows (M2-25)', () => {
     buy.focus();
     fireEvent.click(buy);
     const dialog = screen.getByRole('dialog', { name: 'Рада на майдані' });
-    // The council brings the otaman, not glory (Q16, M4-04): no reward line; the hero's own CTA is M4-16.
+    // The council brings the otaman, not glory (Q16, M4-04): no reward line, and «До героя» (M4-16) before «Гаразд».
     expect(dialog.textContent).not.toMatch(/Нагорода/);
+    const toHero = within(dialog).getByRole('button', { name: 'До героя' });
     const ok = within(dialog).getByRole('button', { name: 'Гаразд' });
-    // The window holds the focus (no ring on «Гаразд» until the keyboard moves there); Tab goes to its button.
+    // The window holds the focus (no ring on a button until the keyboard moves there); Tab goes to its first button.
     expect(document.activeElement).toBe(dialog);
     fireEvent.keyDown(dialog, { key: 'Tab' });
-    expect(document.activeElement).toBe(ok);
+    expect(document.activeElement).toBe(toHero);
     // The HUD and the panel are out of reach while it is open.
     expect(screen.getByRole('banner').closest('[inert]')).not.toBeNull();
+    ok.focus();
     fireEvent.keyDown(ok, { key: 'Tab' });
-    expect(document.activeElement).toBe(ok);
-    fireEvent.keyDown(ok, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(toHero);
+    fireEvent.keyDown(toHero, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(ok);
     fireEvent.keyDown(ok, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -168,5 +171,102 @@ describe('story beat windows (M2-25)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Берег Дніпра' });
     expect(dialog.querySelector('dl')).toBeNull();
     expect(dialog.querySelector('[data-portrait="kobzar"]')).not.toBeNull();
+  });
+});
+
+describe('onboarding from the windows (M4-16)', () => {
+  it('«До героя»: the window closes, «Культура» opens on the hero’s card, lit, with the focus on it', async () => {
+    mount(played((s) => ({ ...s, village: { ...s.village, sichLevels: { ...s.village.sichLevels, maidan: 9 } } })));
+    fireEvent.click(screen.getByRole('tab', { name: 'Січ' }));
+    fireEvent.click(screen.getByRole('button', { name: /«Майдан»/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Рада на майдані' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'До героя' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Культура' }).getAttribute('aria-selected')).toBe('true');
+    const card = await waitFor(
+      () => {
+        const el = document.querySelector<HTMLElement>('[data-target="hero.otaman"]');
+        if (!el || document.activeElement !== el) throw new Error('the card has no focus yet');
+        return el;
+      },
+      { timeout: 3000 },
+    );
+    expect(card.hasAttribute('data-lit')).toBe(true);
+    expect(card.textContent).toContain('Кошовий отаман');
+  });
+
+  it('a beat that brings no hero, or one with more beats behind it, has no «До героя»', () => {
+    const store = mount(
+      played((s) => ({
+        ...s,
+        village: { ...s.village, sichLevels: { ...s.village.sichLevels, maidan: 10 } },
+        army: { infantry: 3 },
+        stats: { ...s.stats, hires: 3 },
+      })),
+    );
+    act(() => {
+      store.tick(T0 + 100);
+    });
+    // The messenger (glory) first, the council (the otaman) behind it.
+    const first = screen.getByRole('dialog', { name: 'Гонець з городка' });
+    expect(within(first).queryByRole('button', { name: 'До героя' })).toBeNull();
+    fireEvent.click(within(first).getByRole('button', { name: 'Далі' }));
+    const second = screen.getByRole('dialog', { name: 'Рада на майдані' });
+    expect(within(second).getByRole('button', { name: 'До героя' })).toBeDefined();
+  });
+
+  it('a hero beat with another beat behind it: «До героя» moves to the last window and still leads to him', async () => {
+    const store = mount(
+      played((s) => ({
+        ...s,
+        village: { ...s.village, sichLevels: { ...s.village.sichLevels, maidan: 10, church: 1 } },
+      })),
+    );
+    act(() => {
+      store.tick(T0 + 100);
+    });
+    const council = screen.getByRole('dialog', { name: 'Рада на майдані' });
+    expect(within(council).queryByRole('button', { name: 'До героя' })).toBeNull();
+    fireEvent.click(within(council).getByRole('button', { name: 'Далі' }));
+    const pokrova = screen.getByRole('dialog', { name: 'Освячення Покрови' });
+    fireEvent.click(within(pokrova).getByRole('button', { name: 'До героя' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(
+      () => {
+        expect(document.activeElement).toBe(document.querySelector('[data-target="hero.otaman"]'));
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it('Esc closes a hero beat and leaves the sheet on its tab', () => {
+    mount(played((s) => ({ ...s, village: { ...s.village, sichLevels: { ...s.village.sichLevels, maidan: 9 } } })));
+    fireEvent.click(screen.getByRole('tab', { name: 'Січ' }));
+    fireEvent.click(screen.getByRole('button', { name: /«Майдан»/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Рада на майдані' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Січ' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-target="hero.otaman"]')).toBeNull();
+  });
+
+  it('a fresh game: after the welcome scene the first chain step’s row is lit once (no aria-current)', async () => {
+    const store = mount(createInitialState({ seed: 3, now: T0 }));
+    act(() => {
+      store.tick(T0 + 100);
+    });
+    const lit = () => document.querySelector('li[data-target="field"]')?.className ?? '';
+    const welcome = screen.getByRole('dialog', { name: 'Берег Дніпра' });
+    expect(lit()).not.toMatch(/lit/);
+    fireEvent.click(within(welcome).getByRole('button', { name: 'Гаразд' }));
+    await waitFor(() => {
+      expect(lit()).toMatch(/lit/);
+    });
+    expect(document.querySelector('li[data-target="field"]')?.getAttribute('aria-current')).toBeNull();
+    // Once something was bought: never (a played farm mounts without it).
+    cleanup();
+    mount(played((s) => ({ ...s, stats: { ...s.stats, purchases: 1 } })));
+    await new Promise((r) => setTimeout(r, 2 * SHEET.snapMs));
+    expect(lit()).not.toMatch(/lit/);
   });
 });

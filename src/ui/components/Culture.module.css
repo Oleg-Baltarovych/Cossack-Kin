@@ -504,3 +504,41 @@
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
 }
+
+/* A quest's or a story beat's target (M4-16): the rows' highlight recipe for SHEET.highlightMs — the selection frame
+   and, not by colour alone, the pointer notch on the left edge. A static mark (nothing moves under «менше руху»). */
+.hero[data-lit] {
+  position: relative;
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
+    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
+}
+
+.hero[data-lit]::before,
+.node[data-lit]::before {
+  content: '';
+  position: absolute;
+  /* Over the portrait's plinth and the node's niche, which come later in the card. */
+  z-index: 1;
+  left: calc(2 * var(--px));
+  top: 50%;
+  width: calc(3 * var(--px));
+  height: calc(6 * var(--px));
+  margin-top: calc(-3 * var(--px));
+  background: var(--ui-select);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.node[data-lit] {
+  position: relative;
+}
+
+/* «До героя» focuses the card (a stop outside Tab): the keyboard's ring when it shows, never the browser's. */
+.hero:focus {
+  outline: none;
+}
+
+.hero:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}

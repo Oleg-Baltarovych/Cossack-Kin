@@ -11,11 +11,14 @@
 // a counter with no row (taps, any purchase) shows a hint under the strip instead. Both are read out (role=status).
 // «Культура» (M4-12, ADR 011) has no world zone: choosing it moves no camera, and the camera never takes the tab off
 // it; it shares the strip and the picker (its heroes level by it); its red dot is core `cultureClaimable`.
+// Onboarding (M4-16): a quest's culture/hero target opens the tab on the node (its card open) or the hero's card; a
+// story beat's «До героя» and a fresh game's first purchase (`lead`) light their target the same way.
 import {
   useCallback,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -24,6 +27,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { SHEET } from '../../content/juice.ts';
+import { CULTURE_BRANCHES, CULTURE_NODES, type CultureNodeId } from '../../content/culture.ts';
+import type { HeroId } from '../../content/heroes.ts';
 import type { SichUnlock } from '../../content/sich.ts';
 import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import { sheetReducer, tabOfBuilding, type SheetAction, type SheetHeights, type SheetState } from '../sheet.ts';
@@ -34,18 +39,26 @@ import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
 import { cultureClaimable, modifierBreakdown } from '../../core/culture-selectors.ts';
 import { raidClaimable } from '../../core/raid-selectors.ts';
-import { farmRowView, questClaimable, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
+import {
+  farmRowView,
+  firstBuyTarget,
+  questClaimable,
+  questTarget,
+  visibleSichIds,
+  type QuestTarget,
+} from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lessMotion } from '../motion.ts';
+import { scrollNearest } from '../scrollNearest.ts';
 import { useOpenSources } from '../sources.ts';
 import { QuestList, QuestStrip } from './QuestStrip.tsx';
 import { RaidsBlock } from './Raids.tsx';
 import { Treasury } from './Treasury.tsx';
 import { FarmRow, HireRow, SichRow } from './Rows.tsx';
 
-import type { CultureTabProps } from './Culture.tsx';
+import type { CultureTabProps, OpenNode } from './Culture.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 
 // The «Культура» tab is its own chunk (M4-13): the start scripts stay under `check:dist`'s budget (startup.spec), and
@@ -83,7 +96,15 @@ export interface PanelProps {
   readonly initial?: SheetState;
   /** «Обрати похід» on an idle slot: open the raid map for it (GameUi, M3-11; absent: the idle cards have no button). */
   readonly onChooseRaid?: ((slot: number) => void) | undefined;
+  /** A target to light from outside the sheet (a new object per request, M4-16). */
+  readonly lead?: Lead | null;
 }
+
+/**
+ * What GameUi asks the sheet to show (M4-16): a story beat's «До героя» — the hero's card, lit and focused (the window
+ * closed first); a fresh game's first purchase — core `firstBuyTarget`'s row, lit only (no camera, no read-out).
+ */
+export type Lead = { readonly kind: 'hero'; readonly id: HeroId } | { readonly kind: 'firstBuy' };
 
 export interface Reveal {
   readonly building: PlotBuilding;
@@ -114,39 +135,100 @@ function ModePicker({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) 
   );
 }
 
-/** What a reveal lights in a list (`data-target`): a building's row, the hire row, a raid slot's card. */
-type RowKey = PlotBuilding | 'hire' | `raid.${string}`;
+/**
+ * What a reveal lights in a list (`data-target`): a building's row, the hire row, a raid slot's card, a hero's card,
+ * a culture node.
+ */
+type RowKey = PlotBuilding | 'hire' | `raid.${string}` | `hero.${HeroId}` | `node.${CultureNodeId}`;
+
+/** Why a quest's target cannot be taken yet (said instead of «lit»): a Sich building's unlock, a culture branch's. */
+type Lock = { readonly kind: 'sich'; readonly unlock: SichUnlock } | { readonly kind: 'branch'; readonly key: string };
 
 /** A row to open on: its tab, its key, the building the camera clears (none: the Sich zone), the sheet height. */
 interface Aim {
-  readonly tab: TabZone;
+  readonly tab: Tab;
   readonly key: RowKey;
   readonly building: PlotBuilding | null;
   /** A quest tap (M3-15): exactly half, the camera centred on the building, and a read-out; a world tap only opens. */
   readonly half: boolean;
-  /** A quest's Sich building that cannot be bought yet: its unlock (said instead of «lit»). */
-  readonly locked: SichUnlock | null;
+  readonly locked: Lock | null;
+  /** A culture node (M4-16): the sheet goes full — the node and its sticky card do not fit half. */
+  readonly full: boolean;
+  /** «До героя» (M4-16): the focus goes to the target once it is in view (the focused card speaks, no read-out). */
+  readonly focus: boolean;
+  /**
+   * The first purchase (M4-16): only scrolled in on the tab shown — no tab or height change, no aria-current, no camera,
+   * no read-out; its rim is the guide's (it stays until the first purchase or a press in the list).
+   */
+  readonly quiet: boolean;
 }
+
+const NODE_BRANCH = new Map(CULTURE_NODES.map((n) => [n.id, n.branch]));
+/** The condition text of a node's branch (the branch's own row says the same). */
+const branchLockKey = (id: CultureNodeId): string =>
+  CULTURE_BRANCHES.find((b) => b.id === NODE_BRANCH.get(id))?.unlockKey ?? '';
+
+/** A world tap's aim: at least half, no read-out. */
+const BASE_AIM = { half: false, full: false, focus: false, quiet: false } as const;
+const QUEST_AIM = { ...BASE_AIM, half: true } as const;
 
 /** A quest target as a row to open on; null for a counter with no row (a hint instead). */
 function aimOf(target: QuestTarget): Aim | null {
   switch (target.kind) {
     case 'farm':
-      return { tab: 'farm', key: target.id, building: target.id, half: true, locked: null };
-    case 'sich':
-      return { tab: 'sich', key: target.id, building: target.id, half: true, locked: target.locked };
+      return { ...QUEST_AIM, tab: 'farm', key: target.id, building: target.id, locked: null };
+    case 'sich': {
+      const locked = target.locked && ({ kind: 'sich', unlock: target.locked } as const);
+      return { ...QUEST_AIM, tab: 'sich', key: target.id, building: target.id, locked };
+    }
     case 'hire':
-      return { tab: 'sich', key: 'hire', building: null, half: true, locked: null };
+      return { ...QUEST_AIM, tab: 'sich', key: 'hire', building: null, locked: null };
     case 'raid':
-      return { tab: 'sich', key: `raid.${String(target.slot)}`, building: null, half: true, locked: null };
-    // The «Культура» tab comes with M4-12; culture/hero taps lead to the node/card with M4-16 (a plain hint until then).
-    case 'culture':
+      return { ...QUEST_AIM, tab: 'sich', key: `raid.${String(target.slot)}`, building: null, locked: null };
+    case 'culture': {
+      const locked = target.locked && ({ kind: 'branch', key: branchLockKey(target.id) } as const);
+      return { ...QUEST_AIM, full: true, tab: 'culture', key: `node.${target.id}`, building: null, locked };
+    }
     case 'hero':
+      return { ...QUEST_AIM, tab: 'culture', key: `hero.${target.id}`, building: null, locked: null };
     case 'tap':
     case 'none':
       return null;
   }
 }
+
+/** «До героя»'s aim (M4-16): the hero's card at half, lit and focused. */
+const heroAim = (id: HeroId): Aim => ({
+  ...QUEST_AIM,
+  tab: 'culture',
+  key: `hero.${id}`,
+  building: null,
+  locked: null,
+  focus: true,
+});
+
+/** Where a fresh game's first purchase is (M4-16): its tab and row, or null (bought, locked, a counter). */
+interface Guide {
+  readonly tab: Tab;
+  readonly key: RowKey;
+}
+const selectGuide = (s: GameState): Guide | null => {
+  const target = firstBuyTarget(s);
+  const aim = target && aimOf(target);
+  return aim && !aim.locked ? { tab: aim.tab, key: aim.key } : null;
+};
+const sameGuide = (a: Guide | null, b: Guide | null): boolean => a?.tab === b?.tab && a?.key === b?.key;
+
+/** The first-buy guide's life: waiting for its tab to be on screen, showing (its rim), or ended by a press. */
+type GuideState = 'armed' | 'shown' | 'off';
+
+const NODE_KEY = 'node.';
+const isNodeKey = (key: RowKey): key is `node.${CultureNodeId}` => key.startsWith(NODE_KEY);
+const HERO_KEY = 'hero.';
+const isHeroKey = (key: RowKey): key is `hero.${HeroId}` => key.startsWith(HERO_KEY);
+/** The culture node a key opens, or null. */
+const nodeOf = (key: RowKey | null): CultureNodeId | null =>
+  key !== null && isNodeKey(key) ? (CULTURE_NODES.find((n) => `${NODE_KEY}${n.id}` === key)?.id ?? null) : null;
 
 const RAID_KEY = 'raid.';
 const isRaidKey = (key: RowKey): key is `raid.${string}` => key.startsWith(RAID_KEY);
@@ -155,7 +237,7 @@ const raidSlotOf = (key: RowKey | null): number | null =>
   key !== null && isRaidKey(key) ? Number(key.slice(RAID_KEY.length)) : null;
 /** The building a key is the row of (the world outlines it), or null. */
 const buildingOf = (key: RowKey | null): PlotBuilding | null =>
-  key === null || key === 'hire' || isRaidKey(key) ? null : key;
+  key === null || key === 'hire' || isRaidKey(key) || isNodeKey(key) || isHeroKey(key) ? null : key;
 
 /** Why a locked Sich building cannot be bought yet (the row's own note says the same). */
 function unlockReason(t: Text['t'], u: SichUnlock): string {
@@ -169,12 +251,9 @@ function unlockReason(t: Text['t'], u: SichUnlock): string {
   }
 }
 
-/** Scrolls `scroll` (only it, never the page) the least that shows `row` whole — `block: 'nearest'`. */
-function scrollNearest(scroll: HTMLElement, row: HTMLElement): void {
-  const s = scroll.getBoundingClientRect();
-  const r = row.getBoundingClientRect();
-  if (r.top < s.top) scroll.scrollTop -= s.top - r.top;
-  else if (r.bottom > s.bottom) scroll.scrollTop += Math.min(r.bottom - s.bottom, r.top - s.top);
+/** Why a quest's target is closed, in words. */
+function lockReason(t: Text['t'], lock: Lock): string {
+  return lock.kind === 'sich' ? unlockReason(t, lock.unlock) : t(lock.key);
 }
 
 /** A quest tap's read-out; `hint` = also on screen (a counter, a locked or missing row). */
@@ -328,6 +407,7 @@ export function Panel({
   onSelect,
   initial = 'half',
   onChooseRaid,
+  lead = null,
 }: PanelProps) {
   const [tab, setTab] = useState<Tab>('farm');
   // Roving tabindex (manual activation): arrows move focus between the tabs; Enter/Space/click choose one.
@@ -493,10 +573,10 @@ export function Panel({
   useEffect(() => {
     if (reveal)
       setAim({
+        ...BASE_AIM,
         tab: tabOfBuilding(reveal.building),
         key: reveal.building,
         building: reveal.building,
-        half: false,
         locked: null,
       });
   }, [reveal]);
@@ -512,8 +592,9 @@ export function Panel({
     const next = aimOf(target);
     if (next) {
       setAim(next);
-      // No building to clear: the camera goes to the Sich (the hire row, the raid cards).
-      if (next.building === null) onZone?.(next.tab);
+      // No building to clear: the camera goes to the Sich (the hire row, the raid cards); «Культура» has no zone.
+      const zone = zoneOf(next.tab);
+      if (next.building === null && zone !== null) onZone?.(zone);
       return;
     }
     if (target.kind === 'tap') {
@@ -533,16 +614,33 @@ export function Panel({
       clearTimeout(timer);
     };
   }, [news]);
+  // A lead from GameUi (M4-16): the hero's card; or the first purchase — armed once, shown when its tab is on screen.
+  const [guide, setGuide] = useState<GuideState | null>(null);
+  const guided = useGame(selectGuide, sameGuide);
+  useEffect(() => {
+    if (!lead) return;
+    if (lead.kind === 'hero') setAim(heroAim(lead.id));
+    else setGuide((g) => g ?? 'armed');
+  }, [lead]);
+  useEffect(() => {
+    if (guide !== 'armed' || !guided || sheet === 'collapsed' || tab !== guided.tab) return;
+    setGuide('shown');
+    setAim({ ...BASE_AIM, ...guided, building: null, locked: null, quiet: true });
+  }, [guide, guided, sheet, tab]);
+  // The guide's rim stays until the first purchase (the target goes) or the player's first press in the list.
+  const guideKey = guide === 'shown' && guided ? guided.key : null;
   // The reveal once its list is rendered (the effect below needs the row in the DOM).
   const [shown, setShown] = useState<Aim | null>(null);
   useEffect(() => {
     if (!aim) return undefined;
+    // A quiet aim (the first purchase) only lights its row where the player already is: no tab or height change.
+    setShown(aim);
+    if (aim.quiet) return undefined;
     setTab(aim.tab);
     setFocusTab(aim.tab);
-    dispatch({ type: aim.half ? 'half' : 'open' });
+    dispatch({ type: aim.full ? 'full' : aim.half ? 'half' : 'open' });
     setCurrent(aim.key);
     setLit(aim.key);
-    setShown(aim);
     const timer = setTimeout(() => {
       setLit(null);
     }, SHEET.highlightMs);
@@ -561,29 +659,53 @@ export function Panel({
     if (!shown) return undefined;
     const scroll = scrollRef.current;
     const section = sectionRef.current;
-    const row = scroll?.querySelector<HTMLElement>(`[data-target="${shown.key}"]`) ?? null;
+    const find = (): HTMLElement | null => scroll?.querySelector<HTMLElement>(`[data-target="${shown.key}"]`) ?? null;
     const { onReveal: notify, sheet: now, heights: hs, box: b, t: tr } = latest.current;
-    if (shown.half) {
+    // «Культура» is a lazy chunk (M4-13): its rows may come a moment later — wait for them as for the sheet's height.
+    const waits = shown.tab === 'culture';
+    let told = false;
+    const tell = (row: HTMLElement | null): void => {
+      if (told || !shown.half || shown.focus) return;
+      told = true;
       const tab = tr(`ui.tab.${shown.tab}`);
-      // A locked building, or no row at all (one this land does not show): the reason, never «lit».
-      if (shown.locked) say(tr('ui.quest.locked', { reason: unlockReason(tr, shown.locked) }), true);
+      // A locked target, or no row at all (one this land does not show): the reason, never «lit».
+      if (shown.locked) say(tr('ui.quest.locked', { reason: lockReason(tr, shown.locked) }), true);
       else if (!row) say(tr('ui.quest.missing'), true);
       else say(tr('ui.quest.shown', { tab }), false);
-    }
-    if (hs && b && now !== 'full' && shown.building !== null) notify?.(shown.building, b.bottom - hs[now], shown.half);
-    if (!scroll || !row || !section) return undefined;
+    };
+    // The lazy tab has come (its heroes block stands): a row it lacks is missing, as on any tab.
+    const loaded = (): boolean => !waits || scroll?.querySelector('[data-culture]') != null;
+    const first = find();
+    if (first || loaded()) tell(first);
+    if (hs && b && now !== 'full' && shown.building !== null && !shown.quiet)
+      notify?.(shown.building, b.bottom - hs[now], shown.half);
+    if (!scroll || !section || (!first && loaded())) return undefined;
+    // Into view above whatever sticks to the list's bottom (the node card); a culture card starts at the list's top, so
+    // the picker above it scrolls wholly out (never half cut). Then the focus for «До героя»: this runs commits after the
+    // story window closed, so it comes after `useDialogFocus`'s passive restore to the opener and wins.
+    const align = isNodeKey(shown.key) || isHeroKey(shown.key) ? 'start' : 'nearest';
+    const land = (row: HTMLElement): void => {
+      scrollNearest(scroll, row, align);
+      if (shown.focus) row.focus({ preventScroll: true });
+    };
     // The list's height changes while the sheet snaps: measure once its height transition has ended (at once under
     // «менше руху», or when it already stands there). A slow frame can stretch the snap past its nominal time, so the
     // fallback checks every `snapMs` whether the sheet stands at its height (a transition that never reports).
-    const target = hs && now !== 'full' ? hs[now] : null;
+    // Full is CSS (`100% - --hud-h`), the same height as `heights.full` (a culture node's reveal goes full, M4-16).
+    const target = hs ? hs[now] : null;
     const standing = (): boolean => target === null || Math.abs(section.getBoundingClientRect().height - target) < 1;
-    if (lessMotion() || standing()) {
-      scrollNearest(scroll, row);
+    const ready = (): HTMLElement | null => {
+      const row = find();
+      return row && (lessMotion() || standing()) ? row : null;
+    };
+    const at = ready();
+    if (at) {
+      land(at);
       return undefined;
     }
     let checks = 0;
     const onEnd = (e: TransitionEvent): void => {
-      if (e.target === section && e.propertyName === 'height' && standing()) finish();
+      if (e.target === section && e.propertyName === 'height' && ready()) finish();
     };
     const stop = (): void => {
       section.removeEventListener('transitionend', onEnd);
@@ -591,12 +713,19 @@ export function Panel({
     };
     const finish = (): void => {
       stop();
-      scrollNearest(scroll, row);
+      const row = find();
+      // A lazy tab that came without the row: missing; one that never came (its failure line says so): nothing.
+      if (!row) {
+        if (loaded()) tell(null);
+        return;
+      }
+      tell(row);
+      land(row);
     };
     section.addEventListener('transitionend', onEnd);
     const timer = setInterval(() => {
       checks += 1;
-      if (standing() || checks >= SHEET.revealChecks) finish();
+      if (ready() || (loaded() && !find()) || checks >= SHEET.revealChecks) finish();
     }, SHEET.snapMs);
     return stop;
   }, [shown, say]);
@@ -627,7 +756,13 @@ export function Panel({
     ...(height !== null && { height: `${String(height)}px` }),
   } as CSSProperties;
   const collapsed = sheet === 'collapsed';
-  const marks = { lit, current };
+  const marks = { lit: lit ?? guideKey, current };
+  // A quest's culture node (M4-16): the tree opens its card — one request per reveal, while it is the current target.
+  const currentNode = nodeOf(current);
+  const openNode = useMemo<OpenNode | null>(
+    () => (currentNode === null || shown === null ? null : { id: currentNode }),
+    [currentNode, shown],
+  );
   // Red dots (SPEC §6.7) while the sheet is down: on «Ще» — where the tasks live (§10.3) — when a quest waits to be
   // claimed, on «Січ» when a raid is back (an idle slot never: §0.1 П1). Not by colour alone: the tab's description
   // says it.
@@ -730,7 +865,14 @@ export function Panel({
         {tab !== 'more' && <QuestStrip onGo={onGo} />}
         {/* On «Культура» the picker drives only the heroes: it stands in their block (M4-13 review). */}
         {tab !== 'more' && tab !== 'culture' && <ModePicker mode={mode} onChange={setMode} />}
-        <div ref={scrollRef} className={styles.scroll}>
+        <div
+          ref={scrollRef}
+          className={styles.scroll}
+          data-scroll=""
+          onPointerDownCapture={() => {
+            setGuide((g) => (g === 'shown' ? 'off' : g));
+          }}
+        >
           {tab === 'farm' && <FarmList mode={mode} marks={marks} />}
           {tab === 'sich' && (
             <>
@@ -739,7 +881,10 @@ export function Panel({
             </>
           )}
           {tab === 'culture' && (
-            <LazySlot of={CULTURE_TAB} props={{ mode, picker: <ModePicker mode={mode} onChange={setMode} /> }} />
+            <LazySlot
+              of={CULTURE_TAB}
+              props={{ mode, picker: <ModePicker mode={mode} onChange={setMode} />, lit, current, openNode }}
+            />
           )}
           {tab === 'more' && (
             <>

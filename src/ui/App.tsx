@@ -1,6 +1,10 @@
 // Root DOM UI: the Pixi world canvas with the HUD and the bottom panel over it (SPEC §6.1). The game was loaded before
 // React started (ui/game.ts, main.tsx); here it runs: the loop while the page is visible, autosave, the world.
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { SHEET } from '../content/juice.ts';
+import type { HeroId } from '../content/heroes.ts';
+import { firstBuyTarget } from '../core/selectors.ts';
+import type { GameState } from '../core/state.ts';
 import { startAutosave } from '../platform/autosave.ts';
 import { chunksLoaded } from '../platform/chunkReload.ts';
 import { driveGame } from '../platform/lifecycle.ts';
@@ -11,7 +15,7 @@ import { CoinFlight, type BuildingAt } from './components/CoinFlight.tsx';
 import { DocumentLang } from './components/DocumentLang.tsx';
 import { DocumentPhase } from './components/DocumentPhase.tsx';
 import { Hud } from './components/Hud.tsx';
-import { Panel, type Reveal } from './components/Panel.tsx';
+import { Panel, type Lead, type Reveal } from './components/Panel.tsx';
 import { RaidChest } from './components/RaidChest.tsx';
 import { LazySlot, retryable } from './components/LazySlot.tsx';
 import type { RaidMapProps } from './components/RaidMap.tsx';
@@ -37,6 +41,8 @@ import styles from './App.module.css';
 const RAID_MAP = retryable<RaidMapProps>(() =>
   import('./components/RaidMap.tsx').then((m) => ({ default: m.RaidMap })),
 );
+
+const selectFirstBuy = (s: GameState): boolean => firstBuyTarget(s) !== null;
 
 export function App({ game }: { game: Game }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -97,6 +103,8 @@ export function App({ game }: { game: Game }) {
  * row is half outside the 915-css viewport and showed the sheet's text through the map's edge (M3 deferred 8).
  * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
  * wait for it, the save notice and the return window close it.
+ * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card; a fresh game lights
+ * its first purchase's row once, when no window is open (after the welcome scene).
  */
 export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game['notice'] }) {
   const away = useGame((s) => s.returnReport !== null);
@@ -144,6 +152,25 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
       }),
     [world],
   );
+  // What the sheet is led to from here (M4-16): a new object per request.
+  const [lead, setLead] = useState<Lead | null>(null);
+  const toHero = useCallback((id: HeroId) => {
+    setLead({ kind: 'hero', id });
+  }, []);
+  // The first purchase, once a session: a beat the same tick fired may still be on its way to its window (its queue
+  // and the state render apart), so the lead waits one sheet snap and is dropped if a window opened meanwhile.
+  const firstBuy = useGame(selectFirstBuy);
+  const guided = useRef(false);
+  useEffect(() => {
+    if (guided.current || windowOpen || !firstBuy) return undefined;
+    const timer = setTimeout(() => {
+      guided.current = true;
+      setLead({ kind: 'firstBuy' });
+    }, SHEET.snapMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [windowOpen, firstBuy]);
   // The upgrade coins fly to the building where the player sees it (M2-29 D).
   const buildingAt = useCallback<BuildingAt>((b) => world?.buildingOnScreen(b) ?? null, [world]);
   return (
@@ -160,6 +187,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
               onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
               onSelect={(building) => world?.mark(building)}
               onChooseRaid={setMapSlot}
+              lead={lead}
             />
           </SourcesContext>
         </div>
@@ -197,6 +225,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
             onClose={() => {
               toQueue({ type: 'close', key: beat.key });
             }}
+            onHero={toHero}
           />
         )}
       </CoinFlight>
