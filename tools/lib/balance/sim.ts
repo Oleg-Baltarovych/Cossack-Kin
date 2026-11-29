@@ -1,7 +1,7 @@
 // The balance simulator (SPEC §12.3; plan M1-14, Q10). A greedy bot plays the real core — no copy of any formula — on
 // the session rhythm of src/content/pacing.ts: two 7-minute sessions a day, a tap every 2 s, offline between sessions.
-// Each step it presses MAX on the best target (soonest payback incl. the wait for the price, steady income, for
-// ducats; the lowest open Sich building for glory)
+// Each step it presses MAX on the best target (for ducats the core's `bestBuy` of ×1 — the «Найвигідніше» mark, soonest
+// payback incl. the wait for the price on the steady income, UI-02; the lowest open Sich building for glory)
 // and hires Cossacks while they are cheap. After every step and press it claims each finished quest — the step of
 // «Наказ кошового» and the chore — through the real `claimQuest` action (M2-27; a quest claim is not an «дія», SPEC
 // §12.3, so it is counted apart). Raids (M3-08): at every step it claims what came back before its purchases
@@ -22,14 +22,12 @@ import { PACING, type NoveltyKind } from '../../../src/content/pacing.ts';
 import { RAID_TIER_IDS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
 import type { RelicId } from '../../../src/content/relics.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import type { FarmBuildingId } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import type { Big } from '../../../src/core/big.ts';
 import { bulkCost, cost, tier, type Priced } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import {
   cultureBranchOpen,
-  farmIncomeRate,
   sichUnlocked,
   steadyModifiers,
   villageOf,
@@ -37,6 +35,7 @@ import {
   type ScalarField,
 } from '../../../src/core/modifiers.ts';
 import { cultureAsked, cultureChoice, expectedLoot } from './culture-policy.ts';
+import { bestOffer } from '../../../src/core/hint-selectors.ts';
 import { tick } from '../../../src/core/offline.ts';
 import { visibleSichIds } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -231,40 +230,6 @@ function priceCmp(a: NextPrice, b: NextPrice): number {
 }
 
 /**
- * The farm building whose next level pays back soonest, counting the wait for its price: (price − ducats) / income +
- * price / gain (null when all are at the cap). Gains and income are the steady ones (`steadyModifiers`: no wind of
- * the moment; `mods` folded once per press). M2-27: ranked by gain per ducat alone, and with the storm's ×3, the bot
- * saved a whole session for a 13K windmill while a 10-ducat field or an affordable garden was there to buy.
- */
-function bestFarm(s: GameState, mods: Modifiers, prices: PriceCache): FarmBuildingId | null {
-  let best: FarmBuildingId | null = null;
-  let bestScore = Infinity;
-  const income = farmIncomeRate(s, mods).toNumber();
-  const ducats = s.currencies.ducats.toNumber();
-  const village = villageOf(s);
-  for (const b of village.buildings) {
-    const level = s.village.levels[b.id];
-    if (level >= FARM.levelMax) continue;
-    const next: GameState = {
-      ...s,
-      village: { ...s.village, levels: { ...s.village.levels, [b.id]: level + 1 } },
-    };
-    // The next level's own modifiers: a farm level can move a field (farm effects, a branch that opens).
-    const gain = farmIncomeRate(next, steadyModifiers(next)).toNumber() - income;
-    // Past a double the score is Infinity: such a level is never the soonest payback (no NaN from Infinity − x).
-    const price = nextPrice(prices, b, b.id, level, village.scale, mods.costMult).n;
-    const short = Math.max(0, price - ducats);
-    const wait = short === 0 ? 0 : income > 0 ? short / income : Infinity;
-    const score = gain > 0 ? wait + price / gain : Infinity;
-    if (score < bestScore) {
-      bestScore = score;
-      best = b.id;
-    }
-  }
-  return best;
-}
-
-/**
  * Most Cossacks the bot hires now: as many as food allows, while they cost ≤ HIRE_SHARE of the ducats. The first
  * Cossack, while the chain asks for him («Найми першого козака», SPEC §2.4), is hired as soon as he is paid for: a
  * guided player follows the highlighted step, and the scouting raid waits on him (first raid < 3 min, SPEC §2.3; M3-08).
@@ -359,11 +324,10 @@ function nextAction(
   const sich = open[0];
   if (sich && s.currencies.glory.gte(cost(sich.b, sich.level, village.gloryScale)))
     return { type: 'buySich', id: sich.b.id, mode: 'max' };
-  const mods = steadyModifiers(s);
-  const farm = bestFarm(s, mods, prices);
-  const fb = farm && village.buildings.find((b) => b.id === farm);
-  if (fb && s.currencies.ducats.gte(cost(fb, s.village.levels[fb.id], village.scale, mods.costMult)))
-    return { type: 'buyBuilding', id: fb.id, mode: 'max' };
+  // Ducats: the «Найвигідніше» mark of the ×1 picker (core `bestOffer`, UI-02) — the soonest payback of the next level
+  // counting the wait for its price; MAX is pressed only once that level is affordable.
+  const farm = bestOffer(s, 1);
+  if (farm?.affordable) return { type: 'buyBuilding', id: farm.id, mode: 'max' };
   return null;
 }
 

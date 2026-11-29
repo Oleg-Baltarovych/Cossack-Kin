@@ -86,6 +86,36 @@ export function buyCount(
   return bulkCost(b, level, n, scale, mult).lte(money) ? n : 0;
 }
 
+export interface Offer {
+  /** Levels the button buys (MAX with too little money shows one level). 0 only at the cap. */
+  readonly count: number;
+  readonly price: Big;
+  readonly affordable: boolean;
+}
+
+/** What the buy button of `mode` offers for a building (or a hero, culture-selectors.ts) at `level`. */
+export function offer(
+  b: Priced,
+  level: number,
+  levelMax: number,
+  money: Big,
+  scale: number,
+  mode: BuyMode,
+  mult: number,
+): Offer {
+  const room = Math.max(0, levelMax - level);
+  if (room === 0) return { count: 0, price: Big.ZERO, affordable: false };
+  if (mode !== 'max') {
+    // = buyCount's ×n rule, priced once (the hint and the bot score every row per press, UI-02).
+    const n = Math.min(mode, room);
+    const price = bulkCost(b, level, n, scale, mult);
+    return { count: n, price, affordable: price.lte(money) };
+  }
+  const can = buyCount(b, level, money, scale, levelMax, mode, mult);
+  const count = can > 0 ? can : 1;
+  return { count, price: bulkCost(b, level, count, scale, mult), affordable: can > 0 };
+}
+
 /**
  * Ducats per second of one building at `level`, as a plain number. A rate is a product of content constants and small
  * integers (≤ base 4e5 × scale ×1000 per land × level 100 × milestones 48 × modifiers), far inside a double even in the

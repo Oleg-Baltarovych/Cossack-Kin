@@ -10,7 +10,7 @@ import type { HeroId } from '../content/heroes.ts';
 import { SICH_BUILDINGS, type SichBuildingId, type SichUnlock } from '../content/sich.ts';
 import type { FarmBuildingId, WindLevel } from '../content/villages/khortytsia.ts';
 import { Big } from './big.ts';
-import { bulkCost, buyCount, prodRate, tier, type BuyMode, type Priced } from './economy.ts';
+import { offer, prodRate, tier, type BuyMode } from './economy.ts';
 import {
   collectModifiers,
   cultureBranchOpen,
@@ -80,30 +80,6 @@ export function hudView(state: GameState): HudView {
 
 /** Why a buy button is off (null = it can be pressed). */
 export type BuyBlock = 'ducats' | 'glory' | 'max' | 'locked' | null;
-
-export interface Offer {
-  /** Levels the button buys (MAX with too little money shows one level). 0 only at the cap. */
-  readonly count: number;
-  readonly price: Big;
-  readonly affordable: boolean;
-}
-
-/** What the buy button of `mode` offers for a building (or a hero, culture-selectors.ts) at `level`. */
-export function offer(
-  b: Priced,
-  level: number,
-  levelMax: number,
-  money: Big,
-  scale: number,
-  mode: BuyMode,
-  mult: number,
-): Offer {
-  const room = Math.max(0, levelMax - level);
-  if (room === 0) return { count: 0, price: Big.ZERO, affordable: false };
-  const can = buyCount(b, level, money, scale, levelMax, mode, mult);
-  const count = can > 0 ? can : mode === 'max' ? 1 : Math.min(mode, room);
-  return { count, price: bulkCost(b, level, count, scale, mult), affordable: can > 0 };
-}
 
 /** The next income milestone above `level` (null past the last one). */
 function nextMilestone(level: number): Milestone | null {
