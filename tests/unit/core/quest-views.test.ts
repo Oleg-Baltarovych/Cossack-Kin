@@ -182,6 +182,13 @@ describe('the one-line strip in the sheet (M2-25 review, SPEC §10.3)', () => {
 describe('story beat view (M2-25)', () => {
   it('every beat: its title, text and portrait from content', () => {
     for (const b of STORY_BEATS)
-      expect(storyBeatView(b.id)).toEqual({ titleKey: b.titleKey, textKey: b.textKey, portrait: b.portrait });
+      expect(storyBeatView(b.id)).toMatchObject({ titleKey: b.titleKey, textKey: b.textKey, portrait: b.portrait });
+  });
+
+  it('a beat that brings a hero names him (its «До героя», M4-16); any other beat names none', () => {
+    const heroes = STORY_BEATS.filter((b) => b.reward?.kind === 'unlock');
+    expect(heroes.length).toBeGreaterThan(0);
+    for (const b of STORY_BEATS)
+      expect(storyBeatView(b.id)?.hero).toBe(b.reward?.kind === 'unlock' ? b.reward.hero : null);
   });
 });

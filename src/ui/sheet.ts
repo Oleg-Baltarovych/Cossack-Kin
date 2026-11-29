@@ -19,6 +19,8 @@ export type SheetAction =
   | { readonly type: 'open' }
   /** A quest tap that leads to a row (M3-15, SPEC §10.3): exactly half — the row over the camera's building. */
   | { readonly type: 'half' }
+  /** A quest tap that leads to a culture node (M4-16): full — the node and its sticky card do not fit half. */
+  | { readonly type: 'full' }
   /** A drag on the bar let go at `height` px moving `velocity` px/ms (> 0 = down, closing). */
   | {
       readonly type: 'release';
@@ -61,6 +63,8 @@ export function sheetReducer(state: SheetState, action: SheetAction, cfg: SnapCo
       return state === 'collapsed' ? 'half' : state;
     case 'half':
       return 'half';
+    case 'full':
+      return 'full';
     case 'release':
       return snapSheet(action.height, action.velocity, action.heights, cfg);
   }

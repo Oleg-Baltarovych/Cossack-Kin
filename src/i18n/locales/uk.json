@@ -331,6 +331,7 @@
   "story.reward": "Нагорода",
   "story.next": "Далі",
   "story.ok": "Гаразд",
+  "story.toHero": "До героя",
   "ui.quest.chainProgress": "Наказ кошового: {progress} з {target}",
   "ui.quest.choreProgress": "Справа: {progress} з {target}",
   "raid.tier.m5.name": "Розвідка",

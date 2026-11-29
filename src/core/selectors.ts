@@ -41,6 +41,7 @@ import {
 } from './systems/quests.ts';
 import { raidSlotsView, type RaidSlotView } from './raid-selectors.ts';
 import { learnableNode, levellableHero } from './systems/culture.ts';
+import { dueBeats } from './systems/story.ts';
 
 const PERCENT = 100;
 const FARM_MILESTONES = FARM.milestones.map((m) => m.level);
@@ -464,9 +465,23 @@ export interface StoryBeatView {
   readonly titleKey: string;
   readonly textKey: string;
   readonly portrait: PortraitId;
+  /** The hero the beat brings (its window leads to his card, M4-16), or null. */
+  readonly hero: HeroId | null;
 }
 
 export function storyBeatView(id: StoryBeatId): StoryBeatView | null {
   const b = STORY_BEATS.find((x) => x.id === id);
-  return b ? { titleKey: b.titleKey, textKey: b.textKey, portrait: b.portrait } : null;
+  if (!b) return null;
+  const hero = b.reward?.kind === 'unlock' ? b.reward.hero : null;
+  return { titleKey: b.titleKey, textKey: b.textKey, portrait: b.portrait, hero };
+}
+
+/**
+ * A fresh game's first purchase (M4-16, UX audit M9): the first chain step's target while nothing was ever bought and
+ * no story beat waits to fire (the welcome scene comes first) — the sheet lights its row once; null otherwise.
+ */
+export function firstBuyTarget(state: GameState): QuestTarget | null {
+  if (state.stats.purchases > 0 || dueBeats(state, state.story.seen).length > 0) return null;
+  const target = questTarget(state, 'chain');
+  return target.kind === 'none' ? null : target;
 }

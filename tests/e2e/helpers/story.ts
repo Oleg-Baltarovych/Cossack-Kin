@@ -2,10 +2,11 @@
 // window makes the rest of the UI inert until it is closed.
 import { expect, type Page } from '@playwright/test';
 
-/** Closes the story window named `title` (uk) with its button and waits until it is gone. */
+/** Closes the story window named `title` (uk) with its closing button and waits until it is gone. */
 export async function closeBeat(page: Page, title: string | RegExp): Promise<void> {
   const dialog = page.getByRole('dialog', { name: title });
-  await dialog.getByRole('button').click();
+  // Its last button: «Гаразд»/«Далі» (a hero's beat also has «До героя» before it, M4-16).
+  await dialog.getByRole('button').last().click();
   await expect(dialog).toBeHidden();
 }
 
