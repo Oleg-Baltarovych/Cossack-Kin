@@ -253,6 +253,36 @@ describe('preview = the state after the real action (M4-07, П4)', () => {
     expect(heroView(r.state, 'otaman').effects[0]?.now).toBe(v.effects[0]?.after);
   });
 
+  it.each([[10], ['max']] as const)(
+    'a hero card: every absolute «after» of ×%s is the «now» after the press',
+    (mode) => {
+      const s = late({ glory: 5e5, heroes: Object.fromEntries(HERO_IDS.map((id) => [id, 1])) });
+      let measured = 0;
+      for (const id of HERO_IDS) {
+        const v = heroView(s, id, mode);
+        const r = applyAction(s, { type: 'levelHero', id, mode }, s.time.lastSeen);
+        if (r.events.some((e) => e.type === 'ActionRejected')) continue;
+        const after = heroView(r.state, id, mode);
+        // The press bought exactly the levels the card offered.
+        expect(after.level).toBe(v.level + v.count);
+        for (const e of v.effects) {
+          if (RELATIVE_ONLY.has(e.kind)) {
+            expect(e.amount, `${id} ${e.kind}`).toBeNull();
+            continue;
+          }
+          const was = after.effects.find((x) => x.kind === e.kind)?.amount;
+          if (!e.amount || !was) throw new Error(`${id} ${e.kind}: no amount`);
+          expect(e.amount.unit).toBe(was.unit);
+          expect(amountNum(was, 'now'), `${id} ${e.kind}`).toBe(amountNum(e.amount, 'after'));
+          expect(amountNum(e.amount, 'after')).not.toBe(amountNum(e.amount, 'now'));
+          measured++;
+        }
+      }
+      // Each hero kind with its own quantity (power, glory, raid time) was measured.
+      expect(measured).toBe(HEROES.flatMap((h) => h.effects).filter((e) => !RELATIVE_ONLY.has(e.kind)).length);
+    },
+  );
+
   it('at the max there is no «after» and no price', () => {
     const v = nodeView(late({ culture: { ...RANK1, 'music.great': 1 } }), 'music.great');
     expect(v.blocked).toBe('max');

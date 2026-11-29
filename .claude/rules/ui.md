@@ -56,4 +56,5 @@ paths:
 - DOM «менше руху» = `html[data-motion=reduced]` as well as `prefers-reduced-motion`.
 - Culture tree lines: place nodes and line stubs on one box's 25/50/75 % (four quarter columns), never a gap-based grid — a 1-device-px seam where a stub meets the bar. A node's words drop under its icon (flex-wrap, `min-width: min-content`) rather than clip at larger text.
 - A number that opens its sources composes `tapNumber` (`skin.module.css`): a raised chip with 1-px padding in a −1-px margin (no line height) and a ≥ 44-px `::after` tap box over its nearest positioned ancestor; it opens through `useOpenSources()` (GameUi owns the window), never its own dialog. Mark it `data-chip` (e2e checks its ::after instead of its height); an icon stands beside the chip, not in it.
+- A «зараз → після» absolute line renders through `EffectAmount` (node and hero cards alike): glue the arrow and the whole value after it by the `{after}` mark (`amountLineParts`), never by word count — a duration («3 год 52 хв») has several words.
 - Durations shared with render (tier banner) live in `content/juice.ts`, passed to CSS as vars.

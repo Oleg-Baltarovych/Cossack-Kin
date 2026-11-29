@@ -53,24 +53,41 @@ export function lastToken(line: string): readonly [string, string] {
   return [line.slice(0, line.length - tail.length), tail];
 }
 
-/** `line` split before its last two words: «сила 75,1 → 76,2» → [«сила 75,1 », «→ 76,2»], so the change wraps whole. */
-export function lastTwoTokens(line: string): readonly [string, string] {
-  const tail = /\S+\s+\S+$/u.exec(line)?.[0] ?? line;
-  return [line.slice(0, line.length - tail.length), tail];
+const DURATION: ReadonlySet<EffectAmount['unit']> = new Set(['offlineCapSec', 'gloryCapSec', 'raidSec']);
+
+/** An absolute number as shown: a duration for the spans of seconds, else `formatBig`. */
+function amountText(text: Text, a: EffectAmount, v: Big | number): string {
+  return typeof v === 'number' && DURATION.has(a.unit) ? text.dur(v) : text.num(v);
 }
 
-const DURATION: ReadonlySet<EffectAmount['unit']> = new Set(['offlineCapSec', 'gloryCapSec', 'raidSec']);
+/** The `ui.amount.<unit>` line of `a` with `after` filled by `after` (the change form) or none (at the max). */
+function amountWith(text: Text, a: EffectAmount, after: string | null): string {
+  const tier = a.unit === 'raidSec' ? { tier: text.t(`raid.tier.${a.tier}.name`) } : {};
+  return after === null
+    ? text.t(`ui.amount.${a.unit}`, { ...tier, value: amountText(text, a, a.now) })
+    : text.t(`ui.amount.${a.unit}.change`, { ...tier, now: amountText(text, a, a.now), after });
+}
 
 /**
  * The absolute line (П4): «Дохід: 1,2тис./с → 1,3тис./с»; at the max only the number now. A raid's time names the raid
  * it measures, the map's suggested one (M4-14): «Похід: 4 год → 3 год 52 хв».
  */
 export function amountLine(text: Text, a: EffectAmount): string {
-  const f = (v: Big | number): string => (typeof v === 'number' && DURATION.has(a.unit) ? text.dur(v) : text.num(v));
-  const tier = a.unit === 'raidSec' ? { tier: text.t(`raid.tier.${a.tier}.name`) } : {};
-  return a.after === null
-    ? text.t(`ui.amount.${a.unit}`, { ...tier, value: f(a.now) })
-    : text.t(`ui.amount.${a.unit}.change`, { ...tier, now: f(a.now), after: f(a.after) });
+  return amountWith(text, a, a.after === null ? null : amountText(text, a, a.after));
+}
+
+/**
+ * `amountLine` split so its change wraps whole: `glue` is the word before the value after (the arrow) through the end
+ * of the line — «→ 3 год 52 хв» never leaves a word of a duration behind. At the max (or a locale whose change line
+ * has no `{after}`) the whole line is `head`.
+ */
+export function amountLineParts(text: Text, a: EffectAmount): { readonly head: string; readonly glue: string } {
+  if (a.after === null) return { head: amountLine(text, a), glue: '' };
+  const line = amountWith(text, a, AFTER_MARK);
+  const at = line.indexOf(AFTER_MARK);
+  if (at < 0) return { head: amountLine(text, a), glue: '' };
+  const [head, arrow] = lastToken(line.slice(0, at));
+  return { head, glue: arrow + amountText(text, a, a.after) + line.slice(at + AFTER_MARK.length) };
 }
 
 export const sameBig = (a: Big | null, b: Big | null): boolean => (a === null || b === null ? a === b : a.eq(b));
