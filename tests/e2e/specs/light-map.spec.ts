@@ -1,7 +1,10 @@
 // Night light map (M4-15a, ADR 015): the grade reads the light map at the px it writes. `?lightprobe` lights two
 // light-map px at the frame's bottom corners — (0, h − 2) and (w − 2, h − 2) of worldRT — and nothing else may change:
 // a flipped or offset mapping (vTextureCoord · uInputSize.xy + uOutputFrame.xy) would light other px, or the sky
-// (ungraded, so no change at all). Also: a frozen night frame with pools repeats (AC 5).
+// (ungraded, so no change at all). Also: a frozen night frame with pools repeats (AC 5), and by day the grade reads no
+// map at all (the probe changes nothing). That day frames equal main's is guarded by the day baselines of
+// screens.spec (`khortytsia-*-{0700,1300,1930}-*`, Linux) — the M4-15a step-3 proof hashed all 256 shots.
+// 390 and 412 (fractional dpr 3.5: the probe px land on blended device rows).
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { decodePng } from '../../../tools/lib/png.ts';
@@ -14,7 +17,7 @@ async function shot(page: Page): Promise<Buffer> {
 }
 
 test.describe('M4-15a light map', () => {
-  test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
+  test.skip(({ viewport }) => viewport?.width === 360, 'runs on the 390 and 412 projects');
 
   test('the grade reads the light map at its own px: a probe at the bottom corners lights only them', async ({
     page,
@@ -47,6 +50,14 @@ test.describe('M4-15a light map', () => {
     expect(stray, 'changed px away from the probes').toEqual([]);
     expect(left, 'the left probe lights its px').toBeGreaterThan(0);
     expect(right, 'the right probe lights its px').toBeGreaterThan(0);
+  });
+
+  test('by day the grade reads no light map: the probe changes nothing', async ({ page }) => {
+    const day = '/?time=13:00&freeze=3&seed=1&zone=sich';
+    await gotoReady(page, day);
+    const plain = await shot(page);
+    await gotoReady(page, `${day}&lightprobe`);
+    expect((await shot(page)).equals(plain)).toBe(true);
   });
 
   test('figures by the fire are lit as a whole at night, nobody by day (stats.lit)', async ({ page }) => {

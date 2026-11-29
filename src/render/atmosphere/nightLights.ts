@@ -27,7 +27,7 @@ export interface PoolImage {
 }
 
 /** Alpha per step, rim → middle: the outermost step at half its share (a full one read as a grey checker ring). */
-const POOL_ALPHA = [0, 0.125, 0.5, 0.75, 1] as const;
+export const POOL_ALPHA = [0, 0.125, 0.5, 0.75, 1] as const;
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5] as const;
 
 /**
@@ -60,7 +60,7 @@ export function paintPool(rx: number, ry: number, color: number): PoolImage {
 }
 
 /** Alpha per step of a window spill, rim → wall: one more step than a pool; the middle steps carry the throw (A3 review). */
-const SPILL_ALPHA = [0, 0.125, 0.375, 0.625, 0.8125, 1] as const;
+export const SPILL_ALPHA = [0, 0.125, 0.375, 0.625, 0.8125, 1] as const;
 
 /**
  * Window light spilling on the ground (M2-29, ART-19 deferred 2: «фокусне світіння»): the near half of an ellipse
@@ -243,17 +243,23 @@ export function propLights(
   });
 }
 
-/** A guard's torch (M2-19): round his feet, `dx` toward the torch hand (mirrored with him), seeded per guard. */
-export function torchLight(pose: Pick<AgentPose, 'id' | 'x' | 'ground' | 'facing'>): NightLight {
+/**
+ * A guard's torch (M2-19): round his feet, `dx` toward the torch hand (mirrored with him), seeded per guard. Written
+ * into `out` when given (the frame path reuses one object per torch).
+ */
+/** A `NightLight` the frame path may overwrite in place. */
+export type MutableLight = { -readonly [K in keyof NightLight]: NightLight[K] };
+
+export function torchLight(pose: Pick<AgentPose, 'id' | 'x' | 'ground' | 'facing'>, out?: MutableLight): NightLight {
   const { rx, ry, alpha, below, seedBase } = TORCH_LIGHT;
-  return {
-    x: pose.x + (TORCH_LIGHT.dx ?? 0) * pose.facing,
-    ground: pose.ground + below,
-    rx,
-    ry,
-    spill: false,
-    alpha,
-    fire: true,
-    seed: seedBase + pose.id,
-  };
+  const light = out ?? { x: 0, ground: 0, rx, ry, spill: false, alpha, fire: true, seed: 0 };
+  light.x = pose.x + (TORCH_LIGHT.dx ?? 0) * pose.facing;
+  light.ground = pose.ground + below;
+  light.rx = rx;
+  light.ry = ry;
+  light.spill = false;
+  light.alpha = alpha;
+  light.fire = true;
+  light.seed = seedBase + pose.id;
+  return light;
 }

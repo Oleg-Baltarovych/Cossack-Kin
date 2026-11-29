@@ -82,7 +82,7 @@ export function createLightMap({ layout, findFrame, figures, probe = false }: Li
   root.addChild(pools, erased, shapes);
   const silhouettes: { erase: Sprite; shape: Sprite }[] = [];
   let litFigures = 0;
-  const silhouette = (i: number, of: Sprite, offset: number, level: number): void => {
+  const silhouette = (i: number, of: Sprite, offset: number, level: number, fade: number): void => {
     let pair = silhouettes[i];
     if (!pair) {
       const erase = new Sprite({ roundPixels: true });
@@ -100,7 +100,8 @@ export function createLightMap({ layout, findFrame, figures, probe = false }: Li
       s.scale.copyFrom(of.scale);
       s.position.set(of.x + offset, of.y);
     }
-    pair.shape.alpha = level;
+    // A fading figure (a squad man in the gate's passage) carries its fade into the map too.
+    pair.shape.alpha = level * fade;
     pair.shape.zIndex = of.zIndex;
   };
   // One white texture per pool size, shared by its sprites (alpha = the dithered step).
@@ -132,29 +133,39 @@ export function createLightMap({ layout, findFrame, figures, probe = false }: Li
     pools.addChild(sprite);
     return sprite;
   };
+  // Each light keeps one mutable spot (its level this frame): the frame path allocates nothing.
+  type Spot = { -readonly [K in keyof LitSpot]: LitSpot[K] };
   const props = propLights(layout, (sprite) => findFrame(propFrames(sprite).emissive)?.width ?? null).map((p) => ({
-    ...p,
+    prop: p.prop,
+    spot: { ...p.light, level: 0 },
     sprite: poolSprite(p.light),
   }));
   // Guards' torches (M2-19): one pool per guard holding a torch this frame, made on first need and reused.
-  const torches: Sprite[] = [];
-  const torchSprite = (i: number, light: NightLight): Sprite => {
+  const torches: { sprite: Sprite; spot: Spot }[] = [];
+  const torch = (i: number, pose: AgentPose): { sprite: Sprite; spot: Spot } => {
     const known = torches[i];
-    if (known) return known;
-    const made = poolSprite(light);
+    if (known) {
+      torchLight(pose, known.spot);
+      return known;
+    }
+    const light = torchLight(pose);
+    const made = { sprite: poolSprite(light), spot: { ...light, level: 0 } };
     torches[i] = made;
     return made;
   };
   let horizon = 0;
-  let lit: LitSpot[] = [];
-  const probes = probe
-    ? [0, 1].map(() => {
-        const s = new Sprite({ texture: Texture.WHITE, roundPixels: true });
-        s.blendMode = 'max';
-        root.addChild(s);
-        return s;
-      })
-    : [];
+  /** The lights on this frame (reused). */
+  const lit: LitSpot[] = [];
+  // Dev/test only: compiled out of production with `__CK_DEBUG__`.
+  const probes =
+    __CK_DEBUG__ && probe
+      ? [0, 1].map(() => {
+          const s = new Sprite({ texture: Texture.WHITE, roundPixels: true });
+          s.blendMode = 'max';
+          root.addChild(s);
+          return s;
+        })
+      : [];
 
   return {
     source: rt.source,
@@ -165,37 +176,35 @@ export function createLightMap({ layout, findFrame, figures, probe = false }: Li
     },
     update({ cycle, ambient, camX, scene, agents }) {
       const level = poolLevel(cycle);
-      lit = [];
+      lit.length = 0;
       litFigures = 0;
       if (level <= 0) return false;
       const offset = layerOffset(camX, 1);
-      const place = (sprite: Sprite, light: NightLight): void => {
-        const spot = { ...light, level: lightLevel(light, ambient, level) };
-        sprite.position.set(light.x + offset, horizon + light.ground);
+      const place = (sprite: Sprite, spot: Spot): void => {
+        spot.level = lightLevel(spot, ambient, level);
+        sprite.position.set(spot.x + offset, horizon + spot.ground);
         sprite.alpha = spot.level;
         if (spot.level > 0) lit.push(spot);
       };
       for (const p of props) {
         // A window pool only in front of a building that stands (M1-19).
         p.sprite.visible = plotShown(p.prop.plot, scene.tiers, scene.variants);
-        if (p.sprite.visible) place(p.sprite, p.light);
+        if (p.sprite.visible) place(p.sprite, p.spot);
       }
       let n = 0;
       for (const pose of agents) {
         if (pose.anim !== 'torch' || n >= TORCH_LIGHT.max) continue;
-        const light = torchLight(pose);
-        const sprite = torchSprite(n, light);
+        const t = torch(n, pose);
         n += 1;
-        sprite.visible = true;
-        place(sprite, light);
+        t.sprite.visible = true;
+        place(t.sprite, t.spot);
       }
       for (let i = n; i < torches.length; i++) {
-        const sprite = torches[i];
-        if (sprite) sprite.visible = false;
+        const t = torches[i];
+        if (t) t.sprite.visible = false;
       }
       // Figures: one level at the feet (no dither), the корогва with its bearer.
       let k = 0;
-      litFigures = 0;
       if (figures) {
         for (const pose of agents) {
           const figure = figures.get(pose.id);
@@ -203,8 +212,9 @@ export function createLightMap({ layout, findFrame, figures, probe = false }: Li
           const at = lightAt(lit, pose.x, pose.ground);
           if (at <= 0) continue;
           litFigures += 1;
-          silhouette(k++, figure.sprite, offset, at);
-          if (figure.cloth) silhouette(k++, figure.cloth, offset, at);
+          silhouette(k++, figure.sprite, offset, at, figure.sprite.alpha);
+          const { cloth } = figure;
+          if (cloth?.visible && cloth.renderable) silhouette(k++, cloth, offset, at, cloth.alpha);
         }
       }
       for (let i = k; i < silhouettes.length; i++) {

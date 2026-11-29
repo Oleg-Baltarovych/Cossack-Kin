@@ -397,8 +397,8 @@ export const FIRE_GRADE: GradeLook = {
   // The darks are lifted hard (the Sich maidan and the meadow at night are earth 0–2 / grass 1–2): bare ground at the
   // pool's core lands on the ART-16 amber whatever its own tone, the tones above it stay in order.
   curve: [
-    [0, 0.4],
-    [0.1, 0.5],
+    [0, 0.32],
+    [0.1, 0.46],
     [0.38, 0.62],
     [0.7, 0.8],
     [1, 0.93],

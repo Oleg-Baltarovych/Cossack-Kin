@@ -227,9 +227,10 @@ export const SICH_PATHS: ZonePaths<KhortytsiaNode> = {
     { id: 'sich.fire.w', kind: 'campfire', x: 180, ground: 177, only: SICH_ONLY },
     { id: 'sich.fire.e', kind: 'campfire', x: 210, ground: 177, only: SICH_ONLY },
     { id: 'sich.fire.se', kind: 'campfire', x: 208, ground: 190, only: SICH_ONLY },
-    // Below the fire, left (M4-15, art-director): the Характерник's night place in the sparse lower-left of the light
-    // pool — his head and shoulders read dark against the bright core (in the core the dither dissolves his coat).
-    { id: 'sich.fire.s', kind: 'campfire', x: 188, ground: 205, only: SICH_ONLY },
+    // Below the fire, left (M4-15a, art-director): the Характерник's night place in the pool's middle ring (the pool
+    // centres 4 rows above the fire's pivot, so ground 191 would be outside it) — clear of the flames (196 ± 4), in front
+    // of the fire.w pair's legs, lit as a whole (light-at.test pins the ring).
+    { id: 'sich.fire.s', kind: 'campfire', x: 185, ground: 183, only: SICH_ONLY },
     // The second fire with the kazan by the far kurins (maidan IV, layout MAIDAN): fire at 586/200, kazan at 604.
     { id: 'sich.fire2.w', kind: 'campfire', x: 570, ground: 197, only: SICH_ONLY, building: 'maidan', from: 4 },
     { id: 'sich.fire2.sw', kind: 'campfire', x: 574, ground: 208, only: SICH_ONLY, building: 'maidan', from: 4 },
@@ -480,7 +481,7 @@ const VISITORS: readonly AgentSpawn<KhortytsiaNode>[] = [
  * place), at night by the Sich fire on its east side in the middle ring of its light (M4-15a, art-director: the warmest
  * figure, not on the rim), 8 px right of the Cossack with the pipe there; he comes out of the
  * tavern. The Характерник sits with his pipe by the cold fire by day (no Cossack stands there by day: it is the free
- * Cossack's night place) and at night below the fire on the left edge of its light (night readability, M4-11); he comes
+ * Cossack's night place) and at night below the fire on its left, in its middle ring facing it (M4-15a); he comes
  * out of the kurin.
  */
 const HEROES_ON_SCENE: readonly AgentSpawn<KhortytsiaNode>[] = [
@@ -503,7 +504,7 @@ const HEROES_ON_SCENE: readonly AgentSpawn<KhortytsiaNode>[] = [
     sprite: 'kharakternyk.a',
     home: KURIN,
     day: { at: 'sich.fire', dx: -4, facing: 1, anim: 'sit-smoke' },
-    night: { at: 'sich.fire.s', dx: 0, facing: -1, anim: 'sit-smoke' },
+    night: { at: 'sich.fire.s', dx: 0, facing: 1, anim: 'sit-smoke' },
     speed: 14,
     phase: 0,
   },

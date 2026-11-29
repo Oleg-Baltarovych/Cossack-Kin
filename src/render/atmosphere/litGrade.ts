@@ -8,7 +8,8 @@
 // WebGL1 dialect (no `#version 300 es`): no texelFetch/textureSize — the map is sampled nearest at the px centre.
 import { BufferImageSource, Filter, GlProgram, UniformGroup, defaultFilterVert, type TextureSource } from 'pixi.js';
 
-// The lookup is pixi-filters' `color-map.frag` (v6) line for line, with the fire LUT and the light map added.
+// The lookup is pixi-filters' `color-map.frag` (v6.1.5, MIT — THIRD_PARTY.md) line for line, with the fire LUT and the
+// light map added.
 const FRAGMENT = `
 in highp vec2 vTextureCoord;
 out vec4 finalColor;
@@ -20,6 +21,7 @@ uniform sampler2D uLightMap;
 uniform highp vec4 uInputSize;
 uniform highp vec4 uOutputFrame;
 uniform highp vec2 uLightSize;
+uniform float uLit;
 uniform float uMix;
 uniform float uSize;
 uniform float uSliceSize;
@@ -44,12 +46,15 @@ void main() {
         float zOffset = fract(color.b * innerWidth);
         adjusted = mix(slice0Color, slice1Color, zOffset);
 
-        highp vec2 px = vTextureCoord * uInputSize.xy + uOutputFrame.xy;
-        float light = texture(uLightMap, (floor(px) + 0.5) / uLightSize).a;
-        if (light > 0.0) {
-            vec4 fire0 = texture(uFireTexture, vec2(s0,yOffset));
-            vec4 fire1 = texture(uFireTexture, vec2(s1,yOffset));
-            adjusted = mix(adjusted, mix(fire0, fire1, zOffset), light);
+        // By day no map is bound (uLit 0): no light read at all.
+        if (uLit > 0.5) {
+            highp vec2 px = vTextureCoord * uInputSize.xy + uOutputFrame.xy;
+            float light = texture(uLightMap, (floor(px) + 0.5) / uLightSize).a;
+            if (light > 0.0) {
+                vec4 fire0 = texture(uFireTexture, vec2(s0,yOffset));
+                vec4 fire1 = texture(uFireTexture, vec2(s1,yOffset));
+                adjusted = mix(adjusted, mix(fire0, fire1, zOffset), light);
+            }
         }
 
         color.rgb *= color.a;
@@ -81,6 +86,7 @@ export function createLitGrade(grade: TextureSource, fire: TextureSource): LitGr
   const uniforms = new UniformGroup({
     uMix: { value: 1, type: 'f32' },
     uLightSize: { value: new Float32Array([1, 1]), type: 'vec2<f32>' },
+    uLit: { value: 0, type: 'f32' },
     uSize: { value: size, type: 'f32' },
     uSliceSize: { value: sliceSize, type: 'f32' },
     uSlicePixelSize: { value: slicePixelSize, type: 'f32' },
@@ -111,9 +117,11 @@ export function createLitGrade(grade: TextureSource, fire: TextureSource): LitGr
     setLightMap(map) {
       const next = map ?? empty;
       const size = uniforms.uniforms.uLightSize;
-      if (size[0] !== next.width || size[1] !== next.height) {
+      const on = map ? 1 : 0;
+      if (size[0] !== next.width || size[1] !== next.height || uniforms.uniforms.uLit !== on) {
         size[0] = next.width;
         size[1] = next.height;
+        uniforms.uniforms.uLit = on;
         uniforms.update();
       }
       if (next === current) return;

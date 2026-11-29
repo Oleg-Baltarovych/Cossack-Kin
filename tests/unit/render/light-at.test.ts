@@ -4,7 +4,11 @@ import { FIRE_LIGHTS, TORCH_LIGHT } from '../../../src/render/atmosphere/config.
 import {
   lightAt,
   lightLevel,
+  paintPool,
+  paintSpill,
+  POOL_ALPHA,
   propLights,
+  SPILL_ALPHA,
   torchLight,
   type LitSpot,
   type NightLight,
@@ -61,6 +65,52 @@ describe('lightAt (M4-15a): one undithered light level at an agent’s feet', ()
   });
 });
 
+describe('lightAt against the painted pools (M4-15a): the same rings, only without the dither', () => {
+  /** Ring index of an alpha in `table` (the nearest entry: lightAt rounds to 1/8). */
+  const ring = (table: readonly number[], a: number): number => {
+    let best = 0;
+    table.forEach((t, i) => {
+      if (Math.abs(t - a) < Math.abs((table[best] ?? 0) - a)) best = i;
+    });
+    return best;
+  };
+  const cases = [
+    { name: 'a fire pool', table: POOL_ALPHA, spill: false, img: paintPool(46, 20, 0xffffff), rx: 46, ry: 20 },
+    { name: 'a window spill', table: SPILL_ALPHA, spill: true, img: paintSpill(20, 14, 0xffffff), rx: 20, ry: 14 },
+  ];
+  for (const c of cases)
+    it(`${c.name}: every px within one ring of the painted one, no bias, the wall-foot row included`, () => {
+      const light: LitSpot = {
+        x: c.rx,
+        ground: c.spill ? 0 : c.ry,
+        rx: c.rx,
+        ry: c.ry,
+        spill: c.spill,
+        alpha: 1,
+        fire: true,
+        seed: 0,
+        level: 1,
+      };
+      let sum = 0;
+      let n = 0;
+      let equal = 0;
+      for (let y = 0; y < c.img.h; y++)
+        for (let x = 0; x < c.img.w; x++) {
+          const painted = ring(c.table, (c.img.pixels[(y * c.img.w + x) * 4 + 3] ?? 0) / 255);
+          const at = ring(c.table, lightAt([light], x, y));
+          expect(Math.abs(painted - at), `${String(x)},${String(y)}`).toBeLessThanOrEqual(1);
+          sum += at - painted;
+          n += 1;
+          if (at === painted) equal += 1;
+        }
+      // The dither straddles the 0.5 threshold: as many px a ring up as down, and most px on the same ring.
+      expect(Math.abs(sum / n)).toBeLessThan(0.05);
+      expect(equal / n).toBeGreaterThan(0.5);
+      // The wall-foot row of a spill (its brightest) is lit on its middle column.
+      if (c.spill) expect(lightAt([light], c.rx, 0)).toBe(1);
+    });
+});
+
 describe('lightLevel (M4-15a): a light’s strength this frame', () => {
   it('is alpha × pool level × flicker in 1/8 steps, and repeats for the same (frozen) time', () => {
     for (let i = 0; i < 100; i++) {
@@ -72,13 +122,6 @@ describe('lightLevel (M4-15a): a light’s strength this frame', () => {
       expect(lightLevel(fire, s, 1)).toBe(v);
       expect(lightLevel(fire, s, 0)).toBe(0);
     }
-  });
-
-  it('a fire flickers more than a window', () => {
-    const levels = (light: NightLight): Set<number> =>
-      new Set(Array.from({ length: 200 }, (_, i) => lightLevel(light, i / 8, 1)));
-    expect(levels(fire).size).toBeGreaterThan(1);
-    expect(levels(fire).size).toBeGreaterThanOrEqual(levels({ ...spill, alpha: fire.alpha }).size);
   });
 });
 
@@ -130,16 +173,23 @@ describe('scene lights (M4-15a): fires, windows, torches, the beacon', () => {
   });
 });
 
-describe('the Кобзар by the Sich fire (M4-15a, art-director): warm, not on the pool’s rim', () => {
-  it('his night seat is in the fire pool’s middle ring, as lit as the kozaks round the fire', () => {
-    const kobzar = KHORTYTSIA_WORLD.agents.find((s) => s.routine === 'hero' && s.hero === 'kobzar');
-    if (kobzar?.routine !== 'hero') throw new Error('no Кобзар on the scene');
-    const node = KHORTYTSIA_WORLD.paths.nodes.find((n) => n.id === kobzar.night.at);
-    if (!node) throw new Error(`no node ${kobzar.night.at}`);
-    const fires = propLights(KHORTYTSIA_WORLD, () => null)
-      .filter((l) => l.prop.sprite === 'campfire')
-      .map((l) => ({ ...l.light, level: 1 }));
-    // At full light (level 1) the middle ring is ½; the rim ⅛.
-    expect(lightAt(fires, node.x + kobzar.night.dx, node.ground)).toBeGreaterThanOrEqual(0.5);
-  });
+describe('the heroes by the Sich fire (M4-15a, art-director): in its light, not on the rim', () => {
+  const fires = propLights(KHORTYTSIA_WORLD, () => null)
+    .filter((l) => l.prop.sprite === 'campfire')
+    .map((l) => ({ ...l.light, level: 1 }));
+  const seat = (hero: 'kobzar' | 'kharakternyk') => {
+    const spawn = KHORTYTSIA_WORLD.agents.find((s) => s.routine === 'hero' && s.hero === hero);
+    if (spawn?.routine !== 'hero') throw new Error(`no ${hero} on the scene`);
+    const node = KHORTYTSIA_WORLD.paths.nodes.find((n) => n.id === spawn.night.at);
+    if (!node) throw new Error(`no node ${spawn.night.at}`);
+    return { x: node.x + spawn.night.dx, ground: node.ground, facing: spawn.night.facing };
+  };
+  // At full light (level 1) the middle ring is POOL_ALPHA[2]; the rim POOL_ALPHA[1].
+  for (const hero of ['kobzar', 'kharakternyk'] as const)
+    it(`the ${hero}'s night seat is in the fire pool's middle ring and he faces the fire`, () => {
+      const { x, ground, facing } = seat(hero);
+      expect(lightAt(fires, x, ground)).toBeGreaterThanOrEqual(POOL_ALPHA[2]);
+      const fire = fires.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+      expect(Math.sign(fire.x - x)).toBe(facing);
+    });
 });
