@@ -1,11 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
-import { formatBig, formatDuration, formatPrice, PRICE_MAX_CHARS, romanTier, t } from '../../../src/i18n/index.ts';
+import {
+  formatBig,
+  formatDuration,
+  formatPrice,
+  NBSP,
+  PRICE_MAX_CHARS,
+  romanTier,
+  t,
+} from '../../../src/i18n/index.ts';
 import enTable from '../../../src/i18n/locales/en.json';
 import ukTable from '../../../src/i18n/locales/uk.json';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
-import { LANGS } from '../../../src/core/state.ts';
+import { LANGS, type Lang } from '../../../src/core/state.ts';
+
+const TABLES = { uk: ukTable, en: enTable } as const;
+/** The expected text with a no-break space between each number and the word after it (a count and its unit). */
+const nb = (s: string): string => s.replace(/(\d) /gu, `$1${NBSP}`);
 
 const big = (s: string): Big => Big.fromString(s) ?? Big.ZERO;
 
@@ -19,16 +31,20 @@ describe('t(): keys, params, plurals (M1-16, SPEC §11)', () => {
 
   it('Ukrainian plurals follow CLDR one/few/many: 1 година, 2 години, 5 годин, 11 годин, 21 година', () => {
     expect([1, 2, 5, 11, 21, 22, 25, 111].map((n) => t('uk', 'time.hours', { count: n }))).toEqual([
-      '1 година',
-      '2 години',
-      '5 годин',
-      '11 годин',
-      '21 година',
-      '22 години',
-      '25 годин',
-      '111 годин',
+      nb('1 година'),
+      nb('2 години'),
+      nb('5 годин'),
+      nb('11 годин'),
+      nb('21 година'),
+      nb('22 години'),
+      nb('25 годин'),
+      nb('111 годин'),
     ]);
-    expect([1, 2, 5].map((n) => t('en', 'time.hours', { count: n }))).toEqual(['1 hour', '2 hours', '5 hours']);
+    expect([1, 2, 5].map((n) => t('en', 'time.hours', { count: n }))).toEqual([
+      nb('1 hour'),
+      nb('2 hours'),
+      nb('5 hours'),
+    ]);
   });
 
   it('a missing key returns the key itself and warns (dev builds)', () => {
@@ -38,7 +54,7 @@ describe('t(): keys, params, plurals (M1-16, SPEC §11)', () => {
   });
 
   it('fills {params} and leaves unknown placeholders visible', () => {
-    expect(t('en', 'time.hours', { count: 3 })).toBe('3 hours');
+    expect(t('en', 'time.hours', { count: 3 })).toBe(nb('3 hours'));
     expect(t('uk', 'return.away', { time: '2 години' })).toBe('Час відсутності: 2 години');
   });
 });
@@ -79,7 +95,6 @@ describe('formatBig (M1-16, SPEC §11)', () => {
 });
 
 describe('keys built at run time exist in both languages (M1-17 review)', () => {
-  const tables = { uk: ukTable, en: enTable } as const;
   const dynamic = [
     ...(['ducats', 'glory', 'max', 'kharch'] as const).map((r) => `ui.block.${r}`),
     ...KHORTYTSIA.wind.levels.map((l) => l.nameKey),
@@ -95,7 +110,7 @@ describe('keys built at run time exist in both languages (M1-17 review)', () => 
   ];
 
   it('every dynamic key is present in uk and en', () => {
-    for (const [lang, table] of Object.entries(tables)) {
+    for (const [lang, table] of Object.entries(TABLES)) {
       expect(
         dynamic.filter((k) => !(k in table)),
         lang,
@@ -121,28 +136,28 @@ describe('keys built at run time exist in both languages (M1-17 review)', () => 
 
 describe('formatDuration (M1-18)', () => {
   it('minutes under an hour, with plurals', () => {
-    expect(formatDuration('uk', 60)).toBe('1 хвилина');
-    expect(formatDuration('uk', 120)).toBe('2 хвилини');
-    expect(formatDuration('uk', 5 * 60 + 59)).toBe('5 хвилин');
-    expect(formatDuration('en', 60)).toBe('1 minute');
+    expect(formatDuration('uk', 60)).toBe(nb('1 хвилина'));
+    expect(formatDuration('uk', 120)).toBe(nb('2 хвилини'));
+    expect(formatDuration('uk', 5 * 60 + 59)).toBe(nb('5 хвилин'));
+    expect(formatDuration('en', 60)).toBe(nb('1 minute'));
   });
 
   it('hours and minutes; whole hours alone', () => {
-    expect(formatDuration('uk', 3 * 3600 + 21 * 60)).toBe('3 години 21 хвилина');
-    expect(formatDuration('uk', 8 * 3600)).toBe('8 годин');
-    expect(formatDuration('en', 2 * 3600 + 60)).toBe('2 hours 1 minute');
+    expect(formatDuration('uk', 3 * 3600 + 21 * 60)).toBe(nb('3 години 21 хвилина'));
+    expect(formatDuration('uk', 8 * 3600)).toBe(nb('8 годин'));
+    expect(formatDuration('en', 2 * 3600 + 60)).toBe(nb('2 hours 1 minute'));
   });
 
   it('days and hours past a day (minutes dropped)', () => {
-    expect(formatDuration('uk', 86400 * 2 + 3600 * 5 + 59 * 60)).toBe('2 дні 5 годин');
-    expect(formatDuration('uk', 86400 * 11)).toBe('11 днів');
-    expect(formatDuration('en', 86400)).toBe('1 day');
+    expect(formatDuration('uk', 86400 * 2 + 3600 * 5 + 59 * 60)).toBe(nb('2 дні 5 годин'));
+    expect(formatDuration('uk', 86400 * 11)).toBe(nb('11 днів'));
+    expect(formatDuration('en', 86400)).toBe(nb('1 day'));
   });
 
   it('under a minute and nonsense input read as 0 minutes', () => {
-    expect(formatDuration('uk', 0)).toBe('0 хвилин');
-    expect(formatDuration('uk', 59)).toBe('0 хвилин');
-    expect(formatDuration('en', Number.NaN)).toBe('0 minutes');
+    expect(formatDuration('uk', 0)).toBe(nb('0 хвилин'));
+    expect(formatDuration('uk', 59)).toBe(nb('0 хвилин'));
+    expect(formatDuration('en', Number.NaN)).toBe(nb('0 minutes'));
   });
 });
 
@@ -173,5 +188,44 @@ describe('formatPrice: button prices (M2-14 review)', () => {
         }
     // Past трлн the uk words are too long for a button: the letters stand in.
     expect(formatPrice(big('1.23e15'), 'uk', 'words')).toBe('1,23Qa');
+  });
+});
+
+describe('a count and the word it counts never part (NBSP, plan M4 «Відкладено» #2)', () => {
+  const _ = NBSP;
+  // One count per CLDR form: uk one/few/many/other (1.5 → other), en one/other.
+  const COUNTS: Readonly<Record<Lang, readonly number[]>> = { uk: [1, 2, 5, 1.5, 21, 59], en: [1, 2, 59] };
+  const UNITS = ['time.seconds', 'time.minutes', 'time.hours', 'time.days'] as const;
+
+  it.each(LANGS)('%s: every duration unit in every plural form reads «N<NBSP>unit»', (lang) => {
+    for (const key of UNITS)
+      for (const count of COUNTS[lang]) {
+        const text = t(lang, key, { count });
+        const [num, unit, ...rest] = text.split(_);
+        expect([num, rest], `${key} ${String(count)}: ${text}`).toEqual([String(count), []]);
+        expect(unit, `${key} ${String(count)}`).toMatch(/^[\p{L}]+$/u);
+      }
+  });
+
+  it('every plural form in both tables: its {count} is glued to the next word', () => {
+    const loose: string[] = [];
+    for (const lang of LANGS)
+      for (const [key, entry] of Object.entries(TABLES[lang]))
+        if (typeof entry === 'object')
+          for (const count of COUNTS[lang]) {
+            const text = t(lang, key, { count, price: 'X', regions: 'R', back: 'B', min: 1, chance: 'C', value: 'V' });
+            if (text.includes(`${String(count)} `)) loose.push(`${lang} ${key} ${String(count)}: ${text}`);
+          }
+    expect(loose).toEqual([]);
+  });
+
+  it('two units keep a breakable space between them; only number–unit is glued', () => {
+    expect(formatDuration('uk', 3 * 3600 + 21 * 60)).toBe(`3${_}години 21${_}хвилина`);
+    expect(formatDuration('en', 86400 * 2 + 3600)).toBe(`2${_}days 1${_}hour`);
+  });
+
+  it('a count outside a plural form stays breakable («Вивчено 0 з 1», «Рів. 10»)', () => {
+    expect(t('uk', 'ui.culture.learned', { count: 0, total: 1 })).toBe('Вивчено 0 з 1');
+    expect(t('uk', 'ui.row.level', { level: 10 })).toBe('Рів. 10');
   });
 });

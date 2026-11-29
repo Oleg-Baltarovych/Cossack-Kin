@@ -11,7 +11,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { hudView } from '../../../src/core/selectors.ts';
 import { choreQuest } from '../../../src/core/systems/quests.ts';
-import { formatBig } from '../../../src/i18n/index.ts';
+import { formatBig, NBSP } from '../../../src/i18n/index.ts';
 import { CoinFlight, useFlightOrigin } from '../../../src/ui/components/CoinFlight.tsx';
 import { Hud } from '../../../src/ui/components/Hud.tsx';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
@@ -85,14 +85,14 @@ describe('the one-line strip over the lists (M2-25, SPEC §10.3)', () => {
     expect(strip().textContent).toContain('Засій пшеничне поле');
     expect(strip().textContent).toContain('0 з 1');
     // The first farm steps pay glory (M2-27, SPEC §3.10).
-    expect(strip().textContent).toContain('5 хвилин слави');
+    expect(strip().textContent).toContain(`5${NBSP}хвилин слави`);
     expect(within(strip()).queryByRole('button', { name: CLAIM })).toBeNull();
   });
 
   it('plurals for the minutes, in en too', () => {
     mount(game('en'));
     const s = screen.getByRole('region', { name: 'Tasks' });
-    expect(s.textContent).toContain('5 minutes of glory');
+    expect(s.textContent).toContain(`5${NBSP}minutes of glory`);
     expect(s.textContent).toContain('0 of 1');
   });
 
@@ -105,7 +105,7 @@ describe('the one-line strip over the lists (M2-25, SPEC §10.3)', () => {
   it('a step done: «Забрати» names its reward; the claim credits it, reads it out, and the next step shows', () => {
     const { store } = mount(game());
     fireEvent.click(screen.getByRole('button', { name: /«Пшеничне поле»/ }));
-    const claim = within(strip()).getByRole('button', { name: 'Забрати нагороду: 5 хвилин слави' });
+    const claim = within(strip()).getByRole('button', { name: `Забрати нагороду: 5${NBSP}хвилин слави` });
     expect(claim.textContent).toBe('Забрати');
     const before = store.getState().currencies.glory;
     fireEvent.click(claim);
