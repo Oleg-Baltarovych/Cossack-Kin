@@ -3,13 +3,13 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ ~20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-11-29 (M4.5 plan approved, UI-01).
+> Last updated: 2026-11-30 (UI-02: hint selectors, bot = `bestBuy`).
 
 ## 1. Status
 - **M4 (Культура і герої) accepted with open items** (qa-lead M4-19, 2026-11-29; owner manual web check #19 still owed). Plan `docs/plans/2026-11-27-m4-culture-heroes.md` (+ `2026-11-28-m4-15a-fire-light-under-figures.md`); M4-01…M4-17, 15a, 16a merged; deferred items in its «Відкладено після M4» table (under M4-18; 19 rows; #1 hero-card absolutes done in `fix/m4-hero-card-absolute`). Built: 2 culture branches × 6 nodes and 3 heroes for glory, `modifierSources` fold + sources window, save v5, Характерник shortens raids at start, relic «Кобза діда», tab «Культура» (lazy chunk), heroes on the scene, night light map (ADR 015), UI skin quick wins (ADR 014), onboarding, M4 e2e + baselines.
 - **Balance:** `pnpm balance --check` green — a step of the required «Check, build» on every M4 PR; last local report `reports/balance/2026-11-27` (`--seeds 1…12`): seeds 1/2/3 actions S2+ 13/11/13, Bloom 5/5/5 d, novelty 0; out of gate only seed 4 (one week-1 session without novelty) and seed 9 (storm-start tail). Known gap: the bot values `raidTime`/`relicChance` at 0 (Характерник stays at levels 1–3). The «❌» line in the plan's M4-09 result predates the content tuning commit.
 - **M3** accepted with open items (M3-20, 2026-11-25; plan `docs/plans/2026-11-23-m3-army.md`, «Відкладено після M3»); «nightly green twice» (#17) closed in M4-19 (nightly green 27–29.11).
-- **Next: M4.5 «Оновлення інтерфейсу»** (owner 2026-11-28, ADR 014; SPEC §14 scope + DoD: `ui-frame` sheet, 2-row HUD + gear, 5-tab bar + handle, «Ще» pages, real settings incl. export/import/reset, best-buy/time-to-afford selectors, larger text, always-on raid dot). Plan `docs/plans/2026-11-29-m4.5-ui-refresh.md` — **Approved** (owner 2026-11-29; Q1–Q19 defaults, Q20 author line); UI-01 done (SPEC + ADR 016 Accepted), **next UI-02** (core `bestBuy`/`timeToAfford`); no save bump, balance byte-identical. Owner's MVP order after it: M5 → M8 (+ daily calendar/quests from M6), then M7 and the rest of M6.
+- **Next: M4.5 «Оновлення інтерфейсу»** (owner 2026-11-28, ADR 014; SPEC §14 scope + DoD: `ui-frame` sheet, 2-row HUD + gear, 5-tab bar + handle, «Ще» pages, real settings incl. export/import/reset, best-buy/time-to-afford selectors, larger text, always-on raid dot). Plan `docs/plans/2026-11-29-m4.5-ui-refresh.md` — **Approved** (owner 2026-11-29; Q1–Q19 defaults, Q20 author line); UI-01 done (SPEC + ADR 016 Accepted), UI-02 done (core `bestBuy`/`timeToAfford`/`shortfall`, bot = `bestBuy`; row-view wiring open for architect before UI-10), **next UI-03**; no save bump, balance byte-identical. Owner's MVP order after it: M5 → M8 (+ daily calendar/quests from M6), then M7 and the rest of M6.
 - **M2** accepted with open items (M2-30, 2026-11-23; plan `docs/plans/2026-11-19-m2-living-village.md`): phone fps for AC M2 3 (steps in plan M2-28 «Результат») and cold start ≤ 3 s are unmeasured. Deferred list: plan M2-29 «Відкладено після M2».
 - **Done:** M0 (2026-11-16), M-ART ART-01…21 (2026-11-17), M1 (2026-11-19, plan `docs/plans/2026-11-17-m1-core.md`), M2a (2026-11-20).
 - MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public (since 2026-11-20).
@@ -21,7 +21,7 @@ Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `pnpm-wor
 src/
   core/      pure deterministic logic: big, rng, state (GameState v5 + validateState), economy, modifiers
              (modifierSources → collectModifiers/steadyModifiers), advance, offline (tick/resume/applyOffline), actions, events, selectors +
-             raid-selectors + culture-selectors (UI/render read path), percent (wholePercent, effectPercent), store, systems/{army,bloom,culture,raids,quests,story,reward,visitors,
+             raid-selectors + culture-selectors + hint-selectors (`bestBuy`, `timeToAfford`, `shortfall`; UI/render read path), percent (wholePercent, effectPercent), store, systems/{army,bloom,culture,raids,quests,story,reward,visitors,
              village-mechanics/wind}, save/{checksum,serialize,load,migrations 001–004}
   content/   all numbers and data: economy, pacing, story, quests, rewards, raids, relics, culture, heroes, effects (ranked effect kinds + reduction floors), juice, agents, variants;
              villages/khortytsia.{layout,paths}.ts (zones as ZoneScene → KHORTYTSIA_WORLD, path graph, agents)

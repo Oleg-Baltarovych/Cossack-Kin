@@ -19,7 +19,7 @@ import { RAID_TIER_IDS, type RaidTierId } from '../content/raids.ts';
 import { STORY_BEATS, type StoryTrigger } from '../content/story.ts';
 import type { FarmBuildingId } from '../content/villages/khortytsia.ts';
 import type { Big } from './big.ts';
-import type { BuyMode } from './economy.ts';
+import { offer, type BuyMode } from './economy.ts';
 import {
   collectModifiers,
   cultureBranchOpen,
@@ -40,7 +40,6 @@ import {
 } from './modifiers.ts';
 import { effectPercent } from './percent.ts';
 import { raidSuggested } from './raid-selectors.ts';
-import { offer } from './selectors.ts';
 import type { GameState } from './state.ts';
 import { armyPower, gloryRate } from './systems/army.ts';
 import { CULTURE_PRICE_SCALE, culturePrereqMet, culturePrice } from './systems/culture.ts';
