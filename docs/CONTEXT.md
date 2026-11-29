@@ -3,13 +3,13 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ ~20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-11-29 (M4 accepted with open items, M4-19).
+> Last updated: 2026-11-29 (M4.5 plan approved, UI-01).
 
 ## 1. Status
 - **M4 (Культура і герої) accepted with open items** (qa-lead M4-19, 2026-11-29; owner manual web check #19 still owed). Plan `docs/plans/2026-11-27-m4-culture-heroes.md` (+ `2026-11-28-m4-15a-fire-light-under-figures.md`); M4-01…M4-17, 15a, 16a merged; deferred items in its «Відкладено після M4» table (under M4-18; 19 rows; #1 hero-card absolutes done in `fix/m4-hero-card-absolute`). Built: 2 culture branches × 6 nodes and 3 heroes for glory, `modifierSources` fold + sources window, save v5, Характерник shortens raids at start, relic «Кобза діда», tab «Культура» (lazy chunk), heroes on the scene, night light map (ADR 015), UI skin quick wins (ADR 014), onboarding, M4 e2e + baselines.
 - **Balance:** `pnpm balance --check` green — a step of the required «Check, build» on every M4 PR; last local report `reports/balance/2026-11-27` (`--seeds 1…12`): seeds 1/2/3 actions S2+ 13/11/13, Bloom 5/5/5 d, novelty 0; out of gate only seed 4 (one week-1 session without novelty) and seed 9 (storm-start tail). Known gap: the bot values `raidTime`/`relicChance` at 0 (Характерник stays at levels 1–3). The «❌» line in the plan's M4-09 result predates the content tuning commit.
 - **M3** accepted with open items (M3-20, 2026-11-25; plan `docs/plans/2026-11-23-m3-army.md`, «Відкладено після M3»); «nightly green twice» (#17) closed in M4-19 (nightly green 27–29.11).
-- **Next: M4.5 «Оновлення інтерфейсу»** (owner 2026-11-28, ADR 014; SPEC §14 scope + DoD: `ui-frame` sheet, 2-row HUD + gear, 5-tab bar + handle, «Ще» pages, real settings incl. export/import/reset, best-buy/time-to-afford selectors, larger text, always-on raid dot); plan not written yet. Inputs: audits `docs/art/reviews/2026-11-28-{ui,ux}-audit.md`, UX triage table (M4 plan under M4-16a), deferred rows #3/#4/#7/#8. Owner's MVP order after it: M5 → M8 (+ daily calendar/quests from M6), then M7 and the rest of M6.
+- **Next: M4.5 «Оновлення інтерфейсу»** (owner 2026-11-28, ADR 014; SPEC §14 scope + DoD: `ui-frame` sheet, 2-row HUD + gear, 5-tab bar + handle, «Ще» pages, real settings incl. export/import/reset, best-buy/time-to-afford selectors, larger text, always-on raid dot). Plan `docs/plans/2026-11-29-m4.5-ui-refresh.md` — **Approved** (owner 2026-11-29; Q1–Q19 defaults, Q20 author line); UI-01 done (SPEC + ADR 016 Accepted), **next UI-02** (core `bestBuy`/`timeToAfford`); no save bump, balance byte-identical. Owner's MVP order after it: M5 → M8 (+ daily calendar/quests from M6), then M7 and the rest of M6.
 - **M2** accepted with open items (M2-30, 2026-11-23; plan `docs/plans/2026-11-19-m2-living-village.md`): phone fps for AC M2 3 (steps in plan M2-28 «Результат») and cold start ≤ 3 s are unmeasured. Deferred list: plan M2-29 «Відкладено після M2».
 - **Done:** M0 (2026-11-16), M-ART ART-01…21 (2026-11-17), M1 (2026-11-19, plan `docs/plans/2026-11-17-m1-core.md`), M2a (2026-11-20).
 - MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public (since 2026-11-20).
@@ -81,6 +81,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - Culture & heroes (013, SPEC §3.5; built in M4): glory currency; permanent ranked nodes, whole tree visible, no respec; branch/hero unlocks derived (tavern 1 → «Музика», church → «Звичаї», beats → hero at level 1; all in land 1); `modifierSources` folded by `collectModifiers` and read by the UI breakdown; raid `returnAt = startedAt + ceil(dur × raidTimeMult)` fixed at start, v5 gate `[ceil(dur × minTimeMult), dur]`; hero-beat triggers only by actions (`raidsWon` counts claims); Чайки not in M4 (M10+); save v5 with sparse `culture`/`heroes` (rank/level 1…max, a saved hero needs its beat seen).
 - Night light (015, M4-15a; SPEC §6.2/§6.3): pools = a logical light-map RT inside the grade, `out = mix(grade(c), fire(c), L)`; `L = 0` equals the old `ColorMapFilter` bit for bit (proved on 256 shots); agents lit as a whole via `lightAt` (silhouettes in the map); `?lightprobe` checks the mapping; the map pass costs +3 draw calls at night (pools, figure erase, silhouettes) → world-shot budget `MAX_DRAW_CALLS` 17; `pixi-filters` removed (shader copy in `THIRD_PARTY.md`).
 - UI skin (014, SPEC §6.1): «Різьблене дерево й рушник» — oak frame lit top-left, plank panel, sunken cards, raised controls, cross-stitch only in 3 places; crimson = selection/culture, gold = buy/claim only, ochre = headings/levels, green = gains, `crimson 5` + icon = shortage; parchment only for document windows, tiles only for plinths; `ui-frame` sheet separate from the `ui` atlas (M4.5). Quick wins built in M4-16a as `--ui-*` role tokens; sheet and cards stay `wood 0` (`short`/`meta` fail AA on `wood 1`).
+- Device prefs (016, SPEC §6.8/§9.4): motion, larger text, vibration, volumes in `ck.prefs` (`platform/prefs.ts`, own `v`, parsed as untrusted input → defaults), outside `GameState` — not in the save, export or reset; language/number format stay in `GameState.settings`; debug params never write it; an explicit motion choice beats `prefers-reduced-motion` (CSS keys only on `html[data-motion]`).
 - Quests (SPEC §3.10): chain «Наказ кошового» + chores (M2), daily/weekly (M6). Save is v5 (migrations 001–004).
 - Names: «Козацький хутір» / «Cossack Kin»; applicationId `com.cossackkin.game` (fixed at first Play upload).
 
@@ -112,14 +113,14 @@ Read only the section you need: `grep -n "^##" docs/SPEC.md`, then read that ran
 | 3 | 172 | 3.0 settlement zones, currencies, farm + Sich buildings (tuned land-1 tables), taps/stork, army/raids (M3 model, presentation rules, Q16–Q21, raid time at start M4), culture/heroes (+ M4 model, as built in M4), prestige, lands, offline `advance`/`applyOffline`/`resume` + `ReturnReport`, meta, 3.10 quests |
 | 4 | 452 | monetization: principles, 4.1 pysanky, 4.2 shop + sinks + never-sold, 4.3 rewarded placements/caps, 4.4 billing tech, 4.5 onboarding |
 | 5 | 540 | art direction: 320–400 px, sizes, palette, font, code-generated art pipeline |
-| 6 | 581 | visuals: screen + UI as built (incl. «Культура», sources window), UI skin (ADR 014, M4-16a), layers, atmosphere stack + night light map (ADR 015), characters, buildings (tiers, construction), village life (agents, raid squad, heroes), juice, a11y |
-| 7 | 737 | audio: folk instruments via physical modelling, ambience, SFX |
-| 8 | 772 | tech stack |
-| 9 | 793 | architecture: repo tree, data flow + store + events, key types (GameState v4, v5 + migration chain), platform interfaces, saves (+ export/import, reset — M4.5), modifiers (+ M4 `modifierSources`) |
-| 10–11 | 1033 | UX flows (onboarding incl. `raid1`, «Січ» raids block, «Культура» M4, settings by milestone), localization |
-| 12 | 1063 | quality: unit, e2e + debug params, balance sim metrics (novelty, profiles, raids bot, culture bot M4, S1 cap), performance budgets |
-| 13 | 1118 | analytics events (+ IAP, pysanky) |
-| 14 | 1127 | roadmap M0 … M10 (+ M4.5 UI refresh scope/DoD) with acceptance criteria; status line; MVP |
-| 15–17 | 1173 | release & store (+ billing setup), cultural notes, resolved/open questions |
+| 6 | 581 | visuals: screen + UI as built (incl. «Культура», sources window), UI skin (ADR 014, M4-16a), M4.5 shell (HUD, 5 tabs, «Ще» pages, suffixes, hints), layers, atmosphere stack + night light map (ADR 015), characters, buildings (tiers, construction), village life (agents, raid squad, heroes), juice (+ vibration, back/Esc stack M4.5), a11y (+ M4.5 settings: prefs, larger text, motion) |
+| 7 | 750 | audio: folk instruments via physical modelling, ambience, SFX |
+| 8 | 785 | tech stack |
+| 9 | 806 | architecture: repo tree, data flow + store + events, key types (GameState v4, v5 + migration chain), platform interfaces (+ `PrefsService`, `Haptics`, `BackButton` M4.5), saves (+ export/import, reset — M4.5), modifiers (+ M4 `modifierSources`) |
+| 10–11 | 1055 | UX flows (onboarding incl. `raid1`, «Січ» raids block, «Культура» M4, settings by milestone + M4.5 settings page), localization |
+| 12 | 1086 | quality: unit, e2e + debug params, balance sim metrics (novelty, profiles, raids bot = `bestBuy`, culture bot M4, S1 cap), performance budgets |
+| 13 | 1141 | analytics events (+ IAP, pysanky) |
+| 14 | 1150 | roadmap M0 … M10 (+ M4.5 UI refresh scope/DoD) with acceptance criteria; status line; MVP |
+| 15–17 | 1196 | release & store (+ billing setup), cultural notes, resolved/open questions |
 
 Art: `docs/art/ART-BIBLE.md` (style source of truth), `docs/art/palette.png`, `assets-src/palettes/master.json`.
