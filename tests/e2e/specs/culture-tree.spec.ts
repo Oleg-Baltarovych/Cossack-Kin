@@ -7,6 +7,7 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
+import { expectBaseline } from '../helpers/baseline.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { gotoReady } from '../helpers/world.ts';
 
@@ -18,15 +19,16 @@ test.beforeEach(async ({ page }) => {
 
 const LANGS = ['uk', 'en'] as const;
 type Lang = (typeof LANGS)[number];
-const url = (lang: Lang, time = '13:00') => `/?time=${time}&freeze&seed=1&state=culture&ui=1&lang=${lang}`;
+const url = (lang: Lang, time = '13:00', still = false) =>
+  `/?time=${time}&freeze&seed=1&state=culture&ui=1&lang=${lang}${still ? '&still' : ''}`;
 const T = {
   uk: { culture: 'Культура', full: 'Розгорнути панель на весь екран', branches: 'Гілки культури', learn: /^Вивчити/ },
   en: { culture: 'Culture', full: 'Open the panel full screen', branches: 'Culture branches', learn: /^Learn/ },
 } as const;
 
 /** The «Культура» tab with the sheet full screen (a half sheet's lower rows hang at «stable» on a click). */
-async function openTree(page: Page, lang: Lang, time?: string): Promise<void> {
-  await gotoReady(page, url(lang, time));
+async function openTree(page: Page, lang: Lang, time?: string, still = false): Promise<void> {
+  await gotoReady(page, url(lang, time, still));
   await page.getByRole('tab', { name: T[lang].culture }).click();
   await page.getByRole('button', { name: T[lang].full }).click();
   await expect(page.locator('section[data-state="full"]')).toBeVisible();
@@ -144,6 +146,20 @@ test.describe('M4-13 culture tree @screens', () => {
       });
     }
   }
+});
+
+// Linux baseline (M4-17): the full sheet scrolled to the «Музика» tree with a node's card open (uk, day; `?still` so the
+// sheet and card do not tween; the clock and the world are frozen).
+test.describe('M4-17 culture tree card baseline @screens', () => {
+  test('the tree with a node card', async ({ page }) => {
+    await openTree(page, 'uk', '13:00', true);
+    await node(page, 'music.bandura').click();
+    await expect(card(page)).toBeVisible();
+    await toTree(page);
+    expect(await treeProblems(page)).toEqual([]);
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await expectBaseline(page, 'm4-culture-card');
+  });
 });
 
 test.describe('M4-13 culture tree with larger text at 360 @screens', () => {

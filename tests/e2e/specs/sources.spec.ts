@@ -1,11 +1,13 @@
 // «… — джерела» (plan M4-14, §0.1 П3, Q15): the HUD income and glory, the army's power and the offline limit are raised
 // chips whose tap box is at least one tap target tall; a tap opens the window of their sources (lazy list), focused on
 // «Закрити». @screens: review shots of the window by day and at night (uk + en) →
-// reports/screens/<date>/m4-14-<field>-<time>-<lang>-<project>.png (no Linux baseline yet: M4-17 adds it).
+// reports/screens/<date>/m4-14-<field>-<time>-<lang>-<project>.png; the window by day and night is also a Linux baseline
+// (`m4-sources-income-<day|night>`, M4-17).
 // `state=culture`: every hero come, both branch roots learned, the otaman at level 4.
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
+import { expectBaseline } from '../helpers/baseline.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { cameraSettled, gotoReady } from '../helpers/world.ts';
 
@@ -72,6 +74,24 @@ test.describe('M4-14 buff sources', () => {
     });
     expect(hits).toEqual({ above: false, slot: true });
   });
+});
+
+// Linux baselines (M4-17): the income window over the Sich by day and at night (uk; `?still`, frozen clock and world).
+test.describe('M4-17 sources window baseline @screens', () => {
+  for (const [time, key] of [
+    ['13:00', 'day'],
+    ['22:30', 'night'],
+  ] as const) {
+    test(`the income window (${key})`, async ({ page }) => {
+      await gotoReady(page, `${url('uk', time)}&still`);
+      await page.getByRole('tab', { name: T.uk.sich }).click();
+      await page.getByRole('button', { name: T.uk.income }).click();
+      const dialog = page.getByRole('dialog', { name: T.uk.title });
+      await expect(dialog.getByText(T.uk.total)).toBeVisible();
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+      await expectBaseline(page, `m4-sources-income-${key}`);
+    });
+  }
 });
 
 test.describe('M4-14 buff sources @screens', () => {
