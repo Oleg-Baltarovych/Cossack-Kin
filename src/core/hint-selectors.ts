@@ -7,7 +7,7 @@ import { FARM } from '../content/economy.ts';
 import { AFFORD } from '../content/hints.ts';
 import type { FarmBuildingId } from '../content/villages/khortytsia.ts';
 import { Big } from './big.ts';
-import { offer, type BuyMode } from './economy.ts';
+import { offer, type BuyMode, type Offer } from './economy.ts';
 import { farmIncomeRate, steadyModifiers, villageOf, WIND_BUILDING } from './modifiers.ts';
 import type { GameState } from './state.ts';
 import { gloryRate } from './systems/army.ts';
@@ -21,19 +21,36 @@ function steadyRate(state: GameState, currency: AffordCurrency): Big {
 }
 
 /**
- * The farm row the «Найвигідніше» mark sits on for the picker's `mode` (Q6, Q7): the least bot score of §12.3,
- * `(price − ducats)⁺ / income + price / Δincome`, over the mode's offer (`offer`, the row's own count and price), on
- * the steady income. The first row in order wins a tie; null when no row scores — every building at the cap (no
- * Δincome), or nothing affordable with no income to wait on. The score is a time in seconds, kept in `number` as the
- * bot always ranked (a price past a double scores Infinity and is never the mark; the bot's report is byte-identical).
+ * The bot score of §12.3 for one offer, in seconds: the wait for its price plus its payback,
+ * `(price − purse)⁺ / income + price / gain`. Infinity when it adds no income, or when it is out of reach with no
+ * income to wait on. Plain `number`, as the bot always ranked (a price past a double scores Infinity, never NaN).
  */
-export function bestBuy(state: GameState, mode: BuyMode): FarmBuildingId | null {
+export function buyScore(price: number, gain: number, purse: number, income: number): number {
+  if (!(gain > 0)) return Infinity;
+  // `price <= purse` first: Infinity − Infinity would be NaN, and NaN never compares.
+  const short = price <= purse ? 0 : price - purse;
+  const wait = short === 0 ? 0 : income > 0 ? short / income : Infinity;
+  return wait + price / gain;
+}
+
+/** The offer under the «Найвигідніше» mark: its row, and the mode's own count, price and affordability (`offer`). */
+export interface BestOffer extends Offer {
+  readonly id: FarmBuildingId;
+}
+
+/**
+ * The farm offer the «Найвигідніше» mark sits on for the picker's `mode` (Q6, Q7): the least `buyScore` over the mode's
+ * offers (the row's own count and price), on the steady income. The first row in order wins a tie; null when no row
+ * scores — every building at the cap (no Δincome), or nothing affordable with no income to wait on. The balance bot
+ * presses on it (`bestOffer(s, 1)`): its report is byte-identical to the formula it ran before.
+ */
+export function bestOffer(state: GameState, mode: BuyMode): BestOffer | null {
   const village = villageOf(state);
   const mods = steadyModifiers(state);
   const income = farmIncomeRate(state, mods).toNumber();
   const ducats = state.currencies.ducats;
   const purse = ducats.toNumber();
-  let best: FarmBuildingId | null = null;
+  let best: BestOffer | null = null;
   let bestScore = Infinity;
   for (const b of village.buildings) {
     const level = state.village.levels[b.id];
@@ -45,17 +62,18 @@ export function bestBuy(state: GameState, mode: BuyMode): FarmBuildingId | null 
     };
     // The levels' own modifiers: a farm level can move a field (farm effects, a branch that opens).
     const gain = farmIncomeRate(next, steadyModifiers(next)).toNumber() - income;
-    const price = o.price.toNumber();
-    const short = Math.max(0, price - purse);
-    const wait = short === 0 ? 0 : income > 0 ? short / income : Infinity;
-    // Past a double the score is Infinity (no NaN from Infinity − x): such an offer is never the mark.
-    const score = gain > 0 ? wait + price / gain : Infinity;
+    const score = buyScore(o.price.toNumber(), gain, purse, income);
     if (score < bestScore) {
       bestScore = score;
-      best = b.id;
+      best = { id: b.id, ...o };
     }
   }
   return best;
+}
+
+/** The row of `bestOffer` (the mark of SPEC §6.1). */
+export function bestBuy(state: GameState, mode: BuyMode): FarmBuildingId | null {
+  return bestOffer(state, mode)?.id ?? null;
 }
 
 /**
@@ -77,6 +95,17 @@ export function affordApprox(state: GameState, currency: AffordCurrency): boolea
   return currency === 'ducats' && state.village.levels[WIND_BUILDING] > 0;
 }
 
+/**
+ * Slack, in units of `AFFORD.roundSec`, before rounding up: `price / rate` of an exact 3 minutes can come out as
+ * 180.00000000000003 s, and a bare ceil would show 4. Far below a tick (0.1 s / 60 s ≈ 2e-3).
+ */
+const ROUND_SLACK = 1e-9;
+
+/** `sec` rounded up to whole `AFFORD.roundSec` (at least one: a wait under a minute shows «≈ 1 хв»). */
+function shownSec(sec: number): number {
+  return Math.max(1, Math.ceil(sec / AFFORD.roundSec - ROUND_SLACK)) * AFFORD.roundSec;
+}
+
 /** What a row shows for an offer out of reach (UI-10, Q8): how much is missing and the time to it, ≈ when windy. */
 export interface Shortfall {
   /** Missing amount; null when the offer is in reach, at the cap or closed by a condition. */
@@ -93,11 +122,12 @@ export interface Shortfall {
 /** The row fields for `price` in `currency`; `short` = the row's button is off for the money alone. */
 export function shortfall(state: GameState, price: Big, currency: AffordCurrency, short: boolean): Shortfall {
   const approx = affordApprox(state, currency);
-  if (!short) return { shortBy: null, affordInSec: null, affordApprox: approx };
+  const missing = price.sub(state.currencies[currency]);
+  if (!short || missing.lte(0)) return { shortBy: null, affordInSec: null, affordApprox: approx };
   const t = timeToAfford(state, price, currency);
   return {
-    shortBy: price.sub(state.currencies[currency]),
-    affordInSec: t === null || t > AFFORD.maxShowSec ? null : Math.ceil(t / AFFORD.roundSec) * AFFORD.roundSec,
+    shortBy: missing,
+    affordInSec: t === null || t > AFFORD.maxShowSec ? null : shownSec(t),
     affordApprox: approx,
   };
 }

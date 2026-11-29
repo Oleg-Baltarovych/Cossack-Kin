@@ -1,16 +1,15 @@
 // Row hints (plan M4.5 UI-02, Q6–Q8; SPEC §6.1, §12.3, §14): «Найвигідніше» = the bot's score with the wait, and the
 // time to a price on the steady income, checked against the real `advance`.
 import { describe, expect, it } from 'vitest';
-import { FARM } from '../../../src/content/economy.ts';
+import { BUY_MODES, FARM } from '../../../src/content/economy.ts';
 import { AFFORD } from '../../../src/content/hints.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
-import { BUY_MODES } from '../../../src/content/economy.ts';
 import { FARM_BUILDING_IDS, type FarmBuildingId } from '../../../src/content/villages/khortytsia.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { BuyMode } from '../../../src/core/economy.ts';
-import { affordApprox, bestBuy, shortfall, timeToAfford } from '../../../src/core/hint-selectors.ts';
-import { farmIncomeRate, steadyModifiers } from '../../../src/core/modifiers.ts';
+import { affordApprox, bestBuy, buyScore, shortfall, timeToAfford } from '../../../src/core/hint-selectors.ts';
+import { collectModifiers, farmIncomeRate, steadyModifiers } from '../../../src/core/modifiers.ts';
 import { createRng, next, type Rng } from '../../../src/core/rng.ts';
 import { farmRowView } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -49,7 +48,10 @@ function farm(seed: number, { windmill = true } = {}): GameState {
   return { ...base, currencies: { ...base.currencies, ducats: Big.from(ducats) }, army: { infantry: int(30) } };
 }
 
-/** The bot's score of §12.3, written out by hand: (price − ducats)⁺ / income + price / Δincome, steady income. */
+/**
+ * The score of one row as the selection must see it: the mode's offer of the row view (count, price), the steady
+ * income and the steady Δincome of those levels; the arithmetic is `buyScore`, pinned by hand values below.
+ */
 function score(s: GameState, id: FarmBuildingId, mode: BuyMode): number {
   const row = farmRowView(s, id, mode);
   if (row.count === 0) return Infinity;
@@ -59,10 +61,7 @@ function score(s: GameState, id: FarmBuildingId, mode: BuyMode): number {
     village: { ...s.village, levels: { ...s.village.levels, [id]: row.level + row.count } },
   };
   const gain = farmIncomeRate(next, steadyModifiers(next)).toNumber() - income;
-  const price = row.price.toNumber();
-  const short = Math.max(0, price - s.currencies.ducats.toNumber());
-  const wait = short === 0 ? 0 : income > 0 ? short / income : Infinity;
-  return gain > 0 ? wait + price / gain : Infinity;
+  return buyScore(row.price.toNumber(), gain, s.currencies.ducats.toNumber(), income);
 }
 
 /** Argmin by brute force over the rows in their order; the first on a tie; null when no row scores. */
@@ -81,6 +80,35 @@ function argmin(s: GameState, mode: BuyMode): FarmBuildingId | null {
 
 const SAMPLES = Array.from({ length: STATES }, (_, i) => farm(i + 1));
 
+describe('buyScore: the bot score of §12.3 by hand (Q7)', () => {
+  // Row A: price 100, +1/s (pays back in 100 s). Row B: price 1000, +20/s (pays back in 50 s). Income 10/s.
+  const A = { price: 100, gain: 1 };
+  const B = { price: 1000, gain: 20 };
+  const INCOME = 10;
+
+  it('an empty purse: the wait decides — A (10 + 100 = 110 s) beats B (100 + 50 = 150 s)', () => {
+    expect(buyScore(A.price, A.gain, 0, INCOME)).toBe(110);
+    expect(buyScore(B.price, B.gain, 0, INCOME)).toBe(150);
+  });
+
+  it('a full purse: no wait, the payback decides — B (50 s) beats A (100 s)', () => {
+    expect(buyScore(A.price, A.gain, 5000, INCOME)).toBe(100);
+    expect(buyScore(B.price, B.gain, 5000, INCOME)).toBe(50);
+  });
+
+  it('part of the price in the purse: only the rest is waited for', () => {
+    expect(buyScore(B.price, B.gain, 400, INCOME)).toBe(60 + 50);
+  });
+
+  it('Infinity when it adds nothing, or is out of reach with no income; never NaN', () => {
+    expect(buyScore(A.price, 0, 0, INCOME)).toBe(Infinity);
+    expect(buyScore(A.price, A.gain, 0, 0)).toBe(Infinity);
+    expect(buyScore(A.price, A.gain, A.price, 0)).toBe(A.price / A.gain);
+    expect(buyScore(Infinity, 1, Infinity, INCOME)).toBe(Infinity);
+    expect(buyScore(Infinity, 1, 0, INCOME)).toBe(Infinity);
+  });
+});
+
 describe('bestBuy (UI-02, Q6/Q7)', () => {
   it('is the argmin of the bot score over every farm row, for every buy mode, on 50 seeded states', () => {
     let named = 0;
@@ -95,22 +123,10 @@ describe('bestBuy (UI-02, Q6/Q7)', () => {
     expect(named).toBeGreaterThan(STATES * BUY_MODES.length * 0.8);
   });
 
-  it('counts the wait: with an empty purse early on, the mark is not the pure payback (price / Δincome, Q7)', () => {
-    // A few fields and a garden, no ducats: the pure payback names a dear building an hour away; the score buys
-    // what comes soon. (Seen with the M4 content; the assertion holds for any content where the two differ.)
-    const s0 = farm(1);
-    const levels = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, 0])) as GameState['village']['levels'];
-    const s: GameState = {
-      ...s0,
-      village: { ...s0.village, levels: { ...levels, field: 5, garden: 1 } },
-      currencies: { ...s0.currencies, ducats: Big.ZERO },
-    };
-    const rich: GameState = { ...s, currencies: { ...s.currencies, ducats: Big.from(Number.MAX_VALUE) } };
-    const mark = bestBuy(s, 1);
-    expect(mark).toBe(argmin(s, 1));
-    expect(mark).not.toBeNull();
-    // With the purse full there is no wait: the same score is then the pure payback, and it names another row.
-    expect(argmin(rich, 1)).not.toBe(mark);
+  it('the row price is the same with and without the wind (costMult has no wind term)', () => {
+    for (const s of SAMPLES)
+      for (const at of [T0, T0 + 3_600_000, T0 + 86_400_000])
+        expect(collectModifiers(s, at).costMult).toBe(steadyModifiers(s).costMult);
   });
 
   it('is null when no row adds income (every building at the cap)', () => {
@@ -226,9 +242,42 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
     const f = shortfall(s, slow, 'ducats', true);
     expect(f.affordInSec).toBeNull();
     expect(f.shortBy?.eq(slow)).toBe(true);
-    // A whole number of minutes stays that number (rounded up, not one more).
-    const exact = rate.mul(AFFORD.roundSec * 3);
-    expect(shortfall(s, exact, 'ducats', true).affordInSec).toBe(AFFORD.roundSec * 3);
+  });
+
+  it('a whole number of minutes stays that number, float noise of price / rate included', () => {
+    let noisy = 0;
+    for (let i = 1; i <= STATES; i += 1) {
+      const s = farm(i, { windmill: false });
+      const rate = farmIncomeRate(s, steadyModifiers(s));
+      if (rate.isZero()) continue;
+      for (let k = 1; k <= 5; k += 1) {
+        const price = s.currencies.ducats.add(rate.mul(AFFORD.roundSec * k));
+        const t = timeToAfford(s, price, 'ducats');
+        if (t !== null && t !== AFFORD.roundSec * k) noisy += 1;
+        expect(shortfall(s, price, 'ducats', true).affordInSec, `seed ${String(i)} ×${String(k)}`).toBe(
+          AFFORD.roundSec * k,
+        );
+      }
+    }
+    // The case is real: some of these divisions do not come out exact.
+    expect(noisy).toBeGreaterThan(0);
+  });
+
+  it('a windmill standing: ducats are an estimate («≈»), glory never', () => {
+    const s0 = farm(4, { windmill: false });
+    const s: GameState = { ...s0, village: { ...s0.village, levels: { ...s0.village.levels, windmill: 3 } } };
+    const ducats = shortfall(s, s.currencies.ducats.add(farmIncomeRate(s, steadyModifiers(s)).mul(90)), 'ducats', true);
+    expect(ducats.affordApprox).toBe(true);
+    expect(ducats.affordInSec).not.toBeNull();
+    const glory = shortfall(s, s.currencies.glory.add(1), 'glory', true);
+    expect(glory.affordApprox).toBe(false);
+  });
+
+  it('a purse that already covers the price has no shortfall, whatever the caller says', () => {
+    const s = farm(2);
+    const f = shortfall(s, s.currencies.ducats, 'ducats', true);
+    expect(f.shortBy).toBeNull();
+    expect(f.affordInSec).toBeNull();
   });
 
   it('glory (Sich, culture, heroes): the same fields on gloryRate, never an estimate', () => {

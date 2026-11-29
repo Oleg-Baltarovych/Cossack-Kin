@@ -35,7 +35,7 @@ import {
   type ScalarField,
 } from '../../../src/core/modifiers.ts';
 import { cultureAsked, cultureChoice, expectedLoot } from './culture-policy.ts';
-import { bestBuy } from '../../../src/core/hint-selectors.ts';
+import { bestOffer } from '../../../src/core/hint-selectors.ts';
 import { tick } from '../../../src/core/offline.ts';
 import { visibleSichIds } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -324,12 +324,10 @@ function nextAction(
   const sich = open[0];
   if (sich && s.currencies.glory.gte(cost(sich.b, sich.level, village.gloryScale)))
     return { type: 'buySich', id: sich.b.id, mode: 'max' };
-  // Ducats: the «Найвигідніше» mark of the ×1 picker (core `bestBuy`, UI-02) — the soonest payback of the next level
+  // Ducats: the «Найвигідніше» mark of the ×1 picker (core `bestOffer`, UI-02) — the soonest payback of the next level
   // counting the wait for its price; MAX is pressed only once that level is affordable.
-  const farm = bestBuy(s, 1);
-  const fb = farm && village.buildings.find((b) => b.id === farm);
-  if (fb && s.currencies.ducats.gte(cost(fb, s.village.levels[fb.id], village.scale, steadyModifiers(s).costMult)))
-    return { type: 'buyBuilding', id: fb.id, mode: 'max' };
+  const farm = bestOffer(s, 1);
+  if (farm?.affordable) return { type: 'buyBuilding', id: farm.id, mode: 'max' };
   return null;
 }
 
