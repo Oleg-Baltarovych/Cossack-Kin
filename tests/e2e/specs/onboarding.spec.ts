@@ -32,7 +32,17 @@ async function shot(page: Page, name: string): Promise<void> {
 
 /** Stops the page's fake clock a moment from now (timers stay pending: a lit rim stays lit). */
 async function holdClock(page: Page): Promise<void> {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
+  // The fake clock runs while we read it: on a slow runner «now + 50» can already be past when `pauseAt` arrives
+  // («Cannot fast-forward to the past»). Any moment inside the hero rim's SHEET.highlightMs serves, so take a fresh one;
+  // any other error still fails the test.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
+      return;
+    } catch (error) {
+      if (attempt === 5 || !String(error).includes('fast-forward to the past')) throw error;
+    }
+  }
 }
 
 const settled = (page: Page) =>
@@ -202,8 +212,8 @@ test.describe('M4-16 onboarding @screens', () => {
     });
 
     test(`the first purchase lit (${key})`, async ({ page }) => {
+      // The first-buy rim stays until the first purchase (no timer): no need to stop the clock for the shot.
       await firstBuy(page, time);
-      await holdClock(page);
       await shot(page, `first-buy-${key}`);
       await expect(page.locator('li[data-target="field"]')).toHaveClass(/lit/);
     });
