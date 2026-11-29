@@ -1,10 +1,11 @@
 // The «Культура» tab (plan M4-12, SPEC §10.3, §0.1 П5): on top the «Герої» block — a card per hero: his ×2 portrait,
-// name and title, level of the cap, each effect «зараз → після» for the shared ×1/×10/×25/Max picker, and «Підвищити»
-// with its price (off with the reason, `aria-describedby`, as a building row). A hero who has not come is a silhouette,
-// «Невідомий гість» and when he comes (his beat's trigger from content). Below, the two branches as trees with the
-// node card (`CultureTree`, M4-13). Every number is a core view's (`heroesView`, percents by `effectPercent`); the UI
-// only formats. A quest's or a story beat's target (M4-16) lights a hero's card (`data-target`, the rows' gold rim for
-// SHEET.highlightMs) or opens a node's card; the sheet scrolls it in and, for «До героя», focuses the card.
+// name and title, level of the cap, each effect «зараз → після» in % and its absolute number (П4, as the node card)
+// for the shared ×1/×10/×25/Max picker, and «Підвищити» with its price (off with the reason, `aria-describedby`, as a
+// building row). A hero who has not come is a silhouette, «Невідомий гість» and when he comes (his beat's trigger from
+// content). Below, the two branches as trees with the node card (`CultureTree`, M4-13). Every number is a core view's
+// (`heroesView`, percents by `effectPercent`); the UI only formats. A quest's or a story beat's target (M4-16) lights a
+// hero's card (`data-target`, the rows' gold rim for SHEET.highlightMs) or opens a node's card; the sheet scrolls it in
+// and, for «До героя», focuses the card.
 import { memo, useCallback, useId, type ReactNode } from 'react';
 import type { CultureNodeId } from '../../content/culture.ts';
 import type { StoryTrigger } from '../../content/story.ts';
@@ -14,8 +15,8 @@ import type { GameState } from '../../core/state.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText } from '../hooks/useText.ts';
-import { sameBig } from '../effectText.ts';
-import { EffectLine } from './EffectLine.tsx';
+import { sameBig, sameEffects } from '../effectText.ts';
+import { EffectAmount, EffectLine } from './EffectLine.tsx';
 import { Icon } from './Icon.tsx';
 import { Portrait } from './Portrait.tsx';
 import { CultureTree } from './CultureTree.tsx';
@@ -38,17 +39,14 @@ function triggerN(u: StoryTrigger | null): number | null {
   }
 }
 
-/** What a card shows changes only with these (the absolute amounts are not on the hero card). */
+/** What a card shows changes only with these (its effect lines with their absolute numbers included). */
 const sameHero = (a: HeroView, b: HeroView): boolean =>
   a.id === b.id &&
   a.level === b.level &&
   a.count === b.count &&
   a.blocked === b.blocked &&
   sameBig(a.price, b.price) &&
-  a.effects.length === b.effects.length &&
-  a.effects.every(
-    (e, i) => e.kind === b.effects[i]?.kind && e.now === b.effects[i].now && e.after === b.effects[i].after,
-  );
+  sameEffects(a.effects, b.effects);
 
 const sameHeroes = (a: readonly HeroView[], b: readonly HeroView[]): boolean =>
   a.length === b.length && a.every((x, i) => b[i] !== undefined && sameHero(x, b[i]));
@@ -133,6 +131,7 @@ const ComeCard = memo(function ComeCard({
             {v.effects.map((e) => (
               <li key={e.kind}>
                 <EffectLine text={text} effect={e} />
+                {e.amount !== null && <EffectAmount text={text} amount={e.amount} />}
               </li>
             ))}
           </ul>

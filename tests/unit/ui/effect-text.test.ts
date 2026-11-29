@@ -1,10 +1,10 @@
 // The green of a «Культура» effect line is its delta only (M4-16a, UI audit §4 p. 8): the line splits around `after`.
 import { describe, expect, it } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
-import type { EffectPreview } from '../../../src/core/culture-selectors.ts';
+import type { EffectAmount, EffectPreview } from '../../../src/core/culture-selectors.ts';
 import { formatBig, formatDuration, formatPrice, t } from '../../../src/i18n/index.ts';
 import type { Text } from '../../../src/ui/hooks/useText.ts';
-import { effectLine, effectLineParts, lastTwoTokens } from '../../../src/ui/effectText.ts';
+import { amountLine, amountLineParts, effectLine, effectLineParts } from '../../../src/ui/effectText.ts';
 import en from '../../../src/i18n/locales/en.json';
 import uk from '../../../src/i18n/locales/uk.json';
 
@@ -79,8 +79,34 @@ describe('effectLineParts', () => {
     }
   });
 
-  it('the absolute change wraps whole: its last two words stay together', () => {
-    expect(lastTwoTokens('сила 75,1 → 76,2')).toEqual(['сила 75,1 ', '→ 76,2']);
+  for (const lang of ['uk', 'en'] as const) {
+    it(`${lang}: the absolute change wraps whole — the arrow and the whole value after it are the glue`, () => {
+      const text = textOf(lang);
+      const amounts: readonly EffectAmount[] = [
+        { unit: 'power', now: 75.1, after: 76.2 },
+        // A duration of several words («3 год 52 хв»): none of them is left behind the arrow.
+        { unit: 'raidSec', tier: 'h4', now: 4 * 3600, after: 3 * 3600 + 52 * 60 },
+      ];
+      for (const a of amounts) {
+        const p = amountLineParts(text, a);
+        expect(p.head + p.glue).toBe(amountLine(text, a));
+        expect(p.glue.startsWith('→')).toBe(true);
+        const after =
+          a.after === null
+            ? ''
+            : typeof a.after === 'number' && a.unit === 'raidSec'
+              ? text.dur(a.after)
+              : text.num(a.after);
+        expect(p.glue).toContain(after);
+        expect(p.head).not.toContain('→');
+      }
+    });
+  }
+
+  it('the absolute at the max: the whole line, no glue', () => {
+    const text = textOf('uk');
+    const a: EffectAmount = { unit: 'power', now: 75.1, after: null };
+    expect(amountLineParts(text, a)).toEqual({ head: amountLine(text, a), glue: '' });
   });
 
   it('at the max there is no delta: the whole line, no green part', () => {

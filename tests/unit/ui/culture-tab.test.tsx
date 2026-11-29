@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The «Культура» tab (plan M4-12, SPEC §10.3): between «Січ» and «Ще», the «Герої» block on top — a card per hero who
-// came (level of the cap, each effect «зараз → після» for the shared picker, «Підвищити» with its price, the refusal in
+// came (level of the cap, each effect «зараз → після» in % and absolute for the shared picker, «Підвищити» with its price, the refusal in
 // its description), a silhouette and «Прийде, коли…» for one who did not — the branch trees below (M4-13), and the red dot from
 // core `cultureClaimable` while the sheet is down.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -11,10 +11,12 @@ import { Big } from '../../../src/core/big.ts';
 import { cultureClaimable, heroesView } from '../../../src/core/culture-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
-import { formatBig, NBSP } from '../../../src/i18n/index.ts';
+import { formatBig, formatDuration, formatPrice, NBSP, t } from '../../../src/i18n/index.ts';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
+import { amountLine } from '../../../src/ui/effectText.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import type { Text } from '../../../src/ui/hooks/useText.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
@@ -47,6 +49,18 @@ const card = (panel: HTMLElement, id: string): HTMLElement => {
 };
 
 afterEach(cleanup);
+
+/** The text of `state`'s language and number format, as `useText` gives the cards. */
+const textOf = (state: GameState): Text => {
+  const { lang, numberFormat } = state.settings;
+  return {
+    lang,
+    t: (key, params) => t(lang, key, params),
+    num: (v) => formatBig(typeof v === 'number' ? Big.from(v) : v, lang, numberFormat),
+    short: (v) => formatPrice(v, lang, numberFormat),
+    dur: (sec) => formatDuration(lang, sec),
+  };
+};
 
 describe('«Культура» tab (M4-12)', () => {
   it('stands between «Січ» and «Ще»', () => {
@@ -95,6 +109,35 @@ describe('«Культура» tab (M4-12)', () => {
     expect(button.getAttribute('aria-label')).toContain('на 10 рів.');
     expect(button.textContent).toContain('Підвищити +10');
     expect(otaman.textContent).toContain(`+8${NBSP}% → +28${NBSP}% сили війська`);
+  });
+
+  it('each effect with its own quantity shows its absolute now → after for the picker (AC M4 п. 2, as the node card)', async () => {
+    const store = createStore(culture());
+    const panel = await openCulture(store);
+    const text = textOf(store.getState());
+    const check = (mode: 1 | 10): void => {
+      let lines = 0;
+      for (const v of heroesView(store.getState(), mode)) {
+        for (const e of v.effects) {
+          if (e.amount === null) continue;
+          expect(e.amount.after, `${v.id} ${e.kind}`).not.toBeNull();
+          // The whole line, glue spans included: «сила 75,1 → 76,2», «Похід: 4 год → 3 год 52 хв».
+          expect(card(panel, v.id).textContent).toContain(amountLine(text, e.amount));
+          lines++;
+        }
+      }
+      // Отаман's power, Кобзар's glory, Характерник's raid time.
+      expect(lines).toBe(3);
+    };
+    check(1);
+    fireEvent.click(within(panel).getByRole('button', { name: '×10' }));
+    check(10);
+    // The raid line names the raid it measures (M4-14).
+    const raid = heroesView(store.getState(), 10)
+      .flatMap((h) => h.effects)
+      .find((e) => e.kind === 'raidTime')?.amount;
+    if (raid?.unit !== 'raidSec') throw new Error('no raid amount');
+    expect(card(panel, 'kharakternyk').textContent).toContain(t('uk', `raid.tier.${raid.tier}.name`));
   });
 
   it('reductions read as what they are, never as a minus range (M4-12 review)', async () => {
