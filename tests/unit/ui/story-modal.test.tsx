@@ -215,6 +215,41 @@ describe('onboarding from the windows (M4-16)', () => {
     expect(within(second).getByRole('button', { name: 'До героя' })).toBeDefined();
   });
 
+  it('a hero beat with another beat behind it: «До героя» moves to the last window and still leads to him', async () => {
+    const store = mount(
+      played((s) => ({
+        ...s,
+        village: { ...s.village, sichLevels: { ...s.village.sichLevels, maidan: 10, church: 1 } },
+      })),
+    );
+    act(() => {
+      store.tick(T0 + 100);
+    });
+    const council = screen.getByRole('dialog', { name: 'Рада на майдані' });
+    expect(within(council).queryByRole('button', { name: 'До героя' })).toBeNull();
+    fireEvent.click(within(council).getByRole('button', { name: 'Далі' }));
+    const pokrova = screen.getByRole('dialog', { name: 'Освячення Покрови' });
+    fireEvent.click(within(pokrova).getByRole('button', { name: 'До героя' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(
+      () => {
+        expect(document.activeElement).toBe(document.querySelector('[data-target="hero.otaman"]'));
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it('Esc closes a hero beat and leaves the sheet on its tab', () => {
+    mount(played((s) => ({ ...s, village: { ...s.village, sichLevels: { ...s.village.sichLevels, maidan: 9 } } })));
+    fireEvent.click(screen.getByRole('tab', { name: 'Січ' }));
+    fireEvent.click(screen.getByRole('button', { name: /«Майдан»/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Рада на майдані' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Січ' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-target="hero.otaman"]')).toBeNull();
+  });
+
   it('a fresh game: after the welcome scene the first chain step’s row is lit once (no aria-current)', async () => {
     const store = mount(createInitialState({ seed: 3, now: T0 }));
     act(() => {

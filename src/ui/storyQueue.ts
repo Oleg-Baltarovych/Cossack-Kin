@@ -3,7 +3,11 @@
 // wait here in the order the core fired them and are shown one at a time, only while no other window is open (the
 // return window and the save notice go first). Pure: a reducer over events and the modal's close, like ui/sheet.ts.
 // Not saved: a beat whose modal was never seen (the page closed first) is still seen and paid in the game.
+// A hero one of its windows brought is kept until the queue empties: «До героя» stands on the queue's last window
+// (M4-16 review — a hero beat with another beat behind it must not lose the lead).
+import type { HeroId } from '../content/heroes.ts';
 import type { StoryBeatId } from '../content/story.ts';
+import { storyBeatView } from '../core/selectors.ts';
 import type { Granted } from '../core/systems/reward.ts';
 
 export interface QueuedBeat {
@@ -16,6 +20,8 @@ export interface QueuedBeat {
 export interface StoryQueue {
   readonly waiting: readonly QueuedBeat[];
   readonly next: number;
+  /** The hero a window already closed in this run of the queue brought, or null. */
+  readonly hero: HeroId | null;
 }
 
 export type StoryQueueAction =
@@ -25,21 +31,32 @@ export type StoryQueueAction =
   /** The whole game was replaced: its beats belong to the old one. */
   | { readonly type: 'StateReplaced' };
 
-export const EMPTY_QUEUE: StoryQueue = { waiting: [], next: 0 };
+export const EMPTY_QUEUE: StoryQueue = { waiting: [], next: 0, hero: null };
+
+const heroOf = (b: QueuedBeat | undefined): HeroId | null => (b ? (storyBeatView(b.id)?.hero ?? null) : null);
 
 export function storyQueue(q: StoryQueue, a: StoryQueueAction): StoryQueue {
   switch (a.type) {
     case 'StoryBeatReached':
-      return { waiting: [...q.waiting, { key: q.next, id: a.id, granted: a.granted }], next: q.next + 1 };
-    case 'close':
-      return q.waiting[0]?.key === a.key ? { ...q, waiting: q.waiting.slice(1) } : q;
+      return { ...q, waiting: [...q.waiting, { key: q.next, id: a.id, granted: a.granted }], next: q.next + 1 };
+    case 'close': {
+      const head = q.waiting[0];
+      if (head?.key !== a.key) return q;
+      const waiting = q.waiting.slice(1);
+      return { ...q, waiting, hero: waiting.length === 0 ? null : (heroOf(head) ?? q.hero) };
+    }
     case 'StateReplaced':
-      return q.waiting.length === 0 ? q : { ...q, waiting: [] };
+      return q.waiting.length === 0 && q.hero === null ? q : { ...q, waiting: [], hero: null };
   }
 }
 
-/** The beat to show now (`more` = how many wait after it), or null — always null while another window is open. */
-export function shownBeat(q: StoryQueue, blocked: boolean): (QueuedBeat & { readonly more: number }) | null {
+/** A window to show: `more` = how many wait after it; `hero` = whom its «До героя» leads to (only on the last one). */
+export type ShownBeat = QueuedBeat & { readonly more: number; readonly hero: HeroId | null };
+
+/** The beat to show now, or null — always null while another window is open. */
+export function shownBeat(q: StoryQueue, blocked: boolean): ShownBeat | null {
   const head = q.waiting[0];
-  return blocked || !head ? null : { ...head, more: q.waiting.length - 1 };
+  if (blocked || !head) return null;
+  const more = q.waiting.length - 1;
+  return { ...head, more, hero: more === 0 ? (heroOf(head) ?? q.hero) : null };
 }

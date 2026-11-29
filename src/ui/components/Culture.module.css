@@ -505,7 +505,7 @@
   outline-offset: var(--px);
 }
 
-/* A quest's or a story beat's target (M4-16): the rows' gold-rim recipe for SHEET.highlightMs — the selection frame
+/* A quest's or a story beat's target (M4-16): the rows' highlight recipe for SHEET.highlightMs — the selection frame
    and, not by colour alone, the pointer notch on the left edge. A static mark (nothing moves under «менше руху»). */
 .hero[data-lit] {
   position: relative;

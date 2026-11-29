@@ -185,7 +185,8 @@ function Heroes({
   const select = useCallback((s: GameState) => heroesView(s, mode), [mode]);
   const heroes = useGame(select, sameHeroes);
   return (
-    <section className={styles.block} aria-labelledby={headingId}>
+    // `data-culture`: the tab's chunk has come (a reveal that finds no row then says «missing», M4-16 review).
+    <section className={styles.block} aria-labelledby={headingId} data-culture="">
       <h2 id={headingId} className={styles.heading}>
         {t('ui.heroes.title')}
       </h2>

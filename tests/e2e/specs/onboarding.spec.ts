@@ -100,12 +100,21 @@ test.describe('M4-16 onboarding', () => {
   test('«До героя»: the window closes, «Культура» on the hero’s card, lit and focused, in view', async ({ page }) => {
     await council(page, '13:00');
     await toHero(page);
-    const inView = await page.locator('[data-target="hero.otaman"]').evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const s = document.querySelector('[data-scroll]')?.getBoundingClientRect();
-      return s !== undefined && r.top >= s.top - 0.5 && r.top < s.bottom;
-    });
-    expect(inView, 'the card starts in the visible part of the list').toBe(true);
+    // The card's top on the list's top, and nothing in the list cut by its top edge (the ×k picker scrolled wholly out).
+    const cut = () =>
+      page.evaluate(() => {
+        const s = document.querySelector('[data-scroll]')?.getBoundingClientRect();
+        const card = document.querySelector('[data-target="hero.otaman"]')?.getBoundingClientRect();
+        if (!s || !card) return ['no list or card'];
+        const out: string[] = [];
+        if (Math.abs(card.top - s.top) > 0.5) out.push(`card top ${String(card.top - s.top)}`);
+        for (const el of document.querySelectorAll('[data-scroll] h2, [data-scroll] button, [data-scroll] li')) {
+          const r = el.getBoundingClientRect();
+          if (r.top < s.top - 0.5 && r.bottom > s.top + 0.5) out.push(`cut: ${el.textContent}`);
+        }
+        return out;
+      });
+    await expect.poll(cut).toEqual([]);
     await expect(page.locator('section[data-state="half"]')).toBeVisible();
   });
 

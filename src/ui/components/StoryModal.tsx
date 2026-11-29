@@ -3,8 +3,9 @@
 // (ui/storyQueue.ts, owned by GameUi) and come one at a time after the return window. A dialog named by its title:
 // the focus moves to its button and stays inside (Tab cycles), Esc closes it like the button does (the beat is already
 // paid, nothing is lost), and GameUi returns the focus once the last one closes (useDialogFocus).
-// A beat that brings a hero (M4-16, П7) also offers «До героя» on the last window of the queue: it closes the window and
-// GameUi has the sheet open «Культура» on his card, lit, with the focus on it.
+// A beat that brings a hero (M4-16, П7) — or any beat of the queue before it — offers «До героя» on the queue's last
+// window (`beat.hero`, ui/storyQueue.ts): it closes the window and GameUi has the sheet open «Культура» on his card, lit,
+// with the focus on it.
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { storyBeatView } from '../../core/selectors.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
@@ -12,12 +13,12 @@ import { useText } from '../hooks/useText.ts';
 import { grantedText } from '../rewards.ts';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import type { HeroId } from '../../content/heroes.ts';
-import type { QueuedBeat } from '../storyQueue.ts';
+import type { ShownBeat } from '../storyQueue.ts';
 import { Portrait } from './Portrait.tsx';
 import styles from './StoryModal.module.css';
 
 export interface StoryModalProps {
-  readonly beat: QueuedBeat & { readonly more: number };
+  readonly beat: ShownBeat;
   readonly onClose: () => void;
   /** «До героя»: after the window closed, show this hero's card (absent: no such button). */
   readonly onHero?: ((id: HeroId) => void) | undefined;
@@ -65,8 +66,8 @@ export function StoryModal({ beat, onClose, onHero }: StoryModalProps) {
   }, [view]);
   if (!view) return null;
   const g = beat.granted;
-  // Only the last window of the queue: another beat would open over the card at once.
-  const hero = onHero && beat.more === 0 ? view.hero : null;
+  // Only the last window of the queue carries a hero: another beat would open over the card at once.
+  const hero = onHero ? beat.hero : null;
   return (
     <div className={styles.backdrop}>
       <section
