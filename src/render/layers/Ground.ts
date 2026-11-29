@@ -61,6 +61,14 @@ export interface GroundLayerOptions {
   readonly quality: Quality | null;
   /** Where the scene's `marks` (selected / flashing buildings) are outlined, after the grade (M2-29). */
   readonly outlines?: Outlines | undefined;
+  /** Where each agent's figure is drawn, by agent id (M4-15a: the light map lights each figure as a whole). */
+  readonly figures?: Map<number, Figure> | undefined;
+}
+
+/** An agent's sprites in the props: the body and a bearer's корогва (the light map copies their silhouettes). */
+export interface Figure {
+  readonly sprite: Sprite;
+  readonly cloth: Sprite | null;
 }
 
 /** `khata.t1` → base, shadow and emissive frame names (`<entity>[.<variant>][@layer]/idle/00`). */
@@ -122,6 +130,7 @@ export function createGroundLayer({
   weather,
   quality,
   outlines,
+  figures,
 }: GroundLayerOptions): WorldLayer {
   return createLayer('ground', PARALLAX, (container) => {
     const tiles = new Container({ label: 'ground-tiles' });
@@ -232,6 +241,7 @@ export function createGroundLayer({
       props.addChild(sprite);
       const made: Person = { stem, anims: new Map(), sprite, shadow, cloth: clothFor(stem), seen: poseFrame };
       persons.set(id, made);
+      figures?.set(id, made);
       return made;
     };
     /** A person's frames of `anim`: walk and idle share the standing contact shadow; a work pose has its own (props). */
@@ -250,6 +260,7 @@ export function createGroundLayer({
     };
     function drop(id: number, p: Person): void {
       persons.delete(id);
+      figures?.delete(id);
       p.sprite.destroy();
       p.shadow.destroy();
       p.cloth?.destroy();
@@ -349,6 +360,7 @@ export function createGroundLayer({
     return {
       resize,
       dispose: () => {
+        figures?.clear();
         shoreEnd?.destroy(false);
         shoreEnd = null;
         props.filters = [];

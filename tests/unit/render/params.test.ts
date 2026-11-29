@@ -19,7 +19,7 @@ describe('parseDebugParams — valid', () => {
 
   it('parses the full screenshot URL', () => {
     const params = parseDebugParams(
-      '?seed=7&freeze&time=19:30&weather=rain&season=autumn&zone=sich&quality=low&overlay&cam=10.5&zoom=1&still&lineup&wind=storm',
+      '?seed=7&freeze&time=19:30&weather=rain&season=autumn&zone=sich&quality=low&overlay&cam=10.5&zoom=1&still&lineup&wind=storm&lightprobe',
       'test',
     );
     expect(params).toEqual({
@@ -36,6 +36,7 @@ describe('parseDebugParams — valid', () => {
       still: true,
       lineup: 'work',
       wind: 'storm',
+      lightprobe: true,
     });
     expect(warn).not.toHaveBeenCalled();
   });

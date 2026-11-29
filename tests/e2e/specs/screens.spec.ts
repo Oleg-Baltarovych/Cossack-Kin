@@ -61,6 +61,7 @@ async function expectWebGlWithinBudget(page: Page): Promise<number> {
   expect(gl.kind, `no WebGL context (renderer: ${gl.renderer})`).not.toBeNull();
   const stats = await readStats(page);
   expect(stats.drawCalls).toBeGreaterThan(0);
+  // 17 since M4-15a: the night light map costs +3 (budgets.ts).
   expect(stats.drawCalls).toBeLessThanOrEqual(MAX_DRAW_CALLS);
   return stats.scale;
 }

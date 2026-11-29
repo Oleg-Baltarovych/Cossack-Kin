@@ -1,8 +1,9 @@
 // Night lights (plan ART-16): the campfire's flicker and sparks, light pools, fireflies. Pure functions of animation
 // seconds (seeded hashes, no Math.random), so `?freeze=<s>` frames repeat; everything is quantized to whole px and
 // 1/8 alpha steps — no smooth crawl over the pixel grid.
-import type { Prop } from '../../content/villages/khortytsia.layout.ts';
-import { FIRE, FIRE_LIGHTS, FIREFLIES, WINDOW_POOL, type ColorRef } from './config.ts';
+import type { Prop, WorldLayout } from '../../content/villages/khortytsia.layout.ts';
+import type { AgentPose } from '../agents/sim.ts';
+import { FIRE, FIRE_LIGHTS, FIREFLIES, TORCH_LIGHT, WINDOW_POOL, type ColorRef } from './config.ts';
 
 /** Integer hash → 0..1. */
 function hash(a: number, b: number): number {
@@ -26,7 +27,7 @@ export interface PoolImage {
 }
 
 /** Alpha per step, rim → middle: the outermost step at half its share (a full one read as a grey checker ring). */
-const POOL_ALPHA = [0, 0.125, 0.5, 0.75, 1] as const;
+export const POOL_ALPHA = [0, 0.125, 0.5, 0.75, 1] as const;
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5] as const;
 
 /**
@@ -59,7 +60,7 @@ export function paintPool(rx: number, ry: number, color: number): PoolImage {
 }
 
 /** Alpha per step of a window spill, rim → wall: one more step than a pool; the middle steps carry the throw (A3 review). */
-const SPILL_ALPHA = [0, 0.125, 0.375, 0.625, 0.8125, 1] as const;
+export const SPILL_ALPHA = [0, 0.125, 0.375, 0.625, 0.8125, 1] as const;
 
 /**
  * Window light spilling on the ground (M2-29, ART-19 deferred 2: «фокусне світіння»): the near half of an ellipse
@@ -169,4 +170,96 @@ export function poolLook(prop: Pick<Prop, 'sprite' | 'poolRx' | 'noPool'>, maskW
   const rx = Math.max(WINDOW_POOL.minRx, Math.round(base * WINDOW_POOL.widen));
   const { ry, color, alpha, below } = WINDOW_POOL;
   return { rx, ry, color, alpha, below, dx: 0, fire: false, spill: true };
+}
+
+/**
+ * A night light of the scene (M4-15a, ADR 015): a fire's or a torch's round pool, or a window spill, in world px —
+ * `ground` is rows below the horizon (a pool's centre row, a spill's top row at the wall foot).
+ */
+export interface NightLight {
+  readonly x: number;
+  readonly ground: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly spill: boolean;
+  readonly alpha: number;
+  /** Flickers like a fire (else a slow candle flicker). */
+  readonly fire: boolean;
+  readonly seed: number;
+}
+
+/** A light with its level this frame (`lightLevel`). */
+export interface LitSpot extends NightLight {
+  readonly level: number;
+}
+
+/** A light's strength this frame: alpha × pool level × flicker, in 1/8 steps (what its light-map sprite draws at). */
+export function lightLevel(light: NightLight, seconds: number, poolLevel: number): number {
+  const f = light.fire ? flicker(seconds, light.seed) : flicker(seconds * 0.25, light.seed, 0.125);
+  return Math.round(light.alpha * poolLevel * f * 8) / 8;
+}
+
+/**
+ * The light level at (`x`, `ground`) — an agent's feet: the brightest of `spots` there, on the same ellipse and alpha
+ * steps as `paintPool`/`paintSpill` but without the Bayer dither (threshold 0.5), so a figure carries one level.
+ */
+export function lightAt(spots: readonly LitSpot[], x: number, ground: number): number {
+  let best = 0;
+  for (const s of spots) {
+    if (s.level <= best) continue;
+    const dy = ground - s.ground;
+    if (s.spill && dy < 0) continue;
+    const d = Math.hypot((x - s.x) / s.rx, dy / s.ry);
+    if (d >= 1) continue;
+    const alphas = s.spill ? SPILL_ALPHA : POOL_ALPHA;
+    const steps = alphas.length - 1;
+    const step = Math.min(steps, Math.floor((1 - d) * steps + 0.5));
+    const v = Math.round((alphas[step] ?? 0) * s.level * 8) / 8;
+    if (v > best) best = v;
+  }
+  return best;
+}
+
+type MaskWidth = (sprite: Prop['sprite']) => number | null;
+
+/**
+ * The props' lights (fires, the beacon, window spills by `maskWidth` of the prop's night mask, `null` = none). Flicker
+ * seeds count props from their zone's first one (M2-01): each zone keeps the flicker of its M-ART scene.
+ */
+export function propLights(
+  layout: Pick<WorldLayout, 'props' | 'zones'>,
+  maskWidth: MaskWidth,
+): { readonly prop: Prop; readonly light: NightLight }[] {
+  const zoneOf = (x: number): number => layout.zones.findIndex((z) => x >= z.x0 && x < z.x1);
+  return layout.props.flatMap((prop, i) => {
+    const zone = zoneOf(prop.x);
+    const seed = i - layout.props.findIndex((q) => zoneOf(q.x) === zone);
+    const look = poolLook(prop, maskWidth(prop.sprite));
+    if (!look) return [];
+    const { rx, ry, spill, alpha, fire } = look;
+    return [
+      { prop, light: { x: prop.x + look.dx, ground: prop.ground + look.below, rx, ry, spill, alpha, fire, seed } },
+    ];
+  });
+}
+
+/**
+ * A guard's torch (M2-19): round his feet, `dx` toward the torch hand (mirrored with him), seeded per guard. Written
+ * into `out` when given (the frame path reuses one object per torch).
+ */
+/** A `NightLight` the frame path may overwrite in place. */
+export type MutableLight = { -readonly [K in keyof NightLight]: NightLight[K] };
+
+export function torchLight(pose: Pick<AgentPose, 'id' | 'x' | 'ground' | 'facing'>, out?: MutableLight): NightLight {
+  const { rx, ry, alpha, below, seedBase } = TORCH_LIGHT;
+  const light = out ?? { x: 0, ground: 0, rx, ry, spill: false, alpha, fire: true, seed: 0 };
+  light.x = pose.x + (TORCH_LIGHT.dx ?? 0) * pose.facing;
+  light.ground = pose.ground + below;
+  light.rx = rx;
+  light.ry = ry;
+  light.spill = false;
+  light.alpha = alpha;
+  light.fire = true;
+  light.seed = seedBase + pose.id;
+  return light;
 }

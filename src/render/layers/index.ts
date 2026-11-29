@@ -8,14 +8,10 @@ import type { WorldLayer } from './Layer.ts';
 import { createLightLayer } from './Light.ts';
 import { createMidLayer } from './Mid.ts';
 import { createSkyLayer } from './Sky.ts';
-import type { Texture } from 'pixi.js';
 
 export type { LayerFrame, LayerId, LayerSize, WorldLayer } from './Layer.ts';
 
-export interface WorldLayerOptions extends GroundLayerOptions {
-  /** Scene atlas lookup that returns `null` for a missing frame. */
-  readonly findFrame: (name: string) => Texture | null;
-}
+export type WorldLayerOptions = GroundLayerOptions;
 
 export function createWorldLayers(options: WorldLayerOptions): WorldLayer[] {
   return [
@@ -30,7 +26,6 @@ export function createWorldLayers(options: WorldLayerOptions): WorldLayer[] {
       weather: options.weather,
       quality: options.quality,
       layout: options.layout,
-      findFrame: options.findFrame,
       lessMotion: options.lessMotion,
     }),
   ];

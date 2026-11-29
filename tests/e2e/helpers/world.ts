@@ -21,6 +21,8 @@ export interface WorldStats {
   readonly glint: { readonly x: number; readonly ageMs: number } | null;
   /** Where each raid slot's squad is (M3-14): home, muster, out, away, in, halt. */
   readonly squads: readonly string[];
+  /** Figures lit by night light this frame (M4-15a). */
+  readonly lit: number;
   /** Agents alive on the world by role (M2-16). */
   readonly agents: {
     readonly total: number;
@@ -109,6 +111,7 @@ export async function readStats(page: Page): Promise<WorldStats> {
           knocks: s.knocks,
           glint: s.glint,
           squads: [...s.squads],
+          lit: s.lit,
         }
       : null;
   });

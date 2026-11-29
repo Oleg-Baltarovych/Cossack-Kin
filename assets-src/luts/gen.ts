@@ -3,6 +3,7 @@
 // (`GRADE_LOOKS` in src/render/atmosphere/config.ts) and each entry is pulled toward its nearest palette color
 // by `snap`. Deterministic: only + − × ÷ and Math.round (no engine-dependent Math functions), fixed order.
 import {
+  FIRE_GRADE,
   GRADE_LOOKS,
   LUT_SIZE,
   RAIN_GRADE_LOOKS,
@@ -191,9 +192,17 @@ function buildSet(looks: Readonly<Record<SkyKeyId, GradeLook>>, palette: Palette
   return set as LutSetBytes; // every key was set by the loop over SKY_KEY_IDS
 }
 
-/** Both weather sets: `clear` (also fog) and `rain` (M2-29 A4). */
-export function buildAllLuts(palette: PaletteColors): { readonly clear: LutSetBytes; readonly rain: LutSetBytes } {
-  return { clear: buildSet(GRADE_LOOKS, palette), rain: buildSet(RAIN_GRADE_LOOKS, palette) };
+/** Both weather sets: `clear` (also fog) and `rain` (M2-29 A4), and the «under fire» LUT (M4-15a, every key). */
+export function buildAllLuts(palette: PaletteColors): {
+  readonly clear: LutSetBytes;
+  readonly rain: LutSetBytes;
+  readonly fire: Uint8Array;
+} {
+  return {
+    clear: buildSet(GRADE_LOOKS, palette),
+    rain: buildSet(RAIN_GRADE_LOOKS, palette),
+    fire: buildLut(FIRE_GRADE, palette),
+  };
 }
 
 /** Trilinear lookup of a 0..255 color, like the shader does (for tests and tools). */

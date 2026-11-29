@@ -1,10 +1,18 @@
 // Time-of-day color grading (ART-04, ADR 001): the 6 key LUTs of the weather's set from `pnpm luts`
 // (public/luts/<HHMM>[-rain].png, 256×16 strips) are decoded once to CPU memory; the two keys of the current `dayCycle` are blended on the CPU
 // into one dynamic texture (rebuilt at most every LUT_UPDATE_MINUTES of game time) that drives a single
-// pixi-filters `ColorMapFilter` on the graded world container.
-import { BufferImageSource, Texture } from 'pixi.js';
-import { ColorMapFilter } from 'pixi-filters';
-import { LUT_SIZE, LUT_UPDATE_MINUTES, RAIN_NIGHT_GRADE, SKY_KEYS, lutFile, type SkyKeyId } from './config.ts';
+// `LitGradeFilter` on the graded world container, with the «under fire» LUT (public/luts/fire.png, M4-15a) beside it.
+import { BufferImageSource, type Filter, type TextureSource } from 'pixi.js';
+import {
+  FIRE_LUT_FILE,
+  LUT_SIZE,
+  LUT_UPDATE_MINUTES,
+  RAIN_NIGHT_GRADE,
+  SKY_KEYS,
+  lutFile,
+  type SkyKeyId,
+} from './config.ts';
+import { createLitGrade } from './litGrade.ts';
 import type { DayCycle } from './dayCycle.ts';
 import type { Weather } from '../settings.ts';
 
@@ -14,6 +22,11 @@ const LUT_BYTES = LUT_WIDTH * LUT_HEIGHT * 4;
 const LUT_DIR = `${import.meta.env.BASE_URL}luts/`;
 
 export type LutSet = Readonly<Record<SkyKeyId, Uint8Array>>;
+/** The key LUTs of one weather and the «under fire» LUT (every key). */
+export interface Luts {
+  readonly keys: LutSet;
+  readonly fire: Uint8Array;
+}
 
 /** out = a·(1 − t) + b·t per byte (rounded); t is clamped to 0..1. Pure. */
 export function blendLuts(a: Uint8Array, b: Uint8Array, t: number, out: Uint8Array): void {
@@ -52,18 +65,21 @@ async function loadLut(file: string): Promise<Uint8Array> {
 }
 
 /**
- * Loads every key LUT of `weather`'s set (rain has its own grade, M2-29 A4); any missing or malformed file rejects
- * (startWorld then marks `data-ready="error"`).
+ * Loads every key LUT of `weather`'s set (rain has its own grade, M2-29 A4) and the fire LUT; any missing or malformed
+ * file rejects (startWorld then marks `data-ready="error"`).
  */
-export async function loadLuts(weather: Weather): Promise<LutSet> {
-  const entries = await Promise.all(
-    SKY_KEYS.map(async (key) => [key.id, await loadLut(lutFile(key.lut, weather))] as const),
-  );
-  return Object.fromEntries(entries) as Record<SkyKeyId, Uint8Array>;
+export async function loadLuts(weather: Weather): Promise<Luts> {
+  const [entries, fire] = await Promise.all([
+    Promise.all(SKY_KEYS.map(async (key) => [key.id, await loadLut(lutFile(key.lut, weather))] as const)),
+    loadLut(FIRE_LUT_FILE),
+  ]);
+  return { keys: Object.fromEntries(entries) as Record<SkyKeyId, Uint8Array>, fire };
 }
 
 export interface Grading {
-  readonly filter: ColorMapFilter;
+  readonly filter: Filter;
+  /** The night light map the grade mixes the fire LUT by (M4-15a), or `null` by day (none: L = 0). */
+  setLightMap(map: TextureSource | null): void;
   /** Rebuilds the blended LUT when the time bucket or the key pair changed. */
   update(cycle: DayCycle, minutes: number): void;
   destroy(): void;
@@ -81,10 +97,9 @@ export function gradeCycle(cycle: DayCycle, weather: Weather): DayCycle {
   return { ...cycle, keyA: other, keyB: 'night', t: RAIN_NIGHT_GRADE };
 }
 
-export function createGrading(luts: LutSet): Grading {
-  const data = new Uint8Array(LUT_BYTES);
-  const source = new BufferImageSource({
-    resource: data,
+const lutSource = (resource: Uint8Array<ArrayBuffer>): BufferImageSource =>
+  new BufferImageSource({
+    resource,
     width: LUT_WIDTH,
     height: LUT_HEIGHT,
     // Uint8Array would default to bgra8unorm; the LUT is plain RGBA and fully opaque.
@@ -92,15 +107,20 @@ export function createGrading(luts: LutSet): Grading {
     alphaMode: 'no-premultiply-alpha',
     autoGenerateMipmaps: false,
   });
-  const texture = new Texture({ source });
-  // Linear sampling between the 16 lattice steps (the filter sets the LUT texture's scale mode from `nearest`).
-  const filter = new ColorMapFilter({ colorMap: texture, nearest: false, mix: 1 });
-  filter.resolution = 1;
-  filter.antialias = 'off';
+
+export function createGrading({ keys: luts, fire }: Luts): Grading {
+  const data = new Uint8Array(LUT_BYTES);
+  const source = lutSource(data);
+  const fireSource = lutSource(new Uint8Array(fire));
+  // Linear sampling between the 16 lattice steps (set by the filter on both LUTs).
+  const lit = createLitGrade(source, fireSource);
 
   let lastKey = '';
   return {
-    filter,
+    filter: lit.filter,
+    setLightMap: (map) => {
+      lit.setLightMap(map);
+    },
     update(cycle, minutes) {
       const key = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
       if (key === lastKey) return;
@@ -109,9 +129,9 @@ export function createGrading(luts: LutSet): Grading {
       source.update();
     },
     destroy() {
-      // ColorMapFilter.destroy() also destroys its colorMap texture.
-      filter.destroy();
+      lit.destroy();
       source.destroy();
+      fireSource.destroy();
     },
   };
 }

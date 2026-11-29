@@ -40,6 +40,8 @@ export interface DebugStats {
   knocks: number;
   /** The newest work-done glint (world x, age ms), null before the first (M2-18). */
   glint: { readonly x: number; readonly ageMs: number } | null;
+  /** Figures lit by a fire, window or torch this frame (M4-15a: each one level, a silhouette in the light map). */
+  lit: number;
   /** Seed of the cosmetic RNG and the agents (M2-16 review: a reproducible frame needs it). */
   seed: number;
 }
@@ -86,6 +88,7 @@ export function installDebugTools(world: WorldApp, settings: RenderSettings): ()
     squads: world.squads(),
     knocks: world.knocks(),
     glint: world.lastGlint(),
+    lit: world.litFigures(),
     seed: world.seed,
   };
   window.__CK__ = {
@@ -108,6 +111,7 @@ export function installDebugTools(world: WorldApp, settings: RenderSettings): ()
     Object.assign(stats, { camY: world.camY(), zoom: world.zoom(), agents: world.agentCounts() });
     Object.assign(stats, { working: world.working(), knocks: world.knocks(), glint: world.lastGlint() });
     stats.squads = world.squads();
+    stats.lit = world.litFigures();
     stats.quality = settings.quality ?? `auto:${world.quality()}`;
     if (counter) stats.drawCalls = counter.count();
     stats.frames += 1;

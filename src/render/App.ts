@@ -2,7 +2,8 @@
 // with nearest sampling, then one upscale sprite draws it ×scale to the canvas, shifted by
 // −fracDevicePx device px. The camera moves the world by whole logical px only.
 // Inside worldRT (ART-04/08): sky (ungraded light source) → far + mid landscape (ungraded, painted in the sky's
-// colours) → graded container (clouds, ground … fx, one ColorMapFilter with the CPU-blended time-of-day LUT) →
+// colours) → graded container (clouds, ground … fx, one LitGradeFilter: the CPU-blended time-of-day LUT, mixed at night
+// with the «under fire» LUT by the light map, M4-15a) →
 // [water passes, ART-09 water.ts: the band above the horizon mirrored into the river under it, two draw calls] →
 // light layer (haze band) → post-grade container (emissive hook, debug swatch).
 // CSP (M0-12): without this Pixi probes `new Function` (a CSP violation under `script-src 'self'`) and
@@ -22,6 +23,7 @@ import { KHORTYTSIA_WORLD, type ZoneId } from '../content/villages/khortytsia.la
 import { dayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel } from './atmosphere/emissive.ts';
 import { createGrading, gradeCycle, loadLuts } from './atmosphere/grading.ts';
+import { createLightMap } from './lightMap.ts';
 import { frame, frameLookup, loadAtlases, unloadAtlases, WORLD_ATLASES, type Atlases } from './atlases.ts';
 import { framedY, layerOffset, levelView, revealY, skyShift, split } from './camera.ts';
 import { skyPixel } from './atmosphere/skyPaint.ts';
@@ -51,7 +53,7 @@ import { createVisitClock } from './agents/visits.ts';
 import { LINEUP, lineupPoses, raidLineupPoses } from './debug/lineup.ts';
 import type { AgentContext, AgentCounts, SquadPhase } from './agents/sim.ts';
 import { AGENT_BUDGET, BUILDERS } from '../content/agents.ts';
-import { propFrames } from './layers/Ground.ts';
+import { propFrames, type Figure } from './layers/Ground.ts';
 import { horizonY } from './layers/Layer.ts';
 import { createWater } from './water.ts';
 import { createBoats } from './boats.ts';
@@ -122,6 +124,8 @@ export interface WorldApp {
   knocks(): number;
   /** The newest work glint: world x and age in ms (M2-18; debug stats, e2e finds one on screen). */
   lastGlint(): { readonly x: number; readonly ageMs: number } | null;
+  /** Figures lit by night light this frame (M4-15a; debug stats). */
+  litFigures(): number;
   /** The seed of the cosmetic RNG and the agents (`?seed`, else random per session). */
   readonly seed: number;
   /**
@@ -310,14 +314,22 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     disposers.push(() => {
       outlines.destroy();
     });
+    /** The agents' figures by id: the ground layer keeps them, the light map lights them (M4-15a). */
+    const figures = new Map<number, Figure>();
     const layers = createWorldLayers({
+      figures,
       outlines,
       layout,
       frame: sceneFrame,
       weather: settings.weather,
       quality: settings.quality ?? AUTO_QUALITY.start,
       lessMotion: settings.lessMotion,
-      findFrame,
+    });
+    // Night light (M4-15a, ADR 015): fires, windows, torches and the beacon light the graded world through a light map.
+    const lightMap = createLightMap({ layout, findFrame, figures, probe: __CK_DEBUG__ && settings.lightProbe });
+    disposers.push(() => {
+      grading.setLightMap(null);
+      lightMap.destroy();
     });
     const water = createWater(worldRT, layout.river, settings.weather);
     disposers.push(() => {
@@ -446,6 +458,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       canvas.style.width = `${String(vp.deviceW / dpr)}px`;
       canvas.style.height = `${String(vp.deviceH / dpr)}px`;
       worldRT.resize(target.width, target.height, 1);
+      lightMap.resize(target.width, target.height, horizonY(target.height));
       const size = { viewW: target.width, viewH: target.height, worldW: WORLD.width };
       for (const layer of layers) layer.resize(size);
       post.resize(size);
@@ -608,6 +621,10 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
         if (shakeY === 0) shakeFrom = null;
       }
       upscale.y = (shakeY - camY) * lv.scale;
+      // The light map first, only on a night with light (its own target; by day the grade reads none).
+      const lit = lightMap.update(frameInfo);
+      grading.setLightMap(lit ? lightMap.source : null);
+      if (lit) lightMap.render(app.renderer);
       app.renderer.render({ container: world, target: worldRT, clear: true });
       water.render(app.renderer, frameInfo.ambient, frameInfo.cycle, cam.worldPx, skyY);
       app.renderer.render({ container: worldTop, target: worldRT, clear: false });
@@ -806,6 +823,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       working: () => agents.working(),
       squads: () => agents.squads(),
       knocks: () => knocks,
+      litFigures: () => lightMap.lit(),
       lastGlint: () => (lastGlint ? { x: lastGlint.x, ageMs: performance.now() - lastGlint.bornMs } : null),
       seed,
       onZoneChange: (listener) => {
