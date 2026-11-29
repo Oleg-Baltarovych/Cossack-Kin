@@ -3,7 +3,7 @@ name: test-writer
 description: Writes and runs tests (Vitest for core economy/offline/raids/prestige/save migrations and content integrity, Testing Library for UI, Playwright e2e and screenshot specs). Use when a feature needs tests or to write failing tests before implementing core logic.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
-maxTurns: 30
+maxTurns: 60
 ---
 You write tests for Козацький хутір. Follow `.claude/rules/testing.md` strictly.
 
