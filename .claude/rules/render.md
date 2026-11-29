@@ -10,7 +10,7 @@ paths:
 - Layers per SPEC §6.2 (sky → clouds → far → mid → ground (Y-sorted) → foreground → fx → light), one module each in `layers/`.
 - Atmosphere is code: time-of-day color grading via LUT (not only a darkening matrix), light shafts, fog, cloud shadows, water reflection, wind sway, emissive night masks. Every effect has a quality tier (low/med/high) and respects "less motion".
 - Budgets (SPEC §12.4): draw calls ≤ 30, particles ≤ 300 (prefer shader rain/snow over particles), villagers ≤ 25, one atlas per village ≤ 2048² + shared atlas. Check the debug overlay before and after a change.
-- Prefer `pixi-filters` (v8-compatible) over custom filters; check APIs with context7 or installed typings, not memory.
+- No `pixi-filters` dependency since M4-15a: a filter is Pixi's own or ours (`Filter` + `GlProgram`, GLSL in the WebGL1 dialect); copied third-party shader code goes into `THIRD_PARTY.md`. Check APIs in the installed typings, not memory.
 - Destroy what you create (textures, filters, tickers) on scene change; no leaks across village switches.
 - Debug URL params (`?time=`, `?weather=`, `?season=`, `?seed=`, `?freeze`) make every screenshot reproducible — keep them working.
 - Visual changes are verified with `/art-review` screenshots (day + night), not by reading code.
@@ -21,7 +21,7 @@ paths:
 - worldRT = ceil(device/scale) + 1 (not logicalW + 1), `dynamic: true` so the upscale sprite follows `resize`; Pixi creates the canvas (StrictMode double mount destroys the first app safely). `computeViewport` floors device px (rounding up dropped a device row); 401–639 device px → logical < 320 by design (400 cap).
 - `camera.split` rounds camX·scale to whole device px; the remainder moves the whole upscale sprite (sky included) by design. The camera stays fractional and is never in `GameState`.
 - Closer zoom is a window of the normal worldRT (scale + 1): culling, water, shafts and draw calls stay the normal level's. Pinch flips instantly (a fractional scale breaks the grid).
-- The sky is not graded; graded content sits in one `LitGradeFilter` container (`atmosphere/litGrade.ts`, pixi-filters' `ColorMapFilter` maths + fire LUT + light map); emissive and the dev swatch are post-grade. The grade un-premultiplies but never re-multiplies: keep graded content over the sky opaque or binary alpha (smoke has no sprite `alpha`).
+- The sky is not graded; graded content sits in one `LitGradeFilter` container (`atmosphere/litGrade.ts`, pixi-filters' `ColorMapFilter` maths (MIT, `THIRD_PARTY.md`) + fire LUT + light map; `uLit` 0 by day skips the map read); emissive and the dev swatch are post-grade. The grade un-premultiplies but never re-multiplies: keep graded content over the sky opaque or binary alpha (smoke has no sprite `alpha`).
 - Pixi compiles filter GLSL in the WebGL1 dialect (no `#version 300 es`): no `texelFetch`/`textureSize`; a failed compile silently drops the filtered container (black frame) — check the console. The grade reads the light map at `floor(vTextureCoord · uInputSize.xy + uOutputFrame.xy)` (`?lightprobe`, light-map.spec).
 - `BufferImageSource` from a `Uint8Array` defaults to `bgra8unorm` — pass `format: 'rgba8unorm'`. The grade's LUT sources are owned by `createGrading` (destroyed there). LUTs decode via `createImageBitmap(…, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })` + OffscreenCanvas (CSP-safe, byte-exact).
 - `loadLuts(weather)` loads one LUT set at start; dynamic weather (M6) must load both. The moon-rim filter is GLSL only — add a WGSL program if WebGPU is enabled.

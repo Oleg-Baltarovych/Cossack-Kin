@@ -24,5 +24,6 @@
 ## Consequences
 - Every night frame with a pool moves (2100/2300 baselines); day and dawn frames are byte-identical (checked by the full `@screens` matrix in the PR that swaps the filter).
 - +≤ 3 draw calls and one small RT pass at night; two more texture reads per logical pixel in the existing grade pass.
+- The `pixi-filters` dependency is removed (its last user was `ColorMapFilter`; the lookup is copied under MIT, `THIRD_PARTY.md`).
 - The grade filter is ours to maintain (a WGSL program is needed when WebGPU is enabled, like `moonRim`).
 - New lights in later lands only add entries to the light list; nobody can be erased by a pool again.

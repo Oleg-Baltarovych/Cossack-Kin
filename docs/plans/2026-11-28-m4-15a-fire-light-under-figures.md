@@ -50,7 +50,11 @@
 3. Героїв ближче до серця вогнища — лише за словом art-director після цієї задачі, у ній же.
 
 ## Результат (2026-11-29)
-- Збудовано: `lightAt`/`propLights`/`torchLight` (`nightLights.ts`), `FIRE_GRADE` → `public/luts/fire.png`, `LitGradeFilter` (`atmosphere/litGrade.ts`) замість `ColorMapFilter`, карта світла `render/lightMap.ts` (калюжі, смолоскипи, маяк; силуети фігур erase + normal), `?lightprobe` + `light-map.spec`, `stats.lit`. Коміти bd5aaed, 5e4205f, e21fefa, 9cfad85, 9667ed1, 8427fe6 + docs.
-- Крок 3: `screens.spec` + `raid-squad.spec` @screens на 390 — 255 з 256 PNG байт у байт із main (різниця — лише цифри fps в оверлеї). Нічні кадри +3 draw calls, `MAX_DRAW_CALLS` 17.
-- Відхилення: Pixi компілює GLSL фільтрів як WebGL1 — карта читається `texture()` у центрі px, а не `texelFetch`; `FIRE_GRADE` сильно піднімає темні (земля Січі — earth 0–2) і має saturation 0.5 (порядок тонів у червоних); Кобзар уночі — `dx` 18 → 12 (art-director: середнє кільце світла).
-- Відкрито: baselines Linux (dispatch `update_snapshots`); art-director (опційно) — крива `[0, 0.32]`/`[0.1, 0.45]` для контрасту фігур; `pixi-filters` більше не імпортується в `src/` — прибрати залежність окремою задачею.
+- Збудовано: `lightAt`/`propLights`/`torchLight` (`nightLights.ts`), `FIRE_GRADE` → `public/luts/fire.png`, `LitGradeFilter` (`atmosphere/litGrade.ts`, `uLit` 0 удень) замість `ColorMapFilter` (`pixi-filters` прибрано, `THIRD_PARTY.md`), карта світла `render/lightMap.ts` (калюжі, смолоскипи, маяк; силуети фігур erase + normal), `?lightprobe` + `light-map.spec` (390, 412), `stats.lit`. Коміти bd5aaed … 6bcc02a + рев'ю-фікси.
+- Крок 3: `screens.spec` + `raid-squad.spec` @screens на 390 — 255 з 256 PNG байт у байт із main (різниця — лише цифри fps в оверлеї). Ніч +3 draw calls, `MAX_DRAW_CALLS` 17.
+- Відхилення: Pixi компілює GLSL фільтрів як WebGL1 — карта читається `texture()` у центрі px; `FIRE_GRADE` піднімає темні (`[0, 0.32]`, `[0.1, 0.46]`), saturation 0.5. Герої (art-director): Кобзар `dx` 18 → 12; Характерник `sich.fire.s` 188/205 → 185/183, обличчям до вогню (рев'ю радило 186/191, але центр калюжі на 4 рядки вище півота вогнища — 191 поза калюжею; `light-at.test` тримає обох у середньому кільці).
+- Відкрито: baselines Linux (dispatch `update_snapshots`).
+
+### Відкладено (art-director, рев'ю M4-15a)
+- Вартовий зі смолоскипом: холодніший бік, відвернутий від смолоскипа (зараз фігура освітлена рівно).
+- Маяк вежі: 1-px теплий обідок на найближчих колодах кошика.
