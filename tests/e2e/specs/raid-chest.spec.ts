@@ -3,8 +3,8 @@
 // squads, and a tap shows its whole loot. @screens — review shots →
 // reports/screens/<date>/m3-12-<state>-<lang>-<project>.png: the chest mid-shake, mid-reveal and finished, the same
 // window under «менше руху» (`?still`), the return window with raids, and «Скарбниця». Each shot checks the layout:
-// buttons ≥ --tap, nothing cut, nothing past the screen. The finished chest (`?still`) and «Скарбниця» (uk) are also
-// Linux baselines (M3-18), on a fixed clock.
+// buttons ≥ --tap, nothing cut, nothing past the screen, no card's words outside its rim (also at ×1.25 text). The
+// finished chest (`?still`) and «Скарбниця» (uk) are also Linux baselines (M3-18), on a fixed clock.
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
@@ -75,6 +75,38 @@ const problems = (page: Page, selector: string) =>
       return out;
     });
 
+/** Words outside their card: every line box of every text node under each `card` lies within the card's content box —
+ *  never in its padding against the rim, never past it (`problems` reads `scrollWidth`, which lets text into the padding). */
+const spills = (page: Page, card: string) =>
+  page.evaluate((selector) => {
+    const out: string[] = [];
+    for (const c of document.querySelectorAll<HTMLElement>(selector)) {
+      const r = c.getBoundingClientRect();
+      const s = getComputedStyle(c);
+      const left = r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+      const right = r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+      const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const q of range.getClientRects())
+          if (q.width > 0 && (q.left < left - 0.5 || q.right > right + 0.5))
+            out.push(
+              `${n.textContent ?? ''}: ${q.left.toFixed(1)}–${q.right.toFixed(1)} outside ${left.toFixed(1)}–${right.toFixed(1)}`,
+            );
+      }
+    }
+    return out;
+  }, card);
+
+/** «Більший текст» ×1.25 (SPEC §6.8). */
+const largerText = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    for (const v of ['--font-s', '--font-m'])
+      root.style.setProperty(v, `${String(parseFloat(getComputedStyle(root).getPropertyValue(v)) * 1.25)}px`);
+  });
+
 /** Back after both raids of `state=raids` returned: the return window names them; then «Забрати все». */
 async function comeBack(page: Page, lang: (typeof LANGS)[number]) {
   await setVisibility(page, 'hidden');
@@ -138,13 +170,11 @@ test.describe('M3-12 chest, return window, treasury @screens', () => {
       // The relic's card at the bottom of the scrolled body.
       await chest.locator('[data-item="relic"]').scrollIntoViewIfNeeded();
       await shot(page, `chest-relic-${lang}`);
+      expect(await spills(page, '[role="dialog"] [data-item]')).toEqual([]);
       // «Більший текст» ×1.25 (SPEC §6.8): still inside the screen, «Забрати» in reach, nothing cut.
-      await page.evaluate(() => {
-        const root = document.documentElement;
-        for (const v of ['--font-s', '--font-m'])
-          root.style.setProperty(v, `${String(parseFloat(getComputedStyle(root).getPropertyValue(v)) * 1.25)}px`);
-      });
+      await largerText(page);
       expect(await problems(page, '[role="dialog"]')).toEqual([]);
+      expect(await spills(page, '[role="dialog"] [data-item]')).toEqual([]);
       await expect(chest.getByRole('button', { name: T[lang].collect })).toBeInViewport();
       await shot(page, `chest-big-${lang}`);
 
@@ -174,10 +204,13 @@ test.describe('M3-12 chest, return window, treasury @screens', () => {
       await treasury.scrollIntoViewIfNeeded();
       // One niche per relic in content (M4-06 added «Кобза діда»): never a literal count.
       await expect(treasury.getByRole('listitem')).toHaveCount(RELIC_IDS.length);
-      expect(
-        await problems(page, `section[aria-labelledby="${(await treasury.getAttribute('aria-labelledby')) ?? ''}"]`),
-      ).toEqual([]);
+      const section = `section[aria-labelledby="${(await treasury.getAttribute('aria-labelledby')) ?? ''}"]`;
+      expect(await problems(page, section)).toEqual([]);
+      // Every relic's words wrap inside its card (the found one carries the longest line: name, bonus, fact).
+      expect(await spills(page, `${section} li`)).toEqual([]);
       await shot(page, `treasury-${lang}`);
+      await largerText(page);
+      expect(await spills(page, `${section} li`)).toEqual([]);
     });
   }
 });
