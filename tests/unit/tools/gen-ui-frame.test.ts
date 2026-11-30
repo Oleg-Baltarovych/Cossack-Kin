@@ -172,6 +172,18 @@ describe('ui-frame art (UI-06 art review)', () => {
     return Array.from({ length: w - slice[1] - slice[3] }, (_, i) => shade(id, slice[3] + i, y) ?? 'none');
   };
 
+  it('the frame board has the same square ink corner at all four outer corners (none lets the panel show through)', () => {
+    const { w, h } = FRAME_SPECS.frame;
+    const lipTop = h - 2; // the «зубці» rows hang below the board
+    const corners = [
+      [0, 0],
+      [w - 1, 0],
+      [0, lipTop - 1],
+      [w - 1, lipTop - 1],
+    ] as const;
+    expect(corners.map(([x, y]) => shade('frame', x, y))).toEqual(['ink 0', 'ink 0', 'ink 0', 'ink 0']);
+  });
+
   it('the frame is a border only: its middle is transparent and not filled', () => {
     expect(FRAME_SPECS.frame.fill).toBe(false);
     expect(new Set(middleRow('frame'))).toEqual(new Set(['none']));

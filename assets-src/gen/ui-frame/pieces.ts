@@ -51,7 +51,6 @@ function frame(a: At): Px {
   }
   // The board above the lip: its own bottom edge is the row over the teeth.
   const b: At = { ...a, bottom: lipTop - 1 - a.y };
-  if (b.top === 0 && (b.left === 0 || b.right === 0)) return null; // rounded top corners
   const d = depth(b);
   if (d === 0) return ['ink', 0];
   // Border only (no `fill`): the panel's planks show through the middle.
