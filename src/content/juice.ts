@@ -4,6 +4,12 @@
 /** How long a new tier is celebrated: the rising standard in the world and the DOM banner (ms). */
 export const TIER_CELEBRATION_MS = 3000;
 
+/** Vibration per player action (SPEC §6.7 Q10, ms): short on a purchase, a little longer on «Забрати». */
+export const HAPTICS = {
+  buy: 12,
+  claim: 30,
+} as const;
+
 /**
  * The bottom sheet (plan M2-13, SPEC §6.1): three heights — collapsed (the tab bar), half, full (up to the HUD). Half
  * is `halfRatio` of the screen (ART-BIBLE §9: it leaves the work zone in view; the lowest plots stand at ~70–75 % of

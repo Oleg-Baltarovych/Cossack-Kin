@@ -3,6 +3,7 @@
 // hidden and on `pagehide`, and the first tick back counts the gap through `applyOffline` — the return window then
 // shows the report. `onPause` is where the save goes (M1-13). Capacitor pause/resume map onto the same calls in M9.
 import type { GameStore } from '../core/store.ts';
+import { hapticOf, type Haptics } from './haptics.ts';
 import { createLoop, type LoopOptions } from './loop.ts';
 
 export interface DriveOptions extends LoopOptions {
@@ -45,4 +46,12 @@ export function driveGame(store: GameStore, options: DriveOptions = {}): () => v
     window.removeEventListener('pageshow', onPageShow);
     loop.stop();
   };
+}
+
+/** One vibration per batch of events the player's action made (SPEC §6.7 Q10); returns the stop function. */
+export function startHaptics(store: Pick<GameStore, 'onEvents'>, haptics: Haptics): () => void {
+  return store.onEvents((events) => {
+    const kind = hapticOf(events);
+    if (kind) haptics.pulse(kind);
+  });
 }

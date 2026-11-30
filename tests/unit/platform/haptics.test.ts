@@ -1,0 +1,118 @@
+// Vibration (plan M4.5 UI-04, SPEC §6.7 Q10): on by default, only on the player's actions — one pulse per batch of
+// events, a short one on a purchase, a longer one on «Забрати»; never from an absence or a replaced state; gated by
+// `prefs.vibration`; web `navigator.vibrate` where there is one, a no-op elsewhere.
+import { describe, expect, it } from 'vitest';
+import { HAPTICS } from '../../../src/content/juice.ts';
+import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { Big } from '../../../src/core/big.ts';
+import type { GameEvent } from '../../../src/core/events.ts';
+import { createInitialState } from '../../../src/core/state.ts';
+import { createStore } from '../../../src/core/store.ts';
+import {
+  hapticOf,
+  webHaptics,
+  type HapticKind,
+  type Haptics,
+  type VibrateNavigator,
+} from '../../../src/platform/haptics.ts';
+import { startHaptics } from '../../../src/platform/lifecycle.ts';
+
+const NOW = 1_780_315_800_000;
+
+const bought: GameEvent = { type: 'BuildingUpgraded', id: 'field', from: 1, to: 2 };
+const hired: GameEvent = { type: 'CossackHired', n: 1, total: 1 };
+const returned: GameEvent = { type: 'ReturnClaimed', ducats: Big.from(5), glory: Big.ZERO };
+const tapped: GameEvent = { type: 'Tapped', amount: Big.from(1) };
+
+describe('hapticOf', () => {
+  it('a purchase is «buy», a claim is «claim» and wins in a batch with both', () => {
+    expect(hapticOf([bought])).toBe('buy');
+    expect(hapticOf([hired, bought])).toBe('buy');
+    expect(hapticOf([returned])).toBe('claim');
+    expect(hapticOf([bought, returned])).toBe('claim');
+  });
+
+  it('nothing for events no player bought or claimed', () => {
+    expect(hapticOf([tapped])).toBeNull();
+    expect(hapticOf([{ type: 'StateReplaced' }])).toBeNull();
+  });
+
+  it('never with an absence or a replaced state in the batch', () => {
+    const offline = createStore(createInitialState({ seed: 1, now: NOW })).resume(NOW + 3_600_000);
+    expect(offline.some((e) => e.type === 'OfflineApplied')).toBe(true);
+    expect(hapticOf([...offline, bought])).toBeNull();
+    expect(hapticOf([{ type: 'StateReplaced' }, returned])).toBeNull();
+  });
+});
+
+function fakeNavigator(active = true): VibrateNavigator & { calls: number[] } {
+  const calls: number[] = [];
+  return {
+    calls,
+    userActivation: { hasBeenActive: active },
+    vibrate: (ms: VibratePattern) => {
+      calls.push(Number(ms));
+      return true;
+    },
+  };
+}
+
+describe('webHaptics', () => {
+  it('vibrates for the content length of each kind while the pref is on', () => {
+    const nav = fakeNavigator();
+    let on = true;
+    const h = webHaptics(nav, () => on);
+    expect(h.available).toBe(true);
+    h.pulse('buy');
+    h.pulse('claim');
+    on = false;
+    h.pulse('claim');
+    expect(nav.calls).toEqual([HAPTICS.buy, HAPTICS.claim]);
+  });
+
+  it('no `navigator.vibrate` (iOS web): unavailable, a pulse does nothing', () => {
+    const h = webHaptics({}, () => true);
+    expect(h.available).toBe(false);
+    expect(() => {
+      h.pulse('buy');
+    }).not.toThrow();
+  });
+
+  it('before the page saw a tap the browser would refuse: no call', () => {
+    const nav = fakeNavigator(false);
+    webHaptics(nav, () => true).pulse('buy');
+    expect(nav.calls).toEqual([]);
+  });
+});
+
+describe('startHaptics', () => {
+  function recorder(): Haptics & { kinds: HapticKind[] } {
+    const kinds: HapticKind[] = [];
+    return {
+      kinds,
+      available: true,
+      pulse: (k) => {
+        kinds.push(k);
+      },
+    };
+  }
+
+  it('one pulse per action, none from ticks, an absence or a replaced state', () => {
+    const s = createInitialState({ seed: 1, now: NOW });
+    const store = createStore({
+      ...s,
+      story: { seen: [...STORY_BEAT_IDS] },
+      currencies: { ...s.currencies, ducats: Big.from(1e9) },
+    });
+    const h = recorder();
+    const stop = startHaptics(store, h);
+    store.tick(NOW + 100);
+    store.resume(NOW + 3_600_000);
+    store.dispatch({ type: 'claimReturn' }, NOW + 3_600_100);
+    store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, NOW + 3_600_200);
+    store.replace(store.getState());
+    stop();
+    store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, NOW + 3_600_300);
+    expect(h.kinds).toEqual(['claim', 'buy']);
+  });
+});
