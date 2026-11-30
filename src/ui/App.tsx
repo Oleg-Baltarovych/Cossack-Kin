@@ -194,6 +194,10 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const toHero = useCallback((id: HeroId) => {
     setLead({ kind: 'hero', id });
   }, []);
+  // The HUD's gear (UI-08): «Ще» › its settings (the «Ще» pages and the settings page come in UI-11/UI-12).
+  const toSettings = useCallback(() => {
+    setLead({ kind: 'settings' });
+  }, []);
   // The first purchase, once a session: a beat the same tick fired may still be on its way to its window (its queue
   // and the state render apart), so the lead waits one sheet snap and is dropped if a window opened meanwhile.
   const firstBuy = useGame(selectFirstBuy);
@@ -216,7 +220,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
         <TapFeedback world={world} />
         <div className={styles.layer} inert={windowOpen} data-covered={mapOpen ? '' : undefined}>
           <SourcesContext value={setSources}>
-            <Hud />
+            <Hud onSettings={toSettings} />
             <Panel
               onZone={(zone) => world?.focusZone(zone)}
               zoneSource={world?.onZoneChange}

@@ -50,7 +50,7 @@ function mount(state: GameState, props: PanelProps = {}) {
 const strip = () => screen.getByRole('region', { name: 'Завдання' });
 const go = (scope: HTMLElement) => within(scope).getByRole('button', { name: /показати ціль$/ });
 const tab = (name: string) => screen.getByRole('tab', { name });
-const toggle = () => screen.getByRole('button', { name: /панель/i });
+const toggle = () => screen.getByRole('button', { name: /^Шторка: / });
 const currentRow = () =>
   within(screen.getByRole('tabpanel'))
     .getAllByRole('listitem')
@@ -76,10 +76,10 @@ describe('the quest strip leads to its target (M3-15)', () => {
       onZone.mockClear();
       // From full too: the target sets exactly half.
       fireEvent.click(toggle());
-      expect(toggle().getAttribute('aria-label')).toBe('Згорнути панель');
+      expect(toggle().getAttribute('aria-label')).toBe('Шторка: згорнути');
       fireEvent.click(go(strip()));
       expect(tab('Хутір').getAttribute('aria-selected')).toBe('true');
-      expect(toggle().getAttribute('aria-label')).toBe('Розгорнути панель на весь екран');
+      expect(toggle().getAttribute('aria-label')).toBe('Шторка: на весь екран');
       const [row] = currentRow();
       expect(currentRow()).toHaveLength(1);
       expect(row?.textContent).toContain('Вітряк');
@@ -248,7 +248,7 @@ describe('culture targets lead into «Культура» (M4-16)', () => {
     expect(tab('Культура').getAttribute('aria-selected')).toBe('true');
     expect(onZone).not.toHaveBeenCalled();
     // Full: the node and its sticky card do not fit a half sheet.
-    expect(toggle().getAttribute('aria-label')).toBe('Згорнути панель');
+    expect(toggle().getAttribute('aria-label')).toBe('Шторка: згорнути');
     // The tab is a lazy chunk: the node comes with it, its card open, and only then is it called lit.
     const card = await screen.findByRole('region', { name: 'Кобзарські думи' });
     expect(card.getAttribute('data-card')).toBe('music.dumy');

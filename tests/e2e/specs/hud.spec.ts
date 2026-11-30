@@ -30,7 +30,7 @@ async function iconsLoaded(page: Page): Promise<void> {
         const icons = [...document.querySelectorAll<HTMLElement>('[data-icon]')];
         return (
           icons.length > 0 &&
-          icons.every((e) => e.querySelector<HTMLElement>('span')?.style.backgroundImage.includes('ui.png') === true)
+          icons.every((e) => /(ui|nav).png/.test(e.querySelector<HTMLElement>('span')?.style.backgroundImage ?? ''))
         );
       }),
     )
@@ -89,13 +89,15 @@ const overflowing = (page: Page) =>
   });
 
 test.describe('M2-14 HUD and prices', () => {
-  test('HUD: six icons beside their words, at 16 logical px', async ({ page }) => {
+  test('HUD: eight icons beside their values (words for screen readers), at 16 logical px', async ({ page }) => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=mid&ui=1');
     await iconsLoaded(page);
     const header = page.locator('header');
-    await expect(header.locator('[data-icon]')).toHaveCount(6);
-    for (const word of ['Дукати', 'Слава', /Козаки/, /Харч/, /Оборона/, /Вітер/])
-      await expect(header.getByText(word)).toBeVisible();
+    // UI-08: ducats, glory, the gear; kharch, cossacks, the wind, defence, power.
+    await expect(header.locator('[data-icon]')).toHaveCount(8);
+    for (const word of [/^Дукати: /, /^Слава: /, /^Козаки /, /^Харч /, /^Оборона /, /^Вітер: /, /^Сила війська /])
+      await expect(header.getByText(word)).toHaveCount(1);
+    await expect(header.getByRole('button', { name: 'Налаштування' })).toBeVisible();
     // Each icon px is a whole number of device px (16 logical px × the integer world scale), nearest-neighbour.
     const icons = await page.evaluate(() => {
       const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
@@ -122,6 +124,11 @@ test.describe('M2-14 HUD and prices', () => {
     // took 46–90 s of the test's 90 s on CI SwiftShader at 412×915@3.5.
     const box = await header.boundingBox();
     if (!box) throw new Error('no HUD box');
+    // The planks' grain under an icon keeps the board's own pixel phase (UI-08 `ui-frame`), not the icon's: hide the
+    // frames for this shot so a block holds only the icon over a flat fill.
+    await page.evaluate(() => {
+      for (const e of document.querySelectorAll<HTMLElement>('header [data-frame]')) e.style.visibility = 'hidden';
+    });
     const hud = decodePng(await page.screenshot({ clip: box, scale: 'device' }));
     const dpr = await page.evaluate(() => devicePixelRatio);
     const rects = await page.evaluate(() =>
@@ -162,7 +169,7 @@ test.describe('M2-14 HUD and prices', () => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=mid&ui=1');
     await page.getByRole('tab', { name: 'Січ' }).click();
     const hire = page.getByRole('button', { name: /^Найняти/ });
-    const cossacks = page.locator('header li').first();
+    const cossacks = page.locator('header li').filter({ hasText: 'Козаки' });
     const count = async (): Promise<number> => Number(/(\d+)\//.exec((await cossacks.textContent()) ?? '')?.[1]);
     for (const mode of ['×10', 'Макс']) {
       await page.getByRole('button', { name: mode, exact: true }).click();
@@ -174,6 +181,80 @@ test.describe('M2-14 HUD and prices', () => {
       await hire.click();
       await expect.poll(count).toBe(before + n);
     }
+  });
+});
+
+/** The HUD's height in logical px (css / `--px`). */
+const hudLogical = (page: Page) =>
+  page.evaluate(() => {
+    const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
+    return (document.querySelector('header')?.getBoundingClientRect().height ?? 0) / px;
+  });
+
+/** Tap targets of the bar under the minimum or a tab label cut / out of the bar (UI-08: 5 tabs + the handle). */
+const barProblems = (page: Page) =>
+  page.evaluate(() => {
+    const tap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap'));
+    const out: string[] = [];
+    const bar = document.querySelector('[role="tablist"]')?.getBoundingClientRect();
+    const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
+    if (tabs.length !== 5) out.push(`${String(tabs.length)} tabs`);
+    for (const t of tabs) {
+      const r = t.getBoundingClientRect();
+      const label = t.textContent;
+      if (r.width < tap - 0.5 || r.height < tap - 0.5)
+        out.push(`${label}: ${r.width.toFixed(1)}×${r.height.toFixed(1)}`);
+      for (const e of t.querySelectorAll<HTMLElement>('span:not([data-icon], [data-icon] *, [data-dot])'))
+        if (e.scrollWidth > e.clientWidth + 0.5) out.push(`${label}: label cut`);
+      if (bar && (r.left < bar.left - 0.5 || r.right > bar.right + 0.5)) out.push(`${label}: out of the bar`);
+    }
+    const handle = document.querySelector<HTMLElement>('[data-handle]')?.getBoundingClientRect();
+    if (!handle || handle.width < tap - 0.5 || handle.height < tap - 0.5) out.push('handle under one tap target');
+    if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways');
+    return out;
+  });
+
+test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
+  test('the HUD is 96 logical px on every tab and at both text sizes (Q18: the M4 HUD height)', async ({ page }) => {
+    await gotoReady(page, '/?time=13:00&freeze&seed=1&state=showcase&ui=1');
+    await page.evaluate(() => document.fonts.ready);
+    const heights: number[] = [];
+    for (const tab of ['Хутір', 'Січ', 'Культура', 'Ще']) {
+      await page.getByRole('tab', { name: tab }).click();
+      heights.push(await hudLogical(page));
+    }
+    await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+    await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
+    heights.push(await hudLogical(page));
+    // Layout rounds to 1/64 css px.
+    for (const h of heights) expect(Math.abs(h - 96), `HUD ${h.toFixed(2)} logical px`).toBeLessThan(0.05);
+  });
+
+  for (const lang of ['uk', 'en'] as const)
+    test(`five tabs and the handle fit the bar, each one tap target, normal and larger text (${lang})`, async ({
+      page,
+    }) => {
+      await gotoReady(page, `/?time=13:00&freeze&seed=1&state=showcase&ui=1&lang=${lang}`);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await barProblems(page)).toEqual([]);
+      await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+      await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
+      expect(await barProblems(page)).toEqual([]);
+    });
+
+  test('the gear opens «Ще» on its settings; «Край» stays unchosen', async ({ page }) => {
+    await gotoReady(page, '/?time=13:00&freeze&seed=1&state=showcase&ui=1');
+    // aria-disabled: Playwright would wait for it to be enabled; the player's tap lands all the same.
+    await page.getByRole('tab', { name: 'Край' }).click({ force: true });
+    await expect(page.getByRole('tab', { name: 'Хутір' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Шторка: на весь екран' }).click();
+    await page.getByRole('button', { name: 'Шторка: згорнути' }).click();
+    await expect(page.getByRole('tabpanel')).toBeHidden();
+    await page.locator('header').getByRole('button', { name: 'Налаштування' }).click();
+    await expect(page.getByRole('tab', { name: 'Ще' })).toHaveAttribute('aria-selected', 'true');
+    const settings = page.getByRole('region', { name: 'Налаштування' });
+    await expect(settings).toBeFocused();
+    await expect(settings).toBeInViewport();
   });
 });
 

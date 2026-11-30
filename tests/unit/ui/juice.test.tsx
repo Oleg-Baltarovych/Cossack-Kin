@@ -10,7 +10,7 @@ import { Big } from '../../../src/core/big.ts';
 import type { BuyMode } from '../../../src/core/economy.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
-import { formatBig } from '../../../src/i18n/index.ts';
+import { formatBig, formatPrice } from '../../../src/i18n/index.ts';
 import { Hud } from '../../../src/ui/components/Hud.tsx';
 import { FarmRow } from '../../../src/ui/components/Rows.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
@@ -167,18 +167,19 @@ describe('HUD amounts (M2-26)', () => {
       const store = createStore(makeState(100, 0));
       mount(store, <Hud />);
       const hud = screen.getByRole('banner');
-      const old = formatBig(Big.from(100), 'uk', 'words');
-      const next = formatBig(Big.from(900), 'uk', 'words');
+      const old = formatPrice(Big.from(100), 'uk', 'words');
+      const next = formatPrice(Big.from(900), 'uk', 'words');
+      const twin = `Дукати: ${formatBig(Big.from(900), 'uk', 'words')}`;
       act(() => {
         store.replace(makeState(900, 0));
       });
-      // The exact twin is the only element with the new amount; the rolling one still says the old.
-      expect(within(hud).getByText(next).getAttribute('aria-hidden')).toBeNull();
+      // The exact twin (word + full value) says the new amount at once; the rolling one still says the old.
+      expect(within(hud).getByText(twin).getAttribute('aria-hidden')).toBeNull();
       expect(within(hud).getByText(old).getAttribute('aria-hidden')).toBe('true');
       act(() => {
         vi.advanceTimersByTime(COUNTER.lerpMs + 20);
       });
-      expect(within(hud).getAllByText(next)).toHaveLength(2);
+      expect(within(hud).getByText(next).getAttribute('aria-hidden')).toBe('true');
     } finally {
       vi.useRealTimers();
     }
@@ -191,7 +192,13 @@ describe('HUD amounts (M2-26)', () => {
     act(() => {
       store.replace(makeState(900, 0));
     });
-    expect(within(screen.getByRole('banner')).getAllByText(formatBig(Big.from(900), 'uk', 'words'))).toHaveLength(2);
+    const hud = screen.getByRole('banner');
+    expect(
+      within(hud)
+        .getByText(formatPrice(Big.from(900), 'uk', 'words'))
+        .getAttribute('aria-hidden'),
+    ).toBe('true');
+    within(hud).getByText(`Дукати: ${formatBig(Big.from(900), 'uk', 'words')}`);
   });
 });
 

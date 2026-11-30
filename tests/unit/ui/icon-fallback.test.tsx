@@ -30,7 +30,8 @@ describe('icons without the atlas', () => {
     await waitFor(() => {
       expect(container.querySelector('[data-icon]')).toBeNull();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Two atlases on screen (UI-08: the HUD's `ui` icons, the gear's and the tabs' `nav`): one retry each.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(warn).toHaveBeenCalledWith('icons: the UI atlas did not load: %o', expect.any(Error));
     // Farm prices keep their currency as text.
     const field = screen.getByRole('button', { name: /Пшеничне поле/ });

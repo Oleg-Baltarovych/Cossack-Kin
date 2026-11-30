@@ -19,7 +19,7 @@ function mount(props: PanelProps = {}) {
   );
 }
 
-const toggle = () => screen.getByRole('button', { name: /панель/i });
+const toggle = () => screen.getByRole('button', { name: /^Шторка: / });
 
 afterEach(cleanup);
 
@@ -27,19 +27,19 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
   it('starts half; the bar button walks half → full → collapsed → half with aria-expanded and a label per state', () => {
     mount();
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().getAttribute('aria-label')).toBe('Розгорнути панель на весь екран');
+    expect(toggle().getAttribute('aria-label')).toBe('Шторка: на весь екран');
     expect(screen.getByRole('tabpanel').hidden).toBe(false);
 
     fireEvent.click(toggle());
-    expect(toggle().getAttribute('aria-label')).toBe('Згорнути панель');
+    expect(toggle().getAttribute('aria-label')).toBe('Шторка: згорнути');
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(toggle().getAttribute('aria-label')).toBe('Розгорнути панель');
+    expect(toggle().getAttribute('aria-label')).toBe('Шторка: розгорнути');
     // Collapsed: only the tab bar; the list is out of the page (and of the accessibility tree).
     expect(screen.queryByRole('tabpanel')).toBeNull();
-    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
 
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
@@ -159,5 +159,26 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     // Another tab: the row is no longer current.
     fireEvent.click(screen.getByRole('tab', { name: 'Січ' }));
     expect(onSelect).toHaveBeenLastCalledWith(null);
+  });
+
+  it('the HUD gear (UI-08) leads to «Ще» › its settings: the sheet opens, the settings are focused, nothing selected', () => {
+    const onSelect = vi.fn();
+    const onZone = vi.fn();
+    const store = createStore(createInitialState({ seed: 5, now: T0 }));
+    const view = render(
+      <GameProvider store={store} now={() => T0}>
+        <Panel initial="collapsed" onSelect={onSelect} onZone={onZone} />
+      </GameProvider>,
+    );
+    view.rerender(
+      <GameProvider store={store} now={() => T0}>
+        <Panel initial="collapsed" onSelect={onSelect} onZone={onZone} lead={{ kind: 'settings' }} />
+      </GameProvider>,
+    );
+    expect(screen.getByRole('tab', { name: 'Ще' }).getAttribute('aria-selected')).toBe('true');
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Налаштування' }));
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+    expect(onZone).not.toHaveBeenCalled();
   });
 });

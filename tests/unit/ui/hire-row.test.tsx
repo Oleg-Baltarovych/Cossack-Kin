@@ -94,16 +94,21 @@ describe('hire row (M2-14)', () => {
 });
 
 describe('HUD with icons (M2-14, SPEC §6.8)', () => {
-  it('every value has its icon and its word; the wind icon follows the wind', () => {
+  it('every value has its icon and its word (read out with its full value); the wind is an icon only on screen', () => {
     const { container } = render(
       <GameProvider store={createStore(makeState({ ducats: 5, field: 20, lang: 'en' }))} now={() => T0}>
         <Hud />
       </GameProvider>,
     );
     const icons = [...container.querySelectorAll('[data-icon]')].map((e) => e.getAttribute('data-icon'));
-    expect(icons.slice(0, 5)).toEqual(['ducat', 'glory', 'cossack', 'kharch', 'defence']);
+    // UI-08: row 1 ducats, glory, the gear; row 2 kharch, cossacks | the wind | defence, the army's power.
+    expect(icons.slice(0, 5)).toEqual(['ducat', 'glory', 'gear', 'kharch', 'cossack']);
     expect(icons[5]).toMatch(/^wind-(calm|breeze|storm)$/);
+    // The power wears the cossack, as on the «Походи» block's chip.
+    expect(icons.slice(6)).toEqual(['defence', 'cossack']);
     for (const e of container.querySelectorAll('[data-icon]')) expect(e.getAttribute('aria-hidden')).toBe('true');
-    for (const word of ['Ducats', 'Glory', /Cossacks 0\//, /Food/, /Defence/, /Wind:/]) screen.getByText(word);
+    for (const word of [/^Ducats: 5$/, /^Glory: 0$/, /^Cossacks 0\//, /^Food /, /^Defence /, /^Wind: /, /^Army power /])
+      screen.getByText(word);
+    screen.getByRole('button', { name: 'Settings' });
   });
 });

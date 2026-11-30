@@ -2,9 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installChunkReload } from './platform/chunkReload.ts';
 import { claimTab } from './platform/singleTab.ts';
+import { ATLAS_DIR } from './ui/atlasSource.ts';
 import { App } from './ui/App.tsx';
 import { OtherTab, StartError } from './ui/components/OtherTab.tsx';
 import { loadDebug } from './ui/debug/loader.ts';
+import { applyFrames } from './ui/frames.ts';
 import { initGame } from './ui/game.ts';
 import './ui/global.css';
 import { trackMotion } from './ui/motion.ts';
@@ -15,6 +17,8 @@ const container = document.getElementById('root');
 if (!container) throw new Error('#root element is missing in index.html');
 
 applyPalette(document.documentElement);
+// The `ui-frame` nine-slices (UI-06) the HUD, the tab bar and the windows wear: `--frame-<id>` from FRAME_SPECS.
+applyFrames(document.documentElement, ATLAS_DIR);
 
 // A page restored from the back/forward cache holds a stale game (and maybe no tab lock): start over from the save.
 window.addEventListener('pageshow', (e) => {

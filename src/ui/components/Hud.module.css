@@ -1,83 +1,147 @@
-/* Top HUD (SPEC §6.1): the frame's dark wood under the status bar (colour roles, ui/theme.ts). Its lip over the sky
-   (ADR 014): 1 px of bevel light, 1 px of frame, then 2 px of ink — the inner two in shadows, the ink as the border plus
-   an outer shadow, so the HUD keeps its height. */
+/* Top HUD (SPEC §6.1 «Оболонка M4.5», plan UI-08): the oak `frame` (a border with the «зубці» lip, ADR 014) over a
+   plank `panel` board that stops above the teeth, so the sky shows between them. Fixed height: 96 logical px under
+   the safe area — the M4 HUD's at normal text (Q18; `FRAMING.windowTop` and the world's framing stay). Inside: the
+   frame's 3-px top and 4-px sides, then the two rows; the рушник hangs over the lower lintel at the middle. */
 .hud {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  padding: calc(env(safe-area-inset-top) + 4 * var(--px)) calc(env(safe-area-inset-right) + 6 * var(--px))
-    calc(4 * var(--px)) calc(env(safe-area-inset-left) + 6 * var(--px));
-  background: var(--ui-frame);
-  border-bottom: var(--px) solid var(--ui-edge);
-  box-shadow:
-    inset 0 calc(-1 * var(--px)) 0 var(--ui-frame),
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-bevel-hi),
-    0 var(--px) 0 var(--ui-edge);
+  box-sizing: border-box;
+  height: calc(env(safe-area-inset-top) + 96 * var(--px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(9 * var(--px));
+  padding: calc(env(safe-area-inset-top) + 6 * var(--px)) calc(env(safe-area-inset-right) + 7 * var(--px))
+    calc(11 * var(--px)) calc(env(safe-area-inset-left) + 7 * var(--px));
+  isolation: isolate;
   color: var(--ui-body);
 }
 
-.currencies {
+/* The planks under the frame (their own layer, under the frame's): the fallback colour until the PNG is in. */
+.board {
+  position: absolute;
+  inset: 0 0 calc(2 * var(--px)) 0;
+  isolation: isolate;
+  z-index: -2;
+  background: var(--ui-panel);
+  pointer-events: none;
+}
+
+/* Row 1: ducats, glory (next to the gear), the gear. The middle stays free (the full sheet's handle reaches here). */
+.row1 {
   display: flex;
-  justify-content: space-between;
-  gap: calc(6 * var(--px));
+  align-items: flex-start;
+  gap: calc(8 * var(--px));
 }
 
 .currency {
   position: relative;
   margin: 0;
-  display: grid;
-  gap: calc(2 * var(--px));
-}
-
-.currency:last-child {
-  text-align: right;
-}
-
-.currency:last-child .label {
-  justify-content: flex-end;
-}
-
-.label {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: calc(3 * var(--px));
-  font-size: var(--font-s);
-  color: var(--ui-heading);
+}
+
+.currency:first-child {
+  margin-right: auto;
+}
+
+.figures {
+  display: grid;
+  justify-items: start;
+  gap: calc(3 * var(--px));
 }
 
 .amount {
   font-size: var(--font-m);
   line-height: 1;
+  color: var(--ui-name);
+  white-space: nowrap;
 }
 
-/* The income opens its sources (M4-14): the chip keeps the line's height; the block is its tap box. */
+/* The income opens its sources (M4-14): the chip keeps the line's height; the currency block is its tap box. */
 .rate {
   composes: tapNumber from '../skin.module.css';
-  justify-self: start;
   font-size: var(--font-s);
+  line-height: 1;
   color: var(--ui-gain);
+  white-space: nowrap;
 }
 
-.currency:last-child .rate {
-  justify-self: end;
+/* The gear (→ «Ще» › Налаштування): a raised `control` around its 16-px icon; the tap box is ≥ 44 px around it. */
+.gear {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: calc(22 * var(--px));
+  height: calc(22 * var(--px));
+  padding: 0;
+  border: none;
+  background: var(--ui-control);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.stats {
-  margin: calc(4 * var(--px)) 0 0;
+.gear::after {
+  content: '';
+  position: absolute;
+  inset: calc((22 * var(--px) - var(--tap, 44px)) / 2);
+}
+
+.gear:active {
+  transform: translateY(var(--press-y));
+}
+
+.gear:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}
+
+/* Row 2: kharch and cossacks | the wind over the рушник | defence and power. */
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr var(--tap, 44px) 1fr;
+  align-items: center;
+  font-size: var(--font-s);
+  line-height: 1;
+  color: var(--ui-body);
+}
+
+.side {
+  margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: calc(2 * var(--px)) calc(8 * var(--px));
-  font-size: var(--font-s);
-  color: var(--ui-desc);
+  justify-content: space-evenly;
+  gap: calc(4 * var(--px));
 }
 
-.stats li {
+.stat {
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));
+  white-space: nowrap;
+}
+
+.wind {
+  position: relative;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* The рушник (ADR 014, place 3 of 3): its strip over the lower lintel, centred; width from `rushnykWidth`. */
+.rushnyk {
+  position: absolute;
+  bottom: calc(2 * var(--px));
+  height: calc(6 * var(--px));
+  isolation: isolate;
+  pointer-events: none;
 }
 
 /* The full value in the same format for screen readers (the rolling one on screen is aria-hidden, plan M2-26). */
