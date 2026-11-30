@@ -1,6 +1,7 @@
 // `pnpm sprites` (plan M0-08, ADR 004): runs every generator in assets-src/gen/<atlas>/<entity>/index.ts
 // (assets-src/gen/lib/ is the shared library, not a generator), checks and packs the frames, and writes
 // public/atlases/<atlas>.png|json (Pixi Spritesheet) plus public/atlases/index.json (the list render loads).
+// Standalone images (`SpriteGenerator.standalone`, the `ui-frame-*` nine-slices) are written as `<atlas>.png` only.
 // The output directory is generated and git-ignored: .png/.json files of atlases that no longer exist are
 // removed. Prints SHA-256 per file (two runs must print the same hashes) and atlas utilisation.
 import { createHash } from 'node:crypto';
@@ -30,11 +31,12 @@ async function main(): Promise<void> {
   };
   for (const atlas of atlases) {
     write(`${atlas.name}.png`, atlas.png);
-    write(`${atlas.name}.json`, atlas.jsonText);
+    if (atlas.jsonText !== null) write(`${atlas.name}.json`, atlas.jsonText);
     const { w, h } = atlas.json.meta.size;
     const frames = Object.keys(atlas.json.frames).length;
     const used = (atlas.utilisation * 100).toFixed(1);
-    console.log(`  ${atlas.name}: ${String(w)}×${String(h)} px, ${String(frames)} frame(s), ${used}% used`);
+    const what = atlas.standalone ? 'standalone image' : `${String(frames)} frame(s), ${used}% used`;
+    console.log(`  ${atlas.name}: ${String(w)}×${String(h)} px, ${what}`);
   }
   write(INDEX, `${JSON.stringify(atlasIndex(atlases), null, 2)}\n`);
 

@@ -60,8 +60,10 @@ export interface AtlasOutput {
   readonly name: string;
   readonly png: Buffer;
   readonly json: SpritesheetJson;
-  /** Exact bytes written to `<name>.json`. */
-  readonly jsonText: string;
+  /** Exact bytes written to `<name>.json`; `null` for a standalone image (no JSON is written). */
+  readonly jsonText: string | null;
+  /** One generator's one frame as the whole PNG (`SpriteGenerator.standalone`): not in index.json. */
+  readonly standalone: boolean;
   /** Frame px / atlas px, 0..1. */
   readonly utilisation: number;
 }
@@ -75,14 +77,21 @@ export interface AtlasIndex {
 export function atlasIndex(atlases: readonly AtlasOutput[]): AtlasIndex {
   return {
     version: 1,
-    atlases: atlases.map((a) => ({ name: a.name, json: `${a.name}.json`, debug: DEBUG_ATLASES.includes(a.name) })),
+    atlases: atlases
+      .filter((a) => !a.standalone)
+      .map((a) => ({ name: a.name, json: `${a.name}.json`, debug: DEBUG_ATLASES.includes(a.name) })),
   };
 }
 
 const frameNumber = (name: string): number => Number(name.slice(name.lastIndexOf('/') + 1));
 
 /** Checks, packs and encodes one atlas. Throws SpriteBuildError with every problem found. */
-export function composeAtlas(name: string, frames: readonly FrameImage[], palette: Palette): AtlasOutput {
+export function composeAtlas(
+  name: string,
+  frames: readonly FrameImage[],
+  palette: Palette,
+  standalone = false,
+): AtlasOutput {
   const softAlpha = SOFT_ALPHA_ATLASES.includes(name);
   const problems = frames.flatMap((f) =>
     checkFrame(f.image, palette, { name: `${name}:${f.name}`, declared: f.declared, softAlpha }),
@@ -144,7 +153,8 @@ export function composeAtlas(name: string, frames: readonly FrameImage[], palett
     name,
     png,
     json,
-    jsonText: `${JSON.stringify(json, null, 2)}\n`,
+    jsonText: standalone ? null : `${JSON.stringify(json, null, 2)}\n`,
+    standalone,
     utilisation: framePx / (packed.width * packed.height),
   };
 }
@@ -222,6 +232,11 @@ export function buildAtlases(generators: readonly SpriteGenerator[], palette: Pa
   // The game atlases form one frame namespace (render/atlases.ts `frameLookup`, the M2-09 split): a name may live in
   // one of them only. Debug atlases are dev-only and looked up by atlas, so they stay out of it.
   const shippedOwner = new Map<string, string>();
+  const standalone = new Set(generators.filter((g) => g.standalone === true).map((g) => g.atlas));
+  for (const atlas of standalone) {
+    const owners = generators.filter((g) => g.atlas === atlas).map((g) => g.id);
+    if (owners.length > 1) problems.push(`standalone atlas ${atlas} holds generators ${owners.join(', ')} (one only)`);
+  }
   for (const gen of generators) {
     for (const frame of renderGenerator(gen, palette, problems)) {
       const key = `${gen.atlas}:${frame.name}`;
@@ -247,7 +262,7 @@ export function buildAtlases(generators: readonly SpriteGenerator[], palette: Pa
   const out: AtlasOutput[] = [];
   for (const name of [...atlases.keys()].sort()) {
     try {
-      out.push(composeAtlas(name, atlases.get(name) ?? [], palette));
+      out.push(composeAtlas(name, atlases.get(name) ?? [], palette, standalone.has(name)));
     } catch (error) {
       if (error instanceof SpriteBuildError) problems.push(...error.problems);
       else throw error;
@@ -291,5 +306,11 @@ function contractProblems(gen: SpriteGenerator): string[] {
     }
   }
   unique('layers', gen.layers ?? []);
+  if (gen.standalone === true) {
+    const frames = anims.reduce((n, [, count]) => n + count, 0);
+    if (frames !== 1 || gen.variants !== undefined || (gen.layers ?? []).length > 0) {
+      problems.push(`${label}: a standalone image has exactly one frame, no variants and no layers`);
+    }
+  }
   return problems;
 }
