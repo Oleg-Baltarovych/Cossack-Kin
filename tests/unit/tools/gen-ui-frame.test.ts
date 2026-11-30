@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPalette } from '../../../assets-src/gen/lib/palette.ts';
 import { nineSlice } from '../../../assets-src/gen/ui-frame/pieces.ts';
 import { decodePng, type RgbaImage } from '../../../tools/lib/png.ts';
+import { frameBoxes } from '../../../src/ui/debug/frameBoxes.ts';
 import { atlasIndex, buildAtlases, renderGenerator } from '../../../tools/lib/sprites/atlas.ts';
 import { colorStats } from '../../../tools/lib/sprites/contact-sheet.ts';
 import { loadGenerators } from '../../../tools/lib/sprites/load.ts';
@@ -16,6 +17,7 @@ import {
   frameAtlas,
   frameBorderImage,
   frameSnap,
+  repeatFits,
   RUSHNYK_TILE,
   rushnykWidth,
   type FrameId,
@@ -107,6 +109,28 @@ describe('ui-frame nine-slices (UI-06)', () => {
         }
       }
     }
+  });
+
+  it('a repeated axis has an even PNG length, so an even box length keeps its tiles on whole image px', () => {
+    for (const id of FRAME_IDS) {
+      const { w, h, repeat } = FRAME_SPECS[id];
+      if (repeat[0] === 'repeat') expect(w % 2, id).toBe(0);
+      if (repeat[1] === 'repeat') expect(h % 2, id).toBe(0);
+    }
+    expect(repeatFits('panel', 44, 13)).toBe(true);
+    expect(repeatFits('panel', 45, 13)).toBe(false);
+    expect(repeatFits('control', 45, 13)).toBe(true);
+    expect(repeatFits('rushnyk', 36, 7)).toBe(false);
+  });
+
+  it('?frames shows every piece on boxes that keep the rules: parity, whole рушник tiles, frame ≥ 24 px wide', () => {
+    for (const id of FRAME_IDS) {
+      const boxes = frameBoxes(id);
+      expect(boxes, id).toHaveLength(4);
+      for (const [w, h] of boxes) expect(repeatFits(id, w, h), `${id} ${String(w)}×${String(h)}`).toBe(true);
+    }
+    expect(Math.min(...frameBoxes('frame').map(([w]) => w))).toBeGreaterThanOrEqual(24);
+    for (const [w] of frameBoxes('rushnyk')) expect((w - FRAME_SPECS.rushnyk.w) % RUSHNYK_TILE).toBe(0);
   });
 
   it('only the рушник repeats on both axes (its box keeps the tile height): a 2-D repeat at a half-px phase jogs', () => {

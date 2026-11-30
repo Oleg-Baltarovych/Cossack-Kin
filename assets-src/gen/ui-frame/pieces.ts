@@ -61,7 +61,7 @@ function frame(a: At): Px {
   return d === 1 ? ['ink', 1] : ['ink', 2];
 }
 
-/** Plank seam and grain columns inside the 27-px repeated tile (spacing 9, 8, 10 across the join). */
+/** Plank seam and grain columns inside the 28-px repeated tile (spacing 9, 8, 11 across the join). */
 const PANEL_GRAIN = [4, 21];
 const PANEL_SEAM = 13;
 

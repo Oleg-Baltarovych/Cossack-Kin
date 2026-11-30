@@ -32,7 +32,7 @@ export interface FrameSpec {
  */
 export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
   frame: { w: 18, h: 12, slice: [3, 4, 5, 4], repeat: ['repeat', 'stretch'], fill: false },
-  panel: { w: 31, h: 8, slice: [1, 2, 1, 2], repeat: ['repeat', 'stretch'], fill: true },
+  panel: { w: 32, h: 8, slice: [1, 2, 1, 2], repeat: ['repeat', 'stretch'], fill: true },
   card: { w: 36, h: 8, slice: [2, 3, 2, 3], repeat: ['repeat', 'stretch'], fill: true },
   control: { w: 10, h: 10, slice: [3, 3, 3, 3], repeat: ['stretch', 'stretch'], fill: true },
   plaque: { w: 40, h: 12, slice: [4, 5, 4, 5], repeat: ['repeat', 'stretch'], fill: true },
@@ -47,6 +47,19 @@ export const RUSHNYK_TILE = 12;
 export function rushnykWidth(tiles: number): number {
   const { slice } = FRAME_SPECS.rushnyk;
   return slice[3] + Math.max(1, Math.floor(tiles)) * RUSHNYK_TILE + slice[1];
+}
+
+/**
+ * Whether a `w` × `h` box (logical px) draws the piece's repeated tiles on whole image px. `repeat` centres its tile:
+ * when the box's length and the PNG's differ in parity the tile sits half an image px off — 1.5 device px at dpr 3, a
+ * nearest-sampling tie that jogs edges by a device px (UI-06 review). Every repeated PNG length is even (tested), so a
+ * box with a repeated piece is an even number of logical px long on that axis.
+ */
+export function repeatFits(id: FrameId, w: number, h: number): boolean {
+  const spec = FRAME_SPECS[id];
+  const fits = (repeat: FrameRepeat, box: number, png: number): boolean =>
+    repeat === 'stretch' || (box - png) % 2 === 0;
+  return fits(spec.repeat[0], w, spec.w) && fits(spec.repeat[1], h, spec.h);
 }
 
 /** The standalone atlas (and PNG name without `.png`) of a piece. */
