@@ -1,0 +1,140 @@
+// Device prefs (ADR 016, plan UI-03): `ck.prefs` is untrusted input — anything wrong gives the defaults, never a throw;
+// a newer record is never written over; a write happens only when something changed.
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_PREFS,
+  memoryPrefs,
+  parsePrefs,
+  PREFS_KEY,
+  PREFS_MAX_CHARS,
+  webPrefs,
+  type Prefs,
+} from '../../../src/platform/prefs.ts';
+
+const CUSTOM: Prefs = { v: 1, motion: 'less', text: 'large', vibration: false, music: 3, sfx: 10 };
+
+/** A localStorage stand-in that counts writes. */
+function fakeStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  const writes: [string, string][] = [];
+  return {
+    data,
+    writes,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      writes.push([k, v]);
+      data.set(k, v);
+    },
+  };
+}
+
+describe('parsePrefs', () => {
+  it('nothing stored → the defaults (motion follows the system, normal text, vibration on)', () => {
+    expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
+    expect(DEFAULT_PREFS).toMatchObject({ v: 1, motion: 'system', text: 'normal', vibration: true });
+  });
+
+  it('a valid record reads back as written', () => {
+    expect(parsePrefs(JSON.stringify(CUSTOM))).toEqual(CUSTOM);
+  });
+
+  it.each([
+    ['garbage', 'not json {'],
+    ['an empty string', ''],
+    ['a JSON number', '42'],
+    ['JSON null', 'null'],
+    ['an array', JSON.stringify([CUSTOM])],
+    ['a __proto__ key', JSON.stringify(CUSTOM).replace('{', '{"__proto__":{"text":"large"},')],
+    ['an unknown key', JSON.stringify({ ...CUSTOM, extra: 1 })],
+    ['a missing key', JSON.stringify({ v: 1, motion: 'less', text: 'large', vibration: false, music: 3 })],
+    ['an unknown motion', JSON.stringify({ ...CUSTOM, motion: 'none' })],
+    ['an unknown text size', JSON.stringify({ ...CUSTOM, text: 'huge' })],
+    ['a string for a boolean', JSON.stringify({ ...CUSTOM, vibration: 'true' })],
+    ['a volume above 10', JSON.stringify({ ...CUSTOM, music: 11 })],
+    ['a negative volume', JSON.stringify({ ...CUSTOM, sfx: -1 })],
+    ['a fractional volume', JSON.stringify({ ...CUSTOM, music: 2.5 })],
+    ['an older version', JSON.stringify({ ...CUSTOM, v: 0 })],
+    ['a newer version', JSON.stringify({ ...CUSTOM, v: 2 })],
+    ['a string version', JSON.stringify({ ...CUSTOM, v: '1' })],
+  ])('%s → the defaults, no throw', (_, raw) => {
+    expect(parsePrefs(raw)).toEqual(DEFAULT_PREFS);
+  });
+
+  it('a record over the size limit → the defaults, even when it would parse', () => {
+    const padded = JSON.stringify(CUSTOM).replace('{', `{${' '.repeat(PREFS_MAX_CHARS)}`);
+    expect(JSON.parse(padded)).toEqual(CUSTOM);
+    expect(parsePrefs(padded)).toEqual(DEFAULT_PREFS);
+  });
+
+  it('the parsed record is a fresh plain object (no prototype tricks survive)', () => {
+    const p = parsePrefs(JSON.stringify(CUSTOM));
+    expect(Object.getPrototypeOf(p)).toBe(Object.prototype);
+    expect(Object.keys(p).sort()).toEqual(Object.keys(DEFAULT_PREFS).sort());
+  });
+});
+
+describe('webPrefs', () => {
+  it('loads the stored record from ck.prefs', () => {
+    const s = fakeStorage({ [PREFS_KEY]: JSON.stringify(CUSTOM) });
+    expect(webPrefs(() => s).load()).toEqual(CUSTOM);
+  });
+
+  it('writes only changes: the same prefs as stored make no write', () => {
+    const s = fakeStorage({ [PREFS_KEY]: JSON.stringify(CUSTOM) });
+    const prefs = webPrefs(() => s);
+    prefs.save(prefs.load());
+    expect(s.writes).toEqual([]);
+    prefs.save({ ...CUSTOM, text: 'normal' });
+    prefs.save({ ...CUSTOM, text: 'normal' });
+    expect(s.writes).toHaveLength(1);
+    expect(parsePrefs(s.data.get(PREFS_KEY) ?? null)).toEqual({ ...CUSTOM, text: 'normal' });
+  });
+
+  it('a newer record is never written over (the defaults stay in memory)', () => {
+    const newer = JSON.stringify({ ...CUSTOM, v: 2, haptics: 'strong' });
+    const s = fakeStorage({ [PREFS_KEY]: newer });
+    const prefs = webPrefs(() => s);
+    expect(prefs.load()).toEqual(DEFAULT_PREFS);
+    prefs.save({ ...DEFAULT_PREFS, text: 'large' });
+    expect(s.writes).toEqual([]);
+    expect(s.data.get(PREFS_KEY)).toBe(newer);
+  });
+
+  it('a damaged record is replaced on the next change', () => {
+    const s = fakeStorage({ [PREFS_KEY]: '{oops' });
+    const prefs = webPrefs(() => s);
+    expect(prefs.load()).toEqual(DEFAULT_PREFS);
+    prefs.save({ ...DEFAULT_PREFS, motion: 'full' });
+    expect(parsePrefs(s.data.get(PREFS_KEY) ?? null)).toEqual({ ...DEFAULT_PREFS, motion: 'full' });
+  });
+
+  it('a storage that throws (blocked, quota, private mode) gives the defaults and never throws', () => {
+    const blocked = (): never => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    expect(webPrefs(blocked).load()).toEqual(DEFAULT_PREFS);
+    expect(() => {
+      webPrefs(blocked).save(CUSTOM);
+    }).not.toThrow();
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    };
+    const prefs = webPrefs(() => full);
+    expect(() => {
+      prefs.save(CUSTOM);
+    }).not.toThrow();
+  });
+});
+
+describe('memoryPrefs', () => {
+  it('keeps what was saved, starting from the given record or the defaults', () => {
+    expect(memoryPrefs().load()).toEqual(DEFAULT_PREFS);
+    const prefs = memoryPrefs(CUSTOM);
+    expect(prefs.load()).toEqual(CUSTOM);
+    prefs.save({ ...CUSTOM, sfx: 0 });
+    expect(prefs.load()).toEqual({ ...CUSTOM, sfx: 0 });
+  });
+});
