@@ -9,6 +9,7 @@
 // `--press-y` is the pressed offset and `--hop-y` the affordable hop, both in whole logical px; `--hop-ms` its length.
 import master from '../../assets-src/palettes/master.json';
 import { BUTTON } from '../content/juice.ts';
+import type { Prefs, TextSize } from '../platform/prefs.ts';
 import { computeViewport } from '../render/viewport.ts';
 
 const FONT_EM_PX = 8;
@@ -16,6 +17,8 @@ const SMALL_FONT_PX = 1.25;
 const MEDIUM_FONT_PX = 2;
 /** Minimum tap target, css px (SPEC §6.8: 44×44 pt). */
 const TAP_MIN_CSS_PX = 44;
+/** «Більший текст» (Q2): device px added per font px to both sizes — whole device px only, never a multiplier. */
+const LARGE_TEXT_STEP: Record<TextSize, number> = { normal: 0, large: 1 };
 
 type Ramp = keyof typeof master.ramps;
 
@@ -120,23 +123,40 @@ export interface UiScale {
   readonly tap: number;
 }
 
-/** The UI sizes in CSS px for a `cssW` × `cssH` viewport at `dpr`. */
-export function uiScale(cssW: number, cssH: number, dpr: number): UiScale {
+/** The UI sizes in CSS px for a `cssW` × `cssH` viewport at `dpr`; `large` text adds one device px per font px. */
+export function uiScale(cssW: number, cssH: number, dpr: number, text: TextSize = 'normal'): UiScale {
   const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
   const { scale } = computeViewport(cssW, cssH, ratio);
+  const step = LARGE_TEXT_STEP[text];
   // Device px per font px; at scale 1 both round to 2, so the counters take one more to stay larger.
-  const small = Math.ceil(scale * SMALL_FONT_PX);
-  const medium = Math.max(Math.ceil(scale * MEDIUM_FONT_PX), small + 1);
+  const small = Math.ceil(scale * SMALL_FONT_PX) + step;
+  const medium = Math.max(Math.ceil(scale * MEDIUM_FONT_PX), small - step + 1) + step;
   const px = scale / ratio;
   // 1e-9: 44 / (4 / 3.5) is 38.5000…01 in floats, not 39 logical px.
   const tap = Math.ceil(TAP_MIN_CSS_PX / px - 1e-9) * px;
   return { px, fontS: (small * FONT_EM_PX) / ratio, fontM: (medium * FONT_EM_PX) / ratio, tap };
 }
 
-/** Keeps `--px` (+ unitless `--px-n`), `--font-s` and `--font-m` on `root` in step with the viewport; returns the stop function. */
-export function trackScale(root: HTMLElement, win: Window = window): () => void {
+type ScaleWindow = Pick<
+  Window,
+  'innerWidth' | 'innerHeight' | 'devicePixelRatio' | 'addEventListener' | 'removeEventListener'
+>;
+
+/** The text pref source (ui/prefs.ts `PrefsStore`); without one the text is `normal`. */
+export interface TextPrefSource {
+  get(): Pick<Prefs, 'text'>;
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * Keeps `--px` (+ unitless `--px-n`), `--font-s` and `--font-m` on `root` in step with the viewport and the text pref
+ * (`root[data-text]`, UI-03: a change applies live, no reload); returns the stop function.
+ */
+export function trackScale(root: HTMLElement, win: ScaleWindow = window, prefs?: TextPrefSource): () => void {
   const apply = (): void => {
-    const s = uiScale(win.innerWidth, win.innerHeight, win.devicePixelRatio);
+    const text = prefs?.get().text ?? 'normal';
+    const s = uiScale(win.innerWidth, win.innerHeight, win.devicePixelRatio, text);
+    root.dataset['text'] = text;
     root.style.setProperty('--px', `${String(s.px)}px`);
     // The same as a bare number, for `transform: scale()` (UI icons, M2-14).
     root.style.setProperty('--px-n', String(s.px));
@@ -149,7 +169,9 @@ export function trackScale(root: HTMLElement, win: Window = window): () => void 
   };
   apply();
   win.addEventListener('resize', apply);
+  const stopPrefs = prefs?.subscribe(apply);
   return () => {
     win.removeEventListener('resize', apply);
+    stopPrefs?.();
   };
 }
