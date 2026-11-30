@@ -12,7 +12,10 @@ export interface StorageService {
   backup(slot: Slot, data: string): Promise<void>;
   /**
    * «Скинути прогрес» (UI-05): removes the game's own keys — both slots and the damaged copies — and nothing else
-   * (`ck.prefs`, ADR 016, and every other key stay). Never a whole-storage clear.
+   * (`ck.prefs`, ADR 016, and every other key stay). Never a whole-storage clear. Not atomic: one key at a time, so a
+   * storage that fails midway leaves some keys. The reset is then refused and the game kept in memory; the next
+   * autosave (≤ 10 s, or the pause) writes it again with the next `seq`, which the boot loads (ADR 017); until then a
+   * boot may find only the older slot — it heals itself.
    */
   erase(): Promise<void>;
 }

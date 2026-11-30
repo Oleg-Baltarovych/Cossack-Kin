@@ -10,6 +10,7 @@ import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { decodeSave, encodeSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
+import { questDay } from '../../../src/core/systems/quests.ts';
 import { createInitialState, STATE_VERSION, type GameState, type Lang } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { startAutosave } from '../../../src/platform/autosave.ts';
@@ -71,9 +72,28 @@ async function setup(
   webPrefs(() => kv).load();
   const stopAutosave = startAutosave(store, boot.saver);
   const loadLang = vi.fn(opts.loadLang ?? (() => Promise.resolve()));
-  const transfer = createTransfer({ store, saver: boot.saver, loadLang, newSeed: () => opts.seed ?? 77 });
+  const clock = { t: T0 };
+  const real = createTransfer({
+    store,
+    saver: boot.saver,
+    loadLang,
+    newSeed: () => opts.seed ?? 77,
+    now: () => clock.t,
+  });
+  // Calls at a given device time (the clock the transfer reads after its awaits).
+  const transfer = {
+    ...real,
+    importGame: (text: string, at: number) => {
+      clock.t = at;
+      return real.importGame(text);
+    },
+    resetGame: (at: number) => {
+      clock.t = at;
+      return real.resetGame();
+    },
+  };
   kv.writes.length = 0;
-  return { kv, boot, store, events, transfer, loadLang, stopAutosave };
+  return { kv, boot, store, events, transfer, real, clock, loadLang, stopAutosave };
 }
 
 const replaced = (events: GameEvent[][]): number =>
@@ -221,6 +241,49 @@ describe('importGame (UI-05)', () => {
     expect(s.returnReport?.reason).toBe('clockBack');
   });
 
+  it('the device clock behind the replaced game: the import still wins the next boot, with no further write (ADR 017)', async () => {
+    const g = await setup(played(2, T0 + 3_600_000));
+    stops.push(g.stopAutosave);
+    expect(await g.transfer.importGame(exportText(played(7, T0 - 1_000)), T0)).toEqual({ ok: true, saved: true });
+    expect(g.store.getState().time.lastSeen).toBeLessThan(T0 + 3_600_000);
+    // A hard kill now: the old game (later lastSeen) is still in slot a.
+    const again = await bootGame(
+      webStorage(() => g.kv),
+      () => createInitialState({ seed: 1, now: T0 }),
+    );
+    expect(again.state.village.levels.field).toBe(7);
+  });
+
+  it('the quest day never goes back across an import: a save from a later day keeps its day', async () => {
+    const g = await setup(played(2));
+    stops.push(g.stopAutosave);
+    const later = played(7, T0 + 3 * 86_400_000);
+    expect((await g.transfer.importGame(exportText(later), T0)).ok).toBe(true);
+    expect(questDay(g.store.getState())).toBe(questDay(later));
+    expect(questDay(g.store.getState())).toBeGreaterThan(questDay(played(2)));
+  });
+
+  it('one at a time: a second import or a reset while one awaits is refused «busy»; the clock is read after the await', async () => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const g = await setup(played(2), { loadLang: () => gate });
+    stops.push(g.stopAutosave);
+    g.clock.t = T0 + 1_000;
+    const first = g.real.importGame(exportText(played(7)));
+    expect(await g.real.importGame(exportText(played(8)))).toEqual({ ok: false, reason: 'busy' });
+    expect(await g.real.resetGame()).toEqual({ ok: false, reason: 'busy' });
+    g.clock.t = T0 + 9_000;
+    release();
+    expect(await first).toEqual({ ok: true, saved: true });
+    expect(g.store.getState().time.lastSeen).toBe(T0 + 9_000);
+    expect(g.store.getState().village.levels.field).toBe(7);
+    // Free again once done, also after a refusal.
+    expect(await g.real.importGame('x')).toEqual({ ok: false, reason: 'json' });
+    expect((await g.real.resetGame()).ok).toBe(true);
+  });
+
   it('a long-ago save: the absence is counted with the offline caps and reported', async () => {
     const g = await setup(played(2));
     stops.push(g.stopAutosave);
@@ -290,7 +353,11 @@ describe('resetGame (UI-05, Q12)', () => {
       '-ck.save_damaged_b',
     ]);
     expect(kv.writes.filter((w) => !w.startsWith('-'))).toHaveLength(1);
-    expect([...kv.data.keys()].filter((k) => k.startsWith('ck.save'))).toHaveLength(1);
+    expect([...kv.data.keys()].filter((k) => k.startsWith('ck.save'))).toEqual(['ck.save_a']);
+    // The slots start over: the new game in a, the next save into b.
+    g.store.tick(T0 + 2_000);
+    g.boot.saver.save(g.store.getState());
+    expect(decodeSave(kv.data.get('ck.save_b') ?? '').ok).toBe(true);
     expect(kv.data.get(PREFS_KEY)).toBe(PREFS_TEXT);
     expect(kv.data.get('other')).toBe('keep');
     // The next boot loads the new game, whatever the old saves' clocks said.

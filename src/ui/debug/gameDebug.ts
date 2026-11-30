@@ -135,7 +135,7 @@ export function installGameDebug(
   /** The app's language loader (`ui/game.ts` `loadSavedLang`): passed in, so this module never imports `i18n/`. */
   loadLang: (lang: Lang) => Promise<void>,
 ): () => void {
-  const transfer = createTransfer({ store, saver, loadLang, newSeed });
+  const transfer = createTransfer({ store, saver, loadLang, newSeed, now });
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.dispatch(action, now()).map((e) => e.type),
@@ -152,8 +152,8 @@ export function installGameDebug(
         const r = transfer.checkImport(text);
         return r.ok ? { ok: true, ...r.summary, ducats: r.summary.ducats.toString() } : r;
       },
-      importGame: (text) => transfer.importGame(text, now()),
-      resetGame: () => transfer.resetGame(now()),
+      importGame: (text) => transfer.importGame(text),
+      resetGame: () => transfer.resetGame(),
     },
   };
   window.__CK_GAME__ = handle;

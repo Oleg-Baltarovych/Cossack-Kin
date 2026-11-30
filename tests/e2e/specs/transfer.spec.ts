@@ -3,7 +3,7 @@
 // preset): the import and the reset are written to `ck.save_a/b`; device prefs (`ck.prefs`, ADR 016) never change.
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { decodeSave } from '../../../src/core/save/serialize.ts';
+import { chooseSave } from '../../../src/core/save/load.ts';
 import { validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { closeWelcome } from '../helpers/story.ts';
@@ -24,14 +24,10 @@ const stored = (page: Page) =>
     b: localStorage.getItem('ck.save_b'),
   }));
 
-/** The newest game in the slots, as the next boot would pick it. */
+/** The game the next boot would load from the slots (the real choice, ADR 017: the last write). */
 function newestSaved(slots: { a: string | null; b: string | null }): GameState | null {
-  const games = [slots.a, slots.b].flatMap((raw) => {
-    const r = raw === null ? null : decodeSave(raw);
-    return r?.ok ? [r] : [];
-  });
-  games.sort((x, y) => y.state.time.lastSeen - x.state.time.lastSeen || y.seq - x.seq);
-  return games[0]?.state ?? null;
+  const choice = chooseSave(slots.a, slots.b);
+  return choice.kind === 'loaded' ? choice.state : null;
 }
 
 test.describe('UI-05 export / import / reset', () => {

@@ -228,9 +228,35 @@ describe('saver.writeNow / erase (UI-05)', () => {
     expect(Object.keys(localStorage).filter((k) => k.startsWith('ck.save_'))).toHaveLength(1);
   });
 
-  it('an erase that fails resolves false', async () => {
-    const storage: StorageService = { ...memoryStorage(), erase: () => Promise.reject(new Error('denied')) };
+  it('an erase that fails resolves false and keeps the rotation: the same state is not rewritten, the next goes on', async () => {
+    const inner = memoryStorage();
+    const storage: StorageService = { ...inner, erase: () => Promise.reject(new Error('denied')) };
     const boot = await bootGame(storage, fresh);
+    const s = game(4);
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(await boot.saver.erase()).toBe(false);
+    warn.mockRestore();
+    const save = vi.spyOn(storage, 'save');
+    // `last` kept: the state already in slot a is not written again.
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    // `next` kept: the next state goes into b, never over a (the newest good copy).
+    expect(await boot.saver.writeNow(game(5))).toBe(true);
+    expect(save.mock.calls.map((c) => c[0])).toEqual(['b']);
+  });
+
+  it('autosave alone writes a replaced state at once (no transfer involved)', async () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    const boot = await bootGame(storage, fresh);
+    const store = createStore(game(1));
+    const stop = startAutosave(store, boot.saver);
+    store.replace(game(6));
+    await vi.advanceTimersByTimeAsync(0);
+    const a = await storage.load('a');
+    const r = a === null ? null : decodeSave(a);
+    expect(r?.ok && r.state.village.levels.field).toBe(6);
+    stop();
   });
 });

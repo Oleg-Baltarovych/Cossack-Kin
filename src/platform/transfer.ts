@@ -5,11 +5,15 @@
 //   envelope → checksum → migrations → validateState); a refusal is a typed reason with the game and the slots left
 //   byte for byte as they were. A success: the save's language table is loaded first, then `resume` (the clock gates of
 //   a return: a save from the future counts nothing, a long gap is capped) → `store.replace` (`StateReplaced`) → one
-//   write through the normal saver: the slot that is NOT the newest, so the game it replaced stays the other slot's
-//   copy until the next save.
-// - Reset (Q12): the game's own keys are removed (never a storage clear), then a new game — with its onboarding — that
-//   keeps the language, number format and zone; device prefs (`ck.prefs`, ADR 016) are outside the game and untouched.
+//   write through the normal saver, into the slot that is not the newest. That write has the highest `seq`, so it is
+//   what the next boot loads whatever its `lastSeen` (ADR 017); the other slot is only stale until the next save.
+// - Reset (Q12): the game's own keys are removed (never a storage clear: the slots and the damaged copies of the game
+//   the player chose to destroy), then a new game — with its onboarding — that keeps the language, number format and
+//   zone; device prefs (`ck.prefs`, ADR 016) are outside the game and untouched.
 // - Saving off (a newer save, unreadable storage): import and reset are refused (`saveOff`) before anything is read.
+// - One at a time: while an import or a reset awaits (language table, erase), another is refused (`busy`) — a double
+//   tap or an import racing a reset never interleaves. The clock is read after the awaits (`now()`), so `resume` and
+//   the new game's `created` are never behind the store's own ticks meanwhile.
 import type { Big } from '../core/big.ts';
 import { resume } from '../core/offline.ts';
 import { exportSave, importSave, type DecodeFailure } from '../core/save/serialize.ts';
@@ -17,8 +21,8 @@ import { createInitialState, type GameState, type Lang, type VillageState } from
 import type { GameStore } from '../core/store.ts';
 import type { Saver } from './saves.ts';
 
-/** Why an import (or a reset: `saveOff`) was refused; the UI names each one. */
-export type TransferRefusal = DecodeFailure | 'saveOff';
+/** Why an import (or a reset: `saveOff`, `busy`) was refused; the UI names each one. */
+export type TransferRefusal = DecodeFailure | 'saveOff' | 'busy';
 
 /** What the confirmation window shows before an import (Q13): the land, the ducats, when it was last played. */
 export interface ImportSummary {
@@ -45,6 +49,8 @@ export interface TransferDeps {
   readonly loadLang: (lang: Lang) => Promise<void>;
   /** A new game's seed (platform CSPRNG, `loop.ts` `newSeed`). */
   readonly newSeed: () => number;
+  /** The game's clock (ms; `Game.now`), read after the awaits. */
+  readonly now: () => number;
 }
 
 export interface Transfer {
@@ -52,10 +58,10 @@ export interface Transfer {
   readonly saving: boolean;
   /** Decodes `text` for the confirmation window; changes nothing. */
   checkImport(text: string): ImportCheck;
-  /** Replaces the game with the imported one at `now` (ms). Never throws. */
-  importGame(text: string, now: number): Promise<TransferResult>;
-  /** A new game at `now` (ms) with the current settings. Never throws. */
-  resetGame(now: number): Promise<TransferResult>;
+  /** Replaces the game with the imported one. Never throws. */
+  importGame(text: string): Promise<TransferResult>;
+  /** A new game with the current settings. Never throws. */
+  resetGame(): Promise<TransferResult>;
 }
 
 /** The text «Копіювати» / «Зберегти файлом» hand out (Q3). */
@@ -69,7 +75,19 @@ const summaryOf = (s: GameState): ImportSummary => ({
   lastSeen: s.time.lastSeen,
 });
 
-export function createTransfer({ store, saver, loadLang, newSeed }: TransferDeps): Transfer {
+export function createTransfer({ store, saver, loadLang, newSeed, now }: TransferDeps): Transfer {
+  let busy = false;
+  /** Runs `job` unless another import or reset is still under way. */
+  const once = async (job: () => Promise<TransferResult>): Promise<TransferResult> => {
+    if (busy) return { ok: false, reason: 'busy' };
+    busy = true;
+    try {
+      return await job();
+    } finally {
+      busy = false;
+    }
+  };
+
   const decode = (text: string) =>
     saver.enabled ? importSave(text) : ({ ok: false, reason: 'saveOff' } as const satisfies ImportCheck);
 
@@ -85,23 +103,24 @@ export function createTransfer({ store, saver, loadLang, newSeed }: TransferDeps
       const r = decode(text);
       return r.ok ? { ok: true, summary: summaryOf(r.state) } : r;
     },
-    async importGame(text, now) {
-      const r = decode(text);
-      if (!r.ok) return r;
-      // An import can change the language: its table first, so the first frame after is never uk text in an en game.
-      try {
-        await loadLang(r.state.settings.lang);
-      } catch (error) {
-        console.error('language %s failed to load for the import; showing uk', r.state.settings.lang, error);
-      }
-      return replaceAndWrite(resume(r.state, now).state);
-    },
-    async resetGame(now) {
-      if (!saver.enabled) return { ok: false, reason: 'saveOff' };
-      // The old slots go first: a save with a later clock must not win the next boot over the new game.
-      if (!(await saver.erase())) return { ok: false, reason: 'storage' };
-      const settings = store.getState().settings;
-      return replaceAndWrite({ ...createInitialState({ seed: newSeed(), now }), settings });
-    },
+    importGame: (text) =>
+      once(async () => {
+        const r = decode(text);
+        if (!r.ok) return r;
+        // An import can change the language: its table first, so the first frame after is never uk text in an en game.
+        try {
+          await loadLang(r.state.settings.lang);
+        } catch (error) {
+          console.error('language %s failed to load for the import; showing uk', r.state.settings.lang, error);
+        }
+        return replaceAndWrite(resume(r.state, now()).state);
+      }),
+    resetGame: () =>
+      once(async () => {
+        if (!saver.enabled) return { ok: false, reason: 'saveOff' };
+        if (!(await saver.erase())) return { ok: false, reason: 'storage' };
+        const settings = store.getState().settings;
+        return replaceAndWrite({ ...createInitialState({ seed: newSeed(), now: now() }), settings });
+      }),
   };
 }
