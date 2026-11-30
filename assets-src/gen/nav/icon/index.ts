@@ -30,6 +30,12 @@ const DIM_LIGHT = 3;
 const DIM_DARK = 2;
 /** A dim icon's crimson accent (the Sich pennant, the kobza's tassel) turns stone 1, apart from the stakes and wood. */
 const DIM_ACCENT = 1;
+/**
+ * A dim icon's pale line or path (plaster: the kobza's strings and pegs, the beads; earth: the steppe road) turns the
+ * lightest dim tone, stone 4, so it still parts from the stone-2/3 body it crosses (art-director UI-07).
+ */
+export const DIM_PALE_RAMPS: ReadonlySet<string> = new Set(['plaster', 'earth']);
+const DIM_PALE = 4;
 
 /** Хутір: a stout sheaf of wheat (ears fanned, a straw band, the stalks splayed) standing on a strip of the field. */
 function farm(i: Icon): void {
@@ -148,7 +154,7 @@ function culture(i: Icon): void {
 
 /**
  * Край: the steppe — a full-width ground band, a low rounded kurgan right of centre (a long lit slope to the left, a
- * short shaded one to the right) and an earth road winding in from the front. No stone baba: at 16 px she read as a
+ * short shaded one to the right) and an earth road winding in from the front (2 px, its upper-left edge lit, then 1 px). No stone baba: at 16 px she read as a
  * pole (art-director UI-07).
  */
 function kray(i: Icon): void {
@@ -167,10 +173,10 @@ function kray(i: Icon): void {
       '.......TVVVVmdd.',
       '.......TVVVVmdd.',
       '......TVVVVVmdd.',
-      'GGGGGGGRGGGGGGGG',
-      'gggggrRggggggggg',
-      'gggRrggggggggggg',
-      'eRReeeeeeeeeeeee',
+      'GGGGGLGGGGGGGGGG',
+      'gggLRggggggggggg',
+      'ggLRgggggggggggg',
+      'eLReeeeeeeeeeeee',
     ],
     {
       T: ['grass', 6],
@@ -180,8 +186,8 @@ function kray(i: Icon): void {
       G: ['grass', 5],
       g: ['grass', 3],
       e: ['grass', 1],
+      L: ['earth', 5],
       R: ['earth', 4],
-      r: ['earth', 3],
     },
   );
 }
@@ -309,9 +315,11 @@ const icon: SpriteGenerator = {
           ? p.shade
           : p.ramp === 'crimson'
             ? DIM_ACCENT
-            : p.shade * 2 >= rampSize(p.ramp) - 1
-              ? DIM_LIGHT
-              : DIM_DARK;
+            : DIM_PALE_RAMPS.has(p.ramp)
+              ? DIM_PALE
+              : p.shade * 2 >= rampSize(p.ramp) - 1
+                ? DIM_LIGHT
+                : DIM_DARK;
       buffer.set(ICON_MARGIN + (k % ICON_SIZE), ICON_MARGIN + Math.floor(k / ICON_SIZE), {
         ramp: dim && p.ramp !== 'ink' ? 'stone' : p.ramp,
         shade,
