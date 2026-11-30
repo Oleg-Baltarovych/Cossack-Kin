@@ -218,6 +218,7 @@ const REFUSED: Partial<Record<RejectReason, string>> = {
 
 function OfferCard({ offer, slot, onStarted }: { offer: RaidOfferView; slot: number | null; onStarted: () => void }) {
   const text = useText();
+  const { lang } = text;
   const act = useAct();
   const titleId = useId();
   const noteId = useId();
@@ -227,13 +228,8 @@ function OfferCard({ offer, slot, onStarted }: { offer: RaidOfferView; slot: num
   const back = useGame(
     useCallback(
       (s: GameState) =>
-        formatReturnAt(
-          s.settings.lang,
-          s.time.lastSeen + offer.durationSec * MS_PER_SEC,
-          s.time.lastSeen,
-          s.settings.tzOffsetMin,
-        ),
-      [offer.durationSec],
+        formatReturnAt(lang, s.time.lastSeen + offer.durationSec * MS_PER_SEC, s.time.lastSeen, s.settings.tzOffsetMin),
+      [lang, offer.durationSec],
     ),
   );
   const rumor = offer.rumor === null ? null : (BOARD.rumors.find((r) => r.id === offer.rumor) ?? null);

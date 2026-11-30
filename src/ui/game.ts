@@ -2,7 +2,7 @@
 // in main.tsx before React renders, so a StrictMode double mount never loads twice. Debug presets (dev/test only)
 // play in memory: a screenshot state must never be saved over the player's game.
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
-import { createInitialState, type GameState } from '../core/state.ts';
+import { createInitialState, type GameState, type Lang } from '../core/state.ts';
 import { createStore, type GameStore } from '../core/store.ts';
 import { newSeed } from '../platform/loop.ts';
 import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
@@ -34,15 +34,37 @@ export interface Game {
 /** The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game. */
 export async function initGame(): Promise<Game> {
   const game = await loadGame();
-  const { lang } = game.store.getState().settings;
-  try {
-    await loadLang(lang);
-  } catch (error) {
-    // The table did not come (a stale deploy also reloads once: platform/chunkReload.ts): the game stays in uk.
-    console.error('language %s failed to load; staying in uk', lang, error);
-    game.store.dispatch({ type: 'setSettings', lang: 'uk' }, game.now());
-  }
+  await loadSavedLang(game.store.getState().settings.lang);
   return game;
+}
+
+/** Waits between background tries of a language table that failed at start (ms); the next start tries anyway. */
+export const LANG_RETRY_MS: readonly number[] = [5_000, 30_000, 120_000];
+
+/**
+ * Loads the saved language's table. If it fails the UI shows uk (`shownLang`) while the state — and so the save —
+ * keeps the player's choice, and the table is tried again in the background; the UI switches when it arrives.
+ */
+export async function loadSavedLang(
+  lang: Lang,
+  load: (lang: Lang) => Promise<void> = loadLang,
+  retryMs: readonly number[] = LANG_RETRY_MS,
+): Promise<void> {
+  try {
+    await load(lang);
+  } catch (error) {
+    console.error('language %s failed to load; showing uk and retrying', lang, error);
+    const retry = (attempt: number): void => {
+      const wait = retryMs[attempt];
+      if (wait === undefined) return;
+      setTimeout(() => {
+        load(lang).catch(() => {
+          retry(attempt + 1);
+        });
+      }, wait);
+    };
+    retry(0);
+  }
 }
 
 async function loadGame(): Promise<Game> {

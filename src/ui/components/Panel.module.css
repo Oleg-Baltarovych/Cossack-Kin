@@ -203,6 +203,17 @@
   font-weight: normal;
 }
 
+/* A language that failed to load (its table is a lazy chunk): a live line under the switch, no height while empty. */
+.langStatus {
+  margin: 0;
+  color: var(--ui-body);
+  overflow-wrap: anywhere;
+}
+
+.langStatus:not(:empty) {
+  margin-top: calc(6 * var(--px));
+}
+
 /* «Поки тебе немає» (M4-14): the limit's line is the tap box of its chip (≥ 44 px). */
 .offline {
   position: relative;

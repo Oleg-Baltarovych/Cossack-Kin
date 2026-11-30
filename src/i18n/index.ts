@@ -3,8 +3,8 @@
 // gluing words by hand. `{name}` placeholders are filled from params. A missing key renders as the key itself (and
 // warns in dev/test builds) so a gap is visible, never a crash.
 // Only `uk` (the default, the first frame) is in the start scripts; every other table is its own chunk (start-chunk
-// budget, check:dist): `loadLang` fetches it, and the game shows a language only once it has loaded (ui/game.ts at
-// boot, the Settings switch) — never a half-translated frame.
+// budget, check:dist): `loadLang` fetches it. The saved language never changes for want of its table: the UI shows
+// `shownLang` (uk until the table is here; `onLangLoaded` re-renders it), so no frame is half-translated.
 import { Big } from '../core/big.ts';
 import { dayAt } from '../core/systems/quests.ts';
 import type { Lang, NumberFormat } from '../core/state.ts';
@@ -19,10 +19,25 @@ const LOADERS: Readonly<Record<Exclude<Lang, 'uk'>, () => Promise<{ readonly def
 };
 const tables = new Map<Lang, Table>([['uk', uk]]);
 const loading = new Map<Lang, Promise<void>>();
+const loadedListeners = new Set<() => void>();
+const warnedUnloaded = new Set<Lang>();
 
 /** Whether `lang`'s table is here: `t` can show it. `uk` always is. */
 export function langLoaded(lang: Lang): boolean {
   return tables.has(lang);
+}
+
+/** The language the UI shows for the saved `lang`: itself once its table is here, uk until then. */
+export function shownLang(lang: Lang): Lang {
+  return tables.has(lang) ? lang : 'uk';
+}
+
+/** Calls `listener` whenever a table arrives (a `useSyncExternalStore` subscription); returns the unsubscriber. */
+export function onLangLoaded(listener: () => void): () => void {
+  loadedListeners.add(listener);
+  return () => {
+    loadedListeners.delete(listener);
+  };
 }
 
 /**
@@ -36,6 +51,7 @@ export function loadLang(lang: Lang): Promise<void> {
     pending = LOADERS[lang]()
       .then((m) => {
         tables.set(lang, m.default);
+        for (const listener of [...loadedListeners]) listener();
       })
       .finally(() => loading.delete(lang));
     loading.set(lang, pending);
@@ -75,8 +91,11 @@ const fill = (text: string, params: Params): string =>
 export function t(lang: Lang, key: string, params: Params = {}): string {
   const table = tables.get(lang);
   if (!table) {
-    // A caller skipped `loadLang`: the whole text stays in uk rather than mixing in keys.
-    if (__CK_DEBUG__) console.warn('i18n: %s is not loaded (key %s)', lang, key);
+    // Not loaded (yet, or it failed): the whole text stays in uk rather than mixing in keys. Warn once per language.
+    if (__CK_DEBUG__ && !warnedUnloaded.has(lang)) {
+      warnedUnloaded.add(lang);
+      console.warn('i18n: %s is not loaded (key %s); showing uk', lang, key);
+    }
     return t('uk', key, params);
   }
   const entry = table[key];

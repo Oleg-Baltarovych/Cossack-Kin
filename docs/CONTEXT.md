@@ -36,7 +36,7 @@ src/
   platform/  loop.ts (10 Hz), lifecycle.ts (driveGame), storage.ts, saves.ts, prefs.ts (`ck.prefs`, ADR 016), autosave.ts, singleTab.ts (Web Lock),
              chunkReload.ts, notifications.ts (mock until M6/M9); planned: ads, analytics, haptics, Capacitor
   audio/     empty until M7
-  i18n/      index.ts (t, formatBig, formatDuration, `loadLang`/`langLoaded`: `uk` eager, `en` a lazy chunk), locales/{uk,en}.json
+  i18n/      index.ts (t, formatBig, formatDuration, `loadLang`/`shownLang`/`onLangLoaded`: `uk` eager, `en` a lazy chunk; UI language = `useLang()`), locales/{uk,en}.json
 assets-src/  palettes/master.json (88 colours, 14 ramps) · gen/lib/ (generator library, recipes) ·
              gen/<atlas>/<entity>/ generators (khortytsia, people, sky, ui, loot, culture, map, debug…) · luts/gen.ts
 public/      atlases/ and luts/ are generated (`pnpm sprites`, `pnpm luts`), git-ignored, never edited

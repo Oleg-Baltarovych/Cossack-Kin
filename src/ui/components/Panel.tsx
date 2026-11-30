@@ -336,12 +336,15 @@ function OfflineLimit() {
 function Settings() {
   const { t, lang } = useText();
   const act = useAct();
-  // A language shows only once its table is here (en is its own chunk): never a half-translated frame. While it loads
-  // the last tap wins; if it fails the game stays as it is (a stale deploy reloads once, platform/chunkReload.ts) and
-  // the next tap tries again.
+  // A language is set only once its table is here (en is its own chunk): never a half-translated frame. While it
+  // loads the last tap wins; if it fails the language stays as it is, a line says so (a stale deploy also reloads once,
+  // platform/chunkReload.ts) and the next tap tries again. A table that arrives after the sheet unmounted still sets
+  // the language: the player asked for it (the store outlives the component; the status update is then a no-op).
   const chosen = useRef<Lang>(lang);
+  const [failed, setFailed] = useState(false);
   const choose = (l: Lang): void => {
     chosen.current = l;
+    setFailed(false);
     if (langLoaded(l)) {
       act({ type: 'setSettings', lang: l });
       return;
@@ -352,6 +355,7 @@ function Settings() {
       },
       (error: unknown) => {
         console.warn('language %s failed to load', l, error);
+        if (chosen.current === l) setFailed(true);
       },
     );
   };
@@ -374,6 +378,9 @@ function Settings() {
           </button>
         ))}
       </div>
+      <p className={styles.langStatus} role="status">
+        {failed ? t('ui.settings.langFailed') : null}
+      </p>
     </section>
   );
 }

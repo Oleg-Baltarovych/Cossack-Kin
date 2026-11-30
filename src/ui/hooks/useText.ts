@@ -1,9 +1,9 @@
 // Text and numbers in the player's language and number format (SPEC §11): the only way UI code turns a key or a
 // Big into a string.
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { Big } from '../../core/big.ts';
 import type { Lang } from '../../core/state.ts';
-import { formatBig, formatDuration, formatPrice, t, type Params } from '../../i18n/index.ts';
+import { formatBig, formatDuration, formatPrice, onLangLoaded, shownLang, t, type Params } from '../../i18n/index.ts';
 import { useGame } from './useGame.ts';
 
 export interface Text {
@@ -20,8 +20,17 @@ export interface Text {
   readonly dur: (seconds: number) => string;
 }
 
+/**
+ * The language on screen: the saved one once its table has loaded (en is a lazy chunk), uk until then — the save keeps
+ * the player's choice; the UI re-renders when the table arrives.
+ */
+export function useLang(): Lang {
+  const saved = useGame((s) => s.settings.lang);
+  return useSyncExternalStore(onLangLoaded, () => shownLang(saved));
+}
+
 export function useText(): Text {
-  const lang = useGame((s) => s.settings.lang);
+  const lang = useLang();
   const format = useGame((s) => s.settings.numberFormat);
   return useMemo(
     () => ({
