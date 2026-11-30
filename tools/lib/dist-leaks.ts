@@ -40,6 +40,8 @@ export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
   ['debug param key "tier"', /\.get\(\s*(["'`])tier\1\s*\)/g],
   // read("lineup", …) (M2-17): the villager animation lineup is dev/test only.
   ['debug param key "lineup"', /(["'`])lineup\1/g],
+  // read("frames", …) (UI-06): the ui-frame review page is dev/test only.
+  ['debug param key "frames"', /(["'`])frames\1/g],
   ['URL query parsing (debug params)', /location\.search|URLSearchParams/g],
   ['debug param warning', /debug param/g],
   // window.__CK__ (render stats) and window.__CK_GAME__ (game state for e2e, M1-18).

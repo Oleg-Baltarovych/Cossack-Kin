@@ -44,6 +44,8 @@ export interface DebugParams {
   readonly wind: Wind | null;
   /** Fully lit light-map px at the bottom corners of the frame (M4-15a: the grade ↔ light-map mapping, e2e). */
   readonly lightprobe: boolean;
+  /** The ui-frame nine-slice page instead of the game (UI-06, ui/debug/FramesPage.tsx). */
+  readonly frames: boolean;
 }
 
 export const DEBUG_DEFAULTS: DebugParams = {
@@ -61,6 +63,7 @@ export const DEBUG_DEFAULTS: DebugParams = {
   lineup: false,
   wind: null,
   lightprobe: false,
+  frames: false,
 };
 
 type Parser<T> = (raw: string) => T | undefined;
@@ -149,6 +152,7 @@ export function parseDebugParams(search: string, mode: string): DebugParams {
     lineup: read('lineup', parseLineup),
     wind: read('wind', oneOf(WINDS)),
     lightprobe: read('lightprobe', parseFlag),
+    frames: read('frames', parseFlag),
   };
 }
 

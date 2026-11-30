@@ -1,0 +1,34 @@
+/* `?frames` (FramesPage.tsx): the pieces over the day sky (water 5), every length in whole `--px`. */
+.page {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: calc(4 * var(--px));
+  background: var(--c-water-5);
+  color: var(--ui-name);
+  font-size: var(--font-s);
+}
+
+.row {
+  margin: 0 0 calc(4 * var(--px));
+}
+
+.label {
+  margin: 0 0 calc(4 * var(--px));
+  font-size: var(--font-s);
+  font-weight: normal;
+  line-height: calc(8 * var(--px));
+  height: calc(8 * var(--px));
+  color: var(--ui-edge);
+}
+
+.boxes {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(6 * var(--px));
+}
+
+.box {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+}

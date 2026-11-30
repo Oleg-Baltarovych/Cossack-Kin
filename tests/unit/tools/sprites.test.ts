@@ -14,6 +14,7 @@ import {
   buildAtlases,
   composeAtlas,
   frameNames,
+  renderGenerator,
   SpriteBuildError,
   type FrameImage,
 } from '../../../tools/lib/sprites/atlas.ts';
@@ -297,7 +298,7 @@ describe('buildAtlases', () => {
 
   it('two runs give the same SHA-256 for every atlas file', () => {
     const run = (): string[] =>
-      buildAtlases([swatch], palette).flatMap((atlas) => [sha(atlas.png), sha(atlas.jsonText)]);
+      buildAtlases([swatch], palette).flatMap((atlas) => [sha(atlas.png), sha(atlas.jsonText ?? '')]);
     expect(run()).toEqual(run());
   });
 
@@ -387,6 +388,33 @@ describe('one frame namespace over the game atlases (M2-09 split)', () => {
     expect(build).toThrow(SpriteBuildError);
     expect(build).toThrow('is in atlases people and sky');
     expect(buildAtlases([swatch, { ...swatch, atlas: 'sky' }], palette).map((a) => a.name)).toEqual(['debug', 'sky']);
+  });
+});
+
+describe('standalone images (UI-06: one PNG per CSS border-image source)', () => {
+  const lone: SpriteGenerator = { ...swatch, atlas: 'lone', id: 'lone', standalone: true };
+
+  it('writes its one frame as the whole PNG, without a Spritesheet JSON, and leaves it out of the index', () => {
+    const atlases = buildAtlases([lone, swatch], palette);
+    const out = atlases.find((a) => a.name === 'lone');
+    expect(out?.standalone).toBe(true);
+    expect(out?.jsonText).toBeNull();
+    const problems: string[] = [];
+    const [frame] = renderGenerator(lone, palette, problems);
+    expect(problems).toEqual([]);
+    const img = decodePng(out?.png ?? Buffer.alloc(0));
+    expect([img.width, img.height]).toEqual([swatch.size.w, swatch.size.h]);
+    expect(Buffer.from(img.data).equals(Buffer.from(frame?.image.data ?? []))).toBe(true);
+    expect(atlasIndex(atlases).atlases.map((a) => a.name)).toEqual(['debug']);
+  });
+
+  it('rejects more than one frame, variants, layers or a second generator in its atlas', () => {
+    expect(() => buildAtlases([{ ...lone, frames: { idle: 2 } }], palette)).toThrow('standalone');
+    expect(() => buildAtlases([{ ...lone, variants: ['a'] }], palette)).toThrow('standalone');
+    expect(() => buildAtlases([{ ...lone, layers: ['shadow'] }], palette)).toThrow('standalone');
+    expect(() => buildAtlases([lone, { ...swatch, atlas: 'lone', id: 'other' }], palette)).toThrow(
+      'standalone atlas lone',
+    );
   });
 });
 

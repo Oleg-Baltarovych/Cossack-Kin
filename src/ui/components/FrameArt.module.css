@@ -1,0 +1,49 @@
+/* The decoration layer of a `ui-frame` piece (FrameArt.tsx): natural size, scaled from its top-left corner, under the
+   host's content (the host is positioned and isolated: `position: relative; isolation: isolate`). The pieces' values
+   are the `--frame-<id>` variables `applyFrames` writes from FRAME_SPECS. */
+.art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border-style: solid;
+  transform-origin: 0 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.frame {
+  border-image: var(--frame-frame);
+  border-width: var(--frame-frame-border);
+}
+
+.panel {
+  border-image: var(--frame-panel);
+  border-width: var(--frame-panel-border);
+}
+
+.card {
+  border-image: var(--frame-card);
+  border-width: var(--frame-card-border);
+}
+
+.control {
+  border-image: var(--frame-control);
+  border-width: var(--frame-control-border);
+}
+
+.plaque {
+  border-image: var(--frame-plaque);
+  border-width: var(--frame-plaque-border);
+}
+
+.rushnyk {
+  border-image: var(--frame-rushnyk);
+  border-width: var(--frame-rushnyk-border);
+}
+
+.parchment {
+  border-image: var(--frame-parchment);
+  border-width: var(--frame-parchment-border);
+}
