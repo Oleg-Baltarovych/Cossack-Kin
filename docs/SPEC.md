@@ -1020,7 +1020,7 @@ interface PrefsService {                       // src/platform/prefs.ts: webPref
   save(p: Prefs): void;                        // недовірений ввід: розмір, точні ключі, межі; помилка → дефолти, без винятку; новіший v → дефолти в пам'яті, не перезаписує
 }                                              // debug-параметри накладаються в пам'яті й не пишуть; Capacitor Preferences — M9
 interface Haptics { pulse(kind: 'buy'|'claim'): void }   // src/platform/haptics.ts: web — navigator.vibrate; шлюз prefs.vibration; Capacitor — M9
-interface BackButton { onBack(cb: () => void): () => void; guard(on: boolean): void } // src/platform/back.ts: web — сторожа history лише при непорожньому стеку (§6.7; `guard` — стек непорожній); Capacitor — M9 (`guard` — no-op)
+interface BackButton { onBack(cb: () => void): () => void; guard(on: boolean): void } // src/platform/back.ts: web — сторожа history лише при непорожньому стеку (§6.7; `guard` — стек непорожній); Capacitor (M9) — `guard(on)` додає/знімає слухача `backButton`, тож при порожньому стеку діє системне (у фон); M9 замінює фабрику `appBackButton()` (зараз `webBack(window)`). Esc/«Назад» на вікні повернення = «Забрати» ×1 — переглянути, коли прийде кнопка «×2 за рекламу» (M8a), щоб випадкове «Назад» не забирало ×1
 ```
 
 ### 9.5 Збереження
