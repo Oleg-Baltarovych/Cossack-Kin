@@ -2,9 +2,16 @@
 // One stack for Esc and «Назад» (plan M4.5 UI-04, SPEC §6.7 Q14): windows register their closer where their Esc was;
 // Esc and the system back close only the topmost; with nothing open neither is taken from the page (the sheet's own
 // Esc and the browser's Back behave as before).
-import { describe, expect, it } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackButton } from '../../../src/platform/back.ts';
-import { closeOnEscape, connectBackButton, createBackStack } from '../../../src/ui/backStack.ts';
+import {
+  appBackStack,
+  closeOnEscape,
+  connectBackButton,
+  createBackStack,
+  useBackClose,
+} from '../../../src/ui/backStack.ts';
 
 function opened(log: string[], name: string): () => void {
   return () => {
@@ -93,6 +100,26 @@ describe('createBackStack', () => {
   });
 });
 
+describe('createBackStack listeners', () => {
+  it('a listener that throws skips none of the others; its error is rethrown apart, in a microtask', () => {
+    const stack = createBackStack();
+    const heard: string[] = [];
+    const later: (() => void)[] = [];
+    const micro = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((fn) => {
+      later.push(fn);
+    });
+    stack.subscribe(() => {
+      throw new Error('boom');
+    });
+    stack.subscribe(() => heard.push('second'));
+    stack.push(() => undefined);
+    micro.mockRestore();
+    expect(heard).toEqual(['second']);
+    expect(later).toHaveLength(1);
+    expect(() => later[0]?.()).toThrow('boom');
+  });
+});
+
 describe('closeOnEscape', () => {
   it('Esc closes only the top and is taken from the page', () => {
     const stack = createBackStack();
@@ -116,6 +143,22 @@ describe('closeOnEscape', () => {
     expect(escape(target).defaultPrevented).toBe(false);
   });
 
+  it('a held Esc (key auto-repeat) closes nothing more: swallowed while a window is open, left alone after', () => {
+    const stack = createBackStack();
+    const target = new EventTarget();
+    const log: string[] = [];
+    stack.push(opened(log, 'map'));
+    stack.push(opened(log, 'return'));
+    closeOnEscape(stack, target);
+    escape(target);
+    expect(escape(target, { repeat: true }).defaultPrevented).toBe(true);
+    expect(escape(target, { repeat: true }).defaultPrevented).toBe(true);
+    expect(log).toEqual(['return']);
+    stack.back();
+    expect(escape(target, { repeat: true }).defaultPrevented).toBe(false); // the sheet ignores a held Esc itself
+    expect(log).toEqual(['return', 'map']);
+  });
+
   it('ignores other keys and an Esc already handled', () => {
     const stack = createBackStack();
     const target = new EventTarget();
@@ -135,13 +178,18 @@ describe('connectBackButton', () => {
     const stack = createBackStack();
     const button = fakeButton();
     const stop = connectBackButton(stack, button);
+    const guarded = (): boolean | undefined => button.guards.at(-1);
+    expect(guarded()).toBe(false);
     const remove = stack.push(() => undefined);
+    expect(guarded()).toBe(true);
     stack.push(() => undefined);
     stack.back();
+    expect(guarded()).toBe(true);
     remove();
-    expect(button.guards).toEqual([false, true, true, true, false]);
+    expect(guarded()).toBe(false);
+    stack.push(() => undefined);
     stop();
-    expect(button.guards.at(-1)).toBe(false);
+    expect(guarded()).toBe(false);
   });
 
   it('the back press closes the topmost window', () => {
@@ -165,5 +213,76 @@ describe('connectBackButton', () => {
     button.press();
     expect(log).toEqual([]);
     expect(stack.size()).toBe(1);
+  });
+});
+
+function Win({ name, log, open = true }: { name: string; log: string[]; open?: boolean }) {
+  useBackClose(() => log.push(name), open);
+  return null;
+}
+
+describe('useBackClose and appBackStack', () => {
+  afterEach(cleanup);
+  const esc = (): boolean => !window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+
+  it('appBackStack is one stack with one Esc listener, however often it is asked for', () => {
+    const stack = appBackStack();
+    expect(appBackStack()).toBe(stack);
+    const log: string[] = [];
+    const a = stack.push(opened(log, 'a'));
+    const b = stack.push(opened(log, 'b'));
+    expect(esc()).toBe(true);
+    expect(log).toEqual(['b']); // a second listener would also have closed «a»
+    a();
+    b();
+    expect(stack.size()).toBe(0);
+  });
+
+  it('registers while open, in mount order; the latest closer runs; unmount leaves the stack', () => {
+    const log: string[] = [];
+    const view = render(
+      <>
+        <Win name="map" log={log} />
+        <Win name="chest-old" log={log} />
+      </>,
+    );
+    view.rerender(
+      <>
+        <Win name="map" log={log} />
+        <Win name="chest-new" log={log} />
+      </>,
+    );
+    expect(appBackStack().size()).toBe(2);
+    act(() => {
+      esc();
+    });
+    expect(log).toEqual(['chest-new']);
+    view.unmount();
+    expect(appBackStack().size()).toBe(0);
+    expect(esc()).toBe(false);
+  });
+
+  it('open toggling: off leaves the stack, on comes back on top', () => {
+    const log: string[] = [];
+    const view = render(
+      <>
+        <Win name="return" log={log} open={false} />
+        <Win name="map" log={log} />
+      </>,
+    );
+    expect(appBackStack().size()).toBe(1);
+    view.rerender(
+      <>
+        <Win name="return" log={log} open />
+        <Win name="map" log={log} />
+      </>,
+    );
+    expect(appBackStack().size()).toBe(2);
+    act(() => {
+      esc();
+    });
+    expect(log).toEqual(['return']);
+    view.unmount();
+    expect(appBackStack().size()).toBe(0);
   });
 });

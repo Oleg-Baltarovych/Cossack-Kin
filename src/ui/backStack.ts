@@ -2,6 +2,9 @@
 // Esc used to be (`useBackClose`); Esc and the system back both close only the topmost one, so a window over the
 // sheet never also collapses the sheet (the M4-14 Esc bugs). With nothing on the stack Esc is left to the page (the
 // sheet collapses on it) and the browser's Back is the browser's (platform/back.ts keeps no guard then).
+// Contract: a closer must unmount (or stop registering) its window — `back` pops the entry before it runs the closer,
+// so a window that stays open after its closer is no longer on the stack. Held Esc (key auto-repeat) closes nothing:
+// one press, one window (the return window's Esc is «Забрати»).
 import { useEffect, useRef } from 'react';
 import { appBackButton, type BackButton } from '../platform/back.ts';
 
@@ -19,8 +22,17 @@ export function createBackStack(): BackStack {
   // Each entry is its own object: the same closer may be pushed twice and removed once.
   const entries: { readonly close: () => void }[] = [];
   const listeners = new Set<() => void>();
+  // Every listener hears every change: one that throws is reported apart and never skips the rest.
   const changed = (): void => {
-    for (const l of [...listeners]) l();
+    for (const l of [...listeners]) {
+      try {
+        l();
+      } catch (error) {
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
   };
   return {
     push(close) {
@@ -58,6 +70,11 @@ export function createBackStack(): BackStack {
 export function closeOnEscape(stack: BackStack, target: EventTarget): () => void {
   const onKey = (e: Event): void => {
     if (!(e instanceof KeyboardEvent) || e.key !== 'Escape' || e.defaultPrevented) return;
+    // A held key: swallowed while a window is open, never a second close.
+    if (e.repeat) {
+      if (stack.size() > 0) e.preventDefault();
+      return;
+    }
     if (stack.back()) e.preventDefault();
   };
   target.addEventListener('keydown', onKey, true);
