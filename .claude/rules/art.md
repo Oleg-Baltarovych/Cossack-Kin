@@ -24,6 +24,7 @@ paths:
 - Recipe parts compose with `{ light: false, occlusion: false }`. A second `compose` into the same buffer turns `outline` off and reuses only shades the base has. Declare `Material` members as function properties, not methods (`unbound-method`).
 - Pivots/anchors on whole px (`anchors.test.ts`): a half-px anchor is a texel tie the atlas packing decides.
 - Companion layers (`@emissive`, `@shadow`) apply to every variant and frames are not trimmed: put lights in add-ons, not in a tier base.
+- A CSS `border-image` source is a `standalone` generator (one frame → `public/atlases/<atlas>.png` only, no JSON, not in index.json). `ui-frame` pieces: a stretched axis is uniform along its length; a repeated tile has equal joins; never repeat both axes (a half-px tile phase at dpr 3 jogs a device px) unless the box keeps the tile's length (the рушник's height) — `gen-ui-frame.test.ts`. Review sheet: `pnpm sprites:sheet --group ui-frame` → `reports/sprites/ui-frame-sheet.png`.
 
 ## Budgets and palette
 - Prop budget 16 colours / 4 ramps (`pnpm sprites:sheet` flags above); building bases are judged against 24 / 6 (busy bases: `composeOutlined(…, { drop: 1 })`). The brama and gate use 7 ramps (owner exception, tested). People tools use only ramps the outfit already has (≤ 6 per frame).
