@@ -6,12 +6,12 @@ import {
   Component,
   lazy,
   Suspense,
-  useEffect,
   useState,
   type ComponentType,
   type LazyExoticComponent,
   type ReactNode,
 } from 'react';
+import { useBackClose } from '../backStack.ts';
 import { useText } from '../hooks/useText.ts';
 import styles from './LazySlot.module.css';
 
@@ -56,17 +56,7 @@ class Boundary extends Component<BoundaryProps, { readonly failed: boolean }> {
  */
 function Exit({ onClose }: { readonly onClose: () => void }) {
   const { t } = useText();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
+  useBackClose(onClose);
   return (
     <button type="button" className={styles.close} onClick={onClose}>
       {t('ui.sources.close')}

@@ -64,6 +64,20 @@ describe('ReturnModal (M1-18)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('Esc (and «Назад», the same stack — UI-04) is «Забрати»: credited once, the window closes', () => {
+    const now = T0 + 2 * HOUR;
+    const back = applyOffline(farm(), now).state;
+    const report = back.returnReport;
+    if (!report) throw new Error('no report');
+    const store = mount(back, now);
+    const before = store.getState().currencies.ducats;
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(store.getState().currencies.ducats.eq(before.add(report.ducats))).toBe(true);
+    expect(store.getState().returnReport).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('over the limit: says only 8 hours were counted; glory shows when there is some', () => {
     const now = T0 + 11 * HOUR;
     const back = applyOffline(farm('uk', 1), now).state;

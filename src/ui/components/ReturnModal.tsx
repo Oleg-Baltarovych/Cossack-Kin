@@ -8,6 +8,7 @@ import type { RegionId } from '../../content/raids.ts';
 import { raidSlotsView } from '../../core/raid-selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { formatReturnAt } from '../../i18n/index.ts';
+import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
@@ -74,7 +75,17 @@ export const ReturnModal = memo(function ReturnModal() {
   const titleId = useId();
   const bodyId = useId();
   const boxRef = useRef<HTMLElement>(null);
+  const claimRef = useRef<HTMLButtonElement>(null);
   const shown = report !== null;
+  // «Забрати», from the button or Esc / «Назад» (UI-04): the coins of a large return fly from the button (M2-26).
+  const claim = (): void => {
+    const run = (): void => {
+      act({ type: 'claimReturn' });
+    };
+    if (claimRef.current) withOrigin(claimRef.current, run);
+    else run();
+  };
+  useBackClose(claim, shown);
   // It opens on its own (a return): the window takes the focus, not its button — no focus ring on the call to action
   // until the keyboard moves there; Tab reaches «Забрати» (M4-16a review). A passive effect, after GameUi noted the
   // opener.
@@ -130,17 +141,7 @@ export const ReturnModal = memo(function ReturnModal() {
           )}
           <RaidsLine text={text} />
         </div>
-        <button
-          type="button"
-          className={styles.claim}
-
-          onClick={(e) => {
-            // The coins of a large return fly from here (M2-26).
-            withOrigin(e.currentTarget, () => {
-              act({ type: 'claimReturn' });
-            });
-          }}
-        >
+        <button ref={claimRef} type="button" className={styles.claim} onClick={claim}>
           {t('return.claim')}
         </button>
       </section>

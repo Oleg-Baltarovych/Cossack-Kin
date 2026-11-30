@@ -7,9 +7,11 @@ import { firstBuyTarget } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import { startAutosave } from '../platform/autosave.ts';
 import { chunksLoaded } from '../platform/chunkReload.ts';
-import { driveGame } from '../platform/lifecycle.ts';
+import { webHaptics } from '../platform/haptics.ts';
+import { driveGame, startHaptics } from '../platform/lifecycle.ts';
 import { startRaidNotifications } from '../platform/notifications.ts';
 import type { WorldApp } from '../render/index.ts';
+import { connectAppBack } from './backStack.ts';
 import { BootNotice } from './components/BootNotice.tsx';
 import { CoinFlight, type BuildingAt } from './components/CoinFlight.tsx';
 import { DocumentLang } from './components/DocumentLang.tsx';
@@ -51,6 +53,15 @@ export function App({ game }: { game: Game }) {
 
   // The loop runs while the page is visible; pausing it (hidden, pagehide) saves. «Загін повернувся» is replanned after
   // a raid starts, a claim, a replaced state, a language change and each resume (M3-16; shown from M6/M9).
+  // One pulse per purchase or claim of the player's (UI-04, Q10), while the device pref allows it.
+  useEffect(() => {
+    const prefs = appPrefs();
+    return startHaptics(
+      game.store,
+      webHaptics(navigator, () => prefs.get().vibration),
+    );
+  }, [game]);
+
   useEffect(() => {
     const raids = startRaidNotifications(game.store, game.notifications, raidAlertText, game.now);
     if (!game.live) return raids.stop;
@@ -159,6 +170,9 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null);
   const windowOpen = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null;
   useDialogFocus(windowOpen);
+  // Esc and «Назад» close the top window (the stack the windows register on); the browser's Back is guarded only while
+  // one is open (UI-04, Q14).
+  useEffect(connectAppBack, []);
   // A tap on a building opens its row in the sheet (SPEC §3.3, M2-13); a tap on open ground earns (TapFeedback).
   const [reveal, setReveal] = useState<Reveal | null>(null);
   useEffect(

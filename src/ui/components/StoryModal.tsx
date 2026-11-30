@@ -8,6 +8,7 @@
 // with the focus on it.
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { storyBeatView } from '../../core/selectors.ts';
+import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useText } from '../hooks/useText.ts';
 import { grantedText } from '../rewards.ts';
@@ -47,17 +48,7 @@ export function StoryModal({ beat, onClose, onHero }: StoryModalProps) {
   useEffect(() => {
     boxRef.current?.focus();
   }, []);
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [close]);
+  useBackClose(close);
 
   const view = storyBeatView(beat.id);
   // An id the content no longer has (the core cannot send one): nothing to tell, the queue moves on.

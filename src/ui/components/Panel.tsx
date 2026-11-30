@@ -570,12 +570,12 @@ export function Panel({
     before.current = sheet;
   }, [sheet, base]);
 
-  // Esc collapses the open sheet wherever the focus is — unless the sheet is inert (a window is open over it) or the
-  // key was already handled.
+  // Esc collapses the open sheet wherever the focus is — unless the sheet is inert (a window is open over it), the key
+  // was already handled (the back stack closed a window) or is held (a held Esc that closed a window stops there).
   useEffect(() => {
     if (sheet === 'collapsed') return undefined;
     const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented || sectionRef.current?.closest('[inert]')) return;
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || sectionRef.current?.closest('[inert]')) return;
       e.preventDefault();
       dispatch({ type: 'escape' });
     };

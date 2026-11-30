@@ -15,6 +15,7 @@ import type { RelicId } from '../../content/relics.ts';
 import { Big } from '../../core/big.ts';
 import { relicsView, type RelicView } from '../../core/raid-selectors.ts';
 import type { GameState } from '../../core/state.ts';
+import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
@@ -149,17 +150,7 @@ export function RaidChest({ chest, onClose }: RaidChestProps) {
   useEffect(() => {
     buttonRef.current?.focus();
   }, []);
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [close]);
+  useBackClose(close);
 
   const many = chest.claims.length > 1;
   const summary = chest.claims
