@@ -1,0 +1,13 @@
+/* The decoration layer of a `ui-frame` piece (FrameArt.tsx): natural size, scaled from its top-left corner, under the
+   parent's content (the parent is positioned and isolated: `position: relative; isolation: isolate`). */
+.art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border-style: solid;
+  transform-origin: 0 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: -1;
+}

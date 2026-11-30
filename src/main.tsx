@@ -35,9 +35,19 @@ async function start(): Promise<void> {
   // prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live.
   const prefs = appPrefs();
   trackScale(document.documentElement, window, prefs);
-  const still =
-    __CK_DEBUG__ && debug ? debug.params.parseDebugParams(window.location.search, import.meta.env.MODE).still : false;
-  trackMotion(document.documentElement, window, prefs, still);
+  const params =
+    __CK_DEBUG__ && debug ? debug.params.parseDebugParams(window.location.search, import.meta.env.MODE) : null;
+  trackMotion(document.documentElement, window, prefs, params?.still ?? false);
+  // `?frames`: the ui-frame nine-slice page (UI-06), its own lazy chunk, instead of the game.
+  if (__CK_DEBUG__ && params?.frames) {
+    const { FramesPage } = await import('./ui/debug/FramesPage.tsx');
+    root.render(
+      <StrictMode>
+        <FramesPage />
+      </StrictMode>,
+    );
+    return;
+  }
   const claim = await claimTab();
   const game = claim === 'owner' ? await initGame() : null;
   root.render(<StrictMode>{game ? <App game={game} /> : <OtherTab />}</StrictMode>);
