@@ -4,7 +4,7 @@
 // `?freeze`) play prefs in memory: they start from the player's record and never write it.
 import { useSyncExternalStore } from 'react';
 import { memoryPrefs, validPrefs, webPrefs, type Prefs, type PrefsService } from '../platform/prefs.ts';
-import { parseGameDebug } from './debug/gameDebug.ts';
+import { debugModules } from './debug/loader.ts';
 
 export type PrefsPatch = Partial<Omit<Prefs, 'v'>>;
 
@@ -48,10 +48,11 @@ let app: PrefsStore | null = null;
 export function appPrefs(): PrefsStore {
   if (!app) {
     let service: PrefsService = webPrefs();
-    if (__CK_DEBUG__) {
+    const debug = __CK_DEBUG__ ? debugModules() : null;
+    if (__CK_DEBUG__ && debug) {
       // The same rule as the game (ui/game.ts): a preset or a frozen clock plays in memory. Inside the debug branch so
-      // production drops the memory service.
-      const d = parseGameDebug(window.location.search, import.meta.env.MODE);
+      // production drops the memory service. main.tsx loads the debug chunk before the first appPrefs().
+      const d = debug.game.parseGameDebug(window.location.search, import.meta.env.MODE);
       service = prefsServiceFor(d.preset !== null || d.frozen, service);
     }
     app = createPrefsStore(service);

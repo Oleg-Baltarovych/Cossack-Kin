@@ -32,11 +32,11 @@ src/
   ui/        React DOM: App.tsx, theme.ts, hooks/, components/ (Hud, Panel, Rows, QuestStrip, StoryModal, CoinFlight,
              Portrait, TierBanner, Raids, RaidMap, RaidChest, Treasury, Culture, CultureTree, Sources, LazySlot, Icon…),
              prefs.ts (prefs store, `usePrefs`), motion.ts (`html[data-motion]` = prefs ⊕ system ⊕ `?still`), sheet.ts, storyQueue.ts, cultureTree.ts, scrollNearest.ts, phase.ts, skin.module.css,
-             atlasSource.ts + icons.ts (DOM atlases ui/loot/culture/map/people), debug/gameDebug.ts (dev/test presets)
+             atlasSource.ts + icons.ts (DOM atlases ui/loot/culture/map/people), debug/gameDebug.ts (dev/test presets) + debug/loader.ts (the debug chunk, awaited by main.tsx; `debugModules()`)
   platform/  loop.ts (10 Hz), lifecycle.ts (driveGame), storage.ts, saves.ts, prefs.ts (`ck.prefs`, ADR 016), autosave.ts, singleTab.ts (Web Lock),
              chunkReload.ts, notifications.ts (mock until M6/M9); planned: ads, analytics, haptics, Capacitor
   audio/     empty until M7
-  i18n/      index.ts (t, formatBig, formatDuration), locales/{uk,en}.json
+  i18n/      index.ts (t, formatBig, formatDuration, `loadLang`/`shownLang`/`onLangLoaded`: `uk` eager, `en` a lazy chunk; UI language = `useLang()`), locales/{uk,en}.json
 assets-src/  palettes/master.json (88 colours, 14 ramps) · gen/lib/ (generator library, recipes) ·
              gen/<atlas>/<entity>/ generators (khortytsia, people, sky, ui, loot, culture, map, debug…) · luts/gen.ts
 public/      atlases/ and luts/ are generated (`pnpm sprites`, `pnpm luts`), git-ignored, never edited

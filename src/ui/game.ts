@@ -2,21 +2,14 @@
 // in main.tsx before React renders, so a StrictMode double mount never loads twice. Debug presets (dev/test only)
 // play in memory: a screenshot state must never be saved over the player's game.
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
-import { createInitialState, type GameState } from '../core/state.ts';
+import { createInitialState, type GameState, type Lang } from '../core/state.ts';
 import { createStore, type GameStore } from '../core/store.ts';
 import { newSeed } from '../platform/loop.ts';
 import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
 import { bootGame, createSaver, type BootNotice, type Saver } from '../platform/saves.ts';
 import { memoryStorage, webStorage } from '../platform/storage.ts';
-import {
-  FROZEN_NOW,
-  noVariants,
-  noVisitors,
-  parseGameDebug,
-  presetState,
-  showcaseTiers,
-  tiersIgnoringUnlocks,
-} from './debug/gameDebug.ts';
+import { loadLang } from '../i18n/index.ts';
+import { debugModules } from './debug/loader.ts';
 
 export interface Game {
   readonly store: GameStore;
@@ -38,8 +31,48 @@ export interface Game {
   readonly sceneVisitors?: (state: GameState) => number | null;
 }
 
+/** The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game. */
 export async function initGame(): Promise<Game> {
-  if (__CK_DEBUG__) {
+  const game = await loadGame();
+  await loadSavedLang(game.store.getState().settings.lang);
+  return game;
+}
+
+/** Waits between background tries of a language table that failed at start (ms); the next start tries anyway. */
+export const LANG_RETRY_MS: readonly number[] = [5_000, 30_000, 120_000];
+
+/**
+ * Loads the saved language's table. If it fails the UI shows uk (`shownLang`) while the state — and so the save —
+ * keeps the player's choice, and the table is tried again in the background; the UI switches when it arrives.
+ */
+export async function loadSavedLang(
+  lang: Lang,
+  load: (lang: Lang) => Promise<void> = loadLang,
+  retryMs: readonly number[] = LANG_RETRY_MS,
+): Promise<void> {
+  try {
+    await load(lang);
+  } catch (error) {
+    console.error('language %s failed to load; showing uk and retrying', lang, error);
+    const retry = (attempt: number): void => {
+      const wait = retryMs[attempt];
+      if (wait === undefined) return;
+      setTimeout(() => {
+        load(lang).catch(() => {
+          retry(attempt + 1);
+        });
+      }, wait);
+    };
+    retry(0);
+  }
+}
+
+async function loadGame(): Promise<Game> {
+  // Dev/test: main.tsx loaded the debug chunk before calling this.
+  const debug = __CK_DEBUG__ ? debugModules() : null;
+  if (__CK_DEBUG__ && debug) {
+    const { FROZEN_NOW, noVariants, noVisitors, parseGameDebug, presetState, showcaseTiers, tiersIgnoringUnlocks } =
+      debug.game;
     const d = parseGameDebug(window.location.search, import.meta.env.MODE);
     if (d.preset || d.frozen) {
       const seed = d.seed ?? newSeed();

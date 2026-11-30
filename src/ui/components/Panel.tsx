@@ -34,7 +34,8 @@ import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import { sheetReducer, tabOfBuilding, type SheetAction, type SheetHeights, type SheetState } from '../sheet.ts';
 import type { ZoneId } from '../../content/villages/khortytsia.layout.ts';
 import { BUY_MODES } from '../../content/economy.ts';
-import { LANGS, type GameState } from '../../core/state.ts';
+import { LANGS, type GameState, type Lang } from '../../core/state.ts';
+import { langLoaded, loadLang } from '../../i18n/index.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
 import { cultureClaimable, modifierBreakdown } from '../../core/culture-selectors.ts';
@@ -335,6 +336,29 @@ function OfflineLimit() {
 function Settings() {
   const { t, lang } = useText();
   const act = useAct();
+  // A language is set only once its table is here (en is its own chunk): never a half-translated frame. While it
+  // loads the last tap wins; if it fails the language stays as it is, a line says so (a stale deploy also reloads once,
+  // platform/chunkReload.ts) and the next tap tries again. A table that arrives after the sheet unmounted still sets
+  // the language: the player asked for it (the store outlives the component; the status update is then a no-op).
+  const chosen = useRef<Lang>(lang);
+  const [failed, setFailed] = useState(false);
+  const choose = (l: Lang): void => {
+    chosen.current = l;
+    setFailed(false);
+    if (langLoaded(l)) {
+      act({ type: 'setSettings', lang: l });
+      return;
+    }
+    loadLang(l).then(
+      () => {
+        if (chosen.current === l) act({ type: 'setSettings', lang: l });
+      },
+      (error: unknown) => {
+        console.warn('language %s failed to load', l, error);
+        if (chosen.current === l) setFailed(true);
+      },
+    );
+  };
   return (
     <section className={styles.settings}>
       <h2 className={styles.title}>{t('ui.settings.title')}</h2>
@@ -347,13 +371,16 @@ function Settings() {
             lang={l}
             aria-pressed={l === lang}
             onClick={() => {
-              act({ type: 'setSettings', lang: l });
+              choose(l);
             }}
           >
             {t(`lang.${l}`)}
           </button>
         ))}
       </div>
+      <p className={styles.langStatus} role="status">
+        {failed ? t('ui.settings.langFailed') : null}
+      </p>
     </section>
   );
 }

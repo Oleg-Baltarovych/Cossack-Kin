@@ -8,6 +8,12 @@ import { waitReady } from '../helpers/world.ts';
 
 /** In every Pixi v8 module that logs (`[PixiJS] …`, `PixiJS Error: …`); never in our own code. */
 const PIXI_MARKER = 'PixiJS';
+/**
+ * The dev/test debug chunk (ui/debug/loader.ts: game presets + URL params) that main.tsx awaits before the first render,
+ * named `__debug` in debug builds (vite.config.ts). Production has none, so it is not a start script; this test build
+ * needs it to paint at all, so it is let through (and must be: a rename would otherwise go unnoticed).
+ */
+const DEBUG_CHUNK = /^assets\/__debug-[\w-]+\.js$/;
 
 declare global {
   interface Window {
@@ -44,16 +50,19 @@ test.describe('M2-04 start chunk', () => {
     });
 
     const held: Route[] = [];
+    const debugChunks: string[] = [];
     let release = false;
     await page.route('**/*.js', async (route) => {
       const path = new URL(route.request().url()).pathname.replace(/^\/+/, '');
       // Checked and queued in one synchronous step: after `release` nothing more is held.
-      if (release || start.has(path)) await route.continue();
+      if (DEBUG_CHUNK.test(path)) debugChunks.push(path);
+      if (release || start.has(path) || DEBUG_CHUNK.test(path)) await route.continue();
       else held.push(route);
     });
 
     await page.goto('/?seed=1&freeze&time=13:00&ui=1');
     await expect(page.getByRole('banner')).toBeVisible();
+    expect(debugChunks, 'the debug chunk was let through').toHaveLength(1);
     // The world's code is still held back: something lazy was requested, no canvas yet, not ready.
     await expect.poll(() => held.length).toBeGreaterThan(0);
     await expect(page.locator('#world canvas')).toHaveCount(0);
