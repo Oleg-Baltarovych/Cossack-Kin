@@ -51,13 +51,14 @@ describe('nav icons (UI-07)', () => {
     for (const [id, img] of frames()) expect(colorStats(img, palette).ramps, id).not.toContain('gold');
   });
 
-  it('every tab has a `-dim` twin: the same shape, the ink kept px for px, every other px stone 2 or 3', () => {
+  it('every tab has a `-dim` twin: same shape, ink kept, crimson → stone 1, other fills stone 2 or 3', () => {
     const fs = frames();
     const rgb = (img: { data: Uint8Array | Uint8ClampedArray }, k: number) =>
       ((img.data[k * 4] ?? 0) << 16) | ((img.data[k * 4 + 1] ?? 0) << 8) | (img.data[k * 4 + 2] ?? 0);
     const ramp = (name: string) => palette.ramps.get(name) ?? [];
     const ink = new Set(ramp('ink'));
     const dimTones = new Set([ramp('stone')[2], ramp('stone')[3]]);
+    const crimson = new Set(ramp('crimson'));
     const tabs = NAV_ICONS.filter((id) => id.startsWith('tab-') && !id.endsWith('-dim'));
     expect(tabs).toHaveLength(5);
     for (const id of tabs) {
@@ -70,6 +71,7 @@ describe('nav icons (UI-07)', () => {
         expect(base.data[k * 4 + 3], `${id} alpha at ${String(k)}`).toBe(dim.data[k * 4 + 3]);
         if (base.data[k * 4 + 3] === 0) continue;
         if (ink.has(b)) expect(d, `${id} ink at ${String(k)}`).toBe(b);
+        else if (crimson.has(b)) expect(d, `${id} accent at ${String(k)}`).toBe(ramp('stone')[1]);
         else expect(dimTones.has(d), `${id} fill at ${String(k)}: ${d.toString(16)}`).toBe(true);
       }
     }
