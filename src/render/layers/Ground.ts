@@ -40,7 +40,7 @@ import {
   type AgentSprite,
   type PersonAnim,
 } from '../../content/agents.ts';
-import { contentWidth, createLayer, horizonY, type LayerSize, type WorldLayer } from './Layer.ts';
+import { contentWidth, createLayer, horizonY, type LayerSize, type LessMotion, type WorldLayer } from './Layer.ts';
 
 const PARALLAX = 1;
 const { w: TILE_W, h: TILE_H } = GROUND_TILE;
@@ -54,7 +54,7 @@ export interface GroundLayerOptions {
   readonly layout: WorldLayout;
   readonly frame: FrameLookup;
   /** «Менше руху»: swaying props stand upright. */
-  readonly lessMotion: boolean;
+  readonly lessMotion: LessMotion;
   /** Under rain or fog there is no direct sun, so no cloud shadows (ART-17). */
   readonly weather: Weather;
   /** Cloud shadows by tier (ART-18); `null` = auto, starts at med. */
@@ -375,7 +375,8 @@ export function createGroundLayer({
           sprite.visible = plotShown(decal.plot, scene.tiers, scene.variants);
         for (const t of plotTiles) t.sprite.texture = plotTileTexture(t, scene.tiers);
         // Day-only life (bees) is out by day and never under «менше руху».
-        const daylight = !lessMotion && emissiveLevel(cycle) < DAYTIME_PROPS.maxEmissive;
+        const still = lessMotion();
+        const daylight = !still && emissiveLevel(cycle) < DAYTIME_PROPS.maxEmissive;
         for (const { prop, sprite, shadow, anim } of placed) {
           const shown = plotShown(prop.plot, scene.tiers, scene.variants) && (prop.daytime !== true || daylight);
           sprite.visible = shown;
@@ -392,7 +393,7 @@ export function createGroundLayer({
           const a = prop.animate;
           if (!a || anim.length === 0) continue;
           const index =
-            a.kind === 'sway' ? swayFrame(ambient, a, scene.wind, lessMotion) : cycleFrame(ambient, a, scene.wind);
+            a.kind === 'sway' ? swayFrame(ambient, a, scene.wind, still) : cycleFrame(ambient, a, scene.wind);
           const texture = anim[index];
           if (texture) sprite.texture = texture;
         }

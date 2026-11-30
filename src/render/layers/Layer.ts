@@ -7,6 +7,12 @@ import type { SceneState } from '../scene.ts';
 import type { Quality } from '../settings.ts';
 import type { AgentPose } from '../agents/sim.ts';
 
+/**
+ * «Менше руху» now: read each frame, never kept at creation — the settings switch flips it while the world runs
+ * (UI-03, `WorldApp.setLessMotion`).
+ */
+export type LessMotion = () => boolean;
+
 export type LayerId = 'sky' | 'clouds' | 'far' | 'mid' | 'ground' | 'foreground' | 'fx' | 'light';
 
 /** Sizes in logical px. `viewW`/`viewH` are the worldRT size (visible columns/rows + 1 spare). */

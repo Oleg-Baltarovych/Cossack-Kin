@@ -1,15 +1,63 @@
-// «Менше руху» for DOM code that decides in script whether to move at all (plan M2-25 coins, M2-26 counters): the
-// game's own setting (`html[data-motion=reduced]`, main.tsx) or the system's prefers-reduced-motion. CSS keys off the
-// same two. The media query list is made once per window and read live (`matches`), so a call per tick allocates
-// nothing; the game's own switch is read from the dataset every time.
-const QUERY = '(prefers-reduced-motion: reduce)';
-let cached: { readonly view: Window; readonly list: MediaQueryList | null } | null = null;
+// «Менше руху» (SPEC §6.8; plan UI-03, Q9). One answer for the whole page: the player's choice in `ck.prefs`
+// («Система» follows prefers-reduced-motion, «Увімк.»/«Вимк.» beat it) or the dev/test `?still`, written by
+// `trackMotion` as `html[data-motion=reduced]`. CSS keys only on that attribute (never on the media query, or an
+// explicit «Вимк.» could not win); script reads it through `lessMotion()`; the world hears each flip through
+// `onMotionChange` (App.tsx → `world.setLessMotion`).
+import type { MotionChoice } from '../platform/prefs.ts';
+import type { PrefsStore } from './prefs.ts';
 
+const QUERY = '(prefers-reduced-motion: reduce)';
+
+/** Whether motion is reduced: `?still` always; else the explicit choice; else the system. */
+export function resolveMotion(choice: MotionChoice, systemReduced: boolean, still: boolean): boolean {
+  if (still) return true;
+  return choice === 'system' ? systemReduced : choice === 'less';
+}
+
+/** The page's answer now (the attribute `trackMotion` keeps). Allocation-free: script may call it every tick. */
 export function lessMotion(doc: Document = document): boolean {
-  if (doc.documentElement.dataset['motion'] === 'reduced') return true;
-  const view = doc.defaultView;
-  if (!view) return false;
-  if (cached?.view !== view)
-    cached = { view, list: typeof view.matchMedia === 'function' ? view.matchMedia(QUERY) : null };
-  return cached.list?.matches ?? false;
+  return doc.documentElement.dataset['motion'] === 'reduced';
+}
+
+const listeners = new Set<() => void>();
+
+/** Calls `listener` after each flip of the page's answer; returns the unsubscribe. */
+export function onMotionChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+type MediaSource = Pick<Window, 'matchMedia'>;
+
+/**
+ * Keeps `root[data-motion]` = prefs ⊕ system ⊕ `still`, live: a prefs change or a system change re-applies it and,
+ * when the answer flips, tells the `onMotionChange` listeners once. Returns the stop function (clears the attribute).
+ */
+export function trackMotion(
+  root: HTMLElement,
+  win: MediaSource,
+  prefs: Pick<PrefsStore, 'get' | 'subscribe'>,
+  still: boolean,
+): () => void {
+  const list = typeof win.matchMedia === 'function' ? win.matchMedia(QUERY) : null;
+  let reduced: boolean | null = null;
+  const apply = (): void => {
+    const next = resolveMotion(prefs.get().motion, list?.matches ?? false, still);
+    if (next === reduced) return;
+    const first = reduced === null;
+    reduced = next;
+    if (next) root.dataset['motion'] = 'reduced';
+    else delete root.dataset['motion'];
+    if (!first) for (const l of [...listeners]) l();
+  };
+  apply();
+  const stopPrefs = prefs.subscribe(apply);
+  list?.addEventListener('change', apply);
+  return () => {
+    stopPrefs();
+    list?.removeEventListener('change', apply);
+    delete root.dataset['motion'];
+  };
 }

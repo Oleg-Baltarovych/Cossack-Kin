@@ -197,12 +197,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .buy[data-hop] {
-    animation: none;
-  }
-}
-
 :global([data-motion='reduced']) .buy[data-hop] {
   animation: none;
 }

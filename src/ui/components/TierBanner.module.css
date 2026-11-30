@@ -55,12 +55,6 @@
 }
 
 /* «Менше руху»: the system setting or the game's own switch — no rise, the text simply stands and goes. */
-@media (prefers-reduced-motion: reduce) {
-  .banner {
-    animation-name: still;
-  }
-}
-
 :global([data-motion='reduced']) .banner {
   animation-name: still;
 }

@@ -38,12 +38,6 @@
 }
 
 /* «Менше руху»: the script launches none; this is the second line of defence. */
-@media (prefers-reduced-motion: reduce) {
-  .layer {
-    display: none;
-  }
-}
-
 :global([data-motion='reduced']) .layer {
   display: none;
 }

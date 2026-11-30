@@ -278,12 +278,6 @@
 }
 
 /* «Менше руху»: no pressed offset either (nothing else here moves). */
-@media (prefers-reduced-motion: reduce) {
-  .button:active:not(:disabled) {
-    transform: none;
-  }
-}
-
 :global([data-motion='reduced']) .button:active:not(:disabled) {
   transform: none;
 }

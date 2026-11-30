@@ -9,12 +9,12 @@ import type { AgentSprite } from '../../content/agents.ts';
 import { FOREGROUND, SWAY } from '../atmosphere/config.ts';
 import { foregroundAlpha, SWAY_UPRIGHT, swayFrame, type Rect } from '../sway.ts';
 import type { FrameLookup } from './Ground.ts';
-import { createLayer, horizonY, type WorldLayer } from './Layer.ts';
+import { createLayer, horizonY, type LessMotion, type WorldLayer } from './Layer.ts';
 
 export interface ForegroundLayerOptions {
   readonly layout: WorldLayout;
   readonly frame: FrameLookup;
-  readonly lessMotion: boolean;
+  readonly lessMotion: LessMotion;
 }
 
 type MutableRect = { -readonly [K in keyof Rect]: Rect[K] };
@@ -70,8 +70,9 @@ export function createForegroundLayer({ layout, frame, lessMotion }: ForegroundL
         for (const [i, pose] of agents.entries()) {
           boxes[i] = box(idleFrame(pose.sprite), pose.x + shift, horizon + pose.ground, boxes[i]);
         }
+        const still = lessMotion();
         for (const { plant, frames, sprite } of plants) {
-          const texture = frames[swayFrame(ambient, plant, scene.wind, lessMotion)];
+          const texture = frames[swayFrame(ambient, plant, scene.wind, still)];
           if (texture) sprite.texture = texture;
           sprite.alpha = foregroundAlpha(box(sprite.texture, sprite.x, sprite.y, plantBox), boxes);
         }
