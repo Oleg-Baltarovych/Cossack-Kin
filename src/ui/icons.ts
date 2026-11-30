@@ -1,5 +1,5 @@
-// The UI icon atlases (plan M2-14; M3-12 `loot`; M4-10 `culture`): `pnpm sprites` packs the 16×16 icons
-// (assets-src/gen/ui/icon, assets-src/gen/loot/icon, assets-src/gen/culture/icon) into public/atlases/<atlas>.png|json;
+// The UI icon atlases (plan M2-14; M3-12 `loot`; M4-10 `culture`; UI-07 `nav`): `pnpm sprites` packs the 16×16 icons
+// (assets-src/gen/{ui,loot,culture,nav}/icon) into public/atlases/<atlas>.png|json;
 // the DOM draws them as a CSS sprite (`components/Icon.tsx`), scaled by whole `--px` with `image-rendering: pixelated`.
 // The JSON is fetched once, on the first icon mounted (same origin: CSP `connect-src 'self'`, `img-src 'self'`). Until
 // it arrives — or if it never does — an icon is an empty box of its size: every icon stands next to its text
@@ -56,10 +56,25 @@ export const CULTURE_ICON_IDS = [
   'music',
   'customs',
 ] as const;
+/**
+ * The `nav` atlas (plan M4.5 UI-07, Q5; assets-src/gen/nav/icon): the five tabs of the bar, the settings gear, «Назад»
+ * and «Про гру». DOM-only, like `loot` and `culture`: the `ui` sheet does not grow.
+ */
+export const NAV_ICON_IDS = [
+  'tab-farm',
+  'tab-sich',
+  'tab-culture',
+  'tab-kray',
+  'tab-more',
+  'gear',
+  'back',
+  'about',
+] as const;
 export type UiIconId = (typeof ICON_IDS)[number];
 export type LootIconId = (typeof LOOT_ICON_IDS)[number];
 export type CultureIconId = (typeof CULTURE_ICON_IDS)[number];
-export type IconId = UiIconId | LootIconId | CultureIconId;
+export type NavIconId = (typeof NAV_ICON_IDS)[number];
+export type IconId = UiIconId | LootIconId | CultureIconId | NavIconId;
 
 /** The icon of a culture node or branch (exhaustive: a new node fails to compile until it has its icon). */
 export const CULTURE_ICON: Readonly<Record<CultureNodeId | CultureBranchId, CultureIconId>> = {
@@ -96,7 +111,7 @@ export interface IconAtlas {
 export type IconSource = IconAtlas | 'loading' | 'failed';
 
 const FRAME_END = '/idle/00';
-/** A frame name `<generator id>.<icon id>/idle/00` → the icon id (generator ids: `icon`, `loot-icon`, `culture-icon`). */
+/** A frame name `<generator id>.<icon id>/idle/00` → the icon id (generator ids: `icon`, `loot-icon`, `culture-icon`, `nav-icon`). */
 const frameId = (name: string, prefix: string): string | undefined =>
   name.startsWith(`${prefix}.`) && name.endsWith(FRAME_END)
     ? name.slice(prefix.length + 1, -FRAME_END.length)
@@ -157,12 +172,14 @@ const sheet = (file: string, name: string, ids: readonly IconId[], prefix: strin
 const ui = sheet('ui.json', 'UI', ICON_IDS, 'icon');
 const loot = sheet('loot.json', 'loot', LOOT_ICON_IDS, 'loot-icon');
 const culture = sheet('culture.json', 'culture', CULTURE_ICON_IDS, 'culture-icon');
+const nav = sheet('nav.json', 'nav', NAV_ICON_IDS, 'nav-icon');
 const isLoot = (id: IconId): id is LootIconId => (LOOT_ICON_IDS as readonly string[]).includes(id);
 const isCulture = (id: IconId): id is CultureIconId => (CULTURE_ICON_IDS as readonly string[]).includes(id);
+const isNav = (id: IconId): id is NavIconId => (NAV_ICON_IDS as readonly string[]).includes(id);
 
 /** The sheet of `id`, `loading` until it arrives, or `failed`; the first call starts the load. */
 export function useIconAtlas(id: IconId): IconSource {
   // Each sheet's `use` is the same hooks in the same order. An icon never changes sheets (chest → chest-open and
   // relic → silhouette stay in `loot`), so the load effect of the sheet it mounted with is the one it needs.
-  return (isLoot(id) ? loot : isCulture(id) ? culture : ui).use();
+  return (isLoot(id) ? loot : isCulture(id) ? culture : isNav(id) ? nav : ui).use();
 }

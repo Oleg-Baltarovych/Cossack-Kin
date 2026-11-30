@@ -162,6 +162,24 @@ export class Icon {
   }
 }
 
+/** A hand-shaded icon's legend: grid char → ramp shade (M4-10 culture, UI-07 nav). */
+export type Legend = Readonly<Record<string, readonly [RampName, number]>>;
+
+/** Paints a 16-row grid of 16 chars ('.' = empty) through `legend`, every px flat (hand-shaded); `finish` outlines it. */
+export function paint(i: Icon, grid: readonly string[], legend: Legend): void {
+  if (grid.length !== ICON_SIZE) throw new Error(`icon grid: ${String(grid.length)} rows`);
+  grid.forEach((row, y) => {
+    if (row.length !== ICON_SIZE) throw new Error(`icon grid: row ${String(y)} is ${String(row.length)} px`);
+    for (let x = 0; x < ICON_SIZE; x++) {
+      const c = row.charAt(x);
+      if (c === '.') continue;
+      const px = legend[c];
+      if (!px) throw new Error(`icon grid: no legend for '${c}'`);
+      i.set(x, y, px[0], px[1], { flat: true });
+    }
+  });
+}
+
 // --- the icons ---------------------------------------------------------------------------------------------------
 
 /** Дукат: a gold coin — a darker raised rim, a lighter face, a groove and a dark stamped cross (contrast on a gold button). */
