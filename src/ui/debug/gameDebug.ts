@@ -132,10 +132,9 @@ export function installGameDebug(
   notifications: Pick<MockNotifications, 'planned'>,
   prefs: Pick<PrefsStore, 'get' | 'set'>,
   saver: Saver,
+  /** The app's language loader (`ui/game.ts` `loadSavedLang`): passed in, so this module never imports `i18n/`. */
+  loadLang: (lang: Lang) => Promise<void>,
 ): () => void {
-  // i18n by a dynamic import (it is in the start chunk anyway): e2e specs load this module in Node for its types, and
-  // Node cannot import the locale JSON without an import attribute.
-  const loadLang = (lang: Lang): Promise<void> => import('../../i18n/index.ts').then((i18n) => i18n.loadLang(lang));
   const transfer = createTransfer({ store, saver, loadLang, newSeed });
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
