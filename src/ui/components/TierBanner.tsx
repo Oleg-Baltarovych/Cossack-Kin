@@ -2,7 +2,7 @@
 // celebrates at the same time (render: flash, rising standard), for the same TIER_CELEBRATION_MS. Information, not
 // decoration: a polite live region (role=status) that is always in the page, so screen readers hear each new tier; it
 // never takes taps (the world and the panel stay usable under it). It clears when its CSS animation ends — the
-// reduced-motion variant included (prefers-reduced-motion or the game's «менше руху», `data-motion`).
+// reduced-motion variant included (`html[data-motion=reduced]`: the player's «менше руху» or the system, ui/motion.ts).
 import { useCallback, useState, type CSSProperties } from 'react';
 import { TIER_CELEBRATION_MS } from '../../content/juice.ts';
 import type { GameEvent } from '../../core/events.ts';
