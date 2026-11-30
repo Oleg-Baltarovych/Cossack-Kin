@@ -32,6 +32,19 @@ const TOOTH_STARTS_CORNER = 1;
 /** Tooth starts inside the 10-px repeated tile (2-px teeth, 3-px gaps; the tile's first and last column are gaps). */
 const TOOTH_STARTS_TILE = [2, 7];
 
+/**
+ * A 2×2 iron nail in each corner post of the frame (art-director UI-08, like the plaque's): the same in all four (lit
+ * top-left stone 4, stone 2, shaded bottom-right ink 1), one px in from the outer ink edge.
+ */
+function frameNail(x: number, y: number, w: number, lipTop: number): Px {
+  const nx = x === 1 || x === w - 3 ? 0 : x === 2 || x === w - 2 ? 1 : -1;
+  const ny = y === 1 || y === lipTop - 3 ? 0 : y === 2 || y === lipTop - 2 ? 1 : -1;
+  if (nx < 0 || ny < 0) return null;
+  if (nx === 0 && ny === 0) return ['stone', 4];
+  if (nx === 1 && ny === 1) return ['ink', 1];
+  return ['stone', 2];
+}
+
 function frame(a: At): Px {
   const { w, h, slice } = a.spec;
   const lipTop = h - TEETH_ROWS;
@@ -46,11 +59,15 @@ function frame(a: At): Px {
           : TOOTH_STARTS_TILE.map((s) => s + left);
     const start = starts.find((s) => a.x === s || a.x === s + 1);
     if (start === undefined) return null;
-    if (a.y === lipTop) return a.x === start ? ['wood', 1] : ['wood', 0];
+    // A tooth's left px catches the light — not the left corner's: under the lit post it would run the post into
+    // the lip (art-director UI-08); it ends at the board's ink edge like the right post.
+    if (a.y === lipTop) return a.x === start && a.x >= left ? ['wood', 1] : ['wood', 0];
     return ['ink', 0];
   }
   // The board above the lip: its own bottom edge is the row over the teeth.
   const b: At = { ...a, bottom: lipTop - 1 - a.y };
+  const nail = frameNail(a.x, a.y, w, lipTop);
+  if (nail) return nail;
   const d = depth(b);
   if (d === 0) return ['ink', 0];
   // Border only (no `fill`): the panel's planks show through the middle.
