@@ -22,8 +22,8 @@ type Lang = (typeof LANGS)[number];
 const url = (state: string, lang: Lang, time = '13:00') =>
   `/?time=${time}&freeze&seed=1&state=${state}&ui=1&lang=${lang}`;
 const T = {
-  uk: { culture: 'Культура', heroes: 'Герої', full: 'Розгорнути панель на весь екран', up: 'Підвищити' },
-  en: { culture: 'Culture', heroes: 'Heroes', full: 'Open the panel full screen', up: 'Level up' },
+  uk: { culture: 'Культура', heroes: 'Герої', full: 'Шторка: на весь екран', up: 'Підвищити' },
+  en: { culture: 'Culture', heroes: 'Heroes', full: 'Sheet: full screen', up: 'Level up' },
 } as const;
 
 /** Tab-bar problems: a tab below one tap target, a label cut or on two lines (the bar taller than its button). */

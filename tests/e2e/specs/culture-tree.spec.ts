@@ -22,8 +22,8 @@ type Lang = (typeof LANGS)[number];
 const url = (lang: Lang, time = '13:00', still = false) =>
   `/?time=${time}&freeze&seed=1&state=culture&ui=1&lang=${lang}${still ? '&still' : ''}`;
 const T = {
-  uk: { culture: 'Культура', full: 'Розгорнути панель на весь екран', branches: 'Гілки культури', learn: /^Вивчити/ },
-  en: { culture: 'Culture', full: 'Open the panel full screen', branches: 'Culture branches', learn: /^Learn/ },
+  uk: { culture: 'Культура', full: 'Шторка: на весь екран', branches: 'Гілки культури', learn: /^Вивчити/ },
+  en: { culture: 'Culture', full: 'Sheet: full screen', branches: 'Culture branches', learn: /^Learn/ },
 } as const;
 
 /** The «Культура» tab with the sheet full screen (a half sheet's lower rows hang at «stable» on a click). */
