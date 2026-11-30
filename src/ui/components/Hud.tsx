@@ -56,21 +56,26 @@ function Amount({
   );
 }
 
-/** The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. */
-function Rate({ field, what, value }: { readonly field: SourceField; readonly what: string; readonly value: string }) {
-  const { t } = useText();
+/**
+ * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
+ * compact rate (Q16) — at larger text without «/с» (row 1 has no room for two 11-glyph chips at 360, UI-08 review); its
+ * name says the full one.
+ */
+function Rate({ field, what, rate }: { readonly field: SourceField; readonly what: string; readonly rate: Big }) {
+  const { t, num, short } = useText();
   const open = useOpenSources();
   return (
     <button
       type="button"
       className={styles.rate}
       data-chip=""
-      aria-label={t('ui.sources.label', { what, value })}
+      aria-label={t('ui.sources.label', { what, value: t('ui.hud.perSec', { value: num(rate) }) })}
       onClick={() => {
         open(field);
       }}
     >
-      {value}
+      <span className={styles.perSec}>{t('ui.hud.perSec', { value: short(rate) })}</span>
+      <span className={styles.perSecShort}>{t('ui.hud.perSecShort', { value: short(rate) })}</span>
     </button>
   );
 }
@@ -126,11 +131,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
               format={short}
               full={t('ui.hud.amount', { what: ducats, value: num(v.ducats) })}
             />
-            <Rate
-              field="incomeMult"
-              what={t('ui.sources.field.incomeMult')}
-              value={t('ui.hud.perSec', { value: short(v.ducatsPerSec) })}
-            />
+            <Rate field="incomeMult" what={t('ui.sources.field.incomeMult')} rate={v.ducatsPerSec} />
           </span>
         </p>
         <p className={styles.currency}>
@@ -142,11 +143,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
               format={short}
               full={t('ui.hud.amount', { what: glory, value: num(v.glory) })}
             />
-            <Rate
-              field="gloryMult"
-              what={t('ui.sources.field.gloryMult')}
-              value={t('ui.hud.perSec', { value: short(v.gloryPerSec) })}
-            />
+            <Rate field="gloryMult" what={t('ui.sources.field.gloryMult')} rate={v.gloryPerSec} />
           </span>
         </p>
         <button type="button" className={styles.gear} aria-label={t('ui.hud.gear')} onClick={onSettings}>

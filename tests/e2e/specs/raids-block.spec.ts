@@ -24,10 +24,10 @@ const T = {
     sich: 'Січ',
     block: 'Походи',
     squad: 'Загін',
-    sheet: 'Шторка: на весь екран',
+    sheet: 'Шторка',
     again: /^Забрати й знову/,
   },
-  en: { sich: 'Sich', block: 'Raids', squad: 'Squad', sheet: 'Sheet: full screen', again: /^Collect and send/ },
+  en: { sich: 'Sich', block: 'Raids', squad: 'Squad', sheet: 'Sheet', again: /^Collect and send/ },
 } as const;
 
 async function shot(page: Page, name: string): Promise<void> {

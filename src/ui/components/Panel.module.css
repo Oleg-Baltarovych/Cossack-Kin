@@ -85,6 +85,18 @@
   cursor: pointer;
 }
 
+/* The tab's icon box; «Край»'s lock stands just right of it, outside the 16-px icon (ui.md). */
+.tabIcon {
+  position: relative;
+  display: flex;
+}
+
+.lock {
+  position: absolute;
+  left: calc(100% + var(--px));
+  top: 0;
+}
+
 .tabLabel {
   font-size: var(--font-s);
   line-height: 1;
@@ -147,11 +159,32 @@
   height: calc(6 * var(--px));
   margin-left: calc(-12 * var(--px));
   box-sizing: border-box;
-  background: var(--ui-control);
+  /* Two dark grooves across the middle: a grip. */
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(10 * var(--px)),
+      var(--ui-edge) calc(10 * var(--px)) calc(11 * var(--px)),
+      transparent calc(11 * var(--px)) calc(12 * var(--px)),
+      var(--ui-edge) calc(12 * var(--px)) calc(13 * var(--px)),
+      transparent calc(13 * var(--px))
+    ),
+    var(--ui-control);
+  background-origin: border-box;
   border: var(--px) solid var(--ui-edge);
   box-shadow:
     inset var(--px) var(--px) 0 var(--ui-bevel-hi),
     inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-lo);
+}
+
+/* Full: the pill would lie on the HUD's рушник — the button stays (the tap cycle), the pill goes. */
+.panel[data-state='full'] .handle::before {
+  display: none;
+}
+
+.panel[data-state='full'] .handle:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
 }
 
 .handle:active::before {

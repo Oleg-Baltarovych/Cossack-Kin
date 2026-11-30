@@ -204,7 +204,7 @@ const barProblems = (page: Page) =>
       const label = t.textContent;
       if (r.width < tap - 0.5 || r.height < tap - 0.5)
         out.push(`${label}: ${r.width.toFixed(1)}×${r.height.toFixed(1)}`);
-      for (const e of t.querySelectorAll<HTMLElement>('span:not([data-icon], [data-icon] *, [data-dot])'))
+      for (const e of t.querySelectorAll<HTMLElement>(':scope > span:not([data-dot]):not(:has([data-icon]))'))
         if (e.scrollWidth > e.clientWidth + 0.5) out.push(`${label}: label cut`);
       if (bar && (r.left < bar.left - 0.5 || r.right > bar.right + 0.5)) out.push(`${label}: out of the bar`);
     }
@@ -242,13 +242,45 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
       expect(await barProblems(page)).toEqual([]);
     });
 
+  test('row 1 holds worst-case compact amounts and rates beside the gear at both text sizes (uk)', async ({ page }) => {
+    await gotoReady(page, '/?time=13:00&freeze&seed=1&state=showcase&ui=1');
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of ['normal', 'large'] as const) {
+      await page.evaluate((t) => window.__CK_GAME__?.prefs.set({ text: t }), text);
+      await expect(page.locator('html')).toHaveAttribute('data-text', text);
+      // The widest compact forms (`formatPrice`, ≤ 8 glyphs; the game is frozen, nothing rewrites them).
+      const problems = await page.evaluate(() => {
+        const header = document.querySelector('header');
+        if (!header) return ['no HUD'];
+        for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
+        for (const e of header.querySelectorAll<HTMLElement>('[data-chip] > span'))
+          e.textContent = e.nextElementSibling ? '+99,9тис./с' : '+99,9тис.';
+        const box = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
+        const [ducats, glory] = [...header.querySelectorAll('p')].map((p) => box(p.querySelector('span:last-of-type')));
+        const gear = box(header.querySelector('button[aria-label]:not([data-chip])'));
+        const inner = header.getBoundingClientRect();
+        const out: string[] = [];
+        if (!ducats || !glory) return ['no currency blocks'];
+        if (ducats.right > glory.left + 0.5)
+          out.push(`ducats ${ducats.right.toFixed(1)} over glory ${glory.left.toFixed(1)}`);
+        if (glory.right > gear.left + 0.5)
+          out.push(`glory ${glory.right.toFixed(1)} over the gear ${gear.left.toFixed(1)}`);
+        if (gear.right > inner.right) out.push('gear past the HUD');
+        for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip]'))
+          if (e.scrollWidth > e.clientWidth + 0.5) out.push(`cut: ${e.textContent}`);
+        return out;
+      });
+      expect(problems, text).toEqual([]);
+    }
+  });
+
   test('the gear opens «Ще» on its settings; «Край» stays unchosen', async ({ page }) => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=showcase&ui=1');
     // aria-disabled: Playwright would wait for it to be enabled; the player's tap lands all the same.
     await page.getByRole('tab', { name: 'Край' }).click({ force: true });
     await expect(page.getByRole('tab', { name: 'Хутір' })).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('button', { name: 'Шторка: на весь екран' }).click();
-    await page.getByRole('button', { name: 'Шторка: згорнути' }).click();
+    await page.getByRole('button', { name: 'Шторка' }).click();
+    await page.getByRole('button', { name: 'Шторка' }).click();
     await expect(page.getByRole('tabpanel')).toBeHidden();
     await page.locator('header').getByRole('button', { name: 'Налаштування' }).click();
     await expect(page.getByRole('tab', { name: 'Ще' })).toHaveAttribute('aria-selected', 'true');

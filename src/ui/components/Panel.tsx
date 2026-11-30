@@ -485,7 +485,11 @@ export function Panel({
   const [lit, setLit] = useState<RowKey | null>(null);
 
   const select = (next: Tab): void => {
-    if (isLocked(next)) return;
+    if (isLocked(next)) {
+      // Never a silent dead tap: why it is shut, read out and over the world (UI-09 may refine the words).
+      say(t('ui.kray.soon'), true);
+      return;
+    }
     setTab(next);
     setFocusTab(next);
     setCurrent(null);
@@ -516,8 +520,6 @@ export function Panel({
     const observer = new ResizeObserver(measure);
     observer.observe(parent);
     observer.observe(bar);
-    const hud = document.querySelector('header');
-    if (hud) observer.observe(hud);
     return () => {
       observer.disconnect();
     };
@@ -672,7 +674,8 @@ export function Panel({
   useEffect(() => {
     if (!lead) return;
     if (lead.kind === 'hero') setAim(heroAim(lead.id));
-    else if (lead.kind === 'settings') setAim(SETTINGS_AIM);
+    // A new object per press: React bails out on the same reference, and a second press must lead again.
+    else if (lead.kind === 'settings') setAim({ ...SETTINGS_AIM });
     else setGuide((g) => g ?? 'armed');
   }, [lead]);
   useEffect(() => {
@@ -874,6 +877,22 @@ export function Panel({
         <span className={styles.beam} aria-hidden="true">
           <FrameArt id="frame" />
         </span>
+        {/* The handle (UI-08): a pill on the beam's top edge, its tap box over the world above; a tap walks the states
+            like the old ▼ (its description says what the next tap does), a drag moves the sheet as anywhere on the bar. First in
+            the DOM, as on screen (it stands above the tabs). */}
+        <button
+          ref={toggleRef}
+          type="button"
+          className={styles.handle}
+          data-handle=""
+          aria-expanded={!collapsed}
+          aria-controls={`${base}-panel`}
+          aria-label={t('ui.sheet.handle')}
+          aria-describedby={`${base}-handle-next`}
+          onClick={() => {
+            dispatch({ type: 'toggle' });
+          }}
+        />
         <div className={styles.tabs} role="tablist" aria-label={t('ui.tabs')} onKeyDown={onKeyDown}>
           {TABS.map((id) => (
             <button
@@ -885,18 +904,34 @@ export function Panel({
               aria-selected={id === tab}
               aria-disabled={isLocked(id) || undefined}
               aria-controls={isLocked(id) ? undefined : `${base}-panel`}
-              aria-describedby={dots[id] !== null ? `${base}-dot-${id}` : undefined}
+              aria-describedby={
+                isLocked(id) ? `${base}-why-${id}` : dots[id] !== null ? `${base}-dot-${id}` : undefined
+              }
               tabIndex={id === focusTab ? 0 : -1}
               onClick={() => {
                 select(id);
               }}
             >
-              <Icon id={id === tab ? `tab-${id}` : `tab-${id}-dim`} />
+              <span className={styles.tabIcon}>
+                <Icon id={id === tab ? `tab-${id}` : `tab-${id}-dim`} />
+                {/* The lock stands outside the 16-px icon (ui.md). */}
+                {isLocked(id) && (
+                  <span className={styles.lock}>
+                    <Icon id="lock" />
+                  </span>
+                )}
+              </span>
               <span className={styles.tabLabel}>{t(`ui.tab.${id}`)}</span>
               {dots[id] !== null && <span className={styles.dot} aria-hidden="true" data-dot="" />}
             </button>
           ))}
         </div>
+        <span id={`${base}-why-kray`} hidden>
+          {t('ui.kray.soon')}
+        </span>
+        <span id={`${base}-handle-next`} hidden>
+          {t(`ui.sheet.${sheet}`)}
+        </span>
         {TABS.map((id) => {
           const key = dots[id];
           return key === null ? null : (
@@ -905,20 +940,6 @@ export function Panel({
             </span>
           );
         })}
-        {/* The handle (UI-08): a pill on the beam's top edge, its tap box over the world above; a tap walks the states
-            like the old ▼, a drag moves the sheet as anywhere on the bar. */}
-        <button
-          ref={toggleRef}
-          type="button"
-          className={styles.handle}
-          data-handle=""
-          aria-expanded={!collapsed}
-          aria-controls={`${base}-panel`}
-          aria-label={t('ui.sheet.handle', { action: t(`ui.sheet.${sheet}`) })}
-          onClick={() => {
-            dispatch({ type: 'toggle' });
-          }}
-        />
       </div>
       <div
         id={`${base}-panel`}

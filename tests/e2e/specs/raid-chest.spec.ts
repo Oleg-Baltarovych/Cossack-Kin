@@ -29,7 +29,7 @@ const T = {
     collect: 'Забрати',
     back: 'З поверненням!',
     treasury: 'Скарбниця',
-    sheet: 'Шторка: на весь екран',
+    sheet: 'Шторка',
   },
   en: {
     sich: 'Sich',
@@ -39,7 +39,7 @@ const T = {
     collect: 'Collect',
     back: 'Welcome back!',
     treasury: 'Treasury',
-    sheet: 'Sheet: full screen',
+    sheet: 'Sheet',
   },
 } as const;
 

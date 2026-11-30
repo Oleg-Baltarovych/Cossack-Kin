@@ -65,11 +65,11 @@ test.describe('M3-15 the quest strip leads to its target', () => {
     await camSettled(page);
     // The camera starts at the Sich: the field is off screen.
     expect(await buildingAt(page, 'field')).toBeNull();
-    await page.getByRole('button', { name: 'Шторка: на весь екран' }).click();
+    await page.getByRole('button', { name: 'Шторка' }).click();
     await goButton(page).click();
     await expect(page.getByRole('tab', { name: 'Хутір' })).toHaveAttribute('aria-selected', 'true');
     // Exactly half again (the bar button offers «full» only from half).
-    await expect(page.getByRole('button', { name: 'Шторка: на весь екран' })).toBeVisible();
+    await expect(page.locator('section[data-state]')).toHaveAttribute('data-state', 'half');
     await expect(fieldRow(page)).toHaveAttribute('aria-current', 'true');
     await expect(fieldRow(page)).toHaveClass(/lit/);
     // The camera glides to the field and centres it (clamped to the world).
@@ -128,7 +128,7 @@ test('M3-15 from the full sheet: a row low in the list ends wholly in view at ha
   // «Відкрий корчму»: the tavern row is near the end of the farm list, in view at full and below the fold at half — so
   // it must be measured after the sheet has snapped.
   await onChainStep(page, 'khortytsia.tavern1', '13:00');
-  await page.getByRole('button', { name: 'Шторка: на весь екран' }).click();
+  await page.getByRole('button', { name: 'Шторка' }).click();
   await expect(page.locator('section[data-state="full"]')).toBeAttached();
   const row = page.locator('li[data-target="tavern"]');
   await expect(row).toBeInViewport();

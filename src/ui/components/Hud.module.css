@@ -19,6 +19,19 @@
   color: var(--ui-body);
 }
 
+/* The full sheet meets the HUD (UI-08 review): the row behind the teeth is the lip's ink — a shadow, never the sky
+   between the HUD and the beam. Under every layer of the HUD. */
+.hud:has(~ section[data-state='full'])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(2 * var(--px));
+  z-index: -3;
+  background: var(--ui-edge);
+}
+
 /* The planks under the frame (their own layer, under the frame's): the fallback colour until the PNG is in. */
 .board {
   position: absolute;
@@ -61,6 +74,12 @@
   white-space: nowrap;
 }
 
+/* Larger text (UI-08 review): the amounts are already the big size — they keep its normal step, so two worst-case
+   amounts and the gear fit 360; the small text around them grows. */
+:global([data-text='large']) .amount {
+  font-size: var(--font-m-n, var(--font-m));
+}
+
 /* The income opens its sources (M4-14): the chip keeps the line's height; the currency block is its tap box. */
 .rate {
   composes: tapNumber from '../skin.module.css';
@@ -68,6 +87,19 @@
   line-height: 1;
   color: var(--ui-gain);
   white-space: nowrap;
+}
+
+/* Larger text: the rate chip drops «/с» (its name keeps it) — two worst-case chips and the gear fit 360 (UI-08). */
+.perSecShort {
+  display: none;
+}
+
+:global([data-text='large']) .perSec {
+  display: none;
+}
+
+:global([data-text='large']) .perSecShort {
+  display: inline;
 }
 
 /* The gear (→ «Ще» › Налаштування): a raised `control` around its 16-px icon; the tap box is ≥ 44 px around it. */
@@ -138,10 +170,26 @@
 /* The рушник (ADR 014, place 3 of 3): its strip over the lower lintel, centred; width from `rushnykWidth`. */
 .rushnyk {
   position: absolute;
-  bottom: calc(2 * var(--px));
+  bottom: 0;
   height: calc(6 * var(--px));
   isolation: isolate;
   pointer-events: none;
+}
+
+/* It drapes over the lintel: its hem row turns into a fringe of alternating linen and crimson threads, 1–2 px below
+   the lip (the crimson ones the longer). Whole `--px` steps from the strip's left edge (art-director UI-08). */
+.rushnyk::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - var(--px));
+  height: calc(3 * var(--px));
+  background:
+    repeating-linear-gradient(90deg, var(--ui-linen) 0 var(--px), var(--ui-stitch) var(--px) calc(2 * var(--px))) top /
+      100% calc(2 * var(--px)) no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 var(--px), var(--ui-stitch) var(--px) calc(2 * var(--px))) bottom /
+      100% var(--px) no-repeat;
 }
 
 /* The full value in the same format for screen readers (the rolling one on screen is aria-hidden, plan M2-26). */

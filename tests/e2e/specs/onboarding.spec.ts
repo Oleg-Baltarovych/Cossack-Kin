@@ -137,7 +137,7 @@ test.describe('M4-16 onboarding', () => {
   test('a node tapped low in the list scrolls in above its card', async ({ page }) => {
     await gotoReady(page, url('culture'));
     await page.getByRole('tab', { name: 'Культура' }).click();
-    await page.getByRole('button', { name: 'Шторка: на весь екран' }).click();
+    await page.getByRole('button', { name: 'Шторка' }).click();
     await expect(page.locator('section[data-state="full"]')).toBeVisible();
     await settled(page);
     // The node's bottom on the list's bottom edge: the card that opens would cover it.

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
-import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
+import { Panel, type Lead, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 
 const T0 = 1_763_400_000_000;
@@ -19,7 +19,9 @@ function mount(props: PanelProps = {}) {
   );
 }
 
-const toggle = () => screen.getByRole('button', { name: /^Шторка: / });
+const toggle = () => screen.getByRole('button', { name: 'Шторка' });
+/** What a tap on the handle does next (its description, UI-08 review). */
+const handleNext = () => document.getElementById(toggle().getAttribute('aria-describedby') ?? '')?.textContent;
 
 afterEach(cleanup);
 
@@ -27,16 +29,16 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
   it('starts half; the bar button walks half → full → collapsed → half with aria-expanded and a label per state', () => {
     mount();
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().getAttribute('aria-label')).toBe('Шторка: на весь екран');
+    expect(handleNext()).toBe('Тап — на весь екран');
     expect(screen.getByRole('tabpanel').hidden).toBe(false);
 
     fireEvent.click(toggle());
-    expect(toggle().getAttribute('aria-label')).toBe('Шторка: згорнути');
+    expect(handleNext()).toBe('Тап — згорнути');
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(toggle().getAttribute('aria-label')).toBe('Шторка: розгорнути');
+    expect(handleNext()).toBe('Тап — розгорнути');
     // Collapsed: only the tab bar; the list is out of the page (and of the accessibility tree).
     expect(screen.queryByRole('tabpanel')).toBeNull();
     expect(screen.getAllByRole('tab')).toHaveLength(5);
@@ -180,5 +182,35 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Налаштування' }));
     expect(onSelect).toHaveBeenLastCalledWith(null);
     expect(onZone).not.toHaveBeenCalled();
+  });
+
+  it('the gear leads again on a second press after the player moved on (a new aim per press, UI-08 review)', () => {
+    const store = createStore(createInitialState({ seed: 5, now: T0 }));
+    const at = (lead: Lead) => (
+      <GameProvider store={store} now={() => T0}>
+        <Panel initial="collapsed" lead={lead} />
+      </GameProvider>
+    );
+    const view = render(at({ kind: 'settings' }));
+    const settings = () => screen.getByRole('region', { name: 'Налаштування' });
+    expect(document.activeElement).toBe(settings());
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByRole('tab', { name: 'Хутір' }));
+    expect(screen.getByRole('tab', { name: 'Хутір' }).getAttribute('aria-selected')).toBe('true');
+    view.rerender(at({ kind: 'settings' }));
+    expect(screen.getByRole('tab', { name: 'Ще' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(settings());
+  });
+
+  it('«Край» (UI-08 review): a tap is never silent — the reason is said and shown; the tab names it as its description', () => {
+    mount();
+    const kray = screen.getByRole('tab', { name: 'Край' });
+    expect(document.getElementById(kray.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Край відкриється з Розквітом краю',
+    );
+    fireEvent.click(kray);
+    expect(kray.getAttribute('aria-selected')).toBe('false');
+    expect(screen.getAllByText('Край відкриється з Розквітом краю').length).toBeGreaterThanOrEqual(2);
   });
 });
