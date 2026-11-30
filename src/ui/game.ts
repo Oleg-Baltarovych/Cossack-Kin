@@ -8,15 +8,8 @@ import { newSeed } from '../platform/loop.ts';
 import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
 import { bootGame, createSaver, type BootNotice, type Saver } from '../platform/saves.ts';
 import { memoryStorage, webStorage } from '../platform/storage.ts';
-import {
-  FROZEN_NOW,
-  noVariants,
-  noVisitors,
-  parseGameDebug,
-  presetState,
-  showcaseTiers,
-  tiersIgnoringUnlocks,
-} from './debug/gameDebug.ts';
+import { loadLang } from '../i18n/index.ts';
+import { debugModules } from './debug/loader.ts';
 
 export interface Game {
   readonly store: GameStore;
@@ -38,8 +31,26 @@ export interface Game {
   readonly sceneVisitors?: (state: GameState) => number | null;
 }
 
+/** The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game. */
 export async function initGame(): Promise<Game> {
-  if (__CK_DEBUG__) {
+  const game = await loadGame();
+  const { lang } = game.store.getState().settings;
+  try {
+    await loadLang(lang);
+  } catch (error) {
+    // The table did not come (a stale deploy also reloads once: platform/chunkReload.ts): the game stays in uk.
+    console.error('language %s failed to load; staying in uk', lang, error);
+    game.store.dispatch({ type: 'setSettings', lang: 'uk' }, game.now());
+  }
+  return game;
+}
+
+async function loadGame(): Promise<Game> {
+  // Dev/test: main.tsx loaded the debug chunk before calling this.
+  const debug = __CK_DEBUG__ ? debugModules() : null;
+  if (__CK_DEBUG__ && debug) {
+    const { FROZEN_NOW, noVariants, noVisitors, parseGameDebug, presetState, showcaseTiers, tiersIgnoringUnlocks } =
+      debug.game;
     const d = parseGameDebug(window.location.search, import.meta.env.MODE);
     if (d.preset || d.frozen) {
       const seed = d.seed ?? newSeed();

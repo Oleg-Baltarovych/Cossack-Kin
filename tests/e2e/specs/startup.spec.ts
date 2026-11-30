@@ -8,6 +8,11 @@ import { waitReady } from '../helpers/world.ts';
 
 /** In every Pixi v8 module that logs (`[PixiJS] …`, `PixiJS Error: …`); never in our own code. */
 const PIXI_MARKER = 'PixiJS';
+/**
+ * The dev/test debug chunk (ui/debug/loader.ts: game presets + URL params) that main.tsx awaits before the first render.
+ * Production has none, so it is not a start script; this test build needs it to paint at all, so it is not held.
+ */
+const DEBUG_CHUNK = /^assets\/(gameDebug|params)-[\w-]+\.js$/;
 
 declare global {
   interface Window {
@@ -48,7 +53,7 @@ test.describe('M2-04 start chunk', () => {
     await page.route('**/*.js', async (route) => {
       const path = new URL(route.request().url()).pathname.replace(/^\/+/, '');
       // Checked and queued in one synchronous step: after `release` nothing more is held.
-      if (release || start.has(path)) await route.continue();
+      if (release || start.has(path) || DEBUG_CHUNK.test(path)) await route.continue();
       else held.push(route);
     });
 

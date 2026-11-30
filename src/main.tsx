@@ -4,24 +4,17 @@ import { installChunkReload } from './platform/chunkReload.ts';
 import { claimTab } from './platform/singleTab.ts';
 import { App } from './ui/App.tsx';
 import { OtherTab, StartError } from './ui/components/OtherTab.tsx';
+import { loadDebug } from './ui/debug/loader.ts';
 import { initGame } from './ui/game.ts';
 import './ui/global.css';
 import { trackMotion } from './ui/motion.ts';
 import { appPrefs } from './ui/prefs.ts';
 import { applyPalette, trackScale } from './ui/theme.ts';
-import { parseDebugParams } from './render/debug/params.ts';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('#root element is missing in index.html');
 
-// Palette, pixel scale and motion before the first render, so the UI never paints unstyled; all live as long as the
-// page. Device prefs (ADR 016) drive the text size (`html[data-text]` + `uiScale`) and «менше руху»
-// (`html[data-motion]` = prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live.
-const prefs = appPrefs();
 applyPalette(document.documentElement);
-trackScale(document.documentElement, window, prefs);
-const still = __CK_DEBUG__ && parseDebugParams(window.location.search, import.meta.env.MODE).still;
-trackMotion(document.documentElement, window, prefs, still);
 
 // A page restored from the back/forward cache holds a stale game (and maybe no tab lock): start over from the save.
 window.addEventListener('pageshow', (e) => {
@@ -35,6 +28,16 @@ const root = createRoot(container);
 
 // One tab owns the game (and its save); the save loads once, before React (a StrictMode double mount never reloads it).
 async function start(): Promise<void> {
+  // Dev/test: the debug chunk (presets, URL params) before anything reads it; production has none.
+  const debug = __CK_DEBUG__ ? await loadDebug() : null;
+  // Pixel scale and motion before the first render, so the UI never paints unstyled; both live as long as the page.
+  // Device prefs (ADR 016) drive the text size (`html[data-text]` + `uiScale`) and «менше руху» (`html[data-motion]` =
+  // prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live.
+  const prefs = appPrefs();
+  trackScale(document.documentElement, window, prefs);
+  const still =
+    __CK_DEBUG__ && debug ? debug.params.parseDebugParams(window.location.search, import.meta.env.MODE).still : false;
+  trackMotion(document.documentElement, window, prefs, still);
   const claim = await claimTab();
   const game = claim === 'owner' ? await initGame() : null;
   root.render(<StrictMode>{game ? <App game={game} /> : <OtherTab />}</StrictMode>);

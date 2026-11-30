@@ -2,17 +2,46 @@
 // `building.field.name`; a plural key holds CLDR forms ({ one, few, many, other }) picked by Intl.PluralRules — never by
 // gluing words by hand. `{name}` placeholders are filled from params. A missing key renders as the key itself (and
 // warns in dev/test builds) so a gap is visible, never a crash.
+// Only `uk` (the default, the first frame) is in the start scripts; every other table is its own chunk (start-chunk
+// budget, check:dist): `loadLang` fetches it, and the game shows a language only once it has loaded (ui/game.ts at
+// boot, the Settings switch) — never a half-translated frame.
 import { Big } from '../core/big.ts';
 import { dayAt } from '../core/systems/quests.ts';
 import type { Lang, NumberFormat } from '../core/state.ts';
-import en from './locales/en.json';
 import uk from './locales/uk.json';
 
 type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & { readonly other: string };
 type Entry = string | PluralForms;
 type Table = Readonly<Record<string, Entry>>;
 
-const TABLES: Readonly<Record<Lang, Table>> = { uk, en };
+const LOADERS: Readonly<Record<Exclude<Lang, 'uk'>, () => Promise<{ readonly default: Table }>>> = {
+  en: () => import('./locales/en.json'),
+};
+const tables = new Map<Lang, Table>([['uk', uk]]);
+const loading = new Map<Lang, Promise<void>>();
+
+/** Whether `lang`'s table is here: `t` can show it. `uk` always is. */
+export function langLoaded(lang: Lang): boolean {
+  return tables.has(lang);
+}
+
+/**
+ * Fetches `lang`'s table (once; callers share one request). Rejects if the chunk fails — a stale deploy also fires
+ * `vite:preloadError` (platform/chunkReload.ts) — and a later call tries again.
+ */
+export function loadLang(lang: Lang): Promise<void> {
+  if (lang === 'uk' || tables.has(lang)) return Promise.resolve();
+  let pending = loading.get(lang);
+  if (!pending) {
+    pending = LOADERS[lang]()
+      .then((m) => {
+        tables.set(lang, m.default);
+      })
+      .finally(() => loading.delete(lang));
+    loading.set(lang, pending);
+  }
+  return pending;
+}
 const plurals = new Map<Lang, Intl.PluralRules>();
 const pluralRules = (lang: Lang): Intl.PluralRules => {
   let r = plurals.get(lang);
@@ -44,7 +73,13 @@ const fill = (text: string, params: Params): string =>
 
 /** The text of `key` in `lang`; a plural key picks its form by `params.count`. */
 export function t(lang: Lang, key: string, params: Params = {}): string {
-  const entry = TABLES[lang][key];
+  const table = tables.get(lang);
+  if (!table) {
+    // A caller skipped `loadLang`: the whole text stays in uk rather than mixing in keys.
+    if (__CK_DEBUG__) console.warn('i18n: %s is not loaded (key %s)', lang, key);
+    return t('uk', key, params);
+  }
+  const entry = table[key];
   if (entry === undefined) {
     if (__CK_DEBUG__) console.warn('i18n: missing key %s (%s)', key, lang);
     return key;
