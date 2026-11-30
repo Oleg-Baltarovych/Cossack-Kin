@@ -1,15 +1,18 @@
-// `?frames` (plan UI-06): every `ui-frame` nine-slice at four box sizes on the three phones. Review shots, not baselines:
-// reports/screens/<date>/frames/frames-<project>.png plus ×6 zoom crops of each piece's largest box (top-left corner
-// with its joins, bottom-right corner) → frames-<project>-zoom-<id>.png. The seam check is automatic: inside every box
-// each device px is a palette colour (no blend = no blur, no soft seam), the layer starts on a whole device px, and a
-// colour changes only on the image-px grid — except along an axis that repeats, whose tile may sit half an image px
-// off at an odd length (frames.ts; whole device px still, so the palette check covers it).
+// `?frames` (plan UI-06): every `ui-frame` nine-slice at the sizes of debug/frameBoxes.ts on the three phones.
+// - Seam guard (functional, permanent): inside every box each device px is a palette colour (no blend = no blur, no soft
+//   seam); the piece is painted within 1 device px of where its host lands (`round(edge · dpr)`, frames.ts `frameSnap`);
+//   a colour changes only on the image-px grid — except across the run of an axis that repeats, whose tile may sit half
+//   an image px off at an odd length (whole device px still, so the palette check covers it).
+// - Review shots (@screens @frames, not baselines): reports/screens/<date>/frames/frames-<project>.png plus ×6 zoom
+//   crops of each piece's largest box (top-left and bottom-right corner with their joins) → frames-<project>-zoom-<id>.png.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { decodePng, encodePng, type RgbaImage } from '../../../tools/lib/png.ts';
-import { FRAME_IDS, FRAME_SPECS } from '../../../src/ui/frames.ts';
+import { FRAME_IDS, FRAME_SPECS, type FrameId } from '../../../src/ui/frames.ts';
+import { frameBoxes } from '../../../src/ui/debug/frameBoxes.ts';
 
 const master = JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')) as {
   ramps: Record<string, string[]>;
@@ -22,9 +25,9 @@ const ZOOM = 6;
 const CROP = 14;
 
 interface Box {
-  readonly id: string;
+  readonly id: FrameId;
   readonly box: string;
-  /** The art layer, device px. */
+  /** The host's padding box, device px (unrounded). */
   readonly x: number;
   readonly y: number;
   readonly w: number;
@@ -59,55 +62,51 @@ function sideBySide(a: RgbaImage, b: RgbaImage, gap: number): RgbaImage {
   return { width, height, data };
 }
 
-test.describe('UI-06 ui-frame nine-slices @screens @frames', () => {
-  test('every piece at four sizes: on palette, on the device grid, no seams', async ({ page }, testInfo) => {
-    await page.goto('/?frames');
-    await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 20_000 });
-    const dpr = await page.evaluate(() => window.devicePixelRatio);
-    const k = await page.evaluate(() =>
-      Math.round(
-        Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px-n')) *
-          window.devicePixelRatio,
-      ),
-    );
-    const boxes: Box[] = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('[data-box]')].map((b) => {
-        const art = b.querySelector<HTMLElement>('[data-frame]');
-        const r = art?.getBoundingClientRect() ?? new DOMRect();
-        const d = window.devicePixelRatio;
-        return {
-          id: art?.dataset['frame'] ?? '',
-          box: b.dataset['box'] ?? '',
-          x: r.left * d,
-          y: r.top * d,
-          w: r.width * d,
-          h: r.height * d,
-        };
-      }),
-    );
-    expect(boxes).toHaveLength(FRAME_IDS.length * 4);
+async function openFrames(page: Page): Promise<{ boxes: Box[]; k: number; shot: Buffer }> {
+  await page.goto('/?frames');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 20_000 });
+  const k = await page.evaluate(() =>
+    Math.round(
+      Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px-n')) *
+        window.devicePixelRatio,
+    ),
+  );
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-box]')].map((b) => {
+      const r = b.getBoundingClientRect();
+      const d = window.devicePixelRatio;
+      return {
+        id: b.dataset['id'] ?? '',
+        box: b.dataset['box'] ?? '',
+        x: r.left * d,
+        y: r.top * d,
+        w: r.width * d,
+        h: r.height * d,
+      };
+    }),
+  );
+  // The page lists exactly the sizes of frameBoxes, in order.
+  expect(boxes.map((b) => b.box)).toEqual(
+    FRAME_IDS.flatMap((id) => frameBoxes(id).map(([w, h]) => `${id}-${String(w)}x${String(h)}`)),
+  );
+  return { boxes: boxes as Box[], k, shot: await page.screenshot({ fullPage: true }) };
+}
 
-    const dir = join(screensDir(), 'frames');
-    mkdirSync(dir, { recursive: true });
-    const png = await page.screenshot({ fullPage: true });
-    writeFileSync(join(dir, `frames-${testInfo.project.name}.png`), png);
+test.describe('UI-06 ui-frame nine-slices', () => {
+  test('every piece at every size: on palette, where its host lands, on the image-px grid', async ({ page }) => {
+    const { boxes, k, shot: png } = await openFrames(page);
     const shot = decodePng(png);
-
     const problems: string[] = [];
     for (const b of boxes) {
-      const spec = FRAME_SPECS[b.id as keyof typeof FRAME_SPECS];
-      // The layer spans whole image px. Where it is painted is read from the shot: the layout rect of a transformed
-      // layer is not where Chromium paints it (frames.ts `frameSnap`); the first non-sky px across a few lines is.
-      if (Math.abs(b.w / k - Math.round(b.w / k)) > 1e-3) problems.push(`${b.box}: width ${String(b.w)}`);
-      const w = Math.round(b.w);
-      const h = Math.round(b.h);
+      // The pieces painted in the box: the border-only frame lies over a panel (FramesPage).
+      const specs = (b.id === 'frame' ? (['panel', 'frame'] as const) : [b.id]).map((id) => FRAME_SPECS[id]);
+      // Where the piece is painted, read from the shot: the first non-sky px across a few lines.
       const scan = (along: 'x' | 'y'): number => {
         let best = Number.POSITIVE_INFINITY;
         for (let i = 1; i < 4; i++) {
           const fixed = along === 'x' ? Math.round(b.y + (b.h * i) / 4) : Math.round(b.x + (b.w * i) / 4);
           for (let p = Math.floor(along === 'x' ? b.x : b.y) - k; p < best; p++) {
-            const c = along === 'x' ? rgb(shot, p, fixed) : rgb(shot, fixed, p);
-            if (c !== SKY) {
+            if ((along === 'x' ? rgb(shot, p, fixed) : rgb(shot, fixed, p)) !== SKY) {
               best = p;
               break;
             }
@@ -117,9 +116,10 @@ test.describe('UI-06 ui-frame nine-slices @screens @frames', () => {
       };
       const x0 = scan('x');
       const y0 = scan('y');
-      if (Math.abs(x0 - b.x) > k || Math.abs(y0 - b.y) > k)
-        problems.push(`${b.box}: painted at ${String(x0)},${String(y0)}`);
-      const [top, right, bottom, left] = spec.slice.map((s) => s * k) as [number, number, number, number];
+      if (Math.abs(x0 - Math.round(b.x)) > 1 || Math.abs(y0 - Math.round(b.y)) > 1)
+        problems.push(`${b.box}: painted at ${String(x0)},${String(y0)}, host at ${String(b.x)},${String(b.y)}`);
+      const w = Math.round(b.w / k) * k;
+      const h = Math.round(b.h / k) * k;
       let off = 0;
       let grid = 0;
       let firstEdge = '';
@@ -128,8 +128,12 @@ test.describe('UI-06 ui-frame nine-slices @screens @frames', () => {
           if (!PALETTE.has(rgb(shot, x, y))) off += 1;
           const rx = x - x0;
           const ry = y - y0;
-          const inRepeatX = spec.repeat[0] === 'repeat' && rx >= left && rx < w - right;
-          const inRepeatY = spec.repeat[1] === 'repeat' && ry >= top && ry < h - bottom;
+          const inRepeatX = specs.some(
+            ({ repeat, slice }) => repeat[0] === 'repeat' && rx >= slice[3] * k && rx < w - slice[1] * k,
+          );
+          const inRepeatY = specs.some(
+            ({ repeat, slice }) => repeat[1] === 'repeat' && ry >= slice[0] * k && ry < h - slice[2] * k,
+          );
           const edge =
             (rx % k !== 0 && !inRepeatX && rgb(shot, x, y) !== rgb(shot, x - 1, y)) ||
             (ry % k !== 0 && !inRepeatY && rgb(shot, x, y) !== rgb(shot, x, y - 1));
@@ -138,7 +142,15 @@ test.describe('UI-06 ui-frame nine-slices @screens @frames', () => {
       if (off > 0) problems.push(`${b.box}: ${String(off)} px off the palette (blend)`);
       if (grid > 0) problems.push(`${b.box}: ${String(grid)} colour edges inside an image px (first at ${firstEdge})`);
     }
+    expect(problems).toEqual([]);
+  });
 
+  test('review shots @screens @frames', async ({ page }, testInfo) => {
+    const { boxes, k, shot: png } = await openFrames(page);
+    const dir = join(screensDir(), 'frames');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `frames-${testInfo.project.name}.png`), png);
+    const shot = decodePng(png);
     // ×6 zoom: the largest box of each piece, its top-left and bottom-right corners with their joins.
     for (const id of FRAME_IDS) {
       const b = boxes.filter((x) => x.id === id).at(-1);
@@ -146,13 +158,12 @@ test.describe('UI-06 ui-frame nine-slices @screens @frames', () => {
       const cw = Math.min(CROP * k, Math.round(b.w));
       const ch = Math.min(CROP * k, Math.round(b.h));
       const pad = k;
-      const tl = crop(shot, Math.floor(b.x) - pad, Math.floor(b.y) - pad, cw + pad, ch + pad, ZOOM);
+      const tl = crop(shot, Math.round(b.x) - pad, Math.round(b.y) - pad, cw + pad, ch + pad, ZOOM);
       const br = crop(shot, Math.round(b.x + b.w) - cw, Math.round(b.y + b.h) - ch, cw + pad, ch + pad, ZOOM);
       writeFileSync(
         join(dir, `frames-${testInfo.project.name}-zoom-${id}.png`),
         encodePng(sideBySide(tl, br, ZOOM * 2)),
       );
     }
-    expect(problems, `dpr ${String(dpr)}`).toEqual([]);
   });
 });
