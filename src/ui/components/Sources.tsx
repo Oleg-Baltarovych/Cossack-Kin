@@ -4,6 +4,7 @@
 // (the start scripts have a budget, ui.md), loaded on the first open. Opened by a press, it focuses its action
 // («Закрити»); Tab stays inside, Esc and a tap beside the window close it, GameUi gives the focus back.
 import { useEffect, useId, useRef } from 'react';
+import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useText } from '../hooks/useText.ts';
 import type { SourceField } from '../sources.ts';
@@ -26,19 +27,7 @@ export function SourcesWindow({ field, onClose }: SourcesWindowProps) {
   useEffect(() => {
     close.current?.focus();
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      // Its own Esc: the sheet under it must not also collapse (M4-14 review).
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
+  useBackClose(onClose);
   return (
     <div
       className={styles.backdrop}

@@ -3,6 +3,7 @@
 // the return window's look (ReturnModal.module.css).
 import { useId } from 'react';
 import type { BootNotice as Notice } from '../../platform/saves.ts';
+import { useBackClose } from '../backStack.ts';
 import { useText } from '../hooks/useText.ts';
 import styles from './ReturnModal.module.css';
 
@@ -10,6 +11,8 @@ export function BootNotice({ notice, onClose }: { notice: Exclude<Notice, 'none'
   const { t } = useText();
   const titleId = useId();
   const bodyId = useId();
+  // Esc and «Назад» read it as «Гаразд» (UI-04).
+  useBackClose(onClose, notice !== 'none');
   if (notice === 'none') return null;
   return (
     <div className={styles.backdrop}>

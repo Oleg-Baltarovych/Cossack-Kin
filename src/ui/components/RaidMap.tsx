@@ -44,6 +44,7 @@ import { wholePercent } from '../../core/percent.ts';
 import type { GameState } from '../../core/state.ts';
 import { raidTier } from '../../core/systems/raids.ts';
 import { formatReturnAt } from '../../i18n/index.ts';
+import { useBackClose } from '../backStack.ts';
 import { useDeviceSnap } from '../hooks/useDeviceSnap.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useAct, useGame, useGameReader } from '../hooks/useGame.ts';
@@ -389,21 +390,7 @@ export function RaidMap({ slot, onClose }: RaidMapProps) {
     };
   }, [opening]);
 
-  const latest = useRef(onClose);
-  useEffect(() => {
-    latest.current = onClose;
-  });
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      latest.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, []);
+  useBackClose(onClose);
 
   const choose = (o: RaidOfferView): void => {
     setSelected(o.tier);
