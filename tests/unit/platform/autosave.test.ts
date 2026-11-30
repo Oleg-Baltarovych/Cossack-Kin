@@ -25,7 +25,14 @@ function fakeStore(state: GameState) {
 
 function spySaver(): Saver & { saved: GameState[] } {
   const saved: GameState[] = [];
-  return { enabled: true, failures: () => 0, save: (s) => saved.push(s), saved };
+  return {
+    enabled: true,
+    failures: () => 0,
+    save: (s) => saved.push(s),
+    writeNow: (s) => Promise.resolve(saved.push(s) > 0),
+    erase: () => Promise.resolve(true),
+    saved,
+  };
 }
 
 const STARTED: GameEvent = { type: 'RaidStarted', slot: 0, region: 'samara', tier: 'm5', returnAt: NOW };
@@ -105,6 +112,15 @@ describe('autosave on a hero (M4-04, SPEC §9.2)', () => {
       { type: 'StoryBeatReached', id: 'khortytsia.council', granted: null },
       { type: 'HeroJoined', id: 'otaman' },
     );
+    expect(saver.saved).toEqual([state]);
+  });
+
+  it('saves at once when the whole state was replaced (an import or a reset, UI-05)', () => {
+    const state = createInitialState({ seed: 1, now: NOW });
+    const store = fakeStore(state);
+    const saver = spySaver();
+    startAutosave(store, saver);
+    store.emit({ type: 'StateReplaced' });
     expect(saver.saved).toEqual([state]);
   });
 });

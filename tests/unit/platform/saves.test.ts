@@ -127,10 +127,14 @@ describe('webStorage (M1-13)', () => {
       setItem: () => {
         throw new Error('quota');
       },
+      removeItem: () => {
+        throw new Error('denied');
+      },
     };
     const storage = webStorage(() => broken);
     await expect(storage.load('a')).rejects.toThrow();
     await expect(storage.save('a', 'x')).rejects.toThrow();
+    await expect(storage.erase()).rejects.toThrow();
     const blocked = webStorage(() => {
       throw new Error('SecurityError');
     });
@@ -158,5 +162,101 @@ describe('startAutosave (M1-13, SPEC §9.5)', () => {
     stop();
     vi.advanceTimersByTime(SAVE_EVERY_MS * 3);
     expect(spy).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('saver.writeNow / erase (UI-05)', () => {
+  it('writeNow resolves true once the save is in its slot; the same state again is the same write, not a second one', async () => {
+    const storage = memoryStorage();
+    const boot = await bootGame(storage, fresh);
+    const s = game(4);
+    boot.saver.save(s);
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    const [a, b] = await slots(storage);
+    expect(a && (JSON.parse(a) as { seq: number }).seq).toBe(1);
+    expect(b).toBeNull();
+    // A changed state is a new write, into the other slot.
+    expect(await boot.saver.writeNow(game(5))).toBe(true);
+    expect((await slots(storage))[1]).not.toBeNull();
+  });
+
+  it('a failed write resolves false and the same state is written again on the next call', async () => {
+    const inner = memoryStorage();
+    let fail = true;
+    const storage: StorageService = {
+      ...inner,
+      save: (slot, data) => (fail ? Promise.reject(new Error('quota')) : inner.save(slot, data)),
+    };
+    const boot = await bootGame(storage, fresh);
+    const s = game(4);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(await boot.saver.writeNow(s)).toBe(false);
+    expect(boot.saver.failures()).toBe(1);
+    fail = false;
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    expect(boot.saver.failures()).toBe(0);
+    warn.mockRestore();
+  });
+
+  it('saving off: writeNow and erase touch nothing and resolve false', async () => {
+    const storage = memoryStorage();
+    const future = JSON.stringify({ ...(JSON.parse(encodeSave(game(9))) as object), version: SAVE_VERSION + 1 });
+    await storage.save('a', future);
+    const boot = await bootGame(storage, fresh);
+    expect(await boot.saver.writeNow(game(1))).toBe(false);
+    expect(await boot.saver.erase()).toBe(false);
+    expect(await slots(storage)).toEqual([future, null]);
+  });
+
+  it('erase removes both slots and the damaged copies — only those keys', async () => {
+    localStorage.setItem('ck.prefs', '{"v":1}');
+    localStorage.setItem('ck.save_damaged_a', 'x');
+    localStorage.setItem('ck.save_damaged_b', 'y');
+    localStorage.setItem('other', 'z');
+    const storage = webStorage(() => localStorage);
+    await storage.save('a', encodeSave(game(3)));
+    const boot = await bootGame(storage, fresh);
+    boot.saver.save(game(4));
+    expect(await boot.saver.erase()).toBe(true);
+    expect(Object.keys(localStorage).sort()).toEqual(['ck.prefs', 'other']);
+    expect(localStorage.getItem('ck.prefs')).toBe('{"v":1}');
+    // The next write starts the slots over, and a state written before the erase is written again.
+    const s = game(6);
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    expect(await boot.saver.erase()).toBe(true);
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('ck.save_'))).toHaveLength(1);
+  });
+
+  it('an erase that fails resolves false and keeps the rotation: the same state is not rewritten, the next goes on', async () => {
+    const inner = memoryStorage();
+    const storage: StorageService = { ...inner, erase: () => Promise.reject(new Error('denied')) };
+    const boot = await bootGame(storage, fresh);
+    const s = game(4);
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(await boot.saver.erase()).toBe(false);
+    warn.mockRestore();
+    const save = vi.spyOn(storage, 'save');
+    // `last` kept: the state already in slot a is not written again.
+    expect(await boot.saver.writeNow(s)).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    // `next` kept: the next state goes into b, never over a (the newest good copy).
+    expect(await boot.saver.writeNow(game(5))).toBe(true);
+    expect(save.mock.calls.map((c) => c[0])).toEqual(['b']);
+  });
+
+  it('autosave alone writes a replaced state at once (no transfer involved)', async () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    const boot = await bootGame(storage, fresh);
+    const store = createStore(game(1));
+    const stop = startAutosave(store, boot.saver);
+    store.replace(game(6));
+    await vi.advanceTimersByTimeAsync(0);
+    const a = await storage.load('a');
+    const r = a === null ? null : decodeSave(a);
+    expect(r?.ok && r.state.village.levels.field).toBe(6);
+    stop();
   });
 });

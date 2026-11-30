@@ -10,12 +10,23 @@ export interface StorageService {
   save(slot: Slot, data: string): Promise<void>;
   /** Keeps a copy of damaged saves next to the slots, once, before a fresh game writes over them. */
   backup(slot: Slot, data: string): Promise<void>;
+  /**
+   * «Скинути прогрес» (UI-05): removes the game's own keys — both slots and the damaged copies — and nothing else
+   * (`ck.prefs`, ADR 016, and every other key stay). Never a whole-storage clear. Not atomic: one key at a time, so a
+   * storage that fails midway leaves some keys. The reset is then refused and the game kept in memory; the next
+   * autosave (≤ 10 s, or the pause) writes it again with the next `seq`, which the boot loads (ADR 017); until then a
+   * boot may find only the older slot — it heals itself.
+   */
+  erase(): Promise<void>;
 }
 
 const KEY: Readonly<Record<Slot, string>> = { a: 'ck.save_a', b: 'ck.save_b' };
 const BACKUP: Readonly<Record<Slot, string>> = { a: 'ck.save_damaged_a', b: 'ck.save_damaged_b' };
 
-type KeyValue = Pick<Storage, 'getItem' | 'setItem'>;
+/** Every key a game writes (the slots and the damaged copies): what a reset removes. */
+const GAME_KEYS: readonly string[] = [...Object.values(KEY), ...Object.values(BACKUP)];
+
+type KeyValue = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export function webStorage(open: () => KeyValue = () => localStorage): StorageService {
   const attempt = <T>(run: (store: KeyValue) => T): Promise<T> => {
@@ -36,6 +47,10 @@ export function webStorage(open: () => KeyValue = () => localStorage): StorageSe
       attempt((s) => {
         if (s.getItem(BACKUP[slot]) === null) s.setItem(BACKUP[slot], data);
       }),
+    erase: () =>
+      attempt((s) => {
+        for (const key of GAME_KEYS) s.removeItem(key);
+      }),
   };
 }
 
@@ -52,6 +67,11 @@ export function memoryStorage(): StorageService & { readonly backups: ReadonlyMa
     },
     backup: (slot, data) => {
       if (!backups.has(slot)) backups.set(slot, data);
+      return Promise.resolve();
+    },
+    erase: () => {
+      slots.clear();
+      backups.clear();
       return Promise.resolve();
     },
   };

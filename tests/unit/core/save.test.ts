@@ -124,7 +124,17 @@ describe('chooseSave: two rotating slots (M1-13)', () => {
     expect(chooseSave(null, null)).toEqual({ kind: 'fresh', reason: 'empty' });
   });
 
-  it('both readable: the later one (by lastSeen), whichever slot it is in', () => {
+  it('both readable: the later write (higher seq) wins, even when its lastSeen is smaller (import, clock set back; ADR 017)', () => {
+    // The newer write holds the smaller lastSeen: an imported older game, or play after the clock was set back.
+    const replaced = encodeSave(game({ lastSeen: T0 + 60_000, field: 11 }), 41);
+    const written = encodeSave(game({ lastSeen: T0, field: 10 }), 42);
+    const r = chooseSave(replaced, written);
+    expect(r.kind === 'loaded' && [r.slot, r.state.village.levels.field, r.seq]).toEqual(['b', 10, 42]);
+    const s = chooseSave(written, replaced);
+    expect(s.kind === 'loaded' && [s.slot, s.state.village.levels.field]).toEqual(['a', 10]);
+  });
+
+  it('equal seq (saves written outside the saver, e.g. seeded by hand): the later lastSeen, whichever slot it is in', () => {
     const r = chooseSave(older, newer);
     expect(r.kind === 'loaded' && [r.slot, r.state.village.levels.field, r.fallback]).toEqual(['b', 11, false]);
     const s = chooseSave(newer, older);

@@ -28,7 +28,7 @@ import { TapFeedback } from './components/TapFeedback.tsx';
 import { TierBanner } from './components/TierBanner.tsx';
 import { WorldError } from './components/WorldError.tsx';
 import { debugModules } from './debug/loader.ts';
-import type { Game } from './game.ts';
+import { loadSavedLang, type Game } from './game.ts';
 import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useGame.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
@@ -81,7 +81,14 @@ export function App({ game }: { game: Game }) {
   useEffect(
     () =>
       __CK_DEBUG__
-        ? debugModules()?.game.installGameDebug(game.store, game.now, game.notifications, appPrefs())
+        ? debugModules()?.game.installGameDebug(
+            game.store,
+            game.now,
+            game.notifications,
+            appPrefs(),
+            game.saver,
+            loadSavedLang,
+          )
         : undefined,
     [game],
   );

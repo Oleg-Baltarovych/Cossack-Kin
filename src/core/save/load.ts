@@ -1,7 +1,9 @@
 // Which save to load from the two rotating slots (SPEC §9.5, rules/save.md; plan M1-13). Pure: the platform reads the
-// raw strings, this decides. Both readable → the later one (by `lastSeen`); one damaged → the other, flagged; both
-// damaged → a fresh game, flagged for the UI; a save from a newer game (or one too large to read: it may be one) in
-// either slot → stop: nothing may overwrite it. Equal `lastSeen` (a clock held back) → the higher write `seq`.
+// raw strings, this decides. Both readable → the later write (higher `seq`: the saver counts every write and continues
+// from the loaded slot), equal `seq` (saves not written by the saver) → the later `lastSeen` (ADR 017: an import or a
+// clock set back gives the last write a smaller `lastSeen`); one damaged → the other, flagged; both damaged → a fresh
+// game, flagged for the UI; a save from a newer game (or one too large to read: it may be one) in either slot → stop:
+// nothing may overwrite it.
 import type { GameState } from '../state.ts';
 import { decodeSave, type DecodeResult } from './serialize.ts';
 
@@ -30,7 +32,7 @@ export function chooseSave(a: string | null, b: string | null): LoadChoice {
   if (okA && okB) {
     const tA = okA.state.time.lastSeen;
     const tB = okB.state.time.lastSeen;
-    const slot: Slot = tB > tA || (tB === tA && okB.seq > okA.seq) ? 'b' : 'a';
+    const slot: Slot = okB.seq > okA.seq || (okB.seq === okA.seq && tB > tA) ? 'b' : 'a';
     const pick = slot === 'a' ? okA : okB;
     return { kind: 'loaded', state: pick.state, slot, fallback: false, seq: pick.seq };
   }
