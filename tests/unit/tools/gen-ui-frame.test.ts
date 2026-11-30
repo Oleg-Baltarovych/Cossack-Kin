@@ -107,6 +107,11 @@ describe('ui-frame nine-slices (UI-06)', () => {
     }
   });
 
+  it('only the рушник repeats on both axes (its box keeps the tile height): a 2-D repeat at a half-px phase jogs', () => {
+    const both = FRAME_IDS.filter((id) => FRAME_SPECS[id].repeat.every((r) => r === 'repeat'));
+    expect(both).toEqual(['rushnyk']);
+  });
+
   it('the рушник is linen with a crimson hem and stitches; the panel grain is one step of wood', () => {
     expect(colorStats(image('rushnyk'), palette).ramps).toEqual(['crimson', 'plaster']);
     const panel = image('panel');

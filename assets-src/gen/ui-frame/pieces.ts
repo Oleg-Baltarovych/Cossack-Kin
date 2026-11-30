@@ -135,35 +135,22 @@ function rushnyk(a: At): Px {
   return ['plaster', 4];
 }
 
-/** Deckle notches: positions along each edge where the rim steps one px inward (inside the repeated tile). */
-const DECKLE = { top: [7, 8, 15], left: [9, 10], bottom: [6, 12, 13], right: [6, 7, 16] } as const;
-/** Mottling flecks (thatch 5, 2 px wide) in the 16-px middle tile, clear of its first and last line. */
-const FLECKS: readonly (readonly [number, number])[] = [
-  [3, 2],
-  [10, 5],
-  [6, 9],
-  [12, 12],
-  [2, 13],
-];
+/** The worn corners: transparent where the two edge distances add up to less than CORNER_CUT, burnt (wood 1) just inside
+ * that diagonal, then one px of thatch 4 — a rounded, darkened corner within the 4-px slice. */
+const CORNER_CUT = 2;
 
 function parchment(a: At): Px {
-  const { slice } = a.spec;
-  if ((a.top === 0 || a.bottom === 0) && (a.left === 0 || a.right === 0)) return null; // worn corners
-  const notched = (dist: number, along: number, list: readonly number[]): number =>
-    list.includes(along) && dist <= 1 ? dist - 1 : dist;
-  const top = notched(a.top, a.x, DECKLE.top);
-  const bottom = notched(a.bottom, a.x, DECKLE.bottom);
-  const left = notched(a.left, a.y, DECKLE.left);
-  const right = notched(a.right, a.y, DECKLE.right);
-  const d = Math.min(top, bottom, left, right);
-  if (d < 0) return null;
+  // A document's surface is calm under text: straight burnt edges (exact at any stretch) and worn corners. A deckle
+  // along the edges would need `repeat`, whose half-px phase at dpr 3 jogs a device px (UI-06 spike).
+  const v = Math.min(a.top, a.bottom);
+  const hz = Math.min(a.left, a.right);
+  const corner = v + hz;
+  if (corner < CORNER_CUT) return null;
+  const d = Math.min(v, hz);
   // Age toward the edge: a burnt wood rim, then thatch 4 and 5 (raid map recipe), thatch 6 inside.
-  if (d === 0) return ['wood', 1];
-  if (d === 1) return ['thatch', 4];
+  if (d === 0 || corner <= CORNER_CUT + 1) return ['wood', 1];
+  if (d === 1 || corner === CORNER_CUT + 2) return ['thatch', 4];
   if (d === 2) return ['thatch', 5];
-  const i = a.x - slice[3];
-  const j = a.y - slice[0];
-  if (FLECKS.some(([fx, fy]) => j === fy && (i === fx || i === fx + 1))) return ['thatch', 5];
   return ['thatch', 6];
 }
 

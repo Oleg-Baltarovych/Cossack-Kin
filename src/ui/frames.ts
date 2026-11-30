@@ -6,7 +6,9 @@
 // Seam rules the art keeps (tested in gen-ui-frame.test.ts):
 // - an axis that stretches has edges (and a middle) uniform along it, so a stretch of any length is exact;
 // - an axis that repeats has equal first and last lines in its tile, and the line next to the tile on each side is
-//   the same too: a tile cut by `repeat`'s centring (half an image px at an odd length) shows nothing at the join.
+//   the same too: a tile cut by `repeat`'s centring (half an image px at an odd length) shows nothing at the join;
+// - at most one axis repeats, except where the box keeps the tile's length (the рушник's height): repeating both axes
+//   at a half-px phase jogs a tile's edges by one device px inside an image px at dpr 3 (UI-06 spike).
 //
 // The DOM draws a piece on a decoration layer at 1 css px per image px, scaled by `--px-n` and moved onto whole device
 // px (components/FrameArt.tsx): at 412@3.5 a plain `border-image` in `--px` lands its slices on whole css px, not on the
@@ -43,7 +45,7 @@ export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
   control: { w: 10, h: 10, slice: [3, 3, 3, 3], repeat: ['stretch', 'stretch'] },
   plaque: { w: 12, h: 12, slice: [4, 4, 4, 4], repeat: ['stretch', 'stretch'] },
   rushnyk: { w: 16, h: 6, slice: [0, 2, 0, 2], repeat: ['repeat', 'repeat'] },
-  parchment: { w: 24, h: 24, slice: [4, 4, 4, 4], repeat: ['repeat', 'repeat'] },
+  parchment: { w: 24, h: 24, slice: [4, 4, 4, 4], repeat: ['stretch', 'stretch'] },
 };
 
 /** The standalone atlas (and PNG name without `.png`) of a piece. */
