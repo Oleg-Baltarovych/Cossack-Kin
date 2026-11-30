@@ -24,6 +24,14 @@ export interface Saver {
   /** false when saving could destroy something (newer save, unreadable storage): saves are dropped. */
   readonly enabled: boolean;
   save(state: GameState): void;
+  /**
+   * Writes `state` now and resolves whether it is in its slot (false: saving off, or the write failed). The state the
+   * last write already holds (in flight or done) is not written again — its result is shared: an import is written
+   * once though autosave and the import both ask (UI-05). After a failed write the same state is written again.
+   */
+  writeNow(state: GameState): Promise<boolean>;
+  /** Removes both slots and the damaged copies (a reset, UI-05); false when saving is off or the storage refused. */
+  erase(): Promise<boolean>;
   /** Writes that failed in a row (quota, storage gone); 0 after a success. */
   failures(): number;
 }
@@ -40,24 +48,54 @@ export function createSaver(storage: StorageService, lastSlot: Slot | null, last
   let next: Slot = lastSlot === null ? 'a' : other(lastSlot);
   let seq = lastSeq;
   let failed = 0;
-  return {
-    enabled,
-    failures: () => failed,
-    save(state) {
-      if (!enabled) return;
-      const slot = next;
-      next = other(slot);
-      seq += 1;
-      // A failed write (quota) leaves the other slot as the good copy; the next save tries again.
-      storage.save(slot, encodeSave(state, seq)).then(
+  /** The last write: its state and outcome (`ok` null while in flight). */
+  let last: { state: GameState; done: Promise<boolean>; ok: boolean | null } | null = null;
+  const writeNow = (state: GameState): Promise<boolean> => {
+    if (!enabled) return Promise.resolve(false);
+    if (last?.state === state && last.ok !== false) return last.done;
+    const slot = next;
+    next = other(slot);
+    seq += 1;
+    // A failed write (quota) leaves the other slot as the good copy; the next save tries again.
+    const write: { state: GameState; done: Promise<boolean>; ok: boolean | null } = {
+      state,
+      ok: null,
+      done: storage.save(slot, encodeSave(state, seq)).then(
         () => {
           failed = 0;
+          write.ok = true;
+          return true;
         },
         (error: unknown) => {
           failed += 1;
+          write.ok = false;
           console.warn('save to slot %s failed', slot, error);
+          return false;
         },
-      );
+      ),
+    };
+    last = write;
+    return write.done;
+  };
+  return {
+    enabled,
+    failures: () => failed,
+    writeNow,
+    save(state) {
+      void writeNow(state);
+    },
+    async erase() {
+      if (!enabled) return false;
+      try {
+        await storage.erase();
+      } catch (error) {
+        console.warn('erasing the save failed', error);
+        return false;
+      }
+      // The slots are empty: the next write (whatever its state) is a new one, in slot a.
+      last = null;
+      next = 'a';
+      return true;
     },
   };
 }
