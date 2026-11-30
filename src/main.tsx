@@ -6,19 +6,22 @@ import { App } from './ui/App.tsx';
 import { OtherTab, StartError } from './ui/components/OtherTab.tsx';
 import { initGame } from './ui/game.ts';
 import './ui/global.css';
+import { trackMotion } from './ui/motion.ts';
+import { appPrefs } from './ui/prefs.ts';
 import { applyPalette, trackScale } from './ui/theme.ts';
 import { parseDebugParams } from './render/debug/params.ts';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('#root element is missing in index.html');
 
-// Palette and pixel scale before the first render, so the UI never paints unstyled; both live as long as the page.
+// Palette, pixel scale and motion before the first render, so the UI never paints unstyled; all live as long as the
+// page. Device prefs (ADR 016) drive the text size (`html[data-text]` + `uiScale`) and «менше руху»
+// (`html[data-motion]` = prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live.
+const prefs = appPrefs();
 applyPalette(document.documentElement);
-trackScale(document.documentElement);
-// «Менше руху» (SPEC §6.8) for the DOM: CSS keys reduced motion off `data-motion` as well as prefers-reduced-motion.
-// Until the settings screen (M2) the game's switch is the dev/test `?still` (the world reads the same flag).
-if (__CK_DEBUG__ && parseDebugParams(window.location.search, import.meta.env.MODE).still)
-  document.documentElement.dataset.motion = 'reduced';
+trackScale(document.documentElement, window, prefs);
+const still = __CK_DEBUG__ && parseDebugParams(window.location.search, import.meta.env.MODE).still;
+trackMotion(document.documentElement, window, prefs, still);
 
 // A page restored from the back/forward cache holds a stale game (and maybe no tab lock): start over from the save.
 window.addEventListener('pageshow', (e) => {

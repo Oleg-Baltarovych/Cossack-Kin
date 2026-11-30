@@ -134,8 +134,8 @@ export interface WorldApp {
    */
   readonly onZoneChange: (listener: (zone: ZoneId) => void) => () => void;
   /**
-   * «Менше руху» at runtime (the settings screen, M2): the camera (no glide, no coast) and the ambient clock follow at
-   * once; plants, coins and particle budgets still take the value the world was created with.
+   * «Менше руху» at runtime (the settings switch, UI-03): every part of the world follows from the next frame — camera
+   * (no glide, no coast), ambient clock, plants, smoke, sparks, dust, fireflies, splashes, coins, glints, builds, shake.
    */
   setLessMotion(on: boolean): void;
   /** What the game shows (plots by tier, wind); render/bridge.ts sets it from store events (M1-19). */
@@ -268,6 +268,13 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     const layout = WORLD;
     // One seed for the cosmetic RNG and the agents (`?seed` in dev/test, else random): frozen frames repeat.
     const seed = settings.seed ?? Math.floor(Math.random() * 2 ** 32);
+    /**
+     * «Менше руху» now: the settings switch flips it while the world runs (`setLessMotion`, UI-03); every part reads it
+     * per frame through `stillNow` — the camera, the ambient clock, agents, plants, smoke, sparks, dust, fireflies,
+     * rain splashes, coins, glints, builds and the shake.
+     */
+    let lessMotion = settings.lessMotion;
+    const stillNow = (): boolean => lessMotion;
     // People on the path graph (M2-16, M2-18): a pure pool stepped in whole ticks on the animation clock, never game
     // state; made on the first frame, so villagers start where that hour and the buildings standing put them. Made
     // once per world: a resize (`applyViewport`) only re-lays the layers and never touches the driver, so nobody
@@ -286,7 +293,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       visit: null,
       builds: undefined,
       raids: undefined,
-      lessMotion: settings.lessMotion,
+      lessMotion,
       heroes: undefined,
     };
     // The visitors' timetable (M2-21): the core's, on the game's seed and time, read through the scene's feed.
@@ -303,7 +310,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       layout,
       frame: findFrame,
       quality: settings.quality ?? AUTO_QUALITY.start,
-      lessMotion: settings.lessMotion,
+      lessMotion: stillNow,
       swatch: __CK_DEBUG__ ? frame(atlases, 'debug', 'swatch/idle/00') : undefined,
     });
     disposers.push(() => {
@@ -323,7 +330,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       frame: sceneFrame,
       weather: settings.weather,
       quality: settings.quality ?? AUTO_QUALITY.start,
-      lessMotion: settings.lessMotion,
+      lessMotion: stillNow,
     });
     // Night light (M4-15a, ADR 015): fires, windows, torches and the beacon light the graded world through a light map.
     const lightMap = createLightMap({ layout, findFrame, figures, probe: __CK_DEBUG__ && settings.lightProbe });
@@ -351,13 +358,13 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     // Tap coins over the world, after the grade (UI feedback: as bright at night as at noon, art-director M1-19).
     const coins = createCoinFx(
       Array.from({ length: 4 }, (_, i) => sceneFrame(`coin/idle/${String(i).padStart(2, '0')}`)),
-      settings.lessMotion,
+      stillNow,
     );
     worldTop.addChild(coins.container);
     // The work-done glint over a villager (M2-18): its own look, never the coin (it is no income).
     const glints = createCoinFx(
       Array.from({ length: 4 }, (_, i) => sceneFrame(`glint/idle/${String(i).padStart(2, '0')}`)),
-      settings.lessMotion,
+      stillNow,
       WORK_GLINT,
     );
     worldTop.addChild(glints.container);
@@ -371,13 +378,11 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     // confetti and the flash after the grade, like the coins.
     // The builders' knocks (M2-18): counted for the debug stats until the audio (M7) plays them.
     let knocks = 0;
-    /** «Менше руху» now (the settings screen may change it while the world runs: `setLessMotion`). */
-    let lessMotion = settings.lessMotion;
     const groundLayer = layers.find((l) => l.id === 'ground');
     const build = createBuildFx(
       layout,
       sceneFrame,
-      () => lessMotion,
+      stillNow,
       () => horizonY(target.height),
       () => {
         knocks += 1;

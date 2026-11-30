@@ -14,7 +14,7 @@ import { sparks } from './atmosphere/nightLights.ts';
 import { claimParticles } from './fx/registry.ts';
 import type { Quality } from './settings.ts';
 import { propFrames } from './layers/Ground.ts';
-import { horizonY, type LayerSize } from './layers/Layer.ts';
+import { horizonY, type LayerSize, type LessMotion } from './layers/Layer.ts';
 import type { AgentPose } from './agents/sim.ts';
 import { GUARD_ANIMS, GUARD_SPRITES } from '../content/agents.ts';
 import { rampColor } from './palette.ts';
@@ -33,7 +33,7 @@ export interface PostGradeOptions {
   readonly swatch?: Texture | undefined;
   readonly quality: Quality;
   /** «Менше руху»: no sparks (the flame holds one frame through the still `ambient` time). */
-  readonly lessMotion: boolean;
+  readonly lessMotion: LessMotion;
 }
 
 export interface PostGrade {
@@ -94,8 +94,13 @@ export function createPostGrade({ layout, frame, swatch, quality, lessMotion }: 
   const torchFrame = (sprite: string, index: number): Texture | null => torchFrames.get(sprite)?.[index] ?? null;
   const claim = claimParticles();
   let sparkLimit = 0;
+  let tier = quality;
+  /** The «менше руху» the limit was set for: a flip re-applies it on the next frame. */
+  let stillLimit = lessMotion();
   const setQuality = (q: Quality): void => {
-    sparkLimit = lessMotion ? 0 : Math.min(FIRE.sparks, QUALITY_TIERS[q].sparks);
+    tier = q;
+    stillLimit = lessMotion();
+    sparkLimit = stillLimit ? 0 : Math.min(FIRE.sparks, QUALITY_TIERS[q].sparks);
     claim.set(fires.length * sparkLimit);
   };
   setQuality(quality);
@@ -120,6 +125,7 @@ export function createPostGrade({ layout, frame, swatch, quality, lessMotion }: 
       emissive.alpha = Math.min(1, Math.max(0, level));
     },
     update: (seconds, scene, agents) => {
+      if (lessMotion() !== stillLimit) setQuality(tier);
       if (!emissive.visible) return;
       let lit = 0;
       for (const pose of agents) {

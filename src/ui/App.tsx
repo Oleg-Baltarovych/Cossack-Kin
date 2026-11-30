@@ -30,6 +30,8 @@ import type { Game } from './game.ts';
 import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useGame.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
+import { lessMotion, onMotionChange } from './motion.ts';
+import { appPrefs } from './prefs.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
 import { SourcesContext, type SourceField } from './sources.ts';
@@ -65,7 +67,10 @@ export function App({ game }: { game: Game }) {
     };
   }, [game]);
 
-  useEffect(() => (__CK_DEBUG__ ? installGameDebug(game.store, game.now, game.notifications) : undefined), [game]);
+  useEffect(
+    () => (__CK_DEBUG__ ? installGameDebug(game.store, game.now, game.notifications, appPrefs()) : undefined),
+    [game],
+  );
 
   // The world reads the game through the bridge (render/bridge.ts): events and selectors only. Pixi and the scene are a
   // lazy chunk (M2-04): the HUD and the panel paint first, the world joins when its code and atlases arrive.
@@ -75,11 +80,19 @@ export function App({ game }: { game: Game }) {
       chunksLoaded();
       return signal.aborted
         ? null
-        : render.startWorld(host, game.store, game.sceneTiers, game.sceneVariants, game.sceneVisitors);
+        : render.startWorld(host, game.store, game.sceneTiers, game.sceneVariants, game.sceneVisitors, lessMotion());
     },
     [game],
   );
   const { world, failed, retry } = useWorld(hostRef, startWorld);
+  // «Менше руху» live (UI-03): the world follows every flip of the page's answer (prefs ⊕ system ⊕ `?still`).
+  useEffect(() => {
+    if (!world) return;
+    world.setLessMotion(lessMotion());
+    return onMotionChange(() => {
+      world.setLessMotion(lessMotion());
+    });
+  }, [world]);
 
   return (
     <GameProvider store={game.store} now={game.now}>

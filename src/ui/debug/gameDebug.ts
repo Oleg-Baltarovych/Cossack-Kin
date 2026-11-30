@@ -30,6 +30,8 @@ import { maxCossacks, sichUnlocked, villageOf } from '../../core/modifiers.ts';
 import { visualTiers, type VisualTiers } from '../../core/selectors.ts';
 import { applyOffline } from '../../core/offline.ts';
 import type { MockNotifications, PlannedNotification } from '../../platform/notifications.ts';
+import type { Prefs } from '../../platform/prefs.ts';
+import type { PrefsPatch, PrefsStore } from '../prefs.ts';
 import { isDebugMode } from '../../render/debug/modes.ts';
 import { MAX_PARAM_LENGTH, parseDebugParams } from '../../render/debug/params.ts';
 
@@ -92,6 +94,11 @@ export interface GameDebugHandle {
   readonly dispatch: (action: Action) => readonly string[];
   /** The «загін повернувся» plan the platform scheduled (M3-16), in `at` order; nothing is shown on the web. */
   readonly notifications: () => readonly PlannedNotification[];
+  /**
+   * The device prefs (UI-03, ADR 016) until the settings page (UI-12): read them, or change them live as the switch will
+   * (the store re-validates the patch; a debug page keeps prefs in memory, a normal page writes `ck.prefs`).
+   */
+  readonly prefs: { readonly get: () => Prefs; readonly set: (patch: PrefsPatch) => void };
 }
 
 declare global {
@@ -105,11 +112,18 @@ export function installGameDebug(
   store: GameStore,
   now: () => number,
   notifications: Pick<MockNotifications, 'planned'>,
+  prefs: Pick<PrefsStore, 'get' | 'set'>,
 ): () => void {
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.dispatch(action, now()).map((e) => e.type),
     notifications: () => notifications.planned(),
+    prefs: {
+      get: () => prefs.get(),
+      set: (patch) => {
+        prefs.set(patch);
+      },
+    },
   };
   window.__CK_GAME__ = handle;
   return () => {

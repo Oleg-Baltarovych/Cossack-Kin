@@ -211,14 +211,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .march,
-  .marker[data-lit],
-  .listButton[data-lit] {
-    animation: none;
-  }
-}
-
 :global([data-motion='reduced']) .march,
 :global([data-motion='reduced']) .marker[data-lit],
 :global([data-motion='reduced']) .listButton[data-lit] {
@@ -468,12 +460,6 @@
 .button:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .button:active:not(:disabled) {
-    transform: none;
-  }
 }
 
 :global([data-motion='reduced']) .button:active:not(:disabled) {

@@ -14,7 +14,8 @@ export type { GameView, TiersOf, VariantsOf, VisitorsOf } from './bridge.ts';
  * tree-shaken (checked by `pnpm check:dist`). With `game` the scene follows it from the very first frame
  * (render/bridge.ts); its tap listener comes first, so a tap's coin knows where to pop. `tiersOf` is a dev/test
  * override of the plots' tiers (`?state=tiers`), `variantsOf` of their cosmetic variants (`?state=showcase` pins none),
- * `visitorsOf` of the visitors' seed (`?state=showcase`: none); production passes none of them.
+ * `visitorsOf` of the visitors' seed (`?state=showcase`: none); production passes none of them. `lessMotion` is the
+ * page's «менше руху» at start (ui/motion.ts, which already folds in `?still`); later flips go to `setLessMotion`.
  */
 export async function startWorld(
   host: HTMLElement,
@@ -22,10 +23,12 @@ export async function startWorld(
   tiersOf?: TiersOf,
   variantsOf?: VariantsOf,
   visitorsOf?: VisitorsOf,
+  lessMotion = false,
 ): Promise<WorldApp> {
-  const settings = __CK_DEBUG__
+  const base = __CK_DEBUG__
     ? toRenderSettings(parseDebugParams(window.location.search, import.meta.env.MODE))
     : DEFAULT_RENDER_SETTINGS;
+  const settings = { ...base, lessMotion: base.lessMotion || lessMotion };
   let world: WorldApp;
   try {
     world = await createWorldApp(host, settings);

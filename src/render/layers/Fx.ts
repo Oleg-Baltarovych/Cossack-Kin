@@ -10,7 +10,7 @@ import { claimParticles } from '../fx/registry.ts';
 import { smokePuffs, stillPlume, type Puff } from '../fx/smoke.ts';
 import { plotShown } from '../scene.ts';
 import type { Quality } from '../settings.ts';
-import { createLayer, horizonY, type WorldLayer } from './Layer.ts';
+import { createLayer, horizonY, type LessMotion, type WorldLayer } from './Layer.ts';
 
 /**
  * A chimney is drawn while its mouth is within this many px of the view: a puff is ≤ 9 px wide and a gale bends the
@@ -23,7 +23,7 @@ const MAX_PUFFS = Math.max(...Object.values(QUALITY_TIERS).map((t) => t.smoke));
 export interface FxLayerOptions {
   readonly layout: WorldLayout;
   readonly frame: (name: string) => Texture;
-  readonly lessMotion: boolean;
+  readonly lessMotion: LessMotion;
   /** `null` = auto, starts at med. */
   readonly quality: Quality | null;
 }
@@ -83,15 +83,16 @@ export function createFxLayer({ layout, frame, lessMotion, quality }: FxLayerOpt
         // claim is the world-wide worst case (`.claude/rules/render.md` «World and scene»), so the budget reading does not jump with
         // the camera — only the drawing is culled.
         let live = 0;
+        const still = lessMotion();
         for (const { prop, vent, x, sprites } of chimneys) {
           const shown = plotShown(prop.plot, scene.tiers, scene.variants);
-          if (shown && !lessMotion) live += perChimney;
+          if (shown && !still) live += perChimney;
           if (!shown || x < camX - CULL_MARGIN || x > camX + viewW + CULL_MARGIN) {
             hide(sprites, 0);
             continue;
           }
           const at = { x, y: horizon + prop.ground - vent.lift, seed: x };
-          const puffs: readonly Puff[] = lessMotion
+          const puffs: readonly Puff[] = still
             ? stillPlume(at, scene.wind)
             : smokePuffs(ambient, at, scene.wind, perChimney);
           for (let i = 0; i < puffs.length; i++) {

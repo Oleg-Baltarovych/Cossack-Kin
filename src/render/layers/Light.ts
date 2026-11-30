@@ -50,7 +50,7 @@ import { cloudX } from './Clouds.ts';
 import { createRain } from './rainLayer.ts';
 import { hazeCover } from '../zones.ts';
 import { airHaze, PLANE_ROWS } from './landscape.ts';
-import { contentWidth, createLayer, horizonY, type LayerSize, type WorldLayer } from './Layer.ts';
+import { contentWidth, createLayer, horizonY, type LayerSize, type LessMotion, type WorldLayer } from './Layer.ts';
 
 const MAX_ROWS = Math.max(FOG.bandRows + FOG.leadRows, HAZE_BAND.rows[1]);
 const ADD: BLEND_MODES = 'add';
@@ -91,7 +91,7 @@ export interface LightLayerOptions {
   readonly quality: Quality | null;
   readonly layout: WorldLayout;
   /** «Менше руху»: no dust, fireflies or splashes; everything else holds a still frame (ART-18). */
-  readonly lessMotion: boolean;
+  readonly lessMotion: LessMotion;
 }
 
 export function createLightLayer({ weather, quality, layout, lessMotion }: LightLayerOptions): WorldLayer {
@@ -106,7 +106,6 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
     const flyLayer = new Container({ label: 'fireflies' });
     // Rain (ART-17) right after the haze band: normal blend, so haze and rain are one batch.
     const rain = weather === 'rain' ? createRain(layout) : null;
-    rain?.setBudget(lessMotion ? 0 : budget.splashes, budget.rainFar);
     container.addChild(haze, ...(rain ? [rain.container] : []), rays, dust, flyLayer);
     // A firefly at its blink peak: the lit px with a dim + of 4 neighbours (1/4), white so the tint colours it.
     const flyPeakBuf = cpuTexture(
@@ -134,9 +133,13 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
     const claim = claimParticles();
     let dustLimit = 0;
     let flyLimit = 0;
+    /** The «менше руху» the limits were set for: a flip re-applies them on the next frame. */
+    let stillBudget = lessMotion();
     const applyBudget = (): void => {
-      dustLimit = lessMotion ? 0 : Math.min(RAYS.dust, budget.dust);
-      flyLimit = lessMotion ? 0 : Math.min(flies.length, budget.fireflies);
+      stillBudget = lessMotion();
+      dustLimit = stillBudget ? 0 : Math.min(RAYS.dust, budget.dust);
+      flyLimit = stillBudget ? 0 : Math.min(flies.length, budget.fireflies);
+      rain?.setBudget(stillBudget ? 0 : budget.splashes, budget.rainFar);
       claim.set(dustLimit + flyLimit);
     };
     applyBudget();
@@ -260,11 +263,11 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
         variant = rayVariant(q);
         tier = variant === 'occlusion-full' ? RAYS.high : RAYS.med;
         budget = QUALITY_TIERS[q];
-        rain?.setBudget(lessMotion ? 0 : budget.splashes, budget.rainFar);
         applyBudget();
         if (size) rebuild(size);
       },
       update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY }) => {
+        if (lessMotion() !== stillBudget) applyBudget();
         if (!size || !hazeBuf) return;
         const bucket = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
         if (bucket !== hazeKey) {

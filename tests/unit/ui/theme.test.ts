@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import master from '../../../assets-src/palettes/master.json';
-import { applyPalette, roleColors, UI_RECIPES, UI_ROLES, uiScale } from '../../../src/ui/theme.ts';
+import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
+import { applyPalette, roleColors, trackScale, UI_RECIPES, UI_ROLES, uiScale } from '../../../src/ui/theme.ts';
 
 const UI_DIR = join(import.meta.dirname, '../../../src/ui');
 
@@ -38,6 +39,66 @@ describe('uiScale (M1-17)', () => {
       expect(s.tap - s.px).toBeLessThan(44);
     }
     expect(uiScale(412, 915, 3.5).tap).toBeCloseTo((39 * 4) / 3.5, 9);
+  });
+});
+
+describe('uiScale larger text (UI-03, Q2)', () => {
+  /** Device px per font px of a font size in css px. */
+  const device = (size: number, dpr: number): number => (size * dpr) / 8;
+
+  it.each([
+    // css w, h, dpr → normal small/medium device px per font px → large
+    [360, 800, 3, 4, 6, 5, 7],
+    [390, 844, 3, 4, 6, 5, 7],
+    [412, 915, 3.5, 5, 8, 6, 9],
+  ] as const)('%i×%i@%s: %i/%i → %i/%i device px; --px and --tap unchanged', (w, h, dpr, s, m, ls, lm) => {
+    const normal = uiScale(w, h, dpr, 'normal');
+    const large = uiScale(w, h, dpr, 'large');
+    expect(uiScale(w, h, dpr)).toEqual(normal);
+    expect(device(normal.fontS, dpr)).toBeCloseTo(s, 9);
+    expect(device(normal.fontM, dpr)).toBeCloseTo(m, 9);
+    expect(device(large.fontS, dpr)).toBeCloseTo(ls, 9);
+    expect(device(large.fontM, dpr)).toBeCloseTo(lm, 9);
+    expect(large.px).toBe(normal.px);
+    expect(large.tap).toBe(normal.tap);
+  });
+});
+
+describe('trackScale follows the text pref live (UI-03)', () => {
+  it('writes html[data-text] and the font vars, and rewrites them when the pref changes', () => {
+    const vars = new Map<string, string>();
+    const dataset: Record<string, string> = {};
+    const root = {
+      dataset,
+      style: { setProperty: (k: string, v: string) => vars.set(k, v) },
+    } as unknown as HTMLElement; // a stub: only dataset + setProperty are read
+    const win = {
+      innerWidth: 390,
+      innerHeight: 844,
+      devicePixelRatio: 3,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    let text: 'normal' | 'large' = 'normal';
+    const listeners = new Set<() => void>();
+    const prefs = {
+      get: () => ({ ...DEFAULT_PREFS, text }),
+      subscribe: (l: () => void) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+    };
+    const stop = trackScale(root, win, prefs);
+    expect(dataset['text']).toBe('normal');
+    expect(vars.get('--font-s')).toBe(`${String(uiScale(390, 844, 3).fontS)}px`);
+    text = 'large';
+    for (const l of listeners) l();
+    expect(dataset['text']).toBe('large');
+    expect(vars.get('--font-s')).toBe(`${String(uiScale(390, 844, 3, 'large').fontS)}px`);
+    expect(vars.get('--font-m')).toBe(`${String(uiScale(390, 844, 3, 'large').fontM)}px`);
+    expect(vars.get('--px')).toBe('1px');
+    stop();
+    expect(listeners.size).toBe(0);
   });
 });
 

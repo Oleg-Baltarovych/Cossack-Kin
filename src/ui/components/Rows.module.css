@@ -176,12 +176,6 @@
 }
 
 /* «Менше руху»: the script sets no mark; this is the second line of defence. */
-@media (prefers-reduced-motion: reduce) {
-  .buy[data-hop] {
-    animation: none;
-  }
-}
-
 :global([data-motion='reduced']) .buy[data-hop] {
   animation: none;
 }

@@ -31,6 +31,7 @@ paths:
 ## World and scene
 - Read only `KHORTYTSIA_WORLD`. Cull off-view sprites with `renderable` (`cull.ts`), never `visible` — plots own `visible`. Particle claims are world-wide worst cases.
 - Layers with parallax < 1 and the cloud-shadow tiles are world-phased; a world change can legitimately move far-plane pixels.
+- «Менше руху» is live (UI-03): layers, fx and post-grade take `lessMotion: LessMotion` (a getter) and read it per frame; a budget derived from it (sparks, dust, fireflies, splashes) re-applies when the value flips — never capture the boolean at creation.
 - Light-pool flicker seeds count by prop index: inserting props before an existing one shifts night shots — re-check night @screens after any insert. Smoke seeds use the mouth's world x.
 - Build fx: every layer reads the `shown` scene from `BuildFx.present`, never `scene`; `build.world`/`build.top` need the camera offset each frame. Build timing is real ms, so `?freeze` shots step with `clock.runFor`.
 - `createCoinFx` takes each frame's own anchor (`defaultAnchor`), never 0.5. Client ↔ ground mapping only through `screenMap.ts`.

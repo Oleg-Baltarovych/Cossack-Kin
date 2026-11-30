@@ -27,12 +27,6 @@
   transition: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .panel {
-    transition: none;
-  }
-}
-
 :global([data-motion='reduced']) .panel {
   transition: none;
 }

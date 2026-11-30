@@ -35,14 +35,13 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .floater {
-    animation: fade 400ms steps(2, end) forwards;
-  }
+/* «Менше руху» (html[data-motion], ui/motion.ts): no rise, the number fades where it was. */
+:global([data-motion='reduced']) .floater {
+  animation: fade 400ms steps(2, end) forwards;
+}
 
-  @keyframes fade {
-    to {
-      opacity: 0;
-    }
+@keyframes fade {
+  to {
+    opacity: 0;
   }
 }

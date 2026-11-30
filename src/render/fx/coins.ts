@@ -4,6 +4,7 @@
 // short. Pooled, counted in the particle registry.
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { COIN } from '../atmosphere/config.ts';
+import type { LessMotion } from '../layers/Layer.ts';
 import { claimParticles } from './registry.ts';
 
 export interface CoinFx {
@@ -33,7 +34,7 @@ export interface RiseLook {
 }
 
 /** A pool of rising sprites: the tap coin (`COIN`), or the work glint (M2-18, `WORK_GLINT`). */
-export function createCoinFx(frames: readonly Texture[], lessMotion: boolean, look: RiseLook = COIN): CoinFx {
+export function createCoinFx(frames: readonly Texture[], lessMotion: LessMotion, look: RiseLook = COIN): CoinFx {
   const first = frames[0];
   if (!first) throw new Error('coins: no coin frames');
   const container = new Container({ label: 'coins' });
@@ -47,8 +48,6 @@ export function createCoinFx(frames: readonly Texture[], lessMotion: boolean, lo
     container.addChild(sprite);
     return { sprite, x: 0, y: 0, born: -Infinity };
   });
-  const life = lessMotion ? look.stillLife : look.life;
-  const alive = (c: Live, now: number): boolean => now - c.born < life;
 
   return {
     container,
@@ -61,16 +60,19 @@ export function createCoinFx(frames: readonly Texture[], lessMotion: boolean, lo
     },
     update(now) {
       let live = 0;
+      // Read per frame (UI-03): a coin in the air when «менше руху» flips finishes in the new look.
+      const still = lessMotion();
+      const life = still ? look.stillLife : look.life;
       for (const c of pool) {
-        if (!alive(c, now)) {
+        if (now - c.born >= life) {
           c.sprite.visible = false;
           continue;
         }
         live += 1;
         const t = (now - c.born) / life;
         // Ease-out rise in whole px; the spin steps through the 4 frames.
-        const rise = lessMotion ? 0 : Math.round(look.rise * (1 - (1 - t) * (1 - t)));
-        const frame = lessMotion ? look.stillFrame : Math.floor((now - c.born) * look.spinFps) % frames.length;
+        const rise = still ? 0 : Math.round(look.rise * (1 - (1 - t) * (1 - t)));
+        const frame = still ? look.stillFrame : Math.floor((now - c.born) * look.spinFps) % frames.length;
         c.sprite.texture = frames[frame] ?? c.sprite.texture;
         c.sprite.position.set(c.x, c.y - rise);
         // Fades in whole quarters over the last part of its life (no sub-step alpha shimmer).
