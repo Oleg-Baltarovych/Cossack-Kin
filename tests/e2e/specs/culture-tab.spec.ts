@@ -61,9 +61,9 @@ const blockProblems = (page: Page, name: string) =>
 
 test.describe('M4-12 «Культура» tab', () => {
   for (const lang of LANGS) {
-    test(`four tabs fit the bar (${lang})`, async ({ page }) => {
+    test(`five tabs fit the bar (${lang})`, async ({ page }) => {
       await gotoReady(page, url('culture', lang));
-      await expect(page.getByRole('tab')).toHaveCount(4);
+      await expect(page.getByRole('tab')).toHaveCount(5);
       expect(await barProblems(page)).toEqual([]);
     });
   }

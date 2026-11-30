@@ -117,7 +117,8 @@ test.describe('M2-26 juice', () => {
       };
     });
     expect(after.exact).not.toBe(before.exact);
-    expect(after.shown).toBe(after.exact);
+    // UI-08: the twin reads the word and the full value («Дукати: 30,6 тис.»), the screen the compact form (Q16).
+    expect(after.exact?.replace(/\s/gu, '')).toBe(`Дукати:${after.shown ?? ''}`);
   });
 });
 

@@ -156,7 +156,16 @@ test.describe('M2-02 camera', () => {
       scale,
       fracDevicePx: split(mid, scale).fracDevicePx,
       y0: Math.ceil((hud.y + hud.height) * dpr) + 1,
-      y1: Math.floor(panel.y * dpr) - 1,
+      // The handle pill (UI-08) stands 3 logical px over the sheet's top edge: the world ends above it.
+      y1:
+        Math.floor(
+          (panel.y -
+            3 *
+              (await page.evaluate(() =>
+                parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),
+              ))) *
+            dpr,
+        ) - 1,
       x1: Math.floor(viewport.width * dpr),
     });
     expect(report.violations, `${String(report.violationCount)} px break the grid at cam ${String(mid)}`).toEqual([]);
