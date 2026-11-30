@@ -20,7 +20,7 @@ export interface LayoutJob<R> {
 
 interface Entry {
   readonly job: LayoutJob<unknown>;
-  readonly ancestors: readonly Element[];
+  readonly targets: readonly Element[];
 }
 
 const entries = new Set<Entry>();
@@ -51,6 +51,9 @@ const runAll = (): void => {
 function start(): void {
   observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(runAll);
   window.addEventListener('resize', runAll);
+  // A scroll moves boxes by whole css px — half a device px at 3.5 — without resizing anything: snap again once it
+  // ends (`scrollend` bubbles to no one, so capture it on the document; every scroller, programmatic scrolls too).
+  document.addEventListener('scrollend', runAll, { capture: true });
   fonts = typeof document.fonts === 'undefined' ? null : document.fonts;
   fonts?.addEventListener('loadingdone', runAll);
   const ready = fonts?.ready;
@@ -64,22 +67,26 @@ function stop(): void {
   observer = null;
   watched.clear();
   window.removeEventListener('resize', runAll);
+  document.removeEventListener('scrollend', runAll, { capture: true });
   fonts?.removeEventListener('loadingdone', runAll);
   fonts = null;
 }
 
 /**
- * Runs `job` on `el` now, then again (with every other box) whenever an ancestor of `el` resizes, the window resizes or
- * fonts load. Returns the stop function.
+ * Runs `job` on `el` now, again after the next layout, and then (with every other box) whenever `el` or an ancestor
+ * resizes, the window resizes or fonts load. Returns the stop function.
  */
 export function observeLayout<R>(el: HTMLElement, job: LayoutJob<R>): () => void {
   if (entries.size === 0) start();
-  const ancestors: Element[] = [];
-  for (let a = el.parentElement; a; a = a.parentElement) ancestors.push(a);
+  // The box itself too: a newly observed element gets one notification after the next layout, so every box is measured
+  // again once the page around it has settled (a per-box observer did that for free; without it a box whose ancestors
+  // were already watched kept its mount-time snap — 412@3.5 culture icons 1 device px off on CI, UI-06 review).
+  const targets: Element[] = [el];
+  for (let a = el.parentElement; a; a = a.parentElement) targets.push(a);
   // A job's result type is its own; the registry only passes it from read to write.
-  const entry: Entry = { job: job as LayoutJob<unknown>, ancestors };
+  const entry: Entry = { job: job as LayoutJob<unknown>, targets };
   entries.add(entry);
-  for (const a of ancestors) {
+  for (const a of targets) {
     const n = watched.get(a) ?? 0;
     if (n === 0) observer?.observe(a);
     watched.set(a, n + 1);
@@ -87,7 +94,7 @@ export function observeLayout<R>(el: HTMLElement, job: LayoutJob<R>): () => void
   run([entry]);
   return () => {
     if (!entries.delete(entry)) return;
-    for (const a of entry.ancestors) {
+    for (const a of entry.targets) {
       const n = (watched.get(a) ?? 1) - 1;
       if (n <= 0) {
         watched.delete(a);

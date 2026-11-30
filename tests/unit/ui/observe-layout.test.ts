@@ -61,6 +61,21 @@ describe('observeLayout', () => {
     expect(observer?.targets.size).toBe(0);
   });
 
+  it('watches each box itself, so a box added under watched ancestors still gets its pass after the next layout', () => {
+    const { root, a, b } = tree();
+    const reads: string[] = [];
+    const job = (name: string) => ({ read: () => reads.push(name), write: () => undefined });
+    const stops = [observeLayout(a, job('a')), observeLayout(b, job('b'))];
+    const observer = FakeObserver.all[0];
+    // The browser notifies a newly observed element once after layout; `root` was already watched.
+    expect(observer?.targets.has(b)).toBe(true);
+    reads.length = 0;
+    FakeObserver.resize(b);
+    expect(reads).toEqual(['a', 'b']);
+    expect(observer?.targets.has(root)).toBe(true);
+    for (const stop of stops) stop();
+  });
+
   it('runs every box on a resize: resets, then reads (one context), then writes', () => {
     const { root, a, b } = tree();
     const log: string[] = [];
@@ -80,6 +95,10 @@ describe('observeLayout', () => {
     expect(log).toEqual(['reset a', 'reset b', 'read a 1.25', 'read b 1.25', 'write a', 'write b']);
     log.length = 0;
     window.dispatchEvent(new Event('resize'));
+    expect(log).toHaveLength(6);
+    log.length = 0;
+    // A scroll that ended in any scroller (scrollend does not bubble: captured on the document).
+    document.body.firstElementChild?.dispatchEvent(new Event('scrollend'));
     expect(log).toHaveLength(6);
     for (const stop of stops) stop();
     log.length = 0;
