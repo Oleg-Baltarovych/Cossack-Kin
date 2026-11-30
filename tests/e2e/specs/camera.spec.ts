@@ -146,6 +146,9 @@ test.describe('M2-02 camera', () => {
     const hud = await page.locator('header').boundingBox();
     const panel = await page.locator('section').first().boundingBox();
     if (!hud || !panel) throw new Error('no HUD or panel on the page');
+    const px = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),
+    );
     const { viewport, deviceScaleFactor: dpr = 1 } = testInfo.project.use;
     if (!viewport) throw new Error('project has no viewport');
     mkdirSync(join('reports', 'screens', today()), { recursive: true });
@@ -155,17 +158,10 @@ test.describe('M2-02 camera', () => {
     const report = checkPixelGrid(decodePng(png), {
       scale,
       fracDevicePx: split(mid, scale).fracDevicePx,
-      y0: Math.ceil((hud.y + hud.height) * dpr) + 1,
+      // The рушник's fringe (UI-08) drapes 2 logical px under the HUD: the world starts below it.
+      y0: Math.ceil((hud.y + hud.height + 2 * px) * dpr) + 1,
       // The handle pill (UI-08) stands 3 logical px over the sheet's top edge: the world ends above it.
-      y1:
-        Math.floor(
-          (panel.y -
-            3 *
-              (await page.evaluate(() =>
-                parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),
-              ))) *
-            dpr,
-        ) - 1,
+      y1: Math.floor((panel.y - 3 * px) * dpr) - 1,
       x1: Math.floor(viewport.width * dpr),
     });
     expect(report.violations, `${String(report.violationCount)} px break the grid at cam ${String(mid)}`).toEqual([]);
