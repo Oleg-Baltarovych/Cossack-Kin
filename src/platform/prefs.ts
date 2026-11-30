@@ -1,7 +1,8 @@
 // Device prefs (ADR 016, SPEC §6.8/§9.4; plan UI-03): motion, larger text, vibration and the volumes live in their own
 // versioned record `ck.prefs`, outside GameState — not in the save, the export or a reset. The stored text is untrusted
 // input: a size limit, exact keys, enums and bounds; anything wrong gives the defaults, never a throw and never a
-// blocked boot. A record from a newer game is read as the defaults and never written over. Storage that throws
+// blocked boot. A record from a newer game — or one too long to read, which may be one — is read as the defaults and
+// never written over. The key set is exact on purpose: any new key is a `v` bump (ADR 016). Storage that throws
 // (blocked, quota, private mode — even touching `localStorage` can throw) falls back to memory for the session.
 
 export type MotionChoice = 'system' | 'less' | 'full';
@@ -38,7 +39,7 @@ const MOTIONS: readonly MotionChoice[] = ['system', 'less', 'full'];
 const TEXTS: readonly TextSize[] = ['normal', 'large'];
 const KEYS: readonly string[] = Object.keys(DEFAULT_PREFS);
 
-const isVolume = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= VOLUME_MAX;
+const isVolume = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= VOLUME_MAX;
 
 /** A record of exactly the prefs' keys with valid values, as a fresh plain object; else `null`. */
 export function validPrefs(x: unknown): Prefs | null {
@@ -46,6 +47,7 @@ export function validPrefs(x: unknown): Prefs | null {
   const keys = Object.keys(x);
   // Own `__proto__` (JSON.parse makes one) or any unknown or missing key: the whole record is suspect.
   if (keys.length !== KEYS.length || !keys.every((k) => KEYS.includes(k))) return null;
+  // A non-null, non-array object: reading its own keys as unknown values is safe (each is checked below).
   const r = x as Record<string, unknown>;
   const motion = MOTIONS.find((m) => m === r['motion']);
   const text = TEXTS.find((t) => t === r['text']);
@@ -60,18 +62,23 @@ export function parsePrefs(raw: string | null): Prefs {
   return readStored(raw).prefs;
 }
 
-/** `newer`: a record of a later version, which this game must not write over. */
-function readStored(raw: string | null): { readonly prefs: Prefs; readonly newer: boolean } {
-  if (raw === null || raw.length > PREFS_MAX_CHARS) return { prefs: DEFAULT_PREFS, newer: false };
+/**
+ * `locked`: a record this game must not write over — a later version, or one over the size limit (it is never parsed,
+ * so it may be a later version that grew).
+ */
+function readStored(raw: string | null): { readonly prefs: Prefs; readonly locked: boolean } {
+  if (raw === null) return { prefs: DEFAULT_PREFS, locked: false };
+  if (raw.length > PREFS_MAX_CHARS) return { prefs: DEFAULT_PREFS, locked: true };
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { prefs: DEFAULT_PREFS, newer: false };
+    return { prefs: DEFAULT_PREFS, locked: false };
   }
+  // Any object may carry `v`; reading one property of unknown type is safe (checked right below).
   const v = typeof parsed === 'object' && parsed !== null ? (parsed as { v?: unknown }).v : undefined;
-  const newer = typeof v === 'number' && Number.isInteger(v) && v > VERSION;
-  return { prefs: (newer ? null : validPrefs(parsed)) ?? DEFAULT_PREFS, newer };
+  const locked = typeof v === 'number' && Number.isInteger(v) && v > VERSION;
+  return { prefs: (locked ? null : validPrefs(parsed)) ?? DEFAULT_PREFS, locked };
 }
 
 export interface PrefsService {
@@ -100,12 +107,14 @@ export function webPrefs(open: () => KeyValue = () => localStorage): PrefsServic
   return {
     load: () => {
       const r = readStored(read());
-      locked = r.newer;
+      locked = r.locked;
       return r.prefs;
     },
+    // The «never over a newer record» guarantee rests on the boot read (`stored` is read once): one tab runs the game
+    // (Web Lock, platform/singleTab.ts), and a second tab (`OtherTab`) never writes prefs.
     save: (prefs) => {
       const raw = read();
-      if (locked || readStored(raw).newer) {
+      if (locked || readStored(raw).locked) {
         locked = true;
         return;
       }

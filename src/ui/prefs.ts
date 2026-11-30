@@ -47,9 +47,14 @@ let app: PrefsStore | null = null;
 /** The page's prefs (made on first use, before the first render in main.tsx). */
 export function appPrefs(): PrefsStore {
   if (!app) {
-    // The same rule as the game (ui/game.ts): a preset or a frozen clock plays in memory.
-    const d = __CK_DEBUG__ ? parseGameDebug(window.location.search, import.meta.env.MODE) : null;
-    app = createPrefsStore(prefsServiceFor(d !== null && (d.preset !== null || d.frozen), webPrefs()));
+    let service: PrefsService = webPrefs();
+    if (__CK_DEBUG__) {
+      // The same rule as the game (ui/game.ts): a preset or a frozen clock plays in memory. Inside the debug branch so
+      // production drops the memory service.
+      const d = parseGameDebug(window.location.search, import.meta.env.MODE);
+      service = prefsServiceFor(d.preset !== null || d.frozen, service);
+    }
+    app = createPrefsStore(service);
   }
   return app;
 }

@@ -183,7 +183,8 @@ export function createBuildFx(
       const site = sites.get(building);
       if (!site || builds.has(building)) return;
       const scaffold = pool(sorted ?? world, scaffolds[site.size], site.bays);
-      const still = lessMotion();
+      // Dust and confetti are pooled even under «менше руху» (hidden until drawn): the flag is read per frame in
+      // `present`, so a flip mid-build takes effect at once (UI-03).
       builds.set(building, {
         start: nowMs,
         knockedMs: -1,
@@ -191,8 +192,8 @@ export function createBuildFx(
         stretch: 1,
         up: true,
         scaffold,
-        dust: still ? [] : pool(world, dustFrames, BUILD.dust),
-        confetti: still ? [] : pool(top, confettiFrames, BUILD.confetti),
+        dust: pool(world, dustFrames, BUILD.dust),
+        confetti: pool(top, confettiFrames, BUILD.confetti),
       });
     },
     celebrate(building, nowMs) {
@@ -267,17 +268,16 @@ export function createBuildFx(
             s.position.set(at.x + Math.round((i - (site.bays - 1) / 2) * bay), at.y);
             s.zIndex = at.y;
           });
-          const dust = b.dust.length > 0 ? dustPuffs(at, nowMs - b.start, bay * site.bays) : [];
+          const dust = !still ? dustPuffs(at, nowMs - b.start, bay * site.bays) : [];
           place(b.dust, dust, dustFrames);
           live += dust.length;
           continue;
         }
         place(b.dust, [], dustFrames);
         if (f.scale !== 1) pop = { ...pop, [building]: f.scale };
-        const pieces =
-          b.confetti.length > 0
-            ? confettiPieces({ ...at, y: at.y - Math.round(site.above * BUILD.confettiFrom) }, f.burstMs)
-            : [];
+        const pieces = !still
+          ? confettiPieces({ ...at, y: at.y - Math.round(site.above * BUILD.confettiFrom) }, f.burstMs)
+          : [];
         place(b.confetti, pieces, confettiFrames);
         live += pieces.length;
       }

@@ -100,6 +100,24 @@ describe('webPrefs', () => {
     expect(s.data.get(PREFS_KEY)).toBe(newer);
   });
 
+  it('a record over the size limit is never written over (it may be a newer one that grew)', () => {
+    const big = JSON.stringify({ ...CUSTOM, v: 2, notes: 'x'.repeat(PREFS_MAX_CHARS) });
+    const s = fakeStorage({ [PREFS_KEY]: big });
+    const prefs = webPrefs(() => s);
+    expect(prefs.load()).toEqual(DEFAULT_PREFS);
+    prefs.save({ ...DEFAULT_PREFS, motion: 'less' });
+    expect(s.writes).toEqual([]);
+    expect(s.data.get(PREFS_KEY)).toBe(big);
+  });
+
+  it('a v1 record with an extra key is replaced: new keys need a v bump (ADR 016)', () => {
+    const s = fakeStorage({ [PREFS_KEY]: JSON.stringify({ ...CUSTOM, haptics: 'strong' }) });
+    const prefs = webPrefs(() => s);
+    expect(prefs.load()).toEqual(DEFAULT_PREFS);
+    prefs.save({ ...DEFAULT_PREFS, text: 'large' });
+    expect(s.data.get(PREFS_KEY)).toBe(JSON.stringify({ ...DEFAULT_PREFS, text: 'large' }));
+  });
+
   it('a damaged record is replaced on the next change', () => {
     const s = fakeStorage({ [PREFS_KEY]: '{oops' });
     const prefs = webPrefs(() => s);
