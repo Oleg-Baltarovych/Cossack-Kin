@@ -2,14 +2,19 @@
 // real tab bar and its own shots replace these (.claude/rules/testing.md: review-only shots live in a temporary spec).
 // On the `?frames` page (dev/test only: the app's scale vars and font, no game) it draws a mock tab bar at natural size —
 // icon over label, «Хутір» selected (wood 0, crimson frame), the rest unselected (wood 1), once at full strength and
-// once dimmed — plus the gear, «Назад» and «Про гру» beside a label on the HUD's wood 0. Every icon box sits on a whole
+// once dimmed (`-dim` frames, meta-coloured labels) — plus the gear, «Назад» and «Про гру» beside a label on the HUD's wood 0. Every icon box sits on a whole
 // device px, like `Icon`'s snap. Output: reports/screens/<date>/nav/nav-<project>.png and a ×3 crop of the bars.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '../helpers/test.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { decodePng, encodePng, type RgbaImage } from '../../../tools/lib/png.ts';
 import { NAV_ICONS as NAV_ICON_IDS } from '../../../assets-src/gen/nav/icon/index.ts';
+
+const master = JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')) as {
+  ramps: Record<string, string[]>;
+};
+const PALETTE = new Set(Object.values(master.ramps).flatMap((r) => r.map((hex) => Number.parseInt(hex.slice(1), 16))));
 
 const TABS = [
   ['tab-farm', 'Хутір'],
@@ -23,8 +28,8 @@ const OTHERS = [
   ['back', 'Назад'],
   ['about', 'Про гру'],
 ] as const;
-/** Opacity of an unselected tab in the dimmed row (a guess for UI-08 to confirm). */
-const DIM = 0.55;
+/** The dimmed row's label colour (the icon itself is its `-dim` frame, never CSS opacity — art-director UI-07). */
+const DIM_LABEL = 'var(--ui-meta)';
 
 function zoom(img: RgbaImage, y0: number, h: number, z: number): RgbaImage {
   const w = img.width;
@@ -51,7 +56,7 @@ test('UI-07 nav icons at natural size @screens @nav', async ({ page }, testInfo)
     }),
   );
   const barsH = await page.evaluate(
-    ({ tabs, others, at, dim }) => {
+    ({ tabs, others, at, dimLabel }) => {
       const icon = (id: string): HTMLElement => {
         const box = document.createElement('span');
         box.dataset['navIcon'] = id;
@@ -101,9 +106,10 @@ test('UI-07 nav icons at natural size @screens @nav', async ({ page }, testInfo)
             boxShadow: on
               ? 'inset 0 calc(2 * var(--px)) 0 var(--ui-select), inset calc(2 * var(--px)) 0 0 var(--ui-select), inset calc(-2 * var(--px)) 0 0 var(--ui-select)'
               : 'var(--ui-raised)',
-            opacity: !on && dimmed ? String(dim) : '1',
           });
-          tab.append(icon(id), label(text));
+          const l = label(text);
+          if (!on && dimmed) l.style.color = dimLabel;
+          tab.append(icon(!on && dimmed ? `${id}-dim` : id), l);
           b.append(tab);
         });
         return b;
@@ -151,7 +157,7 @@ test('UI-07 nav icons at natural size @screens @nav', async ({ page }, testInfo)
       }
       return root.getBoundingClientRect().height;
     },
-    { tabs: TABS, others: OTHERS, at, dim: DIM },
+    { tabs: TABS, others: OTHERS, at, dimLabel: DIM_LABEL },
   );
   await page.evaluate(
     () =>
@@ -171,4 +177,26 @@ test('UI-07 nav icons at natural size @screens @nav', async ({ page }, testInfo)
   const shot = decodePng(png);
   const h = Math.min(shot.height, Math.ceil(barsH * dpr));
   writeFileSync(join(dir, `nav-${testInfo.project.name}-x3.png`), encodePng(zoom(shot, 0, h, 3)));
+  // Crisp: every icon box starts on a whole device px and holds palette colours only (no blend at 3.5).
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-nav-icon]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      const d = window.devicePixelRatio;
+      return { id: el.dataset['navIcon'] ?? '', x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d };
+    }),
+  );
+  const problems: string[] = [];
+  for (const b of boxes) {
+    if (Math.abs(b.x - Math.round(b.x)) > 0.01 || Math.abs(b.y - Math.round(b.y)) > 0.01)
+      problems.push(`${b.id}: box at ${String(b.x)},${String(b.y)} device px`);
+    let off = 0;
+    for (let y = Math.round(b.y); y < Math.round(b.y + b.h); y++)
+      for (let x = Math.round(b.x); x < Math.round(b.x + b.w); x++) {
+        const o = (y * shot.width + x) * 4;
+        const c = ((shot.data[o] ?? 0) << 16) | ((shot.data[o + 1] ?? 0) << 8) | (shot.data[o + 2] ?? 0);
+        if (!PALETTE.has(c)) off += 1;
+      }
+    if (off > 0) problems.push(`${b.id}: ${String(off)} px off the palette`);
+  }
+  expect(problems).toEqual([]);
 });

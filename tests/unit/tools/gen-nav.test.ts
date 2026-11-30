@@ -47,6 +47,34 @@ describe('nav icons (UI-07)', () => {
     expect(new Set(keys).size).toBe(fs.size);
   });
 
+  it('no gold in any nav icon (ADR 014: gold = buy/claim only)', () => {
+    for (const [id, img] of frames()) expect(colorStats(img, palette).ramps, id).not.toContain('gold');
+  });
+
+  it('every tab has a `-dim` twin: the same shape, the ink kept px for px, every other px stone 2 or 3', () => {
+    const fs = frames();
+    const rgb = (img: { data: Uint8Array | Uint8ClampedArray }, k: number) =>
+      ((img.data[k * 4] ?? 0) << 16) | ((img.data[k * 4 + 1] ?? 0) << 8) | (img.data[k * 4 + 2] ?? 0);
+    const ramp = (name: string) => palette.ramps.get(name) ?? [];
+    const ink = new Set(ramp('ink'));
+    const dimTones = new Set([ramp('stone')[2], ramp('stone')[3]]);
+    const tabs = NAV_ICONS.filter((id) => id.startsWith('tab-') && !id.endsWith('-dim'));
+    expect(tabs).toHaveLength(5);
+    for (const id of tabs) {
+      const base = fs.get(id);
+      const dim = fs.get(`${id}-dim`);
+      if (!base || !dim) throw new Error(`no ${id} or its -dim`);
+      for (let k = 0; k < ICON_FRAME * ICON_FRAME; k++) {
+        const b = rgb(base, k);
+        const d = rgb(dim, k);
+        expect(base.data[k * 4 + 3], `${id} alpha at ${String(k)}`).toBe(dim.data[k * 4 + 3]);
+        if (base.data[k * 4 + 3] === 0) continue;
+        if (ink.has(b)) expect(d, `${id} ink at ${String(k)}`).toBe(b);
+        else expect(dimTones.has(d), `${id} fill at ${String(k)}: ${d.toString(16)}`).toBe(true);
+      }
+    }
+  });
+
   it('the DOM reads the sheet by its own generator prefix', () => {
     const a = parseIconAtlas(
       {

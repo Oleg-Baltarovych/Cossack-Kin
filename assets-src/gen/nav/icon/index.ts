@@ -7,17 +7,26 @@
 import type { SpriteGenerator } from '../../lib/types.ts';
 import { Icon, ICON_FRAME, ICON_MARGIN, ICON_SIZE, paint } from '../../ui/icon/index.ts';
 
+/** The icons as drawn. */
+const DRAWN = ['tab-farm', 'tab-sich', 'tab-culture', 'tab-kray', 'tab-more', 'gear', 'back', 'about'] as const;
+type DrawnId = (typeof DRAWN)[number];
+/**
+ * Every tab icon also comes as `<id>-dim` (an unselected tab; art-director UI-07): the same pixels at full opacity, the
+ * fills remapped to two stone tones by their shade, the ink kept — crisp, unlike CSS opacity or a filter.
+ */
 export const NAV_ICONS = [
-  'tab-farm',
-  'tab-sich',
-  'tab-culture',
-  'tab-kray',
-  'tab-more',
-  'gear',
-  'back',
-  'about',
+  ...DRAWN,
+  'tab-farm-dim',
+  'tab-sich-dim',
+  'tab-culture-dim',
+  'tab-kray-dim',
+  'tab-more-dim',
 ] as const;
 export type NavIconId = (typeof NAV_ICONS)[number];
+const DIM_SUFFIX = '-dim';
+/** A dim icon's fill in the lighter half of its ramp turns `DIM_LIGHT`, the rest `DIM_DARK` (stone shades). */
+const DIM_LIGHT = 3;
+const DIM_DARK = 2;
 
 /** Хутір: a stout sheaf of wheat (ears fanned, a straw band, the stalks splayed) standing on a strip of the field. */
 function farm(i: Icon): void {
@@ -57,7 +66,10 @@ function farm(i: Icon): void {
   );
 }
 
-/** Січ: the palisade (частокіл) of pointed stakes on a crossbeam, the crimson pennant over the middle stake. */
+/**
+ * Січ: the palisade (частокіл) of pointed stakes on a crossbeam — each stake with a light edge down its left and a lit
+ * tip — and a pennant in the darker crimson over the middle stake.
+ */
 function sich(i: Icon): void {
   paint(
     i,
@@ -80,65 +92,73 @@ function sich(i: Icon): void {
       '................',
     ],
     {
-      P: ['wood', 5],
-      L: ['wood', 4],
-      B: ['wood', 3],
-      D: ['wood', 2],
+      P: ['wood', 6],
+      L: ['wood', 5],
+      B: ['wood', 4],
+      D: ['wood', 3],
       w: ['wood', 1],
-      C: ['crimson', 4],
+      C: ['crimson', 3],
       c: ['crimson', 2],
     },
   );
 }
 
 /**
- * Культура: the bandura upright — a pear-shaped body (rim dark, face light oak, lit upper left), the straight neck in its
- * upper left with a curled head and brass pegs, dark strings fanning from the neck to a low bridge, and the
- * приструнки (short treble strings) as dark dots along the right shoulder.
+ * Культура: the bandura upright — a round body 11 px tall bulging to the treble (right) side, a 1-px wood rim lit upper
+ * left round a plaster soundboard, a short neck and head in its upper left with a crimson ribbon, five ink strings
+ * fanning from the neck to the bridge and a 2×2 ink rosette. No gold (ADR 014: gold = buy/claim only).
  */
 function culture(i: Icon): void {
   const rows: readonly (readonly [number, number, number])[] = [
-    [4, 5, 8],
-    [5, 4, 10],
-    [6, 3, 11],
-    [7, 3, 12],
-    [8, 3, 12],
-    [9, 3, 12],
-    [10, 3, 12],
-    [11, 4, 11],
-    [12, 5, 10],
-    [13, 6, 9],
+    [4, 6, 10],
+    [5, 4, 12],
+    [6, 3, 13],
+    [7, 3, 13],
+    [8, 2, 13],
+    [9, 2, 13],
+    [10, 2, 13],
+    [11, 2, 13],
+    [12, 3, 12],
+    [13, 4, 11],
+    [14, 6, 9],
   ];
   const inBody = (x: number, y: number): boolean => rows.some(([ry, x0, x1]) => ry === y && x >= x0 && x <= x1);
   for (const [y, x0, x1] of rows)
     for (let x = x0; x <= x1; x++) {
-      const lit = x + y < 15;
       const rim = !inBody(x - 1, y) || !inBody(x + 1, y) || !inBody(x, y - 1) || !inBody(x, y + 1);
-      i.set(x, y, 'wood', rim ? (lit ? 3 : 1) : lit ? 5 : 4, { flat: true });
+      if (rim) i.set(x, y, 'wood', x + y < 16 ? 4 : 2, { flat: true });
+      else i.set(x, y, 'plaster', x + y < 13 ? 6 : x + y > 19 ? 4 : 5, { flat: true });
     }
-  // The neck (lit edge, shade edge) down into the body; its curled head; two brass pegs.
-  for (let y = 1; y <= 4; y++) {
-    i.set(4, y, 'wood', 4, { flat: true });
-    i.set(5, y, 'wood', 2, { flat: true });
+  // The neck (3 px: lit edge, shade edge) into the body's upper left, the 2-px head, the crimson ribbon.
+  for (let y = 3; y <= 5; y++) {
+    i.set(3, y, 'wood', 4, { flat: true });
+    i.set(4, y, 'wood', 2, { flat: true });
   }
-  i.set(3, 1, 'wood', 2, { flat: true });
-  i.set(3, 2, 'wood', 2, { flat: true });
-  i.set(6, 2, 'gold', 4, { flat: true });
-  i.set(6, 3, 'gold', 3, { flat: true });
-  // Three strings from the neck to the bridge; the low bridge; the приструнки on the treble shoulder.
-  for (const end of [6, 8, 10])
-    for (let y = 5; y <= 10; y++) i.set(5 + Math.round(((end - 5) * (y - 5)) / 5), y, 'wood', 1, { flat: true });
-  for (let x = 6; x <= 10; x++) i.set(x, 11, 'wood', 1, { flat: true });
   for (const [x, y] of [
-    [9, 5],
+    [2, 1],
+    [3, 1],
+    [2, 2],
+    [3, 2],
+  ] as const)
+    i.set(x, y, 'wood', x === 2 ? 4 : 2, { flat: true });
+  i.set(5, 3, 'crimson', 3, { flat: true });
+  // Five strings fanning from the neck to the bridge (a dark wedge at the neck, spread at the bridge), the bridge, and
+  // the 2×2 rosette on the treble shoulder, clear of the strings.
+  for (const end of [4, 6, 8, 10, 12])
+    for (let y = 6; y <= 11; y++) i.set(4 + Math.round(((end - 4) * (y - 6)) / 5), y, 'ink', 1, { flat: true });
+  for (let x = 4; x <= 12; x++) i.set(x, 12, 'wood', 2, { flat: true });
+  for (const [x, y] of [
+    [10, 6],
+    [11, 6],
+    [10, 7],
     [11, 7],
   ] as const)
-    i.set(x, y, 'wood', 1, { flat: true });
+    i.set(x, y, 'ink', 2, { flat: true });
 }
 
 /**
- * Край: a steppe kurgan — a low grassy dome (lit upper left) on the ground line, a stone baba (кам'яна баба) on its
- * crown: the land beyond the farm.
+ * Край: a steppe kurgan — a low, wide grassy mound (lit upper left) on the ground line, a stone baba (кам'яна баба) on its
+ * crown: 3 px wide, a notch between head and shoulders, a plaster highlight down her left.
  */
 function kray(i: Icon): void {
   paint(
@@ -147,69 +167,75 @@ function kray(i: Icon): void {
       '................',
       '................',
       '................',
-      '.......Hh.......',
-      '.......hs.......',
-      '......HHhs......',
-      '......HHss......',
-      '......Hhss......',
-      '.......Hs.......',
-      '.....WWWVVg.....',
-      '...WWVVVVVggg...',
-      '..WVVVVVVVggfg..',
+      '................',
+      '................',
+      '.......phs......',
+      '.......phs......',
+      '........h.......',
+      '.......phs......',
+      '.......phs......',
+      '.......phs......',
+      '....WWWVVggg....',
+      '..WWVVVVVVggff..',
       '.WVVVVVVVVgggff.',
-      '.VVVVVVVVggggff.',
       '.eeeeeeeeeeeeee.',
       '................',
     ],
     {
-      H: ['stone', 5],
+      p: ['plaster', 5],
       h: ['stone', 4],
-      s: ['stone', 3],
+      s: ['stone', 2],
       W: ['grass', 6],
       V: ['grass', 5],
       g: ['grass', 4],
       f: ['grass', 3],
-      e: ['earth', 2],
+      e: ['grass', 2],
     },
   );
 }
 
-/** Ще: three pale beads (the «more» of every menu, drawn, not typed): 4×4 squares lit upper left, the outline rounds them. */
+/** One bead of «Ще»: 4×4 without its corners; a plaster highlight at the top left, a wood px at the bottom right. */
+const BEAD = ['.bb.', 'bHbb', 'bbWb', '.bb.'] as const;
+
+/** Ще: three pale beads (the «more» of every menu, drawn, not typed), 2 px apart across the full 16-px width. */
 function more(i: Icon): void {
-  const SHADE = [
-    [6, 6, 5, 5],
-    [6, 5, 5, 4],
-    [5, 5, 4, 3],
-    [5, 4, 3, 3],
-  ] as const;
-  for (const x0 of [1, 6, 11])
-    SHADE.forEach((row, dy) => {
-      row.forEach((s, dx) => {
-        i.set(x0 + dx, 6 + dy, 'plaster', s, { flat: true });
-      });
+  for (const x0 of [0, 6, 12])
+    BEAD.forEach((row, dy) => {
+      for (let dx = 0; dx < row.length; dx++) {
+        const c = row.charAt(dx);
+        if (c === 'H') i.set(x0 + dx, 6 + dy, 'plaster', 6, { flat: true });
+        else if (c === 'W') i.set(x0 + dx, 6 + dy, 'wood', 6, { flat: true });
+        else if (c === 'b') i.set(x0 + dx, 6 + dy, 'plaster', 5, { flat: true });
+      }
     });
 }
 
 /**
- * Налаштування: an iron gear — a round body with eight square teeth (straight and diagonal) and a hole at the hub,
- * shaded by the top-left gradient and edge light (the outline fills the hole). Px-centre distances only (no trig).
+ * Налаштування: an iron gear — a round body with eight 2×2 teeth (straight and diagonal) and a round hole at the hub.
+ * The mask is symmetric across both axes and both diagonals; the shading is lit upper left (the outline fills the hole).
  */
+const GEAR = [
+  '................',
+  '.......##.......',
+  '.......##.......',
+  '...##.####.##...',
+  '...##########...',
+  '....########....',
+  '...####..####...',
+  '.#####....#####.',
+  '.#####....#####.',
+  '...####..####...',
+  '....########....',
+  '...##########...',
+  '...##.####.##...',
+  '.......##.......',
+  '.......##.......',
+  '................',
+] as const;
+
 function gear(i: Icon): void {
-  i.fill(
-    (x, y) => {
-      const dx = x - 8;
-      const dy = y - 8;
-      const d2 = dx * dx + dy * dy;
-      if (d2 <= 1.6 * 1.6) return false;
-      if (d2 <= 4.6 * 4.6) return true;
-      const ax = Math.abs(dx);
-      const ay = Math.abs(dy);
-      return d2 <= 7 * 7 && (ax < 1.6 || ay < 1.6 || Math.abs(ax - ay) < 1.2);
-    },
-    'stone',
-    4,
-    { cx: 8, cy: 8, r: 7 },
-  );
+  // `fill` passes px centres (x + 0.5).
+  i.fill((x, y) => GEAR[Math.floor(y)]?.charAt(Math.floor(x)) === '#', 'stone', 4, { cx: 8, cy: 8, r: 7 });
 }
 
 /** Назад: a bold pale arrow pointing left (a wide head, a 4-px shaft). */
@@ -257,7 +283,7 @@ function about(i: Icon): void {
     i.set(x, y, 'plaster', s, { flat: true });
 }
 
-const DRAW: Readonly<Record<NavIconId, (i: Icon) => void>> = {
+const DRAW: Readonly<Record<DrawnId, (i: Icon) => void>> = {
   'tab-farm': farm,
   'tab-sich': sich,
   'tab-culture': culture,
@@ -279,13 +305,19 @@ const icon: SpriteGenerator = {
   generate(_rng, { variant, buffer, rampSize }) {
     const id = NAV_ICONS.find((x) => x === variant);
     if (!id) throw new Error(`nav icon: unknown variant ${String(variant)}`);
+    const dim = id.endsWith(DIM_SUFFIX);
+    const base = dim ? id.slice(0, -DIM_SUFFIX.length) : id;
+    const drawn = DRAWN.find((x) => x === base);
+    if (!drawn) throw new Error(`nav icon: nothing drawn for ${id}`);
     const shape = new Icon();
-    DRAW[id](shape);
-    for (const [k, p] of shape.finish(rampSize))
+    DRAW[drawn](shape);
+    for (const [k, p] of shape.finish(rampSize)) {
+      const shade = dim && p.ramp !== 'ink' ? (p.shade * 2 >= rampSize(p.ramp) - 1 ? DIM_LIGHT : DIM_DARK) : p.shade;
       buffer.set(ICON_MARGIN + (k % ICON_SIZE), ICON_MARGIN + Math.floor(k / ICON_SIZE), {
-        ramp: p.ramp,
-        shade: p.shade,
+        ramp: dim && p.ramp !== 'ink' ? 'stone' : p.ramp,
+        shade,
       });
+    }
   },
 };
 

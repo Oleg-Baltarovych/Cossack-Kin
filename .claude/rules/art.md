@@ -29,7 +29,7 @@ paths:
 ## Budgets and palette
 - Prop budget 16 colours / 4 ramps (`pnpm sprites:sheet` flags above); building bases are judged against 24 / 6 (busy bases: `composeOutlined(…, { drop: 1 })`). The brama and gate use 7 ramps (owner exception, tested). People tools use only ramps the outfit already has (≤ 6 per frame).
 - `people` atlas is at the 2048-px width cap: new frames grow it in height. Moving a frame between atlases can flip a nearest-sampling texel tie under non-integer scale — re-check squashed sprites (`low-cloud.test.ts`).
-- A DOM icon sheet of 7–9 icons packs 56×56 (shelf packer, min width 64, near-square): never promise a one-row size like 160×40 without changing the shared packer.
+- A DOM icon sheet of 7–9 icons packs 56×56 (10–18: 113×56) (shelf packer, min width 64, near-square): never promise a one-row size like 160×40 without changing the shared packer.
 - Ground texture never uses thatch 4 / gold 4 (the golden curve keeps them bright: «confetti»; flecks = thatch 3). Night: suburb roofs keep thatch ≤ 4; white cloth/whitewash night half-tone = plaster remap `[1,1,1,2,3,4,4]`.
 - The farm's river band covers rows above 26: tall farm sprites (mill hub, sails) must stay under it (gen-farm test renders every sail frame).
 - Every people generator uses `PEOPLE_SELECTIVE` (warm contour). A kazan stands beside a fire, never over it (post-grade flames hide it).
