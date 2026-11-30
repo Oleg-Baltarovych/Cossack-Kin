@@ -3,9 +3,8 @@
 // DOM-only `culture` atlas of their own: growing `ui` changed how Chrome rasterised the HUD's icons (loot, M3-12), and
 // Pixi loads only the world atlases. Each icon is a pixel grid, every px shaded by hand (flat); `Icon.finish` adds the
 // ink outline around it. Frame ids: a node's id with `-` for `.` (frame-name segments allow no dot), a branch's id.
-import type { RampName } from '../../lib/buffer.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
-import { Icon, ICON_FRAME, ICON_MARGIN, ICON_SIZE } from '../../ui/icon/index.ts';
+import { Icon, ICON_FRAME, ICON_MARGIN, ICON_SIZE, paint, type Legend } from '../../ui/icon/index.ts';
 
 export const CULTURE_ICONS = [
   'music-dumy',
@@ -24,23 +23,6 @@ export const CULTURE_ICONS = [
   'customs',
 ] as const;
 export type CultureIconId = (typeof CULTURE_ICONS)[number];
-
-type Legend = Readonly<Record<string, readonly [RampName, number]>>;
-
-/** Paints a 16-row grid of 16 chars ('.' = empty) through `legend`, every px flat (hand-shaded). */
-function paint(i: Icon, grid: readonly string[], legend: Legend): void {
-  if (grid.length !== ICON_SIZE) throw new Error(`culture icon: ${String(grid.length)} rows`);
-  grid.forEach((row, y) => {
-    if (row.length !== ICON_SIZE) throw new Error(`culture icon: row ${String(y)} is ${String(row.length)} px`);
-    for (let x = 0; x < ICON_SIZE; x++) {
-      const c = row.charAt(x);
-      if (c === '.') continue;
-      const px = legend[c];
-      if (!px) throw new Error(`culture icon: no legend for '${c}'`);
-      i.set(x, y, px[0], px[1], { flat: true });
-    }
-  });
-}
 
 /**
  * The kobza upright (a front view): a dark pegbox with brass pegs, a short neck carrying the one pale string, a
