@@ -25,6 +25,9 @@ import { createInitialState, LANGS, type GameState, type Lang } from '../../core
 import { newQuests } from '../../core/systems/quests.ts';
 import { dueBeats } from '../../core/systems/story.ts';
 import type { GameStore } from '../../core/store.ts';
+import { newSeed } from '../../platform/loop.ts';
+import type { Saver } from '../../platform/saves.ts';
+import { createTransfer, exportText, type TransferRefusal, type TransferResult } from '../../platform/transfer.ts';
 import { tier } from '../../core/economy.ts';
 import { maxCossacks, sichUnlocked, villageOf } from '../../core/modifiers.ts';
 import { visualTiers, type VisualTiers } from '../../core/selectors.ts';
@@ -99,6 +102,21 @@ export interface GameDebugHandle {
    * (the store re-validates the patch; a debug page keeps prefs in memory, a normal page writes `ck.prefs`).
    */
   readonly prefs: { readonly get: () => Prefs; readonly set: (patch: PrefsPatch) => void };
+  /**
+   * Export / import / reset (UI-05) until the settings page (UI-12), through the same `platform/transfer.ts` it will
+   * use: the page's saver, so a normal page writes `ck.save_a/b` and a debug preset only memory.
+   */
+  readonly transfer: {
+    readonly exportText: () => string;
+    /** The confirmation summary, ducats as their save string (JSON-safe for `page.evaluate`). */
+    readonly checkImport: (
+      text: string,
+    ) =>
+      | { readonly ok: true; readonly land: string; readonly ducats: string; readonly lastSeen: number }
+      | { readonly ok: false; readonly reason: TransferRefusal };
+    readonly importGame: (text: string) => Promise<TransferResult>;
+    readonly resetGame: () => Promise<TransferResult>;
+  };
 }
 
 declare global {
@@ -113,7 +131,12 @@ export function installGameDebug(
   now: () => number,
   notifications: Pick<MockNotifications, 'planned'>,
   prefs: Pick<PrefsStore, 'get' | 'set'>,
+  saver: Saver,
 ): () => void {
+  // i18n by a dynamic import (it is in the start chunk anyway): e2e specs load this module in Node for its types, and
+  // Node cannot import the locale JSON without an import attribute.
+  const loadLang = (lang: Lang): Promise<void> => import('../../i18n/index.ts').then((i18n) => i18n.loadLang(lang));
+  const transfer = createTransfer({ store, saver, loadLang, newSeed });
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.dispatch(action, now()).map((e) => e.type),
@@ -123,6 +146,15 @@ export function installGameDebug(
       set: (patch) => {
         prefs.set(patch);
       },
+    },
+    transfer: {
+      exportText: () => exportText(store.getState()),
+      checkImport: (text) => {
+        const r = transfer.checkImport(text);
+        return r.ok ? { ok: true, ...r.summary, ducats: r.summary.ducats.toString() } : r;
+      },
+      importGame: (text) => transfer.importGame(text, now()),
+      resetGame: () => transfer.resetGame(now()),
     },
   };
   window.__CK_GAME__ = handle;

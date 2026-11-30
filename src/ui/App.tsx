@@ -81,7 +81,7 @@ export function App({ game }: { game: Game }) {
   useEffect(
     () =>
       __CK_DEBUG__
-        ? debugModules()?.game.installGameDebug(game.store, game.now, game.notifications, appPrefs())
+        ? debugModules()?.game.installGameDebug(game.store, game.now, game.notifications, appPrefs(), game.saver)
         : undefined,
     [game],
   );
