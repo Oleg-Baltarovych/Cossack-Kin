@@ -16,6 +16,8 @@ import {
   frameAtlas,
   frameBorderImage,
   frameSnap,
+  RUSHNYK_TILE,
+  rushnykWidth,
   type FrameId,
 } from '../../../src/ui/frames.ts';
 
@@ -129,27 +131,111 @@ describe('ui-frame nine-slices (UI-06)', () => {
   });
 });
 
+describe('ui-frame art (UI-06 art review)', () => {
+  /** Ramp + shade of a px, or null when transparent. */
+  function shade(id: FrameId, x: number, y: number): string | null {
+    const img = image(id);
+    const o = (y * img.width + x) * 4;
+    if ((img.data[o + 3] ?? 0) === 0) return null;
+    const entry = palette.colors.get(
+      ((img.data[o] ?? 0) << 16) | ((img.data[o + 1] ?? 0) << 8) | (img.data[o + 2] ?? 0),
+    );
+    return entry ? `${entry.ramp} ${String(entry.index)}` : '?';
+  }
+  const middleRow = (id: FrameId): string[] => {
+    const { slice, w, h } = FRAME_SPECS[id];
+    const y = Math.floor((slice[0] + h - slice[2]) / 2);
+    return Array.from({ length: w - slice[1] - slice[3] }, (_, i) => shade(id, slice[3] + i, y) ?? 'none');
+  };
+
+  it('the frame is a border only: its middle is transparent and not filled', () => {
+    expect(FRAME_SPECS.frame.fill).toBe(false);
+    expect(new Set(middleRow('frame'))).toEqual(new Set(['none']));
+  });
+
+  it('card and plaque bodies carry vertical grain one step from wood 0 (plus one ink 1 seam on the plaque)', () => {
+    expect(new Set(middleRow('card'))).toEqual(new Set(['wood 0', 'wood 1']));
+    expect(new Set(middleRow('plaque'))).toEqual(new Set(['wood 0', 'wood 1', 'ink 1']));
+    expect(middleRow('plaque').filter((s) => s === 'ink 1')).toHaveLength(1);
+  });
+
+  it('the plaque has the same 2×2 nail head in all four corners: lit top-left, shaded bottom-right', () => {
+    const { w, h } = FRAME_SPECS.plaque;
+    for (const [x, y] of [
+      [2, 2],
+      [w - 4, 2],
+      [2, h - 4],
+      [w - 4, h - 4],
+    ] as const) {
+      expect([
+        shade('plaque', x, y),
+        shade('plaque', x + 1, y),
+        shade('plaque', x, y + 1),
+        shade('plaque', x + 1, y + 1),
+      ]).toEqual(['wood 4', 'wood 2', 'wood 2', 'ink 1']);
+    }
+  });
+
+  it('the рушник has mirrored end caps with a half lozenge and is laid out as caps + whole tiles', () => {
+    const { w, h } = FRAME_SPECS.rushnyk;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < FRAME_SPECS.rushnyk.slice[3]; x++)
+        expect(shade('rushnyk', x, y), `${String(x)},${String(y)}`).toBe(shade('rushnyk', w - 1 - x, y));
+    expect(shade('rushnyk', 3, 2)).toBe('crimson 3');
+    expect(rushnykWidth(1)).toBe(w);
+    expect(rushnykWidth(3) - rushnykWidth(2)).toBe(RUSHNYK_TILE);
+  });
+
+  it('the parchment wears differently in each corner (burn notch in thatch 2, a thatch 3 fleck), never mirrored', () => {
+    const { w, h, slice } = FRAME_SPECS.parchment;
+    const c = slice[0];
+    const corner = (fx: (i: number) => number, fy: (j: number) => number): string =>
+      Array.from({ length: c * c }, (_, k) => shade('parchment', fx(k % c), fy(Math.floor(k / c)))).join('|');
+    const tl = corner(
+      (i) => i,
+      (j) => j,
+    );
+    const tr = corner(
+      (i) => w - 1 - i,
+      (j) => j,
+    );
+    const bl = corner(
+      (i) => i,
+      (j) => h - 1 - j,
+    );
+    const br = corner(
+      (i) => w - 1 - i,
+      (j) => h - 1 - j,
+    );
+    expect(new Set([tl, tr, bl, br]).size).toBe(4);
+    for (const s of [tl, tr, bl, br]) {
+      expect(s).toContain('thatch 2');
+      expect(s).toContain('thatch 3');
+    }
+  });
+});
+
 describe('frames.ts (the DOM side)', () => {
-  it('writes one border-image and one border width per piece', () => {
+  it('writes one border-image and one border width per piece; only filled pieces fill', () => {
     const set = new Map<string, string>();
     applyFrames({ style: { setProperty: (k, v) => set.set(k, v) } }, '/atlases/');
     expect(set.size).toBe(FRAME_IDS.length * 2);
     expect(set.get('--frame-frame')).toBe(
-      'url("/atlases/ui-frame-frame.png") 3 4 5 4 fill / 3px 4px 5px 4px / 0 repeat stretch',
+      'url("/atlases/ui-frame-frame.png") 3 4 5 4 / 3px 4px 5px 4px / 0 repeat stretch',
     );
-    expect(set.get('--frame-rushnyk-border')).toBe('0px 2px 0px 2px');
+    expect(set.get('--frame-panel')).toContain(' 1 2 1 2 fill / ');
+    expect(set.get('--frame-rushnyk-border')).toBe('0px 6px 0px 6px');
     expect(frameBorderImage('card', 'a/')).toContain('a/ui-frame-card.png');
   });
 
-  it('frameSnap puts the painted layer on a whole device px', () => {
+  it('frameSnap paints the layer where the host box lands: round(pos · dpr) device px', () => {
     for (const dpr of [3, 3.5]) {
-      for (const pos of [0, 4.5625, 5, 6.859375, 15.96875, 100.015625]) {
-        const painted = Math.round(pos) * dpr + frameSnap(pos, dpr) * dpr;
-        expect(Math.abs(painted - Math.round(painted)), `${String(pos)}@${String(dpr)}`).toBeLessThan(1e-9);
+      for (const pos of [0, 4.5625, 5, 6.859375, 7.25, 15.96875, 100.015625]) {
+        // Chromium paints the transformed layer from round(pos) css px; the translate takes it the rest of the way.
+        const painted = (Math.round(pos) + frameSnap(pos, dpr)) * dpr;
+        expect(painted, `${String(pos)}@${String(dpr)}`).toBeCloseTo(Math.round(pos * dpr), 9);
       }
-      expect(frameSnap(7.25, 3)).toBe(0);
     }
-    // An odd css px at 3.5 is half a device px off: half a device px forward.
-    expect(frameSnap(4.5625, 3.5)).toBeCloseTo(0.5 / 3.5, 12);
+    expect(frameSnap(5, 3)).toBe(0);
   });
 });
