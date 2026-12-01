@@ -81,6 +81,20 @@ describe('farmRowView (M1-17)', () => {
     expect(r.gain.toNumber()).toBeCloseTo(prodRate(field, 4, 1) - prodRate(field, 3, 1), 9);
   });
 
+  it('Max: the gain is of the levels the ducats buy; a windmill gains at the wind of the moment', () => {
+    const rich = farmRowView(makeState({ ducats: 5000, levels: { field: 3 } }), 'field', 'max');
+    expect(rich.count).toBeGreaterThan(1);
+    expect(rich.gain.toNumber()).toBeCloseTo(prodRate(field, 3 + rich.count, 1) - prodRate(field, 3, 1), 9);
+    const s = makeState({ levels: { windmill: 2 } });
+    const mill = KHORTYTSIA.buildings.find((b) => b.id === 'windmill');
+    if (!mill) throw new Error('content: no windmill');
+    const mult = KHORTYTSIA.passive.mult * windLookAt(s.seed, s.time.lastSeen).windmillMult;
+    expect(farmRowView(s, 'windmill', 1).gain.toNumber()).toBeCloseTo(
+      prodRate(mill, 3, 1, mult) - prodRate(mill, 2, 1, mult),
+      6,
+    );
+  });
+
   it('×10: the gain is of all ten levels; at the cap there is no gain', () => {
     const r = farmRowView(makeState({ ducats: 0, levels: { field: 3 } }), 'field', 10);
     expect(r.gain.toNumber()).toBeCloseTo(prodRate(field, 13, 1) - prodRate(field, 3, 1), 9);

@@ -41,15 +41,8 @@ import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
 import { modifierBreakdown } from '../../core/culture-selectors.ts';
 import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
-import { bestBuy } from '../../core/hint-selectors.ts';
-import {
-  farmRowView,
-  firstBuyTarget,
-  questTarget,
-  sichRowView,
-  visibleSichIds,
-  type QuestTarget,
-} from '../../core/selectors.ts';
+import { bestBuy, nearestShort } from '../../core/hint-selectors.ts';
+import { firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { sameView, useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
@@ -307,9 +300,9 @@ interface Marks {
 
 function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const ids = useGame((s) => villageOf(s).buildings.map((b) => b.id), sameIds);
-  // The nearest goal (M4-16a): the first row, in display order, the ducats do not reach — the core's own row views say
-  // which; only its «Бракує дукатів» is shown, the others are read out with their buttons.
-  const nearest = useGame((s) => ids.find((id) => farmRowView(s, id, mode).blocked === 'ducats') ?? null);
+  // The nearest goal (M4-16a, Q8): core `nearestShort` — the first row, in display order, the ducats do not reach; only
+  // it says «Бракує N · час», the others are read out with their buttons.
+  const nearest = useGame((s) => nearestShort(s, mode, 'farm'));
   // «Найвигідніше» (UI-10, Q6/Q7): the balance bot's own pick for the picker's mode — one row, or none.
   const best = useGame((s) => bestBuy(s, mode));
   return (
@@ -332,7 +325,7 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
 function SichList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const ids = useGame(visibleSichIds, sameIds);
   // The nearest glory goal (UI-10, Q8): the first building the glory does not reach says by how much and when.
-  const nearest = useGame((s) => ids.find((id) => sichRowView(s, id, mode).blocked === 'glory') ?? null);
+  const nearest = useGame((s) => nearestShort(s, mode, 'sich'));
   return (
     <ul className={styles.list}>
       <HireRow mode={mode} highlighted={marks.lit === 'hire'} current={marks.current === 'hire'} />
