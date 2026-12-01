@@ -98,3 +98,10 @@
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
 }
+
+/* An explanation's way on (UI-09 review): the same raised wood control as «Закрити», at the card's left. */
+.go {
+  composes: close;
+  justify-self: start;
+  align-self: flex-start;
+}

@@ -107,7 +107,8 @@ describe('HUD with icons (M2-14, SPEC §6.8)', () => {
     // The power has its own glyph (UI-09: crossed shablias in the `nav` sheet).
     expect(icons.slice(6)).toEqual(['defence', 'power']);
     for (const e of container.querySelectorAll('[data-icon]')) expect(e.getAttribute('aria-hidden')).toBe('true');
-    for (const word of [/^Ducats: 5$/, /^Glory: 0$/, /^Cossacks 0\//, /^Food /, /^Defence /, /^Wind: /, /^Army power /])
+    // UI-09 review: kharch and the Cossacks it feeds are one button with one name.
+    for (const word of [/^Ducats: 5$/, /^Glory: 0$/, /^Food \d+, Cossacks 0\//, /^Defence /, /^Wind: /, /^Army power /])
       screen.getByText(word);
     screen.getByRole('button', { name: 'Settings' });
   });

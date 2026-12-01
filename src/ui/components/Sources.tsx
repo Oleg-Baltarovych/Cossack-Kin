@@ -10,6 +10,7 @@ import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useText } from '../hooks/useText.ts';
 import { isExplain, type HudTopic } from '../sources.ts';
 import type { HudExplainProps } from './HudExplain.tsx';
+import type { TabZone } from './Panel.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 import type { SourcesListProps } from './SourcesList.tsx';
 import styles from './Sources.module.css';
@@ -20,9 +21,11 @@ const EXPLAIN = retryable<HudExplainProps>(() => import('./HudExplain.tsx').then
 export interface SourcesWindowProps {
   readonly topic: HudTopic;
   readonly onClose: () => void;
+  /** An explanation's way on: close and open that tab (UI-09 review). */
+  readonly onTab?: (tab: TabZone) => void;
 }
 
-export function SourcesWindow({ topic, onClose }: SourcesWindowProps) {
+export function SourcesWindow({ topic, onClose, onTab }: SourcesWindowProps) {
   const text = useText();
   const titleId = useId();
   const box = useRef<HTMLElement>(null);
@@ -57,7 +60,7 @@ export function SourcesWindow({ topic, onClose }: SourcesWindowProps) {
         </h2>
         <div className={styles.body}>
           {isExplain(topic) ? (
-            <LazySlot of={EXPLAIN} props={{ topic }} />
+            <LazySlot of={EXPLAIN} props={{ topic, onTab }} />
           ) : (
             <LazySlot of={LIST} props={{ field: topic }} />
           )}

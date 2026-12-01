@@ -26,6 +26,7 @@ import type { GameState } from './state.ts';
 import { armyPower, gloryRate, hireLimit, INFANTRY } from './systems/army.ts';
 import { windLookAt } from './systems/village-mechanics/wind.ts';
 import { PLOT_VARIANTS, VARIANT_SALT, type VariantPlot } from '../content/variants.ts';
+import { effectPercent } from './percent.ts';
 import { pickStable } from './rng.ts';
 import { AGENT_BUDGET, CART_PERIOD, VILLAGER_GROWTH } from '../content/agents.ts';
 import type { QuestGoal } from '../content/quests.ts';
@@ -43,7 +44,6 @@ import { raidSlotsView, type RaidSlotView } from './raid-selectors.ts';
 import { learnableNode, levellableHero } from './systems/culture.ts';
 import { dueBeats } from './systems/story.ts';
 
-const PERCENT = 100;
 const FARM_MILESTONES = FARM.milestones.map((m) => m.level);
 
 export interface HudView {
@@ -56,9 +56,31 @@ export interface HudView {
   readonly maxCossacks: number;
   /** ArmyPower (SPEC §3.4) with every modifier («Пернач» included). */
   readonly power: number;
-  /** Income bonus from defence, in percent. */
+  /** Income bonus from defence, in percent (`defenceView`'s total). */
   readonly defencePct: number;
   readonly wind: WindLevel;
+}
+
+export interface DefenceView {
+  /** «Оборона» points of the open Sich buildings. */
+  readonly points: number;
+  /** The farm income one point adds, in percent (shown step). */
+  readonly perPointPct: number;
+  /** The farm income all points add, in percent (shown step) — the HUD chip's number. */
+  readonly incomePct: number;
+}
+
+/**
+ * «Оборона» (SPEC §3.0; UI-09): Sich points → a share of the farm income, floored to the shown step (`effectPercent`).
+ * The per-point share is a whole number of steps (content test), so points × per point = the total exactly.
+ */
+export function defenceView(state: GameState): DefenceView {
+  const points = defence(state);
+  return {
+    points,
+    perPointPct: effectPercent(DEFENCE.incomePerPoint),
+    incomePct: effectPercent(points * DEFENCE.incomePerPoint),
+  };
 }
 
 export function hudView(state: GameState): HudView {
@@ -73,7 +95,7 @@ export function hudView(state: GameState): HudView {
     maxCossacks: maxCossacks(state),
     // = the raid board's power (steady mods): the wind moves only the windmill's income, never powerMult.
     power: armyPower(state, mods),
-    defencePct: defence(state) * DEFENCE.incomePerPoint * PERCENT,
+    defencePct: defenceView(state).incomePct,
     wind: windLookAt(state.seed, state.time.lastSeen, villageOf(state)).id,
   };
 }

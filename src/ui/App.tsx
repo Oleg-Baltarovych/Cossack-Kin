@@ -17,7 +17,7 @@ import { CoinFlight, type BuildingAt } from './components/CoinFlight.tsx';
 import { DocumentLang } from './components/DocumentLang.tsx';
 import { DocumentPhase } from './components/DocumentPhase.tsx';
 import { Hud } from './components/Hud.tsx';
-import { Panel, type Lead, type Reveal } from './components/Panel.tsx';
+import { Panel, type Lead, type Reveal, type TabZone } from './components/Panel.tsx';
 import { RaidChest } from './components/RaidChest.tsx';
 import { LazySlot, retryable } from './components/LazySlot.tsx';
 import type { RaidMapProps } from './components/RaidMap.tsx';
@@ -199,6 +199,11 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const toSettings = useCallback(() => {
     setLead({ kind: 'settings' });
   }, []);
+  // A HUD explanation's way on (UI-09 review): the window closes, the sheet opens on the tab (a new object per press).
+  const toTab = useCallback((tab: TabZone) => {
+    setSources(null);
+    setLead({ kind: 'tab', tab });
+  }, []);
   // The first purchase, once a session: a beat the same tick fired may still be on its way to its window (its queue
   // and the state render apart), so the lead waits one sheet snap and is dropped if a window opened meanwhile.
   const firstBuy = useGame(selectFirstBuy);
@@ -234,7 +239,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
           </SourcesContext>
         </div>
         <TierBanner />
-        {sourcesOpen && <SourcesWindow topic={sources} onClose={closeSources} />}
+        {sourcesOpen && <SourcesWindow topic={sources} onClose={closeSources} onTab={toTab} />}
         {mapOpen && (
           <div className={styles.mapSlot}>
             <LazySlot of={RAID_MAP} props={{ slot: mapSlot, onClose: closeMap }} onClose={closeMap} />

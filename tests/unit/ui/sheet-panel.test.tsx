@@ -224,6 +224,10 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     );
     fireEvent.click(culture);
     expect(culture.getAttribute('aria-selected')).toBe('true');
+    // The tap says the condition (read out and over the world), beside the tab's own description.
+    const said = screen.getAllByText('Відкриється, коли в передмісті стане шинок');
+    expect(said.length).toBeGreaterThanOrEqual(3);
+    expect(said.some((e) => e.closest('[role="status"]') !== null)).toBe(true);
     // The farm tab has no lock.
     expect(screen.getByRole('tab', { name: 'Хутір' }).querySelector('[data-lock]')).toBeNull();
   });

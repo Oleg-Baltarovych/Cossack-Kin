@@ -65,14 +65,22 @@
   "ui.hud.count": "{count}/{max}",
   "ui.hud.pct": "+{value} %",
   "ui.hud.explainLabel": "{what} — explained",
+  "ui.hud.kharchCossacks": "{kharch}, {cossacks}",
   "ui.hud.kharch.title": "Food",
-  "ui.hud.kharch.produced": "Produced",
-  "ui.hud.kharch.eaten": {
-    "one": "Eaten by {count} Cossack",
-    "other": "Eaten by {count} Cossacks"
+  "ui.hud.kharch.what": "Food feeds the Cossacks: as much food, as many Cossacks you can keep. One Cossack needs {per} food.",
+  "ui.hud.kharch.kurinGloss": "The Sich kurins give places beyond the food.",
+  "ui.hud.kharch.noPlaces": "No places yet — food is needed.",
+  "ui.hud.kharch.canHire": {
+    "one": "You can hire {count} more Cossack",
+    "other": "You can hire {count} more Cossacks"
   },
-  "ui.hud.kharch.minus": "-{value}",
-  "ui.hud.kharch.free": "Spare",
+  "ui.hud.kharch.full": {
+    "one": "No places: the only place is taken",
+    "other": "No places: all {count} are taken"
+  },
+  "ui.hud.kharch.more": "Food comes from: {names}. Upgrade them for more food.",
+  "ui.hud.kharch.go": "To the farm",
+  "ui.hud.kharch.produced": "Produced",
   "ui.hud.kharch.limit": "Hire limit",
   "ui.hud.kharch.cossacks": {
     "one": "{count} Cossack",
@@ -81,9 +89,11 @@
   "ui.hud.kharch.foodPlaces": "Places from food",
   "ui.hud.kharch.kurinPlaces": "Places in the kurins",
   "ui.hud.kharch.plus": "+{value}",
-  "ui.hud.kharch.explain": "Each Cossack eats {per} food. Food comes from: {names}.",
   "ui.hud.kharch.next": "{value} more food makes room for one more Cossack.",
   "ui.hud.defence.title": "Defence",
+  "ui.hud.defence.none": "No defence yet.",
+  "ui.hud.defence.more": "Build and upgrade the Sich buildings.",
+  "ui.hud.defence.go": "To the Sich",
   "ui.hud.defence.points": "Defence points",
   "ui.hud.defence.perPoint": "Per point",
   "ui.hud.defence.total": "Farm income",

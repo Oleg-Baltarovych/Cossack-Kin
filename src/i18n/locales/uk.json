@@ -67,16 +67,26 @@
   "ui.hud.count": "{count}/{max}",
   "ui.hud.pct": "+{value} %",
   "ui.hud.explainLabel": "{what} — пояснення",
+  "ui.hud.kharchCossacks": "{kharch}, {cossacks}",
   "ui.hud.kharch.title": "Харч",
-  "ui.hud.kharch.produced": "Вироблено",
-  "ui.hud.kharch.eaten": {
-    "one": "Їсть {count} козак",
-    "few": "Їдять {count} козаки",
-    "many": "Їдять {count} козаків",
-    "other": "Їдять {count} козака"
+  "ui.hud.kharch.what": "Харч — їжа для козаків: скільки харчу, стільки козаків можна прогодувати. Одному козаку — {per} харчу.",
+  "ui.hud.kharch.kurinGloss": "Курені Січі дають місця понад харч.",
+  "ui.hud.kharch.noPlaces": "Місць ще немає — потрібен харч.",
+  "ui.hud.kharch.canHire": {
+    "one": "Можна найняти ще {count} козака",
+    "few": "Можна найняти ще {count} козаків",
+    "many": "Можна найняти ще {count} козаків",
+    "other": "Можна найняти ще {count} козака"
   },
-  "ui.hud.kharch.minus": "-{value}",
-  "ui.hud.kharch.free": "Вільно",
+  "ui.hud.kharch.full": {
+    "one": "Місць немає: єдине місце зайняте",
+    "few": "Місць немає: усі {count} зайняті",
+    "many": "Місць немає: усі {count} зайняті",
+    "other": "Місць немає: усі {count} зайняті"
+  },
+  "ui.hud.kharch.more": "Харч дають: {names}. Покращуйте їх — харчу побільшає.",
+  "ui.hud.kharch.go": "До хутора",
+  "ui.hud.kharch.produced": "Вироблено",
   "ui.hud.kharch.limit": "Ліміт найму",
   "ui.hud.kharch.cossacks": {
     "one": "{count} козак",
@@ -87,9 +97,11 @@
   "ui.hud.kharch.foodPlaces": "Місця з харчу",
   "ui.hud.kharch.kurinPlaces": "Місця в куренях",
   "ui.hud.kharch.plus": "+{value}",
-  "ui.hud.kharch.explain": "Кожен козак їсть {per} харчу. Харч дають: {names}.",
-  "ui.hud.kharch.next": "Ще {value} харчу — і знайдеться місце для ще одного козака.",
+  "ui.hud.kharch.next": "Ще {value} харчу — і буде місце для ще одного козака.",
   "ui.hud.defence.title": "Оборона",
+  "ui.hud.defence.none": "Оборони ще немає.",
+  "ui.hud.defence.more": "Будуйте й покращуйте будівлі Січі.",
+  "ui.hud.defence.go": "До Січі",
   "ui.hud.defence.points": "Очки оборони",
   "ui.hud.defence.perPoint": "Одне очко",
   "ui.hud.defence.total": "Дохід хутора",

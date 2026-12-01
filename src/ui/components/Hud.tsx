@@ -1,8 +1,9 @@
 // The top HUD (SPEC §6.1 «Оболонка M4.5», plan UI-08): two rows on an oak `frame` over a plank `panel` (ADR 014), the
 // рушник at the middle of its lower edge. Row 1: ducats and glory, each with its income chip (→ sources, M4-14), and
-// the gear (→ «Ще» › Налаштування). Row 2: kharch, cossacks, the wind (an icon only, centred over the рушник), defence
-// and the army's power — the last three are chips too (UI-09): kharch and defence open a short explanation, the power
-// its sources. Its height is fixed — 96 logical px under the safe area, the M4 HUD's at normal text (Q18:
+// the gear (→ «Ще» › Налаштування). Row 2: kharch with the cossacks it feeds, the wind (an icon only, centred over the
+// рушник), defence and the army's power — buttons too (UI-09): kharch and defence open a short explanation, the power
+// its sources. Each row clips its controls' tap boxes to its band (row 1 down to the middle of the gap, row 2 below
+// it), so no two tap boxes meet. Its height is fixed — 96 logical px under the safe area, the M4 HUD's at normal text (Q18:
 // `FRAMING.windowTop` and the world's framing stay) — and it is the shared token `--hud-h` on the root (plan M2-13):
 // the tier banner stands under it and the full bottom sheet reaches up to it. Numbers are compact (Q16, `short`);
 // each value has its icon and, for screen readers, its word with the full number (SPEC §6.8: never a colour alone).
@@ -69,7 +70,7 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
     <button
       type="button"
       className={styles.rate}
-      data-chip=""
+      data-chip={field}
       aria-label={t('ui.sources.label', { what, value: t('ui.hud.perSec', { value: num(rate) }) })}
       onClick={() => {
         open(field);
@@ -83,39 +84,33 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
 
 type IconName = Parameters<typeof Icon>[0]['id'];
 
-/** A row-2 stat: its icon, the compact value on screen, the word with the full value for screen readers. */
-function Stat({ icon, shown, full }: { readonly icon: IconName; readonly shown: string; readonly full: string }) {
-  return (
-    <li className={styles.stat}>
-      <Icon id={icon} />
-      <span aria-hidden="true">{shown}</span>
-      <span className={styles.exact}>{full}</span>
-    </li>
-  );
-}
-
 /**
- * A row-2 stat that opens its window (UI-09): the value is a raised chip (`tapNumber`), the icon beside it; the stat is
- * its tap box. Its name is the word, the full value and what the tap opens.
+ * A row-2 stat that opens its window (UI-09 + review): one button per stat — each number a raised face, its icon beside
+ * it (never inside the face). Its tap box is its whole slot of the row, up to the middle of the gap above and down to
+ * the HUD's lower edge (row 2 clips it). Its name is the words with the full values and what the tap opens.
  */
-function ChipStat({
-  icon,
-  shown,
+function HudButton({
+  parts,
   name,
   chip,
   onOpen,
 }: {
-  readonly icon: IconName;
-  readonly shown: string;
+  readonly parts: readonly { readonly icon: IconName; readonly shown: string }[];
   readonly name: string;
   readonly chip: string;
   readonly onOpen: () => void;
 }) {
   return (
     <li className={styles.stat}>
-      <Icon id={icon} />
-      <button type="button" className={styles.chip} data-chip={chip} onClick={onOpen}>
-        <span aria-hidden="true">{shown}</span>
+      <button type="button" className={styles.statButton} data-chip={chip} onClick={onOpen}>
+        {parts.map((p) => (
+          <span key={p.icon} className={styles.part}>
+            <Icon id={p.icon} />
+            <span className={styles.face} aria-hidden="true">
+              {p.shown}
+            </span>
+          </span>
+        ))}
         <span className={styles.exact}>{name}</span>
       </button>
     </li>
@@ -186,19 +181,22 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
       </div>
       <div className={styles.row2}>
         <ul className={styles.side}>
-          <ChipStat
-            icon="kharch"
+          {/* Kharch and the Cossacks it feeds: one tap target, the window explains both (UI-09 review). */}
+          <HudButton
             chip="kharch"
-            shown={short(Big.from(v.kharch))}
-            name={t('ui.hud.explainLabel', { what: t('ui.hud.kharch', { value: num(v.kharch) }) })}
+            parts={[
+              { icon: 'kharch', shown: short(Big.from(v.kharch)) },
+              { icon: 'cossack', shown: t('ui.hud.count', { count: v.cossacks, max: v.maxCossacks }) },
+            ]}
+            name={t('ui.hud.explainLabel', {
+              what: t('ui.hud.kharchCossacks', {
+                kharch: t('ui.hud.kharch', { value: num(v.kharch) }),
+                cossacks: t('ui.hud.cossacks', { count: v.cossacks, max: v.maxCossacks }),
+              }),
+            })}
             onOpen={() => {
               explain('kharch');
             }}
-          />
-          <Stat
-            icon="cossack"
-            shown={t('ui.hud.count', { count: v.cossacks, max: v.maxCossacks })}
-            full={t('ui.hud.cossacks', { count: v.cossacks, max: v.maxCossacks })}
           />
         </ul>
         {/* The wind: its icon only, over the рушник (Q19); the word is for screen readers. */}
@@ -207,19 +205,17 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           <span className={styles.exact}>{t('ui.hud.wind', { wind: t(`wind.${v.wind}`) })}</span>
         </p>
         <ul className={styles.side}>
-          <ChipStat
-            icon="defence"
+          <HudButton
             chip="defence"
-            shown={t('ui.hud.pct', { value: num(v.defencePct) })}
+            parts={[{ icon: 'defence', shown: t('ui.hud.pct', { value: num(v.defencePct) }) }]}
             name={t('ui.hud.explainLabel', { what: t('ui.hud.defence', { value: num(v.defencePct) }) })}
             onOpen={() => {
               explain('defence');
             }}
           />
-          <ChipStat
-            icon="power"
+          <HudButton
             chip="power"
-            shown={short(Big.from(power))}
+            parts={[{ icon: 'power', shown: short(Big.from(power)) }]}
             name={t('ui.sources.label', { what: t('ui.sources.field.powerMult'), value: num(power) })}
             onOpen={() => {
               openSources('powerMult');

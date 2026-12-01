@@ -296,39 +296,42 @@ function about(i: Icon): void {
 }
 
 /**
- * Сила (the HUD's army power, UI-09): two crossed shablias — steel blades with a light upper edge, the left-to-right
- * one on top (the other darkens where it passes under), short dark iron guards, two-tone wooden grips and steel pommels. No gold
- * (ADR 014), steel on the ink outline like the defence shield beside it.
+ * Сила (the HUD's army power, UI-09; art-director review): two crossed shablias. Each blade runs 1:1 from its hilt and
+ * curves up over its last third (1 px every 2 rows, 2 px in all) — a sabre, not a «×»; light steel on its outer edge,
+ * mid-grey on the inner, the left-to-right blade on top (the other darkens where it passes under). Dark-iron
+ * crossguards (3-px bars, 2 px thick, lit top row) and 2-px wooden grips with one light-brown px at their top left. No
+ * gold (ADR 014); steel on the ink outline like the defence shield beside it.
  */
 function power(i: Icon): void {
   paint(
     i,
     [
       '................',
-      '..S..........S..',
-      '..sS........Ss..',
-      '...sS......Ss...',
-      '....sS....Ss....',
-      '.....sS..Ss.....',
-      '......sdSs......',
-      '.......Ss.......',
-      '......SsdS......',
-      '...GGSs..sSGG...',
-      '....GG....GG....',
-      '..Hh........Hh..',
-      '.Hh..........Hh.',
-      '.P............P.',
-      '................',
+      '...S........S...',
+      '...Sm......mS...',
+      '....Sm....mS....',
+      '....Sm....mS....',
+      '.....Sm..mS.....',
+      '......SdmS......',
+      '.......mS.......',
+      '......mSdm......',
+      '.....mS..Sm.....',
+      '....GGG..GGG....',
+      '....ggg..ggg....',
+      '...HW......HW...',
+      '..Ww........Ww..',
+      '.Ww..........Ww.',
       '................',
     ],
     {
       S: ['stone', 6],
-      s: ['stone', 4],
+      m: ['stone', 4],
       d: ['stone', 2],
-      G: ['stone', 3],
-      H: ['wood', 4],
-      h: ['wood', 2],
-      P: ['stone', 5],
+      G: ['stone', 2],
+      g: ['stone', 1],
+      H: ['wood', 5],
+      W: ['wood', 3],
+      w: ['wood', 2],
     },
   );
 }

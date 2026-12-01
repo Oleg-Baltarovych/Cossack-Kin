@@ -110,7 +110,9 @@ export type Lead =
   | { readonly kind: 'hero'; readonly id: HeroId }
   | { readonly kind: 'firstBuy' }
   /** The HUD's gear (UI-08): «Ще» at least half, its settings in view and focused (the «Ще» pages come in UI-11). */
-  | { readonly kind: 'settings' };
+  | { readonly kind: 'settings' }
+  /** A HUD explanation's way on (UI-09 review): the tab as a press on it would choose it (camera included). */
+  | { readonly kind: 'tab'; readonly tab: TabZone };
 
 export interface Reveal {
   readonly building: PlotBuilding;
@@ -444,6 +446,7 @@ const reduceSheet = (s: SheetState, a: SheetAction): SheetState => sheetReducer(
 // The tab marks of each sheet state (stable selectors: `useGame` caches by selector).
 const marksDown = (s: GameState): TabMarks => tabMarks(s, true);
 const marksUp = (s: GameState): TabMarks => tabMarks(s, false);
+const selectCultureLock = (s: GameState): TabMarks['cultureLock'] => tabMarks(s, false).cultureLock;
 
 export function Panel({
   onZone,
@@ -479,12 +482,16 @@ export function Panel({
   const [current, setCurrent] = useState<RowKey | null>(null);
   const [lit, setLit] = useState<RowKey | null>(null);
 
+  const cultureLock = useGame(selectCultureLock);
   const select = (next: Tab): void => {
     if (isLocked(next)) {
       // Never a silent dead tap: why it is shut, read out and over the world.
       say(t('ui.kray.soon'), true);
       return;
     }
+    // «Культура» before a branch opens (Q15): the condition is said and shown, and the tab opens all the same (its
+    // branch header repeats it).
+    if (next === 'culture' && cultureLock !== null) say(t(`culture.${cultureLock}.unlock`), true);
     setTab(next);
     setFocusTab(next);
     setCurrent(null);
@@ -666,8 +673,17 @@ export function Panel({
   // A lead from GameUi (M4-16): the hero's card; or the first purchase — armed once, shown when its tab is on screen.
   const [guide, setGuide] = useState<GuideState | null>(null);
   const guided = useGame(selectGuide, sameGuide);
+  // A tab lead chooses as a press does; `select` is new each render, so the effect reads the latest through a ref.
+  const choose = useRef(select);
+  useLayoutEffect(() => {
+    choose.current = select;
+  });
   useEffect(() => {
     if (!lead) return;
+    if (lead.kind === 'tab') {
+      choose.current(lead.tab);
+      return;
+    }
     if (lead.kind === 'hero') setAim(heroAim(lead.id));
     // A new object per press: React bails out on the same reference, and a second press must lead again.
     else if (lead.kind === 'settings') setAim({ ...SETTINGS_AIM });
