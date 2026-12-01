@@ -1,0 +1,162 @@
+// The HUD's explanation windows and the sheet's tab marks (plan M4.5 UI-09; SPEC §3.0, §6.1 «Оболонка M4.5», §6.7):
+// «Харч» = produced − eaten and the hire limit, «Оборона» → % of the farm income; the returned raid's dot on «Січ» lit
+// even while the sheet is open on another tab; «Культура» locked (but chosen) until a culture branch opens.
+import { describe, expect, it } from 'vitest';
+import { CULTURE_BRANCHES } from '../../../src/content/culture.ts';
+import { DEFENCE, FOOD } from '../../../src/content/economy.ts';
+import { RAIDS } from '../../../src/content/raids.ts';
+import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
+import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
+import { Big } from '../../../src/core/big.ts';
+import { defenceView, kharchView, tabMarks } from '../../../src/core/hud-selectors.ts';
+import { effectPercent } from '../../../src/core/percent.ts';
+import { hudView } from '../../../src/core/selectors.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import type { RaidSlot } from '../../../src/core/systems/raids.ts';
+
+const T0 = 1_763_400_000_000;
+const IDLE: RaidSlot = { kind: 'idle' };
+
+function makeState(
+  over: {
+    levels?: Partial<GameState['village']['levels']>;
+    sich?: Partial<GameState['village']['sichLevels']>;
+    infantry?: number;
+    slots?: readonly RaidSlot[];
+  } = {},
+): GameState {
+  const s = createInitialState({ seed: 7, now: T0 });
+  return {
+    ...s,
+    village: {
+      ...s.village,
+      levels: { ...s.village.levels, ...over.levels },
+      sichLevels: { ...s.village.sichLevels, ...over.sich },
+    },
+    army: { infantry: over.infantry ?? 0 },
+    raids: { ...s.raids, slots: over.slots ?? [IDLE, IDLE, IDLE] },
+  };
+}
+
+const food = KHORTYTSIA.buildings.filter((b) => b.kharchPerLevel !== undefined);
+const kurins = SICH_BUILDINGS.find((b) => b.id === 'kurins');
+const placesPerKurin = kurins?.effects.cossacksPerLevel ?? 0;
+/** A field level that yields exactly `places` Cossack places of food (field gives kharchPerLevel per level). */
+const field = food.find((b) => b.id === 'field');
+const fieldKharch = field?.kharchPerLevel ?? 0;
+
+describe('kharchView — «Харч» explained (UI-09)', () => {
+  it('a new game: nothing produced, nothing eaten, no places; the food buildings are the content ones', () => {
+    const v = kharchView(makeState());
+    expect([v.produced, v.eaten, v.free, v.cossacks, v.hireLimit, v.foodPlaces, v.kurinPlaces]).toEqual([
+      0, 0, 0, 0, 0, 0, 0,
+    ]);
+    expect(v.perCossack).toBe(FOOD.kharchPerCossack);
+    expect(v.toNextPlace).toBe(FOOD.kharchPerCossack);
+    expect(v.foodBuildings).toEqual(food.map((b) => b.id));
+  });
+
+  it('produced = Σ level × kharch per level; each Cossack eats his share; free = produced − eaten', () => {
+    expect(fieldKharch).toBeGreaterThan(0);
+    const levels = Object.fromEntries(food.map((b, i) => [b.id, 3 + i]));
+    const produced = food.reduce((sum, b, i) => sum + (3 + i) * (b.kharchPerLevel ?? 0), 0);
+    const places = Math.floor(produced / FOOD.kharchPerCossack);
+    expect(places).toBeGreaterThan(2);
+    const v = kharchView(makeState({ levels, infantry: 2 }));
+    expect(v.produced).toBe(produced);
+    expect(v.cossacks).toBe(2);
+    expect(v.eaten).toBe(2 * FOOD.kharchPerCossack);
+    expect(v.free).toBe(produced - 2 * FOOD.kharchPerCossack);
+    expect(v.foodPlaces).toBe(places);
+    expect(v.toNextPlace).toBe(FOOD.kharchPerCossack - (produced % FOOD.kharchPerCossack));
+  });
+
+  it('the hire limit is the HUD’s: food places plus the kurins’ places', () => {
+    expect(placesPerKurin).toBeGreaterThan(0);
+    const s = makeState({ levels: { field: 40 }, sich: { kurins: 3 } });
+    const v = kharchView(s);
+    expect(v.kurinPlaces).toBe(3 * placesPerKurin);
+    expect(v.foodPlaces).toBe(Math.floor((40 * fieldKharch) / FOOD.kharchPerCossack));
+    expect(v.hireLimit).toBe(v.foodPlaces + v.kurinPlaces);
+    expect(v.hireLimit).toBe(hudView(s).maxCossacks);
+  });
+
+  it('Cossacks past the food places live in the kurins: they eat no farm food, free never goes below 0', () => {
+    const levels = { field: FOOD.kharchPerCossack * 2 } as const;
+    const produced = levels.field * fieldKharch;
+    const places = Math.floor(produced / FOOD.kharchPerCossack);
+    const v = kharchView(makeState({ levels, sich: { kurins: 5 }, infantry: places + 3 }));
+    expect(v.eaten).toBe(places * FOOD.kharchPerCossack);
+    expect(v.free).toBe(produced - places * FOOD.kharchPerCossack);
+    expect(v.free).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('defenceView — «Оборона» explained (UI-09)', () => {
+  it('no Sich: no points, no bonus; the per-point share is the content’s', () => {
+    const v = defenceView(makeState());
+    expect(v.points).toBe(0);
+    expect(v.incomePct).toBe(0);
+    expect(v.perPointPct).toBe(effectPercent(DEFENCE.incomePerPoint));
+  });
+
+  it('points = Σ level × defence per level of the open Sich buildings → % of the farm income, as the HUD says', () => {
+    const walls = SICH_BUILDINGS.find((b) => b.id === 'walls');
+    const maidan = SICH_BUILDINGS.find((b) => b.id === 'maidan');
+    if (!walls || !maidan) throw new Error('content: no walls/maidan');
+    const s = makeState({ sich: { walls: 4, maidan: 3 } });
+    const v = defenceView(s);
+    const points = 4 * walls.effects.defencePerLevel + 3 * maidan.effects.defencePerLevel;
+    expect(v.points).toBe(points);
+    expect(v.incomePct).toBe(effectPercent(points * DEFENCE.incomePerPoint));
+    expect(v.incomePct).toBeCloseTo(hudView(s).defencePct, 9);
+  });
+
+  it('a locked Sich building gives no points', () => {
+    const church = SICH_BUILDINGS.find((b) => b.id === 'church');
+    expect(church?.unlock.kind).not.toBe('start');
+    expect(defenceView(makeState({ sich: { church: 5 } })).points).toBe(0);
+  });
+});
+
+describe('tabMarks — the red dots and the culture lock (SPEC §6.7, decision 2026-11-28; Q15)', () => {
+  const returned: RaidSlot = {
+    kind: 'returned',
+    raid: {
+      region: 'porohy',
+      tier: 'm5',
+      startedAt: T0 - 600_000,
+      returnAt: T0 - 300_000,
+      success: true,
+      rumor: false,
+      loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic: null },
+    },
+  };
+  const back = makeState({ infantry: 5, slots: [returned, IDLE, IDLE] });
+
+  it('a returned raid lights «Січ» with the sheet down and with the sheet open on «Хутір»', () => {
+    expect(RAIDS.slots).toBeGreaterThan(0);
+    expect(tabMarks(back, true).sich).toBe(true);
+    expect(tabMarks(back, false).sich).toBe(true);
+  });
+
+  it('no raid back: no dot on «Січ» either way', () => {
+    expect(tabMarks(makeState(), true).sich).toBe(false);
+    expect(tabMarks(makeState(), false).sich).toBe(false);
+  });
+
+  it('the other dots stay as they were: only while the sheet is down', () => {
+    // A tavern at level 1 opens «Музика»; with the glory its root costs, «Культура» has something new.
+    const open = makeState({ levels: { tavern: 1 } });
+    const rich: GameState = { ...open, currencies: { ...open.currencies, glory: Big.from(1e9) } };
+    expect(tabMarks(rich, true).culture).toBe(true);
+    expect(tabMarks(rich, false).culture).toBe(false);
+  });
+
+  it('«Культура» shows the first branch’s condition until a branch opens, then no lock', () => {
+    const first = CULTURE_BRANCHES[0];
+    if (!first) throw new Error('content: no branch');
+    expect(tabMarks(makeState(), true).cultureLock).toBe(first.id);
+    expect(tabMarks(makeState({ levels: { tavern: 1 } }), true).cultureLock).toBeNull();
+  });
+});
