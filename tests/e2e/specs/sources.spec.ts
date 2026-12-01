@@ -60,7 +60,8 @@ test.describe('M4-14 buff sources', () => {
   test('the power chip takes no tap from the mode picker above it or a squad button below it', async ({ page }) => {
     await gotoReady(page, url('uk'));
     await page.getByRole('tab', { name: T.uk.sich }).click();
-    const power = page.getByRole('button', { name: /^Сила війська .* — джерела$/ });
+    // The «Походи» chip (the HUD has its own power chip since UI-09).
+    const power = page.getByRole('tabpanel').getByRole('button', { name: /^Сила війська .* — джерела$/ });
     await expect(power).toBeVisible();
     const hits = await power.evaluate((p) => {
       const r = p.getBoundingClientRect();

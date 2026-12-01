@@ -60,7 +60,11 @@ test.describe('UI-04 back stack', () => {
     await page.getByRole('tab', { name: 'Січ' }).click();
     await expect(sheet).not.toHaveAttribute('data-state', 'collapsed');
     const state = await sheet.getAttribute('data-state');
-    await page.getByRole('button', { name: /^Сила війська .* — джерела$/ }).click();
+    // The «Походи» chip (the HUD has its own power chip since UI-09).
+    await page
+      .getByRole('tabpanel')
+      .getByRole('button', { name: /^Сила війська .* — джерела$/ })
+      .click();
     const sources = page.getByRole('dialog', { name: /джерела$/ });
     await expect(sources).toBeVisible();
     await page.keyboard.press('Escape');
