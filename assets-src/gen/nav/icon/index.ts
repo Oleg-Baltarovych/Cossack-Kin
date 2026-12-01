@@ -297,19 +297,20 @@ function about(i: Icon): void {
 
 /**
  * Сила (the HUD's army power, UI-09; art-director review): two crossed shablias. Each blade runs 1:1 from its hilt and
- * curves up over its last third (1 px every 2 rows, 2 px in all) — a sabre, not a «×»; light steel on its outer edge,
- * mid-grey on the inner, the left-to-right blade on top (the other darkens where it passes under). Dark-iron
- * crossguards (3-px bars, 2 px thick, lit top row) and 2-px wooden grips with one light-brown px at their top left. No
- * gold (ADR 014); steel on the ink outline like the defence shield beside it.
+ * flares outward at the tip: its last 3 px stand 1 px past the straight diagonal, so the tips spread apart (a sabre's
+ * bend in the silhouette, not a «×»); light steel on its outer edge, mid-grey on the inner, the left-to-right blade on
+ * top (the other darkens where it passes under). Dark-iron crossguards (3-px bars, 2 px thick, lit top row); 2-px
+ * wooden grips with one light-brown px at their top left, an ink line down both sides (they part from the brown bar)
+ * and a 2×1 light-brown pommel at the end. No gold (ADR 014); steel on the ink outline like the defence shield.
  */
 function power(i: Icon): void {
   paint(
     i,
     [
       '................',
-      '...S........S...',
+      '.S............S.',
+      '.Sm..........mS.',
       '...Sm......mS...',
-      '....Sm....mS....',
       '....Sm....mS....',
       '.....Sm..mS.....',
       '......SdmS......',
@@ -321,7 +322,7 @@ function power(i: Icon): void {
       '...HW......HW...',
       '..Ww........Ww..',
       '.Ww..........Ww.',
-      '................',
+      'PP............PP',
     ],
     {
       S: ['stone', 6],
@@ -332,8 +333,25 @@ function power(i: Icon): void {
       H: ['wood', 5],
       W: ['wood', 3],
       w: ['wood', 2],
+      P: ['wood', 6],
     },
   );
+  // The grips' ink sides: outline px (not solid, so `finish` lays no second ring around them).
+  for (const [x, y] of [
+    [2, 12],
+    [5, 12],
+    [1, 13],
+    [4, 13],
+    [0, 14],
+    [3, 14],
+    [10, 12],
+    [13, 12],
+    [11, 13],
+    [14, 13],
+    [12, 14],
+    [15, 14],
+  ] as const)
+    i.set(x, y, 'ink', 1, { flat: true, solid: false });
 }
 
 const DRAW: Readonly<Record<DrawnId, (i: Icon) => void>> = {
