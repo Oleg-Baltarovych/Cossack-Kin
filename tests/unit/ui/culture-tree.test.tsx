@@ -14,6 +14,7 @@ import { formatBig } from '../../../src/i18n/index.ts';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { pickMode } from './pickMode.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
@@ -130,7 +131,7 @@ describe('culture tree (M4-13)', () => {
     const s = culture();
     const store = createStore(s);
     const panel = await openCulture(store);
-    fireEvent.click(within(panel).getByRole('button', { name: '×10' }));
+    pickMode(panel, '×10');
     const n = nodeOf(s, (x) => x.blocked === null);
     fireEvent.click(button(panel, n.id));
     const learn = within(card()).getByRole('button', { name: /^Вивчити/ });
@@ -227,10 +228,11 @@ describe('culture tree (M4-13)', () => {
     expect(fact.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('the ×1/×10/×25/Max picker stands in the «Герої» block on this tab, not above the tree', async () => {
+  it('the buy-amount chip stands in the «Герої» block on this tab, not above the tree (UI-10: one chip, no row)', async () => {
     const panel = await openCulture(createStore(culture()));
     const heroes = within(panel).getByRole('region', { name: 'Герої' });
-    expect(within(heroes).getByRole('group', { name: 'Скільки купувати' })).toBeDefined();
-    expect(within(panel).getAllByRole('group', { name: 'Скільки купувати' })).toHaveLength(1);
+    const chip = /^Скільки купувати: /;
+    expect(within(heroes).getByRole('button', { name: chip })).toBeDefined();
+    expect(within(panel).getAllByRole('button', { name: chip })).toHaveLength(1);
   });
 });

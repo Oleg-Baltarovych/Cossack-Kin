@@ -47,3 +47,12 @@
   border-image: var(--frame-parchment);
   border-width: var(--frame-parchment-border);
 }
+
+/* The board's grain: a tile anchored at the layer's top-left (1 css px = 1 image px here), under the caps. */
+.board {
+  border-image: var(--frame-board);
+  border-width: var(--frame-board-border);
+  background-image: var(--frame-board-grain);
+  background-repeat: repeat;
+  background-position: 0 var(--frame-board-grain-top);
+}

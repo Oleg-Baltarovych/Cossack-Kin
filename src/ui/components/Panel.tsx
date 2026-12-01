@@ -41,7 +41,8 @@ import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
 import { modifierBreakdown } from '../../core/culture-selectors.ts';
 import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
-import { farmRowView, firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
+import { bestBuy, nearestShort } from '../../core/hint-selectors.ts';
+import { firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { sameView, useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
@@ -51,7 +52,7 @@ import { useOpenSources } from '../sources.ts';
 import { QuestList, QuestStrip } from './QuestStrip.tsx';
 import { RaidsBlock } from './Raids.tsx';
 import { Treasury } from './Treasury.tsx';
-import { FarmRow, HireRow, SichRow } from './Rows.tsx';
+import { FarmRow, HireRow, ListFloor, SichRow } from './Rows.tsx';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -122,25 +123,53 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-function ModePicker({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) => void }) {
+/**
+ * The buy amount (×1 / ×10 / ×25 / Макс, shared by every row) as one chip in the sheet's head (UI-10, audit M4: the
+ * picker's own row went to the list): a raised control that shows the amount and steps to the next on a press — four
+ * pips under it say that it cycles and where it stands, Макс is a brass inlay. Its name says what it sets and the
+ * amount now, its description what the next press sets; a press is read out. The amount is the sheet's UI state: it
+ * stays as chosen (no reset on a tab change or a purchase).
+ */
+function ModeChip({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) => void }) {
   const { t } = useText();
+  const nextId = useId();
+  const [said, setSaid] = useState<BuyMode | null>(null);
+  const shown = modeText(mode, t);
+  const next = BUY_MODES[(BUY_MODES.indexOf(mode) + 1) % BUY_MODES.length] ?? 1;
   return (
-    <div className={styles.modes} role="group" aria-label={t('ui.buy.modes')}>
-      {BUY_MODES.map((m) => (
-        <button
-          key={m}
-          type="button"
-          className={styles.mode}
-          aria-pressed={m === mode}
-          onClick={() => {
-            onChange(m);
-          }}
-        >
-          {m === 'max' ? t('ui.buy.max') : t('ui.buy.times', { n: m })}
-        </button>
-      ))}
-    </div>
+    <>
+      <button
+        type="button"
+        className={styles.modeChip}
+        data-mode={mode}
+        aria-label={t('ui.buy.chip', { mode: shown })}
+        aria-describedby={nextId}
+        onClick={() => {
+          onChange(next);
+          setSaid(next);
+        }}
+      >
+        <FrameArt id="control" />
+        <span className={styles.modeText}>{shown}</span>
+        <span className={styles.pips} aria-hidden="true">
+          {BUY_MODES.map((m) => (
+            <span key={m} className={styles.pip} data-on={m === mode || undefined} />
+          ))}
+        </span>
+      </button>
+      <span id={nextId} hidden>
+        {t('ui.buy.next', { mode: modeText(next, t) })}
+      </span>
+      <span className={styles.said} role="status">
+        {said !== null && t('ui.buy.said', { mode: modeText(said, t) })}
+      </span>
+    </>
   );
+}
+
+/** An amount as the chip shows it. */
+function modeText(mode: BuyMode, t: Text['t']): string {
+  return mode === 'max' ? t('ui.buy.max') : t('ui.buy.times', { n: mode });
 }
 
 /**
@@ -291,9 +320,11 @@ interface Marks {
 
 function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const ids = useGame((s) => villageOf(s).buildings.map((b) => b.id), sameIds);
-  // The nearest goal (M4-16a): the first row, in display order, the ducats do not reach — the core's own row views say
-  // which; only its «Бракує дукатів» is shown, the others are read out with their buttons.
-  const nearest = useGame((s) => ids.find((id) => farmRowView(s, id, mode).blocked === 'ducats') ?? null);
+  // The nearest goal (M4-16a, Q8): core `nearestShort` — the first row, in display order, the ducats do not reach; only
+  // it says «Бракує N · час», the others are read out with their buttons.
+  const nearest = useGame((s) => nearestShort(s, mode, 'farm'));
+  // «Найвигідніше» (UI-10, Q6/Q7): the balance bot's own pick for the picker's mode — one row, or none.
+  const best = useGame((s) => bestBuy(s, mode));
   return (
     <ul className={styles.list}>
       {ids.map((id) => (
@@ -302,6 +333,7 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
           id={id}
           mode={mode}
           nearest={id === nearest}
+          best={id === best}
           highlighted={id === marks.lit}
           current={id === marks.current}
         />
@@ -312,11 +344,20 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
 
 function SichList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const ids = useGame(visibleSichIds, sameIds);
+  // The nearest glory goal (UI-10, Q8): the first building the glory does not reach says by how much and when.
+  const nearest = useGame((s) => nearestShort(s, mode, 'sich'));
   return (
     <ul className={styles.list}>
       <HireRow mode={mode} highlighted={marks.lit === 'hire'} current={marks.current === 'hire'} />
       {ids.map((id) => (
-        <SichRow key={id} id={id} mode={mode} highlighted={id === marks.lit} current={id === marks.current} />
+        <SichRow
+          key={id}
+          id={id}
+          mode={mode}
+          nearest={id === nearest}
+          highlighted={id === marks.lit}
+          current={id === marks.current}
+        />
       ))}
     </ul>
   );
@@ -971,9 +1012,14 @@ export function Panel({
         hidden={collapsed}
         className={styles.body}
       >
-        {tab !== 'more' && <QuestStrip onGo={onGo} />}
-        {/* On «Культура» the picker drives only the heroes: it stands in their block (M4-13 review). */}
-        {tab !== 'more' && tab !== 'culture' && <ModePicker mode={mode} onChange={setMode} />}
+        {/* The sheet's head (UI-10): the quest strip and the buy-amount chip on one line. On «Культура» the chip drives
+            only the heroes: it stands in their block (M4-13 review). */}
+        {tab !== 'more' && (
+          <div className={styles.head}>
+            <QuestStrip onGo={onGo} />
+            {tab !== 'culture' && <ModeChip mode={mode} onChange={setMode} />}
+          </div>
+        )}
         <div
           ref={scrollRef}
           className={styles.scroll}
@@ -982,17 +1028,24 @@ export function Panel({
             setGuide((g) => (g === 'shown' ? 'off' : g));
           }}
         >
-          {tab === 'farm' && <FarmList mode={mode} marks={marks} />}
+          {/* A list page: the rows, then floor boards over the rest of the sheet (UI-10 art review). */}
+          {tab === 'farm' && (
+            <div className={styles.listPage}>
+              <FarmList mode={mode} marks={marks} />
+              <ListFloor />
+            </div>
+          )}
           {tab === 'sich' && (
-            <>
+            <div className={styles.listPage}>
               <RaidsBlock onChoose={onChooseRaid} lit={raidSlotOf(lit)} current={raidSlotOf(current)} />
               <SichList mode={mode} marks={marks} />
-            </>
+              <ListFloor />
+            </div>
           )}
           {tab === 'culture' && (
             <LazySlot
               of={CULTURE_TAB}
-              props={{ mode, picker: <ModePicker mode={mode} onChange={setMode} />, lit, current, openNode }}
+              props={{ mode, picker: <ModeChip mode={mode} onChange={setMode} />, lit, current, openNode }}
             />
           )}
           {tab === 'more' && (

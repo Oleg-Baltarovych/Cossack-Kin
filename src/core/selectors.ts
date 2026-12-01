@@ -115,13 +115,19 @@ export interface FarmRowView {
   readonly level: number;
   readonly levelMax: number;
   readonly tier: number;
-  /** The next milestone: at that level the income is multiplied by `mult`. */
+  /**
+   * The next milestone: at that level the income is multiplied by `mult` (the content's own object: a row view stays
+   * tick-stable by reference).
+   */
   readonly nextMilestone: Milestone | null;
+  /** Levels still to buy to it («до ×2: 18 рів.», UI-10); null past the last one. */
+  readonly milestoneLeft: number | null;
   readonly count: number;
   readonly price: Big;
-  /** Ducats per second of this building now and after the purchase (modifiers and wind included). */
+  /** Ducats per second of this building now (modifiers and wind included). */
   readonly incomeNow: Big;
-  readonly incomeAfter: Big;
+  /** What the purchase adds to it (the row's one delta «+1,3/с», UI-10); zero at the cap. */
+  readonly gain: Big;
   /** A farm building is never locked (every one is open from the start). */
   readonly blocked: Exclude<BuyBlock, 'locked' | 'glory'>;
 }
@@ -134,17 +140,20 @@ export function farmRowView(state: GameState, id: FarmBuildingId, mode: BuyMode)
   const level = state.village.levels[id];
   const o = offer(b, level, FARM.levelMax, state.currencies.ducats, village.scale, mode, mods.costMult);
   const mult = mods.buildingMult[id] * mods.incomeMult;
+  const now = prodRate(b, level, village.scale, mult);
+  const next = nextMilestone(level);
   return {
     id,
     nameKey: b.nameKey,
     level,
     levelMax: FARM.levelMax,
     tier: tier(level, FARM_MILESTONES),
-    nextMilestone: nextMilestone(level),
+    nextMilestone: next,
+    milestoneLeft: next ? next.level - level : null,
     count: o.count,
     price: o.price,
-    incomeNow: Big.from(prodRate(b, level, village.scale, mult)),
-    incomeAfter: Big.from(prodRate(b, level + o.count, village.scale, mult)),
+    incomeNow: Big.from(now),
+    gain: Big.from(prodRate(b, level + o.count, village.scale, mult) - now),
     blocked: o.count === 0 ? 'max' : o.affordable ? null : 'ducats',
   };
 }

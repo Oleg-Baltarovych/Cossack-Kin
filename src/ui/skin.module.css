@@ -56,3 +56,33 @@
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
 }
+
+/* Tokens joined by « · » (UI-10 review): each token whole, and a wrapped line never starts or ends with the dot — every
+   token after the first carries its dot (`dotSep`, real text for readers) in its left padding, and the box clips the
+   dot of whichever token begins a line (the row reaches one dot past the clip on the left). `dotList` > `dotRow` >
+   `dotItem`s. */
+.dotList {
+  overflow: clip;
+}
+
+.dotRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: calc(-1 * var(--dot-w, 2em));
+}
+
+.dotItem {
+  position: relative;
+  padding-left: var(--dot-w, 2em);
+  white-space: nowrap;
+}
+
+.dotSep {
+  position: absolute;
+  left: 0;
+  width: var(--dot-w, 2em);
+  text-align: center;
+  white-space: pre;
+  color: var(--ui-meta);
+}

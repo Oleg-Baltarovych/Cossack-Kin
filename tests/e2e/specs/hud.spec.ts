@@ -8,6 +8,7 @@ import { expect, test } from '../helpers/test.ts';
 import { decodePng } from '../../../tools/lib/png.ts';
 import { bestSplit, crop } from '../helpers/iconBlocks.ts';
 import { gotoReady } from '../helpers/world.ts';
+import { pickMode } from '../helpers/mode.ts';
 
 const today = (): string => {
   const d = new Date();
@@ -123,11 +124,10 @@ test.describe('M2-14 HUD and prices', () => {
       await gotoReady(page, `/?time=13:00&freeze&seed=1&state=showcase&ui=1&lang=${lang}`);
       await page.evaluate(() => document.fonts.ready);
       const tabs = page.getByRole('tab');
-      const modes = page.locator('[role="group"] button');
       for (const tab of [0, 1]) {
         await tabs.nth(tab).click();
-        for (const mode of [0, 3]) {
-          await modes.nth(mode).click();
+        for (const mode of ['×1', lang === 'uk' ? 'Макс' : 'Max']) {
+          await pickMode(page, mode);
           expect(await overflowing(page)).toEqual([]);
         }
       }
@@ -142,7 +142,7 @@ test.describe('M2-14 HUD and prices', () => {
     const cossacks = page.locator('header li').filter({ hasText: 'Козаки' });
     const count = async (): Promise<number> => Number(/Козаки (\d+)\//.exec((await cossacks.textContent()) ?? '')?.[1]);
     for (const mode of ['×10', 'Макс']) {
-      await page.getByRole('button', { name: mode, exact: true }).click();
+      await pickMode(page, mode);
       const label = (await hire.getAttribute('aria-label')) ?? '';
       await expect(hire).toBeEnabled();
       const n = Number(/Найняти (\d+)/.exec(label)?.[1]);
@@ -268,7 +268,7 @@ test.describe('M2-14 HUD and rows @screens', () => {
     await iconsLoaded(page);
     await shoot(page, testInfo, 'farm-1300');
     await page.getByRole('tab', { name: 'Січ' }).click();
-    await page.getByRole('button', { name: '×10', exact: true }).click();
+    await pickMode(page, '×10');
     await shoot(page, testInfo, 'sich-x10-1300');
   });
 

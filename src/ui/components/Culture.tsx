@@ -18,6 +18,7 @@ import { useText } from '../hooks/useText.ts';
 import { sameBig, sameEffects } from '../effectText.ts';
 import { EffectAmount, EffectLine } from './EffectLine.tsx';
 import { Icon } from './Icon.tsx';
+import { ShortBy } from './ShortBy.tsx';
 import { Portrait } from './Portrait.tsx';
 import { CultureTree } from './CultureTree.tsx';
 import styles from './Culture.module.css';
@@ -98,11 +99,14 @@ const ComeCard = memo(function ComeCard({
   mode,
   lit,
   current,
+  nearest,
 }: {
   readonly v: ComeHero;
   readonly mode: BuyMode;
   readonly lit: boolean;
   readonly current: boolean;
+  /** The first hero the glory does not reach (UI-10, Q8): his reason says by how much and when. */
+  readonly nearest: boolean;
 }) {
   const text = useText();
   const { t } = text;
@@ -139,9 +143,22 @@ const ComeCard = memo(function ComeCard({
       </div>
       <div className={styles.foot}>
         {v.blocked !== null && (
-          <p id={noteId} className={styles.note} data-short={v.blocked === 'glory' || undefined}>
-            <Icon id={BLOCK_ICON[v.blocked]} />
-            <span>{t(`ui.block.${v.blocked}`)}</span>
+          // The nearest hero out of reach says by how much and when (UI-10): quiet words, the crimson on its number.
+          <p
+            id={noteId}
+            className={styles.note}
+            data-short={(v.blocked === 'glory' && !(nearest && v.price !== null)) || undefined}
+          >
+            {nearest && v.blocked === 'glory' && v.price !== null ? (
+              <span className={styles.noteText}>
+                <ShortBy price={v.price} currency="glory" fallback={t('ui.block.glory')} urgent />
+              </span>
+            ) : (
+              <>
+                <Icon id={BLOCK_ICON[v.blocked]} />
+                <span>{t(`ui.block.${v.blocked}`)}</span>
+              </>
+            )}
           </p>
         )}
         <button
@@ -183,19 +200,23 @@ function Heroes({
   const headingId = useId();
   const select = useCallback((s: GameState) => heroesView(s, mode), [mode]);
   const heroes = useGame(select, sameHeroes);
+  const nearest = heroes.find((v) => v.blocked === 'glory')?.id ?? null;
   return (
     // `data-culture`: the tab's chunk has come (a reveal that finds no row then says «missing», M4-16 review).
     <section className={styles.block} aria-labelledby={headingId} data-culture="">
-      <h2 id={headingId} className={styles.heading}>
-        {t('ui.heroes.title')}
-      </h2>
-      {picker}
+      {/* The heading and the buy-amount chip on one line (UI-10): the picker takes no row of its own. */}
+      <div className={styles.headRow}>
+        <h2 id={headingId} className={styles.heading}>
+          {t('ui.heroes.title')}
+        </h2>
+        {picker}
+      </div>
       <ul className={styles.list}>
         {heroes.map((v) => {
           const key = `hero.${v.id}`;
           const marks = { lit: lit === key, current: current === key };
           return hasCome(v) ? (
-            <ComeCard key={v.id} v={v} mode={mode} {...marks} />
+            <ComeCard key={v.id} v={v} mode={mode} nearest={v.id === nearest} {...marks} />
           ) : (
             <AwaitedCard key={v.id} v={v} marks={marks} />
           );

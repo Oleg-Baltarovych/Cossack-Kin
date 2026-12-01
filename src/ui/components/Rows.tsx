@@ -1,10 +1,11 @@
 // Building rows (SPEC §6.1; plan M1-17): what a level costs, what it gives, and — when the button is off — why.
 // Each row reads only its own view, so a tick that changes the ducats re-renders a row only when its price,
 // affordability or income did change. Names, prices and reasons all come from the core's selectors.
-import { Fragment, memo, useCallback, useId, type ReactNode } from 'react';
+import { memo, useCallback, useId, type ReactNode } from 'react';
 import type { SichBuildingId, SichUnlock } from '../../content/sich.ts';
 import type { FarmBuildingId } from '../../content/villages/khortytsia.ts';
 import type { BuyMode } from '../../core/economy.ts';
+import type { AffordCurrency } from '../../core/hint-selectors.ts';
 import { farmRowView, hireView, sichRowView, type BuyBlock } from '../../core/selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { sameView, useAct, useGame } from '../hooks/useGame.ts';
@@ -12,7 +13,9 @@ import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import type { Big } from '../../core/big.ts';
 import type { UiIconId } from '../icons.ts';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
+import { ShortBy } from './ShortBy.tsx';
 import styles from './Rows.module.css';
 
 function blockText(text: Text, blocked: Exclude<BuyBlock, 'locked'> | 'kharch'): string | null {
@@ -48,54 +51,43 @@ function priceTag(text: Text, icon: 'ducat' | 'glory', value: Big | null): React
   );
 }
 
-/** Placeholders a template's params are filled with, then swapped for whole tokens (private-use marks, never text). */
-const SLOT = ['\u{E000}0\u{E000}', '\u{E000}1\u{E000}'] as const;
-const SLOT_SPLIT = /\u{E000}(\d)\u{E000}/u;
-
-/** «+5,88 тис./с» as one unbreakable token: a narrow row must not leave the unit alone on the next line. */
-function rate(text: Text, value: Parameters<Text['num']>[0]): ReactNode {
-  return <span className={styles.rate}>{text.t('ui.hud.perSec', { value: text.num(value) })}</span>;
-}
-
-/** `template` with its SLOT placeholders replaced by `nodes` (the word order stays the translation's). */
-function withSlots(template: string, nodes: readonly ReactNode[]): ReactNode {
-  return template
-    .split(SLOT_SPLIT)
-    .map((part, i) => <Fragment key={i}>{i % 2 === 1 ? nodes[Number(part)] : part}</Fragment>);
-}
-
-/**
- * `template` with its SLOT placeholders replaced by `nodes`, the change after the current value in the gain colour:
- * «{now} → {after}» → now (desc), then «→ after» glued in one nowrap span (green only on the delta, M4-16a).
- */
-function deltaLine(template: string, nodes: readonly [ReactNode, ReactNode]): ReactNode {
-  const at = template.indexOf(SLOT[1]);
-  if (at < 0) return withSlots(template, nodes);
-  const head = template.slice(0, at);
-  const glue = /\S+\s*$/u.exec(head.slice(head.indexOf(SLOT[0]) + SLOT[0].length))?.[0] ?? '';
+/** A row closed by a condition (audit M10): its button shows the lock, never a grey price — the condition is the note. */
+function lockedTag(text: Text): ReactNode {
   return (
-    <>
-      {withSlots(head.slice(0, head.length - glue.length), nodes)}
-      <span className={styles.delta}>
-        {glue}
-        {nodes[1]}
-      </span>
-      {template.slice(at + SLOT[1].length)}
-    </>
+    <span className={styles.price}>
+      <Icon id="lock" />
+      <span>{text.t('ui.row.locked')}</span>
+    </span>
   );
 }
+
+/** «+1,3тис./с» (Q16 compact form) as one unbreakable token. */
+function rate(text: Text, value: Big): ReactNode {
+  return <span className={styles.rate}>{text.t('ui.hud.perSec', { value: text.short(value) })}</span>;
+}
+
+/** How a row's reason reads (ADR 014): quiet `meta`, a crimson shortage the player must act on, or a lock. */
+type Tone = 'quiet' | 'short' | 'locked';
 
 interface RowProps {
   readonly name: string;
   readonly level: string;
-  readonly info: ReactNode;
+  /** The row's second line; null shows none (a closed row: its condition is the note). */
+  readonly info: ReactNode | null;
+  /** Why the button is off (null = it is on). */
   readonly note: string | null;
-  /** A locked building: its note is the unlock condition, set apart from «not enough». */
-  readonly locked?: boolean;
-  /** Why the button is off, when it is a shortage the player must act on: crimson, the missing currency's icon first. */
-  readonly short?: UiIconId | undefined;
+  readonly tone?: Tone;
+  /** The icon before the reason: the missing currency, kharch or the lock. */
+  readonly icon?: UiIconId | undefined;
+  /**
+   * The nearest unaffordable row of its list (Q8): the reason becomes «Бракує N · ≈ час» for this price — read live by
+   * `ShortBy`, so only it follows the ticks.
+   */
+  readonly live?: { readonly price: Big; readonly currency: AffordCurrency } | undefined;
   /** The note is read out (the button's description) but not shown: a ducat shortage below the nearest one. */
   readonly noteHidden?: boolean;
+  /** «Найвигідніше» (core `bestBuy`, Q6/Q7): a word and a rim, read out with the button. */
+  readonly best?: boolean;
   /** The button's face (icon + compact number); its accessible name is `buyLabel`. */
   readonly price: ReactNode;
   readonly buyLabel: string;
@@ -113,14 +105,22 @@ interface RowProps {
   readonly current?: boolean;
 }
 
+const TONE_CLASS: Readonly<Record<Tone, string | undefined>> = {
+  quiet: styles.note,
+  short: styles.short,
+  locked: styles.locked,
+};
+
 function Row({
   name,
   level,
   info,
   note,
-  locked = false,
-  short,
+  tone = 'quiet',
+  icon,
+  live,
   noteHidden = false,
+  best = false,
   price,
   buyLabel,
   disabled,
@@ -131,35 +131,42 @@ function Row({
   highlighted = false,
   current = false,
 }: RowProps) {
+  const { t } = useText();
   const noteId = useId();
+  const bestId = useId();
   const hop = useHop<HTMLButtonElement>(!disabled, mode);
+  const described = [best ? bestId : '', note !== null ? noteId : ''].filter(Boolean).join(' ');
   return (
     <li
-      className={highlighted ? [styles.row, styles.lit].join(' ') : styles.row}
+      className={[styles.row, best ? styles.best : '', highlighted ? styles.lit : ''].join(' ').trim()}
       data-building={building}
       data-target={target}
+      data-best={best ? '' : undefined}
       aria-current={current ? 'true' : undefined}
     >
+      {/* One floor board per row (UI-10 art review): its seam with the next is in the art. */}
+      <FrameArt id="board" />
       <div className={styles.text}>
         <p className={styles.head}>
           <span className={styles.name}>{name}</span>
           <span className={styles.level}>{level}</span>
         </p>
-        <div className={styles.info}>{info}</div>
+        {info !== null && <div className={styles.info}>{info}</div>}
         {note !== null && (
           <p
             id={noteId}
-            className={[
-              locked ? styles.locked : short ? styles.short : styles.note,
-              noteHidden ? styles.hiddenNote : '',
-            ]
-              .join(' ')
-              .trim()}
+            className={[TONE_CLASS[live ? 'quiet' : tone] ?? '', noteHidden ? styles.hiddenNote : ''].join(' ').trim()}
             data-note={noteHidden ? 'hidden' : undefined}
           >
-            {locked && <Icon id="lock" />}
-            {!locked && short && <Icon id={short} />}
-            {note}
+            {/* A live shortage puts its icon next to its number (ShortBy). */}
+            {icon && !live && <Icon id={icon} />}
+            <span className={styles.noteText}>
+              {live ? (
+                <ShortBy price={live.price} currency={live.currency} fallback={note} urgent={tone === 'short'} />
+              ) : (
+                note
+              )}
+            </span>
           </p>
         )}
       </div>
@@ -169,11 +176,25 @@ function Row({
         className={styles.buy}
         disabled={disabled}
         aria-label={buyLabel}
-        aria-describedby={note !== null ? noteId : undefined}
+        aria-describedby={described === '' ? undefined : described}
         onClick={onBuy}
       >
         {price}
       </button>
+      {/* «Найвигідніше» on the row's top edge, over the button (UI-10 review): a badge in a fixed slot — the mark moving
+          never changes a row's height or shifts the list. */}
+      {best && (
+        <>
+          {/* The badge's short word fits over the button on 360 (12 glyphs would cover the level); readers hear the
+              full «Найвигідніше». */}
+          <span className={styles.badge} aria-hidden="true" data-badge="">
+            <span className={styles.badgeText}>{t('ui.hint.bestShort')}</span>
+          </span>
+          <span id={bestId} hidden>
+            {t('ui.hint.best')}
+          </span>
+        </>
+      )}
     </li>
   );
 }
@@ -183,6 +204,11 @@ interface BuildingRowProps<Id> {
   readonly mode: BuyMode;
   readonly highlighted?: boolean;
   readonly current?: boolean;
+  /**
+   * The first row of its list the money does not reach (the list says which, from core row views; M4-16a, Q8): only it
+   * says «Бракує N · ≈ час». A row alone (tests, no list) is not.
+   */
+  readonly nearest?: boolean;
 }
 
 export const FarmRow = memo(function FarmRow({
@@ -190,10 +216,11 @@ export const FarmRow = memo(function FarmRow({
   mode,
   highlighted = false,
   current = false,
-  nearest = true,
+  nearest = false,
+  best = false,
 }: BuildingRowProps<FarmBuildingId> & {
-  /** The first row the ducats do not reach (the list says which): only its «Бракує дукатів» is shown (M4-16a). */
-  readonly nearest?: boolean;
+  /** The row under «Найвигідніше» (core `bestBuy` for the picker's mode; the list says which). */
+  readonly best?: boolean;
 }) {
   const select = useCallback((s: GameState) => farmRowView(s, id, mode), [id, mode]);
   const v = useGame(select, sameView);
@@ -202,29 +229,33 @@ export const FarmRow = memo(function FarmRow({
   const name = text.t(v.nameKey);
   const top = v.blocked === 'max';
   const price = top ? text.t('ui.price.none') : text.t('ui.price.ducats', { value: text.num(v.price) });
+  const short = v.blocked === 'ducats';
   return (
     <Row
       name={name}
       level={text.t('ui.row.level', { level: v.level })}
       info={
         <>
-          <span className={styles.income}>
-            {top
-              ? withSlots(text.t('ui.row.incomeTop', { now: SLOT[0] }), [rate(text, v.incomeNow)])
-              : deltaLine(text.t('ui.row.income', { now: SLOT[0], after: SLOT[1] }), [
-                  rate(text, v.incomeNow),
-                  rate(text, v.incomeAfter),
-                ])}
-          </span>
-          {v.nextMilestone && (
+          {/* One delta (audit M5): what the purchase adds; at the cap the income itself, without «+». */}
+          {top ? (
+            <span className={[styles.income, styles.rate].join(' ')}>
+              {text.t('ui.row.income', { value: text.short(v.incomeNow) })}
+            </span>
+          ) : (
+            <span className={styles.delta}>{rate(text, v.gain)}</span>
+          )}
+          {v.milestoneLeft !== null && v.nextMilestone && (
             <span className={styles.milestone}>
-              {text.t('ui.row.milestone', { mult: v.nextMilestone.mult, level: v.nextMilestone.level })}
+              {text.t('ui.row.milestone', { mult: v.nextMilestone.mult, left: v.milestoneLeft })}
             </span>
           )}
         </>
       }
       note={blockText(text, v.blocked)}
-      noteHidden={v.blocked === 'ducats' && !nearest}
+      icon={short ? 'ducat' : undefined}
+      live={short && nearest ? { price: v.price, currency: 'ducats' } : undefined}
+      noteHidden={short && !nearest}
+      best={best}
       price={priceTag(text, 'ducat', top ? null : v.price)}
       buyLabel={text.t('ui.row.buy', { count: v.count, name, price })}
       disabled={v.blocked !== null}
@@ -245,6 +276,7 @@ export const SichRow = memo(function SichRow({
   mode,
   highlighted = false,
   current = false,
+  nearest = false,
 }: BuildingRowProps<SichBuildingId>) {
   const select = useCallback((s: GameState) => sichRowView(s, id, mode), [id, mode]);
   const v = useGame(select, sameView);
@@ -252,17 +284,21 @@ export const SichRow = memo(function SichRow({
   const text = useText();
   const name = text.t(v.nameKey);
   const top = v.blocked === 'max';
+  const locked = v.blocked === 'locked';
   const price = top ? text.t('ui.price.none') : text.t('ui.price.glory', { value: text.num(v.price) });
+  const short = v.blocked === 'glory';
   return (
     <Row
       name={name}
       level={text.t('ui.row.level', { level: v.level })}
-      info={<span className={styles.desc}>{text.t(v.descKey)}</span>}
-      note={v.blocked === 'locked' ? unlockText(text, v.unlock) : blockText(text, v.blocked)}
-      short={v.blocked === null ? undefined : SHORT_ICON[v.blocked]}
-      locked={v.blocked === 'locked'}
-      price={priceTag(text, 'glory', top ? null : v.price)}
-      buyLabel={text.t('ui.row.buy', { count: v.count, name, price })}
+      // A closed row says its condition once, in the note (UI-10 review): its description would repeat it.
+      info={locked ? null : <span className={styles.desc}>{text.t(v.descKey)}</span>}
+      note={locked ? unlockText(text, v.unlock) : blockText(text, v.blocked)}
+      tone={locked ? 'locked' : short ? 'short' : 'quiet'}
+      icon={locked ? 'lock' : v.blocked === null ? undefined : SHORT_ICON[v.blocked]}
+      live={short && nearest ? { price: v.price, currency: 'glory' } : undefined}
+      price={locked ? lockedTag(text) : priceTag(text, 'glory', top ? null : v.price)}
+      buyLabel={locked ? text.t('ui.row.lockedLabel', { name }) : text.t('ui.row.buy', { count: v.count, name, price })}
       disabled={v.blocked !== null}
       mode={mode}
       onBuy={() => {
@@ -279,6 +315,7 @@ export const SichRow = memo(function SichRow({
 /**
  * The hire row (plan M2-14): the shared ×1/×10/×25/Max picker applies — the selector says how many the button hires
  * and for how much, and the button sends exactly that count (enabled ⇔ the reducer accepts it, tested on selectors).
+ * The list's one ducat row: short of ducats it says by how much and when (UI-10).
  */
 export const HireRow = memo(function HireRow({
   mode,
@@ -307,7 +344,9 @@ export const HireRow = memo(function HireRow({
         </>
       }
       note={blockText(text, v.blocked)}
-      short={v.blocked === null ? undefined : SHORT_ICON[v.blocked]}
+      tone={v.blocked === null ? 'quiet' : 'short'}
+      icon={v.blocked === null ? undefined : SHORT_ICON[v.blocked]}
+      live={v.blocked === 'ducats' ? { price: v.price, currency: 'ducats' } : undefined}
       price={priceTag(text, 'ducat', full ? null : v.price)}
       buyLabel={full ? text.t('ui.hire.buttonFull') : text.t('ui.hire.button', { count: v.count, price })}
       disabled={v.blocked !== null}
@@ -321,3 +360,18 @@ export const HireRow = memo(function HireRow({
     />
   );
 });
+
+/** Floor boards over the list's empty rest (UI-10 art review): more of the rows' boards, never scroll height. */
+const FLOOR_BOARDS = 12;
+
+export function ListFloor() {
+  return (
+    <div className={styles.floor} aria-hidden="true">
+      {Array.from({ length: FLOOR_BOARDS }, (_, i) => (
+        <span key={i} className={styles.floorBoard}>
+          <FrameArt id="board" />
+        </span>
+      ))}
+    </div>
+  );
+}

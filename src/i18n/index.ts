@@ -133,6 +133,32 @@ export function formatDuration(lang: Lang, seconds: number): string {
 }
 
 /**
+ * A short span for a row hint (UI-10, «Бракує 1,2тис. · ≈ 3 хв»): the two largest units of `formatDuration`,
+ * abbreviated («3 хв», «1 год 20 хв», «1 дн 3 год»; no plurals), each number glued to its unit (NBSP).
+ */
+export function formatShortDuration(lang: Lang, seconds: number): string {
+  const s = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const days = Math.floor(s / SEC_PER_DAY);
+  const hours = Math.floor((s % SEC_PER_DAY) / SEC_PER_HOUR);
+  const minutes = Math.floor((s % SEC_PER_HOUR) / SEC_PER_MIN);
+  // Each unit's template is «{n} <unit>» with one plain space (both locales): that space becomes the glue; the space
+  // between two units stays breakable.
+  const unit = (key: string, n: number): string => t(lang, key, { n }).replace(' ', NBSP);
+  const units: readonly [string, number][] = [
+    ['time.short.days', days],
+    ['time.short.hours', hours],
+    ['time.short.minutes', minutes],
+  ];
+  const first = units.findIndex(([, n]) => n > 0);
+  if (first < 0) return unit('time.short.minutes', 0);
+  return units
+    .slice(first, first + 2)
+    .filter(([, n], i) => i === 0 || n > 0)
+    .map(([key, n]) => unit(key, n))
+    .join(' ');
+}
+
+/**
  * A raid's time left on the road (plan M3-09, §0.1 П10): seconds only in the last minute («45 секунд»), past it the
  * two largest units of `formatDuration` with the minutes rounded up — a card never says «1 хвилина» for 1:59 left.
  */

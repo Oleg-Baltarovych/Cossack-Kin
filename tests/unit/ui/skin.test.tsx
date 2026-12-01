@@ -27,21 +27,18 @@ afterEach(() => {
 });
 
 describe('ducat shortage: shown on the nearest row only (M4-16a review)', () => {
-  it('several rows out of reach: one visible «Бракує дукатів», every off button still described by it', () => {
+  it('several rows out of reach: one visible shortage (UI-10: «Бракує N»), every off button still described', () => {
     const s = createInitialState({ seed: 5, now: T0 });
     mount({ ...s, currencies: { ...s.currencies, ducats: Big.from(0) } }, <Panel initial="full" />);
-    const notes = screen.getAllByText('Бракує дукатів');
-    expect(notes.length).toBeGreaterThan(1);
-    const shown = notes.filter((n) => n.closest('[data-note="hidden"]') === null);
-    expect(shown).toHaveLength(1);
-    // The shown one is the first in display order.
-    expect(notes[0]).toBe(shown[0]);
     const off = screen.getAllByRole('button', { name: /^Купити/ }).filter((b) => (b as HTMLButtonElement).disabled);
-    expect(off.length).toBe(notes.length);
-    for (const b of off) {
-      const id = b.getAttribute('aria-describedby');
-      expect(id && document.getElementById(id)?.textContent).toBe('Бракує дукатів');
-    }
+    expect(off.length).toBeGreaterThan(1);
+    const notes = off.map((b) => document.getElementById(b.getAttribute('aria-describedby') ?? ''));
+    const shown = notes.filter((n) => n !== null && n.closest('[data-note="hidden"]') === null);
+    expect(shown).toHaveLength(1);
+    // The shown one is the first in display order and says how much is missing; the others read the plain reason.
+    expect(notes[0]).toBe(shown[0]);
+    expect(notes[0]?.textContent).toMatch(/^Бракує \d/u);
+    for (const n of notes.slice(1)) expect(n?.textContent).toBe('Бракує дукатів');
   });
 });
 

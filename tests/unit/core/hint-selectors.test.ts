@@ -8,10 +8,17 @@ import { FARM_BUILDING_IDS, type FarmBuildingId } from '../../../src/content/vil
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { BuyMode } from '../../../src/core/economy.ts';
-import { affordApprox, bestBuy, buyScore, shortfall, timeToAfford } from '../../../src/core/hint-selectors.ts';
+import {
+  affordApprox,
+  bestBuy,
+  buyScore,
+  nearestShort,
+  shortfall,
+  timeToAfford,
+} from '../../../src/core/hint-selectors.ts';
 import { collectModifiers, farmIncomeRate, steadyModifiers } from '../../../src/core/modifiers.ts';
 import { createRng, next, type Rng } from '../../../src/core/rng.ts';
-import { farmRowView } from '../../../src/core/selectors.ts';
+import { farmRowView, sichRowView, visibleSichIds } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
 
@@ -238,6 +245,9 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
     const rate = farmIncomeRate(s, steadyModifiers(s));
     const quick = rate.mul(AFFORD.roundSec / 3);
     expect(shortfall(s, quick, 'ducats', true).affordInSec).toBe(AFFORD.roundSec);
+    // Under one round step the row says «< 1 хв» (UI-10 review), never «≈ 1 хв».
+    expect(shortfall(s, quick, 'ducats', true).affordUnder).toBe(true);
+    expect(shortfall(s, rate.mul(AFFORD.roundSec * 2), 'ducats', true).affordUnder).toBe(false);
     const slow = rate.mul(AFFORD.maxShowSec + AFFORD.roundSec);
     const f = shortfall(s, slow, 'ducats', true);
     expect(f.affordInSec).toBeNull();
@@ -296,5 +306,38 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
     const f = shortfall(s, s.currencies.ducats.add(5), 'ducats', true);
     expect(f.shortBy?.eq(5)).toBe(true);
     expect(f.affordInSec).toBeNull();
+  });
+});
+
+describe('nearestShort: the one row of each list that says «Бракує N · час» (UI-10 review, Q8)', () => {
+  it('is the first row in display order the row views block for the money alone, on 50 seeded states and every mode', () => {
+    let farmSeen = 0;
+    let sichSeen = 0;
+    for (let i = 1; i <= STATES; i += 1) {
+      const s0 = farm(i);
+      const s: GameState = {
+        ...s0,
+        currencies: { ...s0.currencies, glory: Big.from(i * 7) },
+        village: { ...s0.village, sichLevels: { ...s0.village.sichLevels, kurins: i % 4, maidan: i % 3 } },
+      };
+      for (const mode of BUY_MODES) {
+        const want = {
+          farm: FARM_BUILDING_IDS.find((id) => farmRowView(s, id, mode).blocked === 'ducats') ?? null,
+          sich: visibleSichIds(s).find((id) => sichRowView(s, id, mode).blocked === 'glory') ?? null,
+        };
+        expect(nearestShort(s, mode, 'farm'), `farm, seed ${String(i)} ${String(mode)}`).toBe(want.farm);
+        expect(nearestShort(s, mode, 'sich'), `sich, seed ${String(i)} ${String(mode)}`).toBe(want.sich);
+        if (want.farm !== null) farmSeen += 1;
+        if (want.sich !== null) sichSeen += 1;
+      }
+    }
+    expect(farmSeen).toBeGreaterThan(0);
+    expect(sichSeen).toBeGreaterThan(0);
+  });
+
+  it('none when every row is in reach or at the cap', () => {
+    const s = createInitialState({ seed: 1, now: T0 });
+    const rich: GameState = { ...s, currencies: { ...s.currencies, ducats: Big.from(1e300), glory: Big.from(1e300) } };
+    expect([nearestShort(rich, 1, 'farm'), nearestShort(rich, 1, 'sich')]).toEqual([null, null]);
   });
 });

@@ -4,6 +4,7 @@ import {
   formatBig,
   formatDuration,
   formatPrice,
+  formatShortDuration,
   NBSP,
   PRICE_MAX_CHARS,
   romanTier,
@@ -158,6 +159,20 @@ describe('formatDuration (M1-18)', () => {
     expect(formatDuration('uk', 0)).toBe(nb('0 хвилин'));
     expect(formatDuration('uk', 59)).toBe(nb('0 хвилин'));
     expect(formatDuration('en', Number.NaN)).toBe(nb('0 minutes'));
+  });
+});
+
+describe('formatShortDuration (UI-10: «Бракує N · ≈ 3 хв»)', () => {
+  it('abbreviated units, no plurals; each number glued to its unit, two units at most', () => {
+    expect(formatShortDuration('uk', 180)).toBe(nb('3 хв'));
+    expect(formatShortDuration('uk', 3600 + 20 * 60)).toBe(`${nb('1 год')} ${nb('20 хв')}`);
+    expect(formatShortDuration('uk', 8 * 3600)).toBe(nb('8 год'));
+    expect(formatShortDuration('en', 2 * 3600 + 60)).toBe(`${nb('2 h')} ${nb('1 min')}`);
+    expect(formatShortDuration('en', 59 * 60)).toBe(nb('59 min'));
+  });
+
+  it('past a day: days and hours, as formatDuration', () => {
+    expect(formatShortDuration('uk', 86400 + 3 * 3600 + 120)).toBe(`${nb('1 дн')} ${nb('3 год')}`);
   });
 });
 

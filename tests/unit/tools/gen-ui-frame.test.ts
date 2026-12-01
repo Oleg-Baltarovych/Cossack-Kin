@@ -10,8 +10,10 @@ import { frameBoxes } from '../../../src/ui/debug/frameBoxes.ts';
 import { atlasIndex, buildAtlases, renderGenerator } from '../../../tools/lib/sprites/atlas.ts';
 import { colorStats } from '../../../tools/lib/sprites/contact-sheet.ts';
 import { loadGenerators } from '../../../tools/lib/sprites/load.ts';
+import grainGenerator from '../../../assets-src/gen/ui-grain/board/index.ts';
 import {
   applyFrames,
+  BOARD_GRAIN,
   FRAME_IDS,
   FRAME_SPECS,
   frameAtlas,
@@ -255,7 +257,9 @@ describe('frames.ts (the DOM side)', () => {
   it('writes one border-image and one border width per piece; only filled pieces fill', () => {
     const set = new Map<string, string>();
     applyFrames({ style: { setProperty: (k, v) => set.set(k, v) } }, '/atlases/');
-    expect(set.size).toBe(FRAME_IDS.length * 2);
+    // + the board's grain tile and its offset under the caps (UI-10 art re-check).
+    expect(set.size).toBe(FRAME_IDS.length * 2 + 2);
+    expect(set.get('--frame-board-grain')).toBe(`url("/atlases/${BOARD_GRAIN.atlas}.png")`);
     expect(set.get('--frame-frame')).toBe(
       'url("/atlases/ui-frame-frame.png") 3 4 5 4 / 3px 4px 5px 4px / 0 repeat stretch',
     );
@@ -273,5 +277,48 @@ describe('frames.ts (the DOM side)', () => {
       }
     }
     expect(frameSnap(5, 3)).toBe(0);
+  });
+});
+
+describe('the board grain tile (UI-10 art re-check)', () => {
+  const problems: string[] = [];
+  const [frame] = renderGenerator(grainGenerator, palette, problems);
+  const img = frame?.image;
+  /** A wood shade as `px` reads it (RGBA in one number). */
+  const wood = (shade: number): number => ((palette.ramps.get('wood')?.[shade] ?? 0) << 8) | 255;
+
+  it('is the BOARD_GRAIN size, wood 0 with wood 1 streaks only, opaque', () => {
+    expect(problems).toEqual([]);
+    if (!img) throw new Error('no grain');
+    expect([img.width, img.height]).toEqual([BOARD_GRAIN.w, BOARD_GRAIN.h]);
+    const seen = new Set<number>();
+    for (let y = 0; y < img.height; y++) for (const v of row(img, y)) seen.add(v);
+    expect([...seen].sort()).toEqual([wood(0), wood(1)].sort());
+  });
+
+  it('a streak every 4–5 px (across the vertical join too), each 50–60 % dashes, no dash start shared by neighbours', () => {
+    if (!img) throw new Error('no grain');
+    const streaks = Array.from({ length: img.height }, (_, y) => y).filter((y) => row(img, y).includes(wood(1)));
+    const gaps = streaks.map(
+      (y, i) => (streaks[(i + 1) % streaks.length] ?? 0) - y + (i === streaks.length - 1 ? img.height : 0),
+    );
+    for (const g of gaps) expect([4, 5]).toContain(g);
+    for (const y of streaks) {
+      const lit = row(img, y).filter((v) => v === wood(1)).length / img.width;
+      expect(lit, `row ${String(y)}`).toBeGreaterThanOrEqual(0.5);
+      expect(lit, `row ${String(y)}`).toBeLessThanOrEqual(0.6);
+    }
+    // Neighbouring streaks (across the join too) never start a dash in the same column: the dashes do not stack.
+    const starts = (y: number): number[] =>
+      row(img, y).flatMap((v, x) =>
+        v === wood(1) && px(img, (x + img.width - 1) % img.width, y) !== wood(1) ? [x] : [],
+      );
+    streaks.forEach((y, i) => {
+      const next = starts(streaks[(i + 1) % streaks.length] ?? 0);
+      expect(
+        starts(y).filter((x) => next.includes(x)),
+        `streak ${String(y)}`,
+      ).toEqual([]);
+    });
   });
 });

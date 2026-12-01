@@ -263,7 +263,24 @@ function parchment(a: At): Px {
   return ['thatch', 6];
 }
 
-const PAINT: Readonly<Record<FrameId, (a: At) => Px>> = { frame, panel, card, control, plaque, rushnyk, parchment };
+/** A board's caps (no middle: the grain tile lies under them): lit top edge, a dark-then-darker seam at the bottom. */
+function board(a: At): Px {
+  if (a.top === 0) return ['wood', 2];
+  if (a.bottom === 0) return ['ink', 0];
+  if (a.bottom === 1) return ['ink', 1];
+  return ['wood', 0];
+}
+
+const PAINT: Readonly<Record<FrameId, (a: At) => Px>> = {
+  frame,
+  panel,
+  card,
+  control,
+  plaque,
+  rushnyk,
+  parchment,
+  board,
+};
 
 /** The standalone generator of one piece (`ui-frame-<id>`). */
 export function nineSlice(id: FrameId): SpriteGenerator {

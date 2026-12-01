@@ -12,6 +12,7 @@ import { validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { closeBeat } from '../helpers/story.ts';
 import { waitReady } from '../helpers/world.ts';
+import { pickMode } from '../helpers/mode.ts';
 
 const URL = '/?time=13:00&seed=7&ui=1';
 const FIXTURE = readFileSync('tests/fixtures/saves/v3.json', 'utf8').trim();
@@ -32,7 +33,7 @@ async function dispatch(page: Page, action: Action): Promise<readonly string[]> 
 /** Buys `name` in the open tab until it reaches `level` (×10 while ten or more are missing, then ×1). */
 async function buyTo(page: Page, name: RegExp, level: () => Promise<number>, target: number): Promise<void> {
   for (let now = await level(); now < target; now = await level()) {
-    await page.getByRole('button', { name: target - now >= 10 ? '×10' : '×1', exact: true }).click();
+    await pickMode(page, target - now >= 10 ? '×10' : '×1');
     await page.getByRole('button', { name }).click();
     await expect.poll(level).toBeGreaterThan(now);
   }
@@ -71,7 +72,7 @@ test.describe('M2-24 story beats and quests across a reload', () => {
     // The fixture's host is at the food limit: ten more field levels feed one more Cossack (the hire below).
     await buyTo(page, /«Пшеничне поле»/, farm('field'), start.village.levels.field + 10);
     await page.getByRole('tab', { name: 'Січ' }).click();
-    await page.getByRole('button', { name: '×1', exact: true }).click();
+    await pickMode(page, '×1');
     const gloryBefore = (await gameState(page)).currencies.glory;
     const church = page.getByRole('button', { name: /«Церква Покрови»/ });
     await expect(church, 'the church is unlocked (every farm building at 25) before the click').toBeEnabled();

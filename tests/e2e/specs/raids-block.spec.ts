@@ -82,6 +82,7 @@ test.describe('M3-09 «Походи» block @screens', () => {
         const panel = document.querySelector<HTMLElement>('[role="tabpanel"]');
         return row && panel ? panel.getBoundingClientRect().bottom - row.getBoundingClientRect().top : -1;
       });
+      test.info().annotations.push({ type: 'peek', description: `${String(peek)} px` });
       // 360×800 cannot peek at half (owner decision, M2-29 D / M3-09): it may stay at most 7 px short (−5 after
       // the M3 spacing fix); 390 needs a visible edge (≥ 8 px, the «list goes on» hint), 412 likewise.
       if (test.info().project.name.startsWith('360'))

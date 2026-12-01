@@ -19,6 +19,7 @@ import { SPEC_MAX_DRAW_CALLS } from '../helpers/budgets.ts';
 import { gotoReady, readStats } from '../helpers/world.ts';
 // Type-only: the window.__CK_GAME__ declaration.
 import type {} from '../../../src/ui/debug/gameDebug.ts';
+import { pickMode } from '../helpers/mode.ts';
 
 const T0 = new Date('2026-06-01T10:00:00Z').getTime();
 const FRAME_MS = 16;
@@ -163,7 +164,7 @@ test.describe('M2-12 construction and tiers', () => {
       await advance(page, SETTLE_MS); // the build starts
       await advance(page, SCAFFOLD_MS + BUILD.confettiMs + SETTLE_MS);
 
-      await page.getByRole('button', { name: '×10' }).click();
+      await pickMode(page, '×10');
       await page.getByRole('button', { name: /Пшеничне поле/ }).click();
       expect((await gameState(page)).village.levels.field).toBe(11);
       const banner = tierBanner(page);
@@ -234,7 +235,7 @@ test.describe('M2-12 construction and tiers', () => {
     const built = region(await shot(page, testInfo, 'still-3-built'), rows);
     expect(popTime.equals(built), 'no squash: the building stands at its size from the reveal').toBe(true);
 
-    await page.getByRole('button', { name: '×10' }).click();
+    await pickMode(page, '×10');
     await page.getByRole('button', { name: /Пшеничне поле/ }).click();
     await expect(tierBanner(page)).toHaveText('Пшеничне поле — тір II');
   });

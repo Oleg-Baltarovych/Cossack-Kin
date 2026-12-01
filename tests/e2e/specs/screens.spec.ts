@@ -634,12 +634,13 @@ test.describe('M1-17 UI list @screens', () => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=fresh&ui=1');
     const hud = page.getByRole('banner');
     await expect(hud.getByText('+0/с', { exact: true }).first()).toBeVisible();
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
-    await expect(page.getByText('Рів. 1', { exact: true })).toBeVisible();
-    // The HUD's income = the row's own rate token (M2-13), read from the row: the number is balance (M2-27 moved it).
+    // The row's one delta (UI-10) is what the buy adds; in a fresh game (nothing else earns) the HUD's income after the
+    // buy is exactly that token (M2-13), read from the row: the number is balance (M2-27 moved it).
     const row = page.getByRole('listitem').filter({ hasText: 'Пшеничне поле' });
-    const rate = /(\+[\d,]+\/с) →/.exec(await row.innerText())?.[1];
-    expect(rate, 'the field row shows its rate after the buy').toMatch(/^\+(?!0\/)/);
+    const rate = /(\+[\d,]+\S*\/с)/.exec(await row.innerText())?.[1];
+    expect(rate, 'the field row shows what the buy adds').toMatch(/^\+(?!0\/)/);
+    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await expect(row.getByText('Рів. 1', { exact: true })).toBeVisible();
     await expect(hud.getByText(rate ?? '', { exact: true })).toBeVisible();
   });
 });

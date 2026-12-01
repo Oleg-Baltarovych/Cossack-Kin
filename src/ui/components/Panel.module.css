@@ -203,6 +203,88 @@
   display: none;
 }
 
+/* The sheet's head (UI-10): the quest strip and the buy-amount chip on one darker board, one tap target high — the
+   picker's own row is gone (audit M4: the half sheet shows more). Its rule under it is the board's edge. */
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--px));
+  background: var(--ui-panel);
+  border-bottom: var(--px) solid var(--ui-edge);
+}
+
+/* The chip: a raised `control` (ui-frame) a tap target square at least, the amount in the body tier; it steps to the
+   next amount on a press. Host contract of FrameArt: positioned, isolated, no border. */
+.modeChip {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  min-width: var(--tap, 44px);
+  min-height: var(--tap, 44px);
+  margin-right: calc(6 * var(--px));
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: calc(2 * var(--px));
+  padding: 0 calc(5 * var(--px));
+  font: inherit;
+  color: var(--ui-name);
+  white-space: nowrap;
+  background: var(--ui-control);
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.modeText {
+  position: relative;
+}
+
+/* Four pips: the chip cycles, and this is where it stands (UI-10 review). */
+.pips {
+  position: relative;
+  display: flex;
+  gap: calc(2 * var(--px));
+}
+
+.pip {
+  width: calc(3 * var(--px));
+  height: calc(3 * var(--px));
+  background: var(--ui-edge-off);
+}
+
+.pip[data-on] {
+  background: var(--ui-name);
+}
+
+/* Макс: a brass inlay round the chip's face and brass pips — set apart from ×N by more than the word (UI-10 review). */
+.modeChip[data-mode='max']::after {
+  content: '';
+  position: absolute;
+  inset: var(--px);
+  box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--ui-brass);
+  pointer-events: none;
+}
+
+.modeChip[data-mode='max'] .pip[data-on] {
+  background: var(--ui-brass);
+}
+
+/* A press, read out (the chip's own name changes too); never on screen. */
+.said {
+  composes: srOnly from '../a11y.module.css';
+}
+
+.modeChip:active {
+  transform: translateY(var(--press-y));
+}
+
+.modeChip:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
 /* 1 px above and below (fix/m3-390-hire-peek): the half sheet has no height to spare — see raids-block.spec «peek». */
 .modes {
   display: flex;
@@ -257,6 +339,21 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* «Хутір» / «Січ»: the blocks at their own height, the floor boards in whatever is left of the sheet. */
+.listPage {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.listPage > * {
+  flex: none;
+}
+
+.listPage > :last-child {
+  flex: 1 1 0;
 }
 
 .list {

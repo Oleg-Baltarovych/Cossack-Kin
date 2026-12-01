@@ -10,6 +10,7 @@ import { closeWelcome } from '../helpers/story.ts';
 import { cameraSettled, gotoReady } from '../helpers/world.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
+import { pickMode } from '../helpers/mode.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390x844 project only');
@@ -151,7 +152,7 @@ test.describe('ui-audit @audit', () => {
       await shot(page, `05-sich-idle-half-${key}`);
       await openFull(page);
       await shot(page, `05-sich-idle-full-${key}`);
-      await page.getByRole('button', { name: '×10', exact: true }).click();
+      await pickMode(page, '×10');
       await shot(page, `05-sich-idle-full-x10-${key}`);
       await page.locator('[role="tabpanel"] li[data-building]').last().scrollIntoViewIfNeeded();
       await shot(page, `05-sich-idle-full-bottom-${key}`);
@@ -218,11 +219,11 @@ test.describe('ui-audit @audit', () => {
       await shot(page, `08-culture-half-${key}`);
       await openFull(page);
       await shot(page, `08-culture-full-heroes-${key}`);
-      await page.getByRole('button', { name: '×10', exact: true }).click();
+      await pickMode(page, '×10');
       await shot(page, `08-culture-picker-x10-${key}`);
-      await page.getByRole('button', { name: '×25', exact: true }).click();
+      await pickMode(page, '×25');
       await shot(page, `08-culture-picker-x25-${key}`);
-      await page.getByRole('button', { name: '×1', exact: true }).click();
+      await pickMode(page, '×1');
       await page.locator('[data-node="music.bandura"]').click();
       await page.locator('[data-branch="music"]').evaluate((el) => {
         el.scrollIntoView({ block: 'start' });
