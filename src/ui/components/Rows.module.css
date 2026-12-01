@@ -32,6 +32,31 @@
   height: calc(54 * var(--px));
 }
 
+/* One butt joint per floor board (not on content rows): 1 px ink 1, then 1 px wood 2 on its right, staggered from
+   board to board (≈ 28 / 71 / 46 / 83 % of a 320-px list, in whole logical px). */
+.floorBoard::after {
+  content: '';
+  position: absolute;
+  top: var(--px);
+  bottom: calc(2 * var(--px));
+  left: calc(var(--joint, 90) * var(--px));
+  width: var(--px);
+  background: var(--ui-rule);
+  border-left: var(--px) solid var(--ui-bevel-lo);
+}
+
+.floorBoard:nth-child(4n + 2)::after {
+  --joint: 228;
+}
+
+.floorBoard:nth-child(4n + 3)::after {
+  --joint: 148;
+}
+
+.floorBoard:nth-child(4n + 4)::after {
+  --joint: 266;
+}
+
 /* The row of a building just tapped in the world (M2-13): lit with the selection's crimson frame, like the selected
    tab — not by colour alone: the sheet also scrolls to it. */
 .lit::after {
@@ -115,32 +140,72 @@
   color: var(--ui-meta);
 }
 
-/* «Найвигідніше» (UI-10, Q6 + review): a brass inlay — a 2-px brass rim with a 1-px wood 1 line inside it — and the
-   word on a badge over the row's top edge (above the button): never colour alone, never gold (buy/claim now) or
-   crimson (selection), and the mark moving changes no row's height. Lit (crimson) wins over the rim. */
+/* «Найвигідніше» (UI-10, Q6 + art re-check): a brass inlay as wide as the crimson lit frame (2 px + 1 px line, so the
+   states swap without a jump) — outer thatch 4, then thatch 5 on the top/left and thatch 2 on the bottom/right, then a
+   wood 1 line — and a brass name-plate on the row's top rim over the button. Never colour alone, never the buy gold
+   or the selection crimson. Lit (crimson) wins. */
 .best:not(.lit)::after {
   box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-brass),
+    inset 0 0 0 var(--px) var(--ui-brass),
+    inset calc(2 * var(--px)) calc(2 * var(--px)) 0 0 var(--ui-brass-hi),
+    inset calc(-2 * var(--px)) calc(-2 * var(--px)) 0 0 var(--ui-brass-lo),
     inset 0 0 0 calc(3 * var(--px)) var(--ui-disabled);
 }
 
+/* The best row's content sits 3 px lower (padding 8 over 2 instead of 5 and 5: the row keeps its height), so the
+   plate overlaps the button's top edge by only a few px. */
+.best {
+  padding-top: calc(8 * var(--px));
+  padding-bottom: calc(2 * var(--px));
+}
+
+/* The plate's slot: the button's column, from the row's top edge — over the row's rim overlay (z 1), so the plate
+   sits on the brass rim instead of under it. */
 .badge {
   position: absolute;
+  z-index: 1;
   top: 0;
-  /* Centred over the button (112 logical px wide, 6 from the row's edge). */
   right: calc(6 * var(--px));
   width: calc(112 * var(--px));
-  text-align: center;
+  display: flex;
+  justify-content: center;
   pointer-events: none;
 }
 
+/* The name-plate: thatch 4 body lit top-left (thatch 5) and shaded bottom-right (thatch 2), an ink 0 outline on the
+   left, right and top (its bottom sits on the button), ink 0 words, a thatch 6 rivet 2 px in from each end. Font
+   height + 1 px above and below + the outline: inside the row box at any text size. */
 .badgeText {
-  padding: 0 calc(3 * var(--px));
-  line-height: 1.3;
+  position: relative;
+  padding: var(--px) calc(5 * var(--px));
+  line-height: 1;
   white-space: nowrap;
-  color: var(--ui-brass);
-  background: var(--ui-frame);
-  box-shadow: inset 0 calc(-1 * var(--px)) 0 var(--ui-brass);
+  color: var(--ui-plate-ink);
+  background: var(--ui-brass);
+  border: var(--px) solid var(--ui-plate-ink);
+  border-bottom: none;
+  box-shadow:
+    inset var(--px) var(--px) 0 var(--ui-brass-hi),
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-brass-lo);
+}
+
+.badgeText::before,
+.badgeText::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: var(--px);
+  height: var(--px);
+  margin-top: calc(-0.5 * var(--px));
+  background: var(--ui-brass-glint);
+}
+
+.badgeText::before {
+  left: calc(2 * var(--px));
+}
+
+.badgeText::after {
+  right: calc(2 * var(--px));
 }
 
 /* A ducat shortage below the nearest one: read out with its button (aria-describedby), not shown (M4-16a). */

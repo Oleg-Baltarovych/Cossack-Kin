@@ -29,9 +29,10 @@ export interface FrameSpec {
  * - `rushnyk`: the 6-px cross-stitch strip (crimson on linen) with end caps — only in ADR 014's three places; its width
  *   is `rushnykWidth(n)` (caps + whole 12-px tiles), or the ends cut a lozenge;
  * - `parchment`: document windows (direction B, the raid map's recipe), worn in its 8-px corners;
- * - `board` (UI-10 review): one horizontal floor board per list row — a 1-px wood 1 highlight on top, an ink 1 seam
- *   at the bottom (2-px seam between two boards), and a broken wood 1 streak in the top and the bottom slice (~40 %
- *   of the length: half the HUD grain's contrast); no knots, no vertical marks.
+ * - `board` (UI-10 art reviews): one horizontal floor board per list row — its caps only (no `fill`): a wood 2
+ *   highlight on top, an ink 1 then ink 0 seam at the bottom (every joint reads dark, then lit). Its grain is the
+ *   `BOARD_GRAIN` tile under the caps — a CSS background anchored at the top-left, so no box length can put it half an
+ *   image px off (a repeated nine-slice axis is centred: every row would need an even height).
  */
 export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
   frame: { w: 18, h: 12, slice: [3, 4, 5, 4], repeat: ['repeat', 'stretch'], fill: false },
@@ -41,8 +42,15 @@ export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
   plaque: { w: 40, h: 12, slice: [4, 5, 4, 5], repeat: ['repeat', 'stretch'], fill: true },
   rushnyk: { w: 24, h: 6, slice: [0, 6, 0, 6], repeat: ['repeat', 'repeat'], fill: true },
   parchment: { w: 24, h: 24, slice: [8, 8, 8, 8], repeat: ['stretch', 'stretch'], fill: true },
-  board: { w: 32, h: 14, slice: [7, 0, 6, 0], repeat: ['repeat', 'stretch'], fill: true },
+  board: { w: 4, h: 14, slice: [7, 0, 6, 0], repeat: ['stretch', 'stretch'], fill: false },
 };
+
+/**
+ * The board's grain tile (`ui-grain-board.png`, a standalone image of its own generator): broken wood 1 streaks on
+ * wood 0, one every 4–5 px, each streak's dashes shifted along so they never stack into columns. Laid under the
+ * board's caps from `top` image px down (the first streak 5 px under the top highlight).
+ */
+export const BOARD_GRAIN = { atlas: 'ui-grain-board', w: 48, h: 18, top: 7 } as const;
 
 /** The рушник's repeated tile, image px (two lozenges). */
 export const RUSHNYK_TILE = 12;
@@ -114,6 +122,8 @@ export function applyFrames(root: StyleTarget, dir: string): void {
     root.style.setProperty(`--frame-${id}`, frameBorderImage(id, dir));
     root.style.setProperty(`--frame-${id}-border`, frameBorderWidth(id));
   }
+  root.style.setProperty('--frame-board-grain', `url("${dir}${BOARD_GRAIN.atlas}.png")`);
+  root.style.setProperty('--frame-board-grain-top', px(BOARD_GRAIN.top));
 }
 
 /**

@@ -57,9 +57,14 @@ export const UI_ROLES = {
   'buy-hi': ['gold', 5],
   'buy-lo': ['gold', 2],
   'buy-text': ['ink', 0],
-  // «Найвигідніше» and the chip's Макс (UI-10 review): brass, the gold button's own shadow tone — an inlay, never a
-  // fill (gold = buy/claim now). 4.8:1 on wood 0.
-  brass: ['gold', 2],
+  // «Найвигідніше» and the chip's Макс (UI-10 art reviews): brass — thatch, never the buy gold: a rim lit top-left
+  // (`brass-hi`) and shaded bottom-right (`brass-lo`), the name-plate's body (`brass`) with ink 0 words
+  // (`plate-ink`) and its rivets (`brass-glint`).
+  brass: ['thatch', 4],
+  'brass-hi': ['thatch', 5],
+  'brass-lo': ['thatch', 2],
+  'brass-glint': ['thatch', 6],
+  'plate-ink': ['ink', 0],
   heading: ['thatch', 5],
   title: ['thatch', 6],
   gain: ['grass', 6],
