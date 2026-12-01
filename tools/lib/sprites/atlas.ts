@@ -18,6 +18,16 @@ import { packShelves } from './pack.ts';
 export const MAX_ATLAS_SIZE = 2048;
 /** Atlases for dev/test builds only: listed with `debug: true` in the index, stripped from production `dist/`. */
 export const DEBUG_ATLASES: readonly string[] = ['debug'];
+/**
+ * DOM sheets whose PNG keeps power-of-two sides instead of the cropped used area (UI-09). A DOM icon is a CSS
+ * background scaled ×3 by a transform: at dpr 3 Chromium samples every third device row on a texel edge, and with a
+ * non-power-of-two height `k / H` is inexact, so for some heights (56, 60, 72, 80, 96 measured; 57–64, 68 fine) a row
+ * of the glyph lands in its neighbour — 2 device px tall, the next 4 (hud.spec's block guard). A power-of-two side
+ * divides exactly. The `ui` sheet (113×37) passes as it is and stays byte-identical.
+ */
+export const POT_ATLASES: readonly string[] = ['nav'];
+
+const nextPow2 = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 const PADDING = 1;
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MAX_FRAMES = 100;
@@ -113,8 +123,11 @@ export function composeAtlas(
     throw new SpriteBuildError([`${name}: ${error instanceof Error ? error.message : String(error)}`]);
   }
 
+  const pot = POT_ATLASES.includes(name);
+  const width = pot ? nextPow2(packed.width) : packed.width;
+  const height = pot ? nextPow2(packed.height) : packed.height;
   const byName = new Map(frames.map((f) => [f.name, f]));
-  const data = new Uint8Array(packed.width * packed.height * 4);
+  const data = new Uint8Array(width * height * 4);
   const json: SpritesheetJson = {
     frames: {},
     animations: {},
@@ -123,7 +136,7 @@ export function composeAtlas(
       version: '1',
       image: `${name}.png`,
       format: 'RGBA8888',
-      size: { w: packed.width, h: packed.height },
+      size: { w: width, h: height },
       scale: 1,
     },
   };
@@ -133,7 +146,7 @@ export function composeAtlas(
     if (!f) continue;
     for (let y = 0; y < p.h; y++) {
       const src = f.image.data.subarray(y * p.w * 4, (y + 1) * p.w * 4);
-      data.set(src, ((p.y + y) * packed.width + p.x) * 4);
+      data.set(src, ((p.y + y) * width + p.x) * 4);
     }
     framePx += p.w * p.h;
     json.frames[p.id] = {
@@ -148,14 +161,14 @@ export function composeAtlas(
     (json.animations[anim] ??= []).push(p.id);
   }
   for (const list of Object.values(json.animations)) list.sort((a, b) => frameNumber(a) - frameNumber(b));
-  const png = encodePng({ width: packed.width, height: packed.height, data });
+  const png = encodePng({ width, height, data });
   return {
     name,
     png,
     json,
     jsonText: standalone ? null : `${JSON.stringify(json, null, 2)}\n`,
     standalone,
-    utilisation: framePx / (packed.width * packed.height),
+    utilisation: framePx / (width * height),
   };
 }
 

@@ -14,6 +14,7 @@ import {
   buildAtlases,
   composeAtlas,
   frameNames,
+  POT_ATLASES,
   renderGenerator,
   SpriteBuildError,
   type FrameImage,
@@ -284,6 +285,24 @@ describe('composeAtlas', () => {
     expect(out.json.animations['run/go']).toEqual(Array.from({ length: 11 }, (_, i) => `run/go/${nn(i)}`));
     const framePx = frames.reduce((sum, f) => sum + f.image.width * f.image.height, 0);
     expect(out.utilisation).toBeCloseTo(framePx / (atlas.width * atlas.height), 10);
+  });
+
+  it('a DOM sheet in POT_ATLASES keeps power-of-two sides (transparent padding); others are cropped (UI-09)', () => {
+    expect(POT_ATLASES).toContain('nav');
+    const frames = [
+      frame('a/idle/00', solid(18, 18, opaque(GRASS_3))),
+      frame('b/idle/00', solid(18, 18, opaque(GRASS_3))),
+    ];
+    const pot = decodePng(composeAtlas('nav', frames, palette).png);
+    const cropped = decodePng(composeAtlas('test', frames, palette).png);
+    const isPow2 = (n: number): boolean => n > 0 && (n & (n - 1)) === 0;
+    expect([isPow2(pot.width), isPow2(pot.height)]).toEqual([true, true]);
+    expect(pot.width).toBeGreaterThanOrEqual(cropped.width);
+    expect(pot.height).toBeGreaterThanOrEqual(cropped.height);
+    expect([isPow2(cropped.width), isPow2(cropped.height)]).not.toEqual([true, true]);
+    const out = composeAtlas('nav', frames, palette);
+    expect(out.json.meta.size).toEqual({ w: pot.width, h: pot.height });
+    for (let y = cropped.height; y < pot.height; y++) expect(pot.data[y * pot.width * 4 + 3]).toBe(0);
   });
 
   it('refuses soft alpha outside fx and accepts it in fx', () => {
