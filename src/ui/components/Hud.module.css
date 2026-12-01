@@ -39,10 +39,11 @@
   pointer-events: none;
 }
 
-/* The rows own the HUD's whole height as two tap bands (UI-09 review): row 1 from the HUD's top to the middle of the
-   9-px gap, row 2 from there to the HUD's lower edge. They take the old paddings (6 top, 7 sides, 11 bottom) and half
-   the gap each, and grow alike — the free height splits as `justify-content: center` split it, so nothing moves.
-   Each clips what overhangs it: its controls' tap boxes reach far and stop at the band. */
+/* The rows own the HUD's whole height as two tap bands (UI-09 review): row 1 from the HUD's top into the 9-px gap,
+   row 2 from there to the HUD's lower edge. They take the old paddings (6 top, 7 sides, 11 bottom) and the gap — 2.5
+   to row 1, 6.5 to row 2, not 4.5/4.5: at the midpoint row 2's band was 42.3 px at 390 (row 1's content is 32.3 tall),
+   2 px up it is a full 44 — and grow alike: the free height splits as `justify-content: center` split it, and the
+   gap's split moves no content. Each clips what overhangs it: its controls' tap boxes reach far and stop at the band. */
 .row1,
 .row2 {
   position: relative;
@@ -61,7 +62,12 @@
   align-items: flex-start;
   gap: calc(8 * var(--px));
   padding-top: calc(6 * var(--px));
-  padding-bottom: calc(4.5 * var(--px));
+  padding-bottom: calc(2.5 * var(--px));
+}
+
+/* Its focus ring hugs the chip: 2.5 px is all row 1 keeps under it. */
+.currency .rate:focus-visible {
+  outline-offset: 0;
 }
 
 .currency {
@@ -105,8 +111,9 @@
   white-space: nowrap;
 }
 
-/* Up and down past the band: the row clips it (no transform — the box is the band, not a 44-px strip). */
-.rate::after {
+/* Up and down past the band: the row clips it (no transform — the box is the band, not a 44-px strip). Scoped by the
+   block so it outranks `tapNumber`'s own ::after, which loads later. */
+.currency .rate::after {
   top: calc(-1 * var(--hud-h, 120px));
   bottom: calc(-1 * var(--hud-h, 120px));
   height: auto;
@@ -170,7 +177,7 @@
   grid-template-columns: 1fr var(--tap, 44px) 1fr;
   align-content: start;
   align-items: center;
-  padding-top: calc(4.5 * var(--px));
+  padding-top: calc(6.5 * var(--px));
   padding-bottom: calc(11 * var(--px));
   font-size: var(--font-s);
   line-height: 1;

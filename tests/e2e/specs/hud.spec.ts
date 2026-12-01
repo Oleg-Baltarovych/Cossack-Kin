@@ -66,7 +66,8 @@ test.describe('M2-14 HUD and prices', () => {
     const header = page.locator('header');
     // UI-08: ducats, glory, the gear; kharch, cossacks, the wind, defence, power.
     await expect(header.locator('[data-icon]')).toHaveCount(8);
-    for (const word of [/^Дукати: /, /^Слава: /, /^Козаки /, /^Харч /, /^Оборона /, /^Вітер: /, /^Сила війська /])
+    // UI-09 review: kharch and the Cossacks it feeds are one button with one name.
+    for (const word of [/^Дукати: /, /^Слава: /, /^Харч \d+, Козаки /, /^Оборона /, /^Вітер: /, /^Сила війська /])
       await expect(header.getByText(word)).toHaveCount(1);
     await expect(header.getByRole('button', { name: 'Налаштування' })).toBeVisible();
     // Each icon px is a whole number of device px (16 logical px × the integer world scale), nearest-neighbour.
@@ -139,7 +140,7 @@ test.describe('M2-14 HUD and prices', () => {
     await page.getByRole('tab', { name: 'Січ' }).click();
     const hire = page.getByRole('button', { name: /^Найняти/ });
     const cossacks = page.locator('header li').filter({ hasText: 'Козаки' });
-    const count = async (): Promise<number> => Number(/(\d+)\//.exec((await cossacks.textContent()) ?? '')?.[1]);
+    const count = async (): Promise<number> => Number(/Козаки (\d+)\//.exec((await cossacks.textContent()) ?? '')?.[1]);
     for (const mode of ['×10', 'Макс']) {
       await page.getByRole('button', { name: mode, exact: true }).click();
       const label = (await hire.getAttribute('aria-label')) ?? '';
@@ -222,7 +223,8 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
         const header = document.querySelector('header');
         if (!header) return ['no HUD'];
         for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
-        for (const e of header.querySelectorAll<HTMLElement>('[data-chip] > span'))
+        // Row 1's rate chips only (`data-chip` = their sources field); row 2's buttons are another test's.
+        for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span'))
           e.textContent = e.nextElementSibling ? '+99,9тис./с' : '+99,9тис.';
         const box = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
         const [ducats, glory] = [...header.querySelectorAll('p')].map((p) => box(p.querySelector('span:last-of-type')));
@@ -235,7 +237,7 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
         if (glory.right > gear.left + 0.5)
           out.push(`glory ${glory.right.toFixed(1)} over the gear ${gear.left.toFixed(1)}`);
         if (gear.right > inner.right) out.push('gear past the HUD');
-        for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip]'))
+        for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip$="Mult"]'))
           if (e.scrollWidth > e.clientWidth + 0.5) out.push(`cut: ${e.textContent}`);
         return out;
       });

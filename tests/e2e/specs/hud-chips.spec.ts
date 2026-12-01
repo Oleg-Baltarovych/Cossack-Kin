@@ -74,6 +74,80 @@ test.describe('UI-09 HUD chips', () => {
     expect(hit).toBe(true);
   });
 
+  test('a tap at the centre, top and bottom edge of each HUD control opens that control’s window', async ({ page }) => {
+    await gotoReady(page, url('raids'));
+    const controls = [
+      ...CHIPS.map((c) => ({
+        button: hudChip(page, c.chip),
+        open: page.getByRole('dialog', { name: c.title, exact: true }),
+      })),
+      { button: page.locator('header').getByRole('button', { name: 'Налаштування' }), open: null },
+    ];
+    for (const c of controls) {
+      const box = await c.button.boundingBox();
+      if (!box) throw new Error('no control box');
+      const x = box.x + box.width / 2;
+      for (const y of [box.y + box.height / 2, box.y + 1, box.y + box.height - 1]) {
+        await page.mouse.click(x, y);
+        if (c.open) {
+          await expect(c.open).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(c.open).toHaveCount(0);
+        } else {
+          // The gear leads to «Ще» › settings and opens no window.
+          await expect(page.getByRole('tab', { name: 'Ще' })).toHaveAttribute('aria-selected', 'true');
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+          await page.getByRole('tab', { name: 'Хутір' }).click();
+        }
+      }
+    }
+  });
+
+  test('no two HUD tap boxes meet; each row’s boxes are its band, row 2’s a full tap target tall', async ({ page }) => {
+    await gotoReady(page, url('raids'));
+    const out = await page.evaluate(() => {
+      const tap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap'));
+      const header = document.querySelector('header');
+      if (!header) return { problems: ['no HUD'], boxes: [] };
+      const controls = [...header.querySelectorAll<HTMLElement>('button')];
+      // A control's tap box: its ::after in its containing block, cut by the row that clips it.
+      const boxes = controls.map((b) => {
+        const cb = getComputedStyle(b).position === 'static' ? (b.offsetParent as HTMLElement | null) : b;
+        const after = getComputedStyle(b, '::after');
+        const r = (cb ?? b).getBoundingClientRect();
+        const own = {
+          left: r.left + parseFloat(after.left),
+          top: r.top + parseFloat(after.top),
+          right: r.right - parseFloat(after.right),
+          bottom: r.bottom - parseFloat(after.bottom),
+        };
+        let a: HTMLElement | null = b.parentElement;
+        while (a && a !== header && !getComputedStyle(a).overflow.includes('clip')) a = a.parentElement;
+        const clip = (a ?? header).getBoundingClientRect();
+        return {
+          name: b.dataset.chip ?? b.getAttribute('aria-label') ?? '',
+          left: Math.max(own.left, clip.left),
+          top: Math.max(own.top, clip.top),
+          right: Math.min(own.right, clip.right),
+          bottom: Math.min(own.bottom, clip.bottom),
+        };
+      });
+      const problems: string[] = [];
+      for (const [i, p] of boxes.entries())
+        for (const q of boxes.slice(i + 1)) {
+          const w = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+          const h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          if (w > 0.5 && h > 0.5) problems.push(`${p.name} meets ${q.name} (${w.toFixed(1)}×${h.toFixed(1)})`);
+        }
+      // Every box is a tap target tall (row 1: 52 logical px, row 2: 44 — the gear is narrower, ui.md).
+      for (const b of boxes)
+        if (b.bottom - b.top < tap - 0.5) problems.push(`${b.name} only ${(b.bottom - b.top).toFixed(1)} px tall`);
+      return { problems, boxes: boxes.map((b) => b.name) };
+    });
+    expect(out.boxes).toHaveLength(CHIPS.length + 1);
+    expect(out.problems).toEqual([]);
+  });
+
   test('a raid that is back lights «Січ» with the sheet open on «Хутір»', async ({ page }) => {
     await gotoReady(page, url('raids'));
     const farm = page.getByRole('tab', { name: 'Хутір' });
