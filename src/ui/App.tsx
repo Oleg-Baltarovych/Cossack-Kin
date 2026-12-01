@@ -17,7 +17,7 @@ import { CoinFlight, type BuildingAt } from './components/CoinFlight.tsx';
 import { DocumentLang } from './components/DocumentLang.tsx';
 import { DocumentPhase } from './components/DocumentPhase.tsx';
 import { Hud } from './components/Hud.tsx';
-import { Panel, type Lead, type Reveal } from './components/Panel.tsx';
+import { Panel, type Lead, type Reveal, type TabZone } from './components/Panel.tsx';
 import { RaidChest } from './components/RaidChest.tsx';
 import { LazySlot, retryable } from './components/LazySlot.tsx';
 import type { RaidMapProps } from './components/RaidMap.tsx';
@@ -36,7 +36,7 @@ import { lessMotion, onMotionChange } from './motion.ts';
 import { appPrefs } from './prefs.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
-import { SourcesContext, type SourceField } from './sources.ts';
+import { SourcesContext, type HudTopic } from './sources.ts';
 import { EMPTY_QUEUE, shownBeat, storyQueue } from './storyQueue.ts';
 import styles from './App.module.css';
 
@@ -136,7 +136,8 @@ export function App({ game }: { game: Game }) {
  * whole screen, so under it HUD and panel are also hidden (laid out, not painted): at 412@3.5 the screen's last device
  * row is half outside the 915-css viewport and showed the sheet's text through the map's edge (M3 deferred 8).
  * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
- * wait for it, the save notice and the return window close it.
+ * wait for it, the save notice and the return window close it. The HUD's «Харч» and «Оборона» open the same window
+ * with a short explanation (UI-09).
  * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card; a fresh game lights
  * its first purchase's row once, when no window is open (after the welcome scene).
  */
@@ -157,7 +158,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
     }, []),
   );
   const [mapSlot, setMapSlot] = useState<number | null>(null);
-  const [sources, setSources] = useState<SourceField | null>(null);
+  const [sources, setSources] = useState<HudTopic | null>(null);
   const closeSources = useCallback(() => {
     setSources(null);
   }, []);
@@ -198,6 +199,11 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const toSettings = useCallback(() => {
     setLead({ kind: 'settings' });
   }, []);
+  // A HUD explanation's way on (UI-09 review): the window closes, the sheet opens on the tab (a new object per press).
+  const toTab = useCallback((tab: TabZone) => {
+    setSources(null);
+    setLead({ kind: 'tab', tab });
+  }, []);
   // The first purchase, once a session: a beat the same tick fired may still be on its way to its window (its queue
   // and the state render apart), so the lead waits one sheet snap and is dropped if a window opened meanwhile.
   const firstBuy = useGame(selectFirstBuy);
@@ -233,7 +239,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
           </SourcesContext>
         </div>
         <TierBanner />
-        {sourcesOpen && <SourcesWindow field={sources} onClose={closeSources} />}
+        {sourcesOpen && <SourcesWindow topic={sources} onClose={closeSources} onTab={toTab} />}
         {mapOpen && (
           <div className={styles.mapSlot}>
             <LazySlot of={RAID_MAP} props={{ slot: mapSlot, onClose: closeMap }} onClose={closeMap} />

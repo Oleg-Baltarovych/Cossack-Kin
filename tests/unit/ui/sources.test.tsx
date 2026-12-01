@@ -10,6 +10,8 @@ import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
 import { modifierBreakdown, sourcesAmount, type ModifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { kharchView } from '../../../src/core/hud-selectors.ts';
+import { defenceView } from '../../../src/core/selectors.ts';
 import { raidSlotsView } from '../../../src/core/raid-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
@@ -100,10 +102,15 @@ describe('«… — джерела» (M4-14)', () => {
     let dialog = screen.getByRole('dialog', { name: 'Слава: джерела' });
     expect(await rowsOf(dialog)).toHaveLength(modifierBreakdown(s, 'gloryMult').sources.length);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Закрити' }));
-    fireEvent.click(screen.getByRole('tab', { name: /^Січ/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Сила війська .* — джерела$/ }));
-    dialog = screen.getByRole('dialog', { name: 'Сила війська: джерела' });
     const power = modifierBreakdown(s, 'powerMult');
+    // The power opens the same window from the HUD (UI-09) and from the «Походи» block.
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: /^Сила війська .* — джерела$/ }));
+    dialog = screen.getByRole('dialog', { name: 'Сила війська: джерела' });
+    expect(await rowsOf(dialog)).toHaveLength(power.sources.length);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Закрити' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Січ/ }));
+    fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: /^Сила війська .* — джерела$/ }));
+    dialog = screen.getByRole('dialog', { name: 'Сила війська: джерела' });
     const rows = await rowsOf(dialog);
     expect(rows).toHaveLength(power.sources.length);
     expect(rows.some((r) => r.textContent.startsWith(t('uk', 'hero.otaman.name')))).toBe(true);
@@ -163,5 +170,103 @@ describe('who shortens and who lowers (M4-14)', () => {
         time: formatDuration('uk', view.againSec),
       }),
     );
+  });
+});
+
+describe('«Харч» and «Оборона» explained (UI-09 + review)', () => {
+  const kharchChip = () =>
+    within(screen.getByRole('banner')).getByRole('button', { name: /^Харч .*, Козаки .* — пояснення$/ });
+
+  it('«Харч»: produced → food places + kurin places = the hire limit, and why the hire can or cannot take more', async () => {
+    const base = late();
+    const s: GameState = {
+      ...base,
+      village: { ...base.village, sichLevels: { ...base.village.sichLevels, kurins: 4 } },
+    };
+    mount(s);
+    const v = kharchView(s);
+    const chip = kharchChip();
+    chip.focus();
+    fireEvent.click(chip);
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.hud.kharch.title') });
+    await within(dialog).findByText(t('uk', 'ui.hud.kharch.produced'));
+    const row = (name: string): string | null | undefined => dialog.querySelector(`[data-row="${name}"]`)?.textContent;
+    expect(row('produced')).toBe(`Вироблено${num(v.produced)}`);
+    expect(row('foodPlaces')).toBe(`Місця з харчу${num(v.foodPlaces)}`);
+    expect(v.kurinPlaces).toBeGreaterThan(0);
+    expect(row('kurinPlaces')).toBe(`Місця в куренях+${num(v.kurinPlaces)}`);
+    expect(row('limit')).toBe(`Ліміт найму${t('uk', 'ui.hud.kharch.cossacks', { count: v.hireLimit })}`);
+    expect(row('status')).toBe(
+      v.freePlaces > 0
+        ? t('uk', 'ui.hud.kharch.canHire', { count: v.freePlaces })
+        : t('uk', 'ui.hud.kharch.full', { count: v.hireLimit }),
+    );
+    // The «one more place» line only when every place is taken.
+    expect(dialog.querySelector('[data-row="next"]') !== null).toBe(v.freePlaces === 0);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it('every place taken: «усі N зайняті» and how much kharch the next place needs; «Закрити» gives the focus back', async () => {
+    const base = late();
+    const limit = kharchView(base).hireLimit;
+    const s: GameState = { ...base, army: { infantry: limit } };
+    mount(s);
+    const v = kharchView(s);
+    const chip = kharchChip();
+    chip.focus();
+    fireEvent.click(chip);
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.hud.kharch.title') });
+    await within(dialog).findByText(t('uk', 'ui.hud.kharch.produced'));
+    expect(dialog.querySelector('[data-row="status"]')?.textContent).toBe(
+      t('uk', 'ui.hud.kharch.full', { count: limit }),
+    );
+    expect(dialog.querySelector('[data-row="next"]')?.textContent).toBe(
+      t('uk', 'ui.hud.kharch.next', { value: num(v.toNextPlace) }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Закрити' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it('«До хутора» closes the window and opens «Хутір»', async () => {
+    mount(late());
+    fireEvent.click(screen.getByRole('tab', { name: /^Січ/ }));
+    fireEvent.click(kharchChip());
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.hud.kharch.title') });
+    fireEvent.click(await within(dialog).findByRole('button', { name: t('uk', 'ui.hud.kharch.go') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('tab', { name: /^Хутір/ }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('«Оборона»: points, one point’s share and the farm income bonus — the HUD chip’s number; «До Січі»', async () => {
+    const s = late();
+    mount(s);
+    const v = defenceView(s);
+    expect(v.points).toBeGreaterThan(0);
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: /^Оборона .* — пояснення$/ }));
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.hud.defence.title') });
+    await within(dialog).findByText(t('uk', 'ui.hud.defence.points'));
+    expect(dialog.querySelector('[data-row="points"]')?.textContent).toBe(`Очки оборони${num(v.points)}`);
+    expect(dialog.querySelector('[data-row="perPoint"]')?.textContent).toBe(
+      `Одне очко${t('uk', 'ui.sources.plus', { value: num(v.perPointPct) })}`,
+    );
+    expect(dialog.querySelector('[data-row="total"]')?.textContent).toBe(
+      `Дохід хутора${t('uk', 'ui.sources.plus', { value: num(v.incomePct) })}`,
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: t('uk', 'ui.hud.defence.go') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('tab', { name: /^Січ/ }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('«Оборона» with no points: the empty line instead of a total', async () => {
+    const base = createInitialState({ seed: 5, now: T0 });
+    mount({ ...base, story: { seen: [...STORY_BEAT_IDS] } });
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: /^Оборона .* — пояснення$/ }));
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.hud.defence.title') });
+    await within(dialog).findByText(t('uk', 'ui.hud.defence.points'));
+    expect(dialog.querySelector('[data-row="empty"]')?.textContent).toBe(t('uk', 'ui.hud.defence.none'));
+    expect(dialog.querySelector('[data-row="total"]')).toBeNull();
   });
 });

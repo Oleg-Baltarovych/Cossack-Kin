@@ -76,7 +76,9 @@ function act(s: GameState, action: Action, event: string): GameState {
   return r.state;
 }
 
-const powerChip = (page: Page) => page.getByRole('button', { name: /^Сила війська .* — джерела$/ });
+/** The «Походи» block's power chip (the HUD has its own since UI-09). */
+const powerChip = (page: Page) =>
+  page.getByRole('tabpanel').getByRole('button', { name: /^Сила війська .* — джерела$/ });
 
 // --- beat → hero → level → the number ----------------------------------------------------------------------------
 

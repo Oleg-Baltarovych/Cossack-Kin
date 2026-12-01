@@ -5,7 +5,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { decodePng, type RgbaImage } from '../../../tools/lib/png.ts';
+import { decodePng } from '../../../tools/lib/png.ts';
+import { bestSplit, crop } from '../helpers/iconBlocks.ts';
 import { gotoReady } from '../helpers/world.ts';
 
 const today = (): string => {
@@ -49,36 +50,6 @@ async function iconsLoaded(page: Page): Promise<void> {
   }, src);
 }
 
-/**
- * Device px that differ from their block's first px, with blocks of `scale` starting at (phaseX, phaseY). The outer
- * ring of blocks is left out: at 3.5 dpr the icon box sits at a fractional device position (layout rounds to 1/64 css
- * px), so its edge row/column is blended with the panel — a known residual (plan M2-14 «Після рев'ю»). The interior,
- * where a scaling seam would show, must be whole blocks.
- */
-function splitBlocks(img: RgbaImage, scale: number, phaseX: number, phaseY: number): number {
-  const px = new Uint32Array(img.data.buffer, img.data.byteOffset, img.data.byteLength / 4);
-  let bad = 0;
-  for (let y = phaseY + scale; y + 2 * scale <= img.height; y += scale)
-    for (let x = phaseX + scale; x + 2 * scale <= img.width; x += scale) {
-      const first = px[y * img.width + x];
-      for (let dy = 0; dy < scale; dy++)
-        for (let dx = 0; dx < scale; dx++) if (px[(y + dy) * img.width + x + dx] !== first) bad += 1;
-    }
-  return bad;
-}
-
-/** The device px of `img` under a CSS box given in device px (outer edges rounded out, clamped to the image). */
-function crop(img: RgbaImage, x: number, y: number, w: number, h: number): RgbaImage {
-  const x0 = Math.max(0, Math.floor(x));
-  const y0 = Math.max(0, Math.floor(y));
-  const x1 = Math.min(img.width, Math.ceil(x + w));
-  const y1 = Math.min(img.height, Math.ceil(y + h));
-  const data = new Uint8Array((x1 - x0) * (y1 - y0) * 4);
-  for (let row = y0; row < y1; row++)
-    data.set(img.data.subarray((row * img.width + x0) * 4, (row * img.width + x1) * 4), (row - y0) * (x1 - x0) * 4);
-  return { width: x1 - x0, height: y1 - y0, data };
-}
-
 /** Buttons in the open list whose price overflows the button or grows it past one tap-target line. */
 const overflowing = (page: Page) =>
   page.evaluate(() => {
@@ -95,7 +66,8 @@ test.describe('M2-14 HUD and prices', () => {
     const header = page.locator('header');
     // UI-08: ducats, glory, the gear; kharch, cossacks, the wind, defence, power.
     await expect(header.locator('[data-icon]')).toHaveCount(8);
-    for (const word of [/^Дукати: /, /^Слава: /, /^Козаки /, /^Харч /, /^Оборона /, /^Вітер: /, /^Сила війська /])
+    // UI-09 review: kharch and the Cossacks it feeds are one button with one name.
+    for (const word of [/^Дукати: /, /^Слава: /, /^Харч \d+, Козаки /, /^Оборона /, /^Вітер: /, /^Сила війська /])
       await expect(header.getByText(word)).toHaveCount(1);
     await expect(header.getByRole('button', { name: 'Налаштування' })).toBeVisible();
     // Each icon px is a whole number of device px (16 logical px × the integer world scale), nearest-neighbour.
@@ -141,9 +113,7 @@ test.describe('M2-14 HUD and prices', () => {
       const img = crop(hud, (r.x - box.x) * dpr, (r.y - box.y) * dpr, r.w * dpr, r.h * dpr);
       expect(Math.min(img.width, img.height), `icon ${String(n)} crop`).toBeGreaterThanOrEqual(16 * scale);
       // The element crop may start a device px before or after the snapped box: accept the best phase.
-      const best = Math.min(
-        ...Array.from({ length: scale * scale }, (_, k) => splitBlocks(img, scale, k % scale, Math.floor(k / scale))),
-      );
+      const best = bestSplit(img, scale);
       expect(best, `icon ${String(n)}`).toBe(0);
     }
   });
@@ -170,7 +140,7 @@ test.describe('M2-14 HUD and prices', () => {
     await page.getByRole('tab', { name: 'Січ' }).click();
     const hire = page.getByRole('button', { name: /^Найняти/ });
     const cossacks = page.locator('header li').filter({ hasText: 'Козаки' });
-    const count = async (): Promise<number> => Number(/(\d+)\//.exec((await cossacks.textContent()) ?? '')?.[1]);
+    const count = async (): Promise<number> => Number(/Козаки (\d+)\//.exec((await cossacks.textContent()) ?? '')?.[1]);
     for (const mode of ['×10', 'Макс']) {
       await page.getByRole('button', { name: mode, exact: true }).click();
       const label = (await hire.getAttribute('aria-label')) ?? '';
@@ -253,7 +223,8 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
         const header = document.querySelector('header');
         if (!header) return ['no HUD'];
         for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
-        for (const e of header.querySelectorAll<HTMLElement>('[data-chip] > span'))
+        // Row 1's rate chips only (`data-chip` = their sources field); row 2's buttons are another test's.
+        for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span'))
           e.textContent = e.nextElementSibling ? '+99,9тис./с' : '+99,9тис.';
         const box = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
         const [ducats, glory] = [...header.querySelectorAll('p')].map((p) => box(p.querySelector('span:last-of-type')));
@@ -266,7 +237,7 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
         if (glory.right > gear.left + 0.5)
           out.push(`glory ${glory.right.toFixed(1)} over the gear ${gear.left.toFixed(1)}`);
         if (gear.right > inner.right) out.push('gear past the HUD');
-        for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip]'))
+        for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip$="Mult"]'))
           if (e.scrollWidth > e.clientWidth + 0.5) out.push(`cut: ${e.textContent}`);
         return out;
       });

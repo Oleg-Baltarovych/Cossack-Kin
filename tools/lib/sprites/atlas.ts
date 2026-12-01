@@ -18,6 +18,19 @@ import { packShelves } from './pack.ts';
 export const MAX_ATLAS_SIZE = 2048;
 /** Atlases for dev/test builds only: listed with `debug: true` in the index, stripped from production `dist/`. */
 export const DEBUG_ATLASES: readonly string[] = ['debug'];
+/**
+ * The sheets only the DOM reads (CSS sprites scaled by a transform; the raid map by `--mpx`), never Pixi: their PNG keeps
+ * power-of-two sides instead of the cropped used area (UI-09 review). Measured (Chromium SwiftShader, hud.spec /
+ * dom-sheets.spec block guard): the PNG's height alone decides whether a ×3 icon splits a glyph row at dpr 3 — with the
+ * frames fixed, 56/60/72/80/96 px split and 64/128 px are whole; width (113 or 128) and moving every frame 1–3 rows
+ * change nothing; `loot` 56×56 and `culture` 113×56 split at 3.5 too. Some other heights also passed (37, 57–59,
+ * 61–63, 68), so power-of-two is the rule that held in every run, not a proven necessity. Assumed cause: an edge sample
+ * normalised by a non-power-of-two height rounds into the neighbour texel. `people` is a world atlas too (portraits
+ * share it) and stays cropped.
+ */
+export const DOM_ATLASES: readonly string[] = ['ui', 'loot', 'culture', 'nav', 'map'];
+
+const nextPow2 = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 const PADDING = 1;
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MAX_FRAMES = 100;
@@ -113,8 +126,11 @@ export function composeAtlas(
     throw new SpriteBuildError([`${name}: ${error instanceof Error ? error.message : String(error)}`]);
   }
 
+  const pot = DOM_ATLASES.includes(name);
+  const width = pot ? nextPow2(packed.width) : packed.width;
+  const height = pot ? nextPow2(packed.height) : packed.height;
   const byName = new Map(frames.map((f) => [f.name, f]));
-  const data = new Uint8Array(packed.width * packed.height * 4);
+  const data = new Uint8Array(width * height * 4);
   const json: SpritesheetJson = {
     frames: {},
     animations: {},
@@ -123,7 +139,7 @@ export function composeAtlas(
       version: '1',
       image: `${name}.png`,
       format: 'RGBA8888',
-      size: { w: packed.width, h: packed.height },
+      size: { w: width, h: height },
       scale: 1,
     },
   };
@@ -133,7 +149,7 @@ export function composeAtlas(
     if (!f) continue;
     for (let y = 0; y < p.h; y++) {
       const src = f.image.data.subarray(y * p.w * 4, (y + 1) * p.w * 4);
-      data.set(src, ((p.y + y) * packed.width + p.x) * 4);
+      data.set(src, ((p.y + y) * width + p.x) * 4);
     }
     framePx += p.w * p.h;
     json.frames[p.id] = {
@@ -148,14 +164,14 @@ export function composeAtlas(
     (json.animations[anim] ??= []).push(p.id);
   }
   for (const list of Object.values(json.animations)) list.sort((a, b) => frameNumber(a) - frameNumber(b));
-  const png = encodePng({ width: packed.width, height: packed.height, data });
+  const png = encodePng({ width, height, data });
   return {
     name,
     png,
     json,
     jsonText: standalone ? null : `${JSON.stringify(json, null, 2)}\n`,
     standalone,
-    utilisation: framePx / (packed.width * packed.height),
+    utilisation: framePx / (width * height),
   };
 }
 

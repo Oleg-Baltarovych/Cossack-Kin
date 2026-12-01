@@ -14,11 +14,13 @@ import {
   buildAtlases,
   composeAtlas,
   frameNames,
+  DOM_ATLASES,
   renderGenerator,
   SpriteBuildError,
   type FrameImage,
 } from '../../../tools/lib/sprites/atlas.ts';
 import { checkFrame } from '../../../tools/lib/sprites/check.ts';
+import { WORLD_ATLASES } from '../../../src/render/atlases.ts';
 import { packShelves, type PackRect } from '../../../tools/lib/sprites/pack.ts';
 
 const palette: Palette = loadPalette(JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')));
@@ -284,6 +286,26 @@ describe('composeAtlas', () => {
     expect(out.json.animations['run/go']).toEqual(Array.from({ length: 11 }, (_, i) => `run/go/${nn(i)}`));
     const framePx = frames.reduce((sum, f) => sum + f.image.width * f.image.height, 0);
     expect(out.utilisation).toBeCloseTo(framePx / (atlas.width * atlas.height), 10);
+  });
+
+  it('a DOM sheet keeps power-of-two sides (transparent padding); a world sheet is cropped (UI-09 review)', () => {
+    // Every sheet the DOM alone reads; none Pixi loads.
+    expect([...DOM_ATLASES].sort()).toEqual(['culture', 'loot', 'map', 'nav', 'ui']);
+    for (const a of WORLD_ATLASES) expect(DOM_ATLASES).not.toContain(a);
+    const frames = [
+      frame('a/idle/00', solid(18, 18, opaque(GRASS_3))),
+      frame('b/idle/00', solid(18, 18, opaque(GRASS_3))),
+    ];
+    const pot = decodePng(composeAtlas('nav', frames, palette).png);
+    const cropped = decodePng(composeAtlas('test', frames, palette).png);
+    const isPow2 = (n: number): boolean => n > 0 && (n & (n - 1)) === 0;
+    expect([isPow2(pot.width), isPow2(pot.height)]).toEqual([true, true]);
+    expect(pot.width).toBeGreaterThanOrEqual(cropped.width);
+    expect(pot.height).toBeGreaterThanOrEqual(cropped.height);
+    expect([isPow2(cropped.width), isPow2(cropped.height)]).not.toEqual([true, true]);
+    const out = composeAtlas('nav', frames, palette);
+    expect(out.json.meta.size).toEqual({ w: pot.width, h: pot.height });
+    for (let y = cropped.height; y < pot.height; y++) expect(pot.data[y * pot.width * 4 + 3]).toBe(0);
   });
 
   it('refuses soft alpha outside fx and accepts it in fx', () => {

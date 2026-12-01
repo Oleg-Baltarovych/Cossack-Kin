@@ -11,10 +11,7 @@
   height: calc(env(safe-area-inset-top) + 96 * var(--px));
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: calc(9 * var(--px));
-  padding: calc(env(safe-area-inset-top) + 6 * var(--px)) calc(env(safe-area-inset-right) + 7 * var(--px))
-    calc(11 * var(--px)) calc(env(safe-area-inset-left) + 7 * var(--px));
+  padding-top: env(safe-area-inset-top);
   isolation: isolate;
   color: var(--ui-body);
 }
@@ -42,11 +39,35 @@
   pointer-events: none;
 }
 
-/* Row 1: ducats, glory (next to the gear), the gear. The middle stays free (the full sheet's handle reaches here). */
+/* The rows own the HUD's whole height as two tap bands (UI-09 review): row 1 from the HUD's top into the 9-px gap,
+   row 2 from there to the HUD's lower edge. They take the old paddings (6 top, 7 sides, 11 bottom) and the gap — 2.5
+   to row 1, 6.5 to row 2, not 4.5/4.5: at the midpoint row 2's band was 42.3 px at 390 (row 1's content is 32.3 tall),
+   2 px up it is a full 44 — and grow alike: the free height splits as `justify-content: center` split it, and the
+   gap's split moves no content. Each clips what overhangs it: its controls' tap boxes reach far and stop at the band. */
+.row1,
+.row2 {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: clip;
+  padding-left: calc(env(safe-area-inset-left) + 7 * var(--px));
+  padding-right: calc(env(safe-area-inset-right) + 7 * var(--px));
+}
+
+/* Row 1: ducats, glory (next to the gear), the gear. The middle stays free (the full sheet's handle reaches here). The
+   one line of items sits at the band's bottom (`align-content` on a wrapping line), aligned within it as before. */
 .row1 {
   display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
   align-items: flex-start;
   gap: calc(8 * var(--px));
+  padding-top: calc(6 * var(--px));
+  padding-bottom: calc(2.5 * var(--px));
+}
+
+/* Its focus ring hugs the chip: 2.5 px is all row 1 keeps under it. */
+.currency .rate:focus-visible {
+  outline-offset: 0;
 }
 
 .currency {
@@ -80,13 +101,23 @@
   font-size: var(--font-m-n, var(--font-m));
 }
 
-/* The income opens its sources (M4-14): the chip keeps the line's height; the currency block is its tap box. */
+/* The income opens its sources (M4-14): the chip keeps the line's height; the currency block's width is its tap box,
+   row 1's band its height. */
 .rate {
   composes: tapNumber from '../skin.module.css';
   font-size: var(--font-s);
   line-height: 1;
   color: var(--ui-gain);
   white-space: nowrap;
+}
+
+/* Up and down past the band: the row clips it (no transform — the box is the band, not a 44-px strip). Scoped by the
+   block so it outranks `tapNumber`'s own ::after, which loads later. */
+.currency .rate::after {
+  top: calc(-1 * var(--hud-h, 120px));
+  bottom: calc(-1 * var(--hud-h, 120px));
+  height: auto;
+  transform: none;
 }
 
 /* Larger text: the rate chip drops «/с» (its name keeps it) — two worst-case chips and the gear fit 360 (UI-08). */
@@ -119,10 +150,15 @@
   touch-action: manipulation;
 }
 
+/* Its tap box: from the middle of the 8-px gap to its left to the screen's edge, row 1's band in height (the row clips
+   both). Narrower than a tap target (33 logical px: 4 + 22 + 7) — the glory block's box owns the rest of the gap. */
 .gear::after {
   content: '';
   position: absolute;
-  inset: calc((22 * var(--px) - var(--tap, 44px)) / 2);
+  left: calc(-4 * var(--px));
+  right: calc(-1 * var(--hud-h, 120px));
+  top: calc(-1 * var(--hud-h, 120px));
+  bottom: calc(-1 * var(--hud-h, 120px));
 }
 
 .gear:active {
@@ -134,11 +170,15 @@
   outline-offset: var(--px);
 }
 
-/* Row 2: kharch and cossacks | the wind over the рушник | defence and power. */
+/* Row 2: kharch with the cossacks | the wind over the рушник | defence and power. Its one grid row sits at the band's
+   top; the band reaches the HUD's lower edge. */
 .row2 {
   display: grid;
   grid-template-columns: 1fr var(--tap, 44px) 1fr;
+  align-content: start;
   align-items: center;
+  padding-top: calc(6.5 * var(--px));
+  padding-bottom: calc(11 * var(--px));
   font-size: var(--font-s);
   line-height: 1;
   color: var(--ui-body);
@@ -149,15 +189,68 @@
   padding: 0;
   list-style: none;
   display: flex;
-  justify-content: space-evenly;
   gap: calc(4 * var(--px));
 }
 
+/* A stat fills its share of the side (its tap box is that share), its content centred in it. */
 .stat {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  min-width: max-content;
+}
+
+/* The button carries no surface of its own: its numbers are the raised faces. */
+.statButton {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--px));
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  line-height: inherit;
+  word-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+/* The tap box: the stat's width, row 2's band in height (the row clips it). */
+.statButton::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--hud-h, 120px));
+  bottom: calc(-1 * var(--hud-h, 120px));
+}
+
+.statButton:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}
+
+/* An icon and its number. */
+.part {
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));
-  white-space: nowrap;
+}
+
+/* A number of a row-2 button: the raised chip face of `tapNumber` (its own tap box is the button's). */
+.face {
+  margin: calc(-1 * var(--px)) calc(-1 * var(--px));
+  padding: var(--px) calc(2 * var(--px));
+  background: var(--ui-control);
+  box-shadow: var(--ui-raised);
+}
+
+.statButton:active .face {
+  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
 }
 
 .wind {
