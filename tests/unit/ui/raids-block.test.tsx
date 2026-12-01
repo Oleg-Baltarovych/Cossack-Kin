@@ -297,7 +297,7 @@ describe('the red dot on «Січ» (SPEC §6.7, §0.1 П1)', () => {
     expect(description(sichTab())).toBe('Похід повернувся');
   });
 
-  it('none for idle slots or a raid still on the road, none while the sheet is open', () => {
+  it('none for idle slots or a raid still on the road; lit once it is back, with the sheet open too (SPEC §6.7, M4.5)', () => {
     const idle = mount(game(), { initial: 'collapsed' });
     expect(dot()).toBeNull();
     idle.view.unmount();
@@ -309,7 +309,17 @@ describe('the red dot on «Січ» (SPEC §6.7, §0.1 П1)', () => {
     });
     expect(dot()).not.toBeNull();
     fireEvent.click(sichTab());
-    expect(dot()).toBeNull();
+    expect(dot()).not.toBeNull();
+  });
+
+  it('a returned raid with the sheet open on «Хутір» lights «Січ» (decision 2026-11-28, UI-09)', () => {
+    mount(game({ slots: [{ kind: 'returned', raid: roll('m5', T0) }, IDLE, IDLE] }), { initial: 'half' });
+    const farm = screen.getByRole('tab', { name: 'Хутір' });
+    fireEvent.click(farm);
+    expect(farm.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel').hidden).toBe(false);
+    expect(dot()).not.toBeNull();
+    expect(description(sichTab())).toBe('Похід повернувся');
   });
 });
 

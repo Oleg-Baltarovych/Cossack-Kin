@@ -203,14 +203,28 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     expect(document.activeElement).toBe(settings());
   });
 
-  it('«Край» (UI-08 review): a tap is never silent — the reason is said and shown; the tab names it as its description', () => {
+  it('«Край» (UI-08 review, UI-09): a tap is never silent — the reason is said and shown; the tab names it as its description', () => {
     mount();
     const kray = screen.getByRole('tab', { name: 'Край' });
     expect(document.getElementById(kray.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Край відкриється з Розквітом краю',
+      'Відкриється з Розквітом краю',
     );
     fireEvent.click(kray);
     expect(kray.getAttribute('aria-selected')).toBe('false');
-    expect(screen.getAllByText('Край відкриється з Розквітом краю').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Відкриється з Розквітом краю').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('«Культура» before «Музика» opens (UI-09, Q15): a lock and the condition, yet the tab is chosen', () => {
+    mount();
+    const culture = screen.getByRole('tab', { name: 'Культура' });
+    expect(culture.getAttribute('aria-disabled')).toBeNull();
+    expect(culture.querySelector('[data-lock]')).not.toBeNull();
+    expect(document.getElementById(culture.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Відкриється, коли в передмісті стане шинок',
+    );
+    fireEvent.click(culture);
+    expect(culture.getAttribute('aria-selected')).toBe('true');
+    // The farm tab has no lock.
+    expect(screen.getByRole('tab', { name: 'Хутір' }).querySelector('[data-lock]')).toBeNull();
   });
 });

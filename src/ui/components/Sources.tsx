@@ -3,23 +3,26 @@
 // economy folds, so the rows add up to what the game uses). The frame is in the start chunk; its list is its own chunk
 // (the start scripts have a budget, ui.md), loaded on the first open. Opened by a press, it focuses its action
 // («Закрити»); Tab stays inside, Esc and a tap beside the window close it, GameUi gives the focus back.
+// The same window explains «Харч» and «Оборона» (UI-09): its body is then a short explanation, its own chunk too.
 import { useEffect, useId, useRef } from 'react';
 import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useText } from '../hooks/useText.ts';
-import type { SourceField } from '../sources.ts';
+import { isExplain, type HudTopic } from '../sources.ts';
+import type { HudExplainProps } from './HudExplain.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 import type { SourcesListProps } from './SourcesList.tsx';
 import styles from './Sources.module.css';
 
 const LIST = retryable<SourcesListProps>(() => import('./SourcesList.tsx').then((m) => ({ default: m.SourcesList })));
+const EXPLAIN = retryable<HudExplainProps>(() => import('./HudExplain.tsx').then((m) => ({ default: m.HudExplain })));
 
 export interface SourcesWindowProps {
-  readonly field: SourceField;
+  readonly topic: HudTopic;
   readonly onClose: () => void;
 }
 
-export function SourcesWindow({ field, onClose }: SourcesWindowProps) {
+export function SourcesWindow({ topic, onClose }: SourcesWindowProps) {
   const text = useText();
   const titleId = useId();
   const box = useRef<HTMLElement>(null);
@@ -41,16 +44,23 @@ export function SourcesWindow({ field, onClose }: SourcesWindowProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        data-sources={field}
+        data-sources={isExplain(topic) ? undefined : topic}
+        data-explain={isExplain(topic) ? topic : undefined}
         onKeyDown={(e) => {
           if (box.current) trapTab(e, box.current);
         }}
       >
         <h2 id={titleId} className={styles.title}>
-          {text.t('ui.sources.title', { what: text.t(`ui.sources.field.${field}`) })}
+          {isExplain(topic)
+            ? text.t(`ui.hud.${topic}.title`)
+            : text.t('ui.sources.title', { what: text.t(`ui.sources.field.${topic}`) })}
         </h2>
         <div className={styles.body}>
-          <LazySlot of={LIST} props={{ field }} />
+          {isExplain(topic) ? (
+            <LazySlot of={EXPLAIN} props={{ topic }} />
+          ) : (
+            <LazySlot of={LIST} props={{ field: topic }} />
+          )}
         </div>
         <button ref={close} type="button" className={styles.close} onClick={onClose}>
           {text.t('ui.sources.close')}

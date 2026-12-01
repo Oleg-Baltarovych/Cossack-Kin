@@ -3,7 +3,7 @@
 // the same functions the economy uses. The tab marks are the one rule for the red dots and the «Культура» lock.
 import { CULTURE_BRANCHES, type CultureBranchId } from '../content/culture.ts';
 import { DEFENCE, FOOD } from '../content/economy.ts';
-import type { FarmBuildingId } from '../content/villages/khortytsia.ts';
+import type { FarmBuildingId, Village } from '../content/villages/khortytsia.ts';
 import { cultureClaimable } from './culture-selectors.ts';
 import { cultureBranchOpen, defence, kharch, maxCossacks, villageOf } from './modifiers.ts';
 import { effectPercent } from './percent.ts';
@@ -20,6 +20,8 @@ export interface KharchView {
   readonly free: number;
   readonly perCossack: number;
   readonly cossacks: number;
+  /** Cossacks on the farm's food (the first `foodPlaces`); the rest live in the kurins. */
+  readonly fed: number;
   /** Places the food feeds: floor(produced / perCossack). */
   readonly foodPlaces: number;
   /** Places the kurins add over the food. */
@@ -32,6 +34,18 @@ export interface KharchView {
   readonly foodBuildings: readonly FarmBuildingId[];
 }
 
+/** Per land, one array (a view compared field by field stays equal across ticks). */
+const FOOD_IDS = new WeakMap<Village, readonly FarmBuildingId[]>();
+
+function foodBuildings(village: Village): readonly FarmBuildingId[] {
+  let ids = FOOD_IDS.get(village);
+  if (!ids) {
+    ids = village.buildings.filter((b) => b.kharchPerLevel !== undefined).map((b) => b.id);
+    FOOD_IDS.set(village, ids);
+  }
+  return ids;
+}
+
 /** «Харч» explained (UI-09): produced − eaten, and the hire limit it makes with the kurins. */
 export function kharchView(state: GameState): KharchView {
   const produced = kharch(state);
@@ -39,10 +53,12 @@ export function kharchView(state: GameState): KharchView {
   const foodPlaces = Math.floor(produced / per);
   const hireLimit = maxCossacks(state);
   const cossacks = state.army.infantry;
-  const eaten = Math.min(cossacks, foodPlaces) * per;
+  const fed = Math.min(cossacks, foodPlaces);
+  const eaten = fed * per;
   return {
     produced,
     eaten,
+    fed,
     free: produced - eaten,
     perCossack: per,
     cossacks,
@@ -50,9 +66,7 @@ export function kharchView(state: GameState): KharchView {
     kurinPlaces: hireLimit - foodPlaces,
     hireLimit,
     toNextPlace: per - (produced % per),
-    foodBuildings: villageOf(state)
-      .buildings.filter((b) => b.kharchPerLevel !== undefined)
-      .map((b) => b.id),
+    foodBuildings: foodBuildings(villageOf(state)),
   };
 }
 

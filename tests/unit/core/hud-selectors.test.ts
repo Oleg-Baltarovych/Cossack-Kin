@@ -54,6 +54,8 @@ describe('kharchView — «Харч» explained (UI-09)', () => {
     expect(v.perCossack).toBe(FOOD.kharchPerCossack);
     expect(v.toNextPlace).toBe(FOOD.kharchPerCossack);
     expect(v.foodBuildings).toEqual(food.map((b) => b.id));
+    // One array per land: the window's view compares field by field and stays equal across ticks.
+    expect(kharchView(makeState({ infantry: 3 })).foodBuildings).toBe(v.foodBuildings);
   });
 
   it('produced = Σ level × kharch per level; each Cossack eats his share; free = produced − eaten', () => {
@@ -65,6 +67,7 @@ describe('kharchView — «Харч» explained (UI-09)', () => {
     const v = kharchView(makeState({ levels, infantry: 2 }));
     expect(v.produced).toBe(produced);
     expect(v.cossacks).toBe(2);
+    expect(v.fed).toBe(2);
     expect(v.eaten).toBe(2 * FOOD.kharchPerCossack);
     expect(v.free).toBe(produced - 2 * FOOD.kharchPerCossack);
     expect(v.foodPlaces).toBe(places);
@@ -86,6 +89,7 @@ describe('kharchView — «Харч» explained (UI-09)', () => {
     const produced = levels.field * fieldKharch;
     const places = Math.floor(produced / FOOD.kharchPerCossack);
     const v = kharchView(makeState({ levels, sich: { kurins: 5 }, infantry: places + 3 }));
+    expect(v.fed).toBe(places);
     expect(v.eaten).toBe(places * FOOD.kharchPerCossack);
     expect(v.free).toBe(produced - places * FOOD.kharchPerCossack);
     expect(v.free).toBeGreaterThanOrEqual(0);

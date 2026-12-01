@@ -154,9 +154,16 @@
 }
 
 .stat {
+  position: relative;
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));
+  white-space: nowrap;
+}
+
+/* Kharch, defence, power (UI-09): the value is a chip; the whole stat is its ≥ 44-px tap box. */
+.chip {
+  composes: tapNumber from '../skin.module.css';
   white-space: nowrap;
 }
 

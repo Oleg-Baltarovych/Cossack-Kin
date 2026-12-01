@@ -36,7 +36,7 @@ import { lessMotion, onMotionChange } from './motion.ts';
 import { appPrefs } from './prefs.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
-import { SourcesContext, type SourceField } from './sources.ts';
+import { SourcesContext, type HudTopic } from './sources.ts';
 import { EMPTY_QUEUE, shownBeat, storyQueue } from './storyQueue.ts';
 import styles from './App.module.css';
 
@@ -136,7 +136,8 @@ export function App({ game }: { game: Game }) {
  * whole screen, so under it HUD and panel are also hidden (laid out, not painted): at 412@3.5 the screen's last device
  * row is half outside the 915-css viewport and showed the sheet's text through the map's edge (M3 deferred 8).
  * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
- * wait for it, the save notice and the return window close it.
+ * wait for it, the save notice and the return window close it. The HUD's «Харч» and «Оборона» open the same window
+ * with a short explanation (UI-09).
  * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card; a fresh game lights
  * its first purchase's row once, when no window is open (after the welcome scene).
  */
@@ -157,7 +158,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
     }, []),
   );
   const [mapSlot, setMapSlot] = useState<number | null>(null);
-  const [sources, setSources] = useState<SourceField | null>(null);
+  const [sources, setSources] = useState<HudTopic | null>(null);
   const closeSources = useCallback(() => {
     setSources(null);
   }, []);
@@ -233,7 +234,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
           </SourcesContext>
         </div>
         <TierBanner />
-        {sourcesOpen && <SourcesWindow field={sources} onClose={closeSources} />}
+        {sourcesOpen && <SourcesWindow topic={sources} onClose={closeSources} />}
         {mapOpen && (
           <div className={styles.mapSlot}>
             <LazySlot of={RAID_MAP} props={{ slot: mapSlot, onClose: closeMap }} onClose={closeMap} />

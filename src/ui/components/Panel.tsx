@@ -39,18 +39,11 @@ import { LANGS, type GameState, type Lang } from '../../core/state.ts';
 import { langLoaded, loadLang } from '../../i18n/index.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
-import { cultureClaimable, modifierBreakdown } from '../../core/culture-selectors.ts';
-import { raidClaimable } from '../../core/raid-selectors.ts';
-import {
-  farmRowView,
-  firstBuyTarget,
-  questClaimable,
-  questTarget,
-  visibleSichIds,
-  type QuestTarget,
-} from '../../core/selectors.ts';
+import { modifierBreakdown } from '../../core/culture-selectors.ts';
+import { tabMarks, type TabMarks } from '../../core/hud-selectors.ts';
+import { farmRowView, firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
-import { useAct, useGame, useGameReader } from '../hooks/useGame.ts';
+import { sameView, useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lessMotion } from '../motion.ts';
 import { scrollNearest } from '../scrollNearest.ts';
@@ -66,7 +59,7 @@ import type { CultureTabProps, OpenNode } from './Culture.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 
 // The «Культура» tab is its own chunk (M4-13): the start scripts stay under `check:dist`'s budget (startup.spec), and
-// the tab is never the first thing on screen. Its red dot (`cultureClaimable`) stays here, in the start chunk.
+// the tab is never the first thing on screen. Its red dot and lock (core `tabMarks`) stay here, in the start chunk.
 const CULTURE_TAB = retryable<CultureTabProps>(() => import('./Culture.tsx').then((m) => ({ default: m.CultureTab })));
 import styles from './Panel.module.css';
 
@@ -75,8 +68,8 @@ type Tab = (typeof TABS)[number];
 /** The world zone a tab shows (`culture`, `kray` and `more` have none). */
 export type TabZone = Exclude<Tab, 'culture' | 'kray' | 'more'>;
 /**
- * «Край» (UI-08, Q15): on the bar from now on, never chosen before M5 — its lock and condition come with UI-09. A tap
- * or Enter on it does nothing (`aria-disabled`); the arrows still reach it.
+ * «Край» (UI-08, UI-09, Q15): on the bar with its lock, never chosen before M5 — a tap or Enter says why
+ * («Відкриється з Розквітом краю», `aria-disabled`); the arrows still reach it.
  */
 const isLocked = (tab: Tab): boolean => tab === 'kray';
 /** A tab of no zone: the camera neither follows it nor takes the sheet off it. */
@@ -448,7 +441,9 @@ function recentSamples(samples: readonly { y: number; t: number }[], t: number):
 
 const reduceSheet = (s: SheetState, a: SheetAction): SheetState => sheetReducer(s, a);
 
-const selectRaidClaimable = (s: GameState): boolean => raidClaimable(s, s.time.lastSeen);
+// The tab marks of each sheet state (stable selectors: `useGame` caches by selector).
+const marksDown = (s: GameState): TabMarks => tabMarks(s, true);
+const marksUp = (s: GameState): TabMarks => tabMarks(s, false);
 
 export function Panel({
   onZone,
@@ -486,7 +481,7 @@ export function Panel({
 
   const select = (next: Tab): void => {
     if (isLocked(next)) {
-      // Never a silent dead tap: why it is shut, read out and over the world (UI-09 may refine the words).
+      // Never a silent dead tap: why it is shut, read out and over the world.
       say(t('ui.kray.soon'), true);
       return;
     }
@@ -819,20 +814,28 @@ export function Panel({
     () => (currentNode === null || shown === null ? null : { id: currentNode }),
     [currentNode, shown],
   );
-  // Red dots (SPEC §6.7) while the sheet is down: on «Ще» — where the tasks live (§10.3) — when a quest waits to be
-  // claimed, on «Січ» when a raid is back (an idle slot never: §0.1 П1). Not by colour alone: the tab's description
-  // says it.
-  const questDot = useGame(questClaimable);
-  const raidDot = useGame(selectRaidClaimable);
-  // «Культура» (Q13): a node never learned that can be learned now, or a hero just come whose first level is affordable.
-  const cultureDot = useGame(cultureClaimable);
+  // Red dots (SPEC §6.7, core `tabMarks`): «Січ» when a raid is back — always, also with the sheet open on another tab
+  // (decision 2026-11-28, M4.5: the squad is not seen from «Хутір»); «Культура» (something new to learn, Q13) and «Ще»
+  // (a quest to claim — where the tasks live, §10.3) only while the sheet is down. An idle slot never lights one
+  // (§0.1 П1). Not by colour alone: the tab's description says it. «Культура» before any branch opens has a lock and
+  // the branch's condition, and is still chosen (Q15: the whole tree is information).
+  const tabState = useGame(collapsed ? marksDown : marksUp, sameView);
   const dots: Readonly<Record<Tab, string | null>> = {
     farm: null,
-    sich: collapsed && raidDot ? 'ui.raids.claimable' : null,
-    culture: collapsed && cultureDot ? 'ui.culture.claimable' : null,
+    sich: tabState.sich ? 'ui.raids.claimable' : null,
+    culture: tabState.culture ? 'ui.culture.claimable' : null,
     kray: null,
-    more: collapsed && questDot ? 'ui.quest.claimable' : null,
+    more: tabState.more ? 'ui.quest.claimable' : null,
   };
+  const lockOf: Readonly<Record<Tab, string | null>> = {
+    farm: null,
+    sich: null,
+    culture: tabState.cultureLock === null ? null : `culture.${tabState.cultureLock}.unlock`,
+    kray: 'ui.kray.soon',
+    more: null,
+  };
+  const described = (id: Tab): string | undefined =>
+    [lockOf[id] && `${base}-why-${id}`, dots[id] && `${base}-dot-${id}`].filter(Boolean).join(' ') || undefined;
   return (
     <section
       ref={sectionRef}
@@ -904,9 +907,7 @@ export function Panel({
               aria-selected={id === tab}
               aria-disabled={isLocked(id) || undefined}
               aria-controls={isLocked(id) ? undefined : `${base}-panel`}
-              aria-describedby={
-                isLocked(id) ? `${base}-why-${id}` : dots[id] !== null ? `${base}-dot-${id}` : undefined
-              }
+              aria-describedby={described(id)}
               tabIndex={id === focusTab ? 0 : -1}
               onClick={() => {
                 select(id);
@@ -915,8 +916,8 @@ export function Panel({
               <span className={styles.tabIcon}>
                 <Icon id={id === tab ? `tab-${id}` : `tab-${id}-dim`} />
                 {/* The lock stands outside the 16-px icon (ui.md). */}
-                {isLocked(id) && (
-                  <span className={styles.lock}>
+                {lockOf[id] !== null && (
+                  <span className={styles.lock} data-lock="">
                     <Icon id="lock" />
                   </span>
                 )}
@@ -926,9 +927,14 @@ export function Panel({
             </button>
           ))}
         </div>
-        <span id={`${base}-why-kray`} hidden>
-          {t('ui.kray.soon')}
-        </span>
+        {TABS.map((id) => {
+          const key = lockOf[id];
+          return key === null ? null : (
+            <span key={id} id={`${base}-why-${id}`} hidden>
+              {t(key)}
+            </span>
+          );
+        })}
         <span id={`${base}-handle-next`} hidden>
           {t(`ui.sheet.${sheet}`)}
         </span>

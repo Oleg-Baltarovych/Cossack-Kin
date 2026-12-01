@@ -104,8 +104,8 @@ describe('HUD with icons (M2-14, SPEC §6.8)', () => {
     // UI-08: row 1 ducats, glory, the gear; row 2 kharch, cossacks | the wind | defence, the army's power.
     expect(icons.slice(0, 5)).toEqual(['ducat', 'glory', 'gear', 'kharch', 'cossack']);
     expect(icons[5]).toMatch(/^wind-(calm|breeze|storm)$/);
-    // The power wears the cossack, as on the «Походи» block's chip.
-    expect(icons.slice(6)).toEqual(['defence', 'cossack']);
+    // The power has its own glyph (UI-09: crossed shablias in the `nav` sheet).
+    expect(icons.slice(6)).toEqual(['defence', 'power']);
     for (const e of container.querySelectorAll('[data-icon]')) expect(e.getAttribute('aria-hidden')).toBe('true');
     for (const word of [/^Ducats: 5$/, /^Glory: 0$/, /^Cossacks 0\//, /^Food /, /^Defence /, /^Wind: /, /^Army power /])
       screen.getByText(word);
