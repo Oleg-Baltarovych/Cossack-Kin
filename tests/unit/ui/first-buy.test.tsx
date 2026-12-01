@@ -33,7 +33,9 @@ function mount(state: GameState): GameStore {
 const fieldRow = () => document.querySelector<HTMLElement>('li[data-target="field"]');
 const isLit = () => /lit/.test(fieldRow()?.className ?? '');
 const tab = (name: string) => screen.getByRole('tab', { name });
-const toggle = () => screen.getByRole('button', { name: /панель/i });
+const toggle = () => screen.getByRole('button', { name: 'Шторка' });
+/** What a tap on the handle does next (its description, UI-08 review). */
+const handleNext = () => document.getElementById(toggle().getAttribute('aria-describedby') ?? '')?.textContent;
 const wait = (ms: number) => {
   act(() => {
     vi.advanceTimersByTime(ms);
@@ -56,7 +58,7 @@ describe('first-buy guide (M4-16)', () => {
     expect(isLit()).toBe(true);
     expect(fieldRow()?.getAttribute('aria-current')).toBeNull();
     expect(tab('Хутір').getAttribute('aria-selected')).toBe('true');
-    expect(toggle().getAttribute('aria-label')).toBe('Розгорнути панель на весь екран');
+    expect(handleNext()).toBe('Тап — на весь екран');
     wait(SHEET.highlightMs * 3);
     expect(isLit()).toBe(true);
   });
@@ -98,7 +100,7 @@ describe('first-buy guide (M4-16)', () => {
     wait(SHEET.snapMs);
     fireEvent.click(toggle());
     fireEvent.click(toggle());
-    expect(toggle().getAttribute('aria-label')).toBe('Розгорнути панель');
+    expect(handleNext()).toBe('Тап — розгорнути');
     fireEvent.click(tab('Хутір'));
     expect(isLit()).toBe(true);
     // Once a session: a press ends it, and coming back to the tab does not light it again.

@@ -24,7 +24,7 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
   expect((await readStats(page)).drawCalls).toBeLessThanOrEqual(SPEC_MAX_DRAW_CALLS);
 }
 
-const toggle = (page: Page) => page.getByRole('button', { name: /панель/i });
+const toggle = (page: Page) => page.getByRole('button', { name: 'Шторка' });
 const sheetState = (page: Page) => page.locator('section[data-state]');
 
 /**

@@ -1,6 +1,7 @@
-// The bottom sheet (SPEC §6.1, plan M2-13): tabs Хутір / Січ / Культура (M4-12) / Ще, the buy amount (×1 / ×10 / ×25 / MAX, shared by
-// every row) and the list, in three states — collapsed (only the tab bar), half, full (up to the HUD). A drag on the
-// bar snaps between them (ui/sheet.ts), the bar's button cycles them, Esc collapses. A tap on a building in the world
+// The bottom sheet (SPEC §6.1, plan M2-13): tabs Хутір / Січ / Культура (M4-12) / Край (UI-08: shown, not chosen
+// before M5) / Ще, icon over label on an oak beam, the buy amount (×1 / ×10 / ×25 / MAX, shared by every row) and the
+// list, in three states — collapsed (only the tab bar), half, full (up to the HUD). A drag on the bar snaps between them
+// (ui/sheet.ts), the handle pill on the bar's top edge («Шторка: …», UI-08) cycles them, Esc collapses. A tap on a building in the world
 // (`reveal`) opens half with that building's row in view and lit; `onReveal` then lets the camera clear it. Choosing
 // «Хутір» or «Січ» also takes the camera to that zone (SPEC §6.1, M2-02) through `onZone`; the other way round, the tab
 // follows the camera where it settles (`zoneSource`) — without moving the camera again, moving focus, or leaving «Ще».
@@ -58,6 +59,8 @@ import { QuestList, QuestStrip } from './QuestStrip.tsx';
 import { RaidsBlock } from './Raids.tsx';
 import { Treasury } from './Treasury.tsx';
 import { FarmRow, HireRow, SichRow } from './Rows.tsx';
+import { FrameArt } from './FrameArt.tsx';
+import { Icon } from './Icon.tsx';
 
 import type { CultureTabProps, OpenNode } from './Culture.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
@@ -67,10 +70,15 @@ import { LazySlot, retryable } from './LazySlot.tsx';
 const CULTURE_TAB = retryable<CultureTabProps>(() => import('./Culture.tsx').then((m) => ({ default: m.CultureTab })));
 import styles from './Panel.module.css';
 
-const TABS = ['farm', 'sich', 'culture', 'more'] as const;
+const TABS = ['farm', 'sich', 'culture', 'kray', 'more'] as const;
 type Tab = (typeof TABS)[number];
-/** The world zone a tab shows (`culture` and `more` have none). */
-export type TabZone = Exclude<Tab, 'culture' | 'more'>;
+/** The world zone a tab shows (`culture`, `kray` and `more` have none). */
+export type TabZone = Exclude<Tab, 'culture' | 'kray' | 'more'>;
+/**
+ * «Край» (UI-08, Q15): on the bar from now on, never chosen before M5 — its lock and condition come with UI-09. A tap
+ * or Enter on it does nothing (`aria-disabled`); the arrows still reach it.
+ */
+const isLocked = (tab: Tab): boolean => tab === 'kray';
 /** A tab of no zone: the camera neither follows it nor takes the sheet off it. */
 const zoneOf = (tab: Tab): TabZone | null => (tab === 'farm' || tab === 'sich' ? tab : null);
 /** The tab of a world zone: the suburb's buildings are in the farm list. */
@@ -105,7 +113,11 @@ export interface PanelProps {
  * What GameUi asks the sheet to show (M4-16): a story beat's «До героя» — the hero's card, lit and focused (the window
  * closed first); a fresh game's first purchase — core `firstBuyTarget`'s row, lit only (no camera, no read-out).
  */
-export type Lead = { readonly kind: 'hero'; readonly id: HeroId } | { readonly kind: 'firstBuy' };
+export type Lead =
+  | { readonly kind: 'hero'; readonly id: HeroId }
+  | { readonly kind: 'firstBuy' }
+  /** The HUD's gear (UI-08): «Ще» at least half, its settings in view and focused (the «Ще» pages come in UI-11). */
+  | { readonly kind: 'settings' };
 
 export interface Reveal {
   readonly building: PlotBuilding;
@@ -140,7 +152,7 @@ function ModePicker({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) 
  * What a reveal lights in a list (`data-target`): a building's row, the hire row, a raid slot's card, a hero's card,
  * a culture node.
  */
-type RowKey = PlotBuilding | 'hire' | `raid.${string}` | `hero.${HeroId}` | `node.${CultureNodeId}`;
+type RowKey = PlotBuilding | 'hire' | 'settings' | `raid.${string}` | `hero.${HeroId}` | `node.${CultureNodeId}`;
 
 /** Why a quest's target cannot be taken yet (said instead of «lit»): a Sich building's unlock, a culture branch's. */
 type Lock = { readonly kind: 'sich'; readonly unlock: SichUnlock } | { readonly kind: 'branch'; readonly key: string };
@@ -198,6 +210,16 @@ function aimOf(target: QuestTarget): Aim | null {
   }
 }
 
+/** The gear's aim (UI-08): the settings on «Ще», at least half, focused. */
+const SETTINGS_AIM: Aim = {
+  ...BASE_AIM,
+  tab: 'more',
+  key: 'settings',
+  building: null,
+  locked: null,
+  focus: true,
+};
+
 /** «До героя»'s aim (M4-16): the hero's card at half, lit and focused. */
 const heroAim = (id: HeroId): Aim => ({
   ...QUEST_AIM,
@@ -238,7 +260,9 @@ const raidSlotOf = (key: RowKey | null): number | null =>
   key !== null && isRaidKey(key) ? Number(key.slice(RAID_KEY.length)) : null;
 /** The building a key is the row of (the world outlines it), or null. */
 const buildingOf = (key: RowKey | null): PlotBuilding | null =>
-  key === null || key === 'hire' || isRaidKey(key) || isNodeKey(key) || isHeroKey(key) ? null : key;
+  key === null || key === 'hire' || key === 'settings' || isRaidKey(key) || isNodeKey(key) || isHeroKey(key)
+    ? null
+    : key;
 
 /** Why a locked Sich building cannot be bought yet (the row's own note says the same). */
 function unlockReason(t: Text['t'], u: SichUnlock): string {
@@ -360,7 +384,7 @@ function Settings() {
     );
   };
   return (
-    <section className={styles.settings}>
+    <section className={styles.settings} data-target="settings" tabIndex={-1} aria-label={t('ui.settings.title')}>
       <h2 className={styles.title}>{t('ui.settings.title')}</h2>
       <div className={styles.modes} role="group" aria-label={t('ui.settings.lang')}>
         {LANGS.map((l) => (
@@ -461,6 +485,11 @@ export function Panel({
   const [lit, setLit] = useState<RowKey | null>(null);
 
   const select = (next: Tab): void => {
+    if (isLocked(next)) {
+      // Never a silent dead tap: why it is shut, read out and over the world (UI-09 may refine the words).
+      say(t('ui.kray.soon'), true);
+      return;
+    }
     setTab(next);
     setFocusTab(next);
     setCurrent(null);
@@ -491,8 +520,6 @@ export function Panel({
     const observer = new ResizeObserver(measure);
     observer.observe(parent);
     observer.observe(bar);
-    const hud = document.querySelector('header');
-    if (hud) observer.observe(hud);
     return () => {
       observer.disconnect();
     };
@@ -560,7 +587,7 @@ export function Panel({
     window.addEventListener('pointercancel', end);
   };
 
-  // Collapsing hides the list: focus that was inside it moves to the bar's button.
+  // Collapsing hides the list: focus that was inside it moves to the handle.
   const before = useRef(sheet);
   useEffect(() => {
     if (before.current !== sheet && sheet === 'collapsed') {
@@ -647,6 +674,8 @@ export function Panel({
   useEffect(() => {
     if (!lead) return;
     if (lead.kind === 'hero') setAim(heroAim(lead.id));
+    // A new object per press: React bails out on the same reference, and a second press must lead again.
+    else if (lead.kind === 'settings') setAim({ ...SETTINGS_AIM });
     else setGuide((g) => g ?? 'armed');
   }, [lead]);
   useEffect(() => {
@@ -801,6 +830,7 @@ export function Panel({
     farm: null,
     sich: collapsed && raidDot ? 'ui.raids.claimable' : null,
     culture: collapsed && cultureDot ? 'ui.culture.claimable' : null,
+    kray: null,
     more: collapsed && questDot ? 'ui.quest.claimable' : null,
   };
   return (
@@ -840,6 +870,29 @@ export function Panel({
           e.stopPropagation();
         }}
       >
+        {/* The bar is an oak beam (`frame` over `panel`, ADR 014); the frame's teeth hang over the list below it. */}
+        <span className={styles.board} aria-hidden="true">
+          <FrameArt id="panel" />
+        </span>
+        <span className={styles.beam} aria-hidden="true">
+          <FrameArt id="frame" />
+        </span>
+        {/* The handle (UI-08): a pill on the beam's top edge, its tap box over the world above; a tap walks the states
+            like the old ▼ (its description says what the next tap does), a drag moves the sheet as anywhere on the bar. First in
+            the DOM, as on screen (it stands above the tabs). */}
+        <button
+          ref={toggleRef}
+          type="button"
+          className={styles.handle}
+          data-handle=""
+          aria-expanded={!collapsed}
+          aria-controls={`${base}-panel`}
+          aria-label={t('ui.sheet.handle')}
+          aria-describedby={`${base}-handle-next`}
+          onClick={() => {
+            dispatch({ type: 'toggle' });
+          }}
+        />
         <div className={styles.tabs} role="tablist" aria-label={t('ui.tabs')} onKeyDown={onKeyDown}>
           {TABS.map((id) => (
             <button
@@ -849,18 +902,36 @@ export function Panel({
               role="tab"
               className={styles.tab}
               aria-selected={id === tab}
-              aria-controls={`${base}-panel`}
-              aria-describedby={dots[id] !== null ? `${base}-dot-${id}` : undefined}
+              aria-disabled={isLocked(id) || undefined}
+              aria-controls={isLocked(id) ? undefined : `${base}-panel`}
+              aria-describedby={
+                isLocked(id) ? `${base}-why-${id}` : dots[id] !== null ? `${base}-dot-${id}` : undefined
+              }
               tabIndex={id === focusTab ? 0 : -1}
               onClick={() => {
                 select(id);
               }}
             >
-              {t(`ui.tab.${id}`)}
+              <span className={styles.tabIcon}>
+                <Icon id={id === tab ? `tab-${id}` : `tab-${id}-dim`} />
+                {/* The lock stands outside the 16-px icon (ui.md). */}
+                {isLocked(id) && (
+                  <span className={styles.lock}>
+                    <Icon id="lock" />
+                  </span>
+                )}
+              </span>
+              <span className={styles.tabLabel}>{t(`ui.tab.${id}`)}</span>
               {dots[id] !== null && <span className={styles.dot} aria-hidden="true" data-dot="" />}
             </button>
           ))}
         </div>
+        <span id={`${base}-why-kray`} hidden>
+          {t('ui.kray.soon')}
+        </span>
+        <span id={`${base}-handle-next`} hidden>
+          {t(`ui.sheet.${sheet}`)}
+        </span>
         {TABS.map((id) => {
           const key = dots[id];
           return key === null ? null : (
@@ -869,17 +940,6 @@ export function Panel({
             </span>
           );
         })}
-        <button
-          ref={toggleRef}
-          type="button"
-          className={styles.toggle}
-          aria-expanded={!collapsed}
-          aria-controls={`${base}-panel`}
-          aria-label={t(`ui.sheet.${sheet}`)}
-          onClick={() => {
-            dispatch({ type: 'toggle' });
-          }}
-        />
       </div>
       <div
         id={`${base}-panel`}

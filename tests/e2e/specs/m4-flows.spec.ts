@@ -26,7 +26,7 @@ const SEED = 7;
 const T0 = Date.UTC(2026, 5, 1, 10, 0, 0);
 const SETTLE_MS = 1000;
 const ARMY = 1000;
-const FULL = 'Розгорнути панель на весь екран';
+const FULL = 'Шторка';
 
 const allBeatsExcept = (skip: string) => STORY_BEAT_IDS.filter((id) => id !== skip);
 

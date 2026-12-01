@@ -31,7 +31,7 @@ const L = {
     sich: 'Січ',
     more: 'Ще',
     culture: 'Культура',
-    full: 'Розгорнути панель на весь екран',
+    full: 'Шторка',
     choose: 'Загін 1: обрати похід',
     collect: 'Забрати здобич загону 1',
     all: /^Забрати все: 2/,
@@ -44,7 +44,7 @@ const L = {
     sich: 'Sich',
     more: 'More',
     culture: 'Culture',
-    full: 'Open the panel full screen',
+    full: 'Sheet',
     choose: 'Squad 1: choose a raid',
     collect: "Collect squad 1's loot",
     all: /^Collect all: 2/,
@@ -103,7 +103,7 @@ test.describe('ui-audit @audit', () => {
       await shot(page, `01-fresh-after-close-half-${key}`);
       // half → full → collapsed (the bar only).
       for (let i = 0; i < 2; i++) {
-        await page.getByRole('button', { name: /панель/i }).click();
+        await page.getByRole('button', { name: 'Шторка' }).click();
         await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
       }
       await expect(page.locator('section[data-state]')).toHaveAttribute('data-state', 'collapsed');

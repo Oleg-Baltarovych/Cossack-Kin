@@ -99,8 +99,16 @@ describe('building rows (M1-17)', () => {
     // Manual activation (M2-13): arrows only move the focus.
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Січ' }), { key: 'ArrowRight' });
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Культура' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Край' }), { key: 'ArrowRight' });
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Ще' }), { key: 'ArrowRight' });
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Хутір' }));
+    expect(zones).toEqual(['sich']);
+    // «Край» (UI-08, Q15): reached by the arrows, never chosen before M5 — no tab change, no camera.
+    const kray = screen.getByRole('tab', { name: 'Край' });
+    expect(kray.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(kray);
+    expect(kray.getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('tab', { name: 'Січ' }).getAttribute('aria-selected')).toBe('true');
     expect(zones).toEqual(['sich']);
     // «Культура» (M4-12, ADR 011): chosen, it moves no camera.
     fireEvent.click(screen.getByRole('tab', { name: 'Культура' }));

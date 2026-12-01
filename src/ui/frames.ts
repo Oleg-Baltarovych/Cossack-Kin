@@ -62,6 +62,26 @@ export function repeatFits(id: FrameId, w: number, h: number): boolean {
   return fits(spec.repeat[0], w, spec.w) && fits(spec.repeat[1], h, spec.h);
 }
 
+/** A layer's length on one axis (image px) and how far it starts before its host (image px, centred overshoot). */
+export interface FrameFit {
+  readonly length: number;
+  readonly shift: number;
+}
+
+/**
+ * The layer's length for a host `exact` image px long on one axis (UI-08 review). A host on whole logical px keeps its
+ * length (`repeatFits` is its own contract). A fractional one — a full-width box at 412@3.5 is 360.5 px — would tie a
+ * repeated tile to half an image px (a 2-device-px sliver of a tooth at the end): the layer takes the shortest length
+ * ≥ the host whose difference from the PNG is even, and overhangs both ends by the same amount.
+ */
+export function frameFit(repeat: FrameRepeat, png: number, exact: number): FrameFit {
+  const whole = Math.round(exact);
+  if (repeat === 'stretch' || Math.abs(exact - whole) < 0.01) return { length: whole, shift: 0 };
+  let length = Math.ceil(exact);
+  if ((length - png) % 2 !== 0) length += 1;
+  return { length, shift: (length - exact) / 2 };
+}
+
 /** The standalone atlas (and PNG name without `.png`) of a piece. */
 export const frameAtlas = (id: FrameId): string => `ui-frame-${id}`;
 

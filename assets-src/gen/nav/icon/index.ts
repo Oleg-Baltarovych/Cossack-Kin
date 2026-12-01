@@ -36,6 +36,10 @@ const DIM_ACCENT = 1;
  */
 export const DIM_PALE_RAMPS: ReadonlySet<string> = new Set(['plaster', 'earth']);
 const DIM_PALE = 4;
+/** Only their light shades are lines or paths (art-director UI-08: the Хутір soil's dark row stays a body tone). */
+export const DIM_PALE_MIN = 3;
+/** A dim icon's darkest fills (shade ≤ 1: the sheaf's band, a shadow) take the accent's stone 1, so a tie still reads. */
+export const DIM_DARKEST_MAX = 1;
 
 /** Хутір: a stout sheaf of wheat (ears fanned, a straw band, the stalks splayed) standing on a strip of the field. */
 function farm(i: Icon): void {
@@ -315,11 +319,13 @@ const icon: SpriteGenerator = {
           ? p.shade
           : p.ramp === 'crimson'
             ? DIM_ACCENT
-            : DIM_PALE_RAMPS.has(p.ramp)
+            : DIM_PALE_RAMPS.has(p.ramp) && p.shade >= DIM_PALE_MIN
               ? DIM_PALE
-              : p.shade * 2 >= rampSize(p.ramp) - 1
-                ? DIM_LIGHT
-                : DIM_DARK;
+              : p.shade <= DIM_DARKEST_MAX
+                ? DIM_ACCENT
+                : p.shade * 2 >= rampSize(p.ramp) - 1
+                  ? DIM_LIGHT
+                  : DIM_DARK;
       buffer.set(ICON_MARGIN + (k % ICON_SIZE), ICON_MARGIN + Math.floor(k / ICON_SIZE), {
         ramp: dim && p.ramp !== 'ink' ? 'stone' : p.ramp,
         shade,

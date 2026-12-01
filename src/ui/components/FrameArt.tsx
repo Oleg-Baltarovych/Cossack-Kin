@@ -5,7 +5,7 @@
 // seam spike). The layer covers its host's padding box, under the host's content; it is decorative and takes no events.
 // Host contract (asserted in dev/test): positioned, `isolation: isolate`, no border. Needs `applyFrames` on an ancestor.
 import { useLayoutEffect, useRef } from 'react';
-import { frameSnap, repeatFits, type FrameId } from '../frames.ts';
+import { FRAME_SPECS, frameFit, frameSnap, repeatFits, type FrameId } from '../frames.ts';
 import { observeLayout } from '../hooks/observeLayout.ts';
 import styles from './FrameArt.module.css';
 
@@ -43,14 +43,23 @@ export function FrameArt({ id }: { readonly id: FrameId }) {
         }
         // The host's padding box from its unrounded rect (no border by contract; clientWidth would round to css px).
         const r = host.getBoundingClientRect();
-        // The layer spans whole image px: the box is laid out in whole `--px`, so this only drops 1/64-css-px noise.
-        const w = Math.round(r.width / pxN);
-        const h = Math.round(r.height / pxN);
+        // The layer spans whole image px: a box laid out in whole `--px` only drops 1/64-css-px noise; a fractional one
+        // (full width at 412@3.5) overhangs both ends evenly so a repeated tile stays on whole image px (`frameFit`).
+        const spec = FRAME_SPECS[id];
+        const fx = frameFit(spec.repeat[0], spec.w, r.width / pxN);
+        const fy = frameFit(spec.repeat[1], spec.h, r.height / pxN);
+        const w = fx.length;
+        const h = fy.length;
         // An odd device-px scale (dpr 3) ties a half-px tile phase: the box must keep the parity rule (frames.ts).
         if (__CK_DEBUG__ && Math.round(pxN * dpr) % 2 === 1 && !repeatFits(id, w, h))
           console.warn('FrameArt %s: a %d×%d box breaks repeatFits (even length on a repeated axis)', id, w, h);
-        const dx = frameSnap(r.left, dpr);
-        const dy = frameSnap(r.top, dpr);
+        // Where the layer is painted (its layout box is the host's, Chromium starts it on a whole css px — frameSnap).
+        const at = (host0: number, shift: number): number => {
+          const pos = host0 - shift * pxN;
+          return frameSnap(pos, dpr) + Math.round(pos) - Math.round(host0);
+        };
+        const dx = at(r.left, fx.shift);
+        const dy = at(r.top, fy.shift);
         return { w, h, transform: `translate(${String(dx)}px, ${String(dy)}px) scale(${String(pxN)})` };
       },
       write: (fit) => {

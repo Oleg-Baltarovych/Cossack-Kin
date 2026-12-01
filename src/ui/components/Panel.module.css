@@ -10,10 +10,8 @@
   display: flex;
   flex-direction: column;
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* The sheet's wood; its top edge is the bar's oak beam (UI-08). */
   background: var(--ui-frame);
-  border-top: var(--px) solid var(--ui-edge);
-  /* The sheet's lit rim under its ink edge (ADR 014 lip); the bar's raised controls carry it across the top. */
-  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-hi);
   color: var(--ui-body);
   transition: height var(--sheet-ms, 180ms) ease-out;
 }
@@ -31,91 +29,166 @@
   transition: none;
 }
 
-/* The bar: tabs and the open/close button; a drag on it moves the sheet (no page scroll, no pull-to-refresh). */
+/* The bar (UI-08): an oak beam — the `frame` over a plank `panel` (ADR 014) — with the five tabs, icon over label;
+   a drag on it moves the sheet (no page scroll, no pull-to-refresh). Over the list: its teeth hang 2 px below it. */
 .bar {
   position: relative;
+  isolation: isolate;
+  z-index: 1;
   display: flex;
   flex: none;
   touch-action: none;
 }
 
-/* A grip mark: the bar can be pulled. */
-.bar::before {
-  content: '';
+/* The planks (fallback colour until the PNG is in), under the frame's layer. */
+.board {
   position: absolute;
-  top: calc(2 * var(--px));
-  left: 50%;
-  width: calc(16 * var(--px));
-  height: var(--px);
-  margin-left: calc(-8 * var(--px));
-  background: var(--ui-rule);
+  inset: 0;
+  isolation: isolate;
+  z-index: -2;
+  background: var(--ui-panel);
+  pointer-events: none;
+}
+
+/* The frame: the bar's box plus the 2-px «зубці» lip under it (the gaps show the list's wood). */
+.beam {
+  position: absolute;
+  inset: 0 0 calc(-2 * var(--px));
+  isolation: isolate;
+  z-index: -1;
   pointer-events: none;
 }
 
 .tabs {
   display: flex;
   flex: 1;
+  padding: 0 calc(4 * var(--px));
 }
 
-.toggle {
+/* A tab: its width by its label (the spare width shared), its 16-px icon over the label, one tap target tall. */
+.tab {
   position: relative;
-  flex: none;
-  width: var(--tap, 44px);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2 * var(--px));
+  min-width: var(--tap, 44px);
   min-height: var(--tap, 44px);
-  background: var(--ui-panel);
+  padding: calc(3 * var(--px)) calc(3 * var(--px));
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-desc);
+  background: none;
   border: none;
-  border-bottom: var(--px) solid var(--ui-edge);
-  border-left: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
   cursor: pointer;
 }
 
-/* A pixel chevron: up while the sheet can grow, down when full. */
-.toggle::after {
+/* The tab's icon box; «Край»'s lock stands just right of it, outside the 16-px icon (ui.md). */
+.tabIcon {
+  position: relative;
+  display: flex;
+}
+
+.lock {
+  position: absolute;
+  left: calc(100% + var(--px));
+  top: 0;
+}
+
+.tabLabel {
+  font-size: var(--font-s);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Selection (ADR 014): the tab's place inside the beam (between its 3-px rails) sinks to the sheet's wood in a 2-px
+   crimson frame with a 1-px lit line inside; label and icon at full strength (the others: `-dim` icon, `desc`). */
+.tab::before {
   content: '';
   position: absolute;
-  left: 50%;
-  top: 50%;
-  margin: calc(-2 * var(--px)) 0 0 calc(-4 * var(--px));
-  border-left: calc(4 * var(--px)) solid transparent;
-  border-right: calc(4 * var(--px)) solid transparent;
-  border-bottom: calc(4 * var(--px)) solid var(--ui-heading);
-}
-
-.panel[data-state='full'] .toggle::after {
-  border-bottom: none;
-  border-top: calc(4 * var(--px)) solid var(--ui-heading);
-}
-
-.tab {
-  flex: 1;
-  min-height: var(--tap, 44px);
-  font: inherit;
-  color: var(--ui-desc);
-  background: var(--ui-panel);
-  border: none;
-  border-bottom: var(--px) solid var(--ui-edge);
-  border-right: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
-  cursor: pointer;
-}
-
-.tab:last-child {
-  border-right: none;
+  inset: calc(3 * var(--px)) 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .tab[aria-selected='true'] {
   color: var(--ui-title);
+}
+
+.tab[aria-selected='true']::before {
   background: var(--ui-frame);
-  border-bottom-color: transparent;
-  /* Selection (ADR 014): a 2-px crimson frame on the top and sides, open into the sheet it heads. */
   box-shadow:
-    inset 0 calc(2 * var(--px)) 0 var(--ui-select),
-    inset calc(2 * var(--px)) 0 0 var(--ui-select),
-    inset calc(-2 * var(--px)) 0 0 var(--ui-select),
-    inset 0 calc(3 * var(--px)) 0 var(--ui-bevel-hi),
-    inset calc(3 * var(--px)) 0 0 var(--ui-bevel-hi),
-    inset calc(-3 * var(--px)) 0 0 var(--ui-bevel-hi);
+    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
+    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
+}
+
+/* «Край» before M5 (UI-08): not choosable; its lock and condition come with UI-09. */
+.tab[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Pressed: a shade inside the rails (the tabs sit edge to edge in the beam, so they do not move). */
+.tab:active:not([aria-selected='true'], [aria-disabled='true'])::before {
+  box-shadow: inset 0 var(--press-y) 0 var(--ui-bevel-lo);
+}
+
+/* The handle (UI-08): a 24×6 pill astride the beam's top edge; its tap box (one tap target) stands over the world above
+   and reaches 3 px into the beam's rail, so no tab loses height. */
+.handle {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 3 * var(--px));
+  width: var(--tap, 44px);
+  height: var(--tap, 44px);
+  margin-left: calc(var(--tap, 44px) / -2);
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.handle::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(24 * var(--px));
+  height: calc(6 * var(--px));
+  margin-left: calc(-12 * var(--px));
+  box-sizing: border-box;
+  /* Two dark grooves across the middle: a grip. */
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(10 * var(--px)),
+      var(--ui-edge) calc(10 * var(--px)) calc(11 * var(--px)),
+      transparent calc(11 * var(--px)) calc(12 * var(--px)),
+      var(--ui-edge) calc(12 * var(--px)) calc(13 * var(--px)),
+      transparent calc(13 * var(--px))
+    ),
+    var(--ui-control);
+  background-origin: border-box;
+  border: var(--px) solid var(--ui-edge);
+  box-shadow:
+    inset var(--px) var(--px) 0 var(--ui-bevel-hi),
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-lo);
+}
+
+/* Full: the pill would lie on the HUD's рушник — the button stays (the tap cycle), the pill goes. */
+.panel[data-state='full'] .handle::before {
+  display: none;
+}
+
+.panel[data-state='full'] .handle:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+.handle:active::before {
+  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
 }
 
 .body {
@@ -164,19 +237,19 @@
   transform: translateY(var(--press-y));
 }
 
-/* Tabs and the open/close button are pressed too, but they do not move: they are joined edge to edge in the bar
-   (shared borders, the selected tab's crimson frame), so a shift would open a gap and break the rims. A shade of the
-   same depth along the top shows the press instead — no layout change. */
-.tab:active:not([aria-selected='true']),
-.toggle:active {
-  box-shadow: inset 0 var(--press-y) 0 var(--ui-frame);
-}
-
 .tab:focus-visible,
-.toggle:focus-visible,
 .mode:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: calc(-2 * var(--px));
+}
+
+.handle:focus-visible {
+  outline: none;
+}
+
+.handle:focus-visible::before {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
 }
 
 .scroll {
@@ -232,14 +305,10 @@
 }
 
 /* Something to claim (M2-25, SPEC §6.7): a 4×4 crimson dot with an ink rim at the tab's top right. */
-.tab {
-  position: relative;
-}
-
 .dot {
   position: absolute;
-  top: calc(4 * var(--px));
-  right: calc(4 * var(--px));
+  top: calc(6 * var(--px));
+  right: calc(5 * var(--px));
   width: calc(4 * var(--px));
   height: calc(4 * var(--px));
   background: var(--ui-dot);

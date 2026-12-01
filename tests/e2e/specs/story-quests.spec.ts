@@ -62,7 +62,7 @@ test.describe('M2-24 story beats and quests across a reload', () => {
     expect(start.heroes['kobzar']).toBe(1);
     expect(start.story.seen).not.toContain('khortytsia.pokrova');
     // The sheet fully open: the rows below the half sheet are in reach (a click there never settled, M2-24).
-    await page.getByRole('button', { name: /панель/i }).click();
+    await page.getByRole('button', { name: 'Шторка' }).click();
 
     // The church opens once every farm building is at 25: the tavern and the fair are below it in the fixture.
     const farm = (id: 'field' | 'tavern' | 'fair') => async () => (await gameState(page)).village.levels[id];

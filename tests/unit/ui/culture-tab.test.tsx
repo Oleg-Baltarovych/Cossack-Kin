@@ -63,9 +63,9 @@ const textOf = (state: GameState): Text => {
 };
 
 describe('«Культура» tab (M4-12)', () => {
-  it('stands between «Січ» and «Ще»', () => {
+  it('stands between «Січ» and «Край» (UI-08: five tabs)', () => {
     mount(createStore(culture()));
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Хутір', 'Січ', 'Культура', 'Ще']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Хутір', 'Січ', 'Культура', 'Край', 'Ще']);
   });
 
   it('a hero who came: level of the cap, effect now → after, «Підвищити» for the picker’s count and price', async () => {

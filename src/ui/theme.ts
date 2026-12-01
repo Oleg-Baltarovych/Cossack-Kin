@@ -66,6 +66,8 @@ export const UI_ROLES = {
   // The road bar keeps the old gold until M4.5 gives progress its own look (UX triage M3).
   progress: ['gold', 4],
   stitch: ['crimson', 3],
+  /** The рушник's linen (its fringe under the HUD, UI-08). */
+  linen: ['plaster', 4],
   'band-gold': ['gold', 2],
   // Text tiers.
   name: ['plaster', 6],
@@ -162,6 +164,11 @@ export function trackScale(root: HTMLElement, win: ScaleWindow = window, prefs?:
     root.style.setProperty('--px-n', String(s.px));
     root.style.setProperty('--font-s', `${String(s.fontS)}px`);
     root.style.setProperty('--font-m', `${String(s.fontM)}px`);
+    // The big size at normal text: the HUD's amounts keep it under larger text (row 1 has no room, UI-08 review).
+    root.style.setProperty(
+      '--font-m-n',
+      `${String(uiScale(win.innerWidth, win.innerHeight, win.devicePixelRatio).fontM)}px`,
+    );
     root.style.setProperty('--tap', `${String(s.tap)}px`);
     root.style.setProperty('--press-y', `${String(BUTTON.pressPx * s.px)}px`);
     root.style.setProperty('--hop-y', `${String(BUTTON.hopPx * s.px)}px`);

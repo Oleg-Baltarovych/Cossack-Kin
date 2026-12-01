@@ -1,15 +1,30 @@
-// The top HUD (SPEC §6.1): ducats and glory with their income, then the army and the land's state. Its height (safe
-// area included) is the shared token `--hud-h` on the root (plan M2-13): the tier banner stands under it and the full
-// bottom sheet reaches up to it. Every value has its icon from the UI atlas and its word (SPEC §6.8, plan M2-14).
+// The top HUD (SPEC §6.1 «Оболонка M4.5», plan UI-08): two rows on an oak `frame` over a plank `panel` (ADR 014), the
+// рушник at the middle of its lower edge. Row 1: ducats and glory, each with its income chip (→ sources, M4-14), and
+// the gear (→ «Ще» › Налаштування). Row 2: kharch, cossacks, the wind (an icon only, centred over the рушник), defence
+// and the army's power. Its height is fixed — 96 logical px under the safe area, the M4 HUD's at normal text (Q18:
+// `FRAMING.windowTop` and the world's framing stay) — and it is the shared token `--hud-h` on the root (plan M2-13):
+// the tier banner stands under it and the full bottom sheet reaches up to it. Numbers are compact (Q16, `short`);
+// each value has its icon and, for screen readers, its word with the full number (SPEC §6.8: never a colour alone).
 import { memo, useLayoutEffect, useRef } from 'react';
-import type { Big } from '../../core/big.ts';
+import { Big } from '../../core/big.ts';
 import { hudView } from '../../core/selectors.ts';
+import { rushnykWidth } from '../frames.ts';
 import { sameView, useGame } from '../hooks/useGame.ts';
 import { useCounter } from '../hooks/useCounter.ts';
 import { useText } from '../hooks/useText.ts';
 import { useOpenSources, type SourceField } from '../sources.ts';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import styles from './Hud.module.css';
+
+/** Whole рушник tiles between the end caps of the HUD's strip (36 logical px). */
+const RUSHNYK_TILES = 2;
+const RUSHNYK_W = rushnykWidth(RUSHNYK_TILES);
+/** Centred on whole logical px (an even width: half of it is whole). */
+const RUSHNYK_BOX = {
+  width: `calc(${String(RUSHNYK_W)} * var(--px))`,
+  left: `calc(50% - ${String(RUSHNYK_W / 2)} * var(--px))`,
+} as const;
 
 /** The screen-reader twin: re-renders only when its formatted text changes (not on every tick of the amount). */
 const FullValue = memo(function FullValue({ text }: { readonly text: string }) {
@@ -18,49 +33,67 @@ const FullValue = memo(function FullValue({ text }: { readonly text: string }) {
 
 /**
  * A currency amount (plan M2-26, SPEC §6.7): the number on screen rolls to a new amount (useCounter) and is hidden
- * from screen readers; its visually hidden twin gives the full value in the same format at once. `data-counter` is
- * where the coins fly (CoinFlight).
+ * from screen readers; its visually hidden twin gives the word and the full value at once. `data-counter` is where the
+ * coins fly (CoinFlight).
  */
 function Amount({
   currency,
   value,
   format,
+  full,
 }: {
   readonly currency: 'ducats' | 'glory';
   readonly value: Big;
   readonly format: (v: Big) => string;
+  readonly full: string;
 }) {
   const rolling = useCounter<HTMLSpanElement>(value, format);
   return (
     <>
       <span ref={rolling} className={styles.amount} data-counter={currency} aria-hidden="true" />
-      <FullValue text={format(value)} />
+      <FullValue text={full} />
     </>
   );
 }
 
-/** The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. */
-function Rate({ field, what, value }: { readonly field: SourceField; readonly what: string; readonly value: string }) {
-  const { t } = useText();
+/**
+ * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
+ * compact rate (Q16) — at larger text without «/с» (row 1 has no room for two 11-glyph chips at 360, UI-08 review); its
+ * name says the full one.
+ */
+function Rate({ field, what, rate }: { readonly field: SourceField; readonly what: string; readonly rate: Big }) {
+  const { t, num, short } = useText();
   const open = useOpenSources();
   return (
     <button
       type="button"
       className={styles.rate}
       data-chip=""
-      aria-label={t('ui.sources.label', { what, value })}
+      aria-label={t('ui.sources.label', { what, value: t('ui.hud.perSec', { value: num(rate) }) })}
       onClick={() => {
         open(field);
       }}
     >
-      {value}
+      <span className={styles.perSec}>{t('ui.hud.perSec', { value: short(rate) })}</span>
+      <span className={styles.perSecShort}>{t('ui.hud.perSecShort', { value: short(rate) })}</span>
     </button>
   );
 }
 
-export const Hud = memo(function Hud() {
+/** A row-2 stat: its icon, the compact value on screen, the word with the full value for screen readers. */
+function Stat({ icon, shown, full }: { readonly icon: Parameters<typeof Icon>[0]['id']; shown: string; full: string }) {
+  return (
+    <li className={styles.stat}>
+      <Icon id={icon} />
+      <span aria-hidden="true">{shown}</span>
+      <span className={styles.exact}>{full}</span>
+    </li>
+  );
+}
+
+export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () => void }) {
   const v = useGame(hudView, sameView);
-  const { t, num } = useText();
+  const { t, num, short } = useText();
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -77,52 +110,73 @@ export const Hud = memo(function Hud() {
       root.style.removeProperty('--hud-h');
     };
   }, []);
+  const ducats = t('ui.hud.ducats');
+  const glory = t('ui.hud.glory');
+  // Whole points, as the «Походи» block shows the same power (Raids.tsx `selectPower`).
+  const power = Math.floor(v.power);
   return (
     <header ref={ref} className={styles.hud}>
-      <div className={styles.currencies}>
+      {/* The planks stop above the frame's teeth: the gaps between them show the sky. */}
+      <span className={styles.board} aria-hidden="true">
+        <FrameArt id="panel" />
+      </span>
+      <FrameArt id="frame" />
+      <div className={styles.row1}>
         <p className={styles.currency}>
-          <span className={styles.label}>
-            <Icon id="ducat" />
-            {t('ui.hud.ducats')}
+          <Icon id="ducat" />
+          <span className={styles.figures}>
+            <Amount
+              currency="ducats"
+              value={v.ducats}
+              format={short}
+              full={t('ui.hud.amount', { what: ducats, value: num(v.ducats) })}
+            />
+            <Rate field="incomeMult" what={t('ui.sources.field.incomeMult')} rate={v.ducatsPerSec} />
           </span>
-          <Amount currency="ducats" value={v.ducats} format={num} />
-          <Rate
-            field="incomeMult"
-            what={t('ui.sources.field.incomeMult')}
-            value={t('ui.hud.perSec', { value: num(v.ducatsPerSec) })}
-          />
         </p>
         <p className={styles.currency}>
-          <span className={styles.label}>
-            <Icon id="glory" />
-            {t('ui.hud.glory')}
+          <Icon id="glory" />
+          <span className={styles.figures}>
+            <Amount
+              currency="glory"
+              value={v.glory}
+              format={short}
+              full={t('ui.hud.amount', { what: glory, value: num(v.glory) })}
+            />
+            <Rate field="gloryMult" what={t('ui.sources.field.gloryMult')} rate={v.gloryPerSec} />
           </span>
-          <Amount currency="glory" value={v.glory} format={num} />
-          <Rate
-            field="gloryMult"
-            what={t('ui.sources.field.gloryMult')}
-            value={t('ui.hud.perSec', { value: num(v.gloryPerSec) })}
-          />
         </p>
+        <button type="button" className={styles.gear} aria-label={t('ui.hud.gear')} onClick={onSettings}>
+          <FrameArt id="control" />
+          <Icon id="gear" />
+        </button>
       </div>
-      <ul className={styles.stats}>
-        <li>
-          <Icon id="cossack" />
-          {t('ui.hud.cossacks', { count: v.cossacks, max: v.maxCossacks })}
-        </li>
-        <li>
-          <Icon id="kharch" />
-          {t('ui.hud.kharch', { value: num(v.kharch) })}
-        </li>
-        <li>
-          <Icon id="defence" />
-          {t('ui.hud.defence', { value: num(v.defencePct) })}
-        </li>
-        <li>
+      <div className={styles.row2}>
+        <ul className={styles.side}>
+          <Stat icon="kharch" shown={short(Big.from(v.kharch))} full={t('ui.hud.kharch', { value: num(v.kharch) })} />
+          <Stat
+            icon="cossack"
+            shown={t('ui.hud.count', { count: v.cossacks, max: v.maxCossacks })}
+            full={t('ui.hud.cossacks', { count: v.cossacks, max: v.maxCossacks })}
+          />
+        </ul>
+        {/* The wind: its icon only, over the рушник (Q19); the word is for screen readers. */}
+        <p className={styles.wind}>
           <Icon id={`wind-${v.wind}`} />
-          {t('ui.hud.wind', { wind: t(`wind.${v.wind}`) })}
-        </li>
-      </ul>
+          <span className={styles.exact}>{t('ui.hud.wind', { wind: t(`wind.${v.wind}`) })}</span>
+        </p>
+        <ul className={styles.side}>
+          <Stat
+            icon="defence"
+            shown={t('ui.hud.pct', { value: num(v.defencePct) })}
+            full={t('ui.hud.defence', { value: num(v.defencePct) })}
+          />
+          <Stat icon="cossack" shown={short(Big.from(power))} full={t('ui.raids.power', { value: num(power) })} />
+        </ul>
+      </div>
+      <span className={styles.rushnyk} style={RUSHNYK_BOX} aria-hidden="true">
+        <FrameArt id="rushnyk" />
+      </span>
     </header>
   );
 });
