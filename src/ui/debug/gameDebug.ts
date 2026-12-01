@@ -28,7 +28,8 @@ import type { GameStore } from '../../core/store.ts';
 import { newSeed } from '../../platform/loop.ts';
 import type { Saver } from '../../platform/saves.ts';
 import { createTransfer, exportText, type TransferRefusal, type TransferResult } from '../../platform/transfer.ts';
-import { tier } from '../../core/economy.ts';
+import { tier, type BuyMode } from '../../core/economy.ts';
+import { bestBuy } from '../../core/hint-selectors.ts';
 import { maxCossacks, sichUnlocked, villageOf } from '../../core/modifiers.ts';
 import { visualTiers, type VisualTiers } from '../../core/selectors.ts';
 import { applyOffline } from '../../core/offline.ts';
@@ -97,6 +98,8 @@ export interface GameDebugHandle {
   readonly dispatch: (action: Action) => readonly string[];
   /** The «загін повернувся» plan the platform scheduled (M3-16), in `at` order; nothing is shown on the web. */
   readonly notifications: () => readonly PlannedNotification[];
+  /** The row core `bestBuy` marks «Найвигідніше» for `mode` now (UI-10: e2e checks the sheet shows that one row). */
+  readonly bestBuy: (mode: BuyMode) => string | null;
   /**
    * The device prefs (UI-03, ADR 016) until the settings page (UI-12): read them, or change them live as the switch will
    * (the store re-validates the patch; a debug page keeps prefs in memory, a normal page writes `ck.prefs`).
@@ -140,6 +143,7 @@ export function installGameDebug(
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.dispatch(action, now()).map((e) => e.type),
     notifications: () => notifications.planned(),
+    bestBuy: (mode) => bestBuy(store.getState(), mode),
     prefs: {
       get: () => prefs.get(),
       set: (patch) => {

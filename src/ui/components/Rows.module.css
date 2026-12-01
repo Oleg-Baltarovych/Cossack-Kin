@@ -43,8 +43,9 @@
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: calc(4 * var(--px));
+  gap: calc(2 * var(--px)) calc(4 * var(--px));
 }
 
 .name {
@@ -154,6 +155,12 @@
     inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
     inset 0 var(--px) 0 var(--ui-buy-hi);
   cursor: pointer;
+}
+
+/* Larger text: the button grows to its price (never cut, UI-10); the words beside it wrap instead. */
+:global([data-text='large']) .buy {
+  width: auto;
+  min-width: calc(112 * var(--px));
 }
 
 .buy:active:not(:disabled) {

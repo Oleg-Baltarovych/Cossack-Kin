@@ -1,0 +1,131 @@
+// The sheet's head and rows in the M4.5 skin (plan UI-10, SPEC §6.1 «Підказки рядків»), on the three phones: the
+// buy-amount chip is one tap target in the head; «Найвигідніше» sits on exactly one farm row, the one core `bestBuy`
+// names (`__CK_GAME__.bestBuy`) for the chip's mode; nothing in a row is cut on farm and Sich, uk and en, normal and
+// larger text. `@screens`: the farm list at half height (uk, day) is a Linux baseline; review shots of farm and Sich,
+// half and full, day and night, uk and en (+ larger text) → reports/screens/<date>/ui10-*.png.
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expectBaseline } from '../helpers/baseline.ts';
+import { MODE_CHIP, pickMode } from '../helpers/mode.ts';
+import { screensDir } from '../helpers/reports.ts';
+import { expect, test } from '../helpers/test.ts';
+import { gotoReady } from '../helpers/world.ts';
+
+test.use({ timezoneId: 'Europe/Kyiv' });
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-06-01T10:00:00Z'));
+});
+
+const LANGS = ['uk', 'en'] as const;
+const T = {
+  uk: { farm: 'Хутір', sich: 'Січ', sheet: 'Шторка', max: 'Макс' },
+  en: { farm: 'Farm', sich: 'Sich', sheet: 'Sheet', max: 'Max' },
+} as const;
+const url = (lang: string, time = '13:00', state = 'mid') =>
+  `/?time=${time}&freeze&still&seed=1&state=${state}&ui=1&lang=${lang}`;
+
+/** Rows whose words or button face are cut (wider than their box), or that reach past the screen. */
+const rowProblems = (page: Page) =>
+  page.locator('[role="tabpanel"]').evaluate((panel) => {
+    const out: string[] = [];
+    for (const li of panel.querySelectorAll<HTMLElement>('li[data-target]')) {
+      if (li.getBoundingClientRect().right > innerWidth + 0.5) out.push(`wide: ${li.dataset['target'] ?? ''}`);
+      for (const e of li.querySelectorAll<HTMLElement>('p, span, button'))
+        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).position !== 'absolute')
+          out.push(`cut: ${li.dataset['target'] ?? ''} «${e.textContent}»`);
+    }
+    return out;
+  });
+
+/** Waits until no CSS animation or transition runs (the sheet's height tween, a tab's move). */
+const still = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+
+async function openFull(page: Page, lang: (typeof LANGS)[number]): Promise<void> {
+  await page.getByRole('button', { name: T[lang].sheet }).click();
+  await expect(page.locator('section[data-state="full"]')).toBeVisible();
+  await still(page);
+}
+
+async function tab(page: Page, name: string): Promise<void> {
+  await page.getByRole('tab', { name }).click();
+  await still(page);
+}
+
+test.describe('UI-10 sheet head and rows', () => {
+  test('«Найвигідніше» is on exactly one row, the one core bestBuy names, for ×1 and ×10', async ({ page }) => {
+    await gotoReady(page, url('uk'));
+    await page.getByRole('tab', { name: T.uk.farm }).click();
+    const chip = page.getByRole('button', { name: MODE_CHIP });
+    const tap = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap')),
+    );
+    const box = await chip.boundingBox();
+    expect(box && box.height >= tap - 1 && box.width >= tap - 1, 'the chip is one tap target').toBe(true);
+    for (const [shown, mode] of [
+      ['×1', 1],
+      ['×10', 10],
+    ] as const) {
+      await pickMode(page, shown);
+      const best = await page.evaluate((m) => window.__CK_GAME__?.bestBuy(m) ?? null, mode);
+      expect(best, `bestBuy(${String(mode)})`).not.toBeNull();
+      const marked = page.locator('[role="tabpanel"] li[data-best]');
+      await expect(marked).toHaveCount(1);
+      await expect(marked).toHaveAttribute('data-building', best ?? '');
+      await expect(marked).toContainText('Найвигідніше');
+    }
+  });
+
+  for (const lang of LANGS)
+    for (const text of ['normal', 'large'] as const)
+      test(`nothing in a row is cut: farm and Sich, ×1 and Max (${lang}, ${text} text)`, async ({ page }) => {
+        await gotoReady(page, url(lang, '13:00', 'showcase'));
+        if (text === 'large') {
+          await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+          await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
+        }
+        await page.evaluate(() => document.fonts.ready);
+        for (const name of [T[lang].farm, T[lang].sich]) {
+          await tab(page, name);
+          for (const mode of ['×1', T[lang].max]) {
+            await pickMode(page, mode);
+            expect(await rowProblems(page), `${name} ${mode}`).toEqual([]);
+          }
+        }
+      });
+});
+
+async function shot(page: Page, name: string): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: join(screensDir(), `ui10-${name}-${test.info().project.name}.png`) });
+}
+
+test.describe('UI-10 rows @screens', () => {
+  for (const lang of LANGS)
+    for (const time of ['13:00', '23:00'] as const)
+      test(`farm and Sich, half and full (${lang}, ${time})`, async ({ page }) => {
+        const key = `${lang}-${time.replace(':', '')}`;
+        await gotoReady(page, url(lang, time));
+        await tab(page, T[lang].farm);
+        await shot(page, `farm-half-${key}`);
+        if (lang === 'uk' && time === '13:00') await expectBaseline(page, 'ui10-farm-half');
+        await tab(page, T[lang].sich);
+        await shot(page, `sich-half-${key}`);
+        await openFull(page, lang);
+        await shot(page, `sich-full-${key}`);
+        await tab(page, T[lang].farm);
+        await shot(page, `farm-full-${key}`);
+      });
+
+  test('larger text: farm and Sich, full (uk, 13:00)', async ({ page }) => {
+    await gotoReady(page, url('uk'));
+    await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+    await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
+    await tab(page, T.uk.farm);
+    await openFull(page, 'uk');
+    await shot(page, 'farm-full-large');
+    await tab(page, T.uk.sich);
+    await shot(page, 'sich-full-large');
+  });
+});

@@ -219,7 +219,7 @@
   position: relative;
   isolation: isolate;
   flex: none;
-  min-width: calc(40 * var(--px));
+  min-width: var(--tap, 44px);
   min-height: var(--tap, 44px);
   margin-right: calc(6 * var(--px));
   padding: 0 calc(5 * var(--px));

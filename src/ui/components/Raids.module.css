@@ -193,8 +193,9 @@
   color: var(--ui-heading);
 }
 
+/* «Чекає наказу»: the `desc` tier — `meta` read too weak on the sunken card (UI-08/09 art notes, UI-10). */
 .quiet {
-  color: var(--ui-meta);
+  color: var(--ui-desc);
 }
 
 .back {
