@@ -17,6 +17,7 @@ import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { amountLine } from '../../../src/ui/effectText.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import type { Text } from '../../../src/ui/hooks/useText.ts';
+import { pickMode } from './pickMode.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
@@ -99,13 +100,15 @@ describe('«Культура» tab (M4-12)', () => {
   it('×10 too dear: the button is off and says why (aria-describedby); the button names the ×10', async () => {
     const store = createStore(culture());
     const panel = await openCulture(store);
-    fireEvent.click(within(panel).getByRole('button', { name: '×10' }));
+    pickMode(panel, '×10');
     expect(heroesView(store.getState(), 10).find((h) => h.id === 'otaman')?.blocked).toBe('glory');
     const otaman = card(panel, 'otaman');
     const button = within(otaman).getByRole<HTMLButtonElement>('button', { name: /^Підвищити/ });
     expect(button.disabled).toBe(true);
     const note = document.getElementById(button.getAttribute('aria-describedby') ?? '');
-    expect(note?.textContent).toBe('Бракує слави');
+    // The first hero out of reach says how much glory is missing (UI-10, Q8), after the glory icon.
+    expect(note?.textContent).toMatch(/^Бракує \d/u);
+    expect(note?.querySelector('[data-icon="glory"]')).not.toBeNull();
     expect(button.getAttribute('aria-label')).toContain('на 10 рів.');
     expect(button.textContent).toContain('Підвищити +10');
     expect(otaman.textContent).toContain(`+8${NBSP}% → +28${NBSP}% сили війська`);
@@ -130,7 +133,7 @@ describe('«Культура» tab (M4-12)', () => {
       expect(lines).toBe(3);
     };
     check(1);
-    fireEvent.click(within(panel).getByRole('button', { name: '×10' }));
+    pickMode(panel, '×10');
     check(10);
     // The raid line names the raid it measures (M4-14).
     const raid = heroesView(store.getState(), 10)

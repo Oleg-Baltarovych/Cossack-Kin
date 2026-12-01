@@ -1,0 +1,4 @@
+/* «Бракує 1,2тис.» and «≈ 3 хв» each stay whole; the line may break only at the « · » between them. */
+.token {
+  white-space: nowrap;
+}

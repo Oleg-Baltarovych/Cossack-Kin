@@ -203,6 +203,48 @@
   display: none;
 }
 
+/* The sheet's head (UI-10): the quest strip and the buy-amount chip on one darker board, one tap target high — the
+   picker's own row is gone (audit M4: the half sheet shows more). Its rule under it is the board's edge. */
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  background: var(--ui-panel);
+  border-bottom: var(--px) solid var(--ui-edge);
+}
+
+/* The chip: a raised `control` (ui-frame) a tap target square at least, the amount in the body tier; it steps to the
+   next amount on a press. Host contract of FrameArt: positioned, isolated, no border. */
+.modeChip {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  min-width: calc(40 * var(--px));
+  min-height: var(--tap, 44px);
+  margin-right: calc(6 * var(--px));
+  padding: 0 calc(5 * var(--px));
+  font: inherit;
+  color: var(--ui-name);
+  white-space: nowrap;
+  background: var(--ui-control);
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.modeText {
+  position: relative;
+}
+
+.modeChip:active {
+  transform: translateY(var(--press-y));
+}
+
+.modeChip:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
 /* 1 px above and below (fix/m3-390-hire-peek): the half sheet has no height to spare — see raids-block.spec «peek». */
 .modes {
   display: flex;

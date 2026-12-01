@@ -1,11 +1,10 @@
-/* Quests in the sheet (plan M2-25 + review). The strip: one line over the list on a darker board (≈ one tap target +
+/* Quests in the sheet (plan M2-25 + review). The strip: one line over the list on the sheet head's darker board (Panel) (≈ one tap target +
    padding: the title takes at most two lines, the reward one). The «Ще» board: both quests in full. «Забрати» is the
    gold button of the rows (≥ the --tap target). The board is a `panel` (wood 1): its text tiers are ≥ 5.9:1 there
    (WCAG AA) — the meta line takes the `desc` tier, `meta` itself is 4.35:1 on wood 1. */
 .strip {
-  flex: none;
-  background: var(--ui-panel);
-  border-bottom: var(--px) solid var(--ui-edge);
+  flex: 1;
+  min-width: 0;
 }
 
 .board {

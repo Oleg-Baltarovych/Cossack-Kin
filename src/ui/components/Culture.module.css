@@ -23,6 +23,19 @@
   font-weight: normal;
 }
 
+/* «Герої» and the buy-amount chip (UI-10): one line, the chip at its end. */
+.headRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6 * var(--px));
+}
+
+.headRow > .heading {
+  flex: 1;
+  min-width: 0;
+}
+
 .list {
   margin: 0;
   padding: 0;

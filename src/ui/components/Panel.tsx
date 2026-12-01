@@ -41,7 +41,15 @@ import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
 import { modifierBreakdown } from '../../core/culture-selectors.ts';
 import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
-import { farmRowView, firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
+import { bestBuy } from '../../core/hint-selectors.ts';
+import {
+  farmRowView,
+  firstBuyTarget,
+  questTarget,
+  sichRowView,
+  visibleSichIds,
+  type QuestTarget,
+} from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { sameView, useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
@@ -122,25 +130,33 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-function ModePicker({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) => void }) {
+/**
+ * The buy amount (×1 / ×10 / ×25 / Макс, shared by every row) as one chip in the sheet's head (UI-10, audit M4: the
+ * picker's own row went to the list): a raised control that shows the amount and steps to the next on a press. Its name
+ * says what it sets and the amount now.
+ */
+function ModeChip({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) => void }) {
   const { t } = useText();
+  const shown = modeText(mode, t);
   return (
-    <div className={styles.modes} role="group" aria-label={t('ui.buy.modes')}>
-      {BUY_MODES.map((m) => (
-        <button
-          key={m}
-          type="button"
-          className={styles.mode}
-          aria-pressed={m === mode}
-          onClick={() => {
-            onChange(m);
-          }}
-        >
-          {m === 'max' ? t('ui.buy.max') : t('ui.buy.times', { n: m })}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      className={styles.modeChip}
+      data-mode={mode}
+      aria-label={t('ui.buy.chip', { mode: shown })}
+      onClick={() => {
+        onChange(BUY_MODES[(BUY_MODES.indexOf(mode) + 1) % BUY_MODES.length] ?? 1);
+      }}
+    >
+      <FrameArt id="control" />
+      <span className={styles.modeText}>{shown}</span>
+    </button>
   );
+}
+
+/** An amount as the chip shows it. */
+function modeText(mode: BuyMode, t: Text['t']): string {
+  return mode === 'max' ? t('ui.buy.max') : t('ui.buy.times', { n: mode });
 }
 
 /**
@@ -294,6 +310,8 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   // The nearest goal (M4-16a): the first row, in display order, the ducats do not reach — the core's own row views say
   // which; only its «Бракує дукатів» is shown, the others are read out with their buttons.
   const nearest = useGame((s) => ids.find((id) => farmRowView(s, id, mode).blocked === 'ducats') ?? null);
+  // «Найвигідніше» (UI-10, Q6/Q7): the balance bot's own pick for the picker's mode — one row, or none.
+  const best = useGame((s) => bestBuy(s, mode));
   return (
     <ul className={styles.list}>
       {ids.map((id) => (
@@ -302,6 +320,7 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
           id={id}
           mode={mode}
           nearest={id === nearest}
+          best={id === best}
           highlighted={id === marks.lit}
           current={id === marks.current}
         />
@@ -312,11 +331,20 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
 
 function SichList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const ids = useGame(visibleSichIds, sameIds);
+  // The nearest glory goal (UI-10, Q8): the first building the glory does not reach says by how much and when.
+  const nearest = useGame((s) => ids.find((id) => sichRowView(s, id, mode).blocked === 'glory') ?? null);
   return (
     <ul className={styles.list}>
       <HireRow mode={mode} highlighted={marks.lit === 'hire'} current={marks.current === 'hire'} />
       {ids.map((id) => (
-        <SichRow key={id} id={id} mode={mode} highlighted={id === marks.lit} current={id === marks.current} />
+        <SichRow
+          key={id}
+          id={id}
+          mode={mode}
+          nearest={id === nearest}
+          highlighted={id === marks.lit}
+          current={id === marks.current}
+        />
       ))}
     </ul>
   );
@@ -971,9 +999,14 @@ export function Panel({
         hidden={collapsed}
         className={styles.body}
       >
-        {tab !== 'more' && <QuestStrip onGo={onGo} />}
-        {/* On «Культура» the picker drives only the heroes: it stands in their block (M4-13 review). */}
-        {tab !== 'more' && tab !== 'culture' && <ModePicker mode={mode} onChange={setMode} />}
+        {/* The sheet's head (UI-10): the quest strip and the buy-amount chip on one line. On «Культура» the chip drives
+            only the heroes: it stands in their block (M4-13 review). */}
+        {tab !== 'more' && (
+          <div className={styles.head}>
+            <QuestStrip onGo={onGo} />
+            {tab !== 'culture' && <ModeChip mode={mode} onChange={setMode} />}
+          </div>
+        )}
         <div
           ref={scrollRef}
           className={styles.scroll}
@@ -992,7 +1025,7 @@ export function Panel({
           {tab === 'culture' && (
             <LazySlot
               of={CULTURE_TAB}
-              props={{ mode, picker: <ModePicker mode={mode} onChange={setMode} />, lit, current, openNode }}
+              props={{ mode, picker: <ModeChip mode={mode} onChange={setMode} />, lit, current, openNode }}
             />
           )}
           {tab === 'more' && (

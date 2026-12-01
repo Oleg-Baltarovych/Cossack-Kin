@@ -11,6 +11,7 @@ import { Hud } from '../../../src/ui/components/Hud.tsx';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { NBSP } from '../../../src/i18n/index.ts';
+import { pickMode } from './pickMode.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -46,7 +47,7 @@ describe('hire row (M2-14)', () => {
   it('×10 hires ten at once; the button names the count and the full price', () => {
     const store = createStore(makeState({ ducats: 1e9, field: 300 }));
     const panel = mountSich(store);
-    fireEvent.click(screen.getByRole('button', { name: '×10' }));
+    pickMode(document.body, '×10');
     const button = hireButton(panel);
     expect(button.getAttribute('aria-label')).toMatch(new RegExp(`^Найняти 10${NBSP}козаків за .+ дук\\.$`, 'u'));
     within(panel).getByText('+10 козаків');
@@ -58,7 +59,7 @@ describe('hire row (M2-14)', () => {
     const state = makeState({ ducats: 2e3, field: 1000 });
     const store = createStore(state);
     const panel = mountSich(store);
-    fireEvent.click(screen.getByRole('button', { name: 'Макс' }));
+    pickMode(document.body, 'Макс');
     const want = hireView(state, 'max');
     expect(want.blocked).toBeNull();
     expect(want.count).toBeGreaterThan(1);
@@ -66,10 +67,13 @@ describe('hire row (M2-14)', () => {
     expect(store.getState().army.infantry).toBe(want.count);
 
     // ×25 is more than the ducats cover now: off, with the reason, and the reducer would refuse it too.
-    fireEvent.click(screen.getByRole('button', { name: '×25' }));
+    pickMode(document.body, '×25');
     expect(hireView(store.getState(), 25).blocked).toBe('ducats');
     expect(hireButton(panel).disabled).toBe(true);
-    within(panel).getByText('Бракує дукатів');
+    // The list's one ducat row says how much is missing (UI-10), crimson after the ducat icon.
+    const note = document.getElementById(hireButton(panel).getAttribute('aria-describedby') ?? '');
+    expect(note?.textContent).toMatch(/^Бракує \d/u);
+    expect(note?.querySelector('[data-icon="ducat"]')).not.toBeNull();
   });
 
   it('at the food limit the button is off, says why, and shows no price', () => {
@@ -84,7 +88,7 @@ describe('hire row (M2-14)', () => {
 
   it('the price on the button is compact and carries the ducat icon; the accessible name has the full form', () => {
     const panel = mountSich(createStore(makeState({ ducats: 1e12, field: 1000, infantry: 30 })));
-    fireEvent.click(screen.getByRole('button', { name: '×25' }));
+    pickMode(document.body, '×25');
     const button = hireButton(panel);
     expect(button.querySelector('[data-icon="ducat"]')?.getAttribute('aria-hidden')).toBe('true');
     // The player's words, compact, on the face; the full form in the name.
