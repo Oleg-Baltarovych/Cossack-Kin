@@ -162,18 +162,28 @@ test.describe('UI-09 HUD chips', () => {
   test('«Культура» before «Музика»: a lock and its condition, still chosen; «Край» says why it is shut', async ({
     page,
   }) => {
+    // The read-out and the hint clear after SHEET.hintMs: on a fake clock, paused once the game is up, they stay.
+    await page.clock.install({ time: new Date('2026-06-01T10:00:00Z') });
     await gotoReady(page, url('fresh'));
+    await page.clock.pauseAt(new Date('2026-06-01T10:10:00Z'));
     await page.keyboard.press('Escape');
+    // The sheet's own read-out (its direct child; the culture tab has a live region of its own).
+    const said = page.locator('section[data-state] > [role="status"]');
+    const hint = page.locator('[data-hint]');
     const culture = page.getByRole('tab', { name: 'Культура' });
     await expect(culture.locator('[data-lock]')).toHaveCount(1);
     await expect(culture).toHaveAccessibleDescription('Відкриється, коли в передмісті стане шинок');
     await culture.click();
     await expect(culture).toHaveAttribute('aria-selected', 'true');
+    // The tap says the condition: read out by the sheet's own live region and shown over the world.
+    await expect(said).toHaveText('Відкриється, коли в передмісті стане шинок');
+    await expect(hint).toHaveText('Відкриється, коли в передмісті стане шинок');
     const kray = page.getByRole('tab', { name: 'Край' });
     await expect(kray).toHaveAccessibleDescription('Відкриється з Розквітом краю');
     await kray.click({ force: true });
     await expect(kray).toHaveAttribute('aria-selected', 'false');
-    // The said text lives SHEET.hintMs on a real timer (a race under load): its words are unit-tested (sheet-panel).
+    await expect(said).toHaveText('Відкриється з Розквітом краю');
+    await expect(hint).toHaveText('Відкриється з Розквітом краю');
   });
 });
 
