@@ -19,13 +19,16 @@ export const MAX_ATLAS_SIZE = 2048;
 /** Atlases for dev/test builds only: listed with `debug: true` in the index, stripped from production `dist/`. */
 export const DEBUG_ATLASES: readonly string[] = ['debug'];
 /**
- * DOM sheets whose PNG keeps power-of-two sides instead of the cropped used area (UI-09). A DOM icon is a CSS
- * background scaled ×3 by a transform: at dpr 3 Chromium samples every third device row on a texel edge, and with a
- * non-power-of-two height `k / H` is inexact, so for some heights (56, 60, 72, 80, 96 measured; 57–64, 68 fine) a row
- * of the glyph lands in its neighbour — 2 device px tall, the next 4 (hud.spec's block guard). A power-of-two side
- * divides exactly. The `ui` sheet (113×37) passes as it is and stays byte-identical.
+ * The sheets only the DOM reads (CSS sprites scaled by a transform; the raid map by `--mpx`), never Pixi: their PNG keeps
+ * power-of-two sides instead of the cropped used area (UI-09 review). Measured (Chromium SwiftShader, hud.spec /
+ * dom-sheets.spec block guard): the PNG's height alone decides whether a ×3 icon splits a glyph row at dpr 3 — with the
+ * frames fixed, 56/60/72/80/96 px split and 64/128 px are whole; width (113 or 128) and moving every frame 1–3 rows
+ * change nothing; `loot` 56×56 and `culture` 113×56 split at 3.5 too. Some other heights also passed (37, 57–59,
+ * 61–63, 68), so power-of-two is the rule that held in every run, not a proven necessity. Assumed cause: an edge sample
+ * normalised by a non-power-of-two height rounds into the neighbour texel. `people` is a world atlas too (portraits
+ * share it) and stays cropped.
  */
-export const POT_ATLASES: readonly string[] = ['nav'];
+export const DOM_ATLASES: readonly string[] = ['ui', 'loot', 'culture', 'nav', 'map'];
 
 const nextPow2 = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 const PADDING = 1;
@@ -123,7 +126,7 @@ export function composeAtlas(
     throw new SpriteBuildError([`${name}: ${error instanceof Error ? error.message : String(error)}`]);
   }
 
-  const pot = POT_ATLASES.includes(name);
+  const pot = DOM_ATLASES.includes(name);
   const width = pot ? nextPow2(packed.width) : packed.width;
   const height = pot ? nextPow2(packed.height) : packed.height;
   const byName = new Map(frames.map((f) => [f.name, f]));

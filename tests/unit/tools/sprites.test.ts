@@ -14,12 +14,13 @@ import {
   buildAtlases,
   composeAtlas,
   frameNames,
-  POT_ATLASES,
+  DOM_ATLASES,
   renderGenerator,
   SpriteBuildError,
   type FrameImage,
 } from '../../../tools/lib/sprites/atlas.ts';
 import { checkFrame } from '../../../tools/lib/sprites/check.ts';
+import { WORLD_ATLASES } from '../../../src/render/atlases.ts';
 import { packShelves, type PackRect } from '../../../tools/lib/sprites/pack.ts';
 
 const palette: Palette = loadPalette(JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')));
@@ -287,8 +288,10 @@ describe('composeAtlas', () => {
     expect(out.utilisation).toBeCloseTo(framePx / (atlas.width * atlas.height), 10);
   });
 
-  it('a DOM sheet in POT_ATLASES keeps power-of-two sides (transparent padding); others are cropped (UI-09)', () => {
-    expect(POT_ATLASES).toContain('nav');
+  it('a DOM sheet keeps power-of-two sides (transparent padding); a world sheet is cropped (UI-09 review)', () => {
+    // Every sheet the DOM alone reads; none Pixi loads.
+    expect([...DOM_ATLASES].sort()).toEqual(['culture', 'loot', 'map', 'nav', 'ui']);
+    for (const a of WORLD_ATLASES) expect(DOM_ATLASES).not.toContain(a);
     const frames = [
       frame('a/idle/00', solid(18, 18, opaque(GRASS_3))),
       frame('b/idle/00', solid(18, 18, opaque(GRASS_3))),

@@ -5,7 +5,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { decodePng, type RgbaImage } from '../../../tools/lib/png.ts';
+import { decodePng } from '../../../tools/lib/png.ts';
+import { bestSplit, crop } from '../helpers/iconBlocks.ts';
 import { gotoReady } from '../helpers/world.ts';
 
 const today = (): string => {
@@ -47,36 +48,6 @@ async function iconsLoaded(page: Page): Promise<void> {
     img.src = url;
     await img.decode();
   }, src);
-}
-
-/**
- * Device px that differ from their block's first px, with blocks of `scale` starting at (phaseX, phaseY). The outer
- * ring of blocks is left out: at 3.5 dpr the icon box sits at a fractional device position (layout rounds to 1/64 css
- * px), so its edge row/column is blended with the panel — a known residual (plan M2-14 «Після рев'ю»). The interior,
- * where a scaling seam would show, must be whole blocks.
- */
-function splitBlocks(img: RgbaImage, scale: number, phaseX: number, phaseY: number): number {
-  const px = new Uint32Array(img.data.buffer, img.data.byteOffset, img.data.byteLength / 4);
-  let bad = 0;
-  for (let y = phaseY + scale; y + 2 * scale <= img.height; y += scale)
-    for (let x = phaseX + scale; x + 2 * scale <= img.width; x += scale) {
-      const first = px[y * img.width + x];
-      for (let dy = 0; dy < scale; dy++)
-        for (let dx = 0; dx < scale; dx++) if (px[(y + dy) * img.width + x + dx] !== first) bad += 1;
-    }
-  return bad;
-}
-
-/** The device px of `img` under a CSS box given in device px (outer edges rounded out, clamped to the image). */
-function crop(img: RgbaImage, x: number, y: number, w: number, h: number): RgbaImage {
-  const x0 = Math.max(0, Math.floor(x));
-  const y0 = Math.max(0, Math.floor(y));
-  const x1 = Math.min(img.width, Math.ceil(x + w));
-  const y1 = Math.min(img.height, Math.ceil(y + h));
-  const data = new Uint8Array((x1 - x0) * (y1 - y0) * 4);
-  for (let row = y0; row < y1; row++)
-    data.set(img.data.subarray((row * img.width + x0) * 4, (row * img.width + x1) * 4), (row - y0) * (x1 - x0) * 4);
-  return { width: x1 - x0, height: y1 - y0, data };
 }
 
 /** Buttons in the open list whose price overflows the button or grows it past one tap-target line. */
@@ -141,9 +112,7 @@ test.describe('M2-14 HUD and prices', () => {
       const img = crop(hud, (r.x - box.x) * dpr, (r.y - box.y) * dpr, r.w * dpr, r.h * dpr);
       expect(Math.min(img.width, img.height), `icon ${String(n)} crop`).toBeGreaterThanOrEqual(16 * scale);
       // The element crop may start a device px before or after the snapped box: accept the best phase.
-      const best = Math.min(
-        ...Array.from({ length: scale * scale }, (_, k) => splitBlocks(img, scale, k % scale, Math.floor(k / scale))),
-      );
+      const best = bestSplit(img, scale);
       expect(best, `icon ${String(n)}`).toBe(0);
     }
   });
