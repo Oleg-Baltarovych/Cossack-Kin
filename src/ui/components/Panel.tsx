@@ -40,7 +40,7 @@ import { langLoaded, loadLang } from '../../i18n/index.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
 import { modifierBreakdown } from '../../core/culture-selectors.ts';
-import { tabMarks, type TabMarks } from '../../core/hud-selectors.ts';
+import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
 import { farmRowView, firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { sameView, useAct, useGame, useGameReader } from '../hooks/useGame.ts';

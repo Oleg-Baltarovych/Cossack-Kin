@@ -1,14 +1,10 @@
-// The HUD's explanation windows and the sheet's tab marks (plan M4.5 UI-09; SPEC §3.0, §6.1 «Оболонка M4.5», §6.7).
+// The HUD's explanation windows (plan M4.5 UI-09; SPEC §3.0, §6.1 «Оболонка M4.5», §6.7).
 // «Харч» and «Оборона» are derived numbers (never stored): their windows say what makes them and what they do, with
-// the same functions the economy uses. The tab marks are the one rule for the red dots and the «Культура» lock.
-import { CULTURE_BRANCHES, type CultureBranchId } from '../content/culture.ts';
+// the same functions the economy uses. Read only by the windows' lazy chunk (the tab marks live in tab-selectors.ts).
 import { DEFENCE, FOOD } from '../content/economy.ts';
 import type { FarmBuildingId, Village } from '../content/villages/khortytsia.ts';
-import { cultureClaimable } from './culture-selectors.ts';
-import { cultureBranchOpen, defence, kharch, maxCossacks, villageOf } from './modifiers.ts';
+import { defence, kharch, maxCossacks, villageOf } from './modifiers.ts';
 import { effectPercent } from './percent.ts';
-import { raidClaimable } from './raid-selectors.ts';
-import { questClaimable } from './selectors.ts';
 import type { GameState } from './state.ts';
 
 export interface KharchView {
@@ -86,28 +82,5 @@ export function defenceView(state: GameState): DefenceView {
     points,
     perPointPct: effectPercent(DEFENCE.incomePerPoint),
     incomePct: effectPercent(points * DEFENCE.incomePerPoint),
-  };
-}
-
-export interface TabMarks {
-  /** «Січ»: a raid is back — lit always, also while the sheet is open on another tab (SPEC §6.7, M4.5). */
-  readonly sich: boolean;
-  /** «Культура»: something new to learn — only while the sheet is down. */
-  readonly culture: boolean;
-  /** «Ще»: a quest to claim — only while the sheet is down. */
-  readonly more: boolean;
-  /** «Культура» before any branch opens: the branch whose condition the lock names (the tab is still chosen, Q15). */
-  readonly cultureLock: CultureBranchId | null;
-}
-
-/** The red dots on the tabs and the culture lock, at the state's clock. */
-export function tabMarks(state: GameState, sheetDown: boolean): TabMarks {
-  const anyOpen = CULTURE_BRANCHES.some((b) => cultureBranchOpen(b, state));
-  return {
-    sich: raidClaimable(state, state.time.lastSeen),
-    culture: sheetDown && cultureClaimable(state),
-    more: sheetDown && questClaimable(state),
-    // None open: the first branch in content order is the one play opens first («Музика», a tavern).
-    cultureLock: anyOpen ? null : (CULTURE_BRANCHES[0]?.id ?? null),
   };
 }
