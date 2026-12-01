@@ -8,7 +8,17 @@ import type { SpriteGenerator } from '../../lib/types.ts';
 import { Icon, ICON_FRAME, ICON_MARGIN, ICON_SIZE, paint } from '../../ui/icon/index.ts';
 
 /** The icons as drawn. */
-const DRAWN = ['tab-farm', 'tab-sich', 'tab-culture', 'tab-kray', 'tab-more', 'gear', 'back', 'about'] as const;
+const DRAWN = [
+  'tab-farm',
+  'tab-sich',
+  'tab-culture',
+  'tab-kray',
+  'tab-more',
+  'gear',
+  'back',
+  'about',
+  'power',
+] as const;
 type DrawnId = (typeof DRAWN)[number];
 /**
  * Every tab icon also comes as `<id>-dim` (an unselected tab; art-director UI-07): the same pixels at full opacity, the
@@ -285,6 +295,44 @@ function about(i: Icon): void {
     i.set(x, y, 'plaster', s, { flat: true });
 }
 
+/**
+ * Сила (the HUD's army power, UI-09): two crossed shablias — steel blades with a light upper edge, the left-to-right
+ * one on top (the other darkens where it passes under), short dark iron guards, two-tone wooden grips and steel pommels. No gold
+ * (ADR 014), steel on the ink outline like the defence shield beside it.
+ */
+function power(i: Icon): void {
+  paint(
+    i,
+    [
+      '................',
+      '..S..........S..',
+      '..sS........Ss..',
+      '...sS......Ss...',
+      '....sS....Ss....',
+      '.....sS..Ss.....',
+      '......sdSs......',
+      '.......Ss.......',
+      '......SsdS......',
+      '...GGSs..sSGG...',
+      '....GG....GG....',
+      '..Hh........Hh..',
+      '.Hh..........Hh.',
+      '.P............P.',
+      '................',
+      '................',
+    ],
+    {
+      S: ['stone', 6],
+      s: ['stone', 4],
+      d: ['stone', 2],
+      G: ['stone', 3],
+      H: ['wood', 4],
+      h: ['wood', 2],
+      P: ['stone', 5],
+    },
+  );
+}
+
 const DRAW: Readonly<Record<DrawnId, (i: Icon) => void>> = {
   'tab-farm': farm,
   'tab-sich': sich,
@@ -294,6 +342,7 @@ const DRAW: Readonly<Record<DrawnId, (i: Icon) => void>> = {
   gear,
   back,
   about,
+  power,
 };
 
 const icon: SpriteGenerator = {

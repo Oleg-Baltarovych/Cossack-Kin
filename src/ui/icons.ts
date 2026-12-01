@@ -69,6 +69,7 @@ export const NAV_ICON_IDS = [
   'gear',
   'back',
   'about',
+  'power',
   // Unselected tabs (art-director UI-07): the same icon in two stone tones, the ink kept; no CSS opacity.
   'tab-farm-dim',
   'tab-sich-dim',
