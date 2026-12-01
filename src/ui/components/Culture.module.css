@@ -155,6 +155,10 @@
   color: var(--ui-meta);
 }
 
+.noteText {
+  min-width: 0;
+}
+
 /* «Бракує слави» (ADR 014): crimson, after the glory icon. */
 .note[data-short] {
   color: var(--ui-short);

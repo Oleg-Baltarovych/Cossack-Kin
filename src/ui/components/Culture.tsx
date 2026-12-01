@@ -143,15 +143,22 @@ const ComeCard = memo(function ComeCard({
       </div>
       <div className={styles.foot}>
         {v.blocked !== null && (
-          <p id={noteId} className={styles.note} data-short={v.blocked === 'glory' || undefined}>
-            <Icon id={BLOCK_ICON[v.blocked]} />
-            <span>
-              {nearest && v.blocked === 'glory' && v.price !== null ? (
-                <ShortBy price={v.price} currency="glory" fallback={t('ui.block.glory')} />
-              ) : (
-                t(`ui.block.${v.blocked}`)
-              )}
-            </span>
+          // The nearest hero out of reach says by how much and when (UI-10): quiet words, the crimson on its number.
+          <p
+            id={noteId}
+            className={styles.note}
+            data-short={(v.blocked === 'glory' && !(nearest && v.price !== null)) || undefined}
+          >
+            {nearest && v.blocked === 'glory' && v.price !== null ? (
+              <span className={styles.noteText}>
+                <ShortBy price={v.price} currency="glory" fallback={t('ui.block.glory')} urgent />
+              </span>
+            ) : (
+              <>
+                <Icon id={BLOCK_ICON[v.blocked]} />
+                <span>{t(`ui.block.${v.blocked}`)}</span>
+              </>
+            )}
           </p>
         )}
         <button

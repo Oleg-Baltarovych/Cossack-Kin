@@ -31,8 +31,13 @@ const rowProblems = (page: Page) =>
     const out: string[] = [];
     for (const li of panel.querySelectorAll<HTMLElement>('li[data-target]')) {
       if (li.getBoundingClientRect().right > innerWidth + 0.5) out.push(`wide: ${li.dataset['target'] ?? ''}`);
+      // A visually hidden note (read with its button only) is clipped on purpose.
       for (const e of li.querySelectorAll<HTMLElement>('p, span, button'))
-        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).position !== 'absolute')
+        if (
+          e.closest('[data-note="hidden"]') === null &&
+          e.scrollWidth > e.clientWidth + 1 &&
+          getComputedStyle(e).position !== 'absolute'
+        )
           out.push(`cut: ${li.dataset['target'] ?? ''} «${e.textContent}»`);
     }
     return out;
@@ -63,6 +68,16 @@ test.describe('UI-10 sheet head and rows', () => {
     );
     const box = await chip.boundingBox();
     expect(box && box.height >= tap - 1 && box.width >= tap - 1, 'the chip is one tap target').toBe(true);
+    // Its tap box meets none of the quest strip's (the title's lead, «Забрати»): one press, one meaning.
+    const strip = await page
+      .getByRole('region', { name: 'Завдання' })
+      .getByRole('button')
+      .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+    for (const r of strip)
+      expect(
+        box && r.right <= box.x + 0.5 ? true : box ? r.left >= box.x + box.width - 0.5 : false,
+        'the chip and a quest button overlap',
+      ).toBe(true);
     for (const [shown, mode] of [
       ['×1', 1],
       ['×10', 10],

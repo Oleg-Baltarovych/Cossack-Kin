@@ -1,4 +1,11 @@
-/* «Бракує 1,2тис.» and «≈ 3 хв» each stay whole; the line may break only at the « · » between them. */
-.token {
-  white-space: nowrap;
+/* The missing amount with its currency icon, never split. Crimson only on the number of a shortage the player must act
+   on (ADR 014, UI-10 art review): the line around it keeps its quiet tone. */
+.amount {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(2 * var(--px));
+}
+
+.urgent {
+  color: var(--ui-short);
 }

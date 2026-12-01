@@ -162,22 +162,10 @@
   gap: calc(2 * var(--px)) calc(6 * var(--px));
 }
 
-/* An idle slot: one line «Загін N · чекає наказу» (the reason, while the button is off, a short line under it). */
+/* An idle slot: one line «Загін N · чекає наказу» (skin `dotList`; the reason, while the button is off, a short line
+   under it). */
 .line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 calc(4 * var(--px));
-}
-
-/* «· чекає наказу» stays whole: the dot never ends a line alone. */
-.status {
-  display: inline-flex;
-  gap: calc(4 * var(--px));
-  white-space: nowrap;
-}
-
-.dotSep {
-  color: var(--ui-meta);
+  min-width: 0;
 }
 
 .name {
@@ -286,4 +274,11 @@
 /* The read-out for screen readers; on screen the card itself shows the change. */
 .said {
   composes: srOnly from '../a11y.module.css';
+}
+
+/* «Awaiting orders» may itself wrap when it is wider than the line (larger text at 360); its dot stays with it. Scoped
+   by the line so it outranks the skin's `dotItem`, which loads later. */
+.line .quiet {
+  min-width: 0;
+  white-space: normal;
 }

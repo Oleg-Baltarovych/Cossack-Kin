@@ -25,6 +25,7 @@ import { useText, type Text } from '../hooks/useText.ts';
 import { lootText, raidWhere, tierName } from '../raidText.ts';
 import { useOpenSources } from '../sources.ts';
 import { Icon } from './Icon.tsx';
+import skin from '../skin.module.css';
 import styles from './Raids.module.css';
 
 const PERCENT = 100;
@@ -112,15 +113,16 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
     body = (
       <>
         <div className={styles.text}>
-          <p className={styles.line}>
-            <span id={titleId} className={styles.name}>
-              {title}
-            </span>
-            <span className={styles.status}>
-              <span className={styles.dotSep} aria-hidden="true">
-                ·
+          {/* «Загін 1 · Чекає наказу»: a wrapped line never starts or ends with the dot (skin `dotList`). */}
+          <p className={[styles.line, skin.dotList].join(' ')}>
+            <span className={skin.dotRow}>
+              <span id={titleId} className={[styles.name, skin.dotItem].join(' ')}>
+                {title}
               </span>
-              <span className={styles.quiet}>{text.t('ui.raids.idle')}</span>
+              <span className={[styles.quiet, skin.dotItem].join(' ')}>
+                <span className={skin.dotSep}> · </span>
+                {text.t('ui.raids.idle')}
+              </span>
             </span>
           </p>
           {note !== null && (

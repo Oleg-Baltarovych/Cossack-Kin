@@ -209,6 +209,7 @@
   flex: none;
   display: flex;
   align-items: center;
+  gap: calc(2 * var(--px));
   background: var(--ui-panel);
   border-bottom: var(--px) solid var(--ui-edge);
 }
@@ -222,6 +223,10 @@
   min-width: var(--tap, 44px);
   min-height: var(--tap, 44px);
   margin-right: calc(6 * var(--px));
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: calc(2 * var(--px));
   padding: 0 calc(5 * var(--px));
   font: inherit;
   color: var(--ui-name);
@@ -234,6 +239,41 @@
 
 .modeText {
   position: relative;
+}
+
+/* Four pips: the chip cycles, and this is where it stands (UI-10 review). */
+.pips {
+  position: relative;
+  display: flex;
+  gap: calc(2 * var(--px));
+}
+
+.pip {
+  width: calc(3 * var(--px));
+  height: calc(3 * var(--px));
+  background: var(--ui-edge-off);
+}
+
+.pip[data-on] {
+  background: var(--ui-name);
+}
+
+/* Макс: a brass inlay round the chip's face and brass pips — set apart from ×N by more than the word (UI-10 review). */
+.modeChip[data-mode='max']::after {
+  content: '';
+  position: absolute;
+  inset: var(--px);
+  box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--ui-brass);
+  pointer-events: none;
+}
+
+.modeChip[data-mode='max'] .pip[data-on] {
+  background: var(--ui-brass);
+}
+
+/* A press, read out (the chip's own name changes too); never on screen. */
+.said {
+  composes: srOnly from '../a11y.module.css';
 }
 
 .modeChip:active {

@@ -141,6 +141,8 @@ export function formatShortDuration(lang: Lang, seconds: number): string {
   const days = Math.floor(s / SEC_PER_DAY);
   const hours = Math.floor((s % SEC_PER_DAY) / SEC_PER_HOUR);
   const minutes = Math.floor((s % SEC_PER_HOUR) / SEC_PER_MIN);
+  // Each unit's template is «{n} <unit>» with one plain space (both locales): that space becomes the glue; the space
+  // between two units stays breakable.
   const unit = (key: string, n: number): string => t(lang, key, { n }).replace(' ', NBSP);
   const units: readonly [string, number][] = [
     ['time.short.days', days],

@@ -125,25 +125,45 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The buy amount (×1 / ×10 / ×25 / Макс, shared by every row) as one chip in the sheet's head (UI-10, audit M4: the
- * picker's own row went to the list): a raised control that shows the amount and steps to the next on a press. Its name
- * says what it sets and the amount now.
+ * picker's own row went to the list): a raised control that shows the amount and steps to the next on a press — four
+ * pips under it say that it cycles and where it stands, Макс is a brass inlay. Its name says what it sets and the
+ * amount now, its description what the next press sets; a press is read out. The amount is the sheet's UI state: it
+ * stays as chosen (no reset on a tab change or a purchase).
  */
 function ModeChip({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) => void }) {
   const { t } = useText();
+  const nextId = useId();
+  const [said, setSaid] = useState<BuyMode | null>(null);
   const shown = modeText(mode, t);
+  const next = BUY_MODES[(BUY_MODES.indexOf(mode) + 1) % BUY_MODES.length] ?? 1;
   return (
-    <button
-      type="button"
-      className={styles.modeChip}
-      data-mode={mode}
-      aria-label={t('ui.buy.chip', { mode: shown })}
-      onClick={() => {
-        onChange(BUY_MODES[(BUY_MODES.indexOf(mode) + 1) % BUY_MODES.length] ?? 1);
-      }}
-    >
-      <FrameArt id="control" />
-      <span className={styles.modeText}>{shown}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        className={styles.modeChip}
+        data-mode={mode}
+        aria-label={t('ui.buy.chip', { mode: shown })}
+        aria-describedby={nextId}
+        onClick={() => {
+          onChange(next);
+          setSaid(next);
+        }}
+      >
+        <FrameArt id="control" />
+        <span className={styles.modeText}>{shown}</span>
+        <span className={styles.pips} aria-hidden="true">
+          {BUY_MODES.map((m) => (
+            <span key={m} className={styles.pip} data-on={m === mode || undefined} />
+          ))}
+        </span>
+      </button>
+      <span id={nextId} hidden>
+        {t('ui.buy.next', { mode: modeText(next, t) })}
+      </span>
+      <span className={styles.said} role="status">
+        {said !== null && t('ui.buy.said', { mode: modeText(said, t) })}
+      </span>
+    </>
   );
 }
 

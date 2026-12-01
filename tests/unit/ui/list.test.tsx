@@ -8,6 +8,7 @@ import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { Hud } from '../../../src/ui/components/Hud.tsx';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { FarmRow } from '../../../src/ui/components/Rows.tsx';
+import { ShortBy } from '../../../src/ui/components/ShortBy.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 
 const T0 = 1_763_400_000_000;
@@ -63,6 +64,37 @@ describe('building rows (M1-17)', () => {
     });
     expect(commits.fair).toBe(mounted.fair + 1);
     expect(screen.getAllByRole<HTMLButtonElement>('button').map((b) => b.disabled)).toEqual([false, false]);
+  });
+
+  it('the nearest row follows the ticks only in its «Бракує N» words; a farther row out of reach stays put (UI-10)', () => {
+    // Both rows out of reach for the whole run; only `nearest` mounts the live shortage. The row views carry `gain` and
+    // `milestoneLeft` (a fresh nested object in a view would re-render the farther row on every tick too).
+    const store = createStore(makeState({ ducats: 0, field: 20 }));
+    const commits = { near: 0, far: 0 };
+    mount(
+      store,
+      <>
+        <Profiler id="near" onRender={() => (commits.near += 1)}>
+          <FarmRow id="garden" mode={1} nearest />
+        </Profiler>
+        <Profiler id="far" onRender={() => (commits.far += 1)}>
+          <FarmRow id="fair" mode={1} />
+        </Profiler>
+      </>,
+    );
+    const mounted = { ...commits };
+    act(() => {
+      for (let i = 1; i <= 50; i += 1) store.tick(T0 + i * 100);
+    });
+    expect(commits.far).toBe(mounted.far);
+    expect(commits.near).toBeGreaterThan(mounted.near);
+    expect(screen.getAllByRole<HTMLButtonElement>('button').every((b) => b.disabled)).toBe(true);
+  });
+
+  it('ShortBy falls back to the plain reason once the price is in reach', () => {
+    const store = createStore(makeState({ ducats: 1e6 }));
+    mount(store, <ShortBy price={Big.from(10)} currency="ducats" fallback="Бракує дукатів" />);
+    screen.getByText('Бракує дукатів');
   });
 
   it('buying through the button raises the level; a refused buy is a disabled button with the reason', () => {

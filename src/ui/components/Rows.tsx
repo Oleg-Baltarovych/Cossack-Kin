@@ -71,7 +71,8 @@ type Tone = 'quiet' | 'short' | 'locked';
 interface RowProps {
   readonly name: string;
   readonly level: string;
-  readonly info: ReactNode;
+  /** The row's second line; null shows none (a closed row: its condition is the note). */
+  readonly info: ReactNode | null;
   /** Why the button is off (null = it is on). */
   readonly note: string | null;
   readonly tone?: Tone;
@@ -147,20 +148,22 @@ function Row({
           <span className={styles.name}>{name}</span>
           <span className={styles.level}>{level}</span>
         </p>
-        <div className={styles.info}>{info}</div>
-        {best && (
-          <p id={bestId} className={styles.bestTag}>
-            {t('ui.hint.best')}
-          </p>
-        )}
+        {info !== null && <div className={styles.info}>{info}</div>}
         {note !== null && (
           <p
             id={noteId}
-            className={[TONE_CLASS[tone] ?? '', noteHidden ? styles.hiddenNote : ''].join(' ').trim()}
+            className={[TONE_CLASS[live ? 'quiet' : tone] ?? '', noteHidden ? styles.hiddenNote : ''].join(' ').trim()}
             data-note={noteHidden ? 'hidden' : undefined}
           >
-            {icon && <Icon id={icon} />}
-            <span>{live ? <ShortBy price={live.price} currency={live.currency} fallback={note} /> : note}</span>
+            {/* A live shortage puts its icon next to its number (ShortBy). */}
+            {icon && !live && <Icon id={icon} />}
+            <span className={styles.noteText}>
+              {live ? (
+                <ShortBy price={live.price} currency={live.currency} fallback={note} urgent={tone === 'short'} />
+              ) : (
+                note
+              )}
+            </span>
           </p>
         )}
       </div>
@@ -175,6 +178,20 @@ function Row({
       >
         {price}
       </button>
+      {/* «Найвигідніше» on the row's top edge, over the button (UI-10 review): a badge in a fixed slot — the mark moving
+          never changes a row's height or shifts the list. */}
+      {best && (
+        <>
+          {/* The badge's short word fits over the button on 360 (12 glyphs would cover the level); readers hear the
+              full «Найвигідніше». */}
+          <span className={styles.badge} aria-hidden="true" data-badge="">
+            <span className={styles.badgeText}>{t('ui.hint.bestShort')}</span>
+          </span>
+          <span id={bestId} hidden>
+            {t('ui.hint.best')}
+          </span>
+        </>
+      )}
     </li>
   );
 }
@@ -216,9 +233,15 @@ export const FarmRow = memo(function FarmRow({
       level={text.t('ui.row.level', { level: v.level })}
       info={
         <>
-          {/* One delta (audit M5): what the purchase adds; at the cap the income itself. */}
-          <span className={top ? styles.income : styles.delta}>{rate(text, top ? v.incomeNow : v.gain)}</span>
-          {v.nextMilestone && v.milestoneLeft !== null && (
+          {/* One delta (audit M5): what the purchase adds; at the cap the income itself, without «+». */}
+          {top ? (
+            <span className={[styles.income, styles.rate].join(' ')}>
+              {text.t('ui.row.income', { value: text.short(v.incomeNow) })}
+            </span>
+          ) : (
+            <span className={styles.delta}>{rate(text, v.gain)}</span>
+          )}
+          {v.milestoneLeft !== null && v.nextMilestone && (
             <span className={styles.milestone}>
               {text.t('ui.row.milestone', { mult: v.nextMilestone.mult, left: v.milestoneLeft })}
             </span>
@@ -265,7 +288,8 @@ export const SichRow = memo(function SichRow({
     <Row
       name={name}
       level={text.t('ui.row.level', { level: v.level })}
-      info={<span className={styles.desc}>{text.t(v.descKey)}</span>}
+      // A closed row says its condition once, in the note (UI-10 review): its description would repeat it.
+      info={locked ? null : <span className={styles.desc}>{text.t(v.descKey)}</span>}
       note={locked ? unlockText(text, v.unlock) : blockText(text, v.blocked)}
       tone={locked ? 'locked' : short ? 'short' : 'quiet'}
       icon={locked ? 'lock' : v.blocked === null ? undefined : SHORT_ICON[v.blocked]}

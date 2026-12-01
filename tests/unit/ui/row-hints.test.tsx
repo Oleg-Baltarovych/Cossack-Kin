@@ -4,12 +4,12 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
-import { bestBuy, shortfall } from '../../../src/core/hint-selectors.ts';
+import { bestBuy, nearestShort, shortfall } from '../../../src/core/hint-selectors.ts';
 import { farmRowView } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
-import { formatPrice, formatShortDuration } from '../../../src/i18n/index.ts';
+import { formatPrice, formatShortDuration, t } from '../../../src/i18n/index.ts';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { pickMode } from './pickMode.ts';
@@ -56,6 +56,10 @@ describe('buy-amount chip (UI-10)', () => {
       seen.push(chip.textContent);
     }
     expect(seen).toEqual(['×1', '×10', '×25', 'Макс', '×1']);
+    // It says what the next press sets, shows where it stands (4 pips, one on), and a press is read out.
+    expect(document.getElementById(chip.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Натисніть — ×10');
+    expect(chip.querySelectorAll('[data-on]')).toHaveLength(1);
+    within(panel).getByText('Купувати по ×1');
     expect(within(panel).queryByRole('group', { name: 'Скільки купувати' })).toBeNull();
   });
 });
@@ -95,7 +99,9 @@ describe('«Бракує N · час» (UI-10, Q8)', () => {
     const buy = within(rowOf(panel, nearest)).getByRole('button', { name: /^Купити/ });
     const note = document.getElementById(buy.getAttribute('aria-describedby') ?? '');
     expect(note?.textContent).toBe(
-      `Бракує ${formatPrice(f.shortBy ?? Big.from(0), 'uk', 'words')} · ${formatShortDuration('uk', f.affordInSec ?? 0)}`,
+      `Бракує ${formatPrice(f.shortBy ?? Big.from(0), 'uk', 'words')} · ${
+        f.affordUnder ? t('uk', 'ui.hint.affordUnder') : formatShortDuration('uk', f.affordInSec ?? 0)
+      }`,
     );
     expect(panel.querySelectorAll('[data-note="hidden"]').length).toBeGreaterThan(0);
     for (const hidden of panel.querySelectorAll('[data-note="hidden"]'))
@@ -115,13 +121,30 @@ describe('«Бракує N · час» (UI-10, Q8)', () => {
   });
 });
 
+describe('Sich: the nearest glory row (UI-10)', () => {
+  it('only core nearestShort’s Sich row says «Бракує N», its number by the glory icon', () => {
+    const s0 = farm({ ducats: 0 });
+    const state: GameState = { ...s0, currencies: { ...s0.currencies, glory: Big.from(1) } };
+    const panel = mount(createStore(state));
+    fireEvent.click(screen.getByRole('tab', { name: 'Січ' }));
+    const id = nearestShort(state, 1, 'sich');
+    if (id === null) throw new Error('no Sich row out of reach');
+    const live = [...panel.querySelectorAll('li[data-building] p')].filter((p) => /^Бракує \d/u.test(p.textContent));
+    expect(live.map((p) => p.closest('li')?.getAttribute('data-building'))).toEqual([id]);
+    expect(live[0]?.querySelector('[data-icon="glory"]')).not.toBeNull();
+  });
+});
+
 describe('one delta, lock ≠ dear (UI-10, audit M5/M10)', () => {
-  it('a farm row shows one «+N/с» gain and «до ×2: N рів.», never «now → after»', () => {
+  it('a farm row shows one «+N/с» gain and the levels to the next ×N, never «now → after»', () => {
     const state = farm({ ducats: 0 });
     const panel = mount(createStore(state));
     const field = rowOf(panel, 'field');
     expect(field.textContent).not.toContain('→');
-    expect(field.textContent).toContain(`до ×2: ${String(farmRowView(state, 'field', 1).milestoneLeft)} рів.`);
+    const v = farmRowView(state, 'field', 1);
+    expect(field.textContent).toContain(
+      t('uk', 'ui.row.milestone', { mult: v.nextMilestone?.mult ?? 0, left: v.milestoneLeft ?? 0 }),
+    );
     expect(field.textContent).toMatch(/\+[\d,]+\S*\/с/u);
   });
 

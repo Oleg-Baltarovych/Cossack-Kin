@@ -57,6 +57,9 @@ export const UI_ROLES = {
   'buy-hi': ['gold', 5],
   'buy-lo': ['gold', 2],
   'buy-text': ['ink', 0],
+  // «Найвигідніше» and the chip's Макс (UI-10 review): brass, the gold button's own shadow tone — an inlay, never a
+  // fill (gold = buy/claim now). 4.8:1 on wood 0.
+  brass: ['gold', 2],
   heading: ['thatch', 5],
   title: ['thatch', 6],
   gain: ['grass', 6],
