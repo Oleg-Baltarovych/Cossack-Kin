@@ -70,7 +70,7 @@ describe('hudView (M1-17)', () => {
 });
 
 describe('farmRowView (M1-17)', () => {
-  it('×1 affordable: price of one level, income now and after', () => {
+  it('×1 affordable: price of one level, income now and the gain of the purchase (UI-10: one delta)', () => {
     const s = makeState({ ducats: 100, levels: { field: 3 } });
     const r = farmRowView(s, 'field', 1);
     expect(r.level).toBe(3);
@@ -78,7 +78,13 @@ describe('farmRowView (M1-17)', () => {
     expect(r.price.eq(cost(field, 3, KHORTYTSIA.scale))).toBe(true);
     expect(r.blocked).toBeNull();
     expect(r.incomeNow.toNumber()).toBeCloseTo(prodRate(field, 3, 1), 9);
-    expect(r.incomeAfter.toNumber()).toBeCloseTo(prodRate(field, 4, 1), 9);
+    expect(r.gain.toNumber()).toBeCloseTo(prodRate(field, 4, 1) - prodRate(field, 3, 1), 9);
+  });
+
+  it('×10: the gain is of all ten levels; at the cap there is no gain', () => {
+    const r = farmRowView(makeState({ ducats: 0, levels: { field: 3 } }), 'field', 10);
+    expect(r.gain.toNumber()).toBeCloseTo(prodRate(field, 13, 1) - prodRate(field, 3, 1), 9);
+    expect(farmRowView(makeState({ levels: { field: FARM.levelMax } }), 'field', 1).gain.isZero()).toBe(true);
   });
 
   it('×10 not affordable: the price of all ten, blocked by ducats', () => {
@@ -112,14 +118,18 @@ describe('farmRowView (M1-17)', () => {
     expect(farmRowView(makeState({ levels: { field: 9 } }), 'field', 1)).toMatchObject({
       tier: 0,
       nextMilestone: { level: 10, mult: 2 },
+      milestoneLeft: 1,
     });
-    expect(farmRowView(makeState({ levels: { field: 25 } }), 'field', 1)).toMatchObject({
+    // «до ×2: 18 рів.» (UI-10): the levels still to buy, from the core.
+    expect(farmRowView(makeState({ levels: { field: 32 } }), 'field', 1)).toMatchObject({
       tier: 2,
       nextMilestone: { level: 50, mult: 2 },
+      milestoneLeft: 18,
     });
     expect(farmRowView(makeState({ levels: { field: 100 } }), 'field', 1)).toMatchObject({
       tier: 5,
       nextMilestone: null,
+      milestoneLeft: null,
     });
   });
 
