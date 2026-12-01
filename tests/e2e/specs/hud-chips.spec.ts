@@ -180,6 +180,18 @@ test.describe('UI-09 HUD chips', () => {
     await expect(hint).toHaveText('Відкриється, коли в передмісті стане шинок');
     const kray = page.getByRole('tab', { name: 'Край' });
     await expect(kray).toHaveAccessibleDescription('Відкриється з Розквітом краю');
+    // The culture tap opened the sheet: tap «Край» only once the bar stands still (a forced tap mid-slide hit its old
+    // place and said nothing).
+    let last = '';
+    await expect
+      .poll(async () => {
+        const b = await kray.boundingBox();
+        const now = JSON.stringify(b);
+        const still = now === last;
+        last = now;
+        return still;
+      })
+      .toBe(true);
     await kray.click({ force: true });
     await expect(kray).toHaveAttribute('aria-selected', 'false');
     await expect(said).toHaveText('Відкриється з Розквітом краю');
