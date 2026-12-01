@@ -2,7 +2,7 @@
 // DOM reads; each piece is its own PNG `atlases/ui-frame-<id>.png`. Pure (the generator imports it in Node). Seam rules
 // of the art: .claude/rules/art.md; how the DOM draws a piece: components/FrameArt.tsx, .claude/rules/ui.md.
 
-export const FRAME_IDS = ['frame', 'panel', 'card', 'control', 'plaque', 'rushnyk', 'parchment'] as const;
+export const FRAME_IDS = ['frame', 'panel', 'card', 'control', 'plaque', 'rushnyk', 'parchment', 'board'] as const;
 export type FrameId = (typeof FRAME_IDS)[number];
 
 /** `border-image-repeat` per axis. */
@@ -28,7 +28,10 @@ export interface FrameSpec {
  *   with 2×2 nail heads and a plank seam per tile;
  * - `rushnyk`: the 6-px cross-stitch strip (crimson on linen) with end caps — only in ADR 014's three places; its width
  *   is `rushnykWidth(n)` (caps + whole 12-px tiles), or the ends cut a lozenge;
- * - `parchment`: document windows (direction B, the raid map's recipe), worn in its 8-px corners.
+ * - `parchment`: document windows (direction B, the raid map's recipe), worn in its 8-px corners;
+ * - `board` (UI-10 review): one horizontal floor board per list row — a 1-px wood 1 highlight on top, an ink 1 seam
+ *   at the bottom (2-px seam between two boards), and a broken wood 1 streak in the top and the bottom slice (~40 %
+ *   of the length: half the HUD grain's contrast); no knots, no vertical marks.
  */
 export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
   frame: { w: 18, h: 12, slice: [3, 4, 5, 4], repeat: ['repeat', 'stretch'], fill: false },
@@ -38,6 +41,7 @@ export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
   plaque: { w: 40, h: 12, slice: [4, 5, 4, 5], repeat: ['repeat', 'stretch'], fill: true },
   rushnyk: { w: 24, h: 6, slice: [0, 6, 0, 6], repeat: ['repeat', 'repeat'], fill: true },
   parchment: { w: 24, h: 24, slice: [8, 8, 8, 8], repeat: ['stretch', 'stretch'], fill: true },
+  board: { w: 32, h: 14, slice: [7, 0, 6, 0], repeat: ['repeat', 'stretch'], fill: true },
 };
 
 /** The рушник's repeated tile, image px (two lozenges). */

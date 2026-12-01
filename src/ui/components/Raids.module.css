@@ -90,13 +90,22 @@
   border-top: var(--px) solid var(--ui-edge);
 }
 
+/* A card is a floor board (ui-frame `board`, UI-10 art review: the rows' material and seam); FrameArt host. Rims are
+   ::after overlays — the board covers the host's own box-shadow. */
 .card {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: calc(6 * var(--px));
   padding: calc(4 * var(--px)) calc(6 * var(--px));
-  background: var(--ui-card);
-  box-shadow: var(--ui-sunken);
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 /* An idle card is one line beside its button: the button's tap height is the card's height. */
@@ -104,15 +113,9 @@
   padding-block: 0;
 }
 
-.card + .card {
-  border-top: var(--px) solid var(--ui-edge);
-}
-
 /* The slot a raid quest led to (M3-15): the rows' selection frame (the sheet also scrolls to it), over the returned
    mark. */
-.cards .card.lit {
-  position: relative;
-  background: var(--ui-panel);
+.cards .card.lit::after {
   box-shadow:
     inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
     inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
@@ -133,10 +136,8 @@
 
 /* A raid that is back: an ochre rim on the left (gold stays on its «Забрати») — not by colour alone, the card says
    «Загін повернувся». */
-.card[data-slot='returned'] {
-  box-shadow:
-    inset calc(2 * var(--px)) 0 0 var(--ui-heading),
-    var(--ui-sunken);
+.card[data-slot='returned']::after {
+  box-shadow: inset calc(2 * var(--px)) 0 0 var(--ui-heading);
 }
 
 .text {

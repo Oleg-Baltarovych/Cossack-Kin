@@ -1,18 +1,40 @@
 /* Building rows: text on the left, the buy button on the right (≥ 44 pt tap target). */
 .row {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: calc(6 * var(--px));
   padding: calc(5 * var(--px)) calc(6 * var(--px));
-  border-bottom: var(--px) solid var(--ui-seam);
+}
+
+/* Rims over the board (ui-frame `board` covers the host's own box-shadow): the lit row's crimson, the best buy's brass. */
+.row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The list's empty rest: more boards (UI-10 art review). It takes only the room left (no scroll height) and clips. */
+.floor {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.floorBoard {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  height: calc(54 * var(--px));
 }
 
 /* The row of a building just tapped in the world (M2-13): lit with the selection's crimson frame, like the selected
    tab — not by colour alone: the sheet also scrolls to it. */
-.lit {
-  position: relative;
-  background: var(--ui-panel);
+.lit::after {
   box-shadow:
     inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
     inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
@@ -96,7 +118,7 @@
 /* «Найвигідніше» (UI-10, Q6 + review): a brass inlay — a 2-px brass rim with a 1-px wood 1 line inside it — and the
    word on a badge over the row's top edge (above the button): never colour alone, never gold (buy/claim now) or
    crimson (selection), and the mark moving changes no row's height. Lit (crimson) wins over the rim. */
-.best:not(.lit) {
+.best:not(.lit)::after {
   box-shadow:
     inset 0 0 0 calc(2 * var(--px)) var(--ui-brass),
     inset 0 0 0 calc(3 * var(--px)) var(--ui-disabled);

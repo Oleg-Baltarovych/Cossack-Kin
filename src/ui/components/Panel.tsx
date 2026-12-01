@@ -52,7 +52,7 @@ import { useOpenSources } from '../sources.ts';
 import { QuestList, QuestStrip } from './QuestStrip.tsx';
 import { RaidsBlock } from './Raids.tsx';
 import { Treasury } from './Treasury.tsx';
-import { FarmRow, HireRow, SichRow } from './Rows.tsx';
+import { FarmRow, HireRow, ListFloor, SichRow } from './Rows.tsx';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -1028,12 +1028,19 @@ export function Panel({
             setGuide((g) => (g === 'shown' ? 'off' : g));
           }}
         >
-          {tab === 'farm' && <FarmList mode={mode} marks={marks} />}
+          {/* A list page: the rows, then floor boards over the rest of the sheet (UI-10 art review). */}
+          {tab === 'farm' && (
+            <div className={styles.listPage}>
+              <FarmList mode={mode} marks={marks} />
+              <ListFloor />
+            </div>
+          )}
           {tab === 'sich' && (
-            <>
+            <div className={styles.listPage}>
               <RaidsBlock onChoose={onChooseRaid} lit={raidSlotOf(lit)} current={raidSlotOf(current)} />
               <SichList mode={mode} marks={marks} />
-            </>
+              <ListFloor />
+            </div>
           )}
           {tab === 'culture' && (
             <LazySlot

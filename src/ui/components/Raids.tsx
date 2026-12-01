@@ -24,6 +24,7 @@ import { sameView, useAct, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lootText, raidWhere, tierName } from '../raidText.ts';
 import { useOpenSources } from '../sources.ts';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import skin from '../skin.module.css';
 import styles from './Raids.module.css';
@@ -240,6 +241,8 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
       aria-labelledby={titleId}
       aria-current={current ? 'true' : undefined}
     >
+      {/* One floor board per card, as the rows below (UI-10 art review). */}
+      <FrameArt id="board" />
       {body}
     </li>
   );

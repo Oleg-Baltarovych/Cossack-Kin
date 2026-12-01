@@ -263,7 +263,47 @@ function parchment(a: At): Px {
   return ['thatch', 6];
 }
 
-const PAINT: Readonly<Record<FrameId, (a: At) => Px>> = { frame, panel, card, control, plaque, rushnyk, parchment };
+/**
+ * The two streaks of a board (row 3 from the top, row 3 from the bottom): dashes of wood 1 over 13 of the tile's
+ * 32 px (≈ 40 %), each streak its own rhythm so they never line up into a column.
+ */
+const BOARD_STREAK_ROW = 3;
+const BOARD_DASHES: readonly (readonly [number, number])[][] = [
+  [
+    [2, 8],
+    [15, 18],
+    [24, 27],
+  ],
+  [
+    [6, 10],
+    [13, 19],
+    [27, 30],
+  ],
+];
+
+const dashed = (x: number, dashes: readonly (readonly [number, number])[]): boolean =>
+  dashes.some(([a, b]) => x >= a && x < b);
+
+function board(a: At): Px {
+  if (a.top === 0) return ['wood', 1];
+  if (a.bottom === 0) return ['ink', 1];
+  const upper = BOARD_DASHES[0] ?? [];
+  const lower = BOARD_DASHES[1] ?? [];
+  if (a.top === BOARD_STREAK_ROW && dashed(a.x, upper)) return ['wood', 1];
+  if (a.bottom === BOARD_STREAK_ROW && dashed(a.x, lower)) return ['wood', 1];
+  return ['wood', 0];
+}
+
+const PAINT: Readonly<Record<FrameId, (a: At) => Px>> = {
+  frame,
+  panel,
+  card,
+  control,
+  plaque,
+  rushnyk,
+  parchment,
+  board,
+};
 
 /** The standalone generator of one piece (`ui-frame-<id>`). */
 export function nineSlice(id: FrameId): SpriteGenerator {

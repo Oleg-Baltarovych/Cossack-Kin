@@ -47,3 +47,8 @@
   border-image: var(--frame-parchment);
   border-width: var(--frame-parchment-border);
 }
+
+.board {
+  border-image: var(--frame-board);
+  border-width: var(--frame-board-border);
+}

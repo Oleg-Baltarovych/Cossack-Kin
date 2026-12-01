@@ -13,6 +13,7 @@ import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import type { Big } from '../../core/big.ts';
 import type { UiIconId } from '../icons.ts';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import { ShortBy } from './ShortBy.tsx';
 import styles from './Rows.module.css';
@@ -143,6 +144,8 @@ function Row({
       data-best={best ? '' : undefined}
       aria-current={current ? 'true' : undefined}
     >
+      {/* One floor board per row (UI-10 art review): its seam with the next is in the art. */}
+      <FrameArt id="board" />
       <div className={styles.text}>
         <p className={styles.head}>
           <span className={styles.name}>{name}</span>
@@ -357,3 +360,18 @@ export const HireRow = memo(function HireRow({
     />
   );
 });
+
+/** Floor boards over the list's empty rest (UI-10 art review): more of the rows' boards, never scroll height. */
+const FLOOR_BOARDS = 12;
+
+export function ListFloor() {
+  return (
+    <div className={styles.floor} aria-hidden="true">
+      {Array.from({ length: FLOOR_BOARDS }, (_, i) => (
+        <span key={i} className={styles.floorBoard}>
+          <FrameArt id="board" />
+        </span>
+      ))}
+    </div>
+  );
+}
