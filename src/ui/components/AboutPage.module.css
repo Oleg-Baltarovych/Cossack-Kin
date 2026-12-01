@@ -1,0 +1,45 @@
+/* «Ще › Про гру» (UI-11): plain text blocks on the sheet's wood (wood 0: every tier passes AA), a stitched heading per
+   block; nothing to press. */
+.about {
+  display: grid;
+  gap: calc(10 * var(--px));
+  padding: calc(6 * var(--px)) calc(6 * var(--px)) calc(12 * var(--px));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.about p {
+  margin: 0;
+}
+
+.block {
+  display: grid;
+  gap: calc(3 * var(--px));
+}
+
+.title {
+  composes: sectionHeading from '../skin.module.css';
+  margin: 0 0 calc(3 * var(--px));
+  font-size: inherit;
+  font-weight: normal;
+}
+
+.game {
+  color: var(--ui-title);
+}
+
+.name {
+  color: var(--ui-name);
+}
+
+.quiet {
+  color: var(--ui-desc);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: calc(6 * var(--px));
+}

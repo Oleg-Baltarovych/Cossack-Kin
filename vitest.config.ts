@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  define: { __CK_DEBUG__: 'true' },
+  define: { __CK_DEBUG__: 'true', __CK_VERSION__: JSON.stringify('0.0.0-test') },
   test: {
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     environment: 'node',

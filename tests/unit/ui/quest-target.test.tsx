@@ -12,6 +12,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { openMorePage } from './morePage.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -206,10 +207,9 @@ describe('the quest strip leads to its target (M3-15)', () => {
     expect(readOut()).toBe('Ціль — на вкладці «Січ», рядок підсвічено.');
   });
 
-  it('the full lines on «Ще» lead too: the chain step from «Ще» opens «Хутір» on its row', () => {
+  it('the full lines on «Ще» › «Завдання» lead too: the chain step opens «Хутір» on its row', async () => {
     mount(onStep(game(), 'khortytsia.apiary1'));
-    fireEvent.click(tab('Ще'));
-    const board = screen.getByRole('region', { name: 'Завдання' });
+    const board = await openMorePage('Завдання');
     const [chain] = within(board).getAllByRole('listitem');
     fireEvent.click(go(chain ?? board));
     expect(tab('Хутір').getAttribute('aria-selected')).toBe('true');
@@ -284,9 +284,9 @@ describe('culture targets lead into «Культура» (M4-16)', () => {
   it('«Підвищ героя»: the hero’s card lit and current', async () => {
     const s = cultured({ heroes: { otaman: 1 } });
     mount({ ...s, quests: { ...s.quests, chores: { ...s.quests.chores, active: 'chore.hero1', base: 0 } } });
-    // The chain step shows on the strip; the chores' own line is on «Ще».
-    fireEvent.click(tab('Ще'));
-    const chore = within(screen.getByRole('tabpanel')).getAllByRole('button', { name: /показати ціль$/ })[1];
+    // The chain step shows on the strip; the chores' own line is on «Ще» › «Завдання».
+    const board = await openMorePage('Завдання');
+    const chore = within(board).getAllByRole('button', { name: /показати ціль$/ })[1];
     if (!chore) throw new Error('no chore line');
     fireEvent.click(chore);
     expect(tab('Культура').getAttribute('aria-selected')).toBe('true');

@@ -123,8 +123,9 @@ describe('«… — джерела» (M4-14)', () => {
     expect(b.sources.length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('tab', { name: /^Ще/ }));
     const what = t('uk', 'ui.sources.field.offlineCapSec');
+    // The «Ще» menu is a lazy chunk (UI-11): the limit stands on top of it.
     fireEvent.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: t('uk', 'ui.sources.label', { what, value: formatDuration('uk', b.value) }),
       }),
     );

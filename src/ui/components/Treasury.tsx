@@ -1,9 +1,9 @@
-// «Ще → Скарбниця» (plan M3-12, SPEC §3.4, §10.3; §0.1 П5): the relic collection. A found relic shows its picture,
+// «Ще › Скарбниця» (plan M3-12, SPEC §3.4, §10.3; §0.1 П5; since UI-11 a lazy page of the «Ще» menu, its title in the
+// sheet's head): the relic collection. A found relic shows its picture,
 // name, bonus (`{value}` from the core) and a short fact (§16); an unfound one only its silhouette, «Невідома
 // реліквія» and where to look — raids from the shortest tier that can find one. When the pity makes the next qualifying
 // success certain, one line says «Старі козаки кажуть: реліквія близько» — the same fact the map card shows. Pictures
 // are decorative: the words say everything (no state by picture or colour alone).
-import { useId } from 'react';
 import type { RelicId } from '../../content/relics.ts';
 import { relicHint, relicsView, type RelicHintView, type RelicView } from '../../core/raid-selectors.ts';
 import type { GameState } from '../../core/state.ts';
@@ -33,17 +33,13 @@ const sameHint = (a: RelicHintView | null, b: RelicHintView | null): boolean =>
 export function Treasury() {
   const text = useText();
   const { t } = text;
-  const headingId = useId();
   const relics = useGame(selectRelics, sameRelics);
   const hint = useGame(relicHint, sameHint);
   const found = relics.filter((r) => r.found).length;
   // Each silhouette says where to look for that relic (its own shortest tier: «Кобза» only from 1 h, M4-06).
   const where = (r: RelicView): string => t('ui.treasury.hint', { time: text.dur(raidTier(r.fromTier).durationSec) });
   return (
-    <section className={styles.treasury} aria-labelledby={headingId}>
-      <h2 id={headingId} className={styles.title}>
-        {t('ui.treasury.title')}
-      </h2>
+    <section className={styles.treasury} aria-label={t('ui.treasury.title')} data-page="treasury">
       <p className={styles.count}>
         {hint ? t('ui.treasury.count', { found, total: relics.length }) : t('ui.treasury.all')}
       </p>

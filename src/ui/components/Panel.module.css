@@ -285,42 +285,7 @@
   outline-offset: calc(-2 * var(--px));
 }
 
-/* 1 px above and below (fix/m3-390-hire-peek): the half sheet has no height to spare — see raids-block.spec «peek». */
-.modes {
-  display: flex;
-  flex: none;
-  gap: calc(3 * var(--px));
-  padding: var(--px) calc(6 * var(--px));
-}
-
-.mode {
-  flex: 1;
-  min-height: var(--tap, 44px);
-  font: inherit;
-  color: var(--ui-body);
-  background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
-  cursor: pointer;
-}
-
-/* The chosen one: a lighter raised control in the selection's 2-px crimson frame, its shade inside the frame. */
-.mode[aria-pressed='true'] {
-  color: var(--ui-name);
-  background: var(--ui-control-on);
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi),
-    inset calc(-4 * var(--px)) calc(-4 * var(--px)) 0 var(--ui-bevel-lo);
-}
-
-/* Pressed (SPEC §6.7): down by the shared offset (whole logical px, plan M2-26). */
-.mode:active:not(:disabled) {
-  transform: translateY(var(--press-y));
-}
-
-.tab:focus-visible,
-.mode:focus-visible {
+.tab:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: calc(-2 * var(--px));
 }
@@ -362,45 +327,6 @@
   list-style: none;
 }
 
-.settings {
-  padding: calc(6 * var(--px));
-}
-
-.title {
-  composes: sectionHeading from '../skin.module.css';
-  margin: 0 0 calc(6 * var(--px));
-  font-size: inherit;
-  font-weight: normal;
-}
-
-/* A language that failed to load (its table is a lazy chunk): a live line under the switch, no height while empty. */
-.langStatus {
-  margin: 0;
-  color: var(--ui-body);
-  overflow-wrap: anywhere;
-}
-
-.langStatus:not(:empty) {
-  margin-top: calc(6 * var(--px));
-}
-
-/* «Поки тебе немає» (M4-14): the limit's line is the tap box of its chip (≥ 44 px). */
-.offline {
-  position: relative;
-  margin: 0;
-  min-height: var(--tap, 44px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(6 * var(--px));
-  color: var(--ui-body);
-}
-
-.offlineValue {
-  composes: tapNumber from '../skin.module.css';
-  color: var(--ui-name);
-}
-
 /* Something to claim (M2-25, SPEC §6.7): a 4×4 crimson dot with an ink rim at the tab's top right. */
 .dot {
   position: absolute;
@@ -438,4 +364,51 @@
 .panel[data-state='full'] > .hint {
   bottom: env(safe-area-inset-bottom);
   border-bottom: var(--px) solid var(--ui-edge);
+}
+
+/* A «Ще» page's head (UI-11, Q4): «‹ Назад» as a raised `control` (FrameArt host: positioned, isolated, no border) and
+   the page's title on the head's darker board. */
+.back {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  min-width: var(--tap, 44px);
+  min-height: var(--tap, 44px);
+  margin-left: calc(4 * var(--px));
+  padding: 0 calc(6 * var(--px)) 0 calc(3 * var(--px));
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  white-space: nowrap;
+  background: var(--ui-control);
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.backText {
+  position: relative;
+}
+
+.back:active {
+  transform: translateY(var(--press-y));
+}
+
+.back:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+.pageTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 calc(6 * var(--px));
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--ui-title);
+  overflow-wrap: anywhere;
 }

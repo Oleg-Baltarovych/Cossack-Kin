@@ -5,8 +5,11 @@
 // (`reveal`) opens half with that building's row in view and lit; `onReveal` then lets the camera clear it. Choosing
 // «Хутір» or «Січ» also takes the camera to that zone (SPEC §6.1, M2-02) through `onZone`; the other way round, the tab
 // follows the camera where it settles (`zoneSource`) — without moving the camera again, moving focus, or leaving «Ще».
-// Over the «Хутір»/«Січ» lists stands the one-line quest strip, «Ще» lists both quests (M2-25); a red dot on «Ще» marks
-// a claim while the sheet is down; «Ще» also holds the «Скарбниця» of relics (M3-12). «Січ» opens on the «Походи» block (M3-09); its red dot marks a raid that is back.
+// Over the «Хутір»/«Січ» lists stands the one-line quest strip (M2-25); a red dot on «Ще» marks a claim while the sheet
+// is down. «Ще» is a menu (UI-11, Q4): the offline limit, then Завдання · Скарбниця (M3-12) · Налаштування · Про гру —
+// each page opens in the sheet (full height) under a «‹ Назад» head; Esc, the system back and «‹ Назад» go back to the
+// menu one layer per press; leaving the tab drops the page. Choosing «Ще» while its dot is lit goes straight to
+// «Завдання» with the waiting quest lit. «Січ» opens on the «Походи» block (M3-09); its red dot marks a raid that is back.
 // A tap on a quest's title (strip or «Ще», M3-15, SPEC §10.3) leads to core `questTarget`: its tab, the sheet at half,
 // the row lit (a building, the hire row, a raid card) and the camera at the building (the reveal path) or the Sich;
 // a counter with no row (taps, any purchase) shows a hint under the strip instead. Both are read out (role=status).
@@ -35,33 +38,43 @@ import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import { sheetReducer, tabOfBuilding, type SheetAction, type SheetHeights, type SheetState } from '../sheet.ts';
 import type { ZoneId } from '../../content/villages/khortytsia.layout.ts';
 import { BUY_MODES } from '../../content/economy.ts';
-import { LANGS, type GameState, type Lang } from '../../core/state.ts';
-import { langLoaded, loadLang } from '../../i18n/index.ts';
+import type { GameState } from '../../core/state.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
-import { modifierBreakdown } from '../../core/culture-selectors.ts';
 import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
 import { bestBuy, nearestShort } from '../../core/hint-selectors.ts';
-import { firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
+import { firstBuyTarget, questTarget, stripQuestKind, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
-import { sameView, useAct, useGame, useGameReader } from '../hooks/useGame.ts';
+import { sameView, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lessMotion } from '../motion.ts';
 import { scrollNearest } from '../scrollNearest.ts';
-import { useOpenSources } from '../sources.ts';
-import { QuestList, QuestStrip } from './QuestStrip.tsx';
+import { useBackClose } from '../backStack.ts';
+import { QuestStrip } from './QuestStrip.tsx';
 import { RaidsBlock } from './Raids.tsx';
-import { Treasury } from './Treasury.tsx';
+import type { MoreMenuProps, MorePage } from './MoreMenu.tsx';
 import { FarmRow, HireRow, ListFloor, SichRow } from './Rows.tsx';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 
 import type { CultureTabProps, OpenNode } from './Culture.tsx';
+import type { QuestsPageProps } from './QuestsPage.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 
 // The «Культура» tab is its own chunk (M4-13): the start scripts stay under `check:dist`'s budget (startup.spec), and
 // the tab is never the first thing on screen. Its red dot and lock (core `tabMarks`) stay here, in the start chunk.
 const CULTURE_TAB = retryable<CultureTabProps>(() => import('./Culture.tsx').then((m) => ({ default: m.CultureTab })));
+// «Ще» (UI-11): the menu and each page a chunk of its own (the start chunk must not grow); which page, the «‹ Назад»
+// head and the back-stack entry stay here.
+const MORE_MENU = retryable<MoreMenuProps>(() => import('./MoreMenu.tsx').then((m) => ({ default: m.MoreMenu })));
+const QUESTS_PAGE = retryable<QuestsPageProps>(() =>
+  import('./QuestsPage.tsx').then((m) => ({ default: m.QuestsPage })),
+);
+const TREASURY_PAGE = retryable<object>(() => import('./Treasury.tsx').then((m) => ({ default: m.Treasury })));
+const SETTINGS_PAGE = retryable<object>(() => import('./SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })));
+const ABOUT_PAGE = retryable<object>(() => import('./AboutPage.tsx').then((m) => ({ default: m.AboutPage })));
+const NO_PROPS = {};
+const PAGE_CHUNKS = { treasury: TREASURY_PAGE, settings: SETTINGS_PAGE, about: ABOUT_PAGE } as const;
 import styles from './Panel.module.css';
 
 const TABS = ['farm', 'sich', 'culture', 'kray', 'more'] as const;
@@ -110,7 +123,7 @@ export interface PanelProps {
 export type Lead =
   | { readonly kind: 'hero'; readonly id: HeroId }
   | { readonly kind: 'firstBuy' }
-  /** The HUD's gear (UI-08): «Ще» at least half, its settings in view and focused (the «Ще» pages come in UI-11). */
+  /** The HUD's gear (UI-08, UI-11): «Ще» › the Settings page (full height), its region focused. */
   | { readonly kind: 'settings' }
   /** A HUD explanation's way on (UI-09 review): the tab as a press on it would choose it (camera included). */
   | { readonly kind: 'tab'; readonly tab: TabZone };
@@ -176,7 +189,14 @@ function modeText(mode: BuyMode, t: Text['t']): string {
  * What a reveal lights in a list (`data-target`): a building's row, the hire row, a raid slot's card, a hero's card,
  * a culture node.
  */
-type RowKey = PlotBuilding | 'hire' | 'settings' | `raid.${string}` | `hero.${HeroId}` | `node.${CultureNodeId}`;
+type RowKey =
+  | PlotBuilding
+  | 'hire'
+  | 'settings'
+  | `quest.${QuestKind}`
+  | `raid.${string}`
+  | `hero.${HeroId}`
+  | `node.${CultureNodeId}`;
 
 /** Why a quest's target cannot be taken yet (said instead of «lit»): a Sich building's unlock, a culture branch's. */
 type Lock = { readonly kind: 'sich'; readonly unlock: SichUnlock } | { readonly kind: 'branch'; readonly key: string };
@@ -198,6 +218,8 @@ interface Aim {
    * no read-out; its rim is the guide's (it stays until the first purchase or a press in the list).
    */
   readonly quiet: boolean;
+  /** The «Ще» page the row is on (UI-11), or null. */
+  readonly page: MorePage | null;
 }
 
 const NODE_BRANCH = new Map(CULTURE_NODES.map((n) => [n.id, n.branch]));
@@ -206,7 +228,7 @@ const branchLockKey = (id: CultureNodeId): string =>
   CULTURE_BRANCHES.find((b) => b.id === NODE_BRANCH.get(id))?.unlockKey ?? '';
 
 /** A world tap's aim: at least half, no read-out. */
-const BASE_AIM = { half: false, full: false, focus: false, quiet: false } as const;
+const BASE_AIM = { half: false, full: false, focus: false, quiet: false, page: null } as const;
 const QUEST_AIM = { ...BASE_AIM, half: true } as const;
 
 /** A quest target as a row to open on; null for a counter with no row (a hint instead). */
@@ -234,15 +256,28 @@ function aimOf(target: QuestTarget): Aim | null {
   }
 }
 
-/** The gear's aim (UI-08): the settings on «Ще», at least half, focused. */
+/** The gear's aim (UI-08, UI-11): «Ще» › Налаштування at full height (a page is full), its region focused. */
 const SETTINGS_AIM: Aim = {
   ...BASE_AIM,
   tab: 'more',
+  page: 'settings',
   key: 'settings',
   building: null,
   locked: null,
+  full: true,
   focus: true,
 };
+
+/** The «Ще» dot followed (UI-11): «Завдання» at full height with the waiting quest lit. */
+const questsAim = (kind: QuestKind): Aim => ({
+  ...BASE_AIM,
+  tab: 'more',
+  page: 'quests',
+  key: `quest.${kind}`,
+  building: null,
+  locked: null,
+  full: true,
+});
 
 /** «До героя»'s aim (M4-16): the hero's card at half, lit and focused. */
 const heroAim = (id: HeroId): Aim => ({
@@ -277,6 +312,12 @@ const isHeroKey = (key: RowKey): key is `hero.${HeroId}` => key.startsWith(HERO_
 const nodeOf = (key: RowKey | null): CultureNodeId | null =>
   key !== null && isNodeKey(key) ? (CULTURE_NODES.find((n) => `${NODE_KEY}${n.id}` === key)?.id ?? null) : null;
 
+const QUEST_KEY = 'quest.';
+const isQuestKey = (key: RowKey): key is `quest.${QuestKind}` => key.startsWith(QUEST_KEY);
+/** The quest a key lights on «Завдання», or null. */
+const questOf = (key: RowKey | null): QuestKind | null =>
+  key === 'quest.chain' ? 'chain' : key === 'quest.chore' ? 'chore' : null;
+
 const RAID_KEY = 'raid.';
 const isRaidKey = (key: RowKey): key is `raid.${string}` => key.startsWith(RAID_KEY);
 /** The raid slot a key lights, or null. */
@@ -284,7 +325,13 @@ const raidSlotOf = (key: RowKey | null): number | null =>
   key !== null && isRaidKey(key) ? Number(key.slice(RAID_KEY.length)) : null;
 /** The building a key is the row of (the world outlines it), or null. */
 const buildingOf = (key: RowKey | null): PlotBuilding | null =>
-  key === null || key === 'hire' || key === 'settings' || isRaidKey(key) || isNodeKey(key) || isHeroKey(key)
+  key === null ||
+  key === 'hire' ||
+  key === 'settings' ||
+  isQuestKey(key) ||
+  isRaidKey(key) ||
+  isNodeKey(key) ||
+  isHeroKey(key)
     ? null
     : key;
 
@@ -363,88 +410,6 @@ function SichList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   );
 }
 
-/** The offline limit the game uses now (seconds), from the breakdown's own fold. */
-const selectOfflineCap = (s: GameState): number => modifierBreakdown(s, 'offlineCapSec').value;
-
-/** «Поки тебе немає»: the offline limit, a tap opens its sources (M4-14, SPEC §3.5 «Подача»). */
-function OfflineLimit() {
-  const { t, dur } = useText();
-  const open = useOpenSources();
-  const cap = useGame(selectOfflineCap);
-  const what = t('ui.sources.field.offlineCapSec');
-  return (
-    <section className={styles.settings}>
-      <h2 className={styles.title}>{t('ui.offline.title')}</h2>
-      <p className={styles.offline}>
-        <span>{what}</span>
-        <button
-          type="button"
-          className={styles.offlineValue}
-          data-chip=""
-          aria-label={t('ui.sources.label', { what, value: dur(cap) })}
-          onClick={() => {
-            open('offlineCapSec');
-          }}
-        >
-          {dur(cap)}
-        </button>
-      </p>
-    </section>
-  );
-}
-
-function Settings() {
-  const { t, lang } = useText();
-  const act = useAct();
-  // A language is set only once its table is here (en is its own chunk): never a half-translated frame. While it
-  // loads the last tap wins; if it fails the language stays as it is, a line says so (a stale deploy also reloads once,
-  // platform/chunkReload.ts) and the next tap tries again. A table that arrives after the sheet unmounted still sets
-  // the language: the player asked for it (the store outlives the component; the status update is then a no-op).
-  const chosen = useRef<Lang>(lang);
-  const [failed, setFailed] = useState(false);
-  const choose = (l: Lang): void => {
-    chosen.current = l;
-    setFailed(false);
-    if (langLoaded(l)) {
-      act({ type: 'setSettings', lang: l });
-      return;
-    }
-    loadLang(l).then(
-      () => {
-        if (chosen.current === l) act({ type: 'setSettings', lang: l });
-      },
-      (error: unknown) => {
-        console.warn('language %s failed to load', l, error);
-        if (chosen.current === l) setFailed(true);
-      },
-    );
-  };
-  return (
-    <section className={styles.settings} data-target="settings" tabIndex={-1} aria-label={t('ui.settings.title')}>
-      <h2 className={styles.title}>{t('ui.settings.title')}</h2>
-      <div className={styles.modes} role="group" aria-label={t('ui.settings.lang')}>
-        {LANGS.map((l) => (
-          <button
-            key={l}
-            type="button"
-            className={styles.mode}
-            lang={l}
-            aria-pressed={l === lang}
-            onClick={() => {
-              choose(l);
-            }}
-          >
-            {t(`lang.${l}`)}
-          </button>
-        ))}
-      </div>
-      <p className={styles.langStatus} role="status">
-        {failed ? t('ui.settings.langFailed') : null}
-      </p>
-    </section>
-  );
-}
-
 /** Layout numbers the sheet needs (css px): the box it lives in, its bar (tabs + border + safe area), the HUD. */
 interface Box {
   readonly h: number;
@@ -500,6 +465,10 @@ export function Panel({
   lead = null,
 }: PanelProps) {
   const [tab, setTab] = useState<Tab>('farm');
+  // The «Ще» page on screen (UI-11, Q4): UI state only, dropped on leaving the tab; `from` = the page just left (its
+  // menu entry takes the focus back).
+  const [page, setPage] = useState<MorePage | null>(null);
+  const [from, setFrom] = useState<MorePage | null>(null);
   // Roving tabindex (manual activation): arrows move focus between the tabs; Enter/Space/click choose one.
   const [focusTab, setFocusTab] = useState<Tab>('farm');
   const [sheet, dispatch] = useReducer(reduceSheet, initial);
@@ -524,10 +493,24 @@ export function Panel({
   const [lit, setLit] = useState<RowKey | null>(null);
 
   const cultureLock = useGame(selectCultureLock);
+  // Red dots (SPEC §6.7, core `tabMarks`): «Січ» when a raid is back — always, also with the sheet open on another tab
+  // (decision 2026-11-28, M4.5: the squad is not seen from «Хутір»); «Культура» (something new to learn, Q13) and «Ще»
+  // (a quest to claim — where the tasks live, §10.3) only while the sheet is down. An idle slot never lights one
+  // (§0.1 П1). Not by colour alone: the tab's description says it. «Культура» before any branch opens has a lock and
+  // the branch's condition, and is still chosen (Q15: the whole tree is information).
+  const collapsed = sheet === 'collapsed';
+  const tabState = useGame(collapsed ? marksDown : marksUp, sameView);
   const select = (next: Tab): void => {
     if (isLocked(next)) {
       // Never a silent dead tap: why it is shut, read out and over the world.
       say(t('ui.kray.soon'), true);
+      return;
+    }
+    setPage(null);
+    setFrom(null);
+    // «Ще» with its dot lit (UI-11): the dot's reason at once — «Завдання», the waiting quest lit.
+    if (next === 'more' && tabState.more) {
+      setAim(questsAim(stripQuestKind(readGame())));
       return;
     }
     // «Культура» before a branch opens (Q15): the condition is said and shown, and the tab opens all the same (its
@@ -746,6 +729,8 @@ export function Panel({
     if (aim.quiet) return undefined;
     setTab(aim.tab);
     setFocusTab(aim.tab);
+    setPage(aim.page);
+    setFrom(null);
     dispatch({ type: aim.full ? 'full' : aim.half ? 'half' : 'open' });
     setCurrent(aim.key);
     setLit(aim.key);
@@ -769,8 +754,10 @@ export function Panel({
     const section = sectionRef.current;
     const find = (): HTMLElement | null => scroll?.querySelector<HTMLElement>(`[data-target="${shown.key}"]`) ?? null;
     const { onReveal: notify, sheet: now, heights: hs, box: b, t: tr } = latest.current;
-    // «Культура» is a lazy chunk (M4-13): its rows may come a moment later — wait for them as for the sheet's height.
-    const waits = shown.tab === 'culture';
+    // «Культура» and the «Ще» pages are lazy chunks (M4-13, UI-11): their rows may come a moment later — wait for them
+    // as for the sheet's height.
+    const waits = shown.tab === 'culture' || shown.page !== null;
+    const marker = shown.page !== null ? `[data-page="${shown.page}"]` : '[data-culture]';
     let told = false;
     const tell = (row: HTMLElement | null): void => {
       if (told || !shown.half || shown.focus) return;
@@ -782,7 +769,7 @@ export function Panel({
       else say(tr('ui.quest.shown', { tab }), false);
     };
     // The lazy tab has come (its heroes block stands): a row it lacks is missing, as on any tab.
-    const loaded = (): boolean => !waits || scroll?.querySelector('[data-culture]') != null;
+    const loaded = (): boolean => !waits || scroll?.querySelector(marker) != null;
     const first = find();
     if (first || loaded()) tell(first);
     if (hs && b && now !== 'full' && shown.building !== null && !shown.quiet)
@@ -838,6 +825,23 @@ export function Panel({
     return stop;
   }, [shown, say]);
 
+  // A «Ще» page (UI-11, Q4): opened from the menu at full height; «‹ Назад», Esc and the system back return to the menu
+  // (one layer per press — the page is on the back stack while the sheet shows it; on the menu Esc collapses the sheet
+  // and the system back is the browser's, Q14). A new page starts at its top.
+  const openPage = (next: MorePage): void => {
+    setPage(next);
+    setFrom(null);
+    dispatch({ type: 'full' });
+  };
+  const backToMenu = (): void => {
+    setFrom(page);
+    setPage(null);
+  };
+  useBackClose(backToMenu, tab === 'more' && page !== null && !collapsed);
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [page]);
+
   // WAI-ARIA tabs, manual activation: arrows and Home/End move the focus; Enter/Space (a click) choose — so a
   // collapsed sheet never opens and the camera never moves while the player only looks along the tabs.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -863,7 +867,6 @@ export function Panel({
     '--sheet-ms': `${String(SHEET.snapMs)}ms`,
     ...(height !== null && { height: `${String(height)}px` }),
   } as CSSProperties;
-  const collapsed = sheet === 'collapsed';
   const marks = { lit: lit ?? guideKey, current };
   // A quest's culture node (M4-16): the tree opens its card — one request per reveal, while it is the current target.
   const currentNode = nodeOf(current);
@@ -871,12 +874,6 @@ export function Panel({
     () => (currentNode === null || shown === null ? null : { id: currentNode }),
     [currentNode, shown],
   );
-  // Red dots (SPEC §6.7, core `tabMarks`): «Січ» when a raid is back — always, also with the sheet open on another tab
-  // (decision 2026-11-28, M4.5: the squad is not seen from «Хутір»); «Культура» (something new to learn, Q13) and «Ще»
-  // (a quest to claim — where the tasks live, §10.3) only while the sheet is down. An idle slot never lights one
-  // (§0.1 П1). Not by colour alone: the tab's description says it. «Культура» before any branch opens has a lock and
-  // the branch's condition, and is still chosen (Q15: the whole tree is information).
-  const tabState = useGame(collapsed ? marksDown : marksUp, sameView);
   const dots: Readonly<Record<Tab, string | null>> = {
     farm: null,
     sich: tabState.sich ? 'ui.raids.claimable' : null,
@@ -1020,6 +1017,17 @@ export function Panel({
             {tab !== 'culture' && <ModeChip mode={mode} onChange={setMode} />}
           </div>
         )}
+        {/* A «Ще» page's head (UI-11): «‹ Назад» to the menu and the page's title. */}
+        {tab === 'more' && page !== null && (
+          <div className={styles.head}>
+            <button type="button" className={styles.back} aria-label={t('ui.back.label')} onClick={backToMenu}>
+              <FrameArt id="control" />
+              <Icon id="back" />
+              <span className={styles.backText}>{t('ui.back')}</span>
+            </button>
+            <h2 className={styles.pageTitle}>{t(`ui.more.${page}`)}</h2>
+          </div>
+        )}
         <div
           ref={scrollRef}
           className={styles.scroll}
@@ -1048,14 +1056,17 @@ export function Panel({
               props={{ mode, picker: <ModeChip mode={mode} onChange={setMode} />, lit, current, openNode }}
             />
           )}
-          {tab === 'more' && (
-            <>
-              <QuestList onGo={onGo} />
-              <Treasury />
-              <OfflineLimit />
-              <Settings />
-            </>
-          )}
+          {tab === 'more' &&
+            (page === null ? (
+              <div className={styles.listPage}>
+                <LazySlot of={MORE_MENU} props={{ onOpen: openPage, from }} />
+                <ListFloor />
+              </div>
+            ) : page === 'quests' ? (
+              <LazySlot key={page} of={QUESTS_PAGE} props={{ onGo, lit: questOf(lit) }} />
+            ) : (
+              <LazySlot key={page} of={PAGE_CHUNKS[page]} props={NO_PROPS} />
+            ))}
         </div>
       </div>
     </section>

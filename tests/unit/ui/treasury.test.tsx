@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// «Ще → Скарбниця» (plan M3-12, §0.1 П5, SPEC §3.4): the relic collection — found ones with their bonus and fact,
+// «Ще › Скарбниця» (plan M3-12, §0.1 П5, SPEC §3.4): the relic collection — found ones with their bonus and fact,
 // unfound ones as a silhouette with where to look (from the shortest tier that can find one) and, when the pity makes
 // the next find sure, «реліквія близько» — the same fact as the map card.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // A no-break space keeps «+5 %» on one line (M3-12 review).
 import { NBSP } from '../../../src/i18n/index.ts';
@@ -11,10 +11,12 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { openMorePage } from './morePage.ts';
 
 const T0 = 1_763_400_000_000;
 
-vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+// The atlases never arrive (an icon keeps its box and id while the page loads lazily, UI-11): pictures by id.
+vi.stubGlobal('fetch', () => new Promise(() => undefined));
 vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
 function game(relics: readonly RelicId[], pity = 0, lang: 'uk' | 'en' = 'uk'): GameState {
@@ -28,15 +30,14 @@ function mount(state: GameState) {
       <Panel />
     </GameProvider>,
   );
-  fireEvent.click(screen.getByRole('tab', { name: /^(Ще|More)/ }));
-  return screen.getByRole('region', { name: /^(Скарбниця|Treasury)$/ });
+  return openMorePage(/^(Скарбниця|Treasury)$/);
 }
 
 afterEach(cleanup);
 
 describe('Скарбниця (M3-12)', () => {
-  it('a found relic: its name, its bonus and fact; an unfound one: a silhouette and where to look', () => {
-    const box = mount(game(['porokhivnytsia']));
+  it('a found relic: its name, its bonus and fact; an unfound one: a silhouette and where to look', async () => {
+    const box = await mount(game(['porokhivnytsia']));
     expect(box.textContent).toContain(`Знайдено 1 з ${String(RELIC_DEFS.length)}`);
     const items = within(within(box).getByRole('list', { name: 'Реліквії' })).getAllByRole('listitem');
     expect(items).toHaveLength(RELIC_DEFS.length);
@@ -57,19 +58,19 @@ describe('Скарбниця (M3-12)', () => {
     expect(box.textContent).not.toContain('реліквія близько');
   });
 
-  it('the pity: one qualifying success short — «Старі козаки кажуть: реліквія близько»', () => {
-    const box = mount(game([], pityThreshold(0) - 1));
+  it('the pity: one qualifying success short — «Старі козаки кажуть: реліквія близько»', async () => {
+    const box = await mount(game([], pityThreshold(0) - 1));
     expect(box.textContent).toContain('Знайдено 0 з');
     expect(box.textContent).toContain('Старі козаки кажуть: реліквія близько');
   });
 
-  it('every relic found: says so, no hint; English', () => {
+  it('every relic found: says so, no hint; English', async () => {
     const all = RELIC_DEFS.map((r) => r.id);
-    const box = mount(game(all));
+    const box = await mount(game(all));
     expect(box.textContent).toContain('Усі реліквії краю знайдено');
     expect(box.textContent).not.toContain('Трапляється');
     cleanup();
-    const en = mount(game([], 0, 'en'));
+    const en = await mount(game([], 0, 'en'));
     expect(en.textContent).toContain('Found 0 of');
     expect(en.textContent).toContain('Unknown relic');
     expect(en.textContent).not.toMatch(/\p{Script=Cyrillic}/u);

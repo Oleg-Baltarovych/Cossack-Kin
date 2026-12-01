@@ -1,0 +1,64 @@
+/* «Ще › Налаштування» (UI-11: the language switch; the rest of the page — UI-12). */
+.settings {
+  padding: calc(6 * var(--px));
+}
+
+.settings:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+.title {
+  composes: sectionHeading from '../skin.module.css';
+  margin: 0 0 calc(6 * var(--px));
+  font-size: inherit;
+  font-weight: normal;
+}
+
+.modes {
+  display: flex;
+  gap: calc(3 * var(--px));
+}
+
+.mode {
+  flex: 1;
+  min-height: var(--tap, 44px);
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-body);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+/* The chosen one: a lighter raised control in the selection's 2-px crimson frame, its shade inside the frame. */
+.mode[aria-pressed='true'] {
+  color: var(--ui-name);
+  background: var(--ui-control-on);
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
+    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi),
+    inset calc(-4 * var(--px)) calc(-4 * var(--px)) 0 var(--ui-bevel-lo);
+}
+
+/* Pressed (SPEC §6.7): down by the shared offset (whole logical px, plan M2-26). */
+.mode:active:not(:disabled) {
+  transform: translateY(var(--press-y));
+}
+
+.mode:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+/* A language that failed to load (its table is a lazy chunk): a live line under the switch, no height while empty. */
+.langStatus {
+  margin: 0;
+  color: var(--ui-body);
+  overflow-wrap: anywhere;
+}
+
+.langStatus:not(:empty) {
+  margin-top: calc(6 * var(--px));
+}

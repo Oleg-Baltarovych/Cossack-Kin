@@ -18,6 +18,7 @@ import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { coinsFor } from '../../../src/ui/coins.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { openMorePage } from './morePage.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -62,10 +63,8 @@ function mount(state: GameState, props: PanelProps = {}): { store: GameStore; un
 /** A claim's button (the title of a line is a button too since M3-15). */
 const CLAIM = /^(Забрати|Зарахувати)/;
 const strip = () => screen.getByRole('region', { name: 'Завдання' });
-const openMore = () => {
-  fireEvent.click(screen.getByRole('tab', { name: 'Ще' }));
-  return screen.getByRole('region', { name: 'Завдання' });
-};
+/** «Ще» › «Завдання» (a lazy page since UI-11). */
+const openMore = () => openMorePage('Завдання');
 const description = (el: HTMLElement): string =>
   (el.getAttribute('aria-describedby') ?? '')
     .split(' ')
@@ -120,9 +119,9 @@ describe('the one-line strip over the lists (M2-25, SPEC §10.3)', () => {
 });
 
 describe('both quests on «Ще» (M2-25 review)', () => {
-  it('the chain step and the chore, each with its kind and its progress in words', () => {
+  it('the chain step and the chore, each with its kind and its progress in words', async () => {
     mount(game());
-    const board = openMore();
+    const board = await openMore();
     const [chain, chore] = within(board).getAllByRole('listitem');
     if (!chain || !chore) throw new Error('two lines');
     expect(chain.textContent).toContain('Наказ кошового: 0 з 1');
@@ -130,9 +129,9 @@ describe('both quests on «Ще» (M2-25 review)', () => {
     expect(chore.textContent).toMatch(/хвилин[аи]? (доходу|слави)/);
   });
 
-  it('the 11th chore of the day: grey «Зарахувати» with the short limit note as its description; it pays nothing', () => {
+  it('the 11th chore of the day: grey «Зарахувати» with the short limit note as its description; it pays nothing', async () => {
     const { store } = mount(spent(choreDone(game())));
-    const chore = within(openMore()).getAllByRole('listitem')[1];
+    const chore = within(await openMore()).getAllByRole('listitem')[1];
     if (!chore) throw new Error('no chore line');
     // The note replaces the reward: said once, not twice.
     expect(chore.textContent).toContain('Ліміт нагород на сьогодні: нічого не дасть.');
@@ -147,9 +146,9 @@ describe('both quests on «Ще» (M2-25 review)', () => {
     expect(within(screen.getByRole('region', { name: 'Завдання' })).getByRole('status').textContent).toBe('');
   });
 
-  it('the limit note shows before the chore is done too (the warning comes first)', () => {
+  it('the limit note shows before the chore is done too (the warning comes first)', async () => {
     mount(spent(game()));
-    const chore = within(openMore()).getAllByRole('listitem')[1];
+    const chore = within(await openMore()).getAllByRole('listitem')[1];
     expect(chore?.textContent).toContain('Ліміт нагород на сьогодні');
     expect(within(chore ?? document.body).queryByRole('button', { name: CLAIM })).toBeNull();
   });
@@ -330,9 +329,9 @@ describe('coins to the counter on a claim (M2-25, M2-26)', () => {
     expect(within(strip()).getByRole('status').textContent).toMatch(/^Отримано: \+/);
   });
 
-  it('a chore past the limit pays nothing: no coins', () => {
+  it('a chore past the limit pays nothing: no coins', async () => {
     mount(spent(choreDone(game())));
-    fireEvent.click(within(openMore()).getByRole('button', { name: 'Зарахувати справу без нагороди' }));
+    fireEvent.click(within(await openMore()).getByRole('button', { name: 'Зарахувати справу без нагороди' }));
     expect(document.querySelectorAll('[data-coin]')).toHaveLength(0);
   });
 });

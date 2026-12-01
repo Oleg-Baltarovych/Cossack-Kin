@@ -117,7 +117,8 @@ describe('saved en whose table fails at start', () => {
 });
 
 describe('Settings language switch with a lazy en table', () => {
-  function mount(m: Awaited<ReturnType<typeof fresh>>) {
+  /** «Ще» › «Налаштування» (lazy menu and page, UI-11), the switch on screen. */
+  async function mount(m: Awaited<ReturnType<typeof fresh>>) {
     const store = m.createStore(m.createInitialState({ seed: 1, now: T0 }));
     render(
       <m.GameProvider store={store} now={() => T0}>
@@ -125,12 +126,14 @@ describe('Settings language switch with a lazy en table', () => {
       </m.GameProvider>,
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Ще' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Налаштування' })); // no HUD here: the menu's entry
+    await screen.findByRole('button', { name: 'English' });
     return store;
   }
 
   it('applies en only once its table has loaded', async () => {
     const m = await fresh();
-    const store = mount(m);
+    const store = await mount(m);
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     // Not yet: the state (and every string) stays uk while the table loads.
     expect(store.getState().settings.lang).toBe('uk');
@@ -141,7 +144,7 @@ describe('Settings language switch with a lazy en table', () => {
   it('a failed load leaves the language as it is and says so; the next tap tries again', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const m = await fresh();
-    const store = mount(m);
+    const store = await mount(m);
     chunk.mode = 'fail';
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(await screen.findByText('Мову не завантажено. Спробуйте ще раз.')).toBeTruthy();
@@ -157,7 +160,7 @@ describe('Settings language switch with a lazy en table', () => {
 
   it('the last tap wins: uk tapped while en still loads stays uk', async () => {
     const m = await fresh();
-    const store = mount(m);
+    const store = await mount(m);
     chunk.mode = 'gate';
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     await vi.waitFor(() => {
