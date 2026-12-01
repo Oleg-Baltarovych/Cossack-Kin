@@ -44,7 +44,7 @@ const cuts = (page: Page) =>
     }
     // Words only (the pixel-art layers overhang on purpose, `frameFit`).
     for (const e of body.querySelectorAll<HTMLElement>('p, span, h2, h3, li')) {
-      if (e.closest('[aria-hidden="true"]') || (e.textContent ?? '').trim() === '') continue;
+      if (e.closest('[aria-hidden="true"]') || e.textContent.trim() === '') continue;
       const r = e.getBoundingClientRect();
       if (r.width > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5)) out.push(`off screen: ${e.textContent}`);
       if (e.scrollWidth > e.clientWidth + 0.5 && getComputedStyle(e).overflow !== 'visible')
