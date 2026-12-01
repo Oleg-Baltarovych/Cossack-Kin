@@ -94,7 +94,7 @@ test.describe('UI-09 HUD chips', () => {
           await page.keyboard.press('Escape');
           await expect(c.open).toHaveCount(0);
         } else {
-          // The gear leads to «Ще» › settings and opens no window.
+          // The gear leads to «Ще» › the Settings page (UI-11) and opens no window.
           await expect(page.getByRole('tab', { name: 'Ще' })).toHaveAttribute('aria-selected', 'true');
           await expect(page.getByRole('dialog')).toHaveCount(0);
           await page.getByRole('tab', { name: 'Хутір' }).click();

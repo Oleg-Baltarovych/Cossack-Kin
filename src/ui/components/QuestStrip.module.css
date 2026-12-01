@@ -185,3 +185,17 @@
 .said {
   composes: srOnly from '../a11y.module.css';
 }
+
+/* «Завдання» page (UI-11): a line keeps its tokens whole — at larger text on 360 «Наказ кошового: 1 з 1» and «Забрати»
+   do not fit side by side, so the button drops under the text (right-aligned) rather than cut the token. */
+.board .line {
+  flex-wrap: wrap;
+}
+
+.board .text {
+  min-width: min-content;
+}
+
+.board .claim {
+  margin-left: auto;
+}
