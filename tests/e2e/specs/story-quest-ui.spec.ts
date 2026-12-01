@@ -54,7 +54,8 @@ const questProblems = (page: Page, board: 'strip' | 'more') =>
       // One line: the tap target and 2 × 3 logical px of padding (+ the border); a two-line title fits inside.
       const limit = tap + 7 * px + 1;
       if (box.offsetHeight > limit) out.push(`strip ${String(box.offsetHeight)} px > ${String(limit)}`);
-      const scroll = box.parentElement?.querySelector<HTMLElement>('ul')?.parentElement;
+      // The list's scroller (the strip stands in the sheet's head beside the buy-amount chip since UI-10).
+      const scroll = box.closest('[role="tabpanel"]')?.querySelector<HTMLElement>('[data-scroll]');
       const row = document.querySelector<HTMLElement>('[role="tabpanel"] li[data-building]');
       if (!scroll || !row) out.push('no list');
       else if (row.getBoundingClientRect().bottom > scroll.getBoundingClientRect().bottom + 0.5)
