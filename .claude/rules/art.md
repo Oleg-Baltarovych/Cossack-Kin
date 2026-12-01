@@ -39,3 +39,4 @@ paths:
 ## Checks
 - `pnpm sprites:sheet <id>` / `pnpm sprites:strip <id>` to look; `pnpm sprites` prints SHA-256 per file — two runs must match.
 - Before merging any art task run the whole `@screens` matrix (or dispatch it in CI), not only the new task's shots: sprites have broken older checks on main.
+- DOM icon sheets are scaled ×3 by CSS at dpr 3: a non-power-of-two sheet height (56, 60, 72, 80, 96 measured) splits a glyph row. `nav` is in `POT_ATLASES` (128×64); a DOM sheet that fails hud.spec's block guard joins it.
