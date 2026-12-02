@@ -119,7 +119,12 @@ test.describe('UI-14 hero titles', () => {
         const titles = await heroes.locator('[data-come] [data-title]').evaluateAll((ps) =>
           ps.map((p) => ({
             text: p.textContent,
-            cut: p.scrollWidth > p.clientWidth || getComputedStyle(p).textOverflow === 'ellipsis',
+            // Never cut: not wider than its box, not clipped below (a line clamp), no ellipsis, no clamp.
+            cut:
+              p.scrollWidth > p.clientWidth ||
+              p.scrollHeight > p.clientHeight + 1 ||
+              getComputedStyle(p).textOverflow === 'ellipsis' ||
+              !['none', ''].includes(getComputedStyle(p).getPropertyValue('-webkit-line-clamp')),
           })),
         );
         expect(titles).toHaveLength(3);

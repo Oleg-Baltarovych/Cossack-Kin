@@ -76,18 +76,28 @@ export function amountLine(text: Text, a: EffectAmount): string {
   return amountWith(text, a, a.after === null ? null : amountText(text, a, a.after));
 }
 
+const NOW_MARK = '\u{E001}';
+
 /**
- * `amountLine` split so its change wraps whole: `glue` is the word before the value after (the arrow) through the end
- * of the line — «→ 3 год 52 хв» never leaves a word of a duration behind. At the max (or a locale whose change line
- * has no `{after}`) the whole line is `head`.
+ * `amountLine` split so its change wraps whole: `glue` runs from the value now through the arrow and the value after to
+ * the end of the line — «75,1 → 76,2» never breaks before the arrow (UI-14 art review) and «→ 3 год 52 хв» never
+ * leaves a word of a duration behind. At the max (or a locale whose change line lacks `{now}` before `{after}`) the
+ * whole line is `head`.
  */
 export function amountLineParts(text: Text, a: EffectAmount): { readonly head: string; readonly glue: string } {
-  if (a.after === null) return { head: amountLine(text, a), glue: '' };
-  const line = amountWith(text, a, AFTER_MARK);
+  const whole = { head: amountLine(text, a), glue: '' };
+  if (a.after === null) return whole;
+  const tier = a.unit === 'raidSec' ? { tier: text.t(`raid.tier.${a.tier}.name`) } : {};
+  const line = text.t(`ui.amount.${a.unit}.change`, { ...tier, now: NOW_MARK, after: AFTER_MARK });
+  const n = line.indexOf(NOW_MARK);
   const at = line.indexOf(AFTER_MARK);
-  if (at < 0) return { head: amountLine(text, a), glue: '' };
-  const [head, arrow] = lastToken(line.slice(0, at));
-  return { head, glue: arrow + amountText(text, a, a.after) + line.slice(at + AFTER_MARK.length) };
+  if (n < 0 || at < n) return whole;
+  const glue =
+    amountText(text, a, a.now) +
+    line.slice(n + NOW_MARK.length, at) +
+    amountText(text, a, a.after) +
+    line.slice(at + AFTER_MARK.length);
+  return { head: line.slice(0, n), glue };
 }
 
 export const sameBig = (a: Big | null, b: Big | null): boolean => (a === null || b === null ? a === b : a.eq(b));
