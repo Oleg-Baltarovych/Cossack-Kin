@@ -11,11 +11,14 @@ export const moreBack = (page: Page): Locator =>
   page.getByRole('button', { name: /^(Назад до меню «Ще»|Back to the «More» menu)$/u });
 
 /**
- * Chooses «Ще» (`tab` = its name in the page's language) and opens the page whose entry is `entry`; resolves to the
+ * Chooses «Ще» (from any sheet state) (`tab` = its name in the page's language) and opens the page whose entry is `entry`; resolves to the
  * page's region (named `region`, the entry's name by default) once it is in and the sheet stands full.
  */
 export async function openMorePage(page: Page, tab: string, entry: string, region = entry): Promise<Locator> {
   await page.getByRole('tab', { name: tab }).click();
+  // The sheet down with a claim waiting: «Ще» leads straight to «Завдання» (its dot followed) — back to the menu.
+  await expect(moreMenu(page).or(moreBack(page))).toBeVisible();
+  if (await moreBack(page).isVisible()) await moreBack(page).click();
   await moreMenu(page).getByRole('button', { name: entry, exact: true }).click();
   const body = page.getByRole('region', { name: region, exact: true });
   await expect(body).toBeVisible();

@@ -197,7 +197,9 @@ test.describe('M3-12 chest, return window, treasury @screens', () => {
       await shot(page, `return-${lang}`);
       await back.getByRole('button', { name: T[lang].collect }).click();
 
-      // «Ще» › «Скарбниця» (a lazy page at full height since UI-11).
+      // «Ще» › «Скарбниця» (a lazy page at full height since UI-11). A paused clock holds React's Suspense commit (a
+      // timer): let it run before a lazy chunk.
+      await page.clock.resume();
       const treasury = await openMorePage(page, T[lang].more, T[lang].treasury);
       // One niche per relic in content (M4-06 added «Кобза діда»): never a literal count.
       await expect(treasury.getByRole('listitem')).toHaveCount(RELIC_IDS.length);
