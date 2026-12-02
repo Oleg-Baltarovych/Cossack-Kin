@@ -36,6 +36,13 @@ describe('the рушник stands in exactly three places (ADR 014)', () => {
         found.set(place, set);
       }
     }
+    // A computed or moved prop (`place={x}`, `className=… place=…`) would slip past the literal match: every opening tag
+    // must be one the literal form counted.
+    for (const { file, text } of files) {
+      const tags = text.match(/<Rushnyk\b/g)?.length ?? 0;
+      const literal = text.match(/<Rushnyk\s+place="\w+"/g)?.length ?? 0;
+      expect(tags, `${file}: every <Rushnyk> names its place first, as a literal`).toBe(literal);
+    }
     expect([...found.keys()].sort()).toEqual(Object.keys(ALLOWED).sort());
     for (const [place, at] of Object.entries(ALLOWED))
       expect([...(found.get(place) ?? [])].sort(), place).toEqual([...at].sort());
@@ -43,6 +50,12 @@ describe('the рушник stands in exactly three places (ADR 014)', () => {
 
   it('the рушник piece and the stitch colour are drawn nowhere else', () => {
     for (const { file, text } of files) {
+      // Every FrameArt names its piece as a literal (`id={x}` would hide a рушник), and only Rushnyk.tsx draws this one.
+      const arts = text.match(/<FrameArt\b/g)?.length ?? 0;
+      const literal = text.match(/<FrameArt\s+id="[\w-]+"/g)?.length ?? 0;
+      // The debug `?frames` page draws every piece by its id (dev/test only, compiled out of dist/).
+      if (file !== 'components/FrameArt.tsx' && file !== 'debug/FramesPage.tsx')
+        expect(arts, `${file}: <FrameArt id="…"> as a literal`).toBe(literal);
       if (file !== 'components/Rushnyk.tsx') expect(text, file).not.toMatch(/<FrameArt\s+id="rushnyk"/);
       // The crimson stitch is the HUD strip's fringe only; the section's old running stitch is gone.
       if (file.endsWith('.css') && file !== 'components/Hud.module.css')

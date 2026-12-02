@@ -208,7 +208,7 @@ describe('ReturnModal: «Що далі» (UI-13, UX audit H6)', () => {
     expect(screen.queryByRole('button', { name: 'До Січі' })).toBeNull();
   });
 
-  it('a squad back with its chest: «До Січі» (wood, not gold) claims the return and leads to the Sich', () => {
+  it('«До Січі» does two things: claims the return (the purse grows, the window closes), then leads to the Sich', () => {
     const onSich = vi.fn();
     const now = T0 + HOUR;
     const back = applyOffline(withSlots([{ kind: 'running', raid: raid(T0) }, idle, idle]), now).state;
@@ -225,9 +225,44 @@ describe('ReturnModal: «Що далі» (UI-13, UX audit H6)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('a clock set back: no «Що далі» (nothing was counted)', () => {
+  it('a clock set back: no «Що далі» while nothing waits (nothing was counted)', () => {
     mount(applyOffline(farm(), T0 - HOUR).state, T0 - HOUR, vi.fn());
     expect(screen.queryByRole('heading', { name: 'Що далі' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'До Січі' })).toBeNull();
+  });
+
+  it('a clock set back with a squad back: the chest still waits — «Що далі» with «До Січі», no limit line', () => {
+    const back = applyOffline(withSlots([{ kind: 'returned', raid: raid(T0 - 2 * HOUR) }, idle, idle]), T0 - HOUR);
+    expect(back.state.returnReport?.reason).toBe('clockBack');
+    mount(back.state, T0 - HOUR, vi.fn());
+    screen.getByRole('heading', { name: 'Що далі' });
+    screen.getByRole('button', { name: 'До Січі' });
+    expect(screen.getByRole('dialog').textContent).not.toContain('Офлайн-ліміт');
+  });
+
+  it('«До Січі» is described by the raids line: readers hear where it leads (the chests waiting there)', () => {
+    mount(
+      applyOffline(withSlots([{ kind: 'running', raid: raid(T0) }, idle, idle]), T0 + HOUR).state,
+      T0 + HOUR,
+      vi.fn(),
+    );
+    const lead = screen.getByRole('button', { name: 'До Січі' });
+    const said = (lead.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id));
+    expect(said.map((el) => el?.textContent).join(' ')).toMatch(/чекає на Січі/u);
+  });
+
+  it('Esc (and «Назад») with «До Січі» shown only claims: it never leads', () => {
+    const onSich = vi.fn();
+    const now = T0 + HOUR;
+    const store = mount(
+      applyOffline(withSlots([{ kind: 'running', raid: raid(T0) }, idle, idle]), now).state,
+      now,
+      onSich,
+    );
+    screen.getByRole('button', { name: 'До Січі' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(store.getState().returnReport).toBeNull();
+    expect(onSich).not.toHaveBeenCalled();
   });
 
   it('English', () => {
