@@ -8,10 +8,6 @@
   composes: dialog from './ReturnModal.module.css';
 }
 
-.title {
-  composes: title from './ReturnModal.module.css';
-}
-
 .body {
   composes: body scroll from './ReturnModal.module.css';
   padding: calc(6 * var(--px));

@@ -8,10 +8,6 @@
   composes: dialog from './ReturnModal.module.css';
 }
 
-.title {
-  composes: title from './ReturnModal.module.css';
-}
-
 .claim {
   composes: claim from './ReturnModal.module.css';
 }
@@ -121,17 +117,18 @@
   overflow-wrap: anywhere;
 }
 
-/* A relic: its own beat — a sunken card with the relic ×2, its name, its bonus and a fact (gold is only
-   for buy and claim, ADR 014). */
+/* A relic: its own beat — its legend on `parchment` (UI-13, ADR 014: a document): the relic ×2, its name, its bonus
+   and a fact in ink, the text clear of the 8-px worn corners (gold is only for buy and claim). A FrameArt host. */
 .relic {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: calc(6 * var(--px));
-  padding: calc(6 * var(--px));
-  background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  padding: calc(8 * var(--px)) calc(10 * var(--px));
+  color: var(--ui-parch-ink);
+  background: var(--ui-parchment);
 }
 
 .relicText {
@@ -143,16 +140,16 @@
 }
 
 .relicHead {
-  color: var(--ui-heading);
+  color: var(--ui-parch-head);
 }
 
 .relicName {
   font-size: var(--font-m);
-  color: var(--ui-title);
+  color: var(--ui-parch-ink);
 }
 
 .fact {
-  color: var(--ui-desc);
+  color: var(--ui-parch-soft);
 }
 
 /* The whole loot in words, for screen readers only. */

@@ -24,6 +24,7 @@ import { useText } from '../hooks/useText.ts';
 import { useTransferHost } from '../transferHost.ts';
 import { ConfirmWindow } from './ConfirmWindow.tsx';
 import styles from './SettingsPage.module.css';
+import { SectionHeading } from './Rushnyk.tsx';
 
 /** The exported file's name. */
 const FILE_NAME = 'cossack-kin-save.txt';
@@ -259,9 +260,9 @@ export function SaveTransfer() {
   return (
     <>
       <div className={styles.block} role="group" aria-labelledby={`${pasteId}-h`}>
-        <h3 id={`${pasteId}-h`} className={styles.title}>
+        <SectionHeading id={`${pasteId}-h`} className={styles.title}>
           {t('ui.settings.save')}
-        </h3>
+        </SectionHeading>
         <p className={styles.note}>{t('ui.settings.save.desc')}</p>
         <ExportButtons read={read} onLine={setLine} />
         <label className={styles.label} htmlFor={pasteId}>
@@ -327,9 +328,9 @@ export function SaveTransfer() {
       </div>
 
       <div className={styles.block} role="group" aria-labelledby={`${resetDescId}-h`}>
-        <h3 id={`${resetDescId}-h`} className={styles.title}>
+        <SectionHeading id={`${resetDescId}-h`} className={styles.title}>
           {t('ui.settings.reset')}
-        </h3>
+        </SectionHeading>
         <p id={resetDescId} className={styles.note}>
           {t('ui.settings.reset.desc')}
         </p>

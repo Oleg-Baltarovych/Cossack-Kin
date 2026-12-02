@@ -3,14 +3,14 @@
 import { START } from '../../content/economy.ts';
 import { t } from '../../i18n/index.ts';
 import styles from './ReturnModal.module.css';
+import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 
 function Screen({ kind }: { kind: 'tab.elsewhere' | 'start.error' }) {
   return (
     <div className={styles.backdrop}>
       <section className={styles.dialog} role="alertdialog" aria-labelledby="screen-title">
-        <h2 id="screen-title" className={styles.title}>
-          {t(START.lang, `${kind}.title`)}
-        </h2>
+        <WindowArt />
+        <WindowTitle id="screen-title">{t(START.lang, `${kind}.title`)}</WindowTitle>
         <div className={styles.body}>
           <p>{t(START.lang, `${kind}.body`)}</p>
         </div>

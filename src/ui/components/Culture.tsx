@@ -22,6 +22,7 @@ import { ShortBy } from './ShortBy.tsx';
 import { Portrait } from './Portrait.tsx';
 import { CultureTree } from './CultureTree.tsx';
 import styles from './Culture.module.css';
+import { SectionHeading } from './Rushnyk.tsx';
 
 /** The threshold `{n}` of a hero's «Прийде, коли…» (null: a trigger without a number). */
 function triggerN(u: StoryTrigger | null): number | null {
@@ -206,9 +207,9 @@ function Heroes({
     <section className={styles.block} aria-labelledby={headingId} data-culture="">
       {/* The heading and the buy-amount chip on one line (UI-10): the picker takes no row of its own. */}
       <div className={styles.headRow}>
-        <h2 id={headingId} className={styles.heading}>
+        <SectionHeading as="h2" id={headingId} className={styles.heading}>
           {t('ui.heroes.title')}
-        </h2>
+        </SectionHeading>
         {picker}
       </div>
       <ul className={styles.list}>

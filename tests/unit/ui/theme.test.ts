@@ -126,8 +126,12 @@ describe('colour roles (M4-16a, ADR 014)', () => {
       const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
       return (hi + 0.05) / (lo + 0.05);
     };
-    for (const role of ['parch-ink', 'parch-soft', 'parch-head'] as const)
+    // UI-13: document windows (story beats, the return window, the relic's legend) add a gain and a quiet line.
+    for (const role of ['parch-ink', 'parch-soft', 'parch-head', 'parch-gain'] as const)
       expect(ratio(colors[role], colors.parchment), role).toBeGreaterThanOrEqual(4.5);
+    // UI-13: the road bar's fill is its own role, never the buy gold, and reads against the bar's ink (≥ 3:1, a graphic).
+    expect(UI_ROLES.progress[0]).not.toBe('gold');
+    expect(ratio(colors.progress, colors.edge)).toBeGreaterThanOrEqual(3);
     // UI-12: the dangerous buttons' words on their faces, the future-save value on the summary card, the plaque's «!».
     for (const [text, fill] of [
       ['danger-text', 'danger'],

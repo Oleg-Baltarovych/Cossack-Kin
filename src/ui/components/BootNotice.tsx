@@ -6,6 +6,7 @@ import type { BootNotice as Notice } from '../../platform/saves.ts';
 import { useBackClose } from '../backStack.ts';
 import { useText } from '../hooks/useText.ts';
 import styles from './ReturnModal.module.css';
+import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 
 export function BootNotice({ notice, onClose }: { notice: Exclude<Notice, 'none'> | 'none'; onClose: () => void }) {
   const { t } = useText();
@@ -23,9 +24,8 @@ export function BootNotice({ notice, onClose }: { notice: Exclude<Notice, 'none'
         aria-labelledby={titleId}
         aria-describedby={bodyId}
       >
-        <h2 id={titleId} className={styles.title}>
-          {t(`boot.${notice}.title`)}
-        </h2>
+        <WindowArt />
+        <WindowTitle id={titleId}>{t(`boot.${notice}.title`)}</WindowTitle>
         <div id={bodyId} className={styles.body}>
           <p>{t(`boot.${notice}.body`)}</p>
         </div>

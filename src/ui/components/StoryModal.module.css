@@ -8,10 +8,6 @@
   composes: dialog from './ReturnModal.module.css';
 }
 
-.title {
-  composes: title from './ReturnModal.module.css';
-}
-
 .gains {
   composes: gains from './ReturnModal.module.css';
 }
@@ -26,6 +22,10 @@
 
 /* The text flows beside the portrait and under it; it scrolls when the window meets the screen's height (the reward
    and the button stay in view). */
+.doc {
+  composes: doc from './ReturnModal.module.css';
+}
+
 .body {
   composes: scroll from './ReturnModal.module.css';
   display: flow-root;
@@ -73,38 +73,11 @@
   mask-repeat: no-repeat;
 }
 
-/* The window's buttons: «Гаразд» alone fills the row as before; with «До героя» (M4-16) they share it and wrap under
-   each other when the words do not fit (360 px, larger text). */
+/* The window's buttons and «До героя» (M4-16): the shared row and wood lead (ReturnModal.module.css). */
 .actions {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(4 * var(--px));
+  composes: actions from './ReturnModal.module.css';
 }
 
-.actions > button {
-  flex: 1 1 auto;
-}
-
-/* «До героя» leads somewhere, it buys or claims nothing: a raised wood control (ADR 014), not gold. */
 .lead {
-  min-height: var(--tap, 44px);
-  padding: calc(4 * var(--px));
-  font: inherit;
-  word-spacing: inherit;
-  color: var(--ui-name);
-  background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
-  cursor: pointer;
-}
-
-.lead:active {
-  transform: translateY(var(--press-y));
-  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
-}
-
-.lead:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  composes: lead from './ReturnModal.module.css';
 }

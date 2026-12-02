@@ -6,6 +6,7 @@
 import { useText } from '../hooks/useText.ts';
 import styles from './AboutPage.module.css';
 import { FrameArt } from './FrameArt.tsx';
+import { SectionHeading } from './Rushnyk.tsx';
 
 interface Credit {
   /** The library as its project names itself. */
@@ -49,7 +50,7 @@ export function AboutPage() {
           <p className={styles.soft}>{t('about.made')}</p>
         </div>
         <div className={styles.block}>
-          <h3 className={styles.title}>{t('about.libs')}</h3>
+          <SectionHeading className={styles.title}>{t('about.libs')}</SectionHeading>
           <ul className={styles.list}>
             {CREDITS.map((c) => (
               <li key={c.name}>
@@ -61,12 +62,12 @@ export function AboutPage() {
           </ul>
         </div>
         <div className={styles.block}>
-          <h3 className={styles.title}>{t('about.font')}</h3>
+          <SectionHeading className={styles.title}>{t('about.font')}</SectionHeading>
           <p className={styles.name}>Press Start 2P</p>
           <p className={styles.soft}>{t('about.license', { holder: 'Cody Boisclair', license: 'SIL OFL 1.1' })}</p>
         </div>
         <div className={styles.block}>
-          <h3 className={styles.title}>{t('about.refs')}</h3>
+          <SectionHeading className={styles.title}>{t('about.refs')}</SectionHeading>
           <p className={styles.soft}>{t('about.refs.text')}</p>
         </div>
       </section>

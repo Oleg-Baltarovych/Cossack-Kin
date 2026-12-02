@@ -1,4 +1,5 @@
-/* Return window (SPEC §3.8): a wood panel over a dimmed world; it takes every tap until claimed. */
+/* Return window (SPEC §3.8) and the look every centred window composes: an oak-framed board over a dimmed world; it
+   takes every tap until claimed. */
 .backdrop {
   position: absolute;
   inset: 0;
@@ -24,9 +25,13 @@
   background: color-mix(in srgb, var(--ui-scrim-night) 80%, transparent);
 }
 
-/* Never taller than the screen (small phones, larger text): the body scrolls, the title and the button stay. A
-   `panel` body in an ink border, lit from the top-left (raised), under the title's plaque. */
+/* Never taller than the screen (small phones, larger text): the body scrolls, the title and the button stay. The oak
+   `frame` (its «зубці» lip at the foot, ADR 014) over a plank `panel` that stops above the teeth (WindowChrome.tsx):
+   a FrameArt host — positioned, isolated, no border; its width stays even in logical px (the frame repeats along x:
+   336 on 360, 300 on 390; 412@3.5 is fractional and `frameFit` overhangs). */
 .dialog {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   max-width: calc(300 * var(--px));
   max-height: 100%;
@@ -36,9 +41,16 @@
   gap: calc(8 * var(--px));
   padding: calc(10 * var(--px));
   color: var(--ui-body);
+}
+
+/* The planks under the frame (their own layer under the frame's): the fallback colour until the PNG is in. */
+.board {
+  position: absolute;
+  inset: 0 0 calc(2 * var(--px)) 0;
+  isolation: isolate;
+  z-index: -2;
   background: var(--ui-panel);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  pointer-events: none;
 }
 
 /* A window that opens on its own takes the focus itself (tabindex -1), not its button: no ring on the call to action
@@ -47,20 +59,30 @@
   outline: none;
 }
 
-/* The title band (ADR 014): a dark plaque across the window inside its bevel, 2 px of crimson and 1 px of gold under it
-   (in its own bottom padding). Shared by every window that composes it, and by the tier banner's recipe. */
+/* The title (ADR 014 place 1 of 3): a nailed `plaque` across the window inside the frame's 3-px top and 4-px sides
+   (its width = the window's − 8: even), the рушник hanging from the middle of its foot into the gap under it. Shared
+   by every window that composes it. */
 .title {
-  margin: calc(-9 * var(--px)) calc(-9 * var(--px)) 0;
-  padding: calc(6 * var(--px)) calc(9 * var(--px)) calc(9 * var(--px));
+  position: relative;
+  /* Over the page below it: the рушник hangs past the plaque's foot. */
+  z-index: 1;
+  isolation: isolate;
+  margin: calc(-7 * var(--px)) calc(-6 * var(--px)) 0;
+  padding: calc(6 * var(--px)) calc(9 * var(--px)) calc(8 * var(--px));
   font-size: var(--font-m);
   font-weight: normal;
   line-height: 1.2;
   color: var(--ui-title);
   text-align: center;
   background: var(--ui-frame);
-  box-shadow:
-    inset 0 calc(-1 * var(--px)) 0 var(--ui-band-gold),
-    inset 0 calc(-3 * var(--px)) 0 var(--ui-select);
+}
+
+/* `.title` first: the strip's own module may load after this one. Half of it over the plaque's foot, centred on whole
+   logical px (its width `--rw` is even). */
+.title .titleRushnyk {
+  position: absolute;
+  bottom: calc(-3 * var(--px));
+  left: calc(50% - var(--rw) / 2 * var(--px));
 }
 
 .title,
@@ -87,8 +109,97 @@
   margin: 0;
 }
 
+/* A document window's page (ADR 014: story beats, the return window, a relic's legend): `parchment` inset in the
+   wood, the text clear of its 8-px worn corners. Ink on thatch 6: `parch-ink` words, `parch-soft` quiet lines,
+   `parch-gain` gains (each ≥ 4.5:1, theme.test). A FrameArt host; its body scrolls inside it. */
+.doc {
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--px));
+  padding: calc(8 * var(--px)) calc(10 * var(--px));
+  color: var(--ui-parch-ink);
+  background: var(--ui-parchment);
+}
+
+/* The limit cut the absence: a fact in the quiet ink, not a warning (UX audit H6). */
 .capped {
-  color: var(--ui-calm);
+  color: var(--ui-parch-soft);
+}
+
+/* Gains on the page: a ruled list, not a card (the reward inset is no list card — UI audit 7). */
+.doc .gains {
+  padding: calc(4 * var(--px)) 0 0;
+  background: none;
+  border: none;
+  border-top: var(--px) solid var(--ui-parch-soft);
+  box-shadow: none;
+}
+
+.doc .gain dt {
+  color: var(--ui-parch-soft);
+}
+
+.doc .gain dd {
+  color: var(--ui-parch-gain);
+}
+
+/* «Що далі» (UI-13, UX audit H6): on the wood under the page — the way on and the offline limit as a plain fact. */
+.next {
+  flex: none;
+  display: grid;
+  gap: calc(4 * var(--px));
+  line-height: 1.5;
+}
+
+.next p,
+.next h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: normal;
+}
+
+.fact {
+  color: var(--ui-desc);
+}
+
+/* A window's buttons: the call to action alone fills the row; with a lead («До Січі», «До героя») they share it and
+   wrap under each other when the words do not fit (360 px, larger text). */
+.actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--px));
+}
+
+.actions > button {
+  flex: 1 1 auto;
+}
+
+/* A lead goes somewhere, it buys or claims nothing: a raised wood control (ADR 014), not gold. */
+.lead {
+  min-height: var(--tap, 44px);
+  padding: calc(4 * var(--px));
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.lead:active {
+  transform: translateY(var(--press-y));
+  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
+}
+
+.lead:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
 }
 
 .gains {

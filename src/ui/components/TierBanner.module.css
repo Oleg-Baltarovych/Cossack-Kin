@@ -1,5 +1,5 @@
-/* «Тір II» banner (plan M2-12): the windows' title plaque under the HUD (ADR 014: dark wood, 2 px of crimson and 1 px
-   of gold along its foot), centred, never in the way of taps. */
+/* «Тір II» banner (plan M2-12; UI-13): a nailed `plaque` under the HUD (ADR 014 — the windows' title board, without
+   the рушник: that stays in its three places), centred, never in the way of taps. */
 .region {
   position: absolute;
   /* Just under the HUD strip: its measured height (safe area included), the shared `--hud-h` token (M2-13). */
@@ -12,25 +12,33 @@
 }
 
 .banner {
+  /* A FrameArt host (positioned, isolated, no border). One width for every name: the plaque repeats along x, so the
+     box keeps an even logical width (`repeatFits`) — 240 fits every phone's region (≥ 344) and wraps the longest
+     name, «Вали, частокіл і брама», once. */
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
   margin: 0;
-  padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(7 * var(--px));
+  width: calc(240 * var(--px));
   max-width: 100%;
-  /* Two lines at most (the longest name, «Вали, частокіл і брама», wraps once on 360 px); never taller. */
-  max-height: calc(2 * 1.25 * var(--font-s) + 11 * var(--px) + 2 * var(--px));
+  padding: calc(5 * var(--px)) calc(9 * var(--px)) calc(6 * var(--px));
+  /* Two lines at most; never taller. */
+  max-height: calc(2 * 1.25 * var(--font-s) + 11 * var(--px));
   overflow: hidden;
   overflow-wrap: anywhere;
   background: var(--ui-frame);
-  /* A 1-px ink border + the band in box-shadows; the 9-slice `ui-frame` sheet comes in M4.5 (ADR 014). */
-  border: var(--px) solid var(--ui-edge);
-  box-shadow:
-    inset 0 calc(-1 * var(--px)) 0 var(--ui-band-gold),
-    inset 0 calc(-3 * var(--px)) 0 var(--ui-select);
   color: var(--ui-title);
   font-size: var(--font-s);
   line-height: 1.25;
   text-align: center;
   /* Rise in one step, hold, fade in 3 whole steps (timing per keyframe); length from TIER_CELEBRATION_MS. */
   animation: banner var(--banner-ms, 3000ms) forwards;
+}
+
+/* Larger text: the region's whole width (344 on 360 and 412, 374 on 390 — even; 412@3.5 is fractional and `frameFit`
+   overhangs), or the longest name needs a third line. */
+:global(html[data-text='large']) .banner {
+  width: 100%;
 }
 
 @keyframes banner {

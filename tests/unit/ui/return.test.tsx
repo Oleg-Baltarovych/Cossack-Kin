@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { Big } from '../../../src/core/big.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
@@ -24,11 +24,11 @@ function farm(lang: GameState['settings']['lang'] = 'uk', infantry = 0): GameSta
   };
 }
 
-function mount(state: GameState, now: number) {
+function mount(state: GameState, now: number, onSich?: () => void) {
   const store = createStore(state);
   render(
     <GameProvider store={store} now={() => now}>
-      <ReturnModal />
+      <ReturnModal {...(onSich ? { onSich } : {})} />
     </GameProvider>,
   );
   return store;
@@ -49,7 +49,7 @@ describe('ReturnModal (M1-18)', () => {
     const store = mount(back, T0 + 2 * HOUR + 5 * 60_000);
     const dialog = screen.getByRole('dialog', { name: 'З поверненням!' });
     expect(dialog.textContent).toContain(`Час відсутності: 2${NBSP}години 5${NBSP}хвилин`);
-    expect(dialog.textContent).not.toContain('ліміт');
+    expect(dialog.textContent).not.toContain('ліміт досягнуто');
     // 20 fields + 10 gardens (both at tier 10: ×2) for 7500 s (M2-27: 12/s + 48/s = 450 тис.): the window prints the
     // report's own number.
     const prodOf = (id: string): number => KHORTYTSIA.buildings.find((b) => b.id === id)?.baseProd ?? NaN;
@@ -171,5 +171,71 @@ describe('ReturnModal: the raids line (M3-12, §0.1 П8)', () => {
     mount(applyOffline(s, T0 + HOUR).state, T0 + HOUR);
     expect(screen.getByRole('dialog').textContent).toContain(`Raids: 2${NBSP}came back (`);
     expect(screen.getByRole('dialog').textContent).toContain('the chests wait at the Sich');
+  });
+});
+
+describe('ReturnModal: «Що далі» (UI-13, UX audit H6)', () => {
+  const MIN = 60_000;
+  const raid = (startedAt: number) => ({
+    region: 'porohy' as const,
+    tier: 'm30' as const,
+    startedAt,
+    returnAt: startedAt + 30 * MIN,
+    success: true,
+    rumor: false,
+    loot: { ducats: Big.from(100), glory: Big.from(10), pysanky: 0, relic: null },
+  });
+  const idle = { kind: 'idle' } as const;
+  const withSlots = (slots: GameState['raids']['slots']): GameState => {
+    const s = farm('uk', 30);
+    return { ...s, raids: { ...s.raids, slots }, stats: { ...s.stats, raidsSent: 1 } };
+  };
+  const hours = (sec: number): string => `${String(sec / 3600)}${NBSP}годин`;
+
+  it('the offline limit as a plain fact, also when nothing was cut; no lead while no squad waits', () => {
+    const onSich = vi.fn();
+    mount(applyOffline(farm(), T0 + HOUR).state, T0 + HOUR, onSich);
+    const next = screen.getByRole('heading', { name: 'Що далі' });
+    expect(next.parentElement?.textContent).toContain(`Офлайн-ліміт: ${hours(OFFLINE.capSec)}`);
+    expect(screen.queryByRole('button', { name: 'До Січі' })).toBeNull();
+    // A squad still on the road: nothing to collect at the Sich yet.
+    cleanup();
+    mount(
+      applyOffline(withSlots([{ kind: 'running', raid: raid(T0 + HOUR) }, idle, idle]), T0 + HOUR).state,
+      T0 + HOUR,
+      onSich,
+    );
+    expect(screen.queryByRole('button', { name: 'До Січі' })).toBeNull();
+  });
+
+  it('a squad back with its chest: «До Січі» (wood, not gold) claims the return and leads to the Sich', () => {
+    const onSich = vi.fn();
+    const now = T0 + HOUR;
+    const back = applyOffline(withSlots([{ kind: 'running', raid: raid(T0) }, idle, idle]), now).state;
+    const report = back.returnReport;
+    if (!report) throw new Error('no report');
+    const store = mount(back, now, onSich);
+    const lead = screen.getByRole('button', { name: 'До Січі' });
+    expect(lead.className).not.toBe(screen.getByRole('button', { name: 'Забрати' }).className);
+    const before = store.getState().currencies.ducats;
+    fireEvent.click(lead);
+    expect(store.getState().currencies.ducats.eq(before.add(report.ducats))).toBe(true);
+    expect(store.getState().returnReport).toBeNull();
+    expect(onSich).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a clock set back: no «Що далі» (nothing was counted)', () => {
+    mount(applyOffline(farm(), T0 - HOUR).state, T0 - HOUR, vi.fn());
+    expect(screen.queryByRole('heading', { name: 'Що далі' })).toBeNull();
+  });
+
+  it('English', () => {
+    const s = { ...withSlots([{ kind: 'running', raid: raid(T0) }, idle, idle]) };
+    const en = { ...s, settings: { ...s.settings, lang: 'en' as const } };
+    mount(applyOffline(en, T0 + HOUR).state, T0 + HOUR, vi.fn());
+    screen.getByRole('heading', { name: 'What next' });
+    screen.getByRole('button', { name: 'To the Sich' });
+    expect(screen.getByRole('dialog').textContent).toContain('Offline limit:');
   });
 });

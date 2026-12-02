@@ -48,10 +48,4 @@ body,
     inset var(--px) var(--px) 0 var(--ui-bevel-hi), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-lo);
   --ui-sunken:
     inset var(--px) var(--px) 0 var(--ui-bevel-lo), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-hi);
-  /* A section heading's running stitch: 2 logical px of crimson, 2 of gap, 1 px high (background-size sets it). */
-  --ui-stitch-rule: repeating-linear-gradient(
-    to right,
-    var(--ui-stitch) 0 calc(2 * var(--px)),
-    transparent calc(2 * var(--px)) calc(4 * var(--px))
-  );
 }

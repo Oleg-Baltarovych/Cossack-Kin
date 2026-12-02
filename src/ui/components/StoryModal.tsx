@@ -1,5 +1,5 @@
 // A story beat (plan M2-25, SPEC §2.5): a short scene — portrait, title, text and what the beat paid — in a modal
-// window. The reward was credited by the core when the beat fired; the window only tells of it. Beats wait in a queue
+// window: a document (UI-13, ADR 014), so its scene and reward lie on `parchment` in the oak frame. The reward was credited by the core when the beat fired; the window only tells of it. Beats wait in a queue
 // (ui/storyQueue.ts, owned by GameUi) and come one at a time after the return window. A dialog named by its title:
 // the focus moves to its button and stays inside (Tab cycles), Esc closes it like the button does (the beat is already
 // paid, nothing is lost), and GameUi returns the focus once the last one closes (useDialogFocus).
@@ -16,6 +16,7 @@ import { useCoinLaunch } from './CoinFlight.tsx';
 import type { HeroId } from '../../content/heroes.ts';
 import type { ShownBeat } from '../storyQueue.ts';
 import { Portrait } from './Portrait.tsx';
+import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './StoryModal.module.css';
 
 export interface StoryModalProps {
@@ -73,21 +74,22 @@ export function StoryModal({ beat, onClose, onHero }: StoryModalProps) {
           if (boxRef.current) trapTab(e, boxRef.current);
         }}
       >
-        <h2 id={titleId} className={styles.title}>
-          {t(view.titleKey)}
-        </h2>
-        <div id={bodyId} className={styles.body}>
-          <Portrait id={view.portrait} />
-          <p className={styles.text}>{t(view.textKey)}</p>
+        <WindowArt />
+        <WindowTitle id={titleId}>{t(view.titleKey)}</WindowTitle>
+        <div className={styles.doc}>
+          <div id={bodyId} className={styles.body}>
+            <Portrait id={view.portrait} />
+            <p className={styles.text}>{t(view.textKey)}</p>
+          </div>
+          {g && (
+            <dl className={styles.gains}>
+              <div className={styles.gain}>
+                <dt>{text.t('story.reward')}</dt>
+                <dd>{grantedText(text, g)}</dd>
+              </div>
+            </dl>
+          )}
         </div>
-        {g && (
-          <dl className={styles.gains}>
-            <div className={styles.gain}>
-              <dt>{text.t('story.reward')}</dt>
-              <dd>{grantedText(text, g)}</dd>
-            </div>
-          </dl>
-        )}
         <div className={styles.actions}>
           {hero !== null && (
             <button
