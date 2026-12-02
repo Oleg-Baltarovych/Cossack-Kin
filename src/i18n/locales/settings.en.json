@@ -1,6 +1,6 @@
 {
   "ui.settings.format": "Number format",
-  "ui.settings.format.words": "тис., млн (uk)",
+  "ui.settings.format.words": "Ukrainian words",
   "ui.settings.format.short": "K, M",
   "ui.settings.motion": "Less motion",
   "ui.settings.motion.system": "System",

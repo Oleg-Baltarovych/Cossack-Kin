@@ -130,11 +130,21 @@ describe('keys built at run time exist in both languages (M1-17 review)', () => 
   it('a page table: uk and en have the same keys and {placeholders}; none shadows a main key', () => {
     for (const [page, { uk, en }] of Object.entries(PAGE_TABLES)) {
       expect(Object.keys(en).sort(), page).toEqual(Object.keys(uk).sort());
-      const marks = (v: string): string => [...v.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+      const marks = (v: string): string =>
+        [...v.matchAll(/\{(\w+)\}/g)]
+          .map((m) => m[1])
+          .sort()
+          .join(',');
       const ukT = uk as Record<string, string>;
       const enT = en as Record<string, string>;
-      expect(Object.keys(ukT).filter((k) => marks(ukT[k] ?? '') !== marks(enT[k] ?? '')), page).toEqual([]);
-      expect(Object.keys(ukT).filter((k) => k in ukTable || k in enTable), page).toEqual([]);
+      expect(
+        Object.keys(ukT).filter((k) => marks(ukT[k] ?? '') !== marks(enT[k] ?? '')),
+        page,
+      ).toEqual([]);
+      expect(
+        Object.keys(ukT).filter((k) => k in ukTable || k in enTable),
+        page,
+      ).toEqual([]);
     }
   });
 

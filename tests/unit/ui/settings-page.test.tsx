@@ -1,0 +1,305 @@
+// @vitest-environment jsdom
+// «Ще › Налаштування» (plan M4.5 UI-12, SPEC §10.5 / §6.8 / §9.5, Q1/Q3/Q9–Q13): every control changes what it names
+// (GameState.settings or the device prefs), the switches are `role=switch` with a word for their state, the volumes
+// are ranges with a value text; export copies or saves a file, import shows one window with the summary before it
+// replaces the game, a refusal is its reason and writes nothing, the reset needs two windows; with saving off import
+// and reset are disabled and say why.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Big } from '../../../src/core/big.ts';
+import { exportSave, IMPORT_MAX_CHARS } from '../../../src/core/save/serialize.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { createStore, type GameStore } from '../../../src/core/store.ts';
+import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
+import { createSaver, type BootNotice } from '../../../src/platform/saves.ts';
+import { memoryStorage } from '../../../src/platform/storage.ts';
+import { SettingsPage } from '../../../src/ui/components/SettingsPage.tsx';
+import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { appPrefs } from '../../../src/ui/prefs.ts';
+import { TransferHostContext } from '../../../src/ui/transferHost.ts';
+
+const T0 = 1_763_400_000_000;
+const HOUR_MS = 3_600_000;
+
+vi.stubGlobal('fetch', () => new Promise(() => undefined));
+
+const game = (): GameState => createInitialState({ seed: 5, now: T0 });
+
+/** Another game to import: other ducats, last played 3 hours before T0 (or after, `ahead`). */
+const otherGame = (ahead = false): GameState => {
+  const g = createInitialState({ seed: 9, now: T0 + (ahead ? 3 : -3) * HOUR_MS });
+  return { ...g, currencies: { ...g.currencies, ducats: Big.from(12_345) } };
+};
+
+function mount({
+  state = game(),
+  enabled = true,
+  notice = 'none',
+}: { state?: GameState; enabled?: boolean; notice?: BootNotice } = {}) {
+  const storage = memoryStorage();
+  const saver = createSaver(storage, null, 0, enabled);
+  const store: GameStore = createStore(state);
+  render(
+    <GameProvider store={store} now={() => T0}>
+      <TransferHostContext value={{ saver, notice }}>
+        <SettingsPage />
+      </TransferHostContext>
+    </GameProvider>,
+  );
+  return { store, storage };
+}
+
+const pressed = (group: string) =>
+  within(screen.getByRole('group', { name: group }))
+    .getAllByRole('button')
+    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .map((b) => b.textContent);
+
+/** Navigator members a test replaces (jsdom has neither vibrate nor clipboard); put back after each test. */
+const replaced: string[] = [];
+function setNavigator(key: string, value: unknown): void {
+  Object.defineProperty(navigator, key, { value, configurable: true, writable: true });
+  replaced.push(key);
+}
+
+beforeEach(() => {
+  act(() => {
+    appPrefs().set({ ...DEFAULT_PREFS });
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  for (const key of replaced.splice(0)) Reflect.deleteProperty(navigator, key);
+  vi.unstubAllGlobals();
+  vi.stubGlobal('fetch', () => new Promise(() => undefined));
+});
+
+describe('settings page: game settings and device prefs (UI-12)', () => {
+  it('number format: the choice is GameState.settings.numberFormat', () => {
+    const { store } = mount();
+    expect(pressed('Формат чисел')).toEqual(['тис., млн']);
+    fireEvent.click(screen.getByRole('button', { name: 'K, M' }));
+    expect(store.getState().settings.numberFormat).toBe('short');
+    expect(pressed('Формат чисел')).toEqual(['K, M']);
+  });
+
+  it('less motion: Система / Увімк. / Вимк. — the device pref, «Система» by default', () => {
+    mount();
+    expect(pressed('Менше руху')).toEqual(['Система']);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Менше руху' })).getByRole('button', { name: 'Увімк.' }));
+    expect(appPrefs().get().motion).toBe('less');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Менше руху' })).getByRole('button', { name: 'Вимк.' }));
+    expect(appPrefs().get().motion).toBe('full');
+  });
+
+  it('larger text and vibration are switches with their state as a word', () => {
+    setNavigator('vibrate', () => true);
+    mount();
+    const text = screen.getByRole('switch', { name: 'Більший текст' });
+    expect(text.getAttribute('aria-checked')).toBe('false');
+    expect(text.textContent).toBe('Вимк.');
+    fireEvent.click(text);
+    expect(appPrefs().get().text).toBe('large');
+    expect(text.getAttribute('aria-checked')).toBe('true');
+    expect(text.textContent).toBe('Увімк.');
+    const vibration = screen.getByRole('switch', { name: 'Вібрація' });
+    expect(vibration.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(vibration);
+    expect(appPrefs().get().vibration).toBe(false);
+  });
+
+  it('a device that cannot vibrate: the switch is off, disabled, and says why', () => {
+    setNavigator('vibrate', undefined);
+    mount();
+    const vibration = screen.getByRole('switch', { name: 'Вібрація' });
+    expect(vibration).toHaveProperty('disabled', true);
+    expect(vibration.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('Цей пристрій не вібрує.')).toBeTruthy();
+  });
+
+  it('music and sounds: ranges 0…10 with their name and value text; the note says sound comes later', () => {
+    mount();
+    const music = screen.getByRole('slider', { name: 'Музика' });
+    expect(music.getAttribute('aria-valuetext')).toBe('7 з 10');
+    fireEvent.change(music, { target: { value: '3' } });
+    expect(appPrefs().get().music).toBe(3);
+    expect(music.getAttribute('aria-valuetext')).toBe('3 з 10');
+    fireEvent.change(screen.getByRole('slider', { name: 'Звуки' }), { target: { value: '0' } });
+    expect(appPrefs().get().sfx).toBe(0);
+    expect(screen.getByText(/^Звук — згодом/)).toBeTruthy();
+  });
+});
+
+describe('settings page: export, import, reset (UI-12)', () => {
+  const status = (group: string) => within(screen.getByRole('group', { name: group })).getByRole('status').textContent;
+
+  it('«Копіювати» puts the export on the clipboard; a refused clipboard says to save a file', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    setNavigator('clipboard', { writeText });
+    const { store } = mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Копіювати збереження' }));
+    await waitFor(() => {
+      expect(status('Збереження')).toBe('Збереження скопійовано.');
+    });
+    expect(writeText).toHaveBeenCalledWith(exportSave(store.getState()));
+    writeText.mockImplementation(() => Promise.reject(new DOMException('denied', 'NotAllowedError')));
+    fireEvent.click(screen.getByRole('button', { name: 'Копіювати збереження' }));
+    await waitFor(() => {
+      expect(status('Збереження')).toBe('Не вдалося скопіювати. Збережіть файлом.');
+    });
+  });
+
+  it('«Зберегти файлом» downloads a .txt through a blob link', () => {
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (b: Blob) => (blobs.push(b), 'blob:save'),
+      revokeObjectURL: () => undefined,
+    });
+    const clicks: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push(this.download);
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Зберегти файлом' }));
+    expect(clicks).toEqual(['cossack-kin-save.txt']);
+    expect(blobs[0]?.type).toBe('text/plain');
+    expect(status('Збереження')).toContain('cossack-kin-save.txt');
+    click.mockRestore();
+  });
+
+  it('a pasted bad text is refused with its reason: no window, the game and the slots as they were', () => {
+    const { store, storage } = mount();
+    const before = store.getState();
+    fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: 'not a save' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
+    expect(status('Збереження')).toBe('Не імпортовано: це не збереження гри або воно неповне.');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(store.getState()).toBe(before);
+    expect(storage.backups.size).toBe(0);
+  });
+
+  it('an empty field asks for a save first', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
+    expect(status('Збереження')).toBe('Спершу вставте збереження або відкрийте файл.');
+  });
+
+  it('a good text: one window with the land, the ducats and when it was played; «Так, імпортувати» replaces', async () => {
+    const { store } = mount();
+    const before = store.getState();
+    fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: exportSave(otherGame()) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
+    const win = screen.getByRole('alertdialog', { name: 'Імпортувати гру?' });
+    expect(win.textContent).toContain('Хортиця');
+    expect(win.textContent).toContain('12,3 тис.');
+    expect(win.textContent).toMatch(/3 години тому/u);
+    expect(win.textContent).toContain('Спершу експортуйте');
+    // Opened by a press, destructive: the focus is on «Скасувати».
+    expect(document.activeElement).toBe(within(win).getByRole('button', { name: 'Скасувати' }));
+    fireEvent.click(within(win).getByRole('button', { name: 'Так, імпортувати' }));
+    await waitFor(() => {
+      expect(status('Збереження')).toBe('Гру імпортовано.');
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(store.getState()).not.toBe(before);
+    expect(store.getState().currencies.ducats.toString()).toBe(Big.from(12_345).toString());
+  });
+
+  it('«Скасувати» and Esc close the window and change nothing', () => {
+    const { store } = mount();
+    const before = store.getState();
+    fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: exportSave(otherGame()) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(store.getState()).toBe(before);
+  });
+
+  it('a save «from the future» is flagged in the window (it freezes income until then)', () => {
+    mount();
+    fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: exportSave(otherGame(true)) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
+    const win = screen.getByRole('alertdialog');
+    expect(win.textContent).toContain('пізніше, ніж зараз');
+    expect(win.textContent).toContain('Час цього збереження попереду годинника');
+  });
+
+  it('a file past the import bound is refused unread; a good file opens the window', async () => {
+    mount();
+    const input = document.querySelector<HTMLInputElement>('input[type=file]');
+    if (!input) throw new Error('no file input');
+    // A real File that reports a size past the bound (making one that large would be slow); its text() is watched.
+    const big = new File(['x'], 'big.txt', { type: 'text/plain' });
+    Object.defineProperty(big, 'size', { value: IMPORT_MAX_CHARS + 1 });
+    const text = vi.spyOn(big, 'text');
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(text).not.toHaveBeenCalled();
+    expect(status('Збереження')).toBe('Не імпортовано: текст завеликий для збереження гри.');
+    const good = new File([exportSave(otherGame())], 'save.txt', { type: 'text/plain' });
+    fireEvent.change(input, { target: { files: [good] } });
+    expect(await screen.findByRole('alertdialog', { name: 'Імпортувати гру?' })).toBeTruthy();
+  });
+
+  it('the paste field holds one char past the bound: a longer paste is still «too large»', () => {
+    mount();
+    expect(screen.getByLabelText('Вставте збереження').getAttribute('maxlength')).toBe(String(IMPORT_MAX_CHARS + 1));
+  });
+
+  it('reset: window 1 (warning, export first) → window 2 naming the action → a new game; the settings stay', async () => {
+    const played: GameState = {
+      ...game(),
+      settings: { ...game().settings, numberFormat: 'short' },
+      village: { ...game().village, levels: { ...game().village.levels, field: 7 } },
+    };
+    const { store } = mount({ state: played });
+    fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
+    const first = screen.getByRole('alertdialog', { name: 'Скинути прогрес?' });
+    expect(first.textContent).toContain('Спершу експортуйте гру');
+    expect(within(first).getByRole('button', { name: 'Копіювати збереження' })).toBeTruthy();
+    fireEvent.click(within(first).getByRole('button', { name: 'Так, далі' }));
+    const second = screen.getByRole('alertdialog', { name: 'Скинути прогрес' });
+    // Cancel on the second: nothing happened.
+    fireEvent.click(within(second).getByRole('button', { name: 'Скасувати' }));
+    expect(store.getState().village.levels.field).toBe(7);
+    fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Так, далі' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Так, скинути прогрес' }));
+    await waitFor(() => {
+      expect(store.getState().village.levels.field).toBe(0);
+    });
+    expect(store.getState().settings.numberFormat).toBe('short');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('saving off (a newer save): import, open file and reset are disabled, and the page says why', () => {
+    mount({ enabled: false, notice: 'newer' });
+    for (const name of ['Імпортувати', 'Відкрити файл', 'Скинути прогрес'])
+      expect(screen.getByRole('button', { name })).toHaveProperty('disabled', true);
+    expect(screen.getAllByText(/^Імпорт і скидання вимкнені: збереження з новішої версії гри/).length).toBeGreaterThan(
+      0,
+    );
+    const reset = screen.getByRole('button', { name: 'Скинути прогрес' });
+    const reasons = (reset.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id));
+    expect(reasons.map((r) => r?.textContent).join(' ')).toContain('новішої версії');
+    // Export still works: the player can take the game away.
+    expect(screen.getByRole('button', { name: 'Зберегти файлом' })).toHaveProperty('disabled', false);
+  });
+
+  it('unreadable storage: the other reason', () => {
+    mount({ enabled: false, notice: 'unavailable' });
+    expect(screen.getAllByText(/браузер не дає записувати збереження/).length).toBeGreaterThan(0);
+  });
+
+  it('en: the page and its windows read in English', () => {
+    mount({ state: { ...game(), settings: { ...game().settings, lang: 'en' } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }));
+    expect(screen.getByRole('alertdialog', { name: 'Reset progress?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+    expect(screen.getByRole('button', { name: 'Yes, reset progress' })).toBeTruthy();
+  });
+});

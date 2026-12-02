@@ -1,18 +1,33 @@
-// «Ще › Налаштування» (plan M4.5 UI-11 → UI-12, SPEC §10.5): a lazy page of the «Ще» menu; the HUD's gear leads here.
-// UI-11 moves the existing language switch and the offline limit («Поки тебе немає», a tap opens its sources, M4-14)
-// in; UI-12 builds the whole page (number format, motion, larger text, vibration, volumes, save transfer, reset). Its
-// region takes the focus on the gear's lead (`data-target`).
-import { useRef, useState } from 'react';
+// «Ще › Налаштування» (plan M4.5 UI-12, SPEC §10.5 / §6.8, Q1/Q2/Q9/Q10/Q11): a lazy page of the «Ще» menu; the HUD's
+// gear leads here (its region takes the focus, `data-target`). The game's own settings — language and number format —
+// are `GameState.settings` (actions); the device's — less motion, larger text, vibration, volumes — are `ck.prefs`
+// (ADR 016, `ui/prefs.ts`) and take effect live. Then the offline limit (a tap opens its sources, M4-14), the save's
+// export / import and the reset (SaveTransfer). The page's strings ship in this chunk (`addStrings`), not at start.
+import { useId, useRef, useState, type CSSProperties } from 'react';
 import { modifierBreakdown } from '../../core/culture-selectors.ts';
-import { LANGS, type GameState, type Lang } from '../../core/state.ts';
-import { langLoaded, loadLang } from '../../i18n/index.ts';
+import { LANGS, NUMBER_FORMATS, type GameState, type Lang } from '../../core/state.ts';
+import { addStrings, langLoaded, loadLang } from '../../i18n/index.ts';
+import enPage from '../../i18n/locales/settings.en.json';
+import ukPage from '../../i18n/locales/settings.uk.json';
+import type { MotionChoice } from '../../platform/prefs.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
+import { appPrefs, usePrefs } from '../prefs.ts';
 import { useOpenSources } from '../sources.ts';
+import { SaveTransfer } from './SaveTransfer.tsx';
 import styles from './SettingsPage.module.css';
+
+addStrings({ uk: ukPage, en: enPage });
+
+const MOTIONS: readonly MotionChoice[] = ['system', 'less', 'full'];
+const VOLUME_MAX = 10;
 
 /** The offline limit the game uses now (seconds), from the breakdown's own fold. */
 const selectOfflineCap = (s: GameState): number => modifierBreakdown(s, 'offlineCapSec').value;
+const selectFormat = (s: GameState) => s.settings.numberFormat;
+
+/** Whether this browser can vibrate at all (iOS web cannot, Q10): the switch then says so and stays off. */
+const canVibrate = (): boolean => typeof navigator.vibrate === 'function';
 
 /** «Поки тебе немає»: the offline limit, a tap opens its sources (M4-14, SPEC §3.5 «Подача»). */
 function OfflineLimit() {
@@ -41,9 +56,124 @@ function OfflineLimit() {
   );
 }
 
+/** A row of mutually exclusive buttons (`aria-pressed`): language, number format, less motion. */
+function Choices<T extends string>({
+  label,
+  options,
+  chosen,
+  name,
+  onChoose,
+  describedBy,
+}: {
+  label: string;
+  options: readonly T[];
+  chosen: T;
+  name: (option: T) => string;
+  onChoose: (option: T) => void;
+  describedBy?: string;
+}) {
+  return (
+    <div className={styles.modes} role="group" aria-label={label} aria-describedby={describedBy}>
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          className={styles.mode}
+          aria-pressed={o === chosen}
+          onClick={() => {
+            onChoose(o);
+          }}
+        >
+          {name(o)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A labelled on/off switch (`role=switch`); its state is a word too, never colour alone. */
+function Switch({
+  label,
+  on,
+  onChange,
+  disabled = false,
+  note,
+}: {
+  label: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+  note?: string | undefined;
+}) {
+  const { t } = useText();
+  const labelId = useId();
+  const noteId = useId();
+  return (
+    <>
+      <div className={styles.row}>
+        <span id={labelId}>{label}</span>
+        <button
+          type="button"
+          role="switch"
+          className={styles.switch}
+          aria-checked={on}
+          aria-labelledby={labelId}
+          aria-describedby={note ? noteId : undefined}
+          disabled={disabled}
+          onClick={() => {
+            onChange(!on);
+          }}
+        >
+          {t(on ? 'ui.settings.on' : 'ui.settings.off')}
+        </button>
+      </div>
+      {note && (
+        <p id={noteId} className={styles.note}>
+          {note}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** A volume 0…10 (`input[type=range]`, its name and «7 з 10» as its value text). */
+function Volume({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const { t } = useText();
+  const id = useId();
+  const text = t('ui.settings.volume', { value });
+  return (
+    <div className={styles.volume}>
+      <label htmlFor={id}>{label}</label>
+      <span className={styles.volumeValue} aria-hidden="true">
+        {value}
+      </span>
+      <input
+        id={id}
+        className={styles.range}
+        type="range"
+        min={0}
+        max={VOLUME_MAX}
+        step={1}
+        value={value}
+        aria-valuetext={text}
+        // A custom property for the track's filled part (CSSOM style: allowed by the CSP).
+        style={{ '--fill': `${String((value / VOLUME_MAX) * 100)}%` } as CSSProperties}
+        onChange={(e) => {
+          onChange(Number(e.target.value));
+        }}
+      />
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { t, lang } = useText();
   const act = useAct();
+  const format = useGame(selectFormat);
+  const prefs = usePrefs();
+  const store = appPrefs();
+  const motionNote = useId();
+  const vibrates = canVibrate();
   // A language is set only once its table is here (en is its own chunk): never a half-translated frame. While it
   // loads the last tap wins; if it fails the language stays as it is, a line says so (a stale deploy also reloads once,
   // platform/chunkReload.ts) and the next tap tries again. A table that arrives after the page unmounted still sets
@@ -95,7 +225,75 @@ export function SettingsPage() {
       <p className={styles.langStatus} role="status">
         {failed ? t('ui.settings.langFailed') : null}
       </p>
+
+      <div className={styles.block}>
+        <h3 className={styles.title}>{t('ui.settings.format')}</h3>
+        <Choices
+          label={t('ui.settings.format')}
+          options={NUMBER_FORMATS}
+          chosen={format}
+          name={(f) => t(`ui.settings.format.${f}`)}
+          onChoose={(f) => {
+            act({ type: 'setSettings', numberFormat: f });
+          }}
+        />
+      </div>
+
+      <div className={styles.block}>
+        <h3 className={styles.title}>{t('ui.settings.device')}</h3>
+        <p className={styles.label}>{t('ui.settings.motion')}</p>
+        <Choices
+          label={t('ui.settings.motion')}
+          options={MOTIONS}
+          chosen={prefs.motion}
+          name={(m) => t(`ui.settings.motion.${m}`)}
+          describedBy={motionNote}
+          onChoose={(motion) => {
+            store.set({ motion });
+          }}
+        />
+        <p id={motionNote} className={styles.note}>
+          {t('ui.settings.motion.desc')}
+        </p>
+        <Switch
+          label={t('ui.settings.text')}
+          on={prefs.text === 'large'}
+          onChange={(on) => {
+            store.set({ text: on ? 'large' : 'normal' });
+          }}
+        />
+        <Switch
+          label={t('ui.settings.vibration')}
+          on={vibrates && prefs.vibration}
+          disabled={!vibrates}
+          note={vibrates ? undefined : t('ui.settings.vibration.none')}
+          onChange={(vibration) => {
+            store.set({ vibration });
+          }}
+        />
+      </div>
+
+      <div className={styles.block} role="group" aria-label={t('ui.settings.sound')}>
+        <h3 className={styles.title}>{t('ui.settings.sound')}</h3>
+        <Volume
+          label={t('ui.settings.music')}
+          value={prefs.music}
+          onChange={(music) => {
+            store.set({ music });
+          }}
+        />
+        <Volume
+          label={t('ui.settings.sfx')}
+          value={prefs.sfx}
+          onChange={(sfx) => {
+            store.set({ sfx });
+          }}
+        />
+        <p className={styles.note}>{t('ui.settings.soundLater')}</p>
+      </div>
+
       <OfflineLimit />
+      <SaveTransfer />
     </section>
   );
 }

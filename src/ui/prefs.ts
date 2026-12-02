@@ -56,7 +56,6 @@ let app: PrefsStore | null = null;
  * once). `owner` false: the game is open in another tab (or a debug page without a game) — never written.
  */
 export function startAppPrefs(owner: boolean): PrefsStore {
-  if (app) return app;
   let memoryOnly = false;
   const debug = __CK_DEBUG__ ? debugModules() : null;
   if (__CK_DEBUG__ && debug) {
@@ -69,9 +68,12 @@ export function startAppPrefs(owner: boolean): PrefsStore {
   return app;
 }
 
-/** The page's prefs (main.tsx made them before the first render). */
+/**
+ * The page's prefs (main.tsx made them before the first render). Without main.tsx — a unit test mounting a component —
+ * the defaults in memory: never written.
+ */
 export function appPrefs(): PrefsStore {
-  if (!app) throw new Error('appPrefs: startAppPrefs() has not run (main.tsx)');
+  app ??= createPrefsStore(memoryPrefs());
   return app;
 }
 

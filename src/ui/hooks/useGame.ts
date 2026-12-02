@@ -93,6 +93,14 @@ export function useGameReader(): () => GameState {
   return useCallback(() => store.getState(), [store]);
 }
 
+/**
+ * The store and its clock themselves, for the one place that replaces the whole game (UI-12: the settings page's import
+ * and reset through `platform/transfer.ts`). Everything else reads with `useGame` and acts with `useAct`.
+ */
+export function useGameHandle(): { readonly store: GameStore; readonly now: () => number } {
+  return useGameContext();
+}
+
 /** Dispatches a player action at the provider's `now`; returns its events (a tap shows its number from `Tapped`). */
 export function useAct(): (action: Action) => readonly GameEvent[] {
   const { store, now } = useGameContext();
