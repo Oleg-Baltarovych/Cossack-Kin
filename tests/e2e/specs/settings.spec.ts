@@ -10,6 +10,7 @@ import { chooseSave } from '../../../src/core/save/load.ts';
 import { IMPORT_MAX_CHARS, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
 import { validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
+import { expectBaseline } from '../helpers/baseline.ts';
 import { openMorePage } from '../helpers/more.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { closeBeat, closeWelcome } from '../helpers/story.ts';
@@ -260,8 +261,34 @@ test.describe('UI-12 export / import / reset through the page', () => {
   });
 });
 
+// Baselines (Linux, uk, 13:00, frozen, still): the page's bottom (save, reset) and its three windows.
+test.describe('UI-12 settings baselines @screens', () => {
+  test.use({ timezoneId: 'UTC' });
+
+  test('the save block and the confirmation windows (uk)', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-06-01T10:00:00Z').getTime());
+    await gotoReady(page, '/?time=13:00&freeze&seed=1&state=raids&ui=1&still');
+    const settings = await openMorePage(page, 'Ще', 'Налаштування');
+    await page.evaluate(() => document.fonts.ready);
+    await settings.getByRole('button', { name: 'Скинути прогрес' }).scrollIntoViewIfNeeded();
+    await expectBaseline(page, 'ui12-settings-bottom');
+    const exported = await page.evaluate(() => window.__CK_GAME__?.transfer.exportText() ?? '');
+    await settings.getByLabel('Вставте збереження').fill(exported);
+    await settings.getByRole('button', { name: 'Імпортувати', exact: true }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Імпортувати гру?' })).toBeVisible();
+    await expectBaseline(page, 'ui12-settings-import');
+    await page.keyboard.press('Escape');
+    await settings.getByRole('button', { name: 'Скинути прогрес' }).click();
+    await expectBaseline(page, 'ui12-settings-reset1');
+    await page.getByRole('button', { name: 'Так, далі' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Скинути прогрес', exact: true })).toBeVisible();
+    await expectBaseline(page, 'ui12-settings-reset2');
+  });
+});
+
 // Review shots for ui-reviewer / platform-reviewer / art-director (not baselines): the page top and bottom, both windows,
 // 13:00 and 23:00, uk and en, and larger text. → reports/screens/<date>/ui12-*.png
+// Temporary (testing.md): delete before merge, after the reviews.
 test.describe('UI-12 settings review shots @screens @settings', () => {
   test.use({ timezoneId: 'UTC' });
   const T0 = new Date('2026-06-01T10:00:00Z').getTime();
