@@ -213,11 +213,26 @@
   background: var(--ui-progress);
 }
 
+/* A returned card (UI-14, audit L4): the words, then «Забрати» and «Ще раз» as one row of equal halves across the
+   card (each at least its words, so they still wrap under each other when narrow), 4 px apart. */
+.card[data-slot='returned'] {
+  flex-wrap: wrap;
+}
+
+.card[data-slot='returned'] > .text {
+  flex-basis: 100%;
+}
+
 .actions {
-  flex: none;
+  flex: 1 1 100%;
   display: flex;
-  flex-direction: column;
-  gap: calc(3 * var(--px));
+  flex-wrap: wrap;
+  gap: calc(4 * var(--px));
+}
+
+.actions > .button {
+  flex: 1 1 0;
+  min-width: min-content;
 }
 
 .button {

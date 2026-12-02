@@ -117,3 +117,46 @@ test.describe('M3-09 «Походи» block @screens', () => {
     });
   }
 });
+
+// UI-14 (UX audit L4): a returned card's «Забрати» and «Ще раз» are one row of equal halves across the card, 4 logical
+// px apart, neither cut — uk + en, normal and larger text; at larger text they may wrap under each other instead.
+test.describe('UI-14 returned raid card buttons', () => {
+  for (const lang of LANGS) {
+    for (const text of ['normal', 'large'] as const) {
+      test(`«Забрати» / «Ще раз» an even row (${lang}, ${text})`, async ({ page }) => {
+        await gotoReady(page, url('raids', lang));
+        if (text === 'large') await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+        await openSich(page, lang);
+        const card = page.locator('[data-slot="returned"]');
+        await expect(card).toHaveCount(1);
+        const row = await card.evaluate((li) => {
+          const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
+          const tap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap'));
+          const c = li.getBoundingClientRect();
+          const bs = [...li.querySelectorAll<HTMLElement>('button')].map((b) => ({
+            r: b.getBoundingClientRect(),
+            cut: b.scrollWidth > b.clientWidth + 1,
+          }));
+          return { px, tap, card: { left: c.left, right: c.right }, bs };
+        });
+        expect(row.bs).toHaveLength(2);
+        const [a, b] = row.bs;
+        if (!a || !b) return;
+        expect([a.cut, b.cut]).toEqual([false, false]);
+        for (const x of [a, b]) {
+          expect(x.r.height).toBeGreaterThanOrEqual(row.tap - 1);
+          expect(x.r.left).toBeGreaterThanOrEqual(row.card.left);
+          expect(x.r.right).toBeLessThanOrEqual(row.card.right + 0.5);
+        }
+        if (Math.abs(a.r.top - b.r.top) < 0.5) {
+          // One row: equal halves, 4 px apart, together the card's width less its 6-px padding each side.
+          expect(Math.abs(a.r.width - b.r.width)).toBeLessThan(1);
+          expect(Math.abs(b.r.left - a.r.right - 4 * row.px)).toBeLessThan(0.5);
+          expect(Math.abs(b.r.right - a.r.left - (row.card.right - row.card.left - 12 * row.px))).toBeLessThan(1);
+        } else {
+          expect(text, 'only larger text may stack the two').toBe('large');
+        }
+      });
+    }
+  }
+});
