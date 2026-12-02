@@ -243,7 +243,7 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
     >
       {/* One floor board per card, as the rows below (UI-10 art review); a squad that is back sits in a sunken `card`
           so its button row reads as one box (UI-14 art review) — the same box, no height. */}
-      <FrameArt id={v.kind === 'returned' ? 'card' : 'board'} />
+      {v.kind === 'returned' ? <FrameArt id="card" key="card" /> : <FrameArt id="board" key="board" />}
       {body}
     </li>
   );

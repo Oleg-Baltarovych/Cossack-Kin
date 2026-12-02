@@ -111,6 +111,14 @@
   white-space: nowrap;
 }
 
+/* «75,1 → 76,2» (UI-14 art review): an atomic box, so the change drops to the next line whole instead of breaking
+   before its arrow; it wraps inside only when a line cannot hold it at all (larger text at 360 — never wider than the
+   card). */
+.change {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .unknown {
   color: var(--ui-body);
 }
