@@ -17,6 +17,7 @@ import { sameView, useAct, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import { grantedText, REWARD_ICON, rewardText } from '../rewards.ts';
 import { useFlightOrigin } from './CoinFlight.tsx';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import styles from './QuestStrip.module.css';
 
@@ -31,11 +32,9 @@ interface LineProps {
   readonly compact: boolean;
   /** A tap on the line's title: lead to the quest's target (absent: the title is plain text). */
   readonly onGo: ((kind: QuestKind) => void) | undefined;
-  /** Lit by a lead to the «Завдання» page (UI-11): the selection's rim with its notch, as a lit list row. */
-  readonly lit?: boolean;
 }
 
-export const QuestLine = memo(function QuestLine({ kind, compact, onGo, lit = false }: LineProps) {
+export const QuestLine = memo(function QuestLine({ kind, compact, onGo }: LineProps) {
   const v = useGame(kind === 'chain' ? selectChain : selectChore, sameLine);
   const text = useText();
   const act = useAct();
@@ -61,7 +60,15 @@ export const QuestLine = memo(function QuestLine({ kind, compact, onGo, lit = fa
   const content = (
     <>
       <span className={styles.title}>
-        <Icon id={kind === 'chain' ? 'quest' : 'milestone'} />
+        {compact ? (
+          <Icon id={kind === 'chain' ? 'quest' : 'milestone'} />
+        ) : (
+          // The «Завдання» page seats the icon in an 18×18 sunken socket, as the «Ще» menu does (UI-11 art review).
+          <span className={styles.socket}>
+            <FrameArt id="card" />
+            <Icon id={kind === 'chain' ? 'quest' : 'milestone'} />
+          </span>
+        )}
         <span className={styles.titleText}>{title}</span>
       </span>
       <span id={metaId} className={styles.meta}>
@@ -80,12 +87,7 @@ export const QuestLine = memo(function QuestLine({ kind, compact, onGo, lit = fa
     </>
   );
   return (
-    <Box
-      className={[styles.line, compact ? styles.compact : '', lit ? styles.lit : ''].join(' ').trim()}
-      data-quest={kind}
-      data-target={compact ? undefined : `quest.${kind}`}
-      data-lit={lit ? '' : undefined}
-    >
+    <Box className={compact ? [styles.line, styles.compact].join(' ') : styles.line} data-quest={kind}>
       {onGo ? (
         <button
           type="button"

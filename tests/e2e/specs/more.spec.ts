@@ -1,7 +1,7 @@
 // «Ще» as a menu of pages (plan M4.5 UI-11, SPEC §6.1 «Оболонка M4.5», §6.7 Q14): the gear opens the Settings page;
-// «Завдання» carries the red dot; the «Ще» dot followed opens «Завдання» with the waiting quest lit; the browser's Back,
-// Esc and «‹ Назад» go page → menu (one layer per press), then Esc collapses the sheet and Back is the browser's.
-// Nothing cut on the menu or a page in uk and en at both text sizes. Baselines «Ще» (@screens, uk, 13:00).
+// «Завдання» carries the red dot and «Ще» always opens its menu; the browser's Back, Esc and «‹ Назад» go page → menu
+// (one layer per press), then Esc collapses the sheet and Back is the browser's. Nothing cut on the menu or a page in
+// uk and en at both text sizes; no «fi» ligature anywhere (UI-11 review). Baselines «Ще» (@screens, uk, 13:00).
 import type { Page } from '@playwright/test';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { moreBack, moreMenu, openMorePage } from '../helpers/more.ts';
@@ -76,7 +76,8 @@ test.describe('UI-11 «Ще» menu', () => {
   });
 
   test('the browser Back: page → menu and the game stays; «‹ Назад» does the same', async ({ page }) => {
-    await page.goto('/luts/1300.png');
+    // A same-origin page before the game (an atlas index: in every build, allowed by the CSP).
+    await page.goto('/atlases/index.json');
     await gotoReady(page, url('showcase'));
     await openMorePage(page, 'Ще', 'Про гру');
     await page.goBack();
@@ -88,32 +89,54 @@ test.describe('UI-11 «Ще» menu', () => {
     await expect(moreMenu(page)).toBeVisible();
     // The menu leaves no guard: the next Back is the browser's.
     await page.goBack();
-    await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/luts/1300.png');
+    await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/atlases/index.json');
   });
 
-  test('«Завдання» carries the dot; the «Ще» dot followed opens «Завдання» with the quest lit', async ({ page }) => {
+  test('«Завдання» carries the dot; «Ще» always opens its menu, also with the tab dot', async ({ page }) => {
     await gotoReady(page, url('mid'));
     await claimWaiting(page);
-    // The sheet open: no dot on the tab (core tabMarks), the menu entry has it.
+    const quests = () => moreMenu(page).getByRole('button', { name: 'Завдання' });
+    // The sheet open: no dot on the tab (core tabMarks), the menu entry has it — and still says what the page is.
     await moreTab(page).click();
     await expect(moreTab(page).locator('[data-dot]')).toHaveCount(0);
-    await expect(moreMenu(page).getByRole('button', { name: 'Завдання' }).locator('[data-dot]')).toBeVisible();
+    await expect(quests().locator('[data-dot]')).toBeVisible();
+    await expect(quests()).toContainText('Нагорода чекає');
     await expect(moreMenu(page).getByRole('button', { name: 'Скарбниця' }).locator('[data-dot]')).toHaveCount(0);
-    // The sheet down: the tab's dot; choosing it leads to the waiting quest.
+    // The sheet down: the tab's dot; choosing «Ще» shows the menu, never a page.
     await page.getByRole('tab', { name: 'Хутір' }).click();
     const handle = page.getByRole('button', { name: 'Шторка' });
     while ((await sheet(page).getAttribute('data-state')) !== 'collapsed') await handle.click();
     await expect(moreTab(page).locator('[data-dot]')).toBeVisible();
     await moreTab(page).click();
+    await expect(moreMenu(page)).toBeVisible();
+    await expect(moreBack(page)).toHaveCount(0);
+    // Claimed on the page: the dot goes from the entry too.
+    await quests().click();
     const tasks = page.getByRole('region', { name: 'Завдання' });
-    await expect(tasks).toBeVisible();
-    await expect(sheet(page)).toHaveAttribute('data-state', 'full');
-    await expect(tasks.locator('[data-lit]')).toHaveAttribute('data-target', 'quest.chain');
-    await expect(tasks.locator('[data-lit]')).toBeInViewport();
-    // Claimed on the page: the dot goes from the menu entry too.
     await tasks.getByRole('button', { name: /^Забрати/ }).click();
     await moreBack(page).click();
-    await expect(moreMenu(page).getByRole('button', { name: 'Завдання' }).locator('[data-dot]')).toHaveCount(0);
+    await expect(quests().locator('[data-dot]')).toHaveCount(0);
+  });
+
+  test('no ligatures: «Wheat field» and the buttons keep one cell per letter (en)', async ({ page }) => {
+    await gotoReady(page, url('showcase', 'en'));
+    const name = page.locator('li[data-building="field"]').getByText('Wheat field', { exact: true });
+    await expect(name).toBeVisible();
+    const styles = await name.evaluate((el) => {
+      const button = el.closest('li')?.querySelector('button');
+      return [getComputedStyle(el).fontVariantLigatures, button ? getComputedStyle(button).fontVariantLigatures : ''];
+    });
+    expect(styles).toEqual(['none', 'none']);
+    // One 8-font-px cell per letter: «Wheat field» is as wide as any other 11 letters (no «fi» in half cells).
+    const cells = await name.evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.textContent = 'Wheat xxeld';
+      el.after(probe);
+      const same = Math.abs(probe.getBoundingClientRect().width - el.getBoundingClientRect().width) < 0.5;
+      probe.remove();
+      return same;
+    });
+    expect(cells).toBe(true);
   });
 
   test('leaving the tab drops the page: «Ще» again shows the menu', async ({ page }) => {
@@ -167,7 +190,8 @@ test.describe('UI-11 «Ще» baselines @screens', () => {
       ['Про гру', 'about'],
     ] as const) {
       await openMorePage(page, 'Ще', entry);
-      await expectBaseline(page, `ui11-more-${name}`);
+      // «Про гру» names the package version: masked, so a version bump moves no baseline.
+      await expectBaseline(page, `ui11-more-${name}`, { mask: [page.locator('[data-version]')] });
     }
   });
 });

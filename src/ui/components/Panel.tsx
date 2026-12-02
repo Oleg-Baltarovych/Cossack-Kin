@@ -8,8 +8,8 @@
 // Over the «Хутір»/«Січ» lists stands the one-line quest strip (M2-25); a red dot on «Ще» marks a claim while the sheet
 // is down. «Ще» is a menu (UI-11, Q4): the offline limit, then Завдання · Скарбниця (M3-12) · Налаштування · Про гру —
 // each page opens in the sheet (full height) under a «‹ Назад» head; Esc, the system back and «‹ Назад» go back to the
-// menu one layer per press; leaving the tab drops the page. Choosing «Ще» while its dot is lit goes straight to
-// «Завдання» with the waiting quest lit. «Січ» opens on the «Походи» block (M3-09); its red dot marks a raid that is back.
+// menu one layer per press; choosing a tab drops the page (a tab press on «Ще» always shows its menu). «Січ» opens on
+// the «Походи» block (M3-09); its red dot marks a raid that is back.
 // A tap on a quest's title (strip or «Ще», M3-15, SPEC §10.3) leads to core `questTarget`: its tab, the sheet at half,
 // the row lit (a building, the hire row, a raid card) and the camera at the building (the reveal path) or the Sich;
 // a counter with no row (taps, any purchase) shows a hint under the strip instead. Both are read out (role=status).
@@ -43,7 +43,7 @@ import type { BuyMode } from '../../core/economy.ts';
 import { villageOf } from '../../core/modifiers.ts';
 import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
 import { bestBuy, nearestShort } from '../../core/hint-selectors.ts';
-import { firstBuyTarget, questTarget, stripQuestKind, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
+import { firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { sameView, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
@@ -189,14 +189,7 @@ function modeText(mode: BuyMode, t: Text['t']): string {
  * What a reveal lights in a list (`data-target`): a building's row, the hire row, a raid slot's card, a hero's card,
  * a culture node.
  */
-type RowKey =
-  | PlotBuilding
-  | 'hire'
-  | 'settings'
-  | `quest.${QuestKind}`
-  | `raid.${string}`
-  | `hero.${HeroId}`
-  | `node.${CultureNodeId}`;
+type RowKey = PlotBuilding | 'hire' | 'settings' | `raid.${string}` | `hero.${HeroId}` | `node.${CultureNodeId}`;
 
 /** Why a quest's target cannot be taken yet (said instead of «lit»): a Sich building's unlock, a culture branch's. */
 type Lock = { readonly kind: 'sich'; readonly unlock: SichUnlock } | { readonly kind: 'branch'; readonly key: string };
@@ -268,17 +261,6 @@ const SETTINGS_AIM: Aim = {
   focus: true,
 };
 
-/** The «Ще» dot followed (UI-11): «Завдання» at full height with the waiting quest lit. */
-const questsAim = (kind: QuestKind): Aim => ({
-  ...BASE_AIM,
-  tab: 'more',
-  page: 'quests',
-  key: `quest.${kind}`,
-  building: null,
-  locked: null,
-  full: true,
-});
-
 /** «До героя»'s aim (M4-16): the hero's card at half, lit and focused. */
 const heroAim = (id: HeroId): Aim => ({
   ...QUEST_AIM,
@@ -312,12 +294,6 @@ const isHeroKey = (key: RowKey): key is `hero.${HeroId}` => key.startsWith(HERO_
 const nodeOf = (key: RowKey | null): CultureNodeId | null =>
   key !== null && isNodeKey(key) ? (CULTURE_NODES.find((n) => `${NODE_KEY}${n.id}` === key)?.id ?? null) : null;
 
-const QUEST_KEY = 'quest.';
-const isQuestKey = (key: RowKey): key is `quest.${QuestKind}` => key.startsWith(QUEST_KEY);
-/** The quest a key lights on «Завдання», or null. */
-const questOf = (key: RowKey | null): QuestKind | null =>
-  key === 'quest.chain' ? 'chain' : key === 'quest.chore' ? 'chore' : null;
-
 const RAID_KEY = 'raid.';
 const isRaidKey = (key: RowKey): key is `raid.${string}` => key.startsWith(RAID_KEY);
 /** The raid slot a key lights, or null. */
@@ -325,13 +301,7 @@ const raidSlotOf = (key: RowKey | null): number | null =>
   key !== null && isRaidKey(key) ? Number(key.slice(RAID_KEY.length)) : null;
 /** The building a key is the row of (the world outlines it), or null. */
 const buildingOf = (key: RowKey | null): PlotBuilding | null =>
-  key === null ||
-  key === 'hire' ||
-  key === 'settings' ||
-  isQuestKey(key) ||
-  isRaidKey(key) ||
-  isNodeKey(key) ||
-  isHeroKey(key)
+  key === null || key === 'hire' || key === 'settings' || isRaidKey(key) || isNodeKey(key) || isHeroKey(key)
     ? null
     : key;
 
@@ -506,13 +476,9 @@ export function Panel({
       say(t('ui.kray.soon'), true);
       return;
     }
+    // A tab press always lands on its root: «Ще» on its menu (UI-11 review), the dot stays on the tab and the entry.
     setPage(null);
     setFrom(null);
-    // «Ще» with its dot lit (UI-11): the dot's reason at once — «Завдання», the waiting quest lit.
-    if (next === 'more' && tabState.more) {
-      setAim(questsAim(stripQuestKind(readGame())));
-      return;
-    }
     // «Культура» before a branch opens (Q15): the condition is said and shown, and the tab opens all the same (its
     // branch header repeats it).
     if (next === 'culture' && cultureLock !== null) say(t(`culture.${cultureLock}.unlock`), true);
@@ -1017,9 +983,12 @@ export function Panel({
             {tab !== 'culture' && <ModeChip mode={mode} onChange={setMode} />}
           </div>
         )}
-        {/* A «Ще» page's head (UI-11): «‹ Назад» to the menu and the page's title. */}
+        {/* A «Ще» page's head (UI-11): «‹ Назад» to the menu, then the page's title on a plaque with the title band
+            (ADR 014: 2 px crimson, 1 px gold under it). The plaque spans the head (a full-width host: its repeated grain
+            stays on whole image px, frameFit); the button stands on it with a 2-px wood-0 gap on its right. */}
         {tab === 'more' && page !== null && (
-          <div className={styles.head}>
+          <div className={styles.pageHead}>
+            <FrameArt id="plaque" />
             <button type="button" className={styles.back} aria-label={t('ui.back.label')} onClick={backToMenu}>
               <FrameArt id="control" />
               <Icon id="back" />
@@ -1058,12 +1027,9 @@ export function Panel({
           )}
           {tab === 'more' &&
             (page === null ? (
-              <div className={styles.listPage}>
-                <LazySlot of={MORE_MENU} props={{ onOpen: openPage, from }} />
-                <ListFloor />
-              </div>
+              <LazySlot of={MORE_MENU} props={{ onOpen: openPage, from }} />
             ) : page === 'quests' ? (
-              <LazySlot key={page} of={QUESTS_PAGE} props={{ onGo, lit: questOf(lit) }} />
+              <LazySlot key={page} of={QUESTS_PAGE} props={{ onGo }} />
             ) : (
               <LazySlot key={page} of={PAGE_CHUNKS[page]} props={NO_PROPS} />
             ))}

@@ -115,6 +115,21 @@ describe('colour roles (M4-16a, ADR 014)', () => {
     }
   });
 
+  it('text on parchment (UI-11 «Про гру»): names, lines and section heads ≥ 4.5:1 on its fill (WCAG AA)', () => {
+    const colors = roleColors();
+    const lum = (hex: string): number => {
+      const c = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+      const [r = 0, g = 0, b = 0] = c.map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string): number => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    for (const role of ['parch-ink', 'parch-soft', 'parch-head'] as const)
+      expect(ratio(colors[role], colors.parchment), role).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('applyPalette writes one --ui-<role> variable per role, next to the ramps', () => {
     const vars = new Map<string, string>();
     const root = { style: { setProperty: (k: string, v: string) => vars.set(k, v) } } as unknown as HTMLElement; // a stub: only setProperty is read

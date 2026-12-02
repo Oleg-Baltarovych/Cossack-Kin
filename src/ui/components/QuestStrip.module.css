@@ -34,30 +34,6 @@
   padding: calc(3 * var(--px)) calc(6 * var(--px));
 }
 
-/* Lit by a lead to the «Завдання» page (UI-11): the selection's crimson frame with its notch, as a lit list row. */
-.lit::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
-}
-
-.lit::before {
-  content: '';
-  position: absolute;
-  left: calc(2 * var(--px));
-  top: 50%;
-  width: calc(3 * var(--px));
-  height: calc(6 * var(--px));
-  margin-top: calc(-3 * var(--px));
-  background: var(--ui-select);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-  pointer-events: none;
-}
-
 /* The strip: no vertical padding — its title button and «Забрати» are a tap target high already, and the line's own
    3 px over them grew the strip by 10 px and hid the hire row under «Походи» at half height on 390 (M3-15 → fix). */
 .compact {
@@ -198,4 +174,21 @@
 
 .board .claim {
   margin-left: auto;
+}
+
+/* The icon's 18×18 socket on the page (a sunken `card`; FrameArt host: positioned, isolated, no border). */
+.socket {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(18 * var(--px));
+  height: calc(18 * var(--px));
+}
+
+/* The whole chain done: one quiet line in its place (the chore line stays under it). */
+.done {
+  min-height: var(--tap, 44px);
+  color: var(--ui-desc);
 }

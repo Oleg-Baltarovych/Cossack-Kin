@@ -25,6 +25,8 @@ body,
   line-height: 1.25;
   /* The font's space is a full 8-px cell: words read as separate blocks. Half a cell keeps them one phrase. */
   word-spacing: -0.5em;
+  /* The font has an «fi»/«fl» ligature in half-width cells: «field», «filters» read as glyph soup (UI-11 review). */
+  font-variant-ligatures: none;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: none;
   -webkit-tap-highlight-color: transparent;
@@ -32,8 +34,10 @@ body,
 }
 
 #root button {
-  /* Buttons do not inherit word-spacing (it is not part of the font shorthand). */
+  /* Buttons do not inherit word-spacing (it is not part of the font shorthand), nor the ligatures off #root (the UA
+     button font resets them). */
   word-spacing: inherit;
+  font-variant-ligatures: inherit;
   touch-action: manipulation;
 }
 

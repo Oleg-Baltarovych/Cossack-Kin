@@ -366,8 +366,30 @@
   border-bottom: var(--px) solid var(--ui-edge);
 }
 
-/* A «Ще» page's head (UI-11, Q4): «‹ Назад» as a raised `control` (FrameArt host: positioned, isolated, no border) and
-   the page's title on the head's darker board. */
+/* A «Ще» page's head (UI-11 + art review): a `plaque` across the head (FrameArt host: positioned, isolated, no
+   border; wood 0 until the PNG is in) with the title band under it — 2 px `select` (crimson 3), 1 px `band-gold` —
+   in the head's own bottom padding. «‹ Назад» stands on it, a raised `control` with a 2-px wood-0 gap on its right. */
+.pageHead {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-bottom: calc(3 * var(--px));
+  background: var(--ui-frame);
+}
+
+.pageHead::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(3 * var(--px));
+  box-shadow:
+    inset 0 calc(-1 * var(--px)) 0 var(--ui-band-gold),
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-select);
+  pointer-events: none;
+}
+
 .back {
   position: relative;
   isolation: isolate;
@@ -377,14 +399,14 @@
   gap: calc(3 * var(--px));
   min-width: var(--tap, 44px);
   min-height: var(--tap, 44px);
-  margin-left: calc(4 * var(--px));
-  padding: 0 calc(6 * var(--px)) 0 calc(3 * var(--px));
+  padding: 0 calc(6 * var(--px)) 0 calc(4 * var(--px));
   font: inherit;
   word-spacing: inherit;
   color: var(--ui-name);
   white-space: nowrap;
   background: var(--ui-control);
   border: none;
+  box-shadow: calc(2 * var(--px)) 0 0 var(--ui-frame);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -402,11 +424,13 @@
   outline-offset: calc(-2 * var(--px));
 }
 
+/* The title in the `title` tier on the plaque; a long one wraps in its own column, never under the button. */
 .pageTitle {
+  position: relative;
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding: 0 calc(6 * var(--px));
+  padding: calc(3 * var(--px)) calc(8 * var(--px));
   font-size: inherit;
   font-weight: normal;
   color: var(--ui-title);

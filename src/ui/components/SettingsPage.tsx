@@ -1,12 +1,45 @@
 // «Ще › Налаштування» (plan M4.5 UI-11 → UI-12, SPEC §10.5): a lazy page of the «Ще» menu; the HUD's gear leads here.
-// UI-11 moves the existing language switch in; UI-12 builds the whole page (number format, motion, larger text,
-// vibration, volumes, save transfer, reset). Its region takes the focus on the gear's lead (`data-target`).
+// UI-11 moves the existing language switch and the offline limit («Поки тебе немає», a tap opens its sources, M4-14)
+// in; UI-12 builds the whole page (number format, motion, larger text, vibration, volumes, save transfer, reset). Its
+// region takes the focus on the gear's lead (`data-target`).
 import { useRef, useState } from 'react';
-import { LANGS, type Lang } from '../../core/state.ts';
+import { modifierBreakdown } from '../../core/culture-selectors.ts';
+import { LANGS, type GameState, type Lang } from '../../core/state.ts';
 import { langLoaded, loadLang } from '../../i18n/index.ts';
-import { useAct } from '../hooks/useGame.ts';
+import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
+import { useOpenSources } from '../sources.ts';
 import styles from './SettingsPage.module.css';
+
+/** The offline limit the game uses now (seconds), from the breakdown's own fold. */
+const selectOfflineCap = (s: GameState): number => modifierBreakdown(s, 'offlineCapSec').value;
+
+/** «Поки тебе немає»: the offline limit, a tap opens its sources (M4-14, SPEC §3.5 «Подача»). */
+function OfflineLimit() {
+  const { t, dur } = useText();
+  const open = useOpenSources();
+  const cap = useGame(selectOfflineCap);
+  const what = t('ui.sources.field.offlineCapSec');
+  return (
+    <div className={styles.block} role="group" aria-label={t('ui.offline.title')}>
+      <h3 className={styles.title}>{t('ui.offline.title')}</h3>
+      <p className={styles.fact}>
+        <span>{what}</span>
+        <button
+          type="button"
+          className={styles.value}
+          data-chip=""
+          aria-label={t('ui.sources.label', { what, value: dur(cap) })}
+          onClick={() => {
+            open('offlineCapSec');
+          }}
+        >
+          {dur(cap)}
+        </button>
+      </p>
+    </div>
+  );
+}
 
 export function SettingsPage() {
   const { t, lang } = useText();
@@ -62,6 +95,7 @@ export function SettingsPage() {
       <p className={styles.langStatus} role="status">
         {failed ? t('ui.settings.langFailed') : null}
       </p>
+      <OfflineLimit />
     </section>
   );
 }

@@ -1,38 +1,5 @@
-/* «Ще» menu (UI-11): the offline fact on the sheet's wood, then one floor board per page — the same boards as the
-   lists (ui-frame `board`), each entry one button across the board: icon, name, a quiet line under it. */
-.menu {
-  display: flex;
-  flex-direction: column;
-}
-
-.offline {
-  padding: calc(6 * var(--px)) calc(6 * var(--px)) var(--px);
-}
-
-.title {
-  composes: sectionHeading from '../skin.module.css';
-  margin: 0;
-  font-size: inherit;
-  font-weight: normal;
-}
-
-/* The limit's line is the tap box of its chip (≥ 44 px). */
-.fact {
-  position: relative;
-  margin: 0;
-  min-height: var(--tap, 44px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(6 * var(--px));
-  color: var(--ui-body);
-}
-
-.value {
-  composes: tapNumber from '../skin.module.css';
-  color: var(--ui-name);
-}
-
+/* «Ще» menu (UI-11 + art review): the four entries first under the tab bar, one floor board each (ui-frame `board`,
+   as the lists); under the last one the sheet's flat wood — no empty planks that read as blank entries. */
 .list {
   margin: 0;
   padding: 0;
@@ -52,7 +19,7 @@
   gap: calc(6 * var(--px));
   width: 100%;
   min-height: calc(54 * var(--px));
-  padding: calc(5 * var(--px)) calc(12 * var(--px)) calc(5 * var(--px)) calc(8 * var(--px));
+  padding: calc(5 * var(--px)) calc(8 * var(--px));
   font: inherit;
   word-spacing: inherit;
   color: inherit;
@@ -71,6 +38,17 @@
   outline-offset: calc(-2 * var(--px));
 }
 
+/* The icon at its native ×1 in an 18×18 sunken socket (`card`), centred on the name and its line. */
+.socket {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(18 * var(--px));
+  height: calc(18 * var(--px));
+}
+
 .label {
   flex: 1;
   min-width: 0;
@@ -83,15 +61,31 @@
   color: var(--ui-name);
 }
 
+.lines {
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+
+/* A claim waiting: said in words over the page's own line (the dot is never the only sign). */
+.news {
+  color: var(--ui-heading);
+}
+
 .desc {
   color: var(--ui-desc);
 }
 
-/* Something to claim (as on the tab): a 4×4 crimson dot with an ink rim — the words under the name say it too. */
+/* Something to claim (as on the tab): a 4×4 crimson dot with an ink rim, just left of the chevron. */
 .dot {
   flex: none;
   width: calc(4 * var(--px));
   height: calc(4 * var(--px));
   background: var(--ui-dot);
   box-shadow: 0 0 0 var(--px) var(--ui-edge);
+}
+
+/* `›`: the entry leads on. */
+.chevron {
+  flex: none;
+  color: var(--ui-heading);
 }

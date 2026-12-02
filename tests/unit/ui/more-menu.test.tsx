@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 // «Ще» as a menu of pages (plan M4.5 UI-11, SPEC §6.1 «Оболонка M4.5», Q4/Q5/Q14/Q20): the offline limit on top, four
 // entries in order, a page in the same sheet at full height under «‹ Назад»; «‹ Назад», Esc and the system back return
-// to the menu one layer per press (focus on the page's entry), the next Esc collapses the sheet; leaving the tab drops
-// the page; «Завдання» carries the red dot; the «Ще» dot followed opens «Завдання» with the waiting quest lit; «Про гру»
-// names the author, the version and every runtime library with its licence.
+// to the menu one layer per press (focus on the page's entry), the next Esc collapses the sheet; a tab press drops the
+// page and «Ще» always opens its menu; «Завдання» carries the red dot and still says what it is; the chain done shows
+// its own line; «Про гру» names the author, the version and every runtime library with its licence.
 import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHORES } from '../../../src/content/quests.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
-import { choreQuest } from '../../../src/core/systems/quests.ts';
-import { CREDIT_PACKAGES, CREDITS } from '../../../src/ui/components/AboutPage.tsx';
+import { CREDITS } from '../../../src/ui/components/AboutPage.tsx';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { appBackStack } from '../../../src/ui/backStack.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
@@ -29,12 +28,6 @@ const fieldBuilt = (s: GameState): GameState => ({
   village: { ...s.village, levels: { ...s.village.levels, field: 1 } },
 });
 
-/** The active chore done (the chain step still open): a claim waits on the chore. */
-function choreDone(s: GameState): GameState {
-  const q = choreQuest(s);
-  return { ...s, stats: { ...s.stats, [q.goal.stat]: q.base + q.goal.n } };
-}
-
 function mount(state: GameState, props: PanelProps = {}) {
   render(
     <GameProvider store={createStore(state)} now={() => T0}>
@@ -51,7 +44,7 @@ const moreTab = () => screen.getByRole('tab', { name: 'Ще' });
 afterEach(cleanup);
 
 describe('«Ще» menu (UI-11)', () => {
-  it('the offline limit on top, then Завдання · Скарбниця · Налаштування · Про гру, each with its line', async () => {
+  it('Завдання · Скарбниця · Налаштування · Про гру first, each with its line; the offline limit is in Settings', async () => {
     mount(game());
     fireEvent.click(moreTab());
     const list = await menu();
@@ -64,11 +57,25 @@ describe('«Ще» menu (UI-11)', () => {
     expect(document.getElementById(about.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       'Автор, ліцензії, версія',
     );
-    expect(screen.getByRole('region', { name: 'Поки тебе немає' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Поки тебе немає' })).toBeNull();
     // No page head on the menu.
     expect(screen.queryByRole('button', { name: 'Назад до меню «Ще»' })).toBeNull();
+    const settings = await openMorePage('Налаштування');
+    expect(within(settings).getByRole('group', { name: 'Поки тебе немає' })).toBeTruthy();
   });
 
+  it('«‹ Назад»: its name holds its visible word in uk and en (label in name)', async () => {
+    mount(game());
+    await openMorePage('Скарбниця');
+    const uk = backButton();
+    expect(uk.getAttribute('aria-label')).toContain(uk.textContent.trim());
+    cleanup();
+    mount({ ...game(), settings: { ...game().settings, lang: 'en' } });
+    await openMorePage('Treasury');
+    const en = screen.getByRole('button', { name: 'Back to the «More» menu' });
+    expect(en.textContent.trim()).toBe('Back');
+    expect(en.getAttribute('aria-label')).toContain('Back');
+  });
   it('an entry opens its page full height under «‹ Назад»; «Назад» returns to the menu, its entry focused', async () => {
     mount(game());
     const page = await openMorePage('Скарбниця');
@@ -126,7 +133,10 @@ describe('«Ще» menu (UI-11)', () => {
     fireEvent.click(moreTab());
     const quests = await menuEntry('Завдання');
     expect(quests.querySelector('[data-dot]')).not.toBeNull();
-    expect(document.getElementById(quests.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Є нагорода');
+    // The news on top, and the entry still says what the page is.
+    expect(document.getElementById(quests.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Нагорода чекаєНаказ кошового й справи',
+    );
     // One dot only: the tab's own dot is for the sheet down (core tabMarks).
     expect(document.querySelectorAll('[data-dot]')).toHaveLength(1);
     expect((await menuEntry('Скарбниця')).querySelector('[data-dot]')).toBeNull();
@@ -138,31 +148,22 @@ describe('«Ще» menu (UI-11)', () => {
     expect((await menuEntry('Завдання')).querySelector('[data-dot]')).toBeNull();
   });
 
-  it('the «Ще» dot followed: the sheet down, a chain claim → «Завдання» at full height, the chain line lit', async () => {
+  it('the sheet down with a claim: the dot on the tab, and «Ще» still opens its menu (the dot on «Завдання»)', async () => {
     mount(fieldBuilt(game()), { initial: 'collapsed' });
     expect(moreTab().querySelector('[data-dot]')).not.toBeNull();
     fireEvent.click(moreTab());
-    const page = await screen.findByRole('region', { name: 'Завдання' });
-    expect(sheet()).toBe('full');
-    const lit = await waitFor(() => {
-      const el = page.querySelector('[data-lit]');
-      if (!el) throw new Error('nothing lit yet');
-      return el;
-    });
-    expect(lit.getAttribute('data-target')).toBe('quest.chain');
+    const list = await menu();
+    expect(within(list).getByRole('button', { name: 'Завдання' }).querySelector('[data-dot]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Назад до меню «Ще»' })).toBeNull();
   });
 
-  it('a chore claim lights the chore line; back goes to the menu', async () => {
-    mount(choreDone(game()), { initial: 'collapsed' });
-    fireEvent.click(moreTab());
-    const page = await screen.findByRole('region', { name: 'Завдання' });
-    await waitFor(() => {
-      expect(page.querySelector('[data-lit]')?.getAttribute('data-target')).toBe('quest.chore');
-    });
-    fireEvent.click(backButton());
-    expect(await menu()).toBeTruthy();
+  it('«Завдання» with the chain all done: its line says so, the chore stands under it', async () => {
+    const s = game();
+    mount({ ...s, quests: { ...s.quests, chain: { kind: 'done' } } });
+    const page = await openMorePage('Завдання');
+    expect(page.querySelector('[data-done]')?.textContent).toBe('Усі накази кошового виконано.');
+    expect(page.querySelector('[data-quest="chore"]')?.textContent).toMatch(/Справа: \d+ з \d+/);
   });
-
   it('with no claim the collapsed «Ще» opens the menu, never a page', async () => {
     const s = game();
     mount(
@@ -181,6 +182,7 @@ describe('«Про гру» (UI-11, Q20)', () => {
     mount(game());
     const page = await openMorePage('Про гру');
     expect(page.textContent).toContain('Автор: Олег Балтарович');
+    expect(page.querySelector('[data-version]')?.textContent).toBe(`Версія ${__CK_VERSION__}`);
     expect(page.textContent).toContain(`Версія ${__CK_VERSION__}`);
     for (const c of CREDITS) {
       expect(page.textContent).toContain(c.name);
@@ -191,15 +193,17 @@ describe('«Про гру» (UI-11, Q20)', () => {
     expect(page.textContent).toContain('суспільне надбання');
   });
 
-  it('credits every dependency of package.json, and nothing that is not one or copied code', () => {
+  it('credits every dependency of package.json, and copied code only from THIRD_PARTY.md', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> };
-    const credited = CREDITS.map((c) => CREDIT_PACKAGES[c.name]);
-    expect(credited.every((p) => p !== undefined)).toBe(true);
-    expect(credited.filter((p): p is string => typeof p === 'string').sort()).toEqual(
-      Object.keys(pkg.dependencies).sort(),
-    );
-    // Copied code (no package) is listed in THIRD_PARTY.md.
+    const packages = CREDITS.flatMap((c) => (c.pkg === null ? [] : [c.pkg]));
+    expect([...packages].sort()).toEqual(Object.keys(pkg.dependencies).sort());
     const third = readFileSync('THIRD_PARTY.md', 'utf8');
-    for (const c of CREDITS) if (CREDIT_PACKAGES[c.name] === null) expect(third).toContain(c.name);
+    for (const c of CREDITS) if (c.pkg === null) expect(third).toContain(c.name);
+  });
+
+  it('en: the author line as the owner writes it', async () => {
+    mount({ ...game(), settings: { ...game().settings, lang: 'en' } });
+    const page = await openMorePage('About');
+    expect(page.textContent).toContain('Author: Oleg Baltarovych');
   });
 });

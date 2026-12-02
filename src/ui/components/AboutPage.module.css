@@ -1,13 +1,23 @@
-/* «Ще › Про гру» (UI-11): plain text blocks on the sheet's wood (wood 0: every tier passes AA), a stitched heading per
-   block; nothing to press. */
+/* «Ще › Про гру» (UI-11 art review): a document on `parchment` (ADR 014; the raid map's recipe), inset 4 px from the
+   sheet's edges under the plaque head, top-anchored: the parchment ends after its last line. Ink on parchment
+   (thatch 6): names `parch-ink` (ink 0, 15.2:1), lines `parch-soft` (ink 1, 13.9:1), section heads `parch-head`
+   (crimson 3, 5.1:1) with the running stitch — measured in theme.test. */
+.page {
+  padding: calc(4 * var(--px));
+}
+
+/* FrameArt host: positioned, isolated, no border; the parchment's tone until the PNG is in. Text stays clear of the
+   8-px worn corners. */
 .about {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: calc(10 * var(--px));
-  padding: calc(6 * var(--px)) calc(6 * var(--px)) calc(12 * var(--px));
+  padding: calc(10 * var(--px));
   line-height: 1.5;
   overflow-wrap: anywhere;
-  /* Press Start 2P has an «fi» ligature (half-width cells): «filters», «affiliates» read as glyph soup. */
-  font-variant-ligatures: none;
+  color: var(--ui-parch-ink);
+  background: var(--ui-parchment);
 }
 
 .about p {
@@ -20,22 +30,19 @@
 }
 
 .title {
-  composes: sectionHeading from '../skin.module.css';
   margin: 0 0 calc(3 * var(--px));
   font-size: inherit;
   font-weight: normal;
-}
-
-.game {
-  color: var(--ui-title);
+  color: var(--ui-parch-head);
+  background: var(--ui-stitch-rule) left bottom / 100% var(--px) no-repeat;
 }
 
 .name {
-  color: var(--ui-name);
+  color: var(--ui-parch-ink);
 }
 
-.quiet {
-  color: var(--ui-desc);
+.soft {
+  color: var(--ui-parch-soft);
 }
 
 .list {

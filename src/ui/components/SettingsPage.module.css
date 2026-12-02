@@ -1,4 +1,4 @@
-/* «Ще › Налаштування» (UI-11: the language switch; the rest of the page — UI-12). */
+/* «Ще › Налаштування» (UI-11: the language switch and the offline limit; the rest of the page — UI-12). */
 .settings {
   padding: calc(6 * var(--px));
 }
@@ -61,4 +61,25 @@
 
 .langStatus:not(:empty) {
   margin-top: calc(6 * var(--px));
+}
+
+/* The offline limit's block, under the language: its line is the tap box of its chip (≥ 44 px). */
+.block {
+  margin-top: calc(10 * var(--px));
+}
+
+.fact {
+  position: relative;
+  margin: 0;
+  min-height: var(--tap, 44px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6 * var(--px));
+  color: var(--ui-body);
+}
+
+.value {
+  composes: tapNumber from '../skin.module.css';
+  color: var(--ui-name);
 }
