@@ -37,4 +37,20 @@ describe('lazy locale tables', () => {
     await expect(i18n.loadLang('en')).resolves.toBeUndefined();
     await expect(i18n.loadLang('uk')).resolves.toBeUndefined();
   });
+
+  it('a lazy page adds its own strings (UI-12): its keys read in both languages, the main tables win', async () => {
+    const i18n = await freshI18n();
+    expect(i18n.t('uk', 'page.test.key')).toBe('page.test.key');
+    i18n.addStrings({
+      uk: { 'page.test.key': 'Сторінка', 'building.field.name': 'не те' },
+      en: { 'page.test.key': 'Page' },
+    });
+    expect(i18n.t('uk', 'page.test.key')).toBe('Сторінка');
+    expect(i18n.t('uk', 'building.field.name')).toBe('Пшеничне поле');
+    // en not loaded yet: the page's uk string, like the rest of the frame.
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(i18n.t('en', 'page.test.key')).toBe('Сторінка');
+    await i18n.loadLang('en');
+    expect(i18n.t('en', 'page.test.key')).toBe('Page');
+  });
 });

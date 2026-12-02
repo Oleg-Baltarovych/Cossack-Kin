@@ -4,6 +4,7 @@
 // `?freeze`) play prefs in memory: they start from the player's record and never write it.
 import { useSyncExternalStore } from 'react';
 import { memoryPrefs, validPrefs, webPrefs, type Prefs, type PrefsService } from '../platform/prefs.ts';
+import type { TabClaim } from '../platform/singleTab.ts';
 import { debugModules } from './debug/loader.ts';
 
 export type PrefsPatch = Partial<Omit<Prefs, 'v'>>;
@@ -37,26 +38,44 @@ export function createPrefsStore(service: PrefsService): PrefsStore {
   };
 }
 
-/** A memory-only page reads the player's record once and keeps every change in memory. */
-export function prefsServiceFor(memoryOnly: boolean, web: PrefsService): PrefsService {
-  return memoryOnly ? memoryPrefs(web.load()) : web;
+/**
+ * Where a page keeps its prefs. Memory (read the player's record once, keep changes in memory) for a debug page and for
+ * a second tab: `OtherTab` runs no game, and the «never over a newer record» guarantee rests on the one read the owner
+ * tab makes under the Web Lock (platform/prefs.ts) — a second tab's write could land over the owner's later choice.
+ */
+export function prefsServiceFor(
+  page: { readonly owner: boolean; readonly memoryOnly: boolean },
+  web: PrefsService,
+): PrefsService {
+  return !page.owner || page.memoryOnly ? memoryPrefs(web.load()) : web;
 }
 
 let app: PrefsStore | null = null;
 
-/** The page's prefs (made on first use, before the first render in main.tsx). */
-export function appPrefs(): PrefsStore {
-  if (!app) {
-    let service: PrefsService = webPrefs();
-    const debug = __CK_DEBUG__ ? debugModules() : null;
-    if (__CK_DEBUG__ && debug) {
-      // The same rule as the game (ui/game.ts): a preset or a frozen clock plays in memory. Inside the debug branch so
-      // production drops the memory service. main.tsx loads the debug chunk before the first appPrefs().
-      const d = debug.game.parseGameDebug(window.location.search, import.meta.env.MODE);
-      service = prefsServiceFor(d.preset !== null || d.frozen, service);
-    }
-    app = createPrefsStore(service);
+/**
+ * Makes the page's prefs in main.tsx from the tab claim, before the first render (the UI scale is right at once). Only
+ * `'owner'` writes `ck.prefs`; `'elsewhere'` (the game is open in another tab) and `null` (no claim: `?frames`) never.
+ */
+export function startAppPrefs(claim: TabClaim | null): PrefsStore {
+  const owner = claim === 'owner';
+  let memoryOnly = false;
+  const debug = __CK_DEBUG__ ? debugModules() : null;
+  if (__CK_DEBUG__ && debug) {
+    // The same rule as the game (ui/game.ts): a preset or a frozen clock plays in memory. Inside the debug branch so
+    // production drops it. main.tsx loads the debug chunk before startAppPrefs().
+    const d = debug.game.parseGameDebug(window.location.search, import.meta.env.MODE);
+    memoryOnly = d.preset !== null || d.frozen;
   }
+  app = createPrefsStore(prefsServiceFor({ owner, memoryOnly }, webPrefs()));
+  return app;
+}
+
+/**
+ * The page's prefs (main.tsx made them before the first render). Without main.tsx — a unit test mounting a component —
+ * the defaults in memory: never written.
+ */
+export function appPrefs(): PrefsStore {
+  app ??= createPrefsStore(memoryPrefs());
   return app;
 }
 

@@ -115,7 +115,7 @@ describe('colour roles (M4-16a, ADR 014)', () => {
     }
   });
 
-  it('text on parchment (UI-11 «Про гру»): names, lines and section heads ≥ 4.5:1 on its fill (WCAG AA)', () => {
+  it('text on parchment (UI-11 «Про гру») and on the UI-12 danger/warning surfaces: ≥ 4.5:1 on its fill (WCAG AA)', () => {
     const colors = roleColors();
     const lum = (hex: string): number => {
       const c = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -128,6 +128,14 @@ describe('colour roles (M4-16a, ADR 014)', () => {
     };
     for (const role of ['parch-ink', 'parch-soft', 'parch-head'] as const)
       expect(ratio(colors[role], colors.parchment), role).toBeGreaterThanOrEqual(4.5);
+    // UI-12: the dangerous buttons' words on their faces, the future-save value on the summary card, the plaque's «!».
+    for (const [text, fill] of [
+      ['danger-text', 'danger'],
+      ['danger-soft-text', 'card'],
+      ['warn-text', 'card'],
+      ['plate-ink', 'warn-plaque'],
+    ] as const)
+      expect(ratio(colors[text], colors[fill]), `${text} on ${fill}`).toBeGreaterThanOrEqual(4.5);
   });
 
   it('applyPalette writes one --ui-<role> variable per role, next to the ramps', () => {

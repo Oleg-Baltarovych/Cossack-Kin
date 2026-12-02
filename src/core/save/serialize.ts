@@ -98,11 +98,16 @@ export function exportSave(state: GameState): string {
   return btoa(binary);
 }
 
+/**
+ * The longest import text read at all: a save of maxChars UTF-16 units is at most 3 UTF-8 bytes each, and base64 is 4/3
+ * of the bytes — past this bound the text cannot hold a save decodeSave would accept (the exact limit is applied after
+ * decoding). The settings page refuses a longer file before reading it (UI-12).
+ */
+export const IMPORT_MAX_CHARS = Math.ceil((SAVE.maxChars * UTF8_MAX_BYTES * 4) / 3) + 4;
+
 /** The other way round; anything that is not a valid exported save is refused, never thrown. */
 export function importSave(text: string): DecodeResult {
-  // A save of maxChars UTF-16 units is at most 3 UTF-8 bytes each, and base64 is 4/3 of the bytes: past that bound the
-  // string cannot hold a save decodeSave would accept (the exact limit is applied after decoding).
-  if (text.length > Math.ceil((SAVE.maxChars * UTF8_MAX_BYTES * 4) / 3) + 4) return { ok: false, reason: 'tooLarge' };
+  if (text.length > IMPORT_MAX_CHARS) return { ok: false, reason: 'tooLarge' };
   let raw: string;
   try {
     const binary = atob(text.trim());

@@ -1,6 +1,6 @@
 // Root DOM UI: the Pixi world canvas with the HUD and the bottom panel over it (SPEC §6.1). The game was loaded before
 // React started (ui/game.ts, main.tsx); here it runs: the loop while the page is visible, autosave, the world.
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { SHEET } from '../content/juice.ts';
 import type { HeroId } from '../content/heroes.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
@@ -33,11 +33,13 @@ import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useG
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
 import { lessMotion, onMotionChange } from './motion.ts';
+import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pageWindow.ts';
 import { appPrefs } from './prefs.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
 import { SourcesContext, type HudTopic } from './sources.ts';
 import { EMPTY_QUEUE, shownBeat, storyQueue } from './storyQueue.ts';
+import { TransferHostContext, type TransferHost } from './transferHost.ts';
 import styles from './App.module.css';
 
 // The raid map is its own chunk (M4-14): a window never on screen at start, and the start scripts have a budget
@@ -115,13 +117,20 @@ export function App({ game }: { game: Game }) {
     });
   }, [world]);
 
+  // The settings page's export / import / reset (UI-12) run on the page's saver.
+  const transferHost = useMemo<TransferHost>(() => ({ saver: game.saver, notice: game.notice }), [game]);
+
   return (
     <GameProvider store={game.store} now={game.now}>
       <DocumentLang />
       <DocumentPhase />
       <div ref={hostRef} id="world" />
       {failed && <WorldError onRetry={retry} />}
-      {game.ui && <GameUi world={world} notice={game.notice} />}
+      {game.ui && (
+        <TransferHostContext value={transferHost}>
+          <GameUi world={world} notice={game.notice} />
+        </TransferHostContext>
+      )}
     </GameProvider>
   );
 }
@@ -162,7 +171,18 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const closeSources = useCallback(() => {
     setSources(null);
   }, []);
-  const chest = away || noticeOpen ? null : (chests.waiting[0] ?? null);
+  // A «Ще» page's window (UI-12: import and reset confirmations), portaled into `pageHost` above the inert layer; the
+  // return window or the save notice close it (`blocked`). A chest waits for it: a claim needs a press in the inert
+  // sheet, so none can come while it is open — gated anyway, so no window ever stacks on it.
+  const pageWindows = usePageWindowCount();
+  const [pageHost, setPageHost] = useState<HTMLDivElement | null>(null);
+  const pageBlocked = away || noticeOpen;
+  const pageWindowOpen = pageWindows.open && !pageBlocked;
+  const pageWindowHost = useMemo<PageWindowHost>(
+    () => ({ host: pageHost, report: pageWindows.report, blocked: pageBlocked }),
+    [pageHost, pageWindows.report, pageBlocked],
+  );
+  const chest = away || noticeOpen || pageWindowOpen ? null : (chests.waiting[0] ?? null);
   useEffect(() => {
     if (away || noticeOpen) setMapSlot(null);
   }, [away, noticeOpen]);
@@ -175,8 +195,8 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   }, []);
   const mapOpen = mapSlot !== null && !away && !noticeOpen && chest === null;
   const sourcesOpen = sources !== null && !away && !noticeOpen && chest === null && !mapOpen;
-  const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null);
-  const windowOpen = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null;
+  const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null || pageWindowOpen);
+  const windowOpen = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null || pageWindowOpen;
   useDialogFocus(windowOpen);
   // Esc and «Назад» close the top window (the stack the windows register on); the browser's Back is guarded only while
   // one is open (UI-04, Q14).
@@ -226,18 +246,21 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
         <TapFeedback world={world} />
         <div className={styles.layer} inert={windowOpen} data-covered={mapOpen ? '' : undefined}>
           <SourcesContext value={setSources}>
-            <Hud onSettings={toSettings} />
-            <Panel
-              onZone={(zone) => world?.focusZone(zone)}
-              zoneSource={world?.onZoneChange}
-              reveal={reveal}
-              onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
-              onSelect={(building) => world?.mark(building)}
-              onChooseRaid={setMapSlot}
-              lead={lead}
-            />
+            <PageWindowContext value={pageWindowHost}>
+              <Hud onSettings={toSettings} />
+              <Panel
+                onZone={(zone) => world?.focusZone(zone)}
+                zoneSource={world?.onZoneChange}
+                reveal={reveal}
+                onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
+                onSelect={(building) => world?.mark(building)}
+                onChooseRaid={setMapSlot}
+                lead={lead}
+              />
+            </PageWindowContext>
           </SourcesContext>
         </div>
+        <div ref={setPageHost} className={styles.pageWindows} />
         <TierBanner />
         {sourcesOpen && <SourcesWindow topic={sources} onClose={closeSources} onTab={toTab} />}
         {mapOpen && (

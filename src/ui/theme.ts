@@ -83,6 +83,21 @@ export const UI_ROLES = {
   'parch-ink': ['ink', 0],
   'parch-soft': ['ink', 1],
   'parch-head': ['crimson', 3],
+  // Dangerous actions (UI-12 art review): the final «Так, скинути прогрес» / «Так, імпортувати» is a filled crimson
+  // button — face, a lit top-left line, a shaded bottom-right, cream words (8.7:1); a step that only leads there is a
+  // dark wood face with crimson words (`danger-soft-text` on wood 0, 5.3:1 — crimson 3 on a wood 2 control read 1.2:1).
+  danger: ['crimson', 2],
+  'danger-hi': ['crimson', 4],
+  'danger-lo': ['crimson', 1],
+  'danger-text': ['plaster', 6],
+  'danger-soft-text': ['crimson', 5],
+  // A save «from the future» in the import summary: a small gold «!» plaque with ink words, the value in crimson 5
+  // (5.3:1 on the summary's wood 0 card; crimson 4 is 3.4:1).
+  'warn-plaque': ['gold', 3],
+  'warn-text': ['crimson', 5],
+  // Volume sliders: a wood 3 fill on an ink 3 track (no gold: nothing to buy).
+  'slider-fill': ['wood', 3],
+  'slider-track': ['ink', 3],
   // Text tiers.
   name: ['plaster', 6],
   body: ['plaster', 5],

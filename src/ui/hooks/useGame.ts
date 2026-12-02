@@ -93,6 +93,18 @@ export function useGameReader(): () => GameState {
   return useCallback(() => store.getState(), [store]);
 }
 
+/**
+ * The store's read and replace, and the clock, for the one place that replaces the whole game: the settings page hands
+ * them to `createTransfer` (UI-12; only the transfer calls `replace`). Everything else reads with `useGame` and acts
+ * with `useAct`.
+ */
+export function useGameHandle(): {
+  readonly store: Pick<GameStore, 'getState' | 'replace'>;
+  readonly now: () => number;
+} {
+  return useGameContext();
+}
+
 /** Dispatches a player action at the provider's `now`; returns its events (a tap shows its number from `Tapped`). */
 export function useAct(): (action: Action) => readonly GameEvent[] {
   const { store, now } = useGameContext();

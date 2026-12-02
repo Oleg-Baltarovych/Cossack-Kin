@@ -101,13 +101,14 @@ export interface GameDebugHandle {
   /** The row core `bestBuy` marks «Найвигідніше» for `mode` now (UI-10: e2e checks the sheet shows that one row). */
   readonly bestBuy: (mode: BuyMode) => string | null;
   /**
-   * The device prefs (UI-03, ADR 016) until the settings page (UI-12): read them, or change them live as the switch will
-   * (the store re-validates the patch; a debug page keeps prefs in memory, a normal page writes `ck.prefs`).
+   * The device prefs (UI-03, ADR 016): read them, or change them live as the settings page does (UI-12) — specs set
+   * the text size this way (the store re-validates the patch; a debug page keeps prefs in memory, a normal page writes
+   * `ck.prefs`).
    */
   readonly prefs: { readonly get: () => Prefs; readonly set: (patch: PrefsPatch) => void };
   /**
-   * Export / import / reset (UI-05) until the settings page (UI-12), through the same `platform/transfer.ts` it will
-   * use: the page's saver, so a normal page writes `ck.save_a/b` and a debug preset only memory.
+   * Export / import / reset (UI-05) through the same `platform/transfer.ts` the settings page uses (UI-12; its own
+   * instance): the page's saver, so a normal page writes `ck.save_a/b` and a debug preset only memory.
    */
   readonly transfer: {
     readonly exportText: () => string;

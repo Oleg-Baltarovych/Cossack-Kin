@@ -10,7 +10,7 @@ import { applyFrames } from './ui/frames.ts';
 import { initGame } from './ui/game.ts';
 import './ui/global.css';
 import { trackMotion } from './ui/motion.ts';
-import { appPrefs } from './ui/prefs.ts';
+import { startAppPrefs } from './ui/prefs.ts';
 import { applyPalette, trackScale } from './ui/theme.ts';
 
 const container = document.getElementById('root');
@@ -34,16 +34,19 @@ const root = createRoot(container);
 async function start(): Promise<void> {
   // Dev/test: the debug chunk (presets, URL params) before anything reads it; production has none.
   const debug = __CK_DEBUG__ ? await loadDebug() : null;
-  // Pixel scale and motion before the first render, so the UI never paints unstyled; both live as long as the page.
-  // Device prefs (ADR 016) drive the text size (`html[data-text]` + `uiScale`) and «менше руху» (`html[data-motion]` =
-  // prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live.
-  const prefs = appPrefs();
-  trackScale(document.documentElement, window, prefs);
   const params =
     __CK_DEBUG__ && debug ? debug.params.parseDebugParams(window.location.search, import.meta.env.MODE) : null;
+  // `?frames`: the ui-frame nine-slice page (UI-06) instead of the game — no game, so no tab claim.
+  const frames = __CK_DEBUG__ && params?.frames === true;
+  const claim = frames ? null : await claimTab();
+  // Pixel scale and motion before the first render, so the UI never paints unstyled; both live as long as the page.
+  // Device prefs (ADR 016) drive the text size (`html[data-text]` + `uiScale`) and «менше руху» (`html[data-motion]` =
+  // prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live. Only the tab that owns the game
+  // writes them (a second tab, `OtherTab`, never does — UI-12).
+  const prefs = startAppPrefs(claim);
+  trackScale(document.documentElement, window, prefs);
   trackMotion(document.documentElement, window, prefs, params?.still ?? false);
-  // `?frames`: the ui-frame nine-slice page (UI-06), its own lazy chunk, instead of the game.
-  if (__CK_DEBUG__ && params?.frames) {
+  if (frames) {
     const { FramesPage } = await import('./ui/debug/FramesPage.tsx');
     root.render(
       <StrictMode>
@@ -52,7 +55,6 @@ async function start(): Promise<void> {
     );
     return;
   }
-  const claim = await claimTab();
   const game = claim === 'owner' ? await initGame() : null;
   root.render(<StrictMode>{game ? <App game={game} /> : <OtherTab />}</StrictMode>);
 }

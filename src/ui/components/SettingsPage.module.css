@@ -1,4 +1,4 @@
-/* «Ще › Налаштування» (UI-11: the language switch and the offline limit; the rest of the page — UI-12). */
+/* «Ще › Налаштування» (UI-11, UI-12): game settings, device prefs, the offline limit, save transfer and reset. */
 .settings {
   padding: calc(6 * var(--px));
 }
@@ -17,11 +17,12 @@
 
 .modes {
   display: flex;
+  flex-wrap: wrap;
   gap: calc(3 * var(--px));
 }
 
 .mode {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: var(--tap, 44px);
   font: inherit;
   word-spacing: inherit;
@@ -63,9 +64,279 @@
   margin-top: calc(6 * var(--px));
 }
 
-/* The offline limit's block, under the language: its line is the tap box of its chip (≥ 44 px). */
+/* A block of the page under its stitched heading. The offline limit's line is the tap box of its chip (≥ 44 px). */
 .block {
   margin-top: calc(10 * var(--px));
+  display: grid;
+  gap: calc(4 * var(--px));
+}
+
+.block > .title {
+  margin-bottom: calc(2 * var(--px));
+}
+
+.label {
+  margin: 0;
+  color: var(--ui-body);
+}
+
+/* Quiet lines under a control (what «Система» means, sound later, what a save is for): `desc` reads AA on the sheet. */
+.note {
+  margin: 0;
+  color: var(--ui-desc);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* A switch row: its words, then the switch; the row is the control plus 4 px (art review). */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6 * var(--px));
+  min-height: calc(var(--tap, 44px) + 4 * var(--px));
+  color: var(--ui-body);
+}
+
+/* On/off as a word on a raised control; on = the chosen look (as .mode[aria-pressed]), off = plain. */
+.switch,
+.action {
+  min-height: var(--tap, 44px);
+  padding: 0 calc(6 * var(--px));
+  font: inherit;
+  font-variant-ligatures: inherit;
+  word-spacing: inherit;
+  color: var(--ui-body);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.switch {
+  flex: none;
+  /* One width for every switch, whatever its state word: the states line up in a column (6 cells = «Увімк.»; the
+     font is monospaced, so `ch` is one cell). */
+  width: calc(6ch + 14 * var(--px));
+  padding: 0;
+}
+
+.switch[aria-checked='true'] {
+  color: var(--ui-name);
+  background: var(--ui-control-on);
+  box-shadow:
+    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
+    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi),
+    inset calc(-4 * var(--px)) calc(-4 * var(--px)) 0 var(--ui-bevel-lo);
+}
+
+.switch:active:not(:disabled),
+.action:active:not(:disabled) {
+  transform: translateY(var(--press-y));
+}
+
+.switch:focus-visible,
+.action:focus-visible,
+.paste:focus-visible,
+.range:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+/* Disabled (ADR 014): flat wood 1 in an `edge-off` rim, its words dim; the reason is a line of its own. */
+.switch:disabled,
+.action:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* A volume: its name and number on one line, the slider under them across the block. */
+.volume {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: calc(2 * var(--px)) calc(6 * var(--px));
+  color: var(--ui-body);
+}
+
+.volumeValue {
+  color: var(--ui-name);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slider: the whole input is the tap box (≥ 44 px high); a sunken track, brass up to the value, a raised thumb. */
+.range {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: var(--tap, 44px);
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: calc(6 * var(--px));
+  background: linear-gradient(to right, var(--ui-slider-fill) var(--fill, 0%), var(--ui-slider-track) var(--fill, 0%));
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+/* 12×20: (6 − 20) / 2 − the track's 1-px border = −8. */
+.range::-webkit-slider-thumb {
+  width: calc(12 * var(--px));
+  height: calc(20 * var(--px));
+  margin-top: calc(-8 * var(--px));
+  background: var(--ui-control-on);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  border-radius: 0;
+  appearance: none;
+}
+
+.range::-moz-range-track {
+  height: calc(6 * var(--px));
+  background: linear-gradient(to right, var(--ui-slider-fill) var(--fill, 0%), var(--ui-slider-track) var(--fill, 0%));
+  border: var(--px) solid var(--ui-edge);
+}
+
+.range::-moz-range-thumb {
+  width: calc(12 * var(--px));
+  height: calc(20 * var(--px));
+  background: var(--ui-control-on);
+  border: var(--px) solid var(--ui-edge);
+  border-radius: 0;
+}
+
+/* Buttons side by side, wrapping under each other when the words grow (larger text, en). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3 * var(--px));
+}
+
+.actions > .action {
+  flex: 1 1 auto;
+}
+
+/* The paste field: sunken like a card; a save is one long word of base64 — it breaks anywhere. */
+.paste {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(3 * var(--tap, 44px) / 2);
+  padding: calc(3 * var(--px));
+  font: inherit;
+  font-variant-ligatures: inherit;
+  word-spacing: inherit;
+  line-height: 1.5;
+  color: var(--ui-body);
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+  border-radius: 0;
+  resize: none;
+  word-break: break-all;
+}
+
+/* Why import and reset are off (saving off): a plain line in the body colour, not a colour signal. */
+.reason {
+  margin: 0;
+  color: var(--ui-body);
+  line-height: 1.5;
+}
+
+/* A section's result line (`role=status`): no height while empty. */
+.status {
+  margin: 0;
+  color: var(--ui-name);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.status:empty {
+  display: none;
+}
+
+/* A confirmation window's buttons: «Скасувати» first, the dangerous one last with 4 px more above it (art review). */
+.choices {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--px));
+}
+
+.choices > .action:last-child {
+  margin-top: calc(4 * var(--px));
+}
+
+/* The final dangerous step: a filled crimson face, lit top-left, shaded bottom-right, an ink rim, cream words. */
+.danger {
+  color: var(--ui-danger-text);
+  background: var(--ui-danger);
+  border-color: var(--ui-edge);
+  box-shadow:
+    inset var(--px) var(--px) 0 var(--ui-danger-hi),
+    inset calc(-2 * var(--px)) calc(-2 * var(--px)) 0 var(--ui-danger-lo);
+}
+
+/* A step that leads to it (the page's «Скинути прогрес», «Далі до скидання»): dark wood, crimson words. */
+.dangerSoft {
+  color: var(--ui-danger-soft-text);
+  background: var(--ui-card);
+}
+
+/* The reset's «export first» part: apart from the window's choices by a rule and a gap. */
+.exportFirst {
+  display: grid;
+  gap: calc(4 * var(--px));
+  margin-top: calc(2 * var(--px));
+  padding-top: calc(6 * var(--px));
+  border-top: var(--px) solid var(--ui-rule);
+}
+
+/* The import's summary: a sunken card of «name — value» lines. */
+.summary {
+  margin: 0;
+  display: grid;
+  gap: calc(4 * var(--px));
+  padding: calc(6 * var(--px));
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+.summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(2 * var(--px)) calc(6 * var(--px));
+}
+
+.summary dt {
+  color: var(--ui-heading);
+}
+
+.summary dd {
+  margin: 0;
+  color: var(--ui-name);
+}
+
+/* A save «from the future»: a small gold «!» plaque before «Коли грали», the value in the warning colour, and the
+   note under the table — never the colour alone. */
+.flag {
+  display: inline-block;
+  margin-right: calc(3 * var(--px));
+  padding: 0 calc(2 * var(--px));
+  color: var(--ui-plate-ink);
+  background: var(--ui-warn-plaque);
+  border: var(--px) solid var(--ui-edge);
+}
+
+.summary > div[data-ahead] dd {
+  color: var(--ui-warn-text);
 }
 
 .fact {

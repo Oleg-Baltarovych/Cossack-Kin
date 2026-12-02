@@ -118,17 +118,29 @@ export function connectAppBack(): () => void {
 
 /**
  * A window's Esc and «Назад»: while `open`, `close` sits on the page's stack (the latest `close` runs; the place in the
- * stack is kept from when it opened).
+ * stack is kept from when it opened). `held`: a press is swallowed and the window stays on top (its action is running).
  */
-export function useBackClose(close: () => void, open = true): void {
+export function useBackClose(close: () => void, open = true, held = false): void {
   const latest = useRef(close);
+  const hold = useRef(held);
   useEffect(() => {
     latest.current = close;
+    hold.current = held;
   });
   useEffect(() => {
     if (!open) return undefined;
-    return appBackStack().push(() => {
-      latest.current();
-    });
+    let remove = (): void => undefined;
+    const push = (): void => {
+      remove = appBackStack().push(() => {
+        // Held (UI-12: the window's import or reset is running): the press is taken and nothing closes — not this
+        // window, and not the page under it. The entry goes back on top at once (`back` popped it).
+        if (hold.current) push();
+        else latest.current();
+      });
+    };
+    push();
+    return () => {
+      remove();
+    };
   }, [open]);
 }

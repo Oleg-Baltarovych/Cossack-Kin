@@ -55,7 +55,7 @@ describe('createPrefsStore', () => {
   });
 });
 
-describe('prefsServiceFor (debug params never write)', () => {
+describe('prefsServiceFor (debug params and a second tab never write)', () => {
   const storage = () => {
     const data = new Map<string, string>([[PREFS_KEY, JSON.stringify({ ...DEFAULT_PREFS, text: 'large' })]]);
     return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v) };
@@ -66,7 +66,7 @@ describe('prefsServiceFor (debug params never write)', () => {
     const before = s.data.get(PREFS_KEY);
     const store = createPrefsStore(
       prefsServiceFor(
-        true,
+        { owner: true, memoryOnly: true },
         webPrefs(() => s),
       ),
     );
@@ -80,11 +80,27 @@ describe('prefsServiceFor (debug params never write)', () => {
     const s = storage();
     const store = createPrefsStore(
       prefsServiceFor(
-        false,
+        { owner: true, memoryOnly: false },
         webPrefs(() => s),
       ),
     );
     store.set({ motion: 'full' });
     expect(JSON.parse(s.data.get(PREFS_KEY) ?? '{}')).toMatchObject({ motion: 'full', text: 'large' });
+  });
+
+  it('a second tab (OtherTab: the game runs elsewhere) reads ck.prefs and never writes it (UI-12)', () => {
+    const s = storage();
+    let writes = 0;
+    const counted = { getItem: s.getItem, setItem: (k: string, v: string) => ((writes += 1), s.setItem(k, v)) };
+    const store = createPrefsStore(
+      prefsServiceFor(
+        { owner: false, memoryOnly: false },
+        webPrefs(() => counted),
+      ),
+    );
+    expect(store.get().text).toBe('large');
+    store.set({ text: 'normal', vibration: false, music: 0 });
+    expect(store.get()).toMatchObject({ text: 'normal', vibration: false, music: 0 });
+    expect(writes).toBe(0);
   });
 });

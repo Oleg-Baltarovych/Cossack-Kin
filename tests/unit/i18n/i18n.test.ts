@@ -12,11 +12,15 @@ import {
 } from '../../../src/i18n/index.ts';
 import enTable from '../../../src/i18n/locales/en.json';
 import ukTable from '../../../src/i18n/locales/uk.json';
+import enSettings from '../../../src/i18n/locales/settings.en.json';
+import ukSettings from '../../../src/i18n/locales/settings.uk.json';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { LANGS, type Lang } from '../../../src/core/state.ts';
 
 const TABLES = { uk: ukTable, en: enTable } as const;
+/** Each lazy page's own table (UI-12: «Налаштування»), uk and en. */
+const PAGE_TABLES = { settings: { uk: ukSettings, en: enSettings } } as const;
 /** The expected text with a no-break space between each number and the word after it (a count and its unit). */
 const nb = (s: string): string => s.replace(/(\d) /gu, `$1${NBSP}`);
 
@@ -123,11 +127,34 @@ describe('keys built at run time exist in both languages (M1-17 review)', () => 
     expect(Object.keys(enTable).sort()).toEqual(Object.keys(ukTable).sort());
   });
 
+  /** A key's {placeholders}, plural forms together (a plural key is an object of forms). */
+  const placeholders = (v: unknown): string => {
+    const texts = typeof v === 'string' ? [v] : Object.values(v as Record<string, string>);
+    return [...new Set(texts.flatMap((s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1])))].sort().join(',');
+  };
+
+  it('a page table: uk and en have the same keys and {placeholders}; none shadows a main key or another page', () => {
+    const seen = new Map<string, string>();
+    for (const [page, { uk, en }] of Object.entries(PAGE_TABLES)) {
+      expect(Object.keys(en).sort(), page).toEqual(Object.keys(uk).sort());
+      const ukT = uk as Record<string, unknown>;
+      const enT = en as Record<string, unknown>;
+      expect(
+        Object.keys(ukT).filter((k) => placeholders(ukT[k]) !== placeholders(enT[k])),
+        page,
+      ).toEqual([]);
+      expect(
+        Object.keys(ukT).filter((k) => k in ukTable || k in enTable),
+        page,
+      ).toEqual([]);
+      for (const k of Object.keys(ukT)) {
+        expect(seen.get(k), `${k} in ${page}`).toBeUndefined();
+        seen.set(k, page);
+      }
+    }
+  });
+
   it('every key has the same {placeholders} in uk and en (plural forms together)', () => {
-    const placeholders = (v: unknown): string => {
-      const texts = typeof v === 'string' ? [v] : Object.values(v as Record<string, string>);
-      return [...new Set(texts.flatMap((s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1])))].sort().join(',');
-    };
     const uk = ukTable as Record<string, unknown>;
     const en = enTable as Record<string, unknown>;
     const differ = Object.keys(uk).filter((k) => k in en && placeholders(uk[k]) !== placeholders(en[k]));
