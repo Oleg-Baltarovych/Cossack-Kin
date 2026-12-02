@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { chooseSave } from '../../../src/core/save/load.ts';
-import { exportSave, IMPORT_MAX_CHARS, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
+import { exportSave, IMPORT_MAX_CHARS, importSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
@@ -171,7 +171,9 @@ test.describe('UI-12 export / import / reset through the page', () => {
     await saveGroup(settings).getByRole('button', { name: 'Copy the save' }).click();
     await expect(saveStatus(settings)).toHaveText('Save copied.');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toBe(await page.evaluate(() => window.__CK_GAME__?.transfer.exportText()));
+    // The live clock moves `lastSeen` between the copy and any second export: check the copy decodes as this game.
+    const copiedState = importSave(copied);
+    expect(copiedState.ok && copiedState.state.seed).toBe(before.seed);
     await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }));
 
     await settings.getByLabel('Paste a save').fill(copied);
