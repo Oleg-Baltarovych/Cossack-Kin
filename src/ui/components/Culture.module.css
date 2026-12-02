@@ -438,10 +438,8 @@
 
 /* The node card (UI-14, audit M7): an opaque overlay. At full height it sticks to the bottom of the sheet's scroller,
    over the tree (the node scrolls in above it — scrollNearest); its height at the end of the list lets the last row
-   rise clear of it. A half sheet's list is shorter than the card plus a node, so there the card stands over the world
-   above the sheet — clear of the handle's tap box, which reaches a tap target up from the beam — and the whole list
-   stays the tree's: the sheet (positioned, no overflow clip) is its containing block, so it neither scrolls nor
-   clips. */
+   rise clear of it. Its top edge reads as lying over the tree (art review): the ink edge with a lit line above it
+   and a shade above that. */
 .nodeCard {
   position: sticky;
   bottom: 0;
@@ -453,25 +451,46 @@
   line-height: 1.5;
   background: var(--ui-card);
   border-top: calc(2 * var(--px)) solid var(--ui-edge);
-  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-hi);
+  box-shadow:
+    inset 0 var(--px) 0 var(--ui-bevel-hi),
+    0 calc(-1 * var(--px)) 0 var(--ui-bevel-hi),
+    0 calc(-2 * var(--px)) 0 var(--ui-bevel-lo);
 }
 
 .nodeCard p {
   margin: 0;
 }
 
-:global(section[data-state='half']) .nodeCard {
+/* A half sheet's list is shorter than the card plus a node, so there the card is a window over the world above the
+   sheet (accepted at the UI-14 review): the oak `frame` over a `panel` (WindowArt; a FrameArt host — isolated, no
+   border), 4 logical px in from both screen edges at an even logical width (repeatFits on every phone), its foot one
+   tap target above the beam — the handle's tap box stands there. The sheet (positioned, no transform, contain or
+   clip) is its containing block, so it neither scrolls nor clips; the whole list stays the tree's. */
+.nodeCard[data-over='world'] {
   position: absolute;
+  isolation: isolate;
   left: 0;
   right: 0;
-  bottom: calc(100% + var(--tap, 44px) - 3 * var(--px));
-  margin: 0;
-  /* Never past the HUD: `100%` is the sheet's height here. */
-  max-height: calc(100dvh - var(--hud-h, 0px) - 100% - var(--tap, 44px) + 3 * var(--px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* A board over the world: closed by the same ink edge below as above. */
-  border-bottom: calc(2 * var(--px)) solid var(--ui-edge);
+  bottom: calc(100% + var(--tap) - 3 * var(--px));
+  width: round(down, calc(100% - 8 * var(--px)), calc(2 * var(--px)));
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: calc(7 * var(--px)) calc(8 * var(--px)) calc(9 * var(--px));
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+/* On the window's planks (wood 1) `meta` fails AA (ADR 014): the absolute numbers take `desc`. */
+.nodeCard[data-over='world'] .amount {
+  color: var(--ui-desc);
+}
+
+/* The card's icon socket carries the node's selection (art review): the 2-px crimson frame, the lit line inside. */
+.cardHead .niche {
+  outline: calc(2 * var(--px)) solid var(--ui-select);
+  outline-offset: 0;
+  border-color: var(--ui-bevel-hi);
 }
 
 /* «Вивчити» across the card: the label and the price on one line, the reason it is off under them, on the button. */
@@ -496,8 +515,14 @@
   color: var(--ui-desc);
 }
 
-.why > :first-child:not(:last-child) {
+/* The reason's icon is glued to its first word (CultureTree `Reason`): never alone on a line. */
+.why .nowrap > :first-child {
   margin-right: calc(3 * var(--px));
+}
+
+/* Off, the price is no buy: the dimmed label's tier, not the ochre price (art review). */
+.learn:disabled .price {
+  color: var(--ui-off-text);
 }
 
 .cardHead {

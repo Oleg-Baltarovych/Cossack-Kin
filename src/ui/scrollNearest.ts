@@ -27,11 +27,16 @@ export function revealDelta(list: Span, row: Span, inset: number, align: RevealA
   return 0;
 }
 
-/** How much of the list's bottom an overlay covers (0 when it stands above the list, never more than the list). */
+/** How much of the list an overlay covers: only its part inside the list (0 when it stands above or below it). */
 export function coverOf(list: Span, overlay: Span): number {
-  if (overlay.bottom <= list.top) return 0;
-  return Math.min(list.bottom - list.top, Math.max(0, list.bottom - Math.max(overlay.top, list.top)));
+  return Math.max(0, Math.min(overlay.bottom, list.bottom) - Math.max(overlay.top, list.top));
 }
+
+/**
+ * Extra clearance (css px) round a revealed row: the browser lands a scroll offset on its own grid, a fraction of a px
+ * either way (UI-14: 0.08–0.65 px at 390@3 and 412@3.5), which would leave a row's edge under the card.
+ */
+export const ROUND_SLACK_PX = 1;
 
 /** What may cover a scroller's bottom over its rows: marked `data-sticky` (a direct child of the scroller). */
 const STICKY = ':scope > [data-sticky]';
@@ -43,14 +48,23 @@ function stickyInset(scroll: HTMLElement, list: Span): number {
 }
 
 /**
- * Scrolls `scroll` so `row` is whole above what covers its bottom (see `revealDelta`); `margin` (css px) keeps that much
- * round the row clear too — a selection outline drawn outside its box.
+ * How far `scroll` must move so `row` is whole above what covers its bottom (see `revealDelta`); `margin` (css px)
+ * keeps that much round the row clear too — a selection outline drawn outside its box. Reads layout only.
  */
-export function scrollNearest(scroll: HTMLElement, row: HTMLElement, align: RevealAlign = 'nearest', margin = 0): void {
+export function nearestDelta(
+  scroll: HTMLElement,
+  row: HTMLElement,
+  align: RevealAlign = 'nearest',
+  margin = 0,
+): number {
   const list = scroll.getBoundingClientRect();
   const r = row.getBoundingClientRect();
-  const span = { top: r.top - margin, bottom: r.bottom + margin };
-  scroll.scrollTop += revealDelta(list, span, stickyInset(scroll, list), align);
+  return revealDelta(list, { top: r.top - margin, bottom: r.bottom + margin }, stickyInset(scroll, list), align);
+}
+
+/** Scrolls `scroll` by `nearestDelta`. */
+export function scrollNearest(scroll: HTMLElement, row: HTMLElement, align: RevealAlign = 'nearest', margin = 0): void {
+  scroll.scrollTop += nearestDelta(scroll, row, align, margin);
 }
 
 /** The sheet's list a row lives in (`data-scroll`), or null. */

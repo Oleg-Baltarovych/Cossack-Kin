@@ -13,6 +13,7 @@ import { heroesView, type HeroBlock, type HeroView } from '../../core/culture-se
 import type { BuyMode } from '../../core/economy.ts';
 import type { GameState } from '../../core/state.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
+import type { SheetState } from '../sheet.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText } from '../hooks/useText.ts';
 import { sameBig, sameEffects } from '../effectText.ts';
@@ -242,13 +243,22 @@ export interface CultureTabProps {
   readonly lit?: string | null;
   readonly current?: string | null;
   readonly openNode?: OpenNode | null;
+  /** The sheet's height (the node card's place and its Esc / «Назад» entry). */
+  readonly sheet?: SheetState;
 }
 
-export function CultureTab({ mode, picker, lit = null, current = null, openNode = null }: CultureTabProps) {
+export function CultureTab({
+  mode,
+  picker,
+  lit = null,
+  current = null,
+  openNode = null,
+  sheet = 'half',
+}: CultureTabProps) {
   return (
     <>
       <Heroes mode={mode} picker={picker} lit={lit} current={current} />
-      <CultureTree lit={lit} openNode={openNode} />
+      <CultureTree lit={lit} openNode={openNode} sheet={sheet} />
     </>
   );
 }

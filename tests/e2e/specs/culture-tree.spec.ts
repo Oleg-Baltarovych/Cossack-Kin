@@ -10,6 +10,7 @@ import { expect, test } from '../helpers/test.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { gotoReady } from '../helpers/world.ts';
+import { ROUND_SLACK_PX } from '../../../src/ui/scrollNearest.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 
@@ -115,15 +116,24 @@ test.describe('M4-13 culture tree', () => {
   }
 });
 
-/** A node's frame (its 2-px selection outline included) against the card: how many css px they share vertically. */
-const overlap = (page: Page, id: string) =>
+/** A node's frame (its outline — the selection frame or a focus ring — included) against the card. */
+const frameAndCard = (page: Page, id: string) =>
   page.evaluate((id) => {
-    const n = document.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
+    const el = document.querySelector<HTMLElement>(`[data-node="${id}"]`);
     const c = document.querySelector('[data-card]')?.getBoundingClientRect();
-    if (!n || !c) return null;
-    const ring = 2 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
-    return Math.max(0, Math.min(n.bottom + ring, c.bottom) - Math.max(n.top - ring, c.top));
+    if (!el || !c) return null;
+    const n = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    const ring = (parseFloat(css.outlineWidth) || 0) + (parseFloat(css.outlineOffset) || 0);
+    return {
+      overlap: Math.max(0, Math.min(n.bottom + ring, c.bottom) - Math.max(n.top - ring, c.top)),
+      // From the frame's foot to the card's top (negative: the card is above the node).
+      gap: c.top - (n.bottom + ring),
+    };
   }, id);
+
+/** How many css px of the node's frame lie under the card (0 = clear). */
+const overlap = async (page: Page, id: string) => (await frameAndCard(page, id))?.overlap ?? null;
 
 /** The node whole inside the sheet's visible list (half a css px of rounding allowed). */
 const inList = (page: Page, id: string) =>
@@ -173,13 +183,60 @@ test.describe('UI-14 node card overlay', () => {
         expect(await overlap(page, id)).toBe(0);
         expect(await inList(page, id)).toBe(true);
       }
-      const learn = card(page).getByRole('button', { name: T[lang].learn });
-      const [b, c] = await Promise.all([learn.boundingBox(), card(page).boundingBox()]);
-      // Across the card's content box: the card's 6-px side padding on each side, nothing else.
-      const px = await page.evaluate(() =>
-        parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),
-      );
-      expect(Math.abs((b?.width ?? 0) - ((c?.width ?? 0) - 12 * px))).toBeLessThan(1);
+      // «Вивчити» spans the card's content box: its width less the card's own side padding, nothing else.
+      const learn = await card(page)
+        .getByRole('button', { name: T[lang].learn })
+        .evaluate((b) => b.getBoundingClientRect().width);
+      const inner = await card(page).evaluate((c) => {
+        const css = getComputedStyle(c);
+        return c.getBoundingClientRect().width - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      });
+      const span = { learn, inner };
+      expect(Math.abs(span.learn - span.inner)).toBeLessThan(1);
+    });
+
+    test(`keyboard and sheet: the node stays clear of its card (${lang})`, async ({ page }) => {
+      await openTree(page, lang, '13:00', true);
+      // A card open on a node at the list's bottom; ArrowDown moves focus a row lower — under the card unless revealed.
+      const from = node(page, 'customs.toloka');
+      await from.evaluate((el) => {
+        el.scrollIntoView({ block: 'end' });
+      });
+      await from.click();
+      await expect(card(page)).toBeVisible();
+      await page.keyboard.press('ArrowDown');
+      const down = node(page, 'customs.obzhynky');
+      await expect(down).toBeFocused();
+      const f = await frameAndCard(page, 'customs.obzhynky');
+      expect(f?.overlap).toBe(0);
+      // Revealed by the least move: right above the card, its clearance at most the ring and the rounding slack.
+      expect(f?.gap).toBeLessThanOrEqual(ROUND_SLACK_PX + 1);
+      expect(await inList(page, 'customs.obzhynky')).toBe(true);
+      // Esc closes the card first (focus back on its node, the sheet stays), the next one collapses the sheet.
+      await page.keyboard.press('Escape');
+      await expect(card(page)).toHaveCount(0);
+      await expect(from).toBeFocused();
+      await expect(page.locator('section[data-state="full"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('section[data-state="collapsed"]')).toBeVisible();
+    });
+
+    test(`half → full with a card open: the node revealed clear of the sticky card (${lang})`, async ({ page }) => {
+      await gotoReady(page, url(lang, '13:00', true));
+      await page.getByRole('tab', { name: T[lang].culture }).click();
+      await expect(page.locator('section[data-state="half"]')).toBeVisible();
+      const id = 'customs.toloka';
+      await node(page, id).evaluate((el) => {
+        el.scrollIntoView({ block: 'end' });
+      });
+      await node(page, id).click();
+      await expect(card(page)).toHaveAttribute('data-over', 'world');
+      await page.getByRole('button', { name: T[lang].full }).click();
+      await expect(page.locator('section[data-state="full"]')).toBeVisible();
+      await expect(card(page)).toHaveAttribute('data-over', 'tree');
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+      await expect.poll(() => overlap(page, id)).toBe(0);
+      expect(await inList(page, id)).toBe(true);
     });
   }
 });

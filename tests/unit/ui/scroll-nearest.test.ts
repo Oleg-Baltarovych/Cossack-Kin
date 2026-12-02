@@ -73,5 +73,11 @@ describe('coverOf', () => {
 
   it('a card taller than the list covers it all, never more', () => {
     expect(coverOf(LIST, { top: 50, bottom: 400 })).toBe(300);
+    expect(coverOf(LIST, { top: 50, bottom: 450 })).toBe(300);
+  });
+
+  it('only the part inside the list counts: an overlay mid-list, one partly above the list top', () => {
+    expect(coverOf(LIST, { top: 200, bottom: 260 })).toBe(60);
+    expect(coverOf(LIST, { top: 60, bottom: 130 })).toBe(30);
   });
 });

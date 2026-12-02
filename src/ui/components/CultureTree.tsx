@@ -33,7 +33,11 @@ import { EffectAmount, EffectLine } from './EffectLine.tsx';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
-import { scrollerOf, scrollNearest } from '../scrollNearest.ts';
+import { nearestDelta, ROUND_SLACK_PX, scrollerOf } from '../scrollNearest.ts';
+import { useBackClose } from '../backStack.ts';
+import type { SheetState } from '../sheet.ts';
+import { WindowArt } from './WindowChrome.tsx';
+import { observeLayout } from '../hooks/observeLayout.ts';
 import type { OpenNode } from './Culture.tsx';
 import { SourceLines } from './SourceLines.tsx';
 import { CULTURE_ICON } from '../icons.ts';
@@ -257,18 +261,37 @@ function blockText(text: Text, n: CultureNodeView, b: CultureBranchView): string
   }
 }
 
+/** A reason with its icon glued to the first word, so the icon never stands alone on a line (UI-14 art review). */
+function Reason({ icon, words }: { readonly icon: 'lock' | 'milestone' | null; readonly words: string }) {
+  if (icon === null) return <>{words}</>;
+  const cut = words.indexOf(' ');
+  const first = cut < 0 ? words : words.slice(0, cut);
+  return (
+    <>
+      <span className={styles.nowrap}>
+        <Icon id={icon} />
+        {first}
+      </span>
+      {cut < 0 ? null : words.slice(cut)}
+    </>
+  );
+}
+
 function NodeCard({
   id,
   n,
   b,
   onClose,
   onRefocus,
+  overWorld,
 }: {
   readonly id: string;
   readonly n: CultureNodeView;
   readonly b: CultureBranchView;
   readonly onClose: () => void;
   readonly onRefocus: () => void;
+  /** Over a half sheet the card stands over the world: a window's frame over planks (UI-14 art review). */
+  readonly overWorld: boolean;
 }) {
   const text = useText();
   const { t } = text;
@@ -289,7 +312,15 @@ function NodeCard({
   const top = n.blocked === 'max';
   const price = n.price === null ? t('ui.price.none') : t('ui.price.glory', { value: text.num(n.price) });
   return (
-    <section id={id} className={styles.nodeCard} aria-labelledby={nameId} data-card={n.id} data-sticky="">
+    <section
+      id={id}
+      className={styles.nodeCard}
+      aria-labelledby={nameId}
+      data-card={n.id}
+      data-sticky=""
+      data-over={overWorld ? 'world' : 'tree'}
+    >
+      {overWorld && <WindowArt />}
       <div className={styles.cardHead}>
         <span className={styles.niche} data-learned={n.rank > 0 ? '' : undefined}>
           <Icon id={CULTURE_ICON[n.id]} />
@@ -350,13 +381,28 @@ function NodeCard({
         </span>
         {n.blocked !== null && (
           <span id={noteId} className={styles.why}>
-            {n.blocked !== 'glory' && <Icon id={BLOCK_ICON[n.blocked]} />}
-            <span>{blockText(text, n, b)}</span>
+            <Reason icon={n.blocked === 'glory' ? null : BLOCK_ICON[n.blocked]} words={blockText(text, n, b)} />
           </span>
         )}
       </button>
     </section>
   );
+}
+
+/** No outline round a node: nothing to keep clear beyond its box. */
+const NO_RING = 0;
+
+/** What to keep clear round a node: its outline (the crimson selection frame, a focus ring) plus the rounding slack. */
+function clearance(button: HTMLElement): number {
+  const css = getComputedStyle(button);
+  const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+  return (Number.isFinite(ring) ? ring : NO_RING) + ROUND_SLACK_PX;
+}
+
+/** Scrolls a node into its list, clear of the card over the list's bottom (UI-14). */
+function reveal(button: HTMLElement | undefined): void {
+  const scroll = button && scrollerOf(button);
+  if (button && scroll) scroll.scrollTop += nearestDelta(scroll, button, 'nearest', clearance(button));
 }
 
 /** The first node of the tree (content orders the nodes branch by branch, row by row — the tree's own order). */
@@ -367,9 +413,11 @@ export interface CultureTreeProps {
   readonly lit?: string | null;
   /** A quest's node to open (a new object per tap); its card is open in the same render, so the sheet scrolls past it. */
   readonly openNode?: OpenNode | null;
+  /** The sheet's height: the card is on the back stack only while the sheet is open; over a half sheet it is a window. */
+  readonly sheet?: SheetState;
 }
 
-export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
+export function CultureTree({ lit = null, openNode = null, sheet = 'half' }: CultureTreeProps) {
   const { t } = useText();
   const headingId = useId();
   const cardId = useId();
@@ -391,16 +439,29 @@ export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
   useLayoutEffect(() => {
     if (!tapped.current || open === null) return;
     tapped.current = false;
-    const button = buttons.current.get(open);
-    const scroll = button && scrollerOf(button);
-    // Its crimson selection frame is an outline outside the box: clear of the card too (UI-14), plus one css px — the
-    // browser lands a scroll offset on its own grid, a fraction of a px either way.
-    if (button && scroll) {
-      const css = getComputedStyle(button);
-      const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset) || 0;
-      scrollNearest(scroll, button, 'nearest', ring + 1);
-    }
+    reveal(buttons.current.get(open));
   }, [open]);
+  // The card stays put while the list around it changes size (the sheet snaps to full and the card turns sticky over
+  // the tree, larger text, a rotation): its node is revealed again — on the shared layout watcher, only when a size
+  // changed (never after a scroll: the player may scroll the node away).
+  useEffect(() => {
+    const card = open === null ? null : document.getElementById(cardId);
+    const button = open === null ? undefined : buttons.current.get(open);
+    const scroll = button && scrollerOf(button);
+    if (!card || !button || !scroll) return undefined;
+    let sizes: string | null = null;
+    return observeLayout(card, {
+      read: () => {
+        const now = `${String(scroll.clientWidth)}×${String(scroll.clientHeight)}:${String(card.offsetHeight)}`;
+        const moved = sizes !== null && now !== sizes;
+        sizes = now;
+        return moved ? nearestDelta(scroll, button, 'nearest', clearance(button)) : 0;
+      },
+      write: (delta) => {
+        if (delta !== 0) scroll.scrollTop += delta;
+      },
+    });
+  }, [open, cardId]);
   // One stable ref callback per node, so a re-render does not detach and re-attach every button.
   const binders = useRef(new Map<CultureNodeId, (el: HTMLButtonElement | null) => void>());
   const nav = useMemo<TreeNav>(
@@ -414,7 +475,10 @@ export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
         e.preventDefault();
         const next = treeStep(TREE_CELLS, from, e.key);
         setFocus(next);
-        buttons.current.get(next)?.focus();
+        const button = buttons.current.get(next);
+        button?.focus();
+        // The browser scrolls a focused node into the list, not clear of the card over it (UI-14 review).
+        if (open !== null) reveal(button);
       },
       onFocus: setFocus,
       onToggle: (id) => {
@@ -439,6 +503,12 @@ export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
   const toNode = useCallback(() => {
     if (open !== null) buttons.current.get(open)?.focus();
   }, [open]);
+  const close = useCallback(() => {
+    toNode();
+    setOpen(null);
+  }, [toNode]);
+  // Esc / «Назад» close the card first (focus back on its node), the next one the sheet — while the card shows.
+  useBackClose(close, open !== null && sheet !== 'collapsed');
   const branch = open === null ? undefined : view.branches.find((b) => b.nodes.some((n) => n.id === open));
   const node = branch?.nodes.find((n) => n.id === open);
   return (
@@ -459,11 +529,9 @@ export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
           id={cardId}
           n={node}
           b={branch}
-          onClose={() => {
-            toNode();
-            setOpen(null);
-          }}
+          onClose={close}
           onRefocus={toNode}
+          overWorld={sheet === 'half'}
         />
       )}
     </>
