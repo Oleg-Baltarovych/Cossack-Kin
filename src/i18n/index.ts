@@ -18,6 +18,8 @@ const LOADERS: Readonly<Record<Exclude<Lang, 'uk'>, () => Promise<{ readonly def
   en: () => import('./locales/en.json'),
 };
 const tables = new Map<Lang, Table>([['uk', uk]]);
+/** Strings of lazy pages (UI-12: «Налаштування»), per language: they ship in the page's chunk, not the start scripts. */
+const pageStrings = new Map<Lang, Table>();
 const loading = new Map<Lang, Promise<void>>();
 const loadedListeners = new Set<() => void>();
 const warnedUnloaded = new Set<Lang>();
@@ -58,6 +60,15 @@ export function loadLang(lang: Lang): Promise<void> {
   }
   return pending;
 }
+
+/**
+ * A lazy chunk's own strings (both languages, from its module): read like the language's table, which wins on a shared
+ * key (a test keeps the sets apart). They follow the language rules of `t` — an unloaded en reads its uk strings.
+ */
+export function addStrings(page: Readonly<Record<Lang, Table>>): void {
+  for (const lang of Object.keys(page) as Lang[]) pageStrings.set(lang, { ...pageStrings.get(lang), ...page[lang] });
+}
+
 const plurals = new Map<Lang, Intl.PluralRules>();
 const pluralRules = (lang: Lang): Intl.PluralRules => {
   let r = plurals.get(lang);
@@ -98,7 +109,7 @@ export function t(lang: Lang, key: string, params: Params = {}): string {
     }
     return t('uk', key, params);
   }
-  const entry = table[key];
+  const entry = table[key] ?? pageStrings.get(lang)?.[key];
   if (entry === undefined) {
     if (__CK_DEBUG__) console.warn('i18n: missing key %s (%s)', key, lang);
     return key;

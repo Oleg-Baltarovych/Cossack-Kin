@@ -12,11 +12,15 @@ import {
 } from '../../../src/i18n/index.ts';
 import enTable from '../../../src/i18n/locales/en.json';
 import ukTable from '../../../src/i18n/locales/uk.json';
+import enSettings from '../../../src/i18n/locales/settings.en.json';
+import ukSettings from '../../../src/i18n/locales/settings.uk.json';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { LANGS, type Lang } from '../../../src/core/state.ts';
 
 const TABLES = { uk: ukTable, en: enTable } as const;
+/** Each lazy page's own table (UI-12: «Налаштування»), uk and en. */
+const PAGE_TABLES = { settings: { uk: ukSettings, en: enSettings } } as const;
 /** The expected text with a no-break space between each number and the word after it (a count and its unit). */
 const nb = (s: string): string => s.replace(/(\d) /gu, `$1${NBSP}`);
 
@@ -121,6 +125,17 @@ describe('keys built at run time exist in both languages (M1-17 review)', () => 
 
   it('uk and en have the same key set', () => {
     expect(Object.keys(enTable).sort()).toEqual(Object.keys(ukTable).sort());
+  });
+
+  it('a page table: uk and en have the same keys and {placeholders}; none shadows a main key', () => {
+    for (const [page, { uk, en }] of Object.entries(PAGE_TABLES)) {
+      expect(Object.keys(en).sort(), page).toEqual(Object.keys(uk).sort());
+      const marks = (v: string): string => [...v.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+      const ukT = uk as Record<string, string>;
+      const enT = en as Record<string, string>;
+      expect(Object.keys(ukT).filter((k) => marks(ukT[k] ?? '') !== marks(enT[k] ?? '')), page).toEqual([]);
+      expect(Object.keys(ukT).filter((k) => k in ukTable || k in enTable), page).toEqual([]);
+    }
   });
 
   it('every key has the same {placeholders} in uk and en (plural forms together)', () => {

@@ -30,3 +30,9 @@
   pointer-events: auto;
   background: var(--ui-panel);
 }
+
+/* Where a «Ще» page's window renders (UI-12, ui/pageWindow.ts): outside the inert layer, laid out like the other
+   windows (their backdrop fills `.ui`). */
+.pageWindows {
+  display: contents;
+}
