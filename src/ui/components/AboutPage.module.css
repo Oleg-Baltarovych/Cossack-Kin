@@ -6,6 +6,8 @@
   padding: calc(6 * var(--px)) calc(6 * var(--px)) calc(12 * var(--px));
   line-height: 1.5;
   overflow-wrap: anywhere;
+  /* Press Start 2P has an «fi» ligature (half-width cells): «filters», «affiliates» read as glyph soup. */
+  font-variant-ligatures: none;
 }
 
 .about p {
