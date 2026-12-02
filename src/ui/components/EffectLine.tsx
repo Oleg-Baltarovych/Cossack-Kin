@@ -23,13 +23,13 @@ export function EffectLine({ text, effect }: { readonly text: Text; readonly eff
   );
 }
 
-/** The absolute line after « · » in the quiet tone, its change («→ 3 год 52 хв») kept on one line. */
+/** The absolute line after « · » in the quiet tone, its change («75,1 → 76,2») dropping to a line of its own whole. */
 export function EffectAmount({ text, amount }: { readonly text: Text; readonly amount: Amount }) {
   const p = amountLineParts(text, amount);
   return (
     <span className={styles.amount}>
       {` · ${p.head}`}
-      {p.glue !== '' && <span className={styles.nowrap}>{p.glue}</span>}
+      {p.glue !== '' && <span className={styles.change}>{p.glue}</span>}
     </span>
   );
 }

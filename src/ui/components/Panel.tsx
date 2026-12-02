@@ -1028,7 +1028,14 @@ export function Panel({
           {tab === 'culture' && (
             <LazySlot
               of={CULTURE_TAB}
-              props={{ mode, picker: <ModeChip mode={mode} onChange={setMode} />, lit, current, openNode }}
+              props={{
+                mode,
+                picker: <ModeChip mode={mode} onChange={setMode} />,
+                lit,
+                current,
+                openNode,
+                sheet,
+              }}
             />
           )}
           {tab === 'more' &&

@@ -80,7 +80,7 @@ describe('effectLineParts', () => {
   });
 
   for (const lang of ['uk', 'en'] as const) {
-    it(`${lang}: the absolute change wraps whole — the arrow and the whole value after it are the glue`, () => {
+    it(`${lang}: the absolute change wraps whole — the value now, the arrow and the value after are the glue`, () => {
       const text = textOf(lang);
       const amounts: readonly EffectAmount[] = [
         { unit: 'power', now: 75.1, after: 76.2 },
@@ -90,7 +90,10 @@ describe('effectLineParts', () => {
       for (const a of amounts) {
         const p = amountLineParts(text, a);
         expect(p.head + p.glue).toBe(amountLine(text, a));
-        expect(p.glue.startsWith('→')).toBe(true);
+        // UI-14 art review: «сила 75,1 → 76,2» never breaks before the arrow — the value now starts the glue.
+        const now = typeof a.now === 'number' && a.unit === 'raidSec' ? text.dur(a.now) : text.num(a.now);
+        expect(p.glue.startsWith(now)).toBe(true);
+        expect(p.glue).toContain('→');
         const after =
           a.after === null
             ? ''

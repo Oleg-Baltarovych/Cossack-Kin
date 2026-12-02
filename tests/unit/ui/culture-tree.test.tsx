@@ -14,6 +14,7 @@ import { formatBig } from '../../../src/i18n/index.ts';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { appBackStack } from '../../../src/ui/backStack.ts';
 import { pickMode } from './pickMode.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
@@ -55,6 +56,9 @@ const card = (): HTMLElement => {
   if (!c) throw new Error('no card');
   return c;
 };
+
+const sheetState = (): string | undefined =>
+  document.querySelector<HTMLElement>('section[data-state]')?.dataset['state'];
 
 const reason = (b: HTMLElement): string | null | undefined =>
   document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent;
@@ -147,6 +151,10 @@ describe('culture tree (M4-13)', () => {
     let learn = within(card()).getByRole<HTMLButtonElement>('button', { name: /^Вивчити/ });
     expect(learn.disabled).toBe(true);
     expect(reason(learn)).toBe('Спершу вивчіть «Пісні на майдані» або «Думи про походи»');
+    // UI-14 (audit M7): the reason stands on the full-width button itself, not on a line of its own beside it.
+    const why = document.getElementById(learn.getAttribute('aria-describedby') ?? '');
+    expect(why && learn.contains(why)).toBe(true);
+    expect(why?.querySelector('[data-icon="lock"]')).not.toBeNull();
     fireEvent.click(button(panel, 'music.great'));
     learn = within(card()).getByRole<HTMLButtonElement>('button', { name: /^Вивчити/ });
     expect(reason(learn)).toBe('Спершу вивчіть «Бандура в курені» і «Лірники на шляху»');
@@ -188,6 +196,34 @@ describe('culture tree (M4-13)', () => {
     expect(document.querySelector('[data-card]')).toBeNull();
     expect(document.activeElement).toBe(campaign);
     expect(campaign.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('Esc / «Назад»: the first closes the card (focus on its node), the next collapses the sheet (UI-14 review)', async () => {
+    const panel = await openCulture(createStore(culture()));
+    const maidan = button(panel, 'music.maidan');
+    fireEvent.click(maidan);
+    // The node says its card is open and which region it is (aria-expanded + aria-controls → the labelled card).
+    expect(maidan.getAttribute('aria-expanded')).toBe('true');
+    expect(maidan.getAttribute('aria-controls')).toBe(card().id);
+    expect(within(panel).getByRole('region', { name: 'Пісні на майдані' })).toBe(card());
+    expect(appBackStack().size()).toBe(1);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(document.querySelector('[data-card]')).toBeNull();
+    expect(document.activeElement).toBe(maidan);
+    expect(sheetState()).toBe('half');
+    expect(appBackStack().size()).toBe(0);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(sheetState()).toBe('collapsed');
+  });
+
+  it('the card is on the back stack only while the sheet shows it', async () => {
+    const panel = await openCulture(createStore(culture()));
+    fireEvent.click(button(panel, 'music.maidan'));
+    expect(appBackStack().size()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Шторка' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Шторка' }));
+    expect(sheetState()).toBe('collapsed');
+    expect(appBackStack().size()).toBe(0);
   });
 
   it('en: labels, the card and the refusal read in English', async () => {

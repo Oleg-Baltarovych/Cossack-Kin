@@ -43,8 +43,8 @@ const barProblems = (page: Page) =>
     return out;
   });
 
-/** Layout problems of the heroes block: a button under a tap target or cut, a line cut (the one-line title, with its
- * `title`, ends in «…» by design), a card past the screen edge. */
+/** Layout problems of the heroes block: a button under a tap target or cut, a line cut (the hero's title too — it
+ * wraps since UI-14, never «…»), a card past the screen edge. */
 const blockProblems = (page: Page, name: string) =>
   page.getByRole('region', { name }).evaluate((box) => {
     const tap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap'));
@@ -52,7 +52,7 @@ const blockProblems = (page: Page, name: string) =>
     for (const b of box.querySelectorAll<HTMLElement>('button'))
       if (b.offsetHeight < tap - 1 || b.scrollWidth > b.clientWidth + 1)
         out.push(`button ${b.textContent}: ${String(b.offsetHeight)} px`);
-    for (const e of box.querySelectorAll<HTMLElement>('p:not([title]), li li'))
+    for (const e of box.querySelectorAll<HTMLElement>('p, li li'))
       if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
     for (const li of box.querySelectorAll<HTMLElement>('li'))
       if (li.getBoundingClientRect().right > innerWidth + 0.5) out.push(`wide: ${li.textContent}`);
@@ -104,6 +104,35 @@ test.describe('M4-12 «Культура» tab', () => {
     await expect(heroes.locator('[data-hero]').getByRole('button')).toHaveCount(0);
     await expect(heroes).toContainText('Прийде, коли Майдан сягне рівня 10');
   });
+});
+
+// UI-14 (UX audit #20): a hero's title wraps whole on every phone, uk + en, normal and larger text — never «…».
+test.describe('UI-14 hero titles', () => {
+  for (const lang of LANGS) {
+    for (const text of ['normal', 'large'] as const) {
+      test(`every title whole (${lang}, ${text})`, async ({ page }) => {
+        await gotoReady(page, url('culture', lang));
+        if (text === 'large') await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+        await page.getByRole('tab', { name: T[lang].culture }).click();
+        const heroes = page.getByRole('region', { name: T[lang].heroes });
+        await expect(heroes.locator('[data-come]')).toHaveCount(3);
+        const titles = await heroes.locator('[data-come] [data-title]').evaluateAll((ps) =>
+          ps.map((p) => ({
+            text: p.textContent,
+            // Never cut: not wider than its box, not clipped below (a line clamp), no ellipsis, no clamp.
+            cut:
+              p.scrollWidth > p.clientWidth ||
+              p.scrollHeight > p.clientHeight + 1 ||
+              getComputedStyle(p).textOverflow === 'ellipsis' ||
+              !['none', ''].includes(getComputedStyle(p).getPropertyValue('-webkit-line-clamp')),
+          })),
+        );
+        expect(titles).toHaveLength(3);
+        expect(titles.filter((x) => x.cut)).toEqual([]);
+        expect(await blockProblems(page, T[lang].heroes)).toEqual([]);
+      });
+    }
+  }
 });
 
 test.describe('M4-12 «Культура» tab @screens', () => {

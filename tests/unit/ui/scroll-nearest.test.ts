@@ -1,7 +1,7 @@
 // Where a reveal scrolls a list (plan M4-16 review): the target whole in the visible part — between the list's top and
 // whatever sticks to its bottom (the culture node card) — and never a row cut by the top edge above a card that leads.
 import { describe, expect, it } from 'vitest';
-import { revealDelta, type Span } from '../../../src/ui/scrollNearest.ts';
+import { coverOf, revealDelta, type Span } from '../../../src/ui/scrollNearest.ts';
 
 /** The list 100–400 (client px); the row moved by `delta` (scrolling down by d moves content up by d). */
 const LIST: Span = { top: 100, bottom: 400 };
@@ -56,5 +56,28 @@ describe('revealDelta', () => {
     const r = moved(node, revealDelta(LIST, node, card, 'start'));
     expect(r.top).toBe(LIST.top);
     expect(whole(r, card)).toBe(true);
+  });
+});
+
+// UI-14: the node card is an overlay — over the list's bottom at full height, over the world above a half sheet. Only
+// the part of the list it covers is kept clear.
+describe('coverOf', () => {
+  it('a card over the list’s bottom covers from its top down', () => {
+    expect(coverOf(LIST, { top: 280, bottom: 400 })).toBe(120);
+  });
+
+  it('a card above the list (over the world, half sheet) covers nothing', () => {
+    expect(coverOf(LIST, { top: -90, bottom: 97 })).toBe(0);
+    expect(coverOf(LIST, { top: 0, bottom: 100 })).toBe(0);
+  });
+
+  it('a card taller than the list covers it all, never more', () => {
+    expect(coverOf(LIST, { top: 50, bottom: 400 })).toBe(300);
+    expect(coverOf(LIST, { top: 50, bottom: 450 })).toBe(300);
+  });
+
+  it('only the part inside the list counts: an overlay mid-list, one partly above the list top', () => {
+    expect(coverOf(LIST, { top: 200, bottom: 260 })).toBe(60);
+    expect(coverOf(LIST, { top: 60, bottom: 130 })).toBe(30);
   });
 });
