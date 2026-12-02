@@ -2,9 +2,8 @@
 // preset): prefs go to `ck.prefs`, games to `ck.save_a/b`. Every control works and survives a reload; export → import
 // (by file and by the clipboard) gives the same game; a refusal names its reason and writes nothing; the reset takes two
 // «Так» and ends in the welcome of a new game; a newer save disables import and reset with the reason; import and reset
-// leave `ck.prefs` byte for byte; a second tab never writes `ck.prefs`; uk and en. Review shots (@screens @settings).
+// leave `ck.prefs` byte for byte; a second tab never writes `ck.prefs`; uk and en.
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { exportSave, IMPORT_MAX_CHARS, importSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
@@ -12,7 +11,6 @@ import { createInitialState, validateState, type GameState } from '../../../src/
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { openMorePage } from '../helpers/more.ts';
-import { screensDir } from '../helpers/reports.ts';
 import { closeBeat, closeWelcome } from '../helpers/story.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady, waitReady } from '../helpers/world.ts';
@@ -297,75 +295,4 @@ test.describe('UI-12 settings baselines @screens', () => {
     await expect(page.getByRole('alertdialog', { name: 'Скинути прогрес', exact: true })).toBeVisible();
     await expectBaseline(page, 'ui12-settings-reset2');
   });
-});
-
-// Review shots for ui-reviewer / platform-reviewer / art-director (not baselines): the page top and bottom, both windows,
-// 13:00 and 23:00, uk and en, and larger text. → reports/screens/<date>/ui12-*.png
-// Temporary (testing.md): delete before merge, after the reviews.
-test.describe('UI-12 settings review shots @screens @settings', () => {
-  test.use({ timezoneId: 'UTC' });
-  const T0 = new Date('2026-06-01T10:00:00Z').getTime();
-
-  for (const [lang, time, text] of [
-    ['uk', '13:00', 'normal'],
-    ['uk', '23:00', 'normal'],
-    ['en', '13:00', 'normal'],
-    ['en', '23:00', 'normal'],
-    ['uk', '13:00', 'large'],
-    ['en', '13:00', 'large'],
-  ] as const) {
-    test(`${lang} ${time} ${text}`, async ({ page }, info) => {
-      await page.clock.setFixedTime(T0);
-      await gotoReady(page, `/?time=${time}&freeze&seed=1&state=raids&ui=1&lang=${lang}&still`);
-      await page.evaluate((t) => window.__CK_GAME__?.prefs.set({ text: t }), text);
-      const L =
-        lang === 'uk'
-          ? {
-              more: 'Ще',
-              page: 'Налаштування',
-              reset: 'Скинути прогрес',
-              sound: 'Звук',
-              next: 'Далі до скидання',
-              paste: 'Вставте збереження',
-            }
-          : {
-              more: 'More',
-              page: 'Settings',
-              reset: 'Reset progress',
-              sound: 'Sound',
-              next: 'Continue to reset',
-              paste: 'Paste a save',
-            };
-      const settings = await openMorePage(page, L.more, L.page);
-      await page.evaluate(() => document.fonts.ready);
-      const shot = async (name: string): Promise<void> => {
-        await page.screenshot({
-          path: join(screensDir(), `ui12-${name}-${lang}-${time.slice(0, 2)}-${text}-${info.project.name}.png`),
-        });
-      };
-      await shot('top');
-      // The middle of the page: the sound block at the top of the list (a plain «if needed» scroll did not move).
-      await settings.getByRole('group', { name: L.sound }).evaluate((el) => {
-        el.scrollIntoView({ block: 'start' });
-      });
-      await shot('mid');
-      await settings.getByRole('button', { name: L.reset }).scrollIntoViewIfNeeded();
-      await shot('bottom');
-      const exported = await page.evaluate(() => window.__CK_GAME__?.transfer.exportText() ?? '');
-      await settings.getByLabel(L.paste).fill(exported);
-      await settings.getByRole('button', { name: lang === 'uk' ? 'Імпортувати' : 'Import', exact: true }).click();
-      await expect(page.getByRole('alertdialog')).toBeVisible();
-      await shot('import');
-      await page.keyboard.press('Escape');
-      await settings.getByLabel(L.paste).fill(await futureSave(page));
-      await settings.getByRole('button', { name: lang === 'uk' ? 'Імпортувати' : 'Import', exact: true }).click();
-      await expect(page.getByRole('alertdialog')).toBeVisible();
-      await shot('import-future');
-      await page.keyboard.press('Escape');
-      await settings.getByRole('button', { name: L.reset }).click();
-      await shot('reset1');
-      await page.getByRole('button', { name: L.next }).click();
-      await shot('reset2');
-    });
-  }
 });
