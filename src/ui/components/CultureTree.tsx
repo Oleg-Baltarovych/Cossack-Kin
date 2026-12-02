@@ -1,11 +1,12 @@
 // The culture branches as trees and the node card (plan M4-13, SPEC §10.3, §0.1 П1/П4): each branch root → 2 → 2 →
 // top with its prerequisite lines in whole logical px, the whole tree shown from the start (a closed branch with its
 // condition, closed nodes with their effect). A node says its ranks and state in words and an icon, never by colour
-// alone. A tap (Enter/Space) opens its card, sticky at the bottom of the tab: ranks, each effect «зараз → після» with
-// the absolute number, the fact (SPEC §16), «Вивчити» — one rank a press (the shared picker is the heroes') — or the
-// reason it is off (`aria-describedby`). One tab stop for the tree; the arrows move along it (`treeStep`). Every
-// number is `cultureView`'s. A node opened by a tap scrolls in above its sticky card (M4-16, UX audit M7); a quest's
-// node (`openNode`) opens its card the same way, and the sheet scrolls it in.
+// alone. A tap (Enter/Space) opens its card, an overlay (UI-14): at full height over the bottom of the tree, on a half
+// sheet over the world just above it. The card: ranks, each effect «зараз → після» with the absolute number, the fact
+// (SPEC §16), «Вивчити» across the card — one rank a press (the shared picker is the heroes') — with the reason it is
+// off on it (`aria-describedby`). One tab stop for the tree; the arrows move along it (`treeStep`). Every number is
+// `cultureView`'s. A node opened by a tap scrolls in clear of its card (M4-16, UX audit M7); a quest's node
+// (`openNode`) opens its card the same way, and the sheet scrolls it in.
 import {
   Fragment,
   memo,
@@ -322,27 +323,23 @@ function NodeCard({
       >
         <span className={styles.factText}>{t(n.factKey)}</span>
       </button>
-      <div className={styles.foot}>
-        {n.price !== null && <SourceLines field="cultureCostMult" className={styles.discount} />}
-        {n.blocked !== null && (
-          // Glory short on a node: quiet, like a ducat shortage — it comes by itself (M4-16a review); locks keep their icon.
-          <p id={noteId} className={styles.note}>
-            {n.blocked !== 'glory' && <Icon id={BLOCK_ICON[n.blocked]} />}
-            <span>{blockText(text, n, b)}</span>
-          </p>
-        )}
-        <button
-          ref={hop}
-          type="button"
-          className={styles.buy}
-          disabled={disabled}
-          aria-label={top ? t('ui.node.buyTop', { name }) : t('ui.node.buy', { name, rank: n.rank + 1, price })}
-          aria-describedby={n.blocked !== null ? noteId : undefined}
-          onClick={() => {
-            pressed.current = true;
-            act({ type: 'buyCulture', id: n.id });
-          }}
-        >
+      {n.price !== null && <SourceLines field="cultureCostMult" className={styles.discount} />}
+      {/* «Вивчити» across the card with the reason it is off on it (UI-14, audit M7): an off button never stands
+          alone to be guessed at. Glory short on a node is quiet, like a ducat shortage (M4-16a review); locks keep
+          their icon. */}
+      <button
+        ref={hop}
+        type="button"
+        className={[styles.buy, styles.learn].join(' ')}
+        disabled={disabled}
+        aria-label={top ? t('ui.node.buyTop', { name }) : t('ui.node.buy', { name, rank: n.rank + 1, price })}
+        aria-describedby={n.blocked !== null ? noteId : undefined}
+        onClick={() => {
+          pressed.current = true;
+          act({ type: 'buyCulture', id: n.id });
+        }}
+      >
+        <span className={styles.learnMain}>
           <span>{top ? t('ui.node.buttonTop') : t('ui.node.button')}</span>
           {n.price !== null && (
             <span className={styles.price}>
@@ -350,8 +347,14 @@ function NodeCard({
               <span>{text.short(n.price)}</span>
             </span>
           )}
-        </button>
-      </div>
+        </span>
+        {n.blocked !== null && (
+          <span id={noteId} className={styles.why}>
+            {n.blocked !== 'glory' && <Icon id={BLOCK_ICON[n.blocked]} />}
+            <span>{blockText(text, n, b)}</span>
+          </span>
+        )}
+      </button>
     </section>
   );
 }
@@ -390,7 +393,13 @@ export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
     tapped.current = false;
     const button = buttons.current.get(open);
     const scroll = button && scrollerOf(button);
-    if (button && scroll) scrollNearest(scroll, button);
+    // Its crimson selection frame is an outline outside the box: clear of the card too (UI-14), plus one css px — the
+    // browser lands a scroll offset on its own grid, a fraction of a px either way.
+    if (button && scroll) {
+      const css = getComputedStyle(button);
+      const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset) || 0;
+      scrollNearest(scroll, button, 'nearest', ring + 1);
+    }
   }, [open]);
   // One stable ref callback per node, so a re-render does not detach and re-attach every button.
   const binders = useRef(new Map<CultureNodeId, (el: HTMLButtonElement | null) => void>());
@@ -442,7 +451,8 @@ export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
           <BranchTree key={b.id} b={b} nav={nav} />
         ))}
       </section>
-      {/* A direct child of the sheet's scroller (`CultureTab` is a fragment), so it sticks to its bottom. */}
+      {/* A direct child of the sheet's scroller (`CultureTab` is a fragment): it sticks to its bottom at full height;
+          over a half sheet it stands above the sheet (Culture.module.css). */}
       {node !== undefined && branch !== undefined && (
         <NodeCard
           key={node.id}

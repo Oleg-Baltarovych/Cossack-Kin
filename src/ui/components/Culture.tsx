@@ -128,8 +128,8 @@ const ComeCard = memo(function ComeCard({
             <span className={styles.name}>{name}</span>
             <span className={styles.level}>{t('ui.hero.level', { level: v.level, max: v.levelMax })}</span>
           </p>
-          {/* One line; the whole title on hover and in the card's words for assistive tech. */}
-          <p className={styles.title} title={title}>
+          {/* Wraps whole (UI-14): a title cut with «…» showed itself only on hover, which a phone has not. */}
+          <p className={styles.title} data-title="">
             {title}
           </p>
           <ul className={styles.effects}>

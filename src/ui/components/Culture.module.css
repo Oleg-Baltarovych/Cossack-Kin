@@ -87,10 +87,8 @@
   color: var(--ui-heading);
 }
 
+/* A hero's title wraps (two lines on a phone, UI-14 / M4 #20): never cut with «…». */
 .title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--ui-desc);
 }
 
@@ -438,11 +436,16 @@
   right: calc(25% - var(--px));
 }
 
-/* The node card: sticky at the bottom of the sheet's scroller, opaque, over the tree. */
+/* The node card (UI-14, audit M7): an opaque overlay. At full height it sticks to the bottom of the sheet's scroller,
+   over the tree (the node scrolls in above it — scrollNearest); its height at the end of the list lets the last row
+   rise clear of it. A half sheet's list is shorter than the card plus a node, so there the card stands over the world
+   above the sheet — clear of the handle's tap box, which reaches a tap target up from the beam — and the whole list
+   stays the tree's: the sheet (positioned, no overflow clip) is its containing block, so it neither scrolls nor
+   clips. */
 .nodeCard {
   position: sticky;
   bottom: 0;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   gap: calc(3 * var(--px));
   margin-top: calc(2 * var(--px));
@@ -455,6 +458,46 @@
 
 .nodeCard p {
   margin: 0;
+}
+
+:global(section[data-state='half']) .nodeCard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + var(--tap, 44px) - 3 * var(--px));
+  margin: 0;
+  /* Never past the HUD: `100%` is the sheet's height here. */
+  max-height: calc(100dvh - var(--hud-h, 0px) - 100% - var(--tap, 44px) + 3 * var(--px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A board over the world: closed by the same ink edge below as above. */
+  border-bottom: calc(2 * var(--px)) solid var(--ui-edge);
+}
+
+/* «Вивчити» across the card: the label and the price on one line, the reason it is off under them, on the button. */
+.learn {
+  width: 100%;
+  min-width: 0;
+}
+
+.learnMain {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: calc(2 * var(--px)) calc(6 * var(--px));
+}
+
+/* The reason on the off button (flat wood 1): the `desc` tier — `meta` fails AA there (ADR 014). Its lock runs in
+   the words' first line (a flex row would leave it at the far left of a wrapped, centred reason). */
+.why {
+  display: block;
+  text-align: center;
+  color: var(--ui-desc);
+}
+
+.why > :first-child:not(:last-child) {
+  margin-right: calc(3 * var(--px));
 }
 
 .cardHead {

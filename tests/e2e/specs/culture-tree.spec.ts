@@ -115,6 +115,75 @@ test.describe('M4-13 culture tree', () => {
   }
 });
 
+/** A node's frame (its 2-px selection outline included) against the card: how many css px they share vertically. */
+const overlap = (page: Page, id: string) =>
+  page.evaluate((id) => {
+    const n = document.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
+    const c = document.querySelector('[data-card]')?.getBoundingClientRect();
+    if (!n || !c) return null;
+    const ring = 2 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
+    return Math.max(0, Math.min(n.bottom + ring, c.bottom) - Math.max(n.top - ring, c.top));
+  }, id);
+
+/** The node whole inside the sheet's visible list (half a css px of rounding allowed). */
+const inList = (page: Page, id: string) =>
+  page.evaluate((id) => {
+    const n = document.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
+    const l = document.querySelector('[data-scroll]')?.getBoundingClientRect();
+    return !!n && !!l && n.top >= l.top - 0.5 && n.bottom <= l.bottom + 0.5;
+  }, id);
+
+// UI-14 (UX audit M7, M4 #8): the card is an overlay that never covers its node — over the world above a half sheet,
+// over the bottom of the tree at full height (the node scrolled in above it); «Вивчити» spans the card.
+test.describe('UI-14 node card overlay', () => {
+  for (const lang of LANGS) {
+    test(`a tap in the half sheet: the node clear of the card (${lang})`, async ({ page }) => {
+      await gotoReady(page, url(lang, '13:00', true));
+      await page.getByRole('tab', { name: T[lang].culture }).click();
+      await expect(page.locator('section[data-state="half"]')).toBeVisible();
+      // The lowest row of the visible list: the node a card standing over the list would hide first.
+      for (const id of ['music.bandura', 'customs.toloka']) {
+        await node(page, id).evaluate((el) => {
+          el.scrollIntoView({ block: 'end' });
+        });
+        await node(page, id).click();
+        await expect(card(page)).toBeVisible();
+        await expect(node(page, id)).toHaveAttribute('aria-expanded', 'true');
+        expect(await overlap(page, id)).toBe(0);
+        expect(await inList(page, id)).toBe(true);
+        await expect(card(page)).toBeInViewport({ ratio: 1 });
+        // Over the world, under the HUD's bottom edge.
+        const hud = await page.evaluate(() =>
+          parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-h')),
+        );
+        expect((await card(page).boundingBox())?.y).toBeGreaterThanOrEqual(hud - 0.5);
+      }
+      expect(await treeProblems(page)).toEqual([]);
+    });
+
+    test(`full sheet: the tapped node scrolls in above the card; «Вивчити» spans it (${lang})`, async ({ page }) => {
+      await openTree(page, lang, '13:00', true);
+      for (const id of ['customs.toloka', 'music.great', 'customs.didukh']) {
+        const target = node(page, id);
+        await target.evaluate((el) => {
+          el.scrollIntoView({ block: 'end' });
+        });
+        await target.click();
+        await expect(card(page)).toBeVisible();
+        expect(await overlap(page, id)).toBe(0);
+        expect(await inList(page, id)).toBe(true);
+      }
+      const learn = card(page).getByRole('button', { name: T[lang].learn });
+      const [b, c] = await Promise.all([learn.boundingBox(), card(page).boundingBox()]);
+      // Across the card's content box: the card's 6-px side padding on each side, nothing else.
+      const px = await page.evaluate(() =>
+        parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),
+      );
+      expect(Math.abs((b?.width ?? 0) - ((c?.width ?? 0) - 12 * px))).toBeLessThan(1);
+    });
+  }
+});
+
 const shot = async (page: Page, name: string): Promise<void> => {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: join(screensDir(), `m4-13-${name}-${test.info().project.name}.png`) });

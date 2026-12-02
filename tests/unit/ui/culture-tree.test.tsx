@@ -147,6 +147,10 @@ describe('culture tree (M4-13)', () => {
     let learn = within(card()).getByRole<HTMLButtonElement>('button', { name: /^Вивчити/ });
     expect(learn.disabled).toBe(true);
     expect(reason(learn)).toBe('Спершу вивчіть «Пісні на майдані» або «Думи про походи»');
+    // UI-14 (audit M7): the reason stands on the full-width button itself, not on a line of its own beside it.
+    const why = document.getElementById(learn.getAttribute('aria-describedby') ?? '');
+    expect(why && learn.contains(why)).toBe(true);
+    expect(why?.querySelector('[data-icon="lock"]')).not.toBeNull();
     fireEvent.click(button(panel, 'music.great'));
     learn = within(card()).getByRole<HTMLButtonElement>('button', { name: /^Вивчити/ });
     expect(reason(learn)).toBe('Спершу вивчіть «Бандура в курені» і «Лірники на шляху»');
