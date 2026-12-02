@@ -6,13 +6,6 @@
   padding: calc(6 * var(--px));
 }
 
-.title {
-  composes: sectionHeading from '../skin.module.css';
-  margin: 0;
-  font-size: inherit;
-  font-weight: normal;
-}
-
 .treasury p {
   margin: 0;
 }

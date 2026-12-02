@@ -11,6 +11,7 @@ import type { Action } from '../../../src/core/actions.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { gotoReady } from '../helpers/world.ts';
+import { openMorePage } from '../helpers/more.ts';
 
 const LANGS = ['uk', 'en'] as const;
 const url = (state: string, lang: string) => `/?time=13:00&freeze&seed=1&state=${state}&ui=1&lang=${lang}`;
@@ -90,11 +91,10 @@ test.describe('M2-25 story windows and the quest strip @screens', () => {
       await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(await questProblems(page, 'strip')).toEqual([]);
       await shot(page, `strip-${lang}`);
-      // «Ще»: both quests in full (the chore with its kind and progress in words).
-      await page.getByRole('tab', { name: lang === 'uk' ? 'Ще' : 'More' }).click();
-      await expect(
-        page.getByRole('region', { name: lang === 'uk' ? 'Завдання' : 'Tasks' }).getByRole('listitem'),
-      ).toHaveCount(2);
+      // «Ще» › «Завдання» (a page since UI-11): both quests in full (the chore with its kind and progress in words).
+      const tasks = lang === 'uk' ? 'Завдання' : 'Tasks';
+      const board = await openMorePage(page, lang === 'uk' ? 'Ще' : 'More', tasks);
+      await expect(board.getByRole('listitem')).toHaveCount(2);
       expect(await questProblems(page, 'more')).toEqual([]);
       await shot(page, `more-${lang}`);
     });

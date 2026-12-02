@@ -77,6 +77,12 @@ export const UI_ROLES = {
   /** The рушник's linen (its fringe under the HUD, UI-08). */
   linen: ['plaster', 4],
   'band-gold': ['gold', 2],
+  // Documents on `parchment` (UI-11 «Про гру»; the raid map's recipe): its fill, ink for names and lines, crimson
+  // section heads — each ≥ 4.5:1 on the fill (theme.test).
+  parchment: ['thatch', 6],
+  'parch-ink': ['ink', 0],
+  'parch-soft': ['ink', 1],
+  'parch-head': ['crimson', 3],
   // Text tiers.
   name: ['plaster', 6],
   body: ['plaster', 5],

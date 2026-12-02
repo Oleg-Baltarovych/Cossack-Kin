@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState } from '../../../src/core/state.ts';
@@ -163,7 +163,7 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     expect(onSelect).toHaveBeenLastCalledWith(null);
   });
 
-  it('the HUD gear (UI-08) leads to «Ще» › its settings: the sheet opens, the settings are focused, nothing selected', () => {
+  it('the HUD gear (UI-08, UI-11) leads to «Ще» › the Settings page: the sheet full, the page focused, nothing selected', async () => {
     const onSelect = vi.fn();
     const onZone = vi.fn();
     const store = createStore(createInitialState({ seed: 5, now: T0 }));
@@ -179,12 +179,17 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     );
     expect(screen.getByRole('tab', { name: 'Ще' }).getAttribute('aria-selected')).toBe('true');
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Налаштування' }));
+    expect(document.querySelector('section[data-state]')?.getAttribute('data-state')).toBe('full');
+    const page = await screen.findByRole('region', { name: 'Налаштування' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(page);
+    });
+    expect(screen.getByRole('button', { name: 'Назад до меню «Ще»' })).toBeTruthy();
     expect(onSelect).toHaveBeenLastCalledWith(null);
     expect(onZone).not.toHaveBeenCalled();
   });
 
-  it('the gear leads again on a second press after the player moved on (a new aim per press, UI-08 review)', () => {
+  it('the gear leads again on a second press after the player moved on (a new aim per press, UI-08 review)', async () => {
     const store = createStore(createInitialState({ seed: 5, now: T0 }));
     const at = (lead: Lead) => (
       <GameProvider store={store} now={() => T0}>
@@ -192,15 +197,25 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
       </GameProvider>
     );
     const view = render(at({ kind: 'settings' }));
-    const settings = () => screen.getByRole('region', { name: 'Налаштування' });
-    expect(document.activeElement).toBe(settings());
+    const settings = () => screen.findByRole('region', { name: 'Налаштування' });
+    const page = await settings();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(page);
+    });
+    // Esc: the page → the menu (UI-11, one layer per press); then the sheet collapses.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(await screen.findByRole('list', { name: 'Сторінки «Ще»' })).toBeTruthy();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(screen.getByRole('tab', { name: 'Хутір' }));
     expect(screen.getByRole('tab', { name: 'Хутір' }).getAttribute('aria-selected')).toBe('true');
     view.rerender(at({ kind: 'settings' }));
     expect(screen.getByRole('tab', { name: 'Ще' }).getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(settings());
+    const again = await settings();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(again);
+    });
   });
 
   it('«Край» (UI-08 review, UI-09): a tap is never silent — the reason is said and shown; the tab names it as its description', () => {

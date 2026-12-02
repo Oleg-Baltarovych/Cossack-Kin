@@ -17,13 +17,6 @@
   outline-offset: calc(-2 * var(--px));
 }
 
-.heading {
-  composes: sectionHeading from '../skin.module.css';
-  margin: 0 calc(6 * var(--px)) calc(4 * var(--px));
-  font-size: inherit;
-  font-weight: normal;
-}
-
 .list {
   margin: 0;
   padding: 0;
@@ -34,6 +27,7 @@
 }
 
 .line {
+  position: relative;
   display: flex;
   align-items: center;
   gap: calc(6 * var(--px));
@@ -166,4 +160,35 @@
 /* The claimed reward for screen readers; on screen the coins and the counter say it. */
 .said {
   composes: srOnly from '../a11y.module.css';
+}
+
+/* «Завдання» page (UI-11): a line keeps its tokens whole — at larger text on 360 «Наказ кошового: 1 з 1» and «Забрати»
+   do not fit side by side, so the button drops under the text (right-aligned) rather than cut the token. */
+.board .line {
+  flex-wrap: wrap;
+}
+
+.board .text {
+  min-width: min-content;
+}
+
+.board .claim {
+  margin-left: auto;
+}
+
+/* The icon's 18×18 socket on the page (a sunken `card`; FrameArt host: positioned, isolated, no border). */
+.socket {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(18 * var(--px));
+  height: calc(18 * var(--px));
+}
+
+/* The whole chain done: one quiet line in its place (the chore line stays under it). */
+.done {
+  min-height: var(--tap, 44px);
+  color: var(--ui-desc);
 }

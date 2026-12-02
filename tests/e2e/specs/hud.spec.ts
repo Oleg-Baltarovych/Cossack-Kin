@@ -9,6 +9,7 @@ import { decodePng } from '../../../tools/lib/png.ts';
 import { bestSplit, crop } from '../helpers/iconBlocks.ts';
 import { gotoReady } from '../helpers/world.ts';
 import { pickMode } from '../helpers/mode.ts';
+import { moreBack } from '../helpers/more.ts';
 
 const today = (): string => {
   const d = new Date();
@@ -245,7 +246,7 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
     }
   });
 
-  test('the gear opens «Ще» on its settings; «Край» stays unchosen', async ({ page }) => {
+  test('the gear opens «Ще» › the Settings page; «Край» stays unchosen', async ({ page }) => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=showcase&ui=1');
     // aria-disabled: Playwright would wait for it to be enabled; the player's tap lands all the same.
     await page.getByRole('tab', { name: 'Край' }).click({ force: true });
@@ -258,6 +259,9 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
     const settings = page.getByRole('region', { name: 'Налаштування' });
     await expect(settings).toBeFocused();
     await expect(settings).toBeInViewport();
+    // A page of «Ще» (UI-11): at full height under «‹ Назад».
+    await expect(page.locator('section[data-state]')).toHaveAttribute('data-state', 'full');
+    await expect(moreBack(page)).toBeVisible();
   });
 });
 

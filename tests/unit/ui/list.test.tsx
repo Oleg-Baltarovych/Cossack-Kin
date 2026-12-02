@@ -10,6 +10,7 @@ import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { FarmRow } from '../../../src/ui/components/Rows.tsx';
 import { ShortBy } from '../../../src/ui/components/ShortBy.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { menuEntry } from './morePage.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -202,7 +203,7 @@ describe('building rows (M1-17)', () => {
     expect(zones).toEqual([]); // following the camera never sends it anywhere
   });
 
-  it('the language setting switches every string, and English has no Ukrainian left (no text outside i18n)', () => {
+  it('the language setting switches every string, and English has no Ukrainian left (no text outside i18n)', async () => {
     const store = createStore(makeState({ field: 12 }));
     const { container } = mount(
       store,
@@ -212,13 +213,25 @@ describe('building rows (M1-17)', () => {
       </>,
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Ще' }));
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    fireEvent.click(await menuEntry('Налаштування'));
+    fireEvent.click(await screen.findByRole('button', { name: 'English' }));
     expect(store.getState().settings.lang).toBe('en');
     const visible = (): string => container.textContent.replace('Українська', '');
+    const clean = (): void => {
+      expect(visible()).not.toMatch(/\p{Script=Cyrillic}/u);
+      expect(visible()).not.toMatch(/\b(ui|building|sich|wind|about)\.[a-z]/);
+    };
+    // The settings page itself, then each tab; «More»: the menu and every page (UI-11).
+    clean();
     for (const tab of ['Farm', 'Sich', 'More']) {
       fireEvent.click(screen.getByRole('tab', { name: tab }));
-      expect(visible()).not.toMatch(/\p{Script=Cyrillic}/u);
-      expect(visible()).not.toMatch(/\b(ui|building|sich|wind)\.[a-z]/);
+      clean();
+    }
+    for (const page of ['Tasks', 'Treasury', 'About']) {
+      fireEvent.click(screen.getByRole('tab', { name: 'More' }));
+      fireEvent.click(await menuEntry(page));
+      await screen.findByRole('region', { name: page });
+      clean();
     }
   });
 });

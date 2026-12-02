@@ -4,6 +4,7 @@
 // tasks) both lines in full: «Наказ кошового: 1 з 3», «Справа: 12 з 50», and past the day's limit the chore's grey
 // «Зарахувати» with a note that it pays nothing (the M2-23 review). Everything shown comes from core selectors; the UI
 // only dispatches `claimQuest`. A claim's reward is read out (role=status) and coins fly to its counter (CoinFlight).
+// (The full list is the lazy «Завдання» page, QuestsPage.tsx — UI-11.)
 // The title and progress of a line are one button (M3-15, SPEC §10.3 «тап веде до цілі»): `onGo(kind)` — the Panel
 // maps core `questTarget` to a tab, a lit row and the camera, or a hint; «Забрати» stays a button of its own.
 import { memo, useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
@@ -16,6 +17,7 @@ import { sameView, useAct, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import { grantedText, REWARD_ICON, rewardText } from '../rewards.ts';
 import { useFlightOrigin } from './CoinFlight.tsx';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import styles from './QuestStrip.module.css';
 
@@ -32,7 +34,7 @@ interface LineProps {
   readonly onGo: ((kind: QuestKind) => void) | undefined;
 }
 
-const QuestLine = memo(function QuestLine({ kind, compact, onGo }: LineProps) {
+export const QuestLine = memo(function QuestLine({ kind, compact, onGo }: LineProps) {
   const v = useGame(kind === 'chain' ? selectChain : selectChore, sameLine);
   const text = useText();
   const act = useAct();
@@ -58,7 +60,15 @@ const QuestLine = memo(function QuestLine({ kind, compact, onGo }: LineProps) {
   const content = (
     <>
       <span className={styles.title}>
-        <Icon id={kind === 'chain' ? 'quest' : 'milestone'} />
+        {compact ? (
+          <Icon id={kind === 'chain' ? 'quest' : 'milestone'} />
+        ) : (
+          // The «Завдання» page seats the icon in an 18×18 sunken socket, as the «Ще» menu does (UI-11 art review).
+          <span className={styles.socket}>
+            <FrameArt id="card" />
+            <Icon id={kind === 'chain' ? 'quest' : 'milestone'} />
+          </span>
+        )}
         <span className={styles.titleText}>{title}</span>
       </span>
       <span id={metaId} className={styles.meta}>
@@ -113,7 +123,9 @@ const QuestLine = memo(function QuestLine({ kind, compact, onGo }: LineProps) {
 });
 
 /** The claimed reward read out, and the focus kept in `box` when the pressed button left with its quest. */
-function useClaimNews(box: RefObject<HTMLElement | null>): { readonly id: number; readonly granted: Granted } | null {
+export function useClaimNews(
+  box: RefObject<HTMLElement | null>,
+): { readonly id: number; readonly granted: Granted } | null {
   // `claims` counts every claim (a chore past the limit too); `said` is the last reward read out.
   const [claims, setClaims] = useState(0);
   const [said, setSaid] = useState<{ readonly id: number; readonly granted: Granted } | null>(null);
@@ -131,7 +143,7 @@ function useClaimNews(box: RefObject<HTMLElement | null>): { readonly id: number
   return said;
 }
 
-function ClaimNews({ said }: { readonly said: { readonly id: number; readonly granted: Granted } | null }) {
+export function ClaimNews({ said }: { readonly said: { readonly id: number; readonly granted: Granted } | null }) {
   const text = useText();
   return (
     <p className={styles.said} role="status">
@@ -155,26 +167,6 @@ export function QuestStrip({ onGo }: QuestLinesProps) {
   return (
     <section ref={ref} className={styles.strip} aria-label={text.t('ui.quest.region')} tabIndex={-1}>
       <QuestLine kind={kind} compact onGo={onGo} />
-      <ClaimNews said={said} />
-    </section>
-  );
-}
-
-/** Both quests in full, on «Ще». */
-export function QuestList({ onGo }: QuestLinesProps) {
-  const text = useText();
-  const ref = useRef<HTMLElement>(null);
-  const said = useClaimNews(ref);
-  const headingId = useId();
-  return (
-    <section ref={ref} className={styles.board} aria-labelledby={headingId} tabIndex={-1}>
-      <h2 id={headingId} className={styles.heading}>
-        {text.t('ui.quest.region')}
-      </h2>
-      <ul className={styles.list}>
-        <QuestLine kind="chain" compact={false} onGo={onGo} />
-        <QuestLine kind="chore" compact={false} onGo={onGo} />
-      </ul>
       <ClaimNews said={said} />
     </section>
   );

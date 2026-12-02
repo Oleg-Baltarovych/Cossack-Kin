@@ -11,6 +11,7 @@ import { cameraSettled, gotoReady } from '../helpers/world.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { pickMode } from '../helpers/mode.ts';
+import { openMorePage } from '../helpers/more.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390x844 project only');
@@ -139,9 +140,10 @@ test.describe('ui-audit @audit', () => {
         page.getByRole('region', { name: 'Завдання' }).getByRole('button', { name: /^Забрати/ }),
       ).toBeVisible();
       await shot(page, `03-quest-strip-claim-${key}`);
+      // «Ще» is a menu since UI-11: the menu at half, then the «Завдання» page (full).
       await tab(page, L.uk.more);
       await shot(page, `03-quest-more-half-${key}`);
-      await openFull(page);
+      await openMorePage(page, L.uk.more, 'Завдання');
       await shot(page, `03-quest-more-full-${key}`);
     });
 
@@ -236,17 +238,22 @@ test.describe('ui-audit @audit', () => {
       await shot(page, `08-culture-tree-customs-${key}`);
     });
 
-    test(`09 more tab: quests, treasury, settings (${key})`, async ({ page }) => {
+    test(`09 more: the menu and its pages (${key})`, async ({ page }) => {
       await page.clock.setFixedTime(T0);
       await gotoReady(page, url('raids', time));
       await tab(page, L.uk.more);
       await shot(page, `09-more-half-${key}`);
       await openFull(page);
       await shot(page, `09-more-full-top-${key}`);
-      await page.getByRole('region', { name: 'Скарбниця' }).scrollIntoViewIfNeeded();
-      await shot(page, `09-more-treasury-${key}`);
-      await page.getByRole('heading', { name: 'Налаштування' }).scrollIntoViewIfNeeded();
-      await shot(page, `09-more-settings-${key}`);
+      for (const [entry, name] of [
+        ['Завдання', 'quests'],
+        ['Скарбниця', 'treasury'],
+        ['Налаштування', 'settings'],
+        ['Про гру', 'about'],
+      ] as const) {
+        await openMorePage(page, L.uk.more, entry);
+        await shot(page, `09-more-${name}-${key}`);
+      }
     });
 
     test(`12 story beat modal (${key})`, async ({ page }) => {

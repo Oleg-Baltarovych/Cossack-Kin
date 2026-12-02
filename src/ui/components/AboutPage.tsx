@@ -1,0 +1,75 @@
+// «Ще › Про гру» (plan M4.5 UI-11, SPEC §10.5, Q20): the author (the owner's own line), the build version, the
+// libraries the game ships with and their licences, the font under the OFL, the public-domain references — a document,
+// so on `parchment` (ADR 014) inset under the page's plaque head, top-anchored, ending after its last line. A lazy page
+// of the «Ще» menu. `CREDITS` mirrors `package.json` (dependencies) and `THIRD_PARTY.md` — a unit test holds it to
+// both. Names, holders and licence names are proper names: not translated.
+import { useText } from '../hooks/useText.ts';
+import styles from './AboutPage.module.css';
+import { FrameArt } from './FrameArt.tsx';
+
+interface Credit {
+  /** The library as its project names itself. */
+  readonly name: string;
+  /** Its npm package in `package.json` dependencies, or null for code copied in (listed in THIRD_PARTY.md). */
+  readonly pkg: string | null;
+  /** The copyright holder from its LICENSE. */
+  readonly holder: string;
+  readonly license: string;
+  /** What of it is in the game, when it is not the whole package (i18n key). */
+  readonly noteKey?: string;
+}
+
+/** Every runtime dependency and the code copied in. */
+export const CREDITS: readonly Credit[] = [
+  { name: 'React', pkg: 'react', holder: 'Meta Platforms, Inc. and affiliates', license: 'MIT' },
+  { name: 'React DOM', pkg: 'react-dom', holder: 'Meta Platforms, Inc. and affiliates', license: 'MIT' },
+  { name: 'PixiJS', pkg: 'pixi.js', holder: 'Mathew Groves, Chad Engler', license: 'MIT' },
+  { name: 'break_eternity.js', pkg: 'break_eternity.js', holder: 'Timothy Stiles', license: 'MIT' },
+  {
+    name: 'pixi-filters',
+    pkg: null,
+    holder: 'the pixi-filters contributors',
+    license: 'MIT',
+    noteKey: 'about.libs.shader',
+  },
+];
+
+export function AboutPage() {
+  const { t } = useText();
+  return (
+    <div className={styles.page}>
+      <section className={styles.about} aria-label={t('ui.more.about')} data-page="about">
+        <FrameArt id="parchment" />
+        <div className={styles.block}>
+          <p className={styles.name}>{t('about.game')}</p>
+          <p className={styles.name}>{t('about.author')}</p>
+          <p className={styles.soft} data-version="">
+            {t('about.version', { version: __CK_VERSION__ })}
+          </p>
+          <p className={styles.soft}>{t('about.made')}</p>
+        </div>
+        <div className={styles.block}>
+          <h3 className={styles.title}>{t('about.libs')}</h3>
+          <ul className={styles.list}>
+            {CREDITS.map((c) => (
+              <li key={c.name}>
+                <p className={styles.name}>{c.name}</p>
+                {c.noteKey !== undefined && <p className={styles.soft}>{t(c.noteKey)}</p>}
+                <p className={styles.soft}>{t('about.license', { holder: c.holder, license: c.license })}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className={styles.block}>
+          <h3 className={styles.title}>{t('about.font')}</h3>
+          <p className={styles.name}>Press Start 2P</p>
+          <p className={styles.soft}>{t('about.license', { holder: 'Cody Boisclair', license: 'SIL OFL 1.1' })}</p>
+        </div>
+        <div className={styles.block}>
+          <h3 className={styles.title}>{t('about.refs')}</h3>
+          <p className={styles.soft}>{t('about.refs.text')}</p>
+        </div>
+      </section>
+    </div>
+  );
+}

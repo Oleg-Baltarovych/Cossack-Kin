@@ -19,6 +19,7 @@ paths:
 - jsdom: React listens for `webkitAnimationEnd` — dispatch both `animationend` names; `checkVisibility` is missing; fake timers also fake rAF + `performance` (count frames with `vi.getTimerCount()`).
 - `tests/unit/lint/core-purity.test.ts` lints a virtual `src/core/…` path, so it applies `disableTypeChecked`; ESLint core-purity rules mirror `.claude/hooks/core-purity.mjs` — change both.
 - A hero in a test: mark his beat seen (all of `STORY_BEAT_IDS`) and store his level, as a save after his beat would; to see him arrive, leave his beat unseen and meet its trigger with an action.
+- A lazy chunk renders after the DOM atlas fetch settles: a test that checks icons by `data-icon` stubs `fetch` with a never-settling promise (a rejected one leaves no icon element at all).
 - Content/tool tests read frame names from generator metadata (`frameNames`), never from `public/atlases/` (CI runs tests before `pnpm sprites`).
 
 ## E2E harness
@@ -35,6 +36,7 @@ paths:
 - Half sheet: a click on a row below the visible part hangs at «stable» — open the sheet fully first. Finish the sheet's CSS transition before a shot. Status queries: scope to the region (two `role=status` live regions exist).
 - World taps must hit open ground (`__CK__.plotAt` null), else the sheet opens. Camera: poll `__CK__.buildingAt(b)` non-null, then wait for `cameraSettled` (same `stats.cam` ≥ 3 frames) before reading or shooting; read the horizon from `horizonY`, never a ratio.
 - Touch on a fake clock: drag via CDP `Input.dispatchTouchEvent`; Chrome delivers moves only at its next real frame — poll each move with `requestRealFrame` (camera.spec) before `runFor`; advance ≥ 3 frames (`SETTLE_MS`) before reading the camera.
+- A paused clock (`pauseAt`, hidden-tab flows) also holds React's Suspense commit (a timer): a lazy chunk («Культура», «Ще» menu/pages) stays at «Завантаження…» — `clock.resume()` (or `runFor`) before opening one.
 - Live scenes that depend on wall time (builders ≈ 25 s, glints) need `clock.install` without `?freeze`.
 - Timeouts under load are usually SwiftShader contention: re-run with `--workers=1|2` before calling it real. Locally run the functional e2e + only the task's own `@screens`, `--workers=1`.
 

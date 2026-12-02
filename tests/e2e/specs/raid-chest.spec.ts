@@ -15,6 +15,7 @@ import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { gotoReady } from '../helpers/world.ts';
+import { openMorePage } from '../helpers/more.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 
@@ -29,7 +30,6 @@ const T = {
     collect: 'Забрати',
     back: 'З поверненням!',
     treasury: 'Скарбниця',
-    sheet: 'Шторка',
   },
   en: {
     sich: 'Sich',
@@ -39,7 +39,6 @@ const T = {
     collect: 'Collect',
     back: 'Welcome back!',
     treasury: 'Treasury',
-    sheet: 'Sheet',
   },
 } as const;
 
@@ -198,13 +197,13 @@ test.describe('M3-12 chest, return window, treasury @screens', () => {
       await shot(page, `return-${lang}`);
       await back.getByRole('button', { name: T[lang].collect }).click();
 
-      await page.getByRole('tab', { name: T[lang].more }).click();
-      await page.getByRole('button', { name: T[lang].sheet }).click();
-      const treasury = page.getByRole('region', { name: T[lang].treasury });
-      await treasury.scrollIntoViewIfNeeded();
+      // «Ще» › «Скарбниця» (a lazy page at full height since UI-11). A paused clock holds React's Suspense commit (a
+      // timer): let it run before a lazy chunk.
+      await page.clock.resume();
+      const treasury = await openMorePage(page, T[lang].more, T[lang].treasury);
       // One niche per relic in content (M4-06 added «Кобза діда»): never a literal count.
       await expect(treasury.getByRole('listitem')).toHaveCount(RELIC_IDS.length);
-      const section = `section[aria-labelledby="${(await treasury.getAttribute('aria-labelledby')) ?? ''}"]`;
+      const section = 'section[data-page="treasury"]';
       expect(await problems(page, section)).toEqual([]);
       // Every relic's words wrap inside its card (the found one carries the longest line: name, bonus, fact).
       expect(await spills(page, `${section} li`)).toEqual([]);
@@ -233,10 +232,7 @@ test.describe('M3-18 chest and treasury baselines @screens', () => {
 
   test('«Скарбниця» on the full sheet (uk)', async ({ page }) => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=raids&ui=1&lang=uk&still');
-    await page.getByRole('tab', { name: T.uk.more }).click();
-    await page.getByRole('button', { name: T.uk.sheet }).click();
-    const treasury = page.getByRole('region', { name: T.uk.treasury });
-    await treasury.scrollIntoViewIfNeeded();
+    const treasury = await openMorePage(page, T.uk.more, T.uk.treasury);
     await expect(treasury.getByRole('listitem')).toHaveCount(RELIC_IDS.length);
     await expectBaseline(page, 'm3-treasury');
   });

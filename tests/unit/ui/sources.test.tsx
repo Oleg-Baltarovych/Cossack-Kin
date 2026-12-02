@@ -19,6 +19,7 @@ import { raidTier } from '../../../src/core/systems/raids.ts';
 import { formatBig, formatDuration, t } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { openMorePage } from './morePage.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -116,15 +117,16 @@ describe('«… — джерела» (M4-14)', () => {
     expect(rows.some((r) => r.textContent.startsWith(t('uk', 'hero.otaman.name')))).toBe(true);
   });
 
-  it('the offline limit in «Ще»: from its base to the limit the game uses', async () => {
+  it('the offline limit in «Ще» › «Налаштування»: from its base to the limit the game uses', async () => {
     const s = late();
     mount(s);
     const b = modifierBreakdown(s, 'offlineCapSec');
     expect(b.sources.length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('tab', { name: /^Ще/ }));
+    // The limit lives on the lazy Settings page since the UI-11 review.
+    await openMorePage('Налаштування');
     const what = t('uk', 'ui.sources.field.offlineCapSec');
     fireEvent.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: t('uk', 'ui.sources.label', { what, value: formatDuration('uk', b.value) }),
       }),
     );
