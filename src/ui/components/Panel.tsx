@@ -672,6 +672,12 @@ export function Panel({
     if (!lead) return;
     if (lead.kind === 'tab') {
       choose.current(lead.tab);
+      // The window that led here is gone with the button pressed (UI-13 review): the focus would stay on the body, so
+      // it goes to the tab chosen. A window still open over the sheet (a story beat) keeps it; GameUi then gives back
+      // what the first window took, and never moves a focus that is not on the body.
+      const active = document.activeElement;
+      if (active === null || active === document.body)
+        document.getElementById(`${base}-tab-${lead.tab}`)?.focus({ preventScroll: true });
       return;
     }
     if (lead.kind === 'hero') setAim(heroAim(lead.id));

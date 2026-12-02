@@ -14,6 +14,7 @@ import { useText } from '../hooks/useText.ts';
 import { usePageWindow } from '../pageWindow.ts';
 import modal from './ReturnModal.module.css';
 import styles from './SettingsPage.module.css';
+import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 
 export interface ConfirmWindowProps {
   readonly title: string;
@@ -68,9 +69,8 @@ export function ConfirmWindow({
           if (boxRef.current) trapTab(e, boxRef.current);
         }}
       >
-        <h2 id={titleId} className={modal.title}>
-          {title}
-        </h2>
+        <WindowArt />
+        <WindowTitle id={titleId}>{title}</WindowTitle>
         <div className={[modal.body, modal.scroll].join(' ')}>
           <p id={descId}>{description}</p>
           {children}

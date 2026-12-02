@@ -224,6 +224,10 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
     setSources(null);
     setLead({ kind: 'tab', tab });
   }, []);
+  // The return window's «До Січі» (UI-13): it claimed the return; the sheet opens on «Січ» where the chests wait.
+  const toSich = useCallback(() => {
+    toTab('sich');
+  }, [toTab]);
   // The first purchase, once a session: a beat the same tick fired may still be on its way to its window (its queue
   // and the state render apart), so the lead waits one sheet snap and is dropped if a window opened meanwhile.
   const firstBuy = useGame(selectFirstBuy);
@@ -277,7 +281,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
             }}
           />
         ) : (
-          <ReturnModal />
+          <ReturnModal onSich={toSich} />
         )}
         {chest && (
           <RaidChest

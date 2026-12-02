@@ -260,18 +260,17 @@
   justify-content: center;
 }
 
-/* The рушник (ADR 014, place 3 of 3): its strip over the lower lintel, centred; width from `rushnykWidth`. */
-.rushnyk {
+/* The рушник (ADR 014, place 3 of 3; `Rushnyk place="hud"`): its strip over the lower lintel, centred on whole
+   logical px (its width `--rw` is even). `.hud` first: the strip's own module may load after this one. */
+.hud .rushnyk {
   position: absolute;
   bottom: 0;
-  height: calc(6 * var(--px));
-  isolation: isolate;
-  pointer-events: none;
+  left: calc(50% - var(--rw) / 2 * var(--px));
 }
 
 /* It drapes over the lintel: its hem row turns into a fringe of alternating linen and crimson threads, 1–2 px below
    the lip (the crimson ones the longer). Whole `--px` steps from the strip's left edge (art-director UI-08). */
-.rushnyk::after {
+.hud .rushnyk::after {
   content: '';
   position: absolute;
   left: 0;

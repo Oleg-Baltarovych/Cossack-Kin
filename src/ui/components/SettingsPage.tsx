@@ -16,6 +16,7 @@ import { appPrefs, usePrefs } from '../prefs.ts';
 import { useOpenSources } from '../sources.ts';
 import { SaveTransfer } from './SaveTransfer.tsx';
 import styles from './SettingsPage.module.css';
+import { SectionHeading } from './Rushnyk.tsx';
 
 addStrings({ uk: ukPage, en: enPage });
 
@@ -37,7 +38,7 @@ function OfflineLimit() {
   const what = t('ui.sources.field.offlineCapSec');
   return (
     <div className={styles.block} role="group" aria-label={t('ui.offline.title')}>
-      <h3 className={styles.title}>{t('ui.offline.title')}</h3>
+      <SectionHeading className={styles.title}>{t('ui.offline.title')}</SectionHeading>
       <p className={styles.fact}>
         <span>{what}</span>
         <button
@@ -282,9 +283,9 @@ export function SettingsPage() {
       tabIndex={-1}
       aria-label={t('ui.settings.title')}
     >
-      <h3 id={langHead} className={styles.title}>
+      <SectionHeading id={langHead} className={styles.title}>
         {t('ui.settings.lang')}
-      </h3>
+      </SectionHeading>
       <div className={styles.modes} role="group" aria-labelledby={langHead}>
         {LANGS.map((l) => (
           <button
@@ -306,9 +307,9 @@ export function SettingsPage() {
       </p>
 
       <div className={styles.block}>
-        <h3 id={formatHead} className={styles.title}>
+        <SectionHeading id={formatHead} className={styles.title}>
           {t('ui.settings.format')}
-        </h3>
+        </SectionHeading>
         <Choices
           labelledBy={formatHead}
           options={NUMBER_FORMATS}
@@ -321,7 +322,7 @@ export function SettingsPage() {
       </div>
 
       <div className={styles.block}>
-        <h3 className={styles.title}>{t('ui.settings.device')}</h3>
+        <SectionHeading className={styles.title}>{t('ui.settings.device')}</SectionHeading>
         <p id={motionLabel} className={styles.label}>
           {t('ui.settings.motion')}
         </p>
@@ -359,9 +360,9 @@ export function SettingsPage() {
       {/* The volumes are kept and stay live (Q11): the game has no sound before M7, the note right under the heading
           says so and describes both sliders. */}
       <div className={styles.block} role="group" aria-labelledby={soundHead}>
-        <h3 id={soundHead} className={styles.title}>
+        <SectionHeading id={soundHead} className={styles.title}>
           {t('ui.settings.sound')}
-        </h3>
+        </SectionHeading>
         <p id={soundNote} className={styles.note}>
           {t('ui.settings.soundLater')}
         </p>

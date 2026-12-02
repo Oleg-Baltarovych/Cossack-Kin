@@ -10,23 +10,14 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { Big } from '../../core/big.ts';
 import { hudView } from '../../core/selectors.ts';
-import { rushnykWidth } from '../frames.ts';
 import { sameView, useGame } from '../hooks/useGame.ts';
 import { useCounter } from '../hooks/useCounter.ts';
 import { useText } from '../hooks/useText.ts';
 import { useOpenExplain, useOpenSources, type SourceField } from '../sources.ts';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
+import { Rushnyk } from './Rushnyk.tsx';
 import styles from './Hud.module.css';
-
-/** Whole рушник tiles between the end caps of the HUD's strip (36 logical px). */
-const RUSHNYK_TILES = 2;
-const RUSHNYK_W = rushnykWidth(RUSHNYK_TILES);
-/** Centred on whole logical px (an even width: half of it is whole). */
-const RUSHNYK_BOX = {
-  width: `calc(${String(RUSHNYK_W)} * var(--px))`,
-  left: `calc(50% - ${String(RUSHNYK_W / 2)} * var(--px))`,
-} as const;
 
 /** The screen-reader twin: re-renders only when its formatted text changes (not on every tick of the amount). */
 const FullValue = memo(function FullValue({ text }: { readonly text: string }) {
@@ -223,9 +214,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           />
         </ul>
       </div>
-      <span className={styles.rushnyk} style={RUSHNYK_BOX} aria-hidden="true">
-        <FrameArt id="rushnyk" />
-      </span>
+      <Rushnyk place="hud" className={styles.rushnyk} />
     </header>
   );
 });

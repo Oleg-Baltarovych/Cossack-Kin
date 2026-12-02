@@ -17,7 +17,6 @@
 }
 
 .heading {
-  composes: sectionHeading from '../skin.module.css';
   margin: 0;
   font-size: inherit;
   font-weight: normal;

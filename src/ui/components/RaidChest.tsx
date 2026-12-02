@@ -4,7 +4,8 @@
 // the chest opens (the title is neutral; the outcome line comes with the first item). A tap anywhere in the window, or
 // Enter/Space, shows everything at once; «Забрати» closes it from the first frame — the window never blocks. One
 // window for all claims of one action («Забрати все», Q17): a section per squad. A failure says why it brought less
-// («повернулися з частиною здобичі», П11) — never by colour alone. On close the ducats and the glory fly to their HUD
+// («повернулися з частиною здобичі», П11) — never by colour alone. A relic's legend is a document: its card lies on
+// `parchment` (UI-13, ADR 014). On close the ducats and the glory fly to their HUD
 // counters (CoinFlight). «Менше руху»: the finished list at once — no shake, no coins.
 // Accessibility: a dialog named by its title, described by the whole loot in words from the first frame (a screen
 // reader never waits for the show); items not shown yet are hidden from it too. Tab stays inside, Esc closes like the
@@ -25,7 +26,9 @@ import { chestItems, revealTimes, type ChestClaim, type ChestItem, type ChestWin
 import { lootText, raidWhere } from '../raidText.ts';
 import { grantedText } from '../rewards.ts';
 import { useCoinLaunch } from './CoinFlight.tsx';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
+import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './RaidChest.module.css';
 
 export interface RaidChestProps {
@@ -80,6 +83,7 @@ function RelicCard({
   }, [shown, still]);
   return (
     <div ref={ref} className={styles.relic} data-item="relic" data-shown={shown ? '' : undefined} aria-hidden={!shown}>
+      <FrameArt id="parchment" />
       {/* The picture beside the heading; the name and the words take the card's whole width (larger text). */}
       <Icon id={id} big />
       <p className={styles.relicHead}>{text.t('ui.chest.relic')}</p>
@@ -201,9 +205,10 @@ export function RaidChest({ chest, onClose }: RaidChestProps) {
           if (boxRef.current) trapTab(e, boxRef.current);
         }}
       >
-        <h2 id={titleId} className={styles.title}>
+        <WindowArt />
+        <WindowTitle id={titleId}>
           {many ? t('ui.chest.title.many', { count: chest.claims.length }) : t('ui.chest.title')}
-        </h2>
+        </WindowTitle>
         <p id={summaryId} className={styles.sr}>
           {summary}
         </p>

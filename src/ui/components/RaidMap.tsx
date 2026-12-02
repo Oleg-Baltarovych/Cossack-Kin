@@ -13,7 +13,8 @@
 // is missing to set off instead of the chance, which is only the floor then). «Вирушити» starts from the slot the map
 // was opened for while it is free, else from the board's free one (the header names it); a start the core refuses
 // keeps the map open and says why. No countdown to the next board (П2): only «Завтра — нові чутки». Region names are
-// DOM text (i18n), never in the art.
+// DOM text (i18n), never in the art. Its head is the windows' title board (UI-13): a nailed `plaque` across the screen
+// with the рушник under the middle (ADR 014 place 1); the map art keeps its own parchment frame.
 // Keyboard and readers: the flags are one roving group in tier order (arrows, Home/End move the focus; Enter/Space
 // choose); a choice is read out by a polite status line; Tab stays inside the window; Esc closes it like «Закрити».
 // The window takes the focus itself — except on the first-raid step (`raidGuide`), when the 5-minute flag does, lit
@@ -53,7 +54,9 @@ import { SourceLines } from './SourceLines.tsx';
 import { raidWhere, regionName } from '../raidText.ts';
 import { squadStride, useRaidMapAtlas, type MapSprite, type RaidMapAtlas } from '../raidMap.ts';
 import { grantedText } from '../rewards.ts';
+import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
+import { Rushnyk } from './Rushnyk.tsx';
 import styles from './RaidMap.module.css';
 
 const MS_PER_SEC = 1000;
@@ -496,6 +499,7 @@ export function RaidMap({ slot, onClose }: RaidMapProps) {
         }}
       >
         <header className={styles.top}>
+          <FrameArt id="plaque" />
           <h2 id={titleId} className={styles.title}>
             {text.t('ui.map.title')}
             <span className={styles.slot}>{text.t('ui.map.slot', { n: (target ?? slot) + 1 })}</span>
@@ -508,6 +512,7 @@ export function RaidMap({ slot, onClose }: RaidMapProps) {
           >
             {text.t('ui.map.close')}
           </button>
+          <Rushnyk place="title" className={styles.titleRushnyk} />
         </header>
         <div className={styles.frame} style={mapStyle}>
           <div

@@ -1,0 +1,20 @@
+/* The рушник strip (ADR 014; Rushnyk.tsx): a FrameArt host of whole tiles, 6 logical px high (the tile's height —
+   the piece repeats on both axes, so the box keeps it). */
+.strip {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  flex: none;
+  width: calc(var(--rw) * var(--px));
+  height: calc(6 * var(--px));
+  pointer-events: none;
+}
+
+/* A section heading's line (place 2): the words, then the one-tile strip on the line's middle. */
+.words {
+  min-width: 0;
+}
+
+.rule {
+  align-self: center;
+}

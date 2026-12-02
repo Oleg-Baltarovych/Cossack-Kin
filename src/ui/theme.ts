@@ -71,18 +71,23 @@ export const UI_ROLES = {
   short: ['crimson', 5],
   calm: ['sky', 6],
   dot: ['crimson', 4],
-  // The road bar keeps the old gold until M4.5 gives progress its own look (UX triage M3).
-  progress: ['gold', 4],
+  // The road bar's fill (UI-13, UX triage M3): road dust, never the buy gold — nothing on the road can be bought.
+  progress: ['earth', 5],
+  // A scroller's foot over a window's footer (UI-13 art review: the chest): 2 px of ink.
+  'scroll-shade': ['ink', 1],
   stitch: ['crimson', 3],
   /** The рушник's linen (its fringe under the HUD, UI-08). */
   linen: ['plaster', 4],
-  'band-gold': ['gold', 2],
+  // The «Ще» page head's band under the crimson (UI-13 art review): brass, never the buy gold.
+  'band-brass': ['thatch', 4],
   // Documents on `parchment` (UI-11 «Про гру»; the raid map's recipe): its fill, ink for names and lines, crimson
   // section heads — each ≥ 4.5:1 on the fill (theme.test).
   parchment: ['thatch', 6],
   'parch-ink': ['ink', 0],
   'parch-soft': ['ink', 1],
   'parch-head': ['crimson', 3],
+  // UI-13: a gain in a document window (the return's income, a beat's reward) — green ink, not the wood's grass 6.
+  'parch-gain': ['grass', 2],
   // Dangerous actions (UI-12 art review): the final «Так, скинути прогрес» / «Так, імпортувати» is a filled crimson
   // button — face, a lit top-left line, a shaded bottom-right, cream words (8.7:1); a step that only leads there is a
   // dark wood face with crimson words (`danger-soft-text` on wood 0, 5.3:1 — crimson 3 on a wood 2 control read 1.2:1).
@@ -119,8 +124,8 @@ export const UI_ROLES = {
 
 export type UiRole = keyof typeof UI_ROLES;
 
-/** `--ui-*` recipes defined in global.css from the roles (bevels, the stitched rule): not colours themselves. */
-export const UI_RECIPES: readonly string[] = ['raised', 'sunken', 'stitch-rule'];
+/** `--ui-*` recipes defined in global.css from the roles (the bevels): not colours themselves. */
+export const UI_RECIPES: readonly string[] = ['raised', 'sunken'];
 
 /** Each role's hex from the master palette. */
 export function roleColors(): Record<UiRole, string> {

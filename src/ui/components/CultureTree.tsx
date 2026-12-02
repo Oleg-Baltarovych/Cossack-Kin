@@ -37,6 +37,7 @@ import type { OpenNode } from './Culture.tsx';
 import { SourceLines } from './SourceLines.tsx';
 import { CULTURE_ICON } from '../icons.ts';
 import { Icon } from './Icon.tsx';
+import { SectionHeading } from './Rushnyk.tsx';
 import styles from './Culture.module.css';
 
 const sameNode = (a: CultureNodeView, b: CultureNodeView): boolean =>
@@ -434,9 +435,9 @@ export function CultureTree({ lit = null, openNode = null }: CultureTreeProps) {
   return (
     <>
       <section className={styles.block} aria-labelledby={headingId}>
-        <h2 id={headingId} className={styles.heading}>
+        <SectionHeading as="h2" id={headingId} className={styles.heading}>
           {t('ui.culture.branches')}
-        </h2>
+        </SectionHeading>
         {view.branches.map((b) => (
           <BranchTree key={b.id} b={b} nav={nav} />
         ))}

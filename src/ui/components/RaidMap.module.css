@@ -19,7 +19,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   /* No bottom padding: the footer sticks to the very bottom and carries the bottom inset itself (.go, .empty). */
-  padding: calc(env(safe-area-inset-top) + 4 * var(--px)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   color: var(--c-plaster-5);
   line-height: 1.5;
 }
@@ -28,13 +28,26 @@
   outline: none;
 }
 
+/* The head (UI-13): the windows' title board — a nailed `plaque` across the screen (a FrameArt host; the screen's
+   logical width is even on 360/390, fractional at 412@3.5 where `frameFit` overhangs), the рушник under its middle. */
 .top {
+  position: relative;
+  /* Over the map below it: the рушник hangs past the head's foot. */
+  z-index: 1;
+  isolation: isolate;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: calc(6 * var(--px));
-  padding: 0 calc(6 * var(--px));
+  padding: calc(4 * var(--px)) calc(6 * var(--px)) calc(5 * var(--px));
+  background: var(--ui-frame);
+}
+
+.top .titleRushnyk {
+  position: absolute;
+  bottom: calc(-2 * var(--px));
+  left: calc(50% - var(--rw) / 2 * var(--px));
 }
 
 .title {
@@ -267,7 +280,8 @@
 }
 
 .away {
-  color: var(--c-thatch-5);
+  /* A status line, not a heading (UI-13 art review): ochre stays for heads and labels. */
+  color: var(--ui-body);
 }
 
 /* Read out, not shown: which offer was chosen (the card under the map changes with it). */

@@ -1,7 +1,7 @@
 /* «Ще › Про гру» (UI-11 art review): a document on `parchment` (ADR 014; the raid map's recipe), inset 4 px from the
    sheet's edges under the plaque head, top-anchored: the parchment ends after its last line. Ink on parchment
    (thatch 6): names `parch-ink` (ink 0, 15.2:1), lines `parch-soft` (ink 1, 13.9:1), section heads `parch-head`
-   (crimson 3, 5.1:1) with the running stitch — measured in theme.test. */
+   (crimson 3, 5.1:1) with the section's рушник — measured in theme.test. */
 .page {
   padding: calc(4 * var(--px));
 }
@@ -29,12 +29,12 @@
   gap: calc(3 * var(--px));
 }
 
-.title {
+/* `.about` first: the skin's section heading (ochre) loads after this module. */
+.about .title {
   margin: 0 0 calc(3 * var(--px));
   font-size: inherit;
   font-weight: normal;
   color: var(--ui-parch-head);
-  background: var(--ui-stitch-rule) left bottom / 100% var(--px) no-repeat;
 }
 
 .name {

@@ -14,6 +14,7 @@ import type { TabZone } from './Panel.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 import type { SourcesListProps } from './SourcesList.tsx';
 import styles from './Sources.module.css';
+import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 
 const LIST = retryable<SourcesListProps>(() => import('./SourcesList.tsx').then((m) => ({ default: m.SourcesList })));
 const EXPLAIN = retryable<HudExplainProps>(() => import('./HudExplain.tsx').then((m) => ({ default: m.HudExplain })));
@@ -53,11 +54,12 @@ export function SourcesWindow({ topic, onClose, onTab }: SourcesWindowProps) {
           if (box.current) trapTab(e, box.current);
         }}
       >
-        <h2 id={titleId} className={styles.title}>
+        <WindowArt />
+        <WindowTitle id={titleId}>
           {isExplain(topic)
             ? text.t(`ui.hud.${topic}.title`)
             : text.t('ui.sources.title', { what: text.t(`ui.sources.field.${topic}`) })}
-        </h2>
+        </WindowTitle>
         <div className={styles.body}>
           {isExplain(topic) ? (
             <LazySlot of={EXPLAIN} props={{ topic, onTab }} />

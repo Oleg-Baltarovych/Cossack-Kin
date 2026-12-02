@@ -2,6 +2,7 @@
 // The «new tier» banner (plan M2-12): a polite live region that names the building and its tier, in the player's
 // language, and clears itself.
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { NBSP } from '../../../src/i18n/index.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -55,7 +56,7 @@ describe('TierBanner (M2-12)', () => {
     act(() => {
       store.dispatch({ type: 'buyBuilding', id: 'apiary', mode: 10 }, T0 + 10);
     });
-    expect(screen.getByRole('status').textContent).toBe('Пасіка — тір II');
+    expect(screen.getByRole('status').textContent).toBe(`Пасіка —${NBSP}тір${NBSP}II`);
     const banner = screen.getByText('Пасіка — тір II');
     animationEnds(banner);
     expect(screen.getByRole('status').textContent).toBe('');
@@ -66,7 +67,7 @@ describe('TierBanner (M2-12)', () => {
     act(() => {
       store.dispatch({ type: 'buyBuilding', id: 'field', mode: 25 }, T0 + 10);
     });
-    expect(screen.getByRole('status').textContent).toBe('Wheat field — tier III');
+    expect(screen.getByRole('status').textContent).toBe(`Wheat field —${NBSP}tier${NBSP}III`);
   });
 
   it('a newer tier replaces the banner; the old animation ending does not clear the new one', () => {
@@ -79,6 +80,6 @@ describe('TierBanner (M2-12)', () => {
       store.dispatch({ type: 'buyBuilding', id: 'garden', mode: 10 }, T0 + 20);
     });
     animationEnds(old);
-    expect(screen.getByRole('status').textContent).toBe('Город — тір II');
+    expect(screen.getByRole('status').textContent).toBe(`Город —${NBSP}тір${NBSP}II`);
   });
 });

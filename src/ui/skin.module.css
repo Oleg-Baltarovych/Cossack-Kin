@@ -1,11 +1,13 @@
 /* Shared pieces of the UI skin (ADR 014, plan M4-16a), composed by the components. Colours are roles (ui/theme.ts). */
 
-/* A section heading: ochre, over a running stitch of crimson (the рушник's one place in the sheet). The rule lies in
-   the line's own leading under the letters (the font's empty bottom row + the half-leading): it adds no height — the
-   half sheet has none to spare (raids-block «peek», .claude/rules/ui.md). */
+/* A section heading (ADR 014 place 2, UI-13; `SectionHeading` in Rushnyk.tsx): ochre words, then a one-tile рушник
+   on the line's middle. The strip (6 px) is shorter than the line, so it adds no height — the half sheet has none to
+   spare (raids-block «peek», .claude/rules/ui.md). */
 .sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--px));
   color: var(--ui-heading);
-  background: var(--ui-stitch-rule) left bottom / 100% var(--px) no-repeat;
 }
 
 /* A portrait or a picture on its plinth (direction C): a ground strip of earth under the feet, a 1-px rim lit on the
