@@ -156,11 +156,10 @@ test.describe('UI-12 export / import / reset through the page', () => {
 
   test('copy → paste → import (en): the same game', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto(URL);
-    await waitReady(page);
-    await closeWelcome(page);
-    await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'setSettings', lang: 'en' }));
-    const settings = await openMorePage(page, 'More', 'Settings');
+    await (await settingsPage(page)).getByRole('button', { name: 'English' }).click();
+    // The page stays, now in English (en is its own chunk: the switch waits for it).
+    const settings = page.getByRole('region', { name: 'Settings', exact: true });
+    await expect(settings).toBeVisible();
     const before = await gameState(page);
     await saveGroup(settings).getByRole('button', { name: 'Copy the save' }).click();
     await expect(saveStatus(settings)).toHaveText('Save copied.');
