@@ -56,30 +56,91 @@ function OfflineLimit() {
   );
 }
 
-/** A row of mutually exclusive buttons (`aria-pressed`): language, number format, less motion. */
+/** A row of mutually exclusive buttons (`aria-pressed`): the number format. Named by its visible heading. */
 function Choices<T extends string>({
-  label,
+  labelledBy,
   options,
   chosen,
   name,
   onChoose,
-  describedBy,
 }: {
-  label: string;
+  labelledBy: string;
   options: readonly T[];
   chosen: T;
   name: (option: T) => string;
   onChoose: (option: T) => void;
-  describedBy?: string;
 }) {
   return (
-    <div className={styles.modes} role="group" aria-label={label} aria-describedby={describedBy}>
+    <div className={styles.modes} role="group" aria-labelledby={labelledBy}>
       {options.map((o) => (
         <button
           key={o}
           type="button"
           className={styles.mode}
           aria-pressed={o === chosen}
+          onClick={() => {
+            onChoose(o);
+          }}
+        >
+          {name(o)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * One of a few (`radiogroup`, ui review UI-12): «Менше руху» — Система / Увімк. / Вимк. One radio in the tab order (the
+ * chosen); the arrows move and choose, as native radios do.
+ */
+function Radios<T extends string>({
+  labelledBy,
+  describedBy,
+  options,
+  chosen,
+  name,
+  onChoose,
+}: {
+  labelledBy: string;
+  describedBy: string;
+  options: readonly T[];
+  chosen: T;
+  name: (option: T) => string;
+  onChoose: (option: T) => void;
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const move = (from: number, by: number): void => {
+    const i = (from + by + options.length) % options.length;
+    const next = options[i];
+    if (next === undefined) return;
+    onChoose(next);
+    refs.current[i]?.focus();
+  };
+  return (
+    <div
+      className={styles.modes}
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      onKeyDown={(e) => {
+        const at = options.indexOf(chosen);
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') move(at, 1);
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') move(at, -1);
+        else return;
+        e.preventDefault();
+      }}
+    >
+      {options.map((o, i) => (
+        <button
+          key={o}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="button"
+          role="radio"
+          className={styles.mode}
+          aria-checked={o === chosen}
+          tabIndex={o === chosen ? 0 : -1}
           onClick={() => {
             onChoose(o);
           }}
@@ -136,8 +197,18 @@ function Switch({
   );
 }
 
-/** A volume 0…10 (`input[type=range]`, its name and «7 з 10» as its value text). */
-function Volume({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+/** A volume 0…10 (`input[type=range]`, its name, «7 з 10» as its value text, the sound note as its description). */
+function Volume({
+  label,
+  value,
+  describedBy,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  describedBy: string;
+  onChange: (v: number) => void;
+}) {
   const { t } = useText();
   const id = useId();
   const text = t('ui.settings.volume', { value });
@@ -156,6 +227,7 @@ function Volume({ label, value, onChange }: { label: string; value: number; onCh
         step={1}
         value={value}
         aria-valuetext={text}
+        aria-describedby={describedBy}
         // A custom property for the track's filled part (CSSOM style: allowed by the CSP).
         style={{ '--fill': `${String((value / VOLUME_MAX) * 100)}%` } as CSSProperties}
         onChange={(e) => {
@@ -172,7 +244,12 @@ export function SettingsPage() {
   const format = useGame(selectFormat);
   const prefs = usePrefs();
   const store = appPrefs();
+  const langHead = useId();
+  const formatHead = useId();
+  const motionLabel = useId();
   const motionNote = useId();
+  const soundHead = useId();
+  const soundNote = useId();
   const vibrates = canVibrate();
   // A language is set only once its table is here (en is its own chunk): never a half-translated frame. While it
   // loads the last tap wins; if it fails the language stays as it is, a line says so (a stale deploy also reloads once,
@@ -205,8 +282,10 @@ export function SettingsPage() {
       tabIndex={-1}
       aria-label={t('ui.settings.title')}
     >
-      <h3 className={styles.title}>{t('ui.settings.lang')}</h3>
-      <div className={styles.modes} role="group" aria-label={t('ui.settings.lang')}>
+      <h3 id={langHead} className={styles.title}>
+        {t('ui.settings.lang')}
+      </h3>
+      <div className={styles.modes} role="group" aria-labelledby={langHead}>
         {LANGS.map((l) => (
           <button
             key={l}
@@ -227,9 +306,11 @@ export function SettingsPage() {
       </p>
 
       <div className={styles.block}>
-        <h3 className={styles.title}>{t('ui.settings.format')}</h3>
+        <h3 id={formatHead} className={styles.title}>
+          {t('ui.settings.format')}
+        </h3>
         <Choices
-          label={t('ui.settings.format')}
+          labelledBy={formatHead}
           options={NUMBER_FORMATS}
           chosen={format}
           name={(f) => t(`ui.settings.format.${f}`)}
@@ -241,13 +322,15 @@ export function SettingsPage() {
 
       <div className={styles.block}>
         <h3 className={styles.title}>{t('ui.settings.device')}</h3>
-        <p className={styles.label}>{t('ui.settings.motion')}</p>
-        <Choices
-          label={t('ui.settings.motion')}
+        <p id={motionLabel} className={styles.label}>
+          {t('ui.settings.motion')}
+        </p>
+        <Radios
+          labelledBy={motionLabel}
+          describedBy={motionNote}
           options={MOTIONS}
           chosen={prefs.motion}
           name={(m) => t(`ui.settings.motion.${m}`)}
-          describedBy={motionNote}
           onChoose={(motion) => {
             store.set({ motion });
           }}
@@ -273,11 +356,19 @@ export function SettingsPage() {
         />
       </div>
 
-      <div className={styles.block} role="group" aria-label={t('ui.settings.sound')}>
-        <h3 className={styles.title}>{t('ui.settings.sound')}</h3>
+      {/* The volumes are kept and stay live (Q11): the game has no sound before M7, the note right under the heading
+          says so and describes both sliders. */}
+      <div className={styles.block} role="group" aria-labelledby={soundHead}>
+        <h3 id={soundHead} className={styles.title}>
+          {t('ui.settings.sound')}
+        </h3>
+        <p id={soundNote} className={styles.note}>
+          {t('ui.settings.soundLater')}
+        </p>
         <Volume
           label={t('ui.settings.music')}
           value={prefs.music}
+          describedBy={soundNote}
           onChange={(music) => {
             store.set({ music });
           }}
@@ -285,11 +376,11 @@ export function SettingsPage() {
         <Volume
           label={t('ui.settings.sfx')}
           value={prefs.sfx}
+          describedBy={soundNote}
           onChange={(sfx) => {
             store.set({ sfx });
           }}
         />
-        <p className={styles.note}>{t('ui.settings.soundLater')}</p>
       </div>
 
       <OfflineLimit />

@@ -94,10 +94,14 @@ export function useGameReader(): () => GameState {
 }
 
 /**
- * The store and its clock themselves, for the one place that replaces the whole game (UI-12: the settings page's import
- * and reset through `platform/transfer.ts`). Everything else reads with `useGame` and acts with `useAct`.
+ * The store's read and replace, and the clock, for the one place that replaces the whole game: the settings page hands
+ * them to `createTransfer` (UI-12; only the transfer calls `replace`). Everything else reads with `useGame` and acts
+ * with `useAct`.
  */
-export function useGameHandle(): { readonly store: GameStore; readonly now: () => number } {
+export function useGameHandle(): {
+  readonly store: Pick<GameStore, 'getState' | 'replace'>;
+  readonly now: () => number;
+} {
   return useGameContext();
 }
 

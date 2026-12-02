@@ -7,15 +7,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
-import { exportSave, IMPORT_MAX_CHARS } from '../../../src/core/save/serialize.ts';
+import { encodeSave, exportSave, IMPORT_MAX_CHARS } from '../../../src/core/save/serialize.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
 import { createSaver, type BootNotice } from '../../../src/platform/saves.ts';
-import { memoryStorage } from '../../../src/platform/storage.ts';
+import { memoryStorage, type StorageService } from '../../../src/platform/storage.ts';
+import { GameUi } from '../../../src/ui/App.tsx';
 import { SettingsPage } from '../../../src/ui/components/SettingsPage.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { appPrefs } from '../../../src/ui/prefs.ts';
+import { openMorePage } from './morePage.ts';
 import { TransferHostContext } from '../../../src/ui/transferHost.ts';
 
 const T0 = 1_763_400_000_000;
@@ -31,22 +33,33 @@ const otherGame = (ahead = false): GameState => {
   return { ...g, currencies: { ...g.currencies, ducats: Big.from(12_345) } };
 };
 
+/**
+ * The page over a game whose slot «a» already holds it (seq 1), so a write would show: `slots()` reads both slots for a
+ * byte-for-byte compare. `storage` lets a test hold the erase of a reset.
+ */
 function mount({
   state = game(),
   enabled = true,
   notice = 'none',
-}: { state?: GameState; enabled?: boolean; notice?: BootNotice } = {}) {
-  const storage = memoryStorage();
-  const saver = createSaver(storage, null, 0, enabled);
+  storage = memoryStorage(),
+}: { state?: GameState; enabled?: boolean; notice?: BootNotice; storage?: StorageService } = {}) {
+  void storage.save('a', encodeSave(state, 1));
+  const saver = createSaver(storage, 'a', 1, enabled);
   const store: GameStore = createStore(state);
-  render(
+  const tree = (key: number) => (
     <GameProvider store={store} now={() => T0}>
       <TransferHostContext value={{ saver, notice }}>
-        <SettingsPage />
+        <SettingsPage key={key} />
       </TransferHostContext>
-    </GameProvider>,
+    </GameProvider>
   );
-  return { store, storage };
+  const view = render(tree(0));
+  const slots = async (): Promise<readonly (string | null)[]> => [await storage.load('a'), await storage.load('b')];
+  /** The page again (a new instance): what the player gets after leaving and coming back. */
+  const remount = (): void => {
+    view.rerender(tree(1));
+  };
+  return { store, storage, slots, remount };
 }
 
 const pressed = (group: string) =>
@@ -84,13 +97,32 @@ describe('settings page: game settings and device prefs (UI-12)', () => {
     expect(pressed('Формат чисел')).toEqual(['K, M']);
   });
 
-  it('less motion: Система / Увімк. / Вимк. — the device pref, «Система» by default', () => {
+  it('less motion: a radiogroup Система / Увімк. / Вимк. — the device pref, «Система» by default; arrows choose', () => {
     mount();
-    expect(pressed('Менше руху')).toEqual(['Система']);
-    fireEvent.click(within(screen.getByRole('group', { name: 'Менше руху' })).getByRole('button', { name: 'Увімк.' }));
+    const group = screen.getByRole('radiogroup', { name: 'Менше руху' });
+    const checked = () =>
+      within(group)
+        .getAllByRole('radio')
+        .filter((r) => r.getAttribute('aria-checked') === 'true')
+        .map((r) => r.textContent);
+    expect(checked()).toEqual(['Система']);
+    // One stop in the tab order: the chosen one.
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((r) => r.tabIndex),
+    ).toEqual([0, -1, -1]);
+    fireEvent.click(within(group).getByRole('radio', { name: 'Увімк.' }));
     expect(appPrefs().get().motion).toBe('less');
-    fireEvent.click(within(screen.getByRole('group', { name: 'Менше руху' })).getByRole('button', { name: 'Вимк.' }));
+    fireEvent.keyDown(within(group).getByRole('radio', { name: 'Увімк.' }), { key: 'ArrowRight' });
     expect(appPrefs().get().motion).toBe('full');
+    expect(document.activeElement).toBe(within(group).getByRole('radio', { name: 'Вимк.' }));
+    // Wraps around.
+    fireEvent.keyDown(document.activeElement ?? group, { key: 'ArrowRight' });
+    expect(appPrefs().get().motion).toBe('system');
+    fireEvent.keyDown(document.activeElement ?? group, { key: 'ArrowLeft' });
+    expect(checked()).toEqual(['Вимк.']);
+    expect(group.getAttribute('aria-describedby')).toBeTruthy();
   });
 
   it('larger text and vibration are switches with their state as a word', () => {
@@ -118,16 +150,19 @@ describe('settings page: game settings and device prefs (UI-12)', () => {
     expect(screen.getByText('Цей пристрій не вібрує.')).toBeTruthy();
   });
 
-  it('music and sounds: ranges 0…10 with their name and value text; the note says sound comes later', () => {
+  it('music and sounds: live ranges 0…10 with their name and value text, described by the «no sound yet» note', () => {
     mount();
     const music = screen.getByRole('slider', { name: 'Музика' });
+    expect(music).toHaveProperty('disabled', false);
     expect(music.getAttribute('aria-valuetext')).toBe('7 з 10');
+    expect(document.getElementById(music.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Звуку в грі ще немає. Гучність запамʼятається.',
+    );
     fireEvent.change(music, { target: { value: '3' } });
     expect(appPrefs().get().music).toBe(3);
     expect(music.getAttribute('aria-valuetext')).toBe('3 з 10');
     fireEvent.change(screen.getByRole('slider', { name: 'Звуки' }), { target: { value: '0' } });
     expect(appPrefs().get().sfx).toBe(0);
-    expect(screen.getByText(/^Звук — згодом/)).toBeTruthy();
   });
 });
 
@@ -165,19 +200,22 @@ describe('settings page: export, import, reset (UI-12)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Зберегти файлом' }));
     expect(clicks).toEqual(['cossack-kin-save.txt']);
     expect(blobs[0]?.type).toBe('text/plain');
-    expect(status('Збереження')).toContain('cossack-kin-save.txt');
+    // It cannot know the file landed: it says it was handed over and where to look.
+    expect(status('Збереження')).toBe('Файл cossack-kin-save.txt віддано на завантаження — перевірте завантаження.');
     click.mockRestore();
   });
 
-  it('a pasted bad text is refused with its reason: no window, the game and the slots as they were', () => {
-    const { store, storage } = mount();
+  it('a pasted bad text is refused with its reason: no window, the game and both slots as they were', async () => {
+    const { store, slots } = mount();
     const before = store.getState();
+    const slotsBefore = await slots();
+    expect(slotsBefore[0]).not.toBeNull();
     fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: 'not a save' } });
     fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
     expect(status('Збереження')).toBe('Не імпортовано: це не збереження гри або воно неповне.');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(store.getState()).toBe(before);
-    expect(storage.backups.size).toBe(0);
+    expect(await slots()).toEqual(slotsBefore);
   });
 
   it('an empty field asks for a save first', () => {
@@ -194,8 +232,11 @@ describe('settings page: export, import, reset (UI-12)', () => {
     const win = screen.getByRole('alertdialog', { name: 'Імпортувати гру?' });
     expect(win.textContent).toContain('Хортиця');
     expect(win.textContent).toContain('12,3 тис.');
-    expect(win.textContent).toMatch(/3 години тому/u);
-    expect(win.textContent).toContain('Спершу експортуйте');
+    expect(win.textContent).toMatch(/3\u00a0години тому/u);
+    // Its description is the warning alone (the summary is not read as part of it).
+    expect(document.getElementById(win.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Поточна гра заміниться цією. Спершу експортуйте поточну, якщо хочете її зберегти.',
+    );
     // Opened by a press, destructive: the focus is on «Скасувати».
     expect(document.activeElement).toBe(within(win).getByRole('button', { name: 'Скасувати' }));
     fireEvent.click(within(win).getByRole('button', { name: 'Так, імпортувати' }));
@@ -207,9 +248,10 @@ describe('settings page: export, import, reset (UI-12)', () => {
     expect(store.getState().currencies.ducats.toString()).toBe(Big.from(12_345).toString());
   });
 
-  it('«Скасувати» and Esc close the window and change nothing', () => {
-    const { store } = mount();
+  it('«Скасувати» and Esc close the window and change nothing (the game and both slots)', async () => {
+    const { store, slots } = mount();
     const before = store.getState();
+    const slotsBefore = await slots();
     fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: exportSave(otherGame()) } });
     fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
     fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
@@ -218,6 +260,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(store.getState()).toBe(before);
+    expect(await slots()).toEqual(slotsBefore);
   });
 
   it('a save «from the future» is flagged in the window (it freezes income until then)', () => {
@@ -225,8 +268,11 @@ describe('settings page: export, import, reset (UI-12)', () => {
     fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: exportSave(otherGame(true)) } });
     fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
     const win = screen.getByRole('alertdialog');
-    expect(win.textContent).toContain('пізніше, ніж зараз');
-    expect(win.textContent).toContain('Час цього збереження попереду годинника');
+    // A mark, the value and a line — not the colour alone.
+    const row = within(win).getByText('у майбутньому').closest('div');
+    expect(row?.hasAttribute('data-ahead')).toBe(true);
+    expect(row?.textContent).toContain('!');
+    expect(win.textContent).toContain('Це збереження датоване майбутнім часом');
   });
 
   it('a file past the import bound is refused unread; a good file opens the window', async () => {
@@ -260,14 +306,25 @@ describe('settings page: export, import, reset (UI-12)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
     const first = screen.getByRole('alertdialog', { name: 'Скинути прогрес?' });
     expect(first.textContent).toContain('Спершу експортуйте гру');
-    expect(within(first).getByRole('button', { name: 'Копіювати збереження' })).toBeTruthy();
-    fireEvent.click(within(first).getByRole('button', { name: 'Так, далі' }));
+    expect(
+      within(within(first).getByRole('group', { name: 'Спершу експортуйте гру:' })).getByRole('button', {
+        name: 'Копіювати збереження',
+      }),
+    ).toBeTruthy();
+    expect(document.getElementById(first.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(
+      /^Уся гра почнеться спочатку/u,
+    );
+    // «Скасувати» first and focused; the step on stands last.
+    const choices = within(first).getAllByRole('button').slice(-2);
+    expect(choices.map((b) => b.textContent)).toEqual(['Скасувати', 'Далі до скидання']);
+    expect(document.activeElement).toBe(choices[0]);
+    fireEvent.click(within(first).getByRole('button', { name: 'Далі до скидання' }));
     const second = screen.getByRole('alertdialog', { name: 'Скинути прогрес' });
     // Cancel on the second: nothing happened.
     fireEvent.click(within(second).getByRole('button', { name: 'Скасувати' }));
     expect(store.getState().village.levels.field).toBe(7);
     fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Так, далі' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Далі до скидання' }));
     fireEvent.click(screen.getByRole('button', { name: 'Так, скинути прогрес' }));
     await waitFor(() => {
       expect(store.getState().village.levels.field).toBe(0);
@@ -276,8 +333,14 @@ describe('settings page: export, import, reset (UI-12)', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('saving off (a newer save): import, open file and reset are disabled, and the page says why', () => {
-    mount({ enabled: false, notice: 'newer' });
+  it('saving off (a newer save): import, open file and reset disabled, the field read-only, the page says why', async () => {
+    const { slots } = mount({ enabled: false, notice: 'newer' });
+    const slotsBefore = await slots();
+    const field = screen.getByLabelText('Вставте збереження');
+    expect(field).toHaveProperty('readOnly', true);
+    expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(
+      /новішої версії/u,
+    );
     for (const name of ['Імпортувати', 'Відкрити файл', 'Скинути прогрес'])
       expect(screen.getByRole('button', { name })).toHaveProperty('disabled', true);
     expect(screen.getAllByText(/^Імпорт і скидання вимкнені: збереження з новішої версії гри/).length).toBeGreaterThan(
@@ -288,6 +351,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     expect(reasons.map((r) => r?.textContent).join(' ')).toContain('новішої версії');
     // Export still works: the player can take the game away.
     expect(screen.getByRole('button', { name: 'Зберегти файлом' })).toHaveProperty('disabled', false);
+    expect(await slots()).toEqual(slotsBefore);
   });
 
   it('unreadable storage: the other reason', () => {
@@ -299,7 +363,77 @@ describe('settings page: export, import, reset (UI-12)', () => {
     mount({ state: { ...game(), settings: { ...game().settings, lang: 'en' } } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }));
     expect(screen.getByRole('alertdialog', { name: 'Reset progress?' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to reset' }));
     expect(screen.getByRole('button', { name: 'Yes, reset progress' })).toBeTruthy();
+  });
+
+  it('while a reset runs: Esc is swallowed (the window and the page stay); a second action is refused as busy', async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const mem = memoryStorage();
+    // The reset's erase waits until the test lets it go.
+    const storage: StorageService = { ...mem, erase: () => held.then(() => mem.erase()) };
+    const played: GameState = {
+      ...game(),
+      village: { ...game().village, levels: { ...game().village.levels, field: 7 } },
+    };
+    const { store, remount } = mount({ state: played, storage });
+    fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Далі до скидання' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Так, скинути прогрес' }));
+    const win = screen.getByRole('alertdialog', { name: 'Скинути прогрес' });
+    expect(win.getAttribute('aria-busy')).toBe('true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('alertdialog', { name: 'Скинути прогрес' })).toBe(win);
+    expect(screen.getByRole('region', { name: 'Налаштування' })).toBeTruthy();
+
+    // The player leaves and comes back while it runs: a new page, the same transfer — an import now is refused.
+    remount();
+    fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: exportSave(otherGame()) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Так, імпортувати' }));
+    await waitFor(() => {
+      expect(status('Збереження')).toBe('Зачекайте: попередня дія ще триває.');
+    });
+    expect(store.getState().village.levels.field).toBe(7);
+
+    release();
+    await waitFor(() => {
+      expect(store.getState().village.levels.field).toBe(0);
+    });
+    // Only the reset wrote: its new game, not the import's ducats.
+    expect(store.getState().currencies.ducats.toString()).not.toBe(Big.from(12_345).toString());
+    const written = [await mem.load('a'), await mem.load('b')].filter((x) => x !== null);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain(String(store.getState().seed));
+  });
+});
+
+describe('settings windows in the game UI (UI-12)', () => {
+  it('the HUD and the sheet stay inert through reset 1 → 2, and come back when it is cancelled', async () => {
+    const storage = memoryStorage();
+    const saver = createSaver(storage, null, 0, true);
+    render(
+      <GameProvider store={createStore(game())} now={() => T0}>
+        <TransferHostContext value={{ saver, notice: 'none' }}>
+          <GameUi world={null} notice="none" />
+        </TransferHostContext>
+      </GameProvider>,
+    );
+    await openMorePage('Налаштування');
+    const layer = () => document.querySelector('[inert]');
+    expect(layer()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
+    const first = screen.getByRole('alertdialog', { name: 'Скинути прогрес?' });
+    expect(layer()).not.toBeNull();
+    expect(layer()?.contains(first)).toBe(false);
+    fireEvent.click(within(first).getByRole('button', { name: 'Далі до скидання' }));
+    expect(screen.getByRole('alertdialog', { name: 'Скинути прогрес' })).toBeTruthy();
+    expect(layer()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(layer()).toBeNull();
   });
 });

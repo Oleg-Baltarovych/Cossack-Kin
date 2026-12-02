@@ -127,32 +127,34 @@ describe('keys built at run time exist in both languages (M1-17 review)', () => 
     expect(Object.keys(enTable).sort()).toEqual(Object.keys(ukTable).sort());
   });
 
-  it('a page table: uk and en have the same keys and {placeholders}; none shadows a main key', () => {
+  /** A key's {placeholders}, plural forms together (a plural key is an object of forms). */
+  const placeholders = (v: unknown): string => {
+    const texts = typeof v === 'string' ? [v] : Object.values(v as Record<string, string>);
+    return [...new Set(texts.flatMap((s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1])))].sort().join(',');
+  };
+
+  it('a page table: uk and en have the same keys and {placeholders}; none shadows a main key or another page', () => {
+    const seen = new Map<string, string>();
     for (const [page, { uk, en }] of Object.entries(PAGE_TABLES)) {
       expect(Object.keys(en).sort(), page).toEqual(Object.keys(uk).sort());
-      const marks = (v: string): string =>
-        [...v.matchAll(/\{(\w+)\}/g)]
-          .map((m) => m[1])
-          .sort()
-          .join(',');
-      const ukT = uk as Record<string, string>;
-      const enT = en as Record<string, string>;
+      const ukT = uk as Record<string, unknown>;
+      const enT = en as Record<string, unknown>;
       expect(
-        Object.keys(ukT).filter((k) => marks(ukT[k] ?? '') !== marks(enT[k] ?? '')),
+        Object.keys(ukT).filter((k) => placeholders(ukT[k]) !== placeholders(enT[k])),
         page,
       ).toEqual([]);
       expect(
         Object.keys(ukT).filter((k) => k in ukTable || k in enTable),
         page,
       ).toEqual([]);
+      for (const k of Object.keys(ukT)) {
+        expect(seen.get(k), `${k} in ${page}`).toBeUndefined();
+        seen.set(k, page);
+      }
     }
   });
 
   it('every key has the same {placeholders} in uk and en (plural forms together)', () => {
-    const placeholders = (v: unknown): string => {
-      const texts = typeof v === 'string' ? [v] : Object.values(v as Record<string, string>);
-      return [...new Set(texts.flatMap((s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1])))].sort().join(',');
-    };
     const uk = ukTable as Record<string, unknown>;
     const en = enTable as Record<string, unknown>;
     const differ = Object.keys(uk).filter((k) => k in en && placeholders(uk[k]) !== placeholders(en[k]));

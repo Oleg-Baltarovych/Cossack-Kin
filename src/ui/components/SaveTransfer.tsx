@@ -6,7 +6,7 @@
 // warning and «export first») → window 2 naming the action, no timer. A refusal is its reason as text and changes
 // nothing; with saving off (a newer save, unreadable storage) import and reset are disabled and say why. While an
 // action runs its buttons wait (`busy` in the transfer is the guard, this is the UX).
-import { useCallback, useId, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { IMPORT_MAX_CHARS } from '../../core/save/serialize.ts';
 import type { GameState } from '../../core/state.ts';
 import { loadLang } from '../../i18n/index.ts';
@@ -84,10 +84,18 @@ function downloadText(text: string, name: string): boolean {
 }
 
 /** «Копіювати» and «Зберегти файлом»: on the page and in the reset's first window. */
-function ExportButtons({ read, onLine }: { read: () => GameState; onLine: (line: Line) => void }) {
+function ExportButtons({
+  read,
+  onLine,
+  label,
+}: {
+  read: () => GameState;
+  onLine: (line: Line) => void;
+  label?: string;
+}) {
   const { t } = useText();
   return (
-    <div className={styles.actions}>
+    <div className={styles.actions} role={label ? 'group' : undefined} aria-label={label}>
       <button
         type="button"
         className={styles.action}
@@ -121,9 +129,11 @@ function LineText({ line }: { line: Line }) {
   return line ? t(line.key, line.params) : null;
 }
 
-/** «Край · Дукати · Коли грали» of the save about to be imported. */
+/** «Край · Дукати · Коли грали» of the save about to be imported (the warning is the window's description). */
 function Summary({ summary, at }: { summary: ImportSummary; at: number }) {
   const { t, num, dur } = useText();
+  // A save «from the future» freezes income until its time comes (security review UI-05): a «!» plaque, the value in
+  // the warning colour and a line under the table — never the colour alone.
   const ahead = summary.lastSeen > at;
   const agoSec = Math.floor((at - summary.lastSeen) / MS_PER_SEC);
   const played = ahead
@@ -133,7 +143,6 @@ function Summary({ summary, at }: { summary: ImportSummary; at: number }) {
       : t('ui.import.ago', { time: dur(agoSec) });
   return (
     <>
-      <p>{t('ui.import.body')}</p>
       <dl className={styles.summary}>
         <div>
           <dt>{t('ui.import.land')}</dt>
@@ -143,17 +152,19 @@ function Summary({ summary, at }: { summary: ImportSummary; at: number }) {
           <dt>{t('ui.import.ducats')}</dt>
           <dd>{num(summary.ducats)}</dd>
         </div>
-        <div>
-          <dt>{t('ui.import.played')}</dt>
+        <div data-ahead={ahead ? '' : undefined}>
+          <dt>
+            {ahead && (
+              <span className={styles.flag} aria-hidden="true">
+                !
+              </span>
+            )}
+            {t('ui.import.played')}
+          </dt>
           <dd>{played}</dd>
         </div>
       </dl>
-      {ahead && (
-        <p className={styles.warn}>
-          <span aria-hidden="true">! </span>
-          {t('ui.import.futureNote')}
-        </p>
-      )}
+      {ahead && <p className={styles.note}>{t('ui.import.futureNote')}</p>}
     </>
   );
 }
@@ -163,7 +174,7 @@ export function SaveTransfer() {
   const { store, now } = useGameHandle();
   const host = useTransferHost();
   const read = useCallback(() => store.getState(), [store]);
-  const transfer = (() => {
+  const transfer = useMemo(() => {
     if (!host) return null;
     let made = transfers.get(host.saver);
     if (!made) {
@@ -171,7 +182,7 @@ export function SaveTransfer() {
       transfers.set(host.saver, made);
     }
     return made;
-  })();
+  }, [host, store, now]);
   const off: Off = !transfer || !transfer.saving ? (host?.notice === 'newer' ? 'newer' : 'unavailable') : null;
 
   const [text, setText] = useState('');
@@ -267,6 +278,8 @@ export function SaveTransfer() {
           autoComplete="off"
           autoCorrect="off"
           value={text}
+          // Saving off: nothing to import into — the field reads, the reason says why.
+          readOnly={off !== null}
           aria-describedby={off ? offId : undefined}
           onChange={(e) => {
             setText(e.target.value);
@@ -323,7 +336,7 @@ export function SaveTransfer() {
         <div className={styles.actions}>
           <button
             type="button"
-            className={styles.action}
+            className={[styles.action, styles.dangerSoft].join(' ')}
             disabled={disabled}
             aria-describedby={off ? `${resetDescId} ${offId}` : resetDescId}
             onClick={() => {
@@ -348,7 +361,9 @@ export function SaveTransfer() {
       {step.kind === 'import' && (
         <ConfirmWindow
           title={t('ui.import.title')}
+          description={t('ui.import.body')}
           confirm={t('ui.import.confirm')}
+          danger="final"
           pending={pending}
           onCancel={close}
           onConfirm={() => {
@@ -361,30 +376,33 @@ export function SaveTransfer() {
       {step.kind === 'reset1' && (
         <ConfirmWindow
           title={t('ui.reset.title')}
+          description={t('ui.reset.body')}
           confirm={t('ui.reset.next')}
+          danger="step"
           onCancel={close}
           onConfirm={() => {
             setStep({ kind: 'reset2' });
           }}
         >
-          <p>{t('ui.reset.body')}</p>
-          <p>{t('ui.reset.export')}</p>
-          <ExportButtons read={read} onLine={setWindowLine} />
-          <p className={styles.status} role="status">
-            <LineText line={windowLine} />
-          </p>
+          <div className={styles.exportFirst}>
+            <p>{t('ui.reset.export')}</p>
+            <ExportButtons read={read} onLine={setWindowLine} label={t('ui.reset.export')} />
+            <p className={styles.status} role="status">
+              <LineText line={windowLine} />
+            </p>
+          </div>
         </ConfirmWindow>
       )}
       {step.kind === 'reset2' && (
         <ConfirmWindow
           title={t('ui.reset2.title')}
+          description={t('ui.reset2.body')}
           confirm={t('ui.reset2.confirm')}
+          danger="final"
           pending={pending}
           onCancel={close}
           onConfirm={runReset}
-        >
-          <p>{t('ui.reset2.body')}</p>
-        </ConfirmWindow>
+        />
       )}
     </>
   );

@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { chooseSave } from '../../../src/core/save/load.ts';
-import { IMPORT_MAX_CHARS, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
-import { validateState, type GameState } from '../../../src/core/state.ts';
+import { exportSave, IMPORT_MAX_CHARS, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
+import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { openMorePage } from '../helpers/more.ts';
@@ -49,6 +49,12 @@ async function settingsPage(page: Page, url = URL): Promise<Locator> {
 const saveGroup = (settings: Locator) => settings.getByRole('group', { name: /^(Збереження|Save)$/u });
 const saveStatus = (settings: Locator) => saveGroup(settings).getByRole('status');
 
+/** An export of a game last played 3 hours after the page's clock: a save «from the future». */
+async function futureSave(page: Page): Promise<string> {
+  const lastSeen = (await gameState(page)).time.lastSeen;
+  return exportSave(createInitialState({ seed: 9, now: lastSeen + 3 * 3_600_000 }));
+}
+
 /** A text that claims a newer save version (the import refuses it as `newer`). */
 const NEWER_ENVELOPE = JSON.stringify({ version: SAVE_VERSION + 1, seq: 1, checksum: 0, payload: '{}' });
 
@@ -56,8 +62,8 @@ test.describe('UI-12 settings page', () => {
   test('every control works and survives a reload', async ({ page }) => {
     let settings = await settingsPage(page);
     await settings.getByRole('button', { name: 'K, M' }).click();
-    const motion = settings.getByRole('group', { name: 'Менше руху' });
-    await motion.getByRole('button', { name: 'Увімк.' }).click();
+    const motion = settings.getByRole('radiogroup', { name: 'Менше руху' });
+    await motion.getByRole('radio', { name: 'Увімк.' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     await settings.getByRole('switch', { name: 'Більший текст' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
@@ -86,14 +92,14 @@ test.describe('UI-12 settings page', () => {
     await expect(settings.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
     await expect(settings.getByRole('button', { name: 'K, M' })).toHaveAttribute('aria-pressed', 'true');
     await expect(
-      settings.getByRole('group', { name: 'Less motion' }).getByRole('button', { name: 'On' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      settings.getByRole('radiogroup', { name: 'Less motion' }).getByRole('radio', { name: 'On' }),
+    ).toHaveAttribute('aria-checked', 'true');
     await expect(settings.getByRole('switch', { name: 'Larger text' })).toHaveAttribute('aria-checked', 'true');
     await expect(settings.getByRole('switch', { name: 'Vibration' })).toHaveAttribute('aria-checked', 'false');
     await expect(settings.getByRole('slider', { name: 'Music' })).toHaveValue('3');
     await expect(settings.getByRole('slider', { name: 'Effects' })).toHaveValue('0');
     // Back to the defaults by the same controls, live.
-    await settings.getByRole('group', { name: 'Less motion' }).getByRole('button', { name: 'System' }).click();
+    await settings.getByRole('radiogroup', { name: 'Less motion' }).getByRole('radio', { name: 'System' }).click();
     await settings.getByRole('switch', { name: 'Larger text' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-text', 'normal');
   });
@@ -228,7 +234,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
     expect((await gameState(page)).village.levels.field).toBe(1);
 
     await settings.getByRole('button', { name: 'Скинути прогрес' }).click();
-    await first.getByRole('button', { name: 'Так, далі' }).click();
+    await first.getByRole('button', { name: 'Далі до скидання' }).click();
     const second = page.getByRole('alertdialog', { name: 'Скинути прогрес', exact: true });
     await expect(second.getByRole('button', { name: 'Скасувати' })).toBeFocused();
     await second.getByRole('button', { name: 'Так, скинути прогрес' }).click();
@@ -278,9 +284,14 @@ test.describe('UI-12 settings baselines @screens', () => {
     await expect(page.getByRole('alertdialog', { name: 'Імпортувати гру?' })).toBeVisible();
     await expectBaseline(page, 'ui12-settings-import');
     await page.keyboard.press('Escape');
+    await settings.getByLabel('Вставте збереження').fill(await futureSave(page));
+    await settings.getByRole('button', { name: 'Імпортувати', exact: true }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Імпортувати гру?' })).toContainText('у майбутньому');
+    await expectBaseline(page, 'ui12-settings-import-future');
+    await page.keyboard.press('Escape');
     await settings.getByRole('button', { name: 'Скинути прогрес' }).click();
     await expectBaseline(page, 'ui12-settings-reset1');
-    await page.getByRole('button', { name: 'Так, далі' }).click();
+    await page.getByRole('button', { name: 'Далі до скидання' }).click();
     await expect(page.getByRole('alertdialog', { name: 'Скинути прогрес', exact: true })).toBeVisible();
     await expectBaseline(page, 'ui12-settings-reset2');
   });
@@ -311,10 +322,18 @@ test.describe('UI-12 settings review shots @screens @settings', () => {
               more: 'Ще',
               page: 'Налаштування',
               reset: 'Скинути прогрес',
-              next: 'Так, далі',
+              sound: 'Звук',
+              next: 'Далі до скидання',
               paste: 'Вставте збереження',
             }
-          : { more: 'More', page: 'Settings', reset: 'Reset progress', next: 'Yes, continue', paste: 'Paste a save' };
+          : {
+              more: 'More',
+              page: 'Settings',
+              reset: 'Reset progress',
+              sound: 'Sound',
+              next: 'Continue to reset',
+              paste: 'Paste a save',
+            };
       const settings = await openMorePage(page, L.more, L.page);
       await page.evaluate(() => document.fonts.ready);
       const shot = async (name: string): Promise<void> => {
@@ -323,7 +342,10 @@ test.describe('UI-12 settings review shots @screens @settings', () => {
         });
       };
       await shot('top');
-      await settings.getByRole('slider').first().scrollIntoViewIfNeeded();
+      // The middle of the page: the sound block at the top of the list (a plain «if needed» scroll did not move).
+      await settings.getByRole('group', { name: L.sound }).evaluate((el) => {
+        el.scrollIntoView({ block: 'start' });
+      });
       await shot('mid');
       await settings.getByRole('button', { name: L.reset }).scrollIntoViewIfNeeded();
       await shot('bottom');
@@ -332,6 +354,11 @@ test.describe('UI-12 settings review shots @screens @settings', () => {
       await settings.getByRole('button', { name: lang === 'uk' ? 'Імпортувати' : 'Import', exact: true }).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await shot('import');
+      await page.keyboard.press('Escape');
+      await settings.getByLabel(L.paste).fill(await futureSave(page));
+      await settings.getByRole('button', { name: lang === 'uk' ? 'Імпортувати' : 'Import', exact: true }).click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await shot('import-future');
       await page.keyboard.press('Escape');
       await settings.getByRole('button', { name: L.reset }).click();
       await shot('reset1');

@@ -208,6 +208,7 @@
   "ui.settings.title": "Налаштування",
   "ui.settings.lang": "Мова",
   "ui.settings.langFailed": "Мову не завантажено. Спробуйте ще раз.",
+  "ui.cancel": "Скасувати",
   "lang.uk": "Українська",
   "lang.en": "English",
   "ui.price.none": "—",

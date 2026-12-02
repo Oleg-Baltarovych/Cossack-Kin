@@ -43,7 +43,7 @@ async function start(): Promise<void> {
   // Device prefs (ADR 016) drive the text size (`html[data-text]` + `uiScale`) and «менше руху» (`html[data-motion]` =
   // prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live. Only the tab that owns the game
   // writes them (a second tab, `OtherTab`, never does — UI-12).
-  const prefs = startAppPrefs(claim === 'owner');
+  const prefs = startAppPrefs(claim);
   trackScale(document.documentElement, window, prefs);
   trackMotion(document.documentElement, window, prefs, params?.still ?? false);
   if (frames) {

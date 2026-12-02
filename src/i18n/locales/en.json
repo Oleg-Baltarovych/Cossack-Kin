@@ -196,6 +196,7 @@
   "ui.settings.title": "Settings",
   "ui.settings.lang": "Language",
   "ui.settings.langFailed": "The language did not load. Try again.",
+  "ui.cancel": "Cancel",
   "lang.uk": "Українська",
   "lang.en": "English",
   "ui.price.none": "—",

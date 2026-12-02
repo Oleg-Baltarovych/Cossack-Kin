@@ -4,6 +4,7 @@
 // `?freeze`) play prefs in memory: they start from the player's record and never write it.
 import { useSyncExternalStore } from 'react';
 import { memoryPrefs, validPrefs, webPrefs, type Prefs, type PrefsService } from '../platform/prefs.ts';
+import type { TabClaim } from '../platform/singleTab.ts';
 import { debugModules } from './debug/loader.ts';
 
 export type PrefsPatch = Partial<Omit<Prefs, 'v'>>;
@@ -52,10 +53,11 @@ export function prefsServiceFor(
 let app: PrefsStore | null = null;
 
 /**
- * Makes the page's prefs once, in main.tsx after the tab claim and before the first render (the UI scale is right at
- * once). `owner` false: the game is open in another tab (or a debug page without a game) — never written.
+ * Makes the page's prefs in main.tsx from the tab claim, before the first render (the UI scale is right at once). Only
+ * `'owner'` writes `ck.prefs`; `'elsewhere'` (the game is open in another tab) and `null` (no claim: `?frames`) never.
  */
-export function startAppPrefs(owner: boolean): PrefsStore {
+export function startAppPrefs(claim: TabClaim | null): PrefsStore {
+  const owner = claim === 'owner';
   let memoryOnly = false;
   const debug = __CK_DEBUG__ ? debugModules() : null;
   if (__CK_DEBUG__ && debug) {

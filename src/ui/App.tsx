@@ -33,7 +33,7 @@ import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useG
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
 import { lessMotion, onMotionChange } from './motion.ts';
-import { PageWindowContext, type PageWindowHost } from './pageWindow.ts';
+import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pageWindow.ts';
 import { appPrefs } from './prefs.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
@@ -171,7 +171,18 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const closeSources = useCallback(() => {
     setSources(null);
   }, []);
-  const chest = away || noticeOpen ? null : (chests.waiting[0] ?? null);
+  // A «Ще» page's window (UI-12: import and reset confirmations), portaled into `pageHost` above the inert layer; the
+  // return window or the save notice close it (`blocked`). A chest waits for it: a claim needs a press in the inert
+  // sheet, so none can come while it is open — gated anyway, so no window ever stacks on it.
+  const pageWindows = usePageWindowCount();
+  const [pageHost, setPageHost] = useState<HTMLDivElement | null>(null);
+  const pageBlocked = away || noticeOpen;
+  const pageWindowOpen = pageWindows.open && !pageBlocked;
+  const pageWindowHost = useMemo<PageWindowHost>(
+    () => ({ host: pageHost, report: pageWindows.report, blocked: pageBlocked }),
+    [pageHost, pageWindows.report, pageBlocked],
+  );
+  const chest = away || noticeOpen || pageWindowOpen ? null : (chests.waiting[0] ?? null);
   useEffect(() => {
     if (away || noticeOpen) setMapSlot(null);
   }, [away, noticeOpen]);
@@ -184,16 +195,6 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   }, []);
   const mapOpen = mapSlot !== null && !away && !noticeOpen && chest === null;
   const sourcesOpen = sources !== null && !away && !noticeOpen && chest === null && !mapOpen;
-  // A «Ще» page's window (UI-12: import and reset confirmations), portaled into `pageHost` above the inert layer; the
-  // return window or the save notice close it (`blocked`).
-  const [pageWindow, setPageWindow] = useState(false);
-  const [pageHost, setPageHost] = useState<HTMLDivElement | null>(null);
-  const pageBlocked = away || noticeOpen;
-  const pageWindowOpen = pageWindow && !pageBlocked;
-  const pageWindowHost = useMemo<PageWindowHost>(
-    () => ({ host: pageHost, report: setPageWindow, blocked: pageBlocked }),
-    [pageHost, pageBlocked],
-  );
   const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null || pageWindowOpen);
   const windowOpen = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null || pageWindowOpen;
   useDialogFocus(windowOpen);

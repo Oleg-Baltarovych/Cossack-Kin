@@ -88,13 +88,13 @@
   overflow-wrap: anywhere;
 }
 
-/* A switch row: its words, then the switch; the row is at least one tap target high. */
+/* A switch row: its words, then the switch; the row is the control plus 4 px (art review). */
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: calc(6 * var(--px));
-  min-height: var(--tap, 44px);
+  min-height: calc(var(--tap, 44px) + 4 * var(--px));
   color: var(--ui-body);
 }
 
@@ -115,7 +115,10 @@
 
 .switch {
   flex: none;
-  min-width: calc(48 * var(--px));
+  /* One width for every switch, whatever its state word: the states line up in a column (6 cells = «Увімк.»; the
+     font is monospaced, so `ch` is one cell). */
+  width: calc(6ch + 14 * var(--px));
+  padding: 0;
 }
 
 .switch[aria-checked='true'] {
@@ -177,15 +180,16 @@
 
 .range::-webkit-slider-runnable-track {
   height: calc(6 * var(--px));
-  background: linear-gradient(to right, var(--ui-brass) var(--fill, 0%), var(--ui-card) var(--fill, 0%));
+  background: linear-gradient(to right, var(--ui-slider-fill) var(--fill, 0%), var(--ui-slider-track) var(--fill, 0%));
   border: var(--px) solid var(--ui-edge);
   box-shadow: var(--ui-sunken);
 }
 
+/* 12×20: (6 − 20) / 2 − the track's 1-px border = −8. */
 .range::-webkit-slider-thumb {
-  width: calc(10 * var(--px));
-  height: calc(16 * var(--px));
-  margin-top: calc(-6 * var(--px));
+  width: calc(12 * var(--px));
+  height: calc(20 * var(--px));
+  margin-top: calc(-8 * var(--px));
   background: var(--ui-control-on);
   border: var(--px) solid var(--ui-edge);
   box-shadow: var(--ui-raised);
@@ -195,13 +199,13 @@
 
 .range::-moz-range-track {
   height: calc(6 * var(--px));
-  background: linear-gradient(to right, var(--ui-brass) var(--fill, 0%), var(--ui-card) var(--fill, 0%));
+  background: linear-gradient(to right, var(--ui-slider-fill) var(--fill, 0%), var(--ui-slider-track) var(--fill, 0%));
   border: var(--px) solid var(--ui-edge);
 }
 
 .range::-moz-range-thumb {
-  width: calc(10 * var(--px));
-  height: calc(16 * var(--px));
+  width: calc(12 * var(--px));
+  height: calc(20 * var(--px));
   background: var(--ui-control-on);
   border: var(--px) solid var(--ui-edge);
   border-radius: 0;
@@ -233,7 +237,7 @@
   border: var(--px) solid var(--ui-edge);
   box-shadow: var(--ui-sunken);
   border-radius: 0;
-  resize: vertical;
+  resize: none;
   word-break: break-all;
 }
 
@@ -256,16 +260,41 @@
   display: none;
 }
 
-/* A confirmation window's two buttons: raised wood (gold is for buying only, ADR 014). */
+/* A confirmation window's buttons: «Скасувати» first, the dangerous one last with 4 px more above it (art review). */
 .choices {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: calc(4 * var(--px));
 }
 
-.choices > .action {
-  flex: 1 1 auto;
+.choices > .action:last-child {
+  margin-top: calc(4 * var(--px));
+}
+
+/* The final dangerous step: a filled crimson face, lit top-left, shaded bottom-right, an ink rim, cream words. */
+.danger {
+  color: var(--ui-danger-text);
+  background: var(--ui-danger);
+  border-color: var(--ui-edge);
+  box-shadow:
+    inset var(--px) var(--px) 0 var(--ui-danger-hi),
+    inset calc(-2 * var(--px)) calc(-2 * var(--px)) 0 var(--ui-danger-lo);
+}
+
+/* A step that leads to it (the page's «Скинути прогрес», «Далі до скидання»): dark wood, crimson words. */
+.dangerSoft {
+  color: var(--ui-danger-soft-text);
+  background: var(--ui-card);
+}
+
+/* The reset's «export first» part: apart from the window's choices by a rule and a gap. */
+.exportFirst {
+  display: grid;
+  gap: calc(4 * var(--px));
+  margin-top: calc(2 * var(--px));
+  padding-top: calc(6 * var(--px));
+  border-top: var(--px) solid var(--ui-rule);
 }
 
 /* The import's summary: a sunken card of «name — value» lines. */
@@ -295,9 +324,19 @@
   color: var(--ui-name);
 }
 
-/* A save «from the future»: a mark and words, not a colour alone. */
-.warn {
-  color: var(--ui-name);
+/* A save «from the future»: a small gold «!» plaque before «Коли грали», the value in the warning colour, and the
+   note under the table — never the colour alone. */
+.flag {
+  display: inline-block;
+  margin-right: calc(3 * var(--px));
+  padding: 0 calc(2 * var(--px));
+  color: var(--ui-plate-ink);
+  background: var(--ui-warn-plaque);
+  border: var(--px) solid var(--ui-edge);
+}
+
+.summary > div[data-ahead] dd {
+  color: var(--ui-warn-text);
 }
 
 .fact {

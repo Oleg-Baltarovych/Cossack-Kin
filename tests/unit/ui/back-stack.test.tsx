@@ -216,8 +216,18 @@ describe('connectBackButton', () => {
   });
 });
 
-function Win({ name, log, open = true }: { name: string; log: string[]; open?: boolean }) {
-  useBackClose(() => log.push(name), open);
+function Win({
+  name,
+  log,
+  open = true,
+  held = false,
+}: {
+  name: string;
+  log: string[];
+  open?: boolean;
+  held?: boolean;
+}) {
+  useBackClose(() => log.push(name), open, held);
   return null;
 }
 
@@ -282,6 +292,30 @@ describe('useBackClose and appBackStack', () => {
       esc();
     });
     expect(log).toEqual(['return']);
+    view.unmount();
+    expect(appBackStack().size()).toBe(0);
+  });
+
+  it('a held window (its action running, UI-12) swallows Esc and Back and stays on top; released, it closes', () => {
+    const log: string[] = [];
+    const view = render(
+      <>
+        <Win name="page" log={log} />
+        <Win name="confirm" log={log} held />
+      </>,
+    );
+    expect(esc()).toBe(true);
+    expect(esc()).toBe(true);
+    expect(log).toEqual([]);
+    expect(appBackStack().size()).toBe(2);
+    view.rerender(
+      <>
+        <Win name="page" log={log} />
+        <Win name="confirm" log={log} />
+      </>,
+    );
+    expect(esc()).toBe(true);
+    expect(log).toEqual(['confirm']);
     view.unmount();
     expect(appBackStack().size()).toBe(0);
   });
