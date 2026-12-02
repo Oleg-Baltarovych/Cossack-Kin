@@ -162,6 +162,9 @@ test.describe('UI-13 windows review @screens @ui13', () => {
         await gotoReady(page, url('raids', time, lang));
         await page.getByRole('tab', { name: L[lang].sich }).click();
         await expect(page.locator('section[data-state="half"]')).toBeVisible();
+        // The running card sits under the returned one: the full sheet shows its road bar.
+        await page.getByRole('button', { name: 'Шторка' }).click();
+        await expect(page.locator('section[data-state="full"]')).toBeVisible();
         await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
         await shot(page, `raids-road-${key}`);
       });
