@@ -136,9 +136,34 @@ test.describe('UI-13 windows review @screens @ui13', () => {
             );
             if (ev.includes('TierReached')) break;
           }
-          await expect(page.locator('[role="status"][aria-live="polite"] > p')).toBeVisible();
+          const banner = page.locator('[role="status"][aria-live="polite"] > p');
+          await expect(banner).toBeVisible();
+          // Never a lone numeral (art review): the dash, «тір» and the numeral share the banner's last line.
+          const lines = await banner.evaluate((p) => {
+            const node = [...p.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+            const text = node?.textContent ?? '';
+            const top = (i: number): number => {
+              const r = document.createRange();
+              r.setStart(node as Text, i);
+              r.setEnd(node as Text, i + 1);
+              return Math.round(r.getBoundingClientRect().top);
+            };
+            return { dash: top(text.lastIndexOf('—')), last: top(text.length - 1) };
+          });
+          expect(lines.dash).toBe(lines.last);
           await shot(page, `banner-${key}-${text}`);
         }
+      });
+
+      // The road bar's `progress` (earth 5, not gold) on a running raid's card: «Січ», half sheet (uk, 390).
+      test(`the raids block with a squad on the road (${key})`, async ({ page }, info) => {
+        test.skip(lang !== 'uk' || !info.project.name.startsWith('390'), 'uk on 390 only');
+        await page.clock.setFixedTime(T0);
+        await gotoReady(page, url('raids', time, lang));
+        await page.getByRole('tab', { name: L[lang].sich }).click();
+        await expect(page.locator('section[data-state="half"]')).toBeVisible();
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+        await shot(page, `raids-road-${key}`);
       });
     }
 });

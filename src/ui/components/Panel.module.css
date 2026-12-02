@@ -367,7 +367,7 @@
 }
 
 /* A «Ще» page's head (UI-11 + art review): a `plaque` across the head (FrameArt host: positioned, isolated, no
-   border; wood 0 until the PNG is in) with the title band under it — 2 px `select` (crimson 3), 1 px `band-gold` —
+   border; wood 0 until the PNG is in) with the title band under it — 2 px `select` (crimson 3), 1 px `band-brass` —
    in the head's own bottom padding. «‹ Назад» stands on it, a raised `control` with a 2-px wood-0 gap on its right. */
 .pageHead {
   position: relative;
@@ -379,7 +379,7 @@
   background: var(--ui-frame);
 }
 
-/* The title band (2 px crimson, 1 px gold) closed by a 1-px ink edge (UI-12 art review): a page scrolled under the
+/* The title band (2 px crimson, 1 px brass) closed by a 1-px ink edge (UI-12 art review): a page scrolled under the
    head never shows its own crimson right under the band as a stub. */
 .pageHead::after {
   content: '';
@@ -388,7 +388,7 @@
   height: calc(4 * var(--px));
   box-shadow:
     inset 0 calc(-1 * var(--px)) 0 var(--ui-edge),
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-band-gold),
+    inset 0 calc(-2 * var(--px)) 0 var(--ui-band-brass),
     inset 0 calc(-4 * var(--px)) 0 var(--ui-select);
   pointer-events: none;
 }

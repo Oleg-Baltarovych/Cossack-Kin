@@ -13,13 +13,14 @@
 
 .banner {
   /* A FrameArt host (positioned, isolated, no border). One width for every name: the plaque repeats along x, so the
-     box keeps an even logical width (`repeatFits`) — 240 fits every phone's region (≥ 344) and wraps the longest
-     name, «Вали, частокіл і брама», once. */
+     box keeps an even logical width (`repeatFits`) — 256 holds «Пшеничне поле — тір III» on one line (240 left the
+     numeral alone, UI-13 art review), fits every phone's region (≥ 344) and wraps the longest name once. The string
+     glues «тір» and its numeral to the dash with NBSPs, so a wrap breaks in the name. */
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
   margin: 0;
-  width: calc(240 * var(--px));
+  width: calc(256 * var(--px));
   max-width: 100%;
   padding: calc(5 * var(--px)) calc(9 * var(--px)) calc(6 * var(--px));
   /* Two lines at most; never taller. */

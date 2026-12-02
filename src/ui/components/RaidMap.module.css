@@ -46,7 +46,7 @@
 
 .top .titleRushnyk {
   position: absolute;
-  bottom: calc(-3 * var(--px));
+  bottom: calc(-2 * var(--px));
   left: calc(50% - var(--rw) / 2 * var(--px));
 }
 
@@ -280,7 +280,8 @@
 }
 
 .away {
-  color: var(--c-thatch-5);
+  /* A status line, not a heading (UI-13 art review): ochre stays for heads and labels. */
+  color: var(--ui-body);
 }
 
 /* Read out, not shown: which offer was chosen (the card under the map changes with it). */

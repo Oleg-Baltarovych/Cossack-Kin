@@ -77,11 +77,11 @@
   background: var(--ui-frame);
 }
 
-/* `.title` first: the strip's own module may load after this one. Half of it over the plaque's foot, centred on whole
+/* `.title` first: the strip's own module may load after this one. 2 px of it below the plaque's foot (art review), centred on whole
    logical px (its width `--rw` is even). */
 .title .titleRushnyk {
   position: absolute;
-  bottom: calc(-3 * var(--px));
+  bottom: calc(-2 * var(--px));
   left: calc(50% - var(--rw) / 2 * var(--px));
 }
 
@@ -176,7 +176,10 @@
 }
 
 .actions > button {
-  flex: 1 1 auto;
+  /* Equal halves when two share the row (their widths even: (280 − 4) / 2 on 390, (316 − 4) / 2 on 360), each at least
+     its words — so they still wrap under each other when narrow. */
+  flex: 1 1 0;
+  min-width: min-content;
 }
 
 /* A lead goes somewhere, it buys or claims nothing: a raised wood control (ADR 014), not gold. */

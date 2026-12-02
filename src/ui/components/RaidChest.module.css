@@ -16,6 +16,19 @@
   composes: body scroll from './ReturnModal.module.css';
 }
 
+/* A 2-px ink shade where the scrolled loot meets the footer (UI-13 art review): it stays at the scroller's visible
+   foot, so a line cut by the button reads as going on under it. Takes no height (a −2-px margin). */
+.body::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: calc(2 * var(--px));
+  margin-top: calc(-2 * var(--px));
+  background: var(--ui-scroll-shade);
+  pointer-events: none;
+}
+
 .body p {
   margin: 0;
 }
@@ -73,7 +86,7 @@
   color: var(--ui-heading);
 }
 
-/* The outcome: words first, colour only seconds them (success green, «з частиною здобичі» a calm sky). */
+/* The outcome: words first, colour only seconds them (success green, «з частиною здобичі» the plain body text — a status, not a heading). */
 /* Small lines keep their place while hidden (the window does not jump); the relic's card is tall, so it joins the
    layout only on its own beat (an empty card-sized hole read as a broken window). */
 .won,
@@ -91,7 +104,7 @@
 }
 
 .lost {
-  color: var(--ui-calm);
+  color: var(--ui-body);
 }
 
 .won[data-shown],
@@ -110,7 +123,8 @@
 
 .item {
   display: flex;
-  align-items: center;
+  /* The coin stays on the amount's first line when the words wrap (360, larger text — UI-13 art review). */
+  align-items: flex-start;
   gap: calc(6 * var(--px));
   font-size: var(--font-m);
   color: var(--ui-name);

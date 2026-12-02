@@ -206,8 +206,9 @@ describe('formatShortDuration (UI-10: «Бракує N · ≈ 3 хв»)', () => 
 describe('tier banner (M2-12)', () => {
   it('tiers are Roman numerals I–VI; the banner text takes the name and the numeral as params in both languages', () => {
     expect([1, 2, 3, 4, 5, 6].map(romanTier)).toEqual(['I', 'II', 'III', 'IV', 'V', 'VI']);
-    expect(t('uk', 'ui.tier.reached', { name: 'Пасіка', tier: romanTier(2) })).toBe('Пасіка — тір II');
-    expect(t('en', 'ui.tier.reached', { name: 'Apiary', tier: romanTier(5) })).toBe('Apiary — tier V');
+    expect(t('uk', 'ui.tier.reached', { name: 'Пасіка', tier: romanTier(2) })).toBe(`Пасіка —${NBSP}тір${NBSP}II`);
+    expect(t('en', 'ui.tier.reached', { name: 'Apiary', tier: romanTier(5) })).toBe(`Apiary —${NBSP}tier${NBSP}V`);
+    // UI-13 art review: the banner breaks in the name, never before «тір» or its numeral (no lone «III»).
   });
 });
 

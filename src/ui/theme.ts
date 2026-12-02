@@ -73,10 +73,13 @@ export const UI_ROLES = {
   dot: ['crimson', 4],
   // The road bar's fill (UI-13, UX triage M3): road dust, never the buy gold — nothing on the road can be bought.
   progress: ['earth', 5],
+  // A scroller's foot over a window's footer (UI-13 art review: the chest): 2 px of ink.
+  'scroll-shade': ['ink', 1],
   stitch: ['crimson', 3],
   /** The рушник's linen (its fringe under the HUD, UI-08). */
   linen: ['plaster', 4],
-  'band-gold': ['gold', 2],
+  // The «Ще» page head's band under the crimson (UI-13 art review): brass, never the buy gold.
+  'band-brass': ['thatch', 4],
   // Documents on `parchment` (UI-11 «Про гру»; the raid map's recipe): its fill, ink for names and lines, crimson
   // section heads — each ≥ 4.5:1 on the fill (theme.test).
   parchment: ['thatch', 6],
