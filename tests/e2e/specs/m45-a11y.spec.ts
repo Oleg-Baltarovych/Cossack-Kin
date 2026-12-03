@@ -74,10 +74,7 @@ test.describe('UI-16 confirmation window (AC 6)', () => {
 
   for (const close of ['Escape', 'Скасувати'] as const)
     test(`closing by ${close} gives the focus back to the button that opened it`, async ({ page }) => {
-      // KNOWN BUG (UI-16 finding): ConfirmWindow focuses «Скасувати» in its own effect, before GameUi's layout effect
-      // (useDialogFocus) notes the opener, so the opener noted is «Скасувати» — gone on close — and the focus falls to
-      // <body>. `test.fail` keeps the suite green and turns red the day it is fixed: then delete the line.
-      test.fail();
+      // UI-16 finding, fixed: the window focused «Скасувати» before GameUi noted the opener (unit: settings-page).
       await gotoReady(page, PRESET);
       const settings = await openMorePage(page, 'Ще', 'Налаштування');
       const opener = settings.getByRole('button', { name: 'Скинути прогрес' });

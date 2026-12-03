@@ -3,9 +3,10 @@
 // or a stray tap on the focused button must not import or reset. The dangerous button stands last, a little apart
 // (art review: filled crimson on the final step, a softer wood one on a step that only leads on). Rendered out of the
 // sheet into GameUi's window host (ui/pageWindow.ts: the HUD and the sheet go inert, the focus returns to the opener
-// when the last one closes); Esc and «Назад» cancel it — swallowed while its action runs, so a press then closes
-// neither the window nor the page under it; the return window or the save notice coming over it cancel it, unless its
-// action already runs (it closes when that ends).
+// when the last one closes — so it focuses «Скасувати» only once GameUi shows it and has noted the opener); Esc and
+// «Назад» cancel it — swallowed while its action runs, so a press then closes neither the window nor the page under it;
+// the return window or the save notice coming over it cancel it, unless its action already runs (it closes when that
+// ends).
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackClose } from '../backStack.ts';
@@ -47,11 +48,16 @@ export function ConfirmWindow({
   const descId = useId();
   const boxRef = useRef<HTMLElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const { host, blocked } = usePageWindow(true);
+  const { host, blocked, shown } = usePageWindow(true);
   useBackClose(onCancel, true, pending);
+  // Only once GameUi shows it (a passive effect of the commit that noted the opener): focused earlier, «Скасувати»
+  // itself would be the opener noted, and the focus would fall to the body on close (UI-16). Once per window.
+  const focused = useRef(false);
   useEffect(() => {
+    if (!shown || focused.current) return;
+    focused.current = true;
     cancelRef.current?.focus();
-  }, []);
+  }, [shown]);
   useEffect(() => {
     if (blocked && !pending) onCancel();
   }, [blocked, pending, onCancel]);
