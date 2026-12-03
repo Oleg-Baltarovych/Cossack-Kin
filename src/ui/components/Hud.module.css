@@ -53,14 +53,16 @@
   padding-right: calc(env(safe-area-inset-right) + 7 * var(--px));
 }
 
-/* Row 1: ducats, glory (next to the gear), the gear. The middle stays free (the full sheet's handle reaches here). The
-   one line of items sits at the band's bottom (`align-content` on a wrapping line), aligned within it as before. */
+/* Row 1: ducats, glory (next to the gear), the gear. The middle stays free (the full sheet's handle reaches here). One
+   grid line at the band's bottom: ducats take the rest of the row, glory its own width, the gear its box; short of
+   room (worst-case rates at larger text) a block narrows to its amount and its rate's «/с» wraps inside the chip
+   (UI-15 — never dropped). */
 .row1 {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-end;
-  align-items: flex-start;
-  gap: calc(8 * var(--px));
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) minmax(min-content, max-content) auto;
+  align-content: end;
+  align-items: start;
+  column-gap: calc(8 * var(--px));
   padding-top: calc(6 * var(--px));
   padding-bottom: calc(2.5 * var(--px));
 }
@@ -76,10 +78,6 @@
   display: flex;
   align-items: flex-start;
   gap: calc(3 * var(--px));
-}
-
-.currency:first-child {
-  margin-right: auto;
 }
 
 .figures {
@@ -108,6 +106,11 @@
   font-size: var(--font-s);
   line-height: 1;
   color: var(--ui-gain);
+  text-align: start;
+}
+
+/* «+43,2млн» and «/с»: each whole; the break between them is the chip's only one (a `<wbr>`). */
+.whole {
   white-space: nowrap;
 }
 
@@ -118,19 +121,6 @@
   bottom: calc(-1 * var(--hud-h, 120px));
   height: auto;
   transform: none;
-}
-
-/* Larger text: the rate chip drops «/с» (its name keeps it) — two worst-case chips and the gear fit 360 (UI-08). */
-.perSecShort {
-  display: none;
-}
-
-:global([data-text='large']) .perSec {
-  display: none;
-}
-
-:global([data-text='large']) .perSecShort {
-  display: inline;
 }
 
 /* The gear (→ «Ще» › Налаштування): a raised `control` around its 16-px icon; the tap box is ≥ 44 px around it. */
@@ -245,10 +235,18 @@
   row-gap: calc(2 * var(--px));
 }
 
-/* `row-gap` only: `useStack` measures the one-line width with the column gaps, which stay as they were. */
+/* `row-gap` only: `useStack` measures the one-line width with the column gaps, which stay as they were. The items stand
+   on one icon column under row 1's icon on that side (`--stack-at` from `useStack`); the tap box stays the whole slot
+   (the `.stat`'s). */
+.side[data-stack] .stat {
+  justify-content: flex-start;
+}
+
 .side[data-stack] .statButton {
   flex-direction: column;
+  align-items: flex-start;
   row-gap: calc(2 * var(--px));
+  margin-left: var(--stack-at, 0);
 }
 
 .side[data-stack] .stat:first-child:not(:last-child) .statButton::after {

@@ -50,14 +50,19 @@ function Amount({
   );
 }
 
+/** Where the amount goes in «+{value}/с» (a private-use mark, never text): the unit is split off to wrap, not drop. */
+const MARK = '\u{E000}';
+
 /**
  * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
- * compact rate (Q16) — at larger text without «/с» (row 1 has no room for two 11-glyph chips at 360, UI-08 review); its
- * name says the full one.
+ * compact rate (Q16) and its unit «/с» — never dropped (without it the rate reads as a total, UI-15 review): where row 1
+ * is too narrow for both chips at larger text the unit wraps under the number inside the chip. Its name says the full
+ * rate.
  */
 function Rate({ field, what, rate }: { readonly field: SourceField; readonly what: string; readonly rate: Big }) {
   const { t, num, short } = useText();
   const open = useOpenSources();
+  const [head = '', unit = ''] = t('ui.hud.perSec', { value: MARK }).split(MARK);
   return (
     <button
       type="button"
@@ -68,8 +73,12 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
         open(field);
       }}
     >
-      <span className={styles.perSec}>{t('ui.hud.perSec', { value: short(rate) })}</span>
-      <span className={styles.perSecShort}>{t('ui.hud.perSecShort', { value: short(rate) })}</span>
+      <span className={styles.whole}>
+        {head}
+        {short(rate)}
+      </span>
+      <wbr />
+      <span className={styles.whole}>{unit}</span>
     </button>
   );
 }
@@ -115,40 +124,51 @@ function HudButton({
  * Rather than clip or shrink the text, the side's items stand one over the other (`data-stack`): kharch over the
  * Cossacks inside their button, defence over power as two buttons that split the band between them. The test is the
  * one-line width of the items — the same in both arrangements, so the switch never flips back by itself; it reruns
- * when an item or the row resizes (numbers, text size, fonts, rotation).
+ * when the side or an item resizes (numbers, text size, fonts, rotation). Stacked, the items stand on one icon column
+ * under row 1's icon on that side (`anchor`: ducats on the left, glory on the right — `--stack-at`), as far as the half
+ * allows. Writes only what changed.
  */
-function useStack(side: RefObject<HTMLUListElement | null>): void {
+function useStack(side: RefObject<HTMLUListElement | null>, anchor: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const el = side.current;
     if (!el) return undefined;
-    const job = {
-      read: (): boolean => {
-        const gap = (e: Element): number => Number.parseFloat(getComputedStyle(e).columnGap) || 0;
-        const buttons = [...el.querySelectorAll<HTMLElement>(':scope > li > button')];
-        const line = buttons.reduce(
-          (sum, b) => {
-            const parts = [...b.querySelectorAll<HTMLElement>(':scope > span:not(:last-child)')];
-            const own = parts.reduce((w, p) => w + p.getBoundingClientRect().width, 0);
-            return sum + own + gap(b) * Math.max(0, parts.length - 1);
-          },
-          gap(el) * Math.max(0, buttons.length - 1),
-        );
-        // Layout rounds to 1/64 css px.
-        return line > el.clientWidth + 0.5;
+    const parts = [...el.querySelectorAll<HTMLElement>(':scope > li > button > span:not(:last-child)')];
+    let shown: { readonly stack: boolean; readonly at: number } | null = null;
+    return observeLayout(
+      el,
+      {
+        read: () => {
+          const gap = (e: Element): number => Number.parseFloat(getComputedStyle(e).columnGap) || 0;
+          const width = (p: HTMLElement): number => p.getBoundingClientRect().width;
+          const buttons = [...el.querySelectorAll<HTMLElement>(':scope > li > button')];
+          const line = buttons.reduce(
+            (sum, b) => {
+              const own = parts.filter((p) => p.parentElement === b);
+              return sum + own.reduce((w, p) => w + width(p), 0) + gap(b) * Math.max(0, own.length - 1);
+            },
+            gap(el) * Math.max(0, buttons.length - 1),
+          );
+          // Layout rounds to 1/64 css px.
+          const stack = line > el.clientWidth + 0.5;
+          if (!stack) return { stack, at: 0 };
+          const icon = anchor.current?.querySelector('[data-icon]')?.getBoundingClientRect();
+          const room = el.clientWidth - Math.max(0, ...parts.map(width));
+          const want = icon ? icon.left - el.getBoundingClientRect().left : 0;
+          return { stack, at: Math.round(Math.max(0, Math.min(want, room))) };
+        },
+        write: (next) => {
+          if (shown?.stack !== next.stack) {
+            if (next.stack) el.dataset['stack'] = '';
+            else delete el.dataset['stack'];
+          }
+          if (shown?.at !== next.at) el.style.setProperty('--stack-at', `${String(next.at)}px`);
+          shown = next;
+        },
       },
-      write: (stack: boolean): void => {
-        if (stack) el.dataset['stack'] = '';
-        else delete el.dataset['stack'];
-      },
-    };
-    const stops = [el, ...el.querySelectorAll<HTMLElement>(':scope > li > button > span:not(:last-child)')].map((t) =>
-      observeLayout(t, job),
+      parts,
     );
-    return () => {
-      for (const stop of stops) stop();
-    };
-    // The items keep their elements (keys are icons): their resizes reach the job without a re-register per tick.
-  }, [side]);
+    // The items keep their elements (keys are icons): one registration, their resizes reach the job.
+  }, [side, anchor]);
 }
 
 export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () => void }) {
@@ -159,8 +179,10 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
   const ref = useRef<HTMLElement>(null);
   const left = useRef<HTMLUListElement>(null);
   const right = useRef<HTMLUListElement>(null);
-  useStack(left);
-  useStack(right);
+  const ducatsBlock = useRef<HTMLParagraphElement>(null);
+  const gloryBlock = useRef<HTMLParagraphElement>(null);
+  useStack(left, ducatsBlock);
+  useStack(right, gloryBlock);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -188,7 +210,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
       </span>
       <FrameArt id="frame" />
       <div className={styles.row1}>
-        <p className={styles.currency}>
+        <p ref={ducatsBlock} className={styles.currency}>
           <Icon id="ducat" />
           <span className={styles.figures}>
             <Amount
@@ -200,7 +222,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
             <Rate field="incomeMult" what={t('ui.sources.field.incomeMult')} rate={v.ducatsPerSec} />
           </span>
         </p>
-        <p className={styles.currency}>
+        <p ref={gloryBlock} className={styles.currency}>
           <Icon id="glory" />
           <span className={styles.figures}>
             <Amount

@@ -55,7 +55,6 @@
   "ui.hud.ducats": "Ducats",
   "ui.hud.glory": "Glory",
   "ui.hud.perSec": "+{value}/s",
-  "ui.hud.perSecShort": "+{value}",
   "ui.hud.cossacks": "Cossacks {count}/{max}",
   "ui.hud.kharch": "Food {value}",
   "ui.hud.defence": "Defence +{value}%",

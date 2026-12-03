@@ -981,12 +981,15 @@ export function Panel({
         hidden={collapsed}
         className={styles.body}
       >
-        {/* The sheet's head (UI-10): the quest strip and the buy-amount chip on one line. On «Культура» the chip drives
-            only the heroes: it stands in their block (M4-13 review). */}
+        {/* The sheet's head (UI-10): the quest strip, its line ending in the buy-amount chip — «Забрати» and the chip are
+            one action group that drops under the text whole (UI-15). On «Культура» the chip drives only the heroes: it
+            stands in their block (M4-13 review). */}
         {tab !== 'more' && (
           <div className={styles.head}>
-            <QuestStrip onGo={onGo} />
-            {tab !== 'culture' && <ModeChip mode={mode} onChange={setMode} />}
+            <QuestStrip
+              onGo={onGo}
+              picker={tab !== 'culture' ? <ModeChip mode={mode} onChange={setMode} /> : undefined}
+            />
           </div>
         )}
         {/* A «Ще» page's head (UI-11): «‹ Назад» to the menu, then the page's title on a plaque with the title band

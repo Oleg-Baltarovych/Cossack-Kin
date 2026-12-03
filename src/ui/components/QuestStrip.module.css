@@ -161,9 +161,10 @@
   composes: srOnly from '../a11y.module.css';
 }
 
-/* A line keeps its tokens whole (UI-11 page, UI-15 strip, audit #21): where the longest token and «Забрати» do not fit
-   side by side (larger text on 360: «3 хвилини слави», «Наказ кошового: 1 з 1») the button drops under the text,
-   right-aligned, rather than the token running under it. */
+/* A line keeps its tokens whole (UI-11 page, UI-15 strip, audit #21): where the longest token and the action group
+   («Забрати», on the strip also the buy-amount chip) do not fit side by side (larger text on 360: «3 хвилини слави»,
+   «Наказ кошового: 1 з 1») the group drops under the text whole, right-aligned, its controls one height with their
+   bottoms in line — rather than a token running under a button. With no claim the strip's group is the chip alone. */
 .line {
   flex-wrap: wrap;
 }
@@ -172,8 +173,22 @@
   min-width: min-content;
 }
 
-.claim {
+.actions {
+  flex: none;
   margin-left: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: calc(8 * var(--px));
+}
+
+/* The chip ends on the line's 6-px padding — the price buttons' right edge (Panel's own margin is for «Культура»); a
+   chip alone keeps the 8 px it had from the words (the head's 2-px gap + the line's 6). */
+.actions > button:not([data-claim]) {
+  margin-right: 0;
+}
+
+.actions > button:first-child:not([data-claim]) {
+  margin-left: calc(2 * var(--px));
 }
 
 /* The icon's 18×18 socket on the page (a sunken `card`; FrameArt host: positioned, isolated, no border). */

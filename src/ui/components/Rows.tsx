@@ -155,7 +155,9 @@ function Row({
         {note !== null && (
           <p
             id={noteId}
-            className={[TONE_CLASS[live ? 'quiet' : tone] ?? '', noteHidden ? styles.hiddenNote : ''].join(' ').trim()}
+            className={[styles.tail, TONE_CLASS[live ? 'quiet' : tone] ?? '', noteHidden ? styles.hiddenNote : '']
+              .join(' ')
+              .trim()}
             data-note={noteHidden ? 'hidden' : undefined}
           >
             {/* A live shortage puts its icon next to its number (ShortBy). */}

@@ -7,7 +7,7 @@
 // (The full list is the lazy «Завдання» page, QuestsPage.tsx — UI-11.)
 // The title and progress of a line are one button (M3-15, SPEC §10.3 «тап веде до цілі»): `onGo(kind)` — the Panel
 // maps core `questTarget` to a tab, a lit row and the camera, or a hint; «Забрати» stays a button of its own.
-import { memo, useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { GameEvent } from '../../core/events.ts';
 import { questLineView, stripQuestKind, type QuestLineView } from '../../core/selectors.ts';
 import type { GameState } from '../../core/state.ts';
@@ -32,16 +32,26 @@ interface LineProps {
   readonly compact: boolean;
   /** A tap on the line's title: lead to the quest's target (absent: the title is plain text). */
   readonly onGo: ((kind: QuestKind) => void) | undefined;
+  /**
+   * What stands after «Забрати» in the line's action group (the strip: the sheet's buy-amount chip, UI-15): the group
+   * keeps the line or drops under the text whole, right-aligned, its controls one height.
+   */
+  readonly after?: ReactNode;
 }
 
-export const QuestLine = memo(function QuestLine({ kind, compact, onGo }: LineProps) {
+export const QuestLine = memo(function QuestLine({ kind, compact, onGo, after }: LineProps) {
   const v = useGame(kind === 'chain' ? selectChain : selectChore, sameLine);
   const text = useText();
   const act = useAct();
   const withOrigin = useFlightOrigin();
   const noteId = useId();
   const metaId = useId();
-  if (!v) return null;
+  if (!v)
+    return after === undefined ? null : (
+      <div className={[styles.line, styles.compact].join(' ')}>
+        <span className={styles.actions}>{after}</span>
+      </div>
+    );
   const title = text.t(v.titleKey, {
     count: v.target,
     level: v.target,
@@ -103,20 +113,26 @@ export const QuestLine = memo(function QuestLine({ kind, compact, onGo }: LinePr
       ) : (
         <div className={styles.text}>{content}</div>
       )}
-      {v.done && (
-        <button
-          type="button"
-          className={v.rewarded ? styles.claim : [styles.claim, styles.empty].join(' ')}
-          aria-label={v.rewarded ? text.t('ui.quest.claimLabel', { reward }) : text.t('ui.quest.countLabel')}
-          aria-describedby={v.rewarded ? undefined : noteId}
-          onClick={(e) => {
-            withOrigin(e.currentTarget, () => {
-              act({ type: 'claimQuest', kind });
-            });
-          }}
-        >
-          {text.t(v.rewarded ? 'ui.quest.claim' : 'ui.quest.count')}
-        </button>
+      {(v.done || after !== undefined) && (
+        <span className={styles.actions}>
+          {v.done && (
+            <button
+              type="button"
+              data-claim=""
+              className={v.rewarded ? styles.claim : [styles.claim, styles.empty].join(' ')}
+              aria-label={v.rewarded ? text.t('ui.quest.claimLabel', { reward }) : text.t('ui.quest.countLabel')}
+              aria-describedby={v.rewarded ? undefined : noteId}
+              onClick={(e) => {
+                withOrigin(e.currentTarget, () => {
+                  act({ type: 'claimQuest', kind });
+                });
+              }}
+            >
+              {text.t(v.rewarded ? 'ui.quest.claim' : 'ui.quest.count')}
+            </button>
+          )}
+          {after}
+        </span>
       )}
     </Box>
   );
@@ -156,17 +172,19 @@ export function ClaimNews({ said }: { readonly said: { readonly id: number; read
 export interface QuestLinesProps {
   /** A line's title tapped: lead to that quest's target (Panel, M3-15). */
   readonly onGo?: ((kind: QuestKind) => void) | undefined;
+  /** The sheet's buy-amount chip, at the end of the line's action group (UI-15). */
+  readonly picker?: ReactNode;
 }
 
 /** The one-line strip over the «Хутір» and «Січ» lists. */
-export function QuestStrip({ onGo }: QuestLinesProps) {
+export function QuestStrip({ onGo, picker }: QuestLinesProps) {
   const text = useText();
   const ref = useRef<HTMLElement>(null);
   const said = useClaimNews(ref);
   const kind = useGame(stripQuestKind);
   return (
     <section ref={ref} className={styles.strip} aria-label={text.t('ui.quest.region')} tabIndex={-1}>
-      <QuestLine kind={kind} compact onGo={onGo} />
+      <QuestLine kind={kind} compact onGo={onGo} after={picker} />
       <ClaimNews said={said} />
     </section>
   );

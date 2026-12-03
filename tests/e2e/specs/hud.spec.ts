@@ -224,9 +224,10 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
         const header = document.querySelector('header');
         if (!header) return ['no HUD'];
         for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
-        // Row 1's rate chips only (`data-chip` = their sources field); row 2's buttons are another test's.
-        for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span'))
-          e.textContent = e.nextElementSibling ? '+99,9тис./с' : '+99,9тис.';
+        // Row 1's rate chips only (`data-chip` = their sources field); row 2's buttons are another test's. The number;
+        // its «/с» stays (UI-15: it wraps under the number when the row is short, never drops).
+        for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span:first-child'))
+          e.textContent = '+99,9тис.';
         const box = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
         const [ducats, glory] = [...header.querySelectorAll('p')].map((p) => box(p.querySelector('span:last-of-type')));
         const gear = box(header.querySelector('button[aria-label]:not([data-chip])'));

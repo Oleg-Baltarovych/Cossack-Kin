@@ -63,6 +63,15 @@ function mount(state: GameState, props: PanelProps = {}): { store: GameStore; un
 /** A claim's button (the title of a line is a button too since M3-15). */
 const CLAIM = /^(Забрати|Зарахувати)/;
 const strip = () => screen.getByRole('region', { name: 'Завдання' });
+/**
+ * The strip's own claim read-out: the buy-amount chip ends the strip's line since UI-15 and brings its own status (its
+ * press read out) inside the line — the claim's is the region's direct child.
+ */
+const claimNews = (): Element => {
+  const news = strip().querySelector(':scope > [role="status"]');
+  if (!news) throw new Error('no claim read-out');
+  return news;
+};
 /** «Ще» › «Завдання» (a lazy page since UI-11). */
 const openMore = () => openMorePage('Завдання');
 const description = (el: HTMLElement): string =>
@@ -110,9 +119,7 @@ describe('the one-line strip over the lists (M2-25, SPEC §10.3)', () => {
     fireEvent.click(claim);
     const gained = store.getState().currencies.glory.sub(before);
     expect(gained.gt(0)).toBe(true);
-    expect(within(strip()).getByRole('status').textContent).toBe(
-      `Отримано: +${formatBig(gained, 'uk', 'words')} слави`,
-    );
+    expect(claimNews().textContent).toBe(`Отримано: +${formatBig(gained, 'uk', 'words')} слави`);
     expect(strip().textContent).toContain('Посади город');
     expect(within(strip()).queryByRole('button', { name: CLAIM })).toBeNull();
   });
@@ -326,7 +333,7 @@ describe('coins to the counter on a claim (M2-25, M2-26)', () => {
     claimInStrip();
     expect(document.querySelectorAll('[data-coin]')).toHaveLength(0);
     expect(store.getState().currencies.glory.gt(before)).toBe(true);
-    expect(within(strip()).getByRole('status').textContent).toMatch(/^Отримано: \+/);
+    expect(claimNews().textContent).toMatch(/^Отримано: \+/);
   });
 
   it('a chore past the limit pays nothing: no coins', async () => {

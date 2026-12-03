@@ -68,10 +68,11 @@ test.describe('UI-10 sheet head and rows', () => {
     );
     const box = await chip.boundingBox();
     expect(box && box.height >= tap - 1 && box.width >= tap - 1, 'the chip is one tap target').toBe(true);
-    // Its tap box meets none of the quest strip's (the title's lead, «Забрати»): one press, one meaning.
+    // Its tap box meets none of the quest strip's (the title's lead, «Забрати»): one press, one meaning. (The chip ends
+    // the strip's action group since UI-15: the line's other buttons.)
     const strip = await page
       .getByRole('region', { name: 'Завдання' })
-      .getByRole('button')
+      .locator('[data-quest] button:not([data-mode])')
       .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
     for (const r of strip)
       expect(

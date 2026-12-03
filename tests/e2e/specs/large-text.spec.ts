@@ -61,9 +61,16 @@ const hudProblems = (page: Page) =>
     const meet = (a: DOMRect, b: DOMRect) =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
       Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    // Row 1: the amounts and the rate chips whole (row 2's numbers are checked against their half below).
-    for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip$="Mult"]'))
+    // Row 1: the amounts and the rate chips whole and inside their row's band (it clips); «/с» on screen (UI-15).
+    const row1 = header.querySelector('[data-counter]')?.closest('p')?.parentElement;
+    for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip$="Mult"]')) {
       if (e.scrollWidth > e.clientWidth + 0.5) out.push(`cut: ${e.textContent}`);
+      const r = rect(e);
+      const band = row1 ? rect(row1) : hud;
+      if (r.top < band.top - 0.5 || r.bottom > band.bottom + 0.5) out.push(`${e.textContent} out of row 1`);
+    }
+    for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]'))
+      if (!/\/(с|s)$/u.test(e.textContent)) out.push(`no unit: ${e.textContent}`);
     // Row 2: each icon + number inside its half (never over the wind's middle) and inside the HUD; none meet.
     const wind = header.querySelector('ul + p');
     const parts: { name: string; r: DOMRect }[] = [];
@@ -97,6 +104,9 @@ const hudProblems = (page: Page) =>
     });
     for (const [i, p] of boxes.entries()) {
       for (const q of boxes.slice(i + 1)) if (meet(p.box, q.box)) out.push(`${p.name} meets ${q.name}`);
+      // A stacked half's boxes split the band: the accepted floor is 24 css px (SPEC §6.8, UI-15 decision A).
+      if (p.b.closest('ul[data-stack]') && p.box.height < 24 - 0.5)
+        out.push(`${p.name}: stacked box ${p.box.height.toFixed(1)} px tall`);
       // A row-2 box covers the icons and numbers of its control.
       for (const e of p.b.closest('ul') ? p.b.querySelectorAll(':scope > span:not(:last-child)') : []) {
         const r = rect(e);
@@ -109,18 +119,27 @@ const hudProblems = (page: Page) =>
           out.push(`${p.name}: its box misses «${e.textContent}»`);
       }
     }
-    return { height: hud.height / px, out };
+    const stacked = [...header.querySelectorAll('ul')].map((u) => u.hasAttribute('data-stack'));
+    return { height: hud.height / px, out, stacked };
   });
 
-/** Worst-case compact numbers in every HUD field (`formatPrice` ≤ 8 glyphs; the game is frozen: nothing rewrites them). */
-const worstHud = (page: Page) =>
-  page.evaluate(() => {
+/**
+ * Worst-case compact numbers (`formatPrice` ≤ 8 glyphs; the game is frozen: nothing rewrites them) in row 1 or row 2.
+ * The uk suffixes on purpose, in both languages: «тис.» is the widest form (en «K» is one glyph), so it is the width
+ * worst case for either. Rates and row 2 are not set worst together (see the HUD test).
+ */
+const worstHud = (page: Page, row: 1 | 2) =>
+  page.evaluate((r) => {
     const header = document.querySelector('header');
     if (!header) return;
     const nbsp = String.fromCharCode(0xa0);
     for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
-    for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span'))
-      e.textContent = e.nextElementSibling ? '+99,9тис./с' : '+99,9тис.';
+    if (r === 1) {
+      // The number of each rate chip; its unit «/с» stays the page's own.
+      for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span:first-child'))
+        e.textContent = '+99,9тис.';
+      return;
+    }
     const faces = (chip: string) => [
       ...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > span:not(:last-child) > span:last-child`),
     ];
@@ -130,7 +149,7 @@ const worstHud = (page: Page) =>
     cossacks.textContent = '999/999';
     for (const e of faces('defence')) e.textContent = `+100${nbsp}%`;
     for (const e of faces('power')) e.textContent = '99,9тис.';
-  });
+  }, row);
 
 /** Buttons (and their prices) in the open list wider than their box. */
 const listCuts = (page: Page) =>
@@ -157,9 +176,9 @@ const questProblems = (scope: Locator) =>
   scope.evaluate((root) => {
     const out: string[] = [];
     for (const line of root.querySelectorAll<HTMLElement>('[data-quest]')) {
-      const buttons = [...line.querySelectorAll<HTMLElement>(':scope > button, :scope > div')];
-      const text = buttons[0]?.getBoundingClientRect();
-      const claim = buttons[1]?.getBoundingClientRect();
+      // The text part (the title's lead or plain words) and «Забрати» / «Зарахувати».
+      const text = line.querySelector(':scope > button, :scope > div')?.getBoundingClientRect();
+      const claim = line.querySelector('[data-claim]')?.getBoundingClientRect();
       if (text && claim) {
         const w = Math.min(text.right, claim.right) - Math.max(text.left, claim.left);
         const h = Math.min(text.bottom, claim.bottom) - Math.max(text.top, claim.top);
@@ -180,16 +199,26 @@ test.describe('UI-15 larger text: nothing cut', () => {
 
       test(`HUD: 96 logical px; worst-case numbers whole, inside their halves, tap boxes apart (${tag})`, async ({
         page,
-      }) => {
+      }, testInfo) => {
         await open(page, 'showcase', lang, text);
         // The halves re-measure after the next layout (ResizeObserver) once the text size changed: poll until it holds.
         await expect.poll(async () => (await hudProblems(page)).out).toEqual([]);
         const real = await hudProblems(page);
         expect(Math.abs(real.height - 96), `HUD ${real.height.toFixed(2)} logical px`).toBeLessThan(0.05);
-        await worstHud(page);
-        await expect.poll(async () => (await hudProblems(page)).out).toEqual([]);
-        const worst = await hudProblems(page);
-        expect(Math.abs(worst.height - 96), `HUD ${worst.height.toFixed(2)} logical px`).toBeLessThan(0.05);
+        // Normal text holds the real numbers on one line per half on every phone.
+        if (text === 'normal') expect(real.stacked, 'real numbers stack at normal text').toEqual([false, false]);
+        for (const row of [1, 2] as const) {
+          // Row 1's worst rates on a host whose row 2 holds one line (`mid`): with both worst at 360 larger text the
+          // 96-px HUD has no room for a wrapped «/с» and a stacked half — open decision (plan UI-15 «Результат»).
+          await open(page, row === 1 ? 'mid' : 'showcase', lang, text);
+          await worstHud(page, row);
+          await expect.poll(async () => (await hudProblems(page)).out, `worst row ${String(row)}`).toEqual([]);
+          const worst = await hudProblems(page);
+          expect(Math.abs(worst.height - 96), `HUD ${worst.height.toFixed(2)} logical px`).toBeLessThan(0.05);
+          // The narrowest phone at larger text: neither half holds the worst numbers on one line.
+          if (row === 2 && text === 'large' && testInfo.project.name.startsWith('360'))
+            expect(worst.stacked, 'worst row 2 at 360 large').toEqual([true, true]);
+        }
       });
 
       test(`every price and chip fits: farm and Sich (×1, Max), «Культура» (${tag})`, async ({ page }) => {
@@ -220,6 +249,17 @@ test.describe('UI-15 larger text: nothing cut', () => {
         const strip = page.getByRole('region', { name: T[lang].tasks });
         await expect(strip.getByRole('button', { name: T[lang].claim })).toBeVisible();
         expect(await questProblems(strip)).toEqual([]);
+        // «Забрати» and the chip: one height, bottoms in line, the chip's right edge on the price buttons' (UI-15).
+        const edges = await page.evaluate(() => {
+          const claim = document.querySelector('[data-claim]')?.getBoundingClientRect();
+          const chip = document.querySelector('[data-quest] [data-mode]')?.getBoundingClientRect();
+          const buy = document.querySelector('[role="tabpanel"] li[data-building] button')?.getBoundingClientRect();
+          return claim && chip && buy
+            ? { dh: claim.height - chip.height, db: claim.bottom - chip.bottom, dr: chip.right - buy.right }
+            : null;
+        });
+        expect(edges).not.toBeNull();
+        for (const [k, v] of Object.entries(edges ?? {})) expect(Math.abs(v), k).toBeLessThan(0.5);
         const board = await openMorePage(page, T[lang].more, T[lang].tasks);
         await expect(board.locator('li[data-quest]')).toHaveCount(2);
         expect(await questProblems(board)).toEqual([]);

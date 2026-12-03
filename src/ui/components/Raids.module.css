@@ -113,6 +113,11 @@
   padding-block: 0;
 }
 
+/* Larger text: the words outgrow the button — 3 px off the board's edges (the half-sheet peek is measured at normal). */
+:global([data-text='large']) .card[data-slot='idle'] {
+  padding-block: calc(3 * var(--px));
+}
+
 /* The slot a raid quest led to (M3-15): the rows' selection frame (the sheet also scrolls to it), over the returned
    mark. */
 .cards .card.lit::after {

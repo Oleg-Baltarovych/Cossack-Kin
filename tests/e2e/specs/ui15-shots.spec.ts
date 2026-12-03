@@ -70,8 +70,6 @@ test.describe('UI-15 review shots @screens @ui15', () => {
           const header = document.querySelector('header');
           if (!header) return;
           for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
-          for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span'))
-            e.textContent = e.nextElementSibling ? '+99,9тис./с' : '+99,9тис.';
           const faces = (chip: string) => [
             ...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > span:not(:last-child) > span:last-child`),
           ];
@@ -82,6 +80,14 @@ test.describe('UI-15 review shots @screens @ui15', () => {
           for (const e of faces('power')) e.textContent = '99,9тис.';
         });
         await shot(page, 'hud-worst');
+        // Worst rates (row 1) on a fresh page: their «/с» wraps under the number where the row is short.
+        await open(page, 'mid', lang, text);
+        await page.evaluate(() => {
+          for (const e of document.querySelectorAll('header [data-counter]')) e.textContent = '99,9тис.';
+          for (const e of document.querySelectorAll('header [data-chip$="Mult"] > span:first-child'))
+            e.textContent = '+99,9тис.';
+        });
+        await shot(page, 'hud-rates');
       });
 
       test(`culture rows and the Settings page (${tag})`, async ({ page }) => {

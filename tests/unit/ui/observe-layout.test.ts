@@ -47,6 +47,21 @@ afterEach(() => {
 });
 
 describe('observeLayout', () => {
+  it('also watches the extra boxes a job reads (UI-15: a HUD half and its parts), once, until it stops', () => {
+    const { root, a, b } = tree();
+    const read = vi.fn(() => 0);
+    const stop = observeLayout(root, { read, write: () => undefined }, [a, b]);
+    const observer = FakeObserver.all[0];
+    expect(observer?.targets.has(a)).toBe(true);
+    expect(observer?.targets.has(b)).toBe(true);
+    read.mockClear();
+    FakeObserver.resize(b);
+    expect(read).toHaveBeenCalledTimes(1);
+    stop();
+    expect(observer?.targets.has(a)).toBe(false);
+    expect(observer?.targets.has(b)).toBe(false);
+  });
+
   it('shares one observer, counts ancestors and stops watching when the last box leaves', () => {
     const { root, a, b } = tree();
     const job = { read: () => 0, write: () => undefined };
