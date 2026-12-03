@@ -109,11 +109,6 @@
   text-align: start;
 }
 
-/* «+43,2млн» and «/с»: each whole; the break between them is the chip's only one (a `<wbr>`). */
-.whole {
-  white-space: nowrap;
-}
-
 /* Up and down past the band: the row clips it (no transform — the box is the band, not a 44-px strip). Scoped by the
    block so it outranks `tapNumber`'s own ::after, which loads later. */
 .currency .rate::after {

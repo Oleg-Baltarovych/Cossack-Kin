@@ -52,6 +52,8 @@ function Amount({
 
 /** Where the amount goes in «+{value}/с» (a private-use mark, never text): the unit is split off to wrap, not drop. */
 const MARK = '\u{E000}';
+/** The rate's one break opportunity, before its unit (a zero-width space: no glyph, no advance). */
+const ZWSP = String.fromCharCode(0x200b);
 
 /**
  * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
@@ -73,12 +75,9 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
         open(field);
       }}
     >
-      <span className={styles.whole}>
-        {head}
-        {short(rate)}
-      </span>
-      <wbr />
-      <span className={styles.whole}>{unit}</span>
+      {/* One text run (spans split the glyph run and moved its anti-aliasing): the zero-width space before the unit
+          is the chip's only break. */}
+      {`${head}${short(rate)}${ZWSP}${unit}`}
     </button>
   );
 }

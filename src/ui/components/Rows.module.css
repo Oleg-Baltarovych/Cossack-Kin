@@ -246,12 +246,18 @@
 }
 
 /* A button's price: the currency icon and the compact number, never split over two lines (M2-14) and never clipped
-   (`formatPrice` ≤ PRICE_MAX_CHARS fits `--buy-w` at normal text; at larger text the button grows — e2e checks both). */
+   (`formatPrice` ≤ PRICE_MAX_CHARS fits `--buy-w` at normal text; at larger text the button grows). `overflow:
+   hidden` stays only as the box the icon snaps in (UI-15 review: without it the snapped icon lands a device px over
+   in the row baselines); it hides nothing — a price wider than its box is caught by its `scrollWidth` (row-hints,
+   large-text e2e). */
 .price {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: calc(2 * var(--px));
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
 

@@ -178,16 +178,18 @@
   margin-left: auto;
   display: flex;
   align-items: flex-end;
-  gap: calc(8 * var(--px));
 }
 
-/* The chip ends on the line's 6-px padding — the price buttons' right edge (Panel's own margin is for «Культура»); a
-   chip alone keeps the 8 px it had from the words (the head's 2-px gap + the line's 6). */
+/* 8 px from «Забрати» to the chip and from the words to a chip alone, kept as the 6 + 2 px they were before the chip
+   joined the line (the line's padding + the head's gap, each rounded on its own — one 8-px length lands a device px
+   over at 412@3.5). The chip ends on the line's 6-px padding: the price buttons' right edge (Panel's own margin is
+   for «Культура»). */
+.actions > [data-claim]:has(+ button) {
+  margin-right: calc(6 * var(--px));
+}
+
 .actions > button:not([data-claim]) {
   margin-right: 0;
-}
-
-.actions > button:first-child:not([data-claim]) {
   margin-left: calc(2 * var(--px));
 }
 
