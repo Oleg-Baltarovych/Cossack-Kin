@@ -15,6 +15,15 @@ const PIXI_MARKER = 'PixiJS';
  */
 const DEBUG_CHUNK = /^assets\/__debug-[\w-]+\.js$/;
 
+/**
+ * M4.5 AC 7: the production start scripts stay ≤ 491 000 B (check:dist's 500 000 minus the room the later milestones
+ * need). This serves the test build, which differs from production only by the debug code the start scripts keep
+ * (measured UI-16: prod 490 400 B, test 493 516 B = +3 116 B): the same ceiling plus that overhead (rounded up to
+ * 3 200). A rise of the overhead itself trips this too: say so in the commit and raise it with the reason.
+ */
+const PROD_START_CEILING_BYTES = 491_000;
+const TEST_BUILD_START_OVERHEAD_BYTES = 3_200;
+
 declare global {
   interface Window {
     __startupCsp?: string[];
@@ -35,6 +44,9 @@ test.describe('M2-04 start chunk', () => {
       startBytes += Buffer.byteLength(body);
     }
     expect(startBytes).toBeLessThanOrEqual(START_CHUNK_BUDGET_BYTES);
+    expect(startBytes, 'production start scripts: 491 000 B + the test build’s debug code').toBeLessThanOrEqual(
+      PROD_START_CEILING_BYTES + TEST_BUILD_START_OVERHEAD_BYTES,
+    );
 
     const problems: string[] = [];
     page.on('console', (msg) => {
