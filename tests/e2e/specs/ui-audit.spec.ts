@@ -78,12 +78,10 @@ async function tab(page: Page, name: string): Promise<void> {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
 }
 
+/** «Більший текст» through the real pref (ADR 016, UI-15): whole device px per font px, never a multiplier. */
 async function bigText(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const root = document.documentElement;
-    for (const v of ['--font-s', '--font-m'])
-      root.style.setProperty(v, `${String(parseFloat(getComputedStyle(root).getPropertyValue(v)) * 1.25)}px`);
-  });
+  await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+  await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
 }
 
 async function setVisibility(page: Page, state: 'visible' | 'hidden'): Promise<void> {

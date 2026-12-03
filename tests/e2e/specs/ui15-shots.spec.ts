@@ -72,8 +72,9 @@ test.describe('UI-15 review shots @screens @ui15', () => {
           for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
           for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span'))
             e.textContent = e.nextElementSibling ? '+99,9тис./с' : '+99,9тис.';
-          const faces = (chip: string) =>
-            [...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > span:not(:last-child) > span:last-child`)];
+          const faces = (chip: string) => [
+            ...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > span:not(:last-child) > span:last-child`),
+          ];
           const [kharch, cossacks] = faces('kharch');
           if (kharch) kharch.textContent = '99,9тис.';
           if (cossacks) cossacks.textContent = '999/999';
@@ -89,7 +90,10 @@ test.describe('UI-15 review shots @screens @ui15', () => {
         await page.getByRole('tab', { name: T[lang].culture }).click();
         await expect(page.locator('[data-culture]')).toBeVisible();
         await shot(page, 'culture-full');
-        await page.locator('header').getByRole('button', { name: lang === 'uk' ? 'Налаштування' : 'Settings' }).click();
+        await page
+          .locator('header')
+          .getByRole('button', { name: lang === 'uk' ? 'Налаштування' : 'Settings' })
+          .click();
         await expect(page.locator('[data-page]')).toBeVisible();
         await shot(page, 'settings');
       });

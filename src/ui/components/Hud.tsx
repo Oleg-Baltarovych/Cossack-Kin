@@ -125,11 +125,14 @@ function useStack(side: RefObject<HTMLUListElement | null>): void {
       read: (): boolean => {
         const gap = (e: Element): number => Number.parseFloat(getComputedStyle(e).columnGap) || 0;
         const buttons = [...el.querySelectorAll<HTMLElement>(':scope > li > button')];
-        const line = buttons.reduce((sum, b) => {
-          const parts = [...b.querySelectorAll<HTMLElement>(':scope > span:not(:last-child)')];
-          const own = parts.reduce((w, p) => w + p.getBoundingClientRect().width, 0);
-          return sum + own + gap(b) * Math.max(0, parts.length - 1);
-        }, gap(el) * Math.max(0, buttons.length - 1));
+        const line = buttons.reduce(
+          (sum, b) => {
+            const parts = [...b.querySelectorAll<HTMLElement>(':scope > span:not(:last-child)')];
+            const own = parts.reduce((w, p) => w + p.getBoundingClientRect().width, 0);
+            return sum + own + gap(b) * Math.max(0, parts.length - 1);
+          },
+          gap(el) * Math.max(0, buttons.length - 1),
+        );
         // Layout rounds to 1/64 css px.
         return line > el.clientWidth + 0.5;
       },
