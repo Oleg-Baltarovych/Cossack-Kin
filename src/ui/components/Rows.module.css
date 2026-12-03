@@ -275,13 +275,14 @@
 }
 
 /* Larger text (UI-15, audit H2): the name takes the row's whole width and the price stands under it, on the right — its
-   column only as wide as its price (`min-content`, at least the normal 112) — beside the level, the gain and the
-   note. Spread over a grid (the text block and the head lend their items to it); the button's cell spans down to a
-   flexible last row, so a short text column keeps its lines at the top while the button centres on it. */
+   column only as wide as its price and its plate (`min-content`, at least the normal 112) — beside the level and the
+   gain; the note (a whole «Бракує 9,74млрд» token is wider than that column) runs under both across the row. Spread
+   over a grid (the text block and the head lend their items to it); the button's cell spans down to a flexible row,
+   so a short text column keeps its lines at the top while the button centres on it. */
 :global([data-text='large']) .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr auto;
   column-gap: calc(6 * var(--px));
 }
 
@@ -306,16 +307,21 @@
 }
 
 :global([data-text='large']) .row > .text > p:not(.head) {
-  grid-area: 4 / 1;
+  grid-area: 5 / 1 / 6 / -1;
   margin-top: calc(3 * var(--px));
 }
 
+/* The button and the plate share one cell (the wider sets it; the button stretches): the plate is lifted onto the
+   button's top edge by a translate, which takes no room. */
 :global([data-text='large']) .buyBox {
-  grid-area: 2 / 2 / -1 / 3;
+  grid-area: 2 / 2 / 5 / 3;
   align-self: center;
-  position: relative;
-  display: block;
+  display: grid;
   margin-top: calc(3 * var(--px));
+}
+
+:global([data-text='large']) .buyBox > * {
+  grid-area: 1 / 1;
 }
 
 :global([data-text='large']) .buy {
@@ -323,13 +329,13 @@
   min-width: calc(112 * var(--px));
 }
 
-/* The badge on the button's top edge (its cell has the row's top rim and the name above it). */
 :global([data-text='large']) .badge {
+  position: relative;
   top: auto;
-  bottom: calc(100% - 3 * var(--px));
-  left: 0;
-  right: 0;
+  right: auto;
   width: auto;
+  align-self: start;
+  translate: 0 calc(-100% + 3 * var(--px));
 }
 
 .buy:active:not(:disabled) {
