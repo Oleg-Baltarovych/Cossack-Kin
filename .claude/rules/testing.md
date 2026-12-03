@@ -38,6 +38,7 @@ paths:
 - Touch on a fake clock: drag via CDP `Input.dispatchTouchEvent`; Chrome delivers moves only at its next real frame — poll each move with `requestRealFrame` (camera.spec) before `runFor`; advance ≥ 3 frames (`SETTLE_MS`) before reading the camera.
 - A paused clock (`pauseAt`, hidden-tab flows) also holds React's Suspense commit (a timer): a lazy chunk («Культура», «Ще» menu/pages) stays at «Завантаження…» — `clock.resume()` (or `runFor`) before opening one.
 - Live scenes that depend on wall time (builders ≈ 25 s, glints) need `clock.install` without `?freeze`.
+- Measure clipping by rendered extents (text `Range` rects, icon boxes) against the box with half a device px of tolerance, never `scrollWidth > clientWidth` on fractional boxes (both are whole px: a 103.28-px price read 104 > 103 on Linux, UI-15); a `Range` over a run with a fallback glyph returns one rect per font fragment, not per line.
 - Timeouts under load are usually SwiftShader contention: re-run with `--workers=1|2` before calling it real. Locally run the functional e2e + only the task's own `@screens`, `--workers=1`.
 
 ## Screenshots and baselines

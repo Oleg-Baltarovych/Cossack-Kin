@@ -80,15 +80,21 @@ const hudProblems = (page: Page) =>
       if (r.top < band.top - 0.5 || r.bottom > band.bottom + 0.5) out.push(`${e.textContent} out of row 1`);
     }
     for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]'))
-      if (!/\/⁠?(с|s)$/u.test(e.textContent)) out.push(`no unit: ${e.textContent}`);
-    // «/с» on one line: the chip's last line box holds the whole unit (it may wrap only before it).
-    for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]')) {
-      const range = document.createRange();
-      range.selectNodeContents(e);
-      const lines = [...range.getClientRects()].filter((r) => r.width > 0);
-      const last = lines.at(-1);
-      const unitWidth = parseFloat(getComputedStyle(e).fontSize) * 2;
-      if (last && lines.length > 1 && last.width < unitWidth - 0.5) out.push(`«/с» split: ${e.textContent}`);
+      if (!/\/(с|s)$/u.test(e.textContent)) out.push(`no unit: ${e.textContent}`);
+    // A wrapped chip (`data-wrap`) draws the number and «/с» as two boxes: its content is exactly as wide as the wider
+    // of them — «/с» left the number's line whole (a «/» left behind would widen it by a glyph, a lone «с» narrow it).
+    for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"][data-wrap]')) {
+      const twin = e.querySelector(':scope > [data-num]');
+      if (!twin) {
+        out.push('a wrapped chip without its twin');
+        continue;
+      }
+      const num = parseFloat(getComputedStyle(twin, '::before').width);
+      const unit = parseFloat(getComputedStyle(twin, '::after').width);
+      const c = getComputedStyle(e);
+      const content = e.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+      if (Math.abs(content - Math.max(num, unit)) > 0.5)
+        out.push(`«/с» not on its own line: ${content.toFixed(2)} vs ${num.toFixed(2)} / ${unit.toFixed(2)}`);
     }
     // Row 2: each icon + number inside its half (never over the wind's middle) and inside the HUD; none meet.
     const wind = header.querySelector('ul + p');
@@ -174,14 +180,16 @@ const worstHud = (page: Page, rows: 1 | 2 | 'both') =>
     const header = document.querySelector('header');
     if (!header) return;
     const nbsp = String.fromCharCode(0xa0);
-    const zwsp = String.fromCharCode(0x200b);
     for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
     if (r !== 2)
-      // The number of each rate chip; its unit «/с» (after the zero-width space) stays the page's own.
+      // The number of each rate chip, in its plain line and its wrapping twin; its unit «/с» stays the page's own.
       for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]')) {
-        const unit = e.textContent.split(zwsp)[1];
-        if (unit === undefined) throw new Error('a rate chip without its break');
-        e.textContent = `+99,9тис.${zwsp}${unit}`;
+        const line = e.querySelector(':scope > span:first-child');
+        const twin = e.querySelector<HTMLElement>(':scope > [data-num]');
+        const unit = twin?.dataset['unit'];
+        if (!line || !twin || unit === undefined) throw new Error('a rate chip without its line and twin');
+        line.textContent = `+99,9тис.${unit}`;
+        twin.dataset['num'] = '+99,9тис.';
       }
     if (r === 1) return;
     const faces = (chip: string) => [
@@ -195,25 +203,51 @@ const worstHud = (page: Page, rows: 1 | 2 | 'both') =>
     for (const e of faces('power')) e.textContent = '99,9тис.';
   }, rows);
 
-/** Buttons (and their prices) in the open list wider than their box. */
+/**
+ * Buttons in the open list whose words or icons reach past the button or past a box inside it that clips (a price):
+ * the rendered extents (text ranges, icon boxes) against the box, not `scrollWidth`/`clientWidth` — those are whole
+ * px, so a 103.28-px price holding 103.28 px of glyphs read 104 > 103 on Linux (UI-15 CI). Tolerance: half a device
+ * px — layout is in 1/64 css px and an icon's snap moves it by at most half a device px; less than that loses no
+ * device pixel (Press Start 2P glyphs also end in a blank column). Text in an absolute box (a visually hidden twin)
+ * and the pixel-art layers are not the button's words.
+ */
 const listCuts = (page: Page) =>
-  page.locator('[role="tabpanel"]').evaluate((panel) =>
-    [...panel.querySelectorAll<HTMLElement>('button, button span')]
-      // Inline boxes have no client width; icons are scaled sprites; the visually hidden twins are clipped on purpose.
-      .filter((e) => {
-        const css = getComputedStyle(e);
-        return (
-          css.display !== 'inline' &&
-          css.position !== 'absolute' &&
-          e.closest('[data-icon]') === null &&
-          // A nine-slice layer snaps by a fraction of a px (a transform: scroll overflow, not text): its host's words
-          // are checked on their own boxes.
-          e.querySelector(':scope > [data-frame]') === null &&
-          e.scrollWidth > e.clientWidth + 0.5
-        );
-      })
-      .map((e) => `${e.closest('button')?.getAttribute('aria-label') ?? ''} → «${e.textContent}»`),
-  );
+  page.locator('[role="tabpanel"]').evaluate((panel) => {
+    const tol = 0.5 / devicePixelRatio;
+    const out: string[] = [];
+    const absoluteIn = (n: Node, root: Element): boolean => {
+      for (let a = n.parentElement; a && a !== root; a = a.parentElement)
+        if (getComputedStyle(a).position === 'absolute') return true;
+      return false;
+    };
+    const extents = (root: Element): DOMRect[] => {
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.textContent?.trim() === '' || absoluteIn(n, root)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        rects.push(...[...range.getClientRects()].filter((r) => r.width > 0));
+      }
+      for (const icon of root.querySelectorAll('[data-icon]'))
+        if (!absoluteIn(icon, root)) rects.push(icon.getBoundingClientRect());
+      return rects;
+    };
+    for (const button of panel.querySelectorAll<HTMLElement>('button')) {
+      const boxes = [button, ...button.querySelectorAll<HTMLElement>('*')].filter(
+        (e) => e === button || getComputedStyle(e).overflow !== 'visible',
+      );
+      for (const box of boxes) {
+        const b = box.getBoundingClientRect();
+        for (const r of extents(box))
+          if (r.left < b.left - tol || r.right > b.right + tol) {
+            out.push(`${button.getAttribute('aria-label') ?? ''} → «${box.textContent}»`);
+            break;
+          }
+      }
+    }
+    return out;
+  });
 
 /** The quest line's text and its «Забрати»: they must not meet, and no token may be cut in its box. */
 const questProblems = (scope: Locator) =>

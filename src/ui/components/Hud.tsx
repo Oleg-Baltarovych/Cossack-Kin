@@ -53,20 +53,19 @@ function Amount({
 
 /** Where the amount goes in «+{value}/с» (a private-use mark, never text): the unit is split off to wrap, not drop. */
 const MARK = '\u{E000}';
-/** The rate's one break opportunity, before its unit (a zero-width space: no glyph, no advance). */
-const ZWSP = String.fromCharCode(0x200b);
-/** Glues the unit's own letters: a line may break after «/» (UAX 14), and «/» alone ended a line at 360 (UI-15). */
-const WJ = String.fromCharCode(0x2060);
 
 /**
  * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
- * compact rate (Q16) and its unit «/с» — never dropped (without it the rate reads as a total, UI-15 review): where row 1
- * is too narrow for both chips at larger text the unit wraps under the number inside the chip. Its name says the full
- * rate.
+ * compact rate (Q16) and its unit «/с» — never dropped (without it the rate reads as a total, UI-15 review). Its text
+ * is one plain span «+43,2млн/с» (one glyph run: the pixels of every HUD shot, and what a locator or a reading cursor
+ * finds). While row 1 is too short for both chips (`data-wrap`, `useRateWrap`), that span steps aside (hidden, still
+ * measured) and a twin draws the number and «/с» as two atomic boxes from its data attributes, so «/с» drops under
+ * the number whole on every platform (a plain run may break only after «/»). Its name says the full rate.
  */
 function Rate({ field, what, rate }: { readonly field: SourceField; readonly what: string; readonly rate: Big }) {
   const { t, num, short } = useText();
   const open = useOpenSources();
+  const shown = short(rate);
   const [head = '', unit = ''] = t('ui.hud.perSec', { value: MARK }).split(MARK);
   return (
     <button
@@ -78,11 +77,56 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
         open(field);
       }}
     >
-      {/* One text run (spans split the glyph run and moved its anti-aliasing): the zero-width space before the unit
-          is the chip's only break, a word joiner after «/» keeps «/с» whole. */}
-      {`${head}${short(rate)}${ZWSP}${unit.replace('/', `/${WJ}`)}`}
+      <span className={styles.line}>{t('ui.hud.perSec', { value: shown })}</span>
+      <span className={styles.wrapped} aria-hidden="true" data-num={`${head}${shown}`} data-unit={unit} />
     </button>
   );
+}
+
+/**
+ * Row 1's rate chips wrap their «/с» only when the row cannot hold both blocks on one line each (UI-15): the test sums
+ * each block's one-line need — its icon, gap and the wider of its amount and its chip's one-line text — with the gear
+ * and the gaps. Every width it reads is the same in both arrangements (the plain span keeps its one-line box while
+ * hidden), so the switch never flips back by itself. Writes only what changed.
+ */
+function useRateWrap(row: RefObject<HTMLDivElement | null>): void {
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return undefined;
+    const chips = [...el.querySelectorAll<HTMLElement>('[data-chip]')];
+    const lines = chips.map((c) => c.firstElementChild).filter((e) => e !== null);
+    let shown: boolean | null = null;
+    return observeLayout(
+      el,
+      {
+        read: () => {
+          const px = (v: string): number => parseFloat(v) || 0;
+          const css = getComputedStyle(el);
+          const room = el.clientWidth - px(css.paddingLeft) - px(css.paddingRight);
+          const need = [...el.children].reduce(
+            (sum, block) => {
+              const chip = block.querySelector<HTMLElement>('[data-chip]');
+              if (!chip) return sum + block.getBoundingClientRect().width;
+              const c = getComputedStyle(chip);
+              const line = (chip.firstElementChild?.getBoundingClientRect().width ?? 0) + px(c.paddingLeft);
+              const text = line + px(c.paddingRight) + px(c.marginLeft) + px(c.marginRight);
+              const amount = block.querySelector('[data-counter]')?.getBoundingClientRect().width ?? 0;
+              const icon = block.querySelector('[data-icon]')?.getBoundingClientRect().width ?? 0;
+              return sum + icon + px(getComputedStyle(block).columnGap) + Math.max(amount, text);
+            },
+            px(css.columnGap) * (el.children.length - 1),
+          );
+          // Layout rounds to 1/64 css px.
+          return need > room + 0.5;
+        },
+        write: (wrap) => {
+          if (shown !== wrap) for (const c of chips) c.toggleAttribute('data-wrap', wrap);
+          shown = wrap;
+        },
+      },
+      [...lines, ...el.querySelectorAll('[data-counter]')],
+    );
+  }, [row]);
 }
 
 type IconName = Parameters<typeof Icon>[0]['id'];
@@ -176,10 +220,12 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
   const ref = useRef<HTMLElement>(null);
   const left = useRef<HTMLUListElement>(null);
   const right = useRef<HTMLUListElement>(null);
+  const row1 = useRef<HTMLDivElement>(null);
   const ducatsBlock = useRef<HTMLParagraphElement>(null);
   const gloryBlock = useRef<HTMLParagraphElement>(null);
   useStack(left, ducatsBlock);
   useStack(right, gloryBlock);
+  useRateWrap(row1);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -206,7 +252,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
         <FrameArt id="panel" />
       </span>
       <FrameArt id="frame" />
-      <div className={styles.row1}>
+      <div ref={row1} className={styles.row1}>
         <p ref={ducatsBlock} className={styles.currency}>
           <Icon id="ducat" />
           <span className={styles.figures}>

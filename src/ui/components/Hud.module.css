@@ -116,6 +116,37 @@
   line-height: 1;
   color: var(--ui-gain);
   text-align: start;
+  white-space: nowrap;
+}
+
+/* Row 1 too short for both chips on one line each (larger text, `data-wrap` from Hud `useRateWrap`): the plain line
+   steps out of the flow, hidden but still laid out on one line (`useRateWrap` measures it), and its twin draws the
+   number and «/с» as two atomic boxes — the break between them is the chip's only one, «/с» drops whole. */
+.wrapped {
+  display: none;
+}
+
+.rate[data-wrap] {
+  white-space: normal;
+}
+
+.rate[data-wrap] .line {
+  position: absolute;
+  visibility: hidden;
+}
+
+.rate[data-wrap] .wrapped {
+  display: inline;
+}
+
+.wrapped::before {
+  content: attr(data-num);
+  display: inline-block;
+}
+
+.wrapped::after {
+  content: attr(data-unit);
+  display: inline-block;
 }
 
 /* Up and down past the band: the row clips it (no transform — the box is the band, not a 44-px strip). Scoped by the
