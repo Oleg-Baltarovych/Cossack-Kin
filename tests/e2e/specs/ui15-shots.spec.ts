@@ -84,10 +84,31 @@ test.describe('UI-15 review shots @screens @ui15', () => {
         await open(page, 'mid', lang, text);
         await page.evaluate(() => {
           for (const e of document.querySelectorAll('header [data-counter]')) e.textContent = '99,9тис.';
-          for (const e of document.querySelectorAll('header [data-chip$="Mult"] > span:first-child'))
-            e.textContent = '+99,9тис.';
+          const zwsp = String.fromCharCode(0x200b);
+          for (const e of document.querySelectorAll('header [data-chip$="Mult"]'))
+            e.textContent = `+99,9тис.${zwsp}${e.textContent.split(zwsp)[1] ?? ''}`;
         });
         await shot(page, 'hud-rates');
+        // Both worst at once on the showcase host (row 2 stacks): larger text grows the HUD; the full sheet under it.
+        await open(page, 'showcase', lang, text);
+        await page.evaluate(() => {
+          const header = document.querySelector('header');
+          if (!header) return;
+          const zwsp = String.fromCharCode(0x200b);
+          for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
+          for (const e of header.querySelectorAll('[data-chip$="Mult"]'))
+            e.textContent = `+99,9тис.${zwsp}${e.textContent.split(zwsp)[1] ?? ''}`;
+          const faces = (chip: string) => [
+            ...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > span:not(:last-child) > span:last-child`),
+          ];
+          const [kharch, cossacks] = faces('kharch');
+          if (kharch) kharch.textContent = '99,9тис.';
+          if (cossacks) cossacks.textContent = '999/999';
+          for (const e of faces('defence')) e.textContent = `+100${String.fromCharCode(0xa0)}%`;
+          for (const e of faces('power')) e.textContent = '99,9тис.';
+        });
+        await full(page, lang);
+        await shot(page, 'hud-both');
       });
 
       test(`culture rows and the Settings page (${tag})`, async ({ page }) => {

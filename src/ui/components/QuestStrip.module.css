@@ -40,6 +40,12 @@
   padding-block: 0;
 }
 
+/* Larger text: a three-line strip (en «0 of 1» wraps) outgrows its tap target and met the tab beam's teeth, which
+   hang 2 px into the sheet — 3 px off the edges (the half-sheet peek is measured at normal). */
+:global([data-text='large']) .compact {
+  padding-block: calc(3 * var(--px));
+}
+
 .line + .line {
   border-top: var(--px) solid var(--ui-frame);
 }

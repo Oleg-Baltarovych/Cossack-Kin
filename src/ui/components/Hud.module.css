@@ -1,6 +1,7 @@
 /* Top HUD (SPEC §6.1 «Оболонка M4.5», plan UI-08): the oak `frame` (a border with the «зубці» lip, ADR 014) over a
    plank `panel` board that stops above the teeth, so the sky shows between them. Fixed height: 96 logical px under
-   the safe area — the M4 HUD's at normal text (Q18; `FRAMING.windowTop` and the world's framing stay). Inside: the
+   the safe area — the M4 HUD's at normal text (Q18; `FRAMING.windowTop` and the world's framing stay); at larger text
+   at least 96 (below). Inside: the
    frame's 3-px top and 4-px sides, then the two rows; the рушник hangs over the lower lintel at the middle. */
 .hud {
   position: absolute;
@@ -14,6 +15,14 @@
   padding-top: env(safe-area-inset-top);
   isolation: isolate;
   color: var(--ui-body);
+}
+
+/* Larger text (UI-15, plan §5): at least 96, taller only when its content needs it — a rate chip's wrapped «/с» in row 1
+   and a stacked half in row 2 at once (109.6 px of content at 360). `--hud-h` follows (the HUD measures itself), so the
+   full sheet and the tier banner stand under it; normal text stays a fixed 96 (the world's framing hangs on it). */
+:global([data-text='large']) .hud {
+  height: auto;
+  min-height: calc(env(safe-area-inset-top) + 96 * var(--px));
 }
 
 /* The full sheet meets the HUD (UI-08 review): the row behind the teeth is the lip's ink — a shadow, never the sky
@@ -222,8 +231,9 @@
 
 /* A side that one line does not hold (UI-15, `data-stack` from Hud.tsx `useStack`): its items one over the other,
    2 px apart — kharch over the Cossacks inside their one button, defence over power as two buttons. Two 16-px lines
-   fit the band at both text sizes (the HUD stays 96). The two buttons split the band at the middle of the gap: the
-   upper one's tap box runs up to the band's top, the lower one's down to the HUD's edge. */
+   fit the band at both text sizes (with a wrapped «/с» in row 1 too, the HUD grows at larger text). The two buttons
+   split the band at the middle of the gap: the upper one's tap box runs up to the band's top, the lower one's down to
+   the HUD's edge. */
 .side[data-stack] {
   flex-direction: column;
   align-items: stretch;

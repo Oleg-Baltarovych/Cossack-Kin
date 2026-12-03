@@ -4,7 +4,8 @@
 // рушник), defence and the army's power — buttons too (UI-09): kharch and defence open a short explanation, the power
 // its sources. Each row clips its controls' tap boxes to its band (row 1 down to the middle of the gap, row 2 below
 // it), so no two tap boxes meet. Its height is fixed — 96 logical px under the safe area, the M4 HUD's at normal text (Q18:
-// `FRAMING.windowTop` and the world's framing stay) — and it is the shared token `--hud-h` on the root (plan M2-13):
+// `FRAMING.windowTop` and the world's framing stay; at larger text at least 96, taller only when its content needs it,
+// UI-15) — and it is the shared token `--hud-h` on the root (plan M2-13):
 // the tier banner stands under it and the full bottom sheet reaches up to it. Numbers are compact (Q16, `short`);
 // each value has its icon and, for screen readers, its word with the full number (SPEC §6.8: never a colour alone).
 import { memo, useLayoutEffect, useRef, type RefObject } from 'react';
@@ -54,6 +55,8 @@ function Amount({
 const MARK = '\u{E000}';
 /** The rate's one break opportunity, before its unit (a zero-width space: no glyph, no advance). */
 const ZWSP = String.fromCharCode(0x200b);
+/** Glues the unit's own letters: a line may break after «/» (UAX 14), and «/» alone ended a line at 360 (UI-15). */
+const WJ = String.fromCharCode(0x2060);
 
 /**
  * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
@@ -76,8 +79,8 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
       }}
     >
       {/* One text run (spans split the glyph run and moved its anti-aliasing): the zero-width space before the unit
-          is the chip's only break. */}
-      {`${head}${short(rate)}${ZWSP}${unit}`}
+          is the chip's only break, a word joiner after «/» keeps «/с» whole. */}
+      {`${head}${short(rate)}${ZWSP}${unit.replace('/', `/${WJ}`)}`}
     </button>
   );
 }

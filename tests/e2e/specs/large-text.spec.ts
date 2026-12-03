@@ -24,6 +24,7 @@ const TEXTS = ['normal', 'large'] as const;
 type Lang = (typeof LANGS)[number];
 const T = {
   uk: {
+    sheet: 'Шторка',
     farm: 'Хутір',
     sich: 'Січ',
     culture: 'Культура',
@@ -32,7 +33,16 @@ const T = {
     max: 'Макс',
     claim: /^Забрати/,
   },
-  en: { farm: 'Farm', sich: 'Sich', culture: 'Culture', more: 'More', tasks: 'Tasks', max: 'Max', claim: /^Claim/ },
+  en: {
+    sheet: 'Sheet',
+    farm: 'Farm',
+    sich: 'Sich',
+    culture: 'Culture',
+    more: 'More',
+    tasks: 'Tasks',
+    max: 'Max',
+    claim: /^Claim/,
+  },
 } as const;
 
 const still = (page: Page) =>
@@ -54,7 +64,7 @@ const hudProblems = (page: Page) =>
   page.evaluate(() => {
     const out: string[] = [];
     const header = document.querySelector('header');
-    if (!header) return { height: 0, out: ['no HUD'] };
+    if (!header) return { height: 0, out: ['no HUD'], stacked: [], bottom: 0 };
     const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
     const hud = header.getBoundingClientRect();
     const rect = (e: Element) => e.getBoundingClientRect();
@@ -70,7 +80,16 @@ const hudProblems = (page: Page) =>
       if (r.top < band.top - 0.5 || r.bottom > band.bottom + 0.5) out.push(`${e.textContent} out of row 1`);
     }
     for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]'))
-      if (!/\/(с|s)$/u.test(e.textContent)) out.push(`no unit: ${e.textContent}`);
+      if (!/\/⁠?(с|s)$/u.test(e.textContent)) out.push(`no unit: ${e.textContent}`);
+    // «/с» on one line: the chip's last line box holds the whole unit (it may wrap only before it).
+    for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]')) {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+      const last = lines.at(-1);
+      const unitWidth = parseFloat(getComputedStyle(e).fontSize) * 2;
+      if (last && lines.length > 1 && last.width < unitWidth - 0.5) out.push(`«/с» split: ${e.textContent}`);
+    }
     // Row 2: each icon + number inside its half (never over the wind's middle) and inside the HUD; none meet.
     const wind = header.querySelector('ul + p');
     const parts: { name: string; r: DOMRect }[] = [];
@@ -119,27 +138,52 @@ const hudProblems = (page: Page) =>
           out.push(`${p.name}: its box misses «${e.textContent}»`);
       }
     }
+    // Nothing clipped up or down: each rate chip holds its lines (row 2's raised faces overhang their buttons by 1 px on
+    // purpose), and each row (it clips its band) holds every box in its flow (tap boxes are absolute and overhang).
+    for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]'))
+      if (e.scrollHeight > e.clientHeight + 0.5) out.push(`clipped: ${e.dataset['chip'] ?? ''}`);
+    for (const row of header.querySelectorAll<HTMLElement>(':scope > div')) {
+      const band = rect(row);
+      const outOfFlow = (e: Element): boolean => {
+        for (let a: Element | null = e; a && a !== row; a = a.parentElement)
+          if (getComputedStyle(a).position === 'absolute') return true;
+        return false;
+      };
+      for (const e of row.querySelectorAll<HTMLElement>('*')) {
+        if (outOfFlow(e)) continue;
+        const r = rect(e);
+        if (r.height > 0 && (r.top < band.top - 0.5 || r.bottom > band.bottom + 0.5))
+          out.push(`clipped by its row: «${e.textContent}»`);
+      }
+    }
+    // `--hud-h` is the HUD's own height: the full sheet and the tier banner stand under it.
+    const token = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-h'));
+    if (Math.abs(token - hud.height) > 1) out.push(`--hud-h ${String(token)} ≠ the HUD ${hud.height.toFixed(1)}`);
     const stacked = [...header.querySelectorAll('ul')].map((u) => u.hasAttribute('data-stack'));
-    return { height: hud.height / px, out, stacked };
+    return { height: hud.height / px, out, stacked, bottom: hud.bottom };
   });
 
 /**
- * Worst-case compact numbers (`formatPrice` ≤ 8 glyphs; the game is frozen: nothing rewrites them) in row 1 or row 2.
- * The uk suffixes on purpose, in both languages: «тис.» is the widest form (en «K» is one glyph), so it is the width
- * worst case for either. Rates and row 2 are not set worst together (see the HUD test).
+ * Worst-case compact numbers (`formatPrice` ≤ 8 glyphs; the game is frozen: nothing rewrites them) in row 1 (the rate
+ * chips: their «/с» wraps), row 2 (both halves stack at 360 larger text) or both at once (the HUD grows at larger
+ * text). The uk suffixes on purpose, in both languages: «тис.» is the widest form (en «K» is one glyph), so it is the
+ * width worst case for either.
  */
-const worstHud = (page: Page, row: 1 | 2) =>
+const worstHud = (page: Page, rows: 1 | 2 | 'both') =>
   page.evaluate((r) => {
     const header = document.querySelector('header');
     if (!header) return;
     const nbsp = String.fromCharCode(0xa0);
+    const zwsp = String.fromCharCode(0x200b);
     for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
-    if (r === 1) {
-      // The number of each rate chip; its unit «/с» stays the page's own.
-      for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"] > span:first-child'))
-        e.textContent = '+99,9тис.';
-      return;
-    }
+    if (r !== 2)
+      // The number of each rate chip; its unit «/с» (after the zero-width space) stays the page's own.
+      for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]')) {
+        const unit = e.textContent.split(zwsp)[1];
+        if (unit === undefined) throw new Error('a rate chip without its break');
+        e.textContent = `+99,9тис.${zwsp}${unit}`;
+      }
+    if (r === 1) return;
     const faces = (chip: string) => [
       ...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > span:not(:last-child) > span:last-child`),
     ];
@@ -149,7 +193,7 @@ const worstHud = (page: Page, row: 1 | 2) =>
     cossacks.textContent = '999/999';
     for (const e of faces('defence')) e.textContent = `+100${nbsp}%`;
     for (const e of faces('power')) e.textContent = '99,9тис.';
-  }, row);
+  }, rows);
 
 /** Buttons (and their prices) in the open list wider than their box. */
 const listCuts = (page: Page) =>
@@ -208,8 +252,7 @@ test.describe('UI-15 larger text: nothing cut', () => {
         // Normal text holds the real numbers on one line per half on every phone.
         if (text === 'normal') expect(real.stacked, 'real numbers stack at normal text').toEqual([false, false]);
         for (const row of [1, 2] as const) {
-          // Row 1's worst rates on a host whose row 2 holds one line (`mid`): with both worst at 360 larger text the
-          // 96-px HUD has no room for a wrapped «/с» and a stacked half — open decision (plan UI-15 «Результат»).
+          // One worst row alone keeps the HUD at 96: row 1's rates on a host whose row 2 holds one line (`mid`).
           await open(page, row === 1 ? 'mid' : 'showcase', lang, text);
           await worstHud(page, row);
           await expect.poll(async () => (await hudProblems(page)).out, `worst row ${String(row)}`).toEqual([]);
@@ -219,6 +262,22 @@ test.describe('UI-15 larger text: nothing cut', () => {
           if (row === 2 && text === 'large' && testInfo.project.name.startsWith('360'))
             expect(worst.stacked, 'worst row 2 at 360 large').toEqual([true, true]);
         }
+        // Both at once: a wrapped «/с» and a stacked half. Normal text stays 96; larger text grows the HUD as far as its
+        // content needs (plan §5, UI-15) — nothing clipped, the full sheet under it.
+        await open(page, 'showcase', lang, text);
+        await worstHud(page, 'both');
+        await expect.poll(async () => (await hudProblems(page)).out, 'both worst').toEqual([]);
+        const both = await hudProblems(page);
+        if (text === 'normal')
+          expect(Math.abs(both.height - 96), `HUD ${both.height.toFixed(2)} logical px`).toBeLessThan(0.05);
+        else expect(both.height, 'HUD at least 96').toBeGreaterThan(96 - 0.05);
+        if (text === 'large' && testInfo.project.name.startsWith('360'))
+          expect(both.height, 'both worst at 360 larger text: the HUD grows').toBeGreaterThan(96 + 0.05);
+        await page.getByRole('button', { name: T[lang].sheet }).click();
+        await expect(page.locator('section[data-state="full"]')).toBeVisible();
+        await still(page);
+        const top = await page.locator('section[data-state="full"]').evaluate((e) => e.getBoundingClientRect().top);
+        expect(Math.abs(top - both.bottom), 'the full sheet stands under the HUD').toBeLessThan(1);
       });
 
       test(`every price and chip fits: farm and Sich (×1, Max), «Культура» (${tag})`, async ({ page }) => {
