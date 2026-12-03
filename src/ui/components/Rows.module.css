@@ -245,18 +245,18 @@
   color: var(--ui-gain);
 }
 
-/* A button's price: the currency icon and the compact number, never split over two lines (M2-14) and never clipped
-   (`formatPrice` ≤ PRICE_MAX_CHARS fits `--buy-w` at normal text; at larger text the button grows). `overflow:
-   hidden` stays only as the box the icon snaps in (UI-15 review: without it the snapped icon lands a device px over
-   in the row baselines); it hides nothing — a price wider than its box is caught by its `scrollWidth` (row-hints,
-   large-text e2e). */
+/* A button's price: the currency icon and the compact number, never split over two lines (M2-14) and never clipped.
+   Its box is as wide as its content, never capped by the button: Linux Chromium sets each Press Start 2P glyph on whole
+   css px (10.667 → 11 at 360/390 normal text), so an 8-glyph price is 106 css, not 103.3, in a 104-css content box —
+   with `max-width: 100%` its own `overflow: hidden` cut the coin's left column and the last glyph's (UI-15 CI). It may
+   reach into the button's 3-px padding instead (Windows: 103.3, nothing moves). `overflow: hidden` stays only as the
+   box the icon snaps in (without it the snapped icon lands a device px over in the row baselines); it hides nothing
+   now — the box holds its content (large-text e2e measures rendered extents). */
 .price {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: calc(2 * var(--px));
-  max-width: 100%;
-  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
 }

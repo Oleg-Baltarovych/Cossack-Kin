@@ -81,9 +81,10 @@ const hudProblems = (page: Page) =>
     }
     for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]'))
       if (!/\/(с|s)$/u.test(e.textContent)) out.push(`no unit: ${e.textContent}`);
-    // A wrapped chip (`data-wrap`) draws the number and «/с» as two atomic boxes from its twin: the twin's line
-    // fragments are the lines — two, the first as wide as the number, the second as «/с» (a «/» left on the number's
-    // line would widen the first by a glyph and leave «с» alone).
+    // A wrapped chip (`data-wrap`: row 1 as a whole is short) draws the number and «/с» as two atomic boxes from its
+    // twin, and the grid then gives each chip what it can: a chip whose column holds both stays on one line (one
+    // fragment, number + «/с»), the other drops «/с» whole (two fragments: the number, then «/с»). A «/» left on the
+    // number's line would widen the first fragment by a glyph and leave «с» alone.
     for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"][data-wrap]')) {
       const twin = e.querySelector(':scope > [data-num]');
       if (!twin) {
@@ -92,10 +93,13 @@ const hudProblems = (page: Page) =>
       }
       const num = parseFloat(getComputedStyle(twin, '::before').width);
       const unit = parseFloat(getComputedStyle(twin, '::after').width);
+      const c = getComputedStyle(e);
+      const room = e.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
       const lines = [...twin.getClientRects()].map((r) => r.width);
-      if (lines.length !== 2 || Math.abs((lines[0] ?? 0) - num) > 0.5 || Math.abs((lines[1] ?? 0) - unit) > 0.5)
+      const want = num + unit <= room + 0.5 ? [num + unit] : [num, unit];
+      if (lines.length !== want.length || lines.some((w, k) => Math.abs(w - (want[k] ?? 0)) > 0.5))
         out.push(
-          `«/с» not on its own line: ${lines.map((w) => w.toFixed(2)).join(' | ')} vs ${num.toFixed(2)} / ${unit.toFixed(2)}`,
+          `«/с» lines ${lines.map((w) => w.toFixed(2)).join(' | ')} ≠ ${want.map((w) => w.toFixed(2)).join(' | ')} in ${room.toFixed(2)}`,
         );
     }
     // Row 2: each icon + number inside its half (never over the wind's middle) and inside the HUD; none meet.
