@@ -57,7 +57,6 @@
   "ui.hud.ducats": "Дукати",
   "ui.hud.glory": "Слава",
   "ui.hud.perSec": "+{value}/с",
-  "ui.hud.perSecShort": "+{value}",
   "ui.hud.cossacks": "Козаки {count}/{max}",
   "ui.hud.kharch": "Харч {value}",
   "ui.hud.defence": "Оборона +{value}%",

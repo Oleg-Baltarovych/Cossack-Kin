@@ -4,7 +4,8 @@
 // рушник), defence and the army's power — buttons too (UI-09): kharch and defence open a short explanation, the power
 // its sources. Each row clips its controls' tap boxes to its band (row 1 down to the middle of the gap, row 2 below
 // it), so no two tap boxes meet. Its height is fixed — 96 logical px under the safe area, the M4 HUD's at normal text (Q18:
-// `FRAMING.windowTop` and the world's framing stay) — and it is the shared token `--hud-h` on the root (plan M2-13):
+// `FRAMING.windowTop` and the world's framing stay; at larger text at least 96, taller only when its content needs it,
+// UI-15) — and it is the shared token `--hud-h` on the root (plan M2-13):
 // the tier banner stands under it and the full bottom sheet reaches up to it. Numbers are compact (Q16, `short`);
 // each value has its icon and, for screen readers, its word with the full number (SPEC §6.8: never a colour alone).
 import { memo, useLayoutEffect, useRef } from 'react';
@@ -49,14 +50,22 @@ function Amount({
   );
 }
 
+/** Where the amount goes in «+{value}/с» (a private-use mark, never text): the unit is split off to wrap, not drop. */
+const MARK = '\u{E000}';
+
 /**
  * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
- * compact rate (Q16) — at larger text without «/с» (row 1 has no room for two 11-glyph chips at 360, UI-08 review); its
- * name says the full one.
+ * compact rate (Q16) and its unit «/с» — never dropped (without it the rate reads as a total, UI-15 review). Its text
+ * is one plain span «+43,2млн/с» (one glyph run: the pixels of every HUD shot, and what a locator or a reading cursor
+ * finds). While row 1 is too short for both chips (`data-wrap`, `hudFit.ts`), that span steps aside (hidden, still
+ * measured) and a twin draws the number and «/с» as two atomic boxes from its data attributes, so «/с» drops under
+ * the number whole on every platform (a plain run may break only after «/»). Its name says the full rate.
  */
 function Rate({ field, what, rate }: { readonly field: SourceField; readonly what: string; readonly rate: Big }) {
   const { t, num, short } = useText();
   const open = useOpenSources();
+  const shown = short(rate);
+  const [head = '', unit = ''] = t('ui.hud.perSec', { value: MARK }).split(MARK);
   return (
     <button
       type="button"
@@ -67,8 +76,8 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
         open(field);
       }}
     >
-      <span className={styles.perSec}>{t('ui.hud.perSec', { value: short(rate) })}</span>
-      <span className={styles.perSecShort}>{t('ui.hud.perSecShort', { value: short(rate) })}</span>
+      <span className={styles.line}>{t('ui.hud.perSec', { value: shown })}</span>
+      <span className={styles.wrapped} aria-hidden="true" data-num={`${head}${shown}`} data-unit={unit} />
     </button>
   );
 }
@@ -114,6 +123,21 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
   const openSources = useOpenSources();
   const explain = useOpenExplain();
   const ref = useRef<HTMLElement>(null);
+  // Larger text and worst-case numbers (UI-15): row 1's rates wrap «/с», a row-2 half stacks — a lazy chunk (`hudFit`,
+  // the start scripts' budget); until it arrives the HUD keeps its one-line layout.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    let stop: (() => void) | null = null;
+    let live = true;
+    if (el)
+      void import('../hudFit.ts').then((m) => {
+        if (live) stop = m.fitHud(el);
+      });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, []);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;

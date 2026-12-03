@@ -87,6 +87,18 @@
   color: var(--ui-heading);
 }
 
+/* Larger text (UI-15): «Підвищити +1» outgrows the 112 floor — 6 px at its sides keep the words off the rim, as the
+   price sits inside a building row's wider button. */
+:global([data-text='large']) .buy {
+  padding-inline: calc(6 * var(--px));
+}
+
+/* Larger text (UI-15): the level under the name, as on the building rows — never flush against a long name. */
+:global([data-text='large']) .head {
+  flex-direction: column;
+  gap: calc(2 * var(--px));
+}
+
 /* A hero's title wraps (two lines on a phone, UI-14 / M4 #20): never cut with «…». */
 .title {
   color: var(--ui-desc);

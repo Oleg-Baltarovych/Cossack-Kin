@@ -155,7 +155,9 @@ function Row({
         {note !== null && (
           <p
             id={noteId}
-            className={[TONE_CLASS[live ? 'quiet' : tone] ?? '', noteHidden ? styles.hiddenNote : ''].join(' ').trim()}
+            className={[styles.tail, TONE_CLASS[live ? 'quiet' : tone] ?? '', noteHidden ? styles.hiddenNote : '']
+              .join(' ')
+              .trim()}
             data-note={noteHidden ? 'hidden' : undefined}
           >
             {/* A live shortage puts its icon next to its number (ShortBy). */}
@@ -170,31 +172,35 @@ function Row({
           </p>
         )}
       </div>
-      <button
-        ref={hop}
-        type="button"
-        className={styles.buy}
-        disabled={disabled}
-        aria-label={buyLabel}
-        aria-describedby={described === '' ? undefined : described}
-        onClick={onBuy}
-      >
-        {price}
-      </button>
-      {/* «Найвигідніше» on the row's top edge, over the button (UI-10 review): a badge in a fixed slot — the mark moving
+      {/* The button and its badge: at normal text the box is `display: contents` (the badge rides the row's top rim);
+          at larger text it is the price's own cell under the name (UI-15) and the badge sits on the button's top edge. */}
+      <span className={styles.buyBox}>
+        <button
+          ref={hop}
+          type="button"
+          className={styles.buy}
+          disabled={disabled}
+          aria-label={buyLabel}
+          aria-describedby={described === '' ? undefined : described}
+          onClick={onBuy}
+        >
+          {price}
+        </button>
+        {/* «Найвигідніше» on the row's top edge, over the button (UI-10 review): a badge in a fixed slot — the mark moving
           never changes a row's height or shifts the list. */}
-      {best && (
-        <>
-          {/* The badge's short word fits over the button on 360 (12 glyphs would cover the level); readers hear the
+        {best && (
+          <>
+            {/* The badge's short word fits over the button on 360 (12 glyphs would cover the level); readers hear the
               full «Найвигідніше». */}
-          <span className={styles.badge} aria-hidden="true" data-badge="">
-            <span className={styles.badgeText}>{t('ui.hint.bestShort')}</span>
-          </span>
-          <span id={bestId} hidden>
-            {t('ui.hint.best')}
-          </span>
-        </>
-      )}
+            <span className={styles.badge} aria-hidden="true" data-badge="">
+              <span className={styles.badgeText}>{t('ui.hint.bestShort')}</span>
+            </span>
+            <span id={bestId} hidden>
+              {t('ui.hint.best')}
+            </span>
+          </>
+        )}
+      </span>
     </li>
   );
 }

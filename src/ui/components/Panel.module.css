@@ -76,7 +76,9 @@
   gap: calc(2 * var(--px));
   min-width: var(--tap, 44px);
   min-height: var(--tap, 44px);
-  padding: calc(3 * var(--px)) calc(3 * var(--px));
+  /* 4 px at the sides: the selected frame is 3 px (crimson 2 + lit line 1), so a label keeps 1 px inside it (UI-15:
+     «Culture» touched it at 360 en larger text; 5 px overflows the bar there — 5 en labels = 307 css). */
+  padding: calc(3 * var(--px)) calc(4 * var(--px));
   font: inherit;
   word-spacing: inherit;
   color: var(--ui-desc);
@@ -325,6 +327,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Larger text (UI-15): the list is the grid its rows subgrid into — the text, then the price column as wide as the
+   list's widest price (Rows.module.css), 6 px apart. */
+:global([data-text='large']) .list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: calc(6 * var(--px));
 }
 
 /* Something to claim (M2-25, SPEC §6.7): a 4×4 crimson dot with an ink rim at the tab's top right. */

@@ -40,13 +40,18 @@
   padding-block: 0;
 }
 
+/* Larger text: a three-line strip (en «0 of 1» wraps) outgrows its tap target and met the tab beam's teeth, which
+   hang 2 px into the sheet — 3 px off the edges (the half-sheet peek is measured at normal). */
+:global([data-text='large']) .compact {
+  padding-block: calc(3 * var(--px));
+}
+
 .line + .line {
   border-top: var(--px) solid var(--ui-frame);
 }
 
 .text {
   flex: 1;
-  min-width: 0;
   display: grid;
   gap: calc(2 * var(--px));
 }
@@ -162,18 +167,36 @@
   composes: srOnly from '../a11y.module.css';
 }
 
-/* «Завдання» page (UI-11): a line keeps its tokens whole — at larger text on 360 «Наказ кошового: 1 з 1» and «Забрати»
-   do not fit side by side, so the button drops under the text (right-aligned) rather than cut the token. */
-.board .line {
+/* A line keeps its tokens whole (UI-11 page, UI-15 strip, audit #21): where the longest token and the action group
+   («Забрати», on the strip also the buy-amount chip) do not fit side by side (larger text on 360: «3 хвилини слави»,
+   «Наказ кошового: 1 з 1») the group drops under the text whole, right-aligned, its controls one height with their
+   bottoms in line — rather than a token running under a button. With no claim the strip's group is the chip alone. */
+.line {
   flex-wrap: wrap;
 }
 
-.board .text {
+.text {
   min-width: min-content;
 }
 
-.board .claim {
+.actions {
+  flex: none;
   margin-left: auto;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* 8 px from «Забрати» to the chip and from the words to a chip alone, kept as the 6 + 2 px they were before the chip
+   joined the line (the line's padding + the head's gap, each rounded on its own — one 8-px length lands a device px
+   over at 412@3.5). The chip ends on the line's 6-px padding: the price buttons' right edge (Panel's own margin is
+   for «Культура»). */
+.actions > [data-claim]:has(+ button) {
+  margin-right: calc(6 * var(--px));
+}
+
+.actions > button:not([data-claim]) {
+  margin-right: 0;
+  margin-left: calc(2 * var(--px));
 }
 
 /* The icon's 18×18 socket on the page (a sunken `card`; FrameArt host: positioned, isolated, no border). */

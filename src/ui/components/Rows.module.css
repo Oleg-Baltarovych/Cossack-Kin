@@ -1,5 +1,7 @@
-/* Building rows: text on the left, the buy button on the right (≥ 44 pt tap target). */
+/* Building rows: text on the left, the buy button on the right (≥ 44 pt tap target). `--buy-w`: the buy button's
+   width at normal text and its floor at larger text (the «Найкраще» plate's slot too). */
 .row {
+  --buy-w: calc(112 * var(--px));
   position: relative;
   isolation: isolate;
   display: flex;
@@ -87,9 +89,6 @@
 
 .head {
   margin: 0;
-}
-
-.head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -166,7 +165,7 @@
   z-index: 1;
   top: 0;
   right: calc(6 * var(--px));
-  width: calc(112 * var(--px));
+  width: var(--buy-w);
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -208,6 +207,11 @@
   right: calc(2 * var(--px));
 }
 
+/* The row's note (reason, shortage, lock): its own grid line under the row at larger text. */
+.tail {
+  margin: 0;
+}
+
 /* A ducat shortage below the nearest one: read out with its button (aria-describedby), not shown (M4-16a). */
 .hiddenNote {
   composes: srOnly from '../a11y.module.css';
@@ -241,21 +245,25 @@
   color: var(--ui-gain);
 }
 
-/* A button's price: the currency icon and the compact number, never split over two lines (M2-14). */
+/* A button's price: the currency icon and the compact number, never split over two lines (M2-14) and never clipped.
+   Its box is as wide as its content, never capped by the button: Linux Chromium sets each Press Start 2P glyph on whole
+   css px (10.667 → 11 at 360/390 normal text), so an 8-glyph price is 106 css, not 103.3, in a 104-css content box —
+   with `max-width: 100%` its own `overflow: hidden` cut the coin's left column and the last glyph's (UI-15 CI). It may
+   reach into the button's 3-px padding instead (Windows: 103.3, nothing moves). `overflow: hidden` stays only as the
+   box the icon snaps in (without it the snapped icon lands a device px over in the row baselines); it hides nothing
+   now — the box holds its content (large-text e2e measures rendered extents). */
 .price {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: calc(2 * var(--px));
-  max-width: 100%;
-  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
 }
 
 .buy {
   flex: none;
-  width: calc(112 * var(--px));
+  width: var(--buy-w);
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px));
   font: inherit;
@@ -269,10 +277,87 @@
   cursor: pointer;
 }
 
-/* Larger text: every button takes the width of the longest compact price (PRICE_MAX_CHARS glyphs + the icon), so the
-   column keeps one left edge and no price is cut (UI-10 review); the words beside it wrap instead. */
+/* The button and its badge: no box of their own at normal text (the badge's slot is the row's top rim). */
+.buyBox {
+  display: contents;
+}
+
+/* Larger text (UI-15, audit H2): the name takes the row's whole width and the price stands under it, on the right,
+   beside the level and the gain; the note (a whole «Бракує 9,74млрд» token is wider than the price's neighbour) runs
+   under both across the row. The row is a subgrid of its list (Panel `.list`): the price column is the list's widest
+   price and plate (`auto`, at least `--buy-w`), so every button of a list has one width and both edges line up. The
+   text block and the head lend their items to the grid; the button's cell spans down to a flexible row, so a short
+   text column keeps its lines at the top while the button centres on it. Lines 2 px apart (normal text: 3). */
+:global([data-text='large']) .row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: auto auto auto 1fr auto;
+  /* The flex row's 6-px gap stays between the columns only; lines are spaced by their own margins. */
+  row-gap: 0;
+}
+
+:global([data-text='large']) .text,
+:global([data-text='large']) .head {
+  display: contents;
+}
+
+:global([data-text='large']) .name {
+  grid-area: 1 / 1 / 2 / -1;
+}
+
+:global([data-text='large']) .level {
+  grid-area: 2 / 1;
+  justify-self: start;
+  margin: calc(2 * var(--px)) 0 0;
+}
+
+/* «+1,26/с  ×2 через 18 рів.» on the name's left edge, wrapping under it. */
+:global([data-text='large']) .info {
+  grid-area: 3 / 1;
+  justify-content: flex-start;
+  margin-top: calc(2 * var(--px));
+  row-gap: var(--px);
+}
+
+:global([data-text='large']) .milestone {
+  margin-left: 0;
+}
+
+:global([data-text='large']) .desc {
+  line-height: 1.25;
+}
+
+:global([data-text='large']) .tail {
+  grid-area: 5 / 1 / 6 / -1;
+  margin-top: calc(2 * var(--px));
+}
+
+/* The button and the plate share one cell (the wider sets it; the button stretches): the plate is lifted onto the
+   button's top edge by a translate, which takes no room. */
+:global([data-text='large']) .buyBox {
+  grid-area: 2 / 2 / 5 / 3;
+  align-self: center;
+  display: grid;
+  min-width: var(--buy-w);
+  margin-top: calc(2 * var(--px));
+}
+
+:global([data-text='large']) .buyBox > * {
+  grid-area: 1 / 1;
+}
+
 :global([data-text='large']) .buy {
-  width: max(calc(112 * var(--px)), calc(8em + 26 * var(--px)));
+  width: auto;
+}
+
+:global([data-text='large']) .badge {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: auto;
+  align-self: start;
+  translate: 0 calc(-100% + 3 * var(--px));
 }
 
 .buy:active:not(:disabled) {

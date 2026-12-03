@@ -73,15 +73,16 @@ function stop(): void {
 }
 
 /**
- * Runs `job` on `el` now, again after the next layout, and then (with every other box) whenever `el` or an ancestor
- * resizes, the window resizes or fonts load. Returns the stop function.
+ * Runs `job` on `el` now, again after the next layout, and then (with every other box) whenever `el`, an ancestor or
+ * one of the `extra` boxes the job reads (descendants whose size moves without `el`'s) resizes, the window resizes or
+ * fonts load. Returns the stop function.
  */
-export function observeLayout<R>(el: HTMLElement, job: LayoutJob<R>): () => void {
+export function observeLayout<R>(el: HTMLElement, job: LayoutJob<R>, extra: readonly Element[] = []): () => void {
   if (entries.size === 0) start();
   // The box itself too: a newly observed element gets one notification after the next layout, so every box is measured
   // again once the page around it has settled (a per-box observer did that for free; without it a box whose ancestors
   // were already watched kept its mount-time snap — 412@3.5 culture icons 1 device px off on CI, UI-06 review).
-  const targets: Element[] = [el];
+  const targets: Element[] = [el, ...extra];
   for (let a = el.parentElement; a; a = a.parentElement) targets.push(a);
   // A job's result type is its own; the registry only passes it from read to write.
   const entry: Entry = { job: job as LayoutJob<unknown>, targets };
