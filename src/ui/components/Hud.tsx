@@ -137,15 +137,13 @@ function useStack(side: RefObject<HTMLUListElement | null>, anchor: RefObject<HT
       el,
       {
         read: () => {
-          const gap = (e: Element): number => Number.parseFloat(getComputedStyle(e).columnGap) || 0;
+          // Each part, the column gaps between a button's parts and between the side's buttons (every side has one).
+          const gap = (e: Element): number => parseFloat(getComputedStyle(e).columnGap) || 0;
           const width = (p: HTMLElement): number => p.getBoundingClientRect().width;
-          const buttons = [...el.querySelectorAll<HTMLElement>(':scope > li > button')];
-          const line = buttons.reduce(
-            (sum, b) => {
-              const own = parts.filter((p) => p.parentElement === b);
-              return sum + own.reduce((w, p) => w + width(p), 0) + gap(b) * Math.max(0, own.length - 1);
-            },
-            gap(el) * Math.max(0, buttons.length - 1),
+          const buttons = [...el.querySelectorAll(':scope > li > button')];
+          const line = parts.reduce(
+            (sum, p) => sum + width(p) + (p.previousElementSibling ? gap(p.parentElement ?? el) : 0),
+            gap(el) * (buttons.length - 1),
           );
           // Layout rounds to 1/64 css px.
           const stack = line > el.clientWidth + 0.5;
@@ -156,10 +154,7 @@ function useStack(side: RefObject<HTMLUListElement | null>, anchor: RefObject<HT
           return { stack, at: Math.round(Math.max(0, Math.min(want, room))) };
         },
         write: (next) => {
-          if (shown?.stack !== next.stack) {
-            if (next.stack) el.dataset['stack'] = '';
-            else delete el.dataset['stack'];
-          }
+          if (shown?.stack !== next.stack) el.toggleAttribute('data-stack', next.stack);
           if (shown?.at !== next.at) el.style.setProperty('--stack-at', `${String(next.at)}px`);
           shown = next;
         },
