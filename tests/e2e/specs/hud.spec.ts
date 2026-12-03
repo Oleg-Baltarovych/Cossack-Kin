@@ -220,9 +220,9 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
       await page.evaluate((t) => window.__CK_GAME__?.prefs.set({ text: t }), text);
       await expect(page.locator('html')).toHaveAttribute('data-text', text);
       // The widest compact forms (`formatPrice`, ≤ 8 glyphs; the game is frozen, nothing rewrites them).
-      const problems = await page.evaluate(() => {
+      await page.evaluate(() => {
         const header = document.querySelector('header');
-        if (!header) return ['no HUD'];
+        if (!header) return;
         for (const e of header.querySelectorAll('[data-counter]')) e.textContent = '99,9тис.';
         // Row 1's rate chips only (`data-chip` = their sources field); row 2's buttons are another test's. The number
         // in the plain line and its wrapping twin; «/с» stays (UI-15: it wraps under the number when the row is short).
@@ -232,22 +232,39 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
           if (line) line.textContent = `+99,9тис.${twin?.dataset['unit'] ?? ''}`;
           if (twin) twin.dataset['num'] = '+99,9тис.';
         }
-        const box = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
-        const [ducats, glory] = [...header.querySelectorAll('p')].map((p) => box(p.querySelector('span:last-of-type')));
-        const gear = box(header.querySelector('button[aria-label]:not([data-chip])'));
-        const inner = header.getBoundingClientRect();
-        const out: string[] = [];
-        if (!ducats || !glory) return ['no currency blocks'];
-        if (ducats.right > glory.left + 0.5)
-          out.push(`ducats ${ducats.right.toFixed(1)} over glory ${glory.left.toFixed(1)}`);
-        if (glory.right > gear.left + 0.5)
-          out.push(`glory ${glory.right.toFixed(1)} over the gear ${gear.left.toFixed(1)}`);
-        if (gear.right > inner.right) out.push('gear past the HUD');
-        for (const e of header.querySelectorAll<HTMLElement>('[data-counter], [data-chip$="Mult"]'))
-          if (e.scrollWidth > e.clientWidth + 0.5) out.push(`cut: ${e.textContent}`);
-        return out;
       });
-      expect(problems, text).toEqual([]);
+      // The row re-measures after the next layout (`hudFit`, a ResizeObserver): poll until it holds.
+      const problems = () =>
+        page.evaluate(() => {
+          const header = document.querySelector('header');
+          if (!header) return ['no HUD'];
+          const box = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
+          const [ducats, glory] = [...header.querySelectorAll('p')].map((p) =>
+            box(p.querySelector('span:last-of-type')),
+          );
+          const gear = box(header.querySelector('button[aria-label]:not([data-chip])'));
+          const inner = header.getBoundingClientRect();
+          const out: string[] = [];
+          if (!ducats || !glory) return ['no currency blocks'];
+          if (ducats.right > glory.left + 0.5)
+            out.push(`ducats ${ducats.right.toFixed(1)} over glory ${glory.left.toFixed(1)}`);
+          if (glory.right > gear.left + 0.5)
+            out.push(`glory ${glory.right.toFixed(1)} over the gear ${gear.left.toFixed(1)}`);
+          if (gear.right > inner.right) out.push('gear past the HUD');
+          for (const e of header.querySelectorAll<HTMLElement>('[data-counter]'))
+            if (e.scrollWidth > e.clientWidth + 0.5) out.push(`cut: ${e.textContent}`);
+          // A chip's visible words (its plain line, or the wrapping twin's lines) inside the chip, ½ device px.
+          const tol = 0.5 / devicePixelRatio;
+          for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]')) {
+            const c = e.getBoundingClientRect();
+            const shown = e.hasAttribute('data-wrap')
+              ? [...(e.querySelector(':scope > [data-num]')?.getClientRects() ?? [])]
+              : [box(e.querySelector(':scope > span:first-child'))];
+            if (shown.some((r) => r.left < c.left - tol || r.right > c.right + tol)) out.push(`cut: ${e.textContent}`);
+          }
+          return out;
+        });
+      await expect.poll(problems, text).toEqual([]);
     }
   });
 

@@ -119,8 +119,8 @@
   white-space: nowrap;
 }
 
-/* Row 1 too short for both chips on one line each (larger text, `data-wrap` from Hud `useRateWrap`): the plain line
-   steps out of the flow, hidden but still laid out on one line (`useRateWrap` measures it), and its twin draws the
+/* Row 1 too short for both chips on one line each (larger text, `data-wrap` from `hudFit.ts`): the plain line
+   steps out of the flow, hidden but still laid out on one line (`hudFit.ts` measures it), and its twin draws the
    number and «/с» as two atomic boxes — the break between them is the chip's only one, «/с» drops whole. */
 .wrapped {
   display: none;
@@ -260,7 +260,7 @@
   outline-offset: var(--px);
 }
 
-/* A side that one line does not hold (UI-15, `data-stack` from Hud.tsx `useStack`): its items one over the other,
+/* A side that one line does not hold (UI-15, `data-stack` from `hudFit.ts`): its items one over the other,
    2 px apart — kharch over the Cossacks inside their one button, defence over power as two buttons. Two 16-px lines
    fit the band at both text sizes (with a wrapped «/с» in row 1 too, the HUD grows at larger text). The two buttons
    split the band at the middle of the gap: the upper one's tap box runs up to the band's top, the lower one's down to
@@ -271,8 +271,8 @@
   row-gap: calc(2 * var(--px));
 }
 
-/* `row-gap` only: `useStack` measures the one-line width with the column gaps, which stay as they were. The items stand
-   on one icon column under row 1's icon on that side (`--stack-at` from `useStack`); the tap box stays the whole slot
+/* `row-gap` only: `hudFit.ts` measures the one-line width with the column gaps, which stay as they were. The items stand
+   on one icon column under row 1's icon on that side (`--stack-at` from `hudFit.ts`); the tap box stays the whole slot
    (the `.stat`'s). */
 .side[data-stack] .stat {
   justify-content: flex-start;

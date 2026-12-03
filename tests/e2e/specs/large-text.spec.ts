@@ -81,8 +81,9 @@ const hudProblems = (page: Page) =>
     }
     for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"]'))
       if (!/\/(с|s)$/u.test(e.textContent)) out.push(`no unit: ${e.textContent}`);
-    // A wrapped chip (`data-wrap`) draws the number and «/с» as two boxes: its content is exactly as wide as the wider
-    // of them — «/с» left the number's line whole (a «/» left behind would widen it by a glyph, a lone «с» narrow it).
+    // A wrapped chip (`data-wrap`) draws the number and «/с» as two atomic boxes from its twin: the twin's line
+    // fragments are the lines — two, the first as wide as the number, the second as «/с» (a «/» left on the number's
+    // line would widen the first by a glyph and leave «с» alone).
     for (const e of header.querySelectorAll<HTMLElement>('[data-chip$="Mult"][data-wrap]')) {
       const twin = e.querySelector(':scope > [data-num]');
       if (!twin) {
@@ -91,10 +92,11 @@ const hudProblems = (page: Page) =>
       }
       const num = parseFloat(getComputedStyle(twin, '::before').width);
       const unit = parseFloat(getComputedStyle(twin, '::after').width);
-      const c = getComputedStyle(e);
-      const content = e.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
-      if (Math.abs(content - Math.max(num, unit)) > 0.5)
-        out.push(`«/с» not on its own line: ${content.toFixed(2)} vs ${num.toFixed(2)} / ${unit.toFixed(2)}`);
+      const lines = [...twin.getClientRects()].map((r) => r.width);
+      if (lines.length !== 2 || Math.abs((lines[0] ?? 0) - num) > 0.5 || Math.abs((lines[1] ?? 0) - unit) > 0.5)
+        out.push(
+          `«/с» not on its own line: ${lines.map((w) => w.toFixed(2)).join(' | ')} vs ${num.toFixed(2)} / ${unit.toFixed(2)}`,
+        );
     }
     // Row 2: each icon + number inside its half (never over the wind's middle) and inside the HUD; none meet.
     const wind = header.querySelector('ul + p');
