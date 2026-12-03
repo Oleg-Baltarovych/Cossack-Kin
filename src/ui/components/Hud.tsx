@@ -7,11 +7,12 @@
 // `FRAMING.windowTop` and the world's framing stay) — and it is the shared token `--hud-h` on the root (plan M2-13):
 // the tier banner stands under it and the full bottom sheet reaches up to it. Numbers are compact (Q16, `short`);
 // each value has its icon and, for screen readers, its word with the full number (SPEC §6.8: never a colour alone).
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useRef, type RefObject } from 'react';
 import { Big } from '../../core/big.ts';
 import { hudView } from '../../core/selectors.ts';
 import { sameView, useGame } from '../hooks/useGame.ts';
 import { useCounter } from '../hooks/useCounter.ts';
+import { observeLayout } from '../hooks/observeLayout.ts';
 import { useText } from '../hooks/useText.ts';
 import { useOpenExplain, useOpenSources, type SourceField } from '../sources.ts';
 import { FrameArt } from './FrameArt.tsx';
@@ -108,12 +109,55 @@ function HudButton({
   );
 }
 
+/**
+ * Row 2's halves in two lines when one does not hold them (UI-15): a side is half the row less the wind's tap-wide
+ * middle (151 css px at 360), and the worst compact numbers — or kharch with the Cossacks at larger text — need more.
+ * Rather than clip or shrink the text, the side's items stand one over the other (`data-stack`): kharch over the
+ * Cossacks inside their button, defence over power as two buttons that split the band between them. The test is the
+ * one-line width of the items — the same in both arrangements, so the switch never flips back by itself; it reruns
+ * when an item or the row resizes (numbers, text size, fonts, rotation).
+ */
+function useStack(side: RefObject<HTMLUListElement | null>): void {
+  useLayoutEffect(() => {
+    const el = side.current;
+    if (!el) return undefined;
+    const job = {
+      read: (): boolean => {
+        const gap = (e: Element): number => Number.parseFloat(getComputedStyle(e).columnGap) || 0;
+        const buttons = [...el.querySelectorAll<HTMLElement>(':scope > li > button')];
+        const line = buttons.reduce((sum, b) => {
+          const parts = [...b.querySelectorAll<HTMLElement>(':scope > span:not(:last-child)')];
+          const own = parts.reduce((w, p) => w + p.getBoundingClientRect().width, 0);
+          return sum + own + gap(b) * Math.max(0, parts.length - 1);
+        }, gap(el) * Math.max(0, buttons.length - 1));
+        // Layout rounds to 1/64 css px.
+        return line > el.clientWidth + 0.5;
+      },
+      write: (stack: boolean): void => {
+        if (stack) el.dataset['stack'] = '';
+        else delete el.dataset['stack'];
+      },
+    };
+    const stops = [el, ...el.querySelectorAll<HTMLElement>(':scope > li > button > span:not(:last-child)')].map((t) =>
+      observeLayout(t, job),
+    );
+    return () => {
+      for (const stop of stops) stop();
+    };
+    // The items keep their elements (keys are icons): their resizes reach the job without a re-register per tick.
+  }, [side]);
+}
+
 export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () => void }) {
   const v = useGame(hudView, sameView);
   const { t, num, short } = useText();
   const openSources = useOpenSources();
   const explain = useOpenExplain();
   const ref = useRef<HTMLElement>(null);
+  const left = useRef<HTMLUListElement>(null);
+  const right = useRef<HTMLUListElement>(null);
+  useStack(left);
+  useStack(right);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -171,7 +215,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
         </button>
       </div>
       <div className={styles.row2}>
-        <ul className={styles.side}>
+        <ul ref={left} className={styles.side}>
           {/* Kharch and the Cossacks it feeds: one tap target, the window explains both (UI-09 review). */}
           <HudButton
             chip="kharch"
@@ -195,7 +239,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           <Icon id={`wind-${v.wind}`} />
           <span className={styles.exact}>{t('ui.hud.wind', { wind: t(`wind.${v.wind}`) })}</span>
         </p>
-        <ul className={styles.side}>
+        <ul ref={right} className={styles.side}>
           <HudButton
             chip="defence"
             parts={[{ icon: 'defence', shown: t('ui.hud.pct', { value: num(v.defencePct) }) }]}

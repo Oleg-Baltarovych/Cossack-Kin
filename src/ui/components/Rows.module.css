@@ -269,10 +269,67 @@
   cursor: pointer;
 }
 
-/* Larger text: every button takes the width of the longest compact price (PRICE_MAX_CHARS glyphs + the icon), so the
-   column keeps one left edge and no price is cut (UI-10 review); the words beside it wrap instead. */
+/* The button and its badge: no box of their own at normal text (the badge's slot is the row's top rim). */
+.buyBox {
+  display: contents;
+}
+
+/* Larger text (UI-15, audit H2): the name takes the row's whole width and the price stands under it, on the right — its
+   column only as wide as its price (`min-content`, at least the normal 112) — beside the level, the gain and the
+   note. Spread over a grid (the text block and the head lend their items to it); the button's cell spans down to a
+   flexible last row, so a short text column keeps its lines at the top while the button centres on it. */
+:global([data-text='large']) .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto 1fr;
+  column-gap: calc(6 * var(--px));
+}
+
+:global([data-text='large']) .text,
+:global([data-text='large']) .head {
+  display: contents;
+}
+
+:global([data-text='large']) .name {
+  grid-area: 1 / 1 / 2 / -1;
+}
+
+:global([data-text='large']) .level {
+  grid-area: 2 / 1;
+  justify-self: start;
+  margin: calc(3 * var(--px)) 0 0;
+}
+
+:global([data-text='large']) .info {
+  grid-area: 3 / 1;
+  margin-top: calc(3 * var(--px));
+}
+
+:global([data-text='large']) .row > .text > p:not(.head) {
+  grid-area: 4 / 1;
+  margin-top: calc(3 * var(--px));
+}
+
+:global([data-text='large']) .buyBox {
+  grid-area: 2 / 2 / -1 / 3;
+  align-self: center;
+  position: relative;
+  display: block;
+  margin-top: calc(3 * var(--px));
+}
+
 :global([data-text='large']) .buy {
-  width: max(calc(112 * var(--px)), calc(8em + 26 * var(--px)));
+  width: auto;
+  min-width: calc(112 * var(--px));
+}
+
+/* The badge on the button's top edge (its cell has the row's top rim and the name above it). */
+:global([data-text='large']) .badge {
+  top: auto;
+  bottom: calc(100% - 3 * var(--px));
+  left: 0;
+  right: 0;
+  width: auto;
 }
 
 .buy:active:not(:disabled) {

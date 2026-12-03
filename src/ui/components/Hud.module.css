@@ -174,7 +174,8 @@
    top; the band reaches the HUD's lower edge. */
 .row2 {
   display: grid;
-  grid-template-columns: 1fr var(--tap, 44px) 1fr;
+  /* `minmax(0, …)`: a side never widens past its half (over the wind's middle) — what one line cannot hold stacks. */
+  grid-template-columns: minmax(0, 1fr) var(--tap, 44px) minmax(0, 1fr);
   align-content: start;
   align-items: center;
   padding-top: calc(6.5 * var(--px));
@@ -232,6 +233,30 @@
 .statButton:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
+}
+
+/* A side that one line does not hold (UI-15, `data-stack` from Hud.tsx `useStack`): its items one over the other,
+   2 px apart — kharch over the Cossacks inside their one button, defence over power as two buttons. Two 16-px lines
+   fit the band at both text sizes (the HUD stays 96). The two buttons split the band at the middle of the gap: the
+   upper one's tap box runs up to the band's top, the lower one's down to the HUD's edge. */
+.side[data-stack] {
+  flex-direction: column;
+  align-items: stretch;
+  row-gap: calc(2 * var(--px));
+}
+
+/* `row-gap` only: `useStack` measures the one-line width with the column gaps, which stay as they were. */
+.side[data-stack] .statButton {
+  flex-direction: column;
+  row-gap: calc(2 * var(--px));
+}
+
+.side[data-stack] .stat:first-child:not(:last-child) .statButton::after {
+  bottom: calc(-1 * var(--px));
+}
+
+.side[data-stack] .stat:last-child:not(:first-child) .statButton::after {
+  top: calc(-1 * var(--px));
 }
 
 /* An icon and its number. */

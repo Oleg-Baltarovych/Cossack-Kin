@@ -46,7 +46,6 @@
 
 .text {
   flex: 1;
-  min-width: 0;
   display: grid;
   gap: calc(2 * var(--px));
 }
@@ -162,17 +161,18 @@
   composes: srOnly from '../a11y.module.css';
 }
 
-/* «Завдання» page (UI-11): a line keeps its tokens whole — at larger text on 360 «Наказ кошового: 1 з 1» and «Забрати»
-   do not fit side by side, so the button drops under the text (right-aligned) rather than cut the token. */
-.board .line {
+/* A line keeps its tokens whole (UI-11 page, UI-15 strip, audit #21): where the longest token and «Забрати» do not fit
+   side by side (larger text on 360: «3 хвилини слави», «Наказ кошового: 1 з 1») the button drops under the text,
+   right-aligned, rather than the token running under it. */
+.line {
   flex-wrap: wrap;
 }
 
-.board .text {
+.text {
   min-width: min-content;
 }
 
-.board .claim {
+.claim {
   margin-left: auto;
 }
 
