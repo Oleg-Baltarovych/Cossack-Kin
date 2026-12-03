@@ -97,6 +97,13 @@ export function findLeaks(text: string): Leak[] {
  */
 export const START_CHUNK_BUDGET_BYTES = 500_000;
 
+/**
+ * M4.5 AC 7: the production start scripts stay at most 491 000 B: the 500 kB budget minus the room the later milestones
+ * need. `pnpm check:dist` holds the production build to it; startup.spec holds the test build to it plus that build’s
+ * debug code.
+ */
+export const PROD_START_CEILING_BYTES = 491_000;
+
 const attr = (tag: string, name: string): string | undefined =>
   new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i').exec(tag)?.[2];
 
@@ -117,8 +124,14 @@ export function entryScripts(html: string): string[] {
   return paths;
 }
 
-/** Start scripts missing from dist/ or over the budget together; `sizeOf(path)` = raw bytes, undefined if absent. */
-export function checkEntryChunks(html: string, sizeOf: (path: string) => number | undefined): string[] {
+/**
+ * Start scripts missing from dist/ or over `budget` together; `sizeOf(path)` = raw bytes, undefined if absent.
+ */
+export function checkEntryChunks(
+  html: string,
+  sizeOf: (path: string) => number | undefined,
+  budget: number = START_CHUNK_BUDGET_BYTES,
+): string[] {
   const paths = entryScripts(html);
   if (paths.length === 0) return ['index.html has no entry <script src>'];
   const problems: string[] = [];
@@ -128,9 +141,9 @@ export function checkEntryChunks(html: string, sizeOf: (path: string) => number 
     if (size === undefined) problems.push(`start chunk ${path} is missing`);
     else total += size;
   }
-  if (total > START_CHUNK_BUDGET_BYTES)
+  if (total > budget)
     problems.push(
-      `start chunks (${paths.join(', ')}) are ${String(total)} bytes > ${String(START_CHUNK_BUDGET_BYTES)} (lazy-load the rest, M2-04)`,
+      `start chunks (${paths.join(', ')}) are ${String(total)} bytes > ${String(budget)} (lazy-load the rest, M2-04)`,
     );
   return problems;
 }

@@ -3,7 +3,7 @@
 // while the world cannot load, and the world must still reach `data-ready` under the strict CSP once they are released.
 import type { Route } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { entryScripts, START_CHUNK_BUDGET_BYTES } from '../../../tools/lib/dist-leaks.ts';
+import { entryScripts, PROD_START_CEILING_BYTES, START_CHUNK_BUDGET_BYTES } from '../../../tools/lib/dist-leaks.ts';
 import { waitReady } from '../helpers/world.ts';
 
 /** In every Pixi v8 module that logs (`[PixiJS] …`, `PixiJS Error: …`); never in our own code. */
@@ -16,12 +16,11 @@ const PIXI_MARKER = 'PixiJS';
 const DEBUG_CHUNK = /^assets\/__debug-[\w-]+\.js$/;
 
 /**
- * M4.5 AC 7: the production start scripts stay ≤ 491 000 B (check:dist's 500 000 minus the room the later milestones
- * need). This serves the test build, which differs from production only by the debug code the start scripts keep
+ * M4.5 AC 7: the production start scripts stay ≤ `PROD_START_CEILING_BYTES` (check:dist holds prod to it). This serves
+ * the test build, which differs from production only by the debug code the start scripts keep
  * (measured UI-16: prod 490 400 B, test 493 516 B = +3 116 B): the same ceiling plus that overhead (rounded up to
  * 3 200). A rise of the overhead itself trips this too: say so in the commit and raise it with the reason.
  */
-const PROD_START_CEILING_BYTES = 491_000;
 const TEST_BUILD_START_OVERHEAD_BYTES = 3_200;
 
 declare global {

@@ -25,6 +25,8 @@ test.describe('UI-16 tab bar (AC 6)', () => {
     uk: ['Хутір', 'Січ', 'Культура', 'Край', 'Ще'],
     en: ['Farm', 'Sich', 'Culture', 'Land', 'More'],
   } as const;
+  /** The condition «Край» is described by (`ui.kray.soon`). */
+  const KRAY_WHY = { uk: 'Відкриється з Розквітом краю', en: "Opens with the land's Bloom" } as const;
   for (const lang of ['uk', 'en'] as const)
     test(`one tablist of five tabs; «Край» (${NAMES[lang][3]}) is aria-disabled with its condition (${lang})`, async ({
       page,
@@ -44,7 +46,7 @@ test.describe('UI-16 tab bar (AC 6)', () => {
         const ids = e.getAttribute('aria-describedby')?.split(' ') ?? [];
         return ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
       });
-      expect(description.trim().length, 'the condition of «Край»').toBeGreaterThan(0);
+      expect(description.trim(), 'the condition of «Край»').toBe(KRAY_WHY[lang]);
     });
 });
 
