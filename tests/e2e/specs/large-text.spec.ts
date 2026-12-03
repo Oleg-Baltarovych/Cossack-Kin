@@ -286,7 +286,17 @@ test.describe('UI-15 larger text: nothing cut', () => {
             const r = t.getBoundingClientRect();
             if (bar && (r.left < bar.left - 0.5 || r.right > bar.right + 0.5))
               problems.push(`${label.textContent}: out`);
+            if (r.left < -0.5 || r.right > innerWidth + 0.5) problems.push(`${label.textContent}: off screen`);
+            // At least 1 px between a label and the selected frame (3 px: crimson 2 + lit line 1).
+            const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
+            const l = label.getBoundingClientRect();
+            if (Math.min(l.left - r.left, r.right - l.right) < 4 * px - 0.5)
+              problems.push(`${label.textContent}: ${(l.left - r.left).toFixed(1)} px to the tab's edge`);
           }
+          if (document.documentElement.scrollWidth > innerWidth) problems.push('page scrolls sideways');
+          // Five labels too wide for the bar widen it past the screen (the sheet then scrolls by a px, 360 en).
+          if (bar && (bar.left < -0.5 || bar.right > innerWidth + 0.5))
+            problems.push('the bar is wider than the screen');
           return problems;
         });
         expect(out).toEqual([]);

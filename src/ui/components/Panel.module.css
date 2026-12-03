@@ -76,9 +76,9 @@
   gap: calc(2 * var(--px));
   min-width: var(--tap, 44px);
   min-height: var(--tap, 44px);
-  /* 5 px at the sides: the selected frame is 3 px (crimson 2 + lit line 1), so a label keeps 2 px inside it (UI-15:
-     «Culture» touched it at 360 en larger text). */
-  padding: calc(3 * var(--px)) calc(5 * var(--px));
+  /* 4 px at the sides: the selected frame is 3 px (crimson 2 + lit line 1), so a label keeps 1 px inside it (UI-15:
+     «Culture» touched it at 360 en larger text; 5 px overflows the bar there — 5 en labels = 307 css). */
+  padding: calc(3 * var(--px)) calc(4 * var(--px));
   font: inherit;
   word-spacing: inherit;
   color: var(--ui-desc);
