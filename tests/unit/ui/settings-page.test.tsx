@@ -436,4 +436,37 @@ describe('settings windows in the game UI (UI-12)', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(layer()).toBeNull();
   });
+
+  // AC M4.5 6 (UI-16 finding): the window focused «Скасувати» before GameUi noted the opener, so the opener noted was
+  // «Скасувати» itself — gone on close — and the focus fell to the page's body.
+  const opens = [
+    { opener: 'Скинути прогрес', title: 'Скинути прогрес?', steps: ['Далі до скидання'] },
+    { opener: 'Скинути прогрес', title: 'Скинути прогрес?', steps: [] },
+    { opener: 'Імпортувати', title: 'Імпортувати гру?', steps: [] },
+  ] as const;
+  for (const { opener, title, steps } of opens)
+    for (const close of ['Esc', 'Скасувати'] as const)
+      it(`«${opener}» ${steps.length > 0 ? '→ step 2 ' : ''}→ ${close}: the focus goes back to «${opener}»`, async () => {
+        const saver = createSaver(memoryStorage(), null, 0, true);
+        render(
+          <GameProvider store={createStore(game())} now={() => T0}>
+            <TransferHostContext value={{ saver, notice: 'none' }}>
+              <GameUi world={null} notice="none" />
+            </TransferHostContext>
+          </GameProvider>,
+        );
+        await openMorePage('Налаштування');
+        if (opener === 'Імпортувати')
+          fireEvent.change(screen.getByLabelText('Вставте збереження'), { target: { value: exportSave(otherGame()) } });
+        const button = screen.getByRole('button', { name: opener });
+        button.focus();
+        fireEvent.click(button);
+        const win = screen.getByRole('alertdialog', { name: title });
+        expect(document.activeElement).toBe(within(win).getByRole('button', { name: 'Скасувати' }));
+        for (const step of steps) fireEvent.click(screen.getByRole('button', { name: step }));
+        if (close === 'Esc') fireEvent.keyDown(window, { key: 'Escape' });
+        else fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: opener }));
+      });
 });

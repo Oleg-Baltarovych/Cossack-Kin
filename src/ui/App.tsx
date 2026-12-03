@@ -179,8 +179,8 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const pageBlocked = away || noticeOpen;
   const pageWindowOpen = pageWindows.open && !pageBlocked;
   const pageWindowHost = useMemo<PageWindowHost>(
-    () => ({ host: pageHost, report: pageWindows.report, blocked: pageBlocked }),
-    [pageHost, pageWindows.report, pageBlocked],
+    () => ({ host: pageHost, report: pageWindows.report, blocked: pageBlocked, shown: pageWindowOpen }),
+    [pageHost, pageWindows.report, pageBlocked, pageWindowOpen],
   );
   const chest = away || noticeOpen || pageWindowOpen ? null : (chests.waiting[0] ?? null);
   useEffect(() => {

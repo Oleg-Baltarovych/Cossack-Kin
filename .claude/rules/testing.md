@@ -39,6 +39,7 @@ paths:
 - A paused clock (`pauseAt`, hidden-tab flows) also holds React's Suspense commit (a timer): a lazy chunk («Культура», «Ще» menu/pages) stays at «Завантаження…» — `clock.resume()` (or `runFor`) before opening one.
 - Live scenes that depend on wall time (builders ≈ 25 s, glints) need `clock.install` without `?freeze`.
 - Measure clipping by rendered extents (text `Range` rects, icon boxes) against the box with half a device px of tolerance, never `scrollWidth > clientWidth` on fractional boxes (both are whole px: a 103.28-px price read 104 > 103 on Linux, UI-15); a `Range` over a run with a fallback glyph returns one rect per font fragment, not per line.
+- Linux-only failures (CI is ubuntu-26.04: glyphs on whole css px, font fallback): reproduce with `pnpm e2e:linux -- <spec> --project 390x844@3 --workers=1` (Docker; `tools/linux-e2e/`); it compares committed Linux baselines but never writes any into the repo — CI `update_snapshots` stays their only source. Run a new spec there before merging.
 - Timeouts under load are usually SwiftShader contention: re-run with `--workers=1|2` before calling it real. Locally run the functional e2e + only the task's own `@screens`, `--workers=1`.
 
 ## Screenshots and baselines

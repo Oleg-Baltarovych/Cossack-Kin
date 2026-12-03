@@ -3,6 +3,7 @@ import { PROD_CSP } from '../../../tools/lib/csp.ts';
 import {
   checkAtlasIndex,
   checkEntryChunks,
+  PROD_START_CEILING_BYTES,
   checkIndexHtml,
   entryScripts,
   findLeaks,
@@ -167,6 +168,14 @@ describe('entry chunk budget (M2-04)', () => {
     expect(checkEntryChunks(html, sizes(250_000, 250_000))).toEqual([]);
     expect(checkEntryChunks(html, sizes(250_000, 250_001))).toEqual([
       'start chunks (assets/index-AB12.js, assets/vendor-CD34.js) are 500001 bytes > 500000 (lazy-load the rest, M2-04)',
+    ]);
+  });
+
+  it('holds the start scripts to a given budget (check:dist passes the M4.5 prod ceiling)', () => {
+    const sizes = (a: number, b: number) => (path: string) => (path.includes('index') ? a : b);
+    expect(checkEntryChunks(html, sizes(400_000, 91_000), PROD_START_CEILING_BYTES)).toEqual([]);
+    expect(checkEntryChunks(html, sizes(400_000, 91_001), PROD_START_CEILING_BYTES)).toEqual([
+      'start chunks (assets/index-AB12.js, assets/vendor-CD34.js) are 491001 bytes > 491000 (lazy-load the rest, M2-04)',
     ]);
   });
 
