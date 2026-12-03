@@ -1,6 +1,9 @@
-// M4.5 AC 7 (UI-16): the new shell costs the DOM atlases nothing: `ui` does not grow past its pre-M4.5 sheet (113×56)
-// and `nav` fits the plan's 160×40 pixel budget. Sizes come from the generators' own output (renderGenerator through
-// buildAtlases), never from `public/atlases/` (CI runs the tests before `pnpm sprites`, rules/testing.md).
+// M4.5 AC 7 (UI-16): the new shell costs the DOM atlases nothing beyond what M4.5 accepted. The budget is the exact
+// sheet the game ships — the PNG `meta.size`, power-of-two sides for every DOM-only sheet since UI-09 (`DOM_ATLASES`) —
+// plus the exact area the shelf packer fills inside it, so any new frame or bigger icon turns this red and must be
+// accepted here on purpose. AC 7's «`nav` ≤ 160×40» was superseded by the UI-07 deviation (113×56 packed: the shared
+// shelf packer cannot give 160×40) and UI-09's (every DOM sheet a power-of-two PNG: 128×64). Sizes come from the
+// generators' own output (buildAtlases), never from `public/atlases/` (CI runs the tests before `pnpm sprites`).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadPalette } from '../../../assets-src/gen/lib/palette.ts';
@@ -9,12 +12,21 @@ import { loadGenerators } from '../../../tools/lib/sprites/load.ts';
 
 const palette = loadPalette(JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')));
 
-/** The pre-M4.5 `ui` sheet and the plan's `nav` budget (plan M4.5 AC 7). */
-const UI_SHEET = { w: 113, h: 56 };
-const NAV_BUDGET = { w: 160, h: 40 };
+interface Size {
+  readonly w: number;
+  readonly h: number;
+}
 
-/** Used area of an atlas (frames' bounding box) and its PNG size (power-of-two sides for the DOM-only sheets). */
-async function measure(atlas: string): Promise<{ used: { w: number; h: number }; png: { w: number; h: number } }> {
+/** The accepted sheets (plan M4.5 UI-07/UI-09 «Результат», UI-16): the shipped PNG and the packed frames in it. */
+const ACCEPTED: Readonly<Record<'ui' | 'nav', { readonly png: Size; readonly packed: Size }>> = {
+  // Unchanged by M4.5 (Q5: new icons went to `nav`); the PNG is 128×64 since UI-09's power-of-two rule.
+  ui: { png: { w: 128, h: 64 }, packed: { w: 113, h: 37 } },
+  // UI-07: 8 icons + dim twins, UI-09: `power` — 14 frames.
+  nav: { png: { w: 128, h: 64 }, packed: { w: 113, h: 56 } },
+};
+
+/** The built sheet's PNG size and the bounding box of its frames. */
+async function measure(atlas: string): Promise<{ packed: Size; png: Size }> {
   const generators = (await loadGenerators()).filter((g) => g.atlas === atlas);
   expect(generators.length, `generators of ${atlas}`).toBeGreaterThan(0);
   const out = buildAtlases(generators, palette).find((a) => a.name === atlas);
@@ -25,27 +37,15 @@ async function measure(atlas: string): Promise<{ used: { w: number; h: number };
     w = Math.max(w, f.frame.x + f.frame.w);
     h = Math.max(h, f.frame.y + f.frame.h);
   }
-  return { used: { w, h }, png: out.json.meta.size };
+  return { packed: { w, h }, png: { w: out.json.meta.size.w, h: out.json.meta.size.h } };
 }
 
 describe('DOM atlas budgets (M4.5 AC 7)', () => {
-  it('`ui` stays within its 113×56 sheet', async () => {
-    const { used } = await measure('ui');
-    expect(used.w).toBeLessThanOrEqual(UI_SHEET.w);
-    expect(used.h).toBeLessThanOrEqual(UI_SHEET.h);
-  });
-
-  it('`nav` fits the 160×40 pixel budget (area: the shelf packer cannot hit 160 wide × 40 tall)', async () => {
-    const { used } = await measure('nav');
-    expect(used.w * used.h).toBeLessThanOrEqual(NAV_BUDGET.w * NAV_BUDGET.h);
-  });
-
-  it('both are DOM-only sheets with power-of-two PNG sides (UI-09: the height decides whether a ×3 icon row splits)', async () => {
-    for (const atlas of ['ui', 'nav']) {
+  for (const atlas of ['ui', 'nav'] as const)
+    it(`\`${atlas}\` ships exactly its accepted ${String(ACCEPTED[atlas].png.w)}×${String(ACCEPTED[atlas].png.h)} sheet`, async () => {
       expect(DOM_ATLASES).toContain(atlas);
-      const { png } = await measure(atlas);
-      for (const side of [png.w, png.h])
-        expect(Number.isInteger(Math.log2(side)), `${atlas} ${String(side)}`).toBe(true);
-    }
-  });
+      const { png, packed } = await measure(atlas);
+      expect(png, `${atlas}: the shipped PNG`).toEqual(ACCEPTED[atlas].png);
+      expect(packed, `${atlas}: the frames packed in it`).toEqual(ACCEPTED[atlas].packed);
+    });
 });

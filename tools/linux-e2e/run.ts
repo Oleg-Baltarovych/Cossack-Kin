@@ -5,7 +5,8 @@
 // working tree is copied in each time (no node_modules, no build output, no .git). Baselines are NEVER written back:
 // Playwright may create missing ones inside the container only; CI `update_snapshots` stays their one source. What a
 // failed run left (`test-results/`: actual / diff images, traces) is copied to `reports/linux-e2e/` (git-ignored).
-//   LINUX_E2E_REBUILD=1 rebuilds the image · LINUX_E2E_RESET=1 removes the container (fresh node_modules)
+//   An edited Dockerfile rebuilds the image · LINUX_E2E_REBUILD=1 forces it
+//   LINUX_E2E_RESET=1 removes the container (fresh node_modules)
 import { spawn, spawnSync, type ChildProcess, type SpawnSyncReturns } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -17,6 +18,9 @@ const IMAGE = 'ck-linux-e2e';
 const CONTAINER = 'ck-linux-e2e';
 const WORKDIR = '/repo';
 const STAMP = '/root/.ck-linux-e2e-lock';
+const LABEL = 'ck.dockerfile';
+
+const sha256 = (data: Buffer): string => createHash('sha256').update(data).digest('hex');
 /** Left out of the copy: host-built dependencies and output, VCS data, other agents' worktrees. */
 const EXCLUDE = [
   './node_modules',
@@ -54,9 +58,13 @@ function ensureContainer(): void {
   if (docker(['version', '--format', '{{.Server.Version}}'], true).status !== 0)
     fail('Docker is not running (it is an external prerequisite of this tool)');
   if (process.env['LINUX_E2E_RESET'] === '1' && state() !== 'absent') must(docker(['rm', '-f', CONTAINER]), 'rm');
-  const haveImage = docker(['image', 'inspect', IMAGE], true).status === 0;
-  if (!haveImage || process.env['LINUX_E2E_REBUILD'] === '1') {
-    must(docker(['build', '-t', IMAGE, join(ROOT, 'tools', 'linux-e2e')]), 'docker build');
+  // The image carries the hash of the Dockerfile it was built from: an edited Dockerfile rebuilds it by itself.
+  const context = join(ROOT, 'tools', 'linux-e2e');
+  const recipe = sha256(readFileSync(join(context, 'Dockerfile')));
+  const built = docker(['image', 'inspect', '-f', `{{index .Config.Labels "${LABEL}"}}`, IMAGE], true);
+  const current = built.status === 0 && built.stdout.trim() === recipe;
+  if (!current || process.env['LINUX_E2E_REBUILD'] === '1') {
+    must(docker(['build', '--label', `${LABEL}=${recipe}`, '-t', IMAGE, context]), 'docker build');
     if (state() !== 'absent') must(docker(['rm', '-f', CONTAINER]), 'rm');
   }
   const s = state();
@@ -94,9 +102,7 @@ async function copyTree(): Promise<void> {
 
 /** Installs dependencies and the Playwright browser when the lockfile changed since the last run. */
 function ensureDeps(): void {
-  const lock = createHash('sha256')
-    .update(readFileSync(join(ROOT, 'pnpm-lock.yaml')))
-    .digest('hex');
+  const lock = sha256(readFileSync(join(ROOT, 'pnpm-lock.yaml')));
   const seen = docker(['exec', CONTAINER, 'cat', STAMP], true);
   if (seen.status === 0 && seen.stdout.trim() === lock) return;
   const steps = [

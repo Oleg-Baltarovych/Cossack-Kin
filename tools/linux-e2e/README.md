@@ -15,5 +15,6 @@ pnpm e2e:linux -- tests/e2e/specs/settings.spec.ts --project 390x844@3 --workers
 - It never writes baselines into the repo: committed Linux baselines are compared inside the container; a missing one
   is created only inside it (and fails the test). CI `update_snapshots` stays the only source of Linux baselines.
 - After a failed run, `test-results/` (actual / diff images, traces) is copied to `reports/linux-e2e/` (git-ignored).
-- `LINUX_E2E_REBUILD=1` rebuilds the image; `LINUX_E2E_RESET=1` removes the container (fresh `node_modules`).
+- An edited `Dockerfile` rebuilds the image by itself (its hash is a label on the image); `LINUX_E2E_REBUILD=1`
+  forces it; `LINUX_E2E_RESET=1` removes the container (fresh `node_modules`). Node is pinned with its SHA-256 there.
 - Same limits as the local e2e: run the functional suite, not the whole `@screens` matrix, and `--workers=1`.
