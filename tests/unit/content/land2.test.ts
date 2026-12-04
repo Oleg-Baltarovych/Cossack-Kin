@@ -216,7 +216,7 @@ describe('raids of land 2 (Q14)', () => {
 
 describe('strings of land 2: the lazy table land.velykyi-luh (ADR 019)', () => {
   const keys = [
-    ...LAND.buildings.flatMap((b) => [b.nameKey, b.descKey]),
+    ...LAND.buildings.map((b) => b.descKey),
     LAND.sichSpecial.nameKey,
     LAND.sichSpecial.descKey,
     ...STORY_BEATS.filter((b) => b.land === 'velykyi-luh').flatMap((b) => [b.titleKey, b.textKey]),
@@ -240,8 +240,10 @@ describe('strings of land 2: the lazy table land.velykyi-luh (ADR 019)', () => {
     expect(Object.keys(LAND_TABLE?.uk ?? {}).sort()).toEqual(Object.keys(LAND_TABLE?.en ?? {}).sort());
   });
 
-  it("the land's name is in the start table (land 1 already names it: sources, the save import)", () => {
-    for (const lang of ['uk', 'en'] as const) expect(typeof MAIN_TABLES[lang][LAND.nameKey]).toBe('string');
+  it("the land's and its buildings' names are in the start table (start code names them by template: sources)", () => {
+    for (const lang of ['uk', 'en'] as const)
+      for (const k of [LAND.nameKey, ...LAND.buildings.map((b) => b.nameKey)])
+        expect(typeof MAIN_TABLES[lang][k], `${lang} ${k}`).toBe('string');
   });
 
   it('the glossary names тоня, плавні, коші', () => {

@@ -20,7 +20,8 @@ const small = (r: Reward): boolean =>
 
 describe('«Наказ кошового» of land 1 (M2-23)', () => {
   it('ids are unique, in CHAIN_STEP_IDS order, ~25–40 steps', () => {
-    expect(QUEST_CHAIN.map((q) => q.id)).toEqual([...CHAIN_STEP_IDS]);
+    // Land 1's ids; land 2's chain is appended after them (land2.test.ts, M5-04).
+    expect(QUEST_CHAIN.map((q) => q.id)).toEqual(CHAIN_STEP_IDS.filter((id) => id.startsWith('khortytsia.')));
     expect(QUEST_CHAIN.length).toBeGreaterThanOrEqual(25);
     expect(QUEST_CHAIN.length).toBeLessThanOrEqual(40);
   });

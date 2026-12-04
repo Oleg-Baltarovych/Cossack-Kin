@@ -110,7 +110,9 @@
   3. Константи краю 1 у core (`WIND_BUILDING`, `PASSIVE_BUILDING` у `modifiers.ts`, `hint-selectors.ts`) → дані краю (`passive`/`mechanic` з `building`).
   4. `LandMechanic`, `passive`, `bloomGoal` — союзи з дискримінантом; `wind.ts` звужує за `mechanic.kind`; гейт `state.ts` бере id країв з `LANDS`, а не `['khortytsia']`.
 - AC (тест контенту): ids унікальні, append-only; Σ max `offlineCapSec` ≤ 24 год з пасивкою, деревом і культурою; кожен ключ uk + en; глосарій «тоня», «плавні», «коші».
-- Результат:
+- Результат: `26466d7` вхід з рев'ю M5-03 (`LandDef<L>` за `LandTypes`, `levelOf`, `mechanic.building`/`passive.building`, `WindLand`, гейт з `LANDS`); далі край 2: `villages/velykyi-luh.ts` (8 будівель, `NETS`/`WATER`/`TONE_IDS`, пасивка `offline`, `catch` 100, `start`), `SICH_SPECIAL_EFFECTS` (коші), 5 віх (тригери `catch`, `mechanicStep`; `dueBeats` — лише свого краю), ланцюжок 29 кроків (`QUEST_CHAINS`), 6 регіонів + `RAID_POWER_SCALE`, рядки `land.velykyi-luh` (+ глосарій), `land2.test.ts`; гейт: ціль ланцюжка й регіон — лише свого краю. `LandDef.start` для обох країв.
+- Перевірки: balance `cmp` байт у байт (sha 2b33c4d2…), test 2583, start 468 333 B (+6 129, не ≈ 2 KB: ланцюжок/віхи/регіони в core-контенті), e2e — див. звіт.
+- Відхилення / відкрите: **2 реліквії краю не додано** — кожна `RelicId` потребує іконки й силуету в `loot` (компіляція `Treasury`, ui.md), арт — не M5-04 (рішення архітектора: M5-11 чи окремий арт-крок); `VillageState` лишився краєм 1 (v6 — M5-06); Σ офлайн-ліміту з глибшими рангами вже 23 год — «Тиха пристань» (M5-05) має лише 1 год запасу; ефекти кошів, `RAID_POWER_SCALE`, `start` краю 2 ядро читає з M5-08.
 
 **M5-05** — `PRESTIGE` (`regaliaMult` 10, `regaliaBase`, `tributeIncomeShare` 0.02, `tributeCapSec` 24 год, ставка данини Q7), `RESETTLE` (рядок на кожне поле стану: `carry` | `reset` | `credit`), `LEGACY_NODES` (Q5), `maxRankByLand`, `gloryScale` у цінах культури/героїв. Числа — гіпотези M5-10.
 - AC (тест контенту): кожне поле `GameState` v6 має рядок `RESETTLE` (тест-перелік ключів); ціни ростуть; Σ max знижок ≤ підлог.

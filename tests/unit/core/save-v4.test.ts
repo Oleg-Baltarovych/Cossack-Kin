@@ -104,7 +104,8 @@ describe('migration v3 → v4 (M3-04)', () => {
 
   it('Q7: `raid1` sits right after `hire1`; a v3 index keeps its step — those past `hire1` shift by one', () => {
     expect(CHAIN_STEP_IDS.indexOf('khortytsia.raid1')).toBe(CHAIN_STEP_IDS.indexOf('khortytsia.hire1') + 1);
-    expect(QUEST_CHAIN.map((q) => q.id)).toEqual([...CHAIN_STEP_IDS]);
+    // Land 1's ids (land 2's chain is appended after them, M5-04).
+    expect(QUEST_CHAIN.map((q) => q.id)).toEqual(CHAIN_STEP_IDS.filter((id) => id.startsWith('khortytsia.')));
     const v3 = payloadOf(raw(3)) as { quests: Record<string, unknown> };
     expect(V3_CHAIN).toHaveLength(28);
     const V4_CHAIN = v4Chain(V3_CHAIN);
@@ -134,7 +135,7 @@ describe('migration v3 → v4 (M3-04)', () => {
     };
     expect(at(2)).toBe('khortytsia.hire1');
     expect(at(27)).toBe(V3_CHAIN[27]);
-    expect(CHAIN_STEP_IDS.at(-1)).toBe(V3_CHAIN[27]);
+    expect(QUEST_CHAIN.at(-1)?.id).toBe(V3_CHAIN[27]);
   });
 
   it('Q7: a generated step and a finished chain pass unchanged', () => {

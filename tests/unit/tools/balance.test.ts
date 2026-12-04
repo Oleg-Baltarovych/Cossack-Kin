@@ -198,7 +198,8 @@ describe('story beats, «Наказ кошового» and chores in the sim (M2
 
   it('the calendar has an entry for every story beat of land 1, each seen in its window on seed 1', () => {
     const r = simulate({ seed: 1, days: 7 });
-    for (const b of STORY_BEATS) {
+    // Land 1's (land 2 is simulated from M5-10).
+    for (const b of STORY_BEATS.filter((x) => x.land === 'khortytsia')) {
       const c = CALENDAR_LAND1.find((e) => e.kind === 'storyBeat' && e.ref === b.id);
       expect(c, b.id).toBeDefined();
       const seen = r.novelties.find((n) => n.kind === 'storyBeat' && n.ref === b.id)?.session;
