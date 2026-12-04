@@ -1,5 +1,5 @@
 // The raid UI's chunks (M5-02, the start budget): the «Походи» block (only on «Січ») and the raid chest (only after a
-// claim) are never on the first frame. GameUi preloads both after the first paint, so a slot mounted later renders at
+// claim) are never on the first frame. GameUi preloads both once the world is ready, so a slot mounted later renders at
 // once (`LazySlot`: no loading line). Their CSS modules stay in the start sheet (Panel and App import them): the skin
 // sheet must keep loading after them (`tapNumber`, `plinth` lose to a module rule that comes later).
 import type { RaidChestProps } from './components/RaidChest.tsx';

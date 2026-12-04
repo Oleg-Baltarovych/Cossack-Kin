@@ -24,7 +24,7 @@ import { useText, type Text } from '../hooks/useText.ts';
 import type { IconId } from '../icons.ts';
 import { lessMotion } from '../motion.ts';
 import { chestItems, revealTimes, type ChestClaim, type ChestItem, type ChestWindow } from '../raidReveal.ts';
-import { lootText, raidWhere } from '../raidText.ts';
+import { lootText, raidWhere } from '../raidLines.ts';
 import { grantedText } from '../rewards.ts';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import { FrameArt } from './FrameArt.tsx';

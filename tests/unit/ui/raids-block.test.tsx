@@ -85,7 +85,7 @@ beforeEach(() => {
   delete document.documentElement.dataset['motion'];
 });
 afterEach(cleanup);
-// The «Походи» block and the chest are lazy chunks GameUi preloads after the first paint (M5-02): here before any test.
+// The «Походи» block and the chest are lazy chunks GameUi preloads once the world is ready (M5-02): here before any test.
 beforeAll(preloadRaidUi);
 
 describe('the block on «Січ»: one card per open slot, the army power and the relics (M3-09, Q10)', () => {

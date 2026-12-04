@@ -1,7 +1,7 @@
 // Production bundle guard (plan M0-05/06/08/12, security.md): debug params, the overlay, window.__CK__,
 // eval/Function, source maps and dev/test-only atlases must not reach `dist/`; dist/index.html must carry the
 // strict CSP; the start chunks (entry + modulepreloads) stay within 491 000 B (M2-04: the Pixi world is a lazy chunk;
-// M4.5 AC 7 ceiling).
+// M4.5 AC 7 ceiling) and are one entry chunk + one stylesheet (M5-02 `checkStartShape`).
 // Every .js/.css/.html file under dist/ is scanned, lazy chunks included. Run after `pnpm build`: `pnpm check:dist`.
 // Positive control: a `vite build --mode test` bundle must FAIL this check.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -10,6 +10,7 @@ import {
   checkAtlasIndex,
   checkEntryChunks,
   checkIndexHtml,
+  checkStartShape,
   findLeaks,
   isForbiddenFile,
   PROD_START_CEILING_BYTES,
@@ -58,7 +59,14 @@ const sizeInDist = (path: string): number | undefined => {
   return existsSync(file) ? statSync(file).size : undefined;
 };
 const required: readonly (readonly [string, (text: string) => string[]])[] = [
-  ['index.html', (html) => [...checkIndexHtml(html), ...checkEntryChunks(html, sizeInDist, PROD_START_CEILING_BYTES)]],
+  [
+    'index.html',
+    (html) => [
+      ...checkIndexHtml(html),
+      ...checkEntryChunks(html, sizeInDist, PROD_START_CEILING_BYTES),
+      ...checkStartShape(html, { debug: false }),
+    ],
+  ],
   [join('atlases', 'index.json'), checkAtlasIndex],
 ];
 for (const [path, check] of required) {

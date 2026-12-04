@@ -1,7 +1,7 @@
 // Root DOM UI: the Pixi world canvas with the HUD and the bottom panel over it (SPEC §6.1). The game was loaded before
 // React started (ui/game.ts, main.tsx); here it runs: the loop while the page is visible, autosave, the world.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { SHEET } from '../content/juice.ts';
+import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
 import type { HeroId } from '../content/heroes.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
@@ -204,10 +204,19 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const closeChest = useCallback(() => {
     if (chestKey !== undefined) toChests({ type: 'close', key: chestKey });
   }, [chestKey]);
-  // The raid UI's chunks (M5-02): fetched after the first paint, here before any tap needs them.
+  // The raid UI's chunks (M5-02): fetched once the world is ready, so they never compete with its code and atlases;
+  // without a world (it failed or is slow) after `RAID_UI_PRELOAD.fallbackMs`. A tap before then shows the slot's
+  // loading line, then the block.
   useEffect(() => {
-    void preloadRaidUi();
-  }, []);
+    if (world) {
+      void preloadRaidUi();
+      return undefined;
+    }
+    const timer = setTimeout(() => void preloadRaidUi(), RAID_UI_PRELOAD.fallbackMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [world]);
   // Esc and «Назад» close the top window (the stack the windows register on); the browser's Back is guarded only while
   // one is open (UI-04, Q14).
   useEffect(connectAppBack, []);

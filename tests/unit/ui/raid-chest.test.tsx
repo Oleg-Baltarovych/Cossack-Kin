@@ -84,7 +84,7 @@ const step = (ms: number): void => {
   });
 };
 
-// The «Походи» block and the chest are lazy chunks GameUi preloads after the first paint (M5-02): here before any test.
+// The «Походи» block and the chest are lazy chunks GameUi preloads once the world is ready (M5-02): here before any test.
 beforeAll(preloadRaidUi);
 
 beforeEach(() => {

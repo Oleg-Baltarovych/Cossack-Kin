@@ -2,7 +2,7 @@
 // line «Завантаження…»; if it fails (offline web build, a deploy replaced the chunk), «Не вдалося завантажити» and a
 // retry that asks for the chunk again — `React.lazy` keeps a rejected import, so the retry makes a new lazy component.
 // The rest of the sheet runs on either way. A chunk the first frame does not show but a tap may soon need (the «Походи»
-// block, the raid chest: M5-02) is `preload`ed after the first paint; a slot mounted once it is here renders it at
+// block, the raid chest: M5-02) is `preload`ed once the world is ready; a slot mounted once it is here renders it at
 // once — no loading line, no extra frame.
 import {
   Component,

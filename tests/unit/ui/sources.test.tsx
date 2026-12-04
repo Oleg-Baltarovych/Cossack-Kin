@@ -5,7 +5,7 @@
 // the focus comes back to the number. The raid card names who shortens the raid, a node's price who lowers it, and
 // «Ще раз» reads the time its start would roll.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -20,6 +20,7 @@ import { formatBig, formatDuration, t } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
+import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -27,6 +28,9 @@ vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
 vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
 afterEach(cleanup);
+// The «Походи» block (the army power) is a lazy chunk GameUi preloads once the world is ready (M5-02): here before
+// any test.
+beforeAll(preloadRaidUi);
 
 /** A played land: every beat seen, the heroes at a few levels, a culture node learned, the Sich built up. */
 function late(): GameState {

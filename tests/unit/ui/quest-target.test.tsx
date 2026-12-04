@@ -67,7 +67,7 @@ const isLit = (el: Element | undefined) => /lit/.test(el?.className ?? '');
 const readOut = () => document.querySelector('section[data-state] > p[role="status"]')?.textContent ?? '';
 
 afterEach(cleanup);
-// The «Походи» block and the chest are lazy chunks GameUi preloads after the first paint (M5-02): here before any test.
+// The «Походи» block and the chest are lazy chunks GameUi preloads once the world is ready (M5-02): here before any test.
 beforeAll(preloadRaidUi);
 
 describe('the quest strip leads to its target (M3-15)', () => {

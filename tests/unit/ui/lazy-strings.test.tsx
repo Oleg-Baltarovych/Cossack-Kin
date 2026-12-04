@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Strings by area (M5-02, the start budget): the raids, «Культура» and «Про гру» strings ship in their lazy chunks
-// (`src/i18n/areas/<area>.ts`, `addStrings` at import), not in the start table. A lazy area must never render a raw
-// key: the areas on screen read as text, never as `ui.raids.title` (each module registering its table at import:
-// tests/unit/i18n/areas.test.ts).
+// (`src/i18n/areas/<area>.ts`, `addStrings` at import), not in the start table. A smoke check: with the raid chunks
+// preloaded and the culture tab and pages loaded, those areas on screen read as text, never as `ui.raids.title`. It
+// cannot tell which module registered a table (any loaded chunk does it for all), so it does not prove a start-side
+// module safe: that every source naming an area key imports the area itself is tests/unit/i18n/areas.test.ts.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStore } from '../../../src/core/store.ts';

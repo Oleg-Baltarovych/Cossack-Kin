@@ -39,9 +39,7 @@ export default defineConfig(({ mode }) => ({
     // fixed name, `__debug-<hash>.js` — startup.spec lets exactly it through. Production has no debug code.
     rolldownOptions: {
       output: {
-        codeSplitting: isDebugMode(mode)
-          ? { groups: [DEBUG_CHUNK, START_CHUNK] }
-          : { groups: [START_CHUNK] },
+        codeSplitting: isDebugMode(mode) ? { groups: [DEBUG_CHUNK, START_CHUNK] } : { groups: [START_CHUNK] },
       },
     },
   },

@@ -3,6 +3,7 @@ import { PROD_CSP } from '../../../tools/lib/csp.ts';
 import {
   checkAtlasIndex,
   checkEntryChunks,
+  checkStartShape,
   PROD_START_CEILING_BYTES,
   checkIndexHtml,
   entryScripts,
@@ -184,6 +185,45 @@ describe('entry chunk budget (M2-04)', () => {
     expect(checkEntryChunks(html, () => undefined)).toEqual([
       'start chunk assets/index-AB12.js is missing',
       'start chunk assets/vendor-CD34.js is missing',
+    ]);
+  });
+});
+
+describe('start shape (M5-02: one start chunk, one sheet)', () => {
+  const head = (...tags: string[]): string => `<head>${tags.join('')}</head>`;
+  const entry = '<script type="module" crossorigin src="/assets/index-AB12.js"></script>';
+  const runtime = '<link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-XK9.js">';
+  const debug = '<link rel="modulepreload" crossorigin href="/assets/__debug-Q1w.js">';
+  const sheet = (name: string): string => `<link rel="stylesheet" crossorigin href="/assets/${name}.css">`;
+
+  it('passes the entry, the bundler runtime and one stylesheet', () => {
+    expect(checkStartShape(head(entry, runtime, sheet('index-7s')), { debug: false })).toEqual([]);
+    expect(checkStartShape(head(entry, sheet('index-7s')), { debug: false })).toEqual([]);
+  });
+
+  it('fails on a second stylesheet: a split-out sheet linked before index.css changes the cascade', () => {
+    expect(checkStartShape(head(entry, runtime, sheet('FrameArt-D1'), sheet('index-7s')), { debug: false })).toEqual([
+      'index.html links 2 stylesheets (assets/FrameArt-D1.css, assets/index-7s.css); expected 1 — keep START_CHUNK',
+    ]);
+    expect(checkStartShape(head(entry, runtime), { debug: false })).toEqual([
+      'index.html links 0 stylesheets (); expected 1 — keep START_CHUNK',
+    ]);
+  });
+
+  it('fails on any other start script: Rolldown split start code out of the entry', () => {
+    const split = '<link rel="modulepreload" crossorigin href="/assets/FrameArt-B2.js">';
+    expect(checkStartShape(head(entry, runtime, split, sheet('index-7s')), { debug: false })).toEqual([
+      'unexpected start script assets/FrameArt-B2.js (only the entry, the bundler runtime and, in debug builds, __debug) — keep START_CHUNK',
+    ]);
+  });
+
+  it('a __debug start script only in a debug build; the entry must be there', () => {
+    expect(checkStartShape(head(entry, runtime, debug, sheet('index-7s')), { debug: true })).toEqual([]);
+    expect(checkStartShape(head(entry, runtime, debug, sheet('index-7s')), { debug: false })).toEqual([
+      'unexpected start script assets/__debug-Q1w.js (only the entry, the bundler runtime and, in debug builds, __debug) — keep START_CHUNK',
+    ]);
+    expect(checkStartShape(head(runtime, sheet('index-7s')), { debug: false })).toEqual([
+      'index.html has no entry script assets/index-<hash>.js',
     ]);
   });
 });
