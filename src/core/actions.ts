@@ -81,10 +81,10 @@ function buyBuilding(
   const n = buyCount(b, level, s.currencies.ducats, village.scale, FARM.levelMax, a.mode, mods.costMult);
   if (n === 0) return 'ducats';
   const to = level + n;
-  const events: GameEvent[] = [{ type: 'BuildingUpgraded', id: a.id, from: level, to }];
+  const events: GameEvent[] = [{ type: 'BuildingUpgraded', id: b.id, from: level, to }];
   const newTier = tier(to, FARM_MILESTONES);
   if (newTier > tier(level, FARM_MILESTONES))
-    events.push({ type: 'TierReached', zone: 'farm', id: a.id, tier: newTier });
+    events.push({ type: 'TierReached', zone: 'farm', id: b.id, tier: newTier });
   return {
     state: {
       ...s,
@@ -92,7 +92,7 @@ function buyBuilding(
         ...s.currencies,
         ducats: s.currencies.ducats.sub(bulkCost(b, level, n, village.scale, mods.costMult)),
       },
-      village: { ...s.village, levels: { ...s.village.levels, [a.id]: to } },
+      village: { ...s.village, levels: { ...s.village.levels, [b.id]: to } },
       stats: { ...s.stats, purchases: s.stats.purchases + 1, levelsBought: s.stats.levelsBought + n },
     },
     events,

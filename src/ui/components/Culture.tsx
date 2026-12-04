@@ -36,7 +36,10 @@ function triggerN(u: StoryTrigger | null): number | null {
     case 'hired':
     case 'storms':
     case 'raidsWon':
+    case 'catch':
       return u.count;
+    case 'mechanicStep':
+      return u.step;
     case 'start':
     case 'bloom':
       return null;

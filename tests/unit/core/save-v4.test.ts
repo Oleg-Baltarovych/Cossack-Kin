@@ -263,6 +263,8 @@ describe('validateState v4: one refusal per invariant of plan §0 (M3-04)', () =
   it('a raid names a known tier and region', () => {
     expect(reason(game([running(roll({ tier: 'd1' }))]))).toBe('range at raids.slots.0.raid.tier');
     expect(reason(game([running(roll({ region: 'krym' }))]))).toBe('range at raids.slots.0.raid.region');
+    // M5-04: a region of another land (land 2's Mykytyn Rih) is not on this land's board.
+    expect(reason(game([running(roll({ region: 'mykytynRih' }))]))).toBe('range at raids.slots.0.raid.region');
   });
 
   it('startedAt ≤ returnAt', () => {

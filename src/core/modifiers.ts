@@ -299,21 +299,14 @@ export function modifierSources(state: GameState): ModSource[] {
     if (!state.relics.includes(r.id)) continue;
     add({ field: RELIC_FIELD[r.effect.kind], source: { kind: 'relic', id: r.id }, share: r.effect.share });
   }
-  // The land passive: «Вітряки ×N» as the share N − 1 of its building.
-  const passive = village.passive;
-  switch (passive.kind) {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- one land until land 2 joins the registry (M5-04)
-    case 'buildingMult':
-      add({
-        field: 'buildingMult',
-        building: passive.building,
-        source: { kind: 'land', id: village.id },
-        share: passive.mult - 1,
-      });
-      break;
-    default:
-      unreachable(passive.kind);
-  }
+  // The land passive «Вітряки ×N» as the share N − 1 of its building. A v5 village is in a land of the wind, whose
+  // passive is this one (the type says so); land 2's «тиха вода» joins the end of the list with save v6 (M5-08).
+  add({
+    field: 'buildingMult',
+    building: village.passive.building,
+    source: { kind: 'land', id: village.id },
+    share: village.passive.mult - 1,
+  });
   // M4-05, appended last (the fold of the sources above stays bit-exact): culture nodes of open branches, then the
   // heroes that came.
   const ranked = (source: ModSourceRef, effects: readonly RankedEffect[], rank: number): void => {
@@ -372,8 +365,9 @@ export function foldSources(sources: readonly ModSource[], land: LandDef, windmi
     else fields[s.field] += REDUCING.has(s.field) ? -s.share : s.share;
   }
   for (const [field, floor] of FLOOR_LIST) fields[field] = Math.max(floor, fields[field]);
-  const wind = land.mechanic.building;
-  buildingMult[wind] = (buildingMult[wind] ?? 1) * windmillMult;
+  // The wind of the moment on its building (a land without the wind has none).
+  const m = land.mechanic;
+  if (m.kind === 'wind') buildingMult[m.building] = (buildingMult[m.building] ?? 1) * windmillMult;
   return { ...fields, buildingMult };
 }
 

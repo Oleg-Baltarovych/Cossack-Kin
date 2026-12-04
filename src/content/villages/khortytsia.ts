@@ -40,7 +40,6 @@ export interface WindMechanic {
   readonly levels: readonly WindLook[];
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments -- one land until land 2 joins the registry (M5-04)
 export const KHORTYTSIA: LandDef<'khortytsia'> = {
   id: 'khortytsia',
   number: 1,
@@ -142,5 +141,7 @@ export const KHORTYTSIA: LandDef<'khortytsia'> = {
     ],
   },
   bloomGoal: { kind: 'storms', storms: 3, windmillLevel: 25 },
+  // A new game (plan M1-04): enough ducats for the first field at once — the first purchase well inside 15 s. Гіпотеза.
+  start: { ducats: 10 },
   sichSpecial: { nameKey: 'sich.special.khortytsia.name', descKey: 'sich.special.khortytsia.desc' },
 };

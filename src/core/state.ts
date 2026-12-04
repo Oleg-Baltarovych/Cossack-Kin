@@ -8,12 +8,12 @@ import { FARM, OFFLINE, SICH, START, TAP } from '../content/economy.ts';
 import { SAVE_MAX_EXPONENT } from '../content/numbers.ts';
 import { CULTURE_NODES, type CultureNodeId } from '../content/culture.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
-import { CHORE_IDS, CHORES, type ChainStep, type ChoreId, type LevelGoal } from '../content/quests.ts';
-import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGION_IDS, tierRank } from '../content/raids.ts';
+import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
+import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, tierRank, type RegionId } from '../content/raids.ts';
 import { RELIC_DEFS, RELIC_IDS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEAT_IDS, STORY_BEATS, type StoryBeatId } from '../content/story.ts';
-import { BUILDING_IDS, LANDS, landOf, type BuildingIdOf, type VillageId } from '../content/lands.ts';
+import { LANDS, landOf, type BuildingId, type BuildingIdOf, type VillageId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
@@ -43,6 +43,9 @@ interface LandVillageState<L extends VillageId> {
   readonly lifetimeDucats: Big;
   readonly mechanic: { readonly kind: 'wind'; readonly stormsSurvived: number };
 }
+
+/** A farm/suburb building of a land a village can be in (v5: land 1; events, quest targets and tiers name these). */
+export type VillageBuildingId = BuildingIdOf<SavedLandId>;
 
 /** The current village, discriminated by its land id (v5: Khortytsia only; the v6 gate opens the rest, M5-06). */
 export type VillageState = { readonly [L in SavedLandId]: LandVillageState<L> }[SavedLandId];
@@ -194,7 +197,7 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     seed: s,
     rng: createRng(s),
     time: { lastSeen: now, maxSeen: now, created: now },
-    currencies: { ducats: Big.from(START.ducats), glory: Big.ZERO, regalia: 0, pysanky: 0 },
+    currencies: { ducats: Big.from(landOf('khortytsia').start.ducats), glory: Big.ZERO, regalia: 0, pysanky: 0 },
     village,
     army: { infantry: 0 },
     returnReport: null,
@@ -291,13 +294,14 @@ function beats(value: unknown, path: string): StoryBeatId[] {
 /** Bound of the quest counters: far past any real play (a chore a second for 30 years), short of float trouble. */
 const MAX_QUEST_COUNT = 1e9;
 
-function levelGoal(value: unknown, path: string): LevelGoal {
+/** A level goal of the land whose buildings are `buildingIds` (another land's building is no goal here, M5-04). */
+function levelGoal(value: unknown, path: string, buildingIds: readonly BuildingId[]): LevelGoal {
   const g = object(value, path, ['kind', 'id', 'level']);
   const kind = oneOf(g['kind'], `${path}.kind`, ['building', 'sich'] as const);
   if (kind === 'building')
     return {
       kind,
-      id: oneOf(g['id'], `${path}.id`, BUILDING_IDS),
+      id: oneOf(g['id'], `${path}.id`, buildingIds),
       level: int(g['level'], `${path}.level`, 1, FARM.levelMax),
     };
   return {
@@ -307,7 +311,8 @@ function levelGoal(value: unknown, path: string): LevelGoal {
   };
 }
 
-function parseChain(value: unknown, steps: readonly ChainStep[], stats: Stats): ChainState {
+function parseChain(value: unknown, land: VillageId, stats: Stats): ChainState {
+  const steps = chainSteps({ village: { id: land } });
   const p = '$.quests.chain';
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return fail('type', p);
   const kind = oneOf((value as Obj)['kind'], `${p}.kind`, ['listed', 'generated', 'done'] as const);
@@ -322,7 +327,7 @@ function parseChain(value: unknown, steps: readonly ChainStep[], stats: Stats): 
     }
     case 'generated': {
       const c = object(value, p, ['kind', 'goal']);
-      return { kind, goal: levelGoal(c['goal'], `${p}.goal`) };
+      return { kind, goal: levelGoal(c['goal'], `${p}.goal`, landOf(land).buildingIds) };
     }
     case 'done':
       object(value, p, ['kind']);
@@ -331,14 +336,14 @@ function parseChain(value: unknown, steps: readonly ChainStep[], stats: Stats): 
 }
 
 /** Quests against the counters and the clock they were read with: no base past its counter, no day past `maxSeen`. */
-function parseQuests(value: unknown, steps: readonly ChainStep[], stats: Stats, maxSeen: number): QuestsState {
+function parseQuests(value: unknown, land: VillageId, stats: Stats, maxSeen: number): QuestsState {
   const q = object(value, '$.quests', ['chain', 'chores']);
   const p = '$.quests.chores';
   const c = object(q['chores'], p, ['day', 'n', 'active', 'base', 'claims']);
   const active = oneOf(c['active'], `${p}.active`, CHORE_IDS);
   const stat = CHORES.pool.find((d) => d.id === active)?.goal.stat;
   return {
-    chain: parseChain(q['chain'], steps, stats),
+    chain: parseChain(q['chain'], land, stats),
     chores: {
       // The easternmost zone's day of maxSeen, +1 for a zone change on the boundary.
       day: int(c['day'], `${p}.day`, 0, dayAt(maxSeen, TZ_OFFSET_MIN.max) + 1),
@@ -434,14 +439,15 @@ function parseRoll(
   value: unknown,
   path: string,
   kind: 'running' | 'returned',
-  facts: { readonly time: GameState['time']; readonly rumorDay: number },
+  facts: { readonly time: GameState['time']; readonly rumorDay: number; readonly regions: readonly RegionId[] },
   held: Set<RelicId>,
 ): RaidRoll {
   const { time } = facts;
   const r = object(value, path, ['region', 'tier', 'startedAt', 'returnAt', 'success', 'rumor', 'loot']);
   const tier = oneOf(r['tier'], `${path}.tier`, RAID_TIER_IDS);
   const def = RAID_TIERS.find((t) => t.id === tier) ?? fail('range', `${path}.tier`);
-  const region = oneOf(r['region'], `${path}.region`, REGION_IDS);
+  // A raid of this land goes to one of its regions (M5-04: another land's region is not on this board).
+  const region = oneOf(r['region'], `${path}.region`, facts.regions);
   const startedAt = int(r['startedAt'], `${path}.startedAt`, time.created, time.maxSeen);
   const durMs = def.durationSec * MS_PER_SEC;
   const returnAt = int(
@@ -476,7 +482,14 @@ function parseRoll(
   return { region, tier, startedAt, returnAt, success, rumor, loot };
 }
 
-function parseRaids(value: unknown, stats: Stats, time: GameState['time'], relics: readonly RelicId[]): RaidsState {
+function parseRaids(
+  value: unknown,
+  land: VillageId,
+  stats: Stats,
+  time: GameState['time'],
+  relics: readonly RelicId[],
+): RaidsState {
+  const regions = REGIONS[land].map((r) => r.id);
   const p = '$.raids';
   const o = object(value, p, ['slots', 'rumorDay', 'pity']);
   // The easternmost zone's day of maxSeen, +1 for a zone change on the boundary (as chores.day).
@@ -496,7 +509,7 @@ function parseRaids(value: unknown, stats: Stats, time: GameState['time'], relic
     // Slots past the open ones (RAIDS.slots in M3) stay idle until content opens them.
     if (i >= RAIDS.slots) fail('range', `${at}.kind`);
     const s = object(v, at, ['kind', 'raid']);
-    return { kind, raid: parseRoll(s['raid'], `${at}.raid`, kind, { time, rumorDay }, held) };
+    return { kind, raid: parseRoll(s['raid'], `${at}.raid`, kind, { time, rumorDay, regions }, held) };
   });
   // Pysanky on a tier without a pysanky chance come only from its relic chance once every relic that tier can find is
   // held (M3-03; M4-06: «Кобза діда» is not one of the 30-min raid's, so a save with the M3 relics keeps its pysanky):
@@ -661,8 +674,8 @@ function parse(raw: unknown): GameState {
     returnReport: parseReport(root['returnReport']),
     stats: counters,
     story: { seen },
-    quests: parseQuests(root['quests'], chainSteps({ village: { id: landId } }), counters, maxSeen),
-    raids: parseRaids(root['raids'], counters, time, relics),
+    quests: parseQuests(root['quests'], landId, counters, maxSeen),
+    raids: parseRaids(root['raids'], landId, counters, time, relics),
     relics,
     culture,
     heroes,

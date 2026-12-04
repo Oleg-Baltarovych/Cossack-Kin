@@ -136,7 +136,21 @@ export const RAID_MAP = {
   tag: { right: 17, left: 7, dy: -19 },
 } as const;
 
-export const REGION_IDS = ['samara', 'vovchiVody', 'porohy', 'kinskiVody', 'tavan', 'dykePole'] as const;
+export const REGION_IDS = [
+  'samara',
+  'vovchiVody',
+  'porohy',
+  'kinskiVody',
+  'tavan',
+  'dykePole',
+  // M5-04, land 2 (Великий Луг), appended (ids are saved in a raid slot and the order is part of the board's stream).
+  'mykytynRih',
+  'solona',
+  'kamianka',
+  'rohachyk',
+  'bilozerka',
+  'molochniVody',
+] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 /** A region of the board (Q12: geography only — the opponent is never named or shown, SPEC §16). */
@@ -156,17 +170,19 @@ export interface Region {
   readonly textKey: string;
 }
 
-function region(id: RegionId, x: number, y: number, glint: readonly [number, number], tag: Region['tag']): Region {
-  return {
+function regionOf(land: VillageId) {
+  return (id: RegionId, x: number, y: number, glint: readonly [number, number], tag: Region['tag']): Region => ({
     id,
     x,
     y,
     glint: { dx: glint[0], dy: glint[1] },
     tag,
-    nameKey: `region.khortytsia.${id}.name`,
-    textKey: `region.khortytsia.${id}.text`,
-  };
+    nameKey: `region.${land}.${id}.name`,
+    textKey: `region.${land}.${id}.text`,
+  });
 }
+const region = regionOf('khortytsia');
+const luh = regionOf('velykyi-luh');
 
 /** Regions per land; the board picks one per tier a day (`raidBoard`, M3-03). Rough real layout of the Lower Dnipro. */
 export const REGIONS = {
@@ -178,7 +194,24 @@ export const REGIONS = {
     region('tavan', 44, 128, [9, 9], 'right'), // the Tavan crossing, down the Dnipro to the south-west
     region('dykePole', 142, 130, [0, 8], 'left'), // the open steppe, south-east
   ],
+  // Land 2 (M5-04, Q14): the floodplain below Khortytsia and its shores. Marker, glint and tag places are a first pass:
+  // the map tests and art-director check them when the board of land 2 is drawn (M5-17).
+  'velykyi-luh': [
+    luh('mykytynRih', 62, 104, [9, 8], 'right'), // the Mykytyn Rih crossing on the right bank, down the Dnipro
+    luh('solona', 30, 92, [9, 8], 'right'), // the Solona, a right tributary in the west
+    luh('kamianka', 38, 114, [9, 8], 'right'), // the Kamianka mouth, right bank, south-west
+    luh('rohachyk', 94, 110, [-6, 8], 'left'), // the Rohachyk, left bank, across the Luh
+    luh('bilozerka', 106, 126, [0, 8], 'right'), // the Bilozerka lake and river, left bank, south
+    luh('molochniVody', 164, 112, [-6, 8], 'left'), // the Molochna, far east toward the sea of Azov
+  ],
 } as const satisfies Readonly<Record<VillageId, readonly Region[]>>;
+
+/**
+ * Recommended power P of each land's raids: `RAID_TIERS` P × this (SPEC §3.4 «other lands scale it with their army»).
+ * Land 2 starts with the army carried from land 1 (SPEC §3.6) and its own kharch: ×2 is a first pass, read by the
+ * core when raids of land 2 run (M5-08) and tuned in M5-10.
+ */
+export const RAID_POWER_SCALE: { readonly [L in VillageId]: number } = { khortytsia: 1, 'velykyi-luh': 2 };
 
 export const RUMOR_IDS = ['chumaky', 'ford', 'kurgan'] as const;
 export type RumorId = (typeof RUMOR_IDS)[number];

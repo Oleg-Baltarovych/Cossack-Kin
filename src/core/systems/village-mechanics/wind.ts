@@ -12,7 +12,6 @@ export type WindLand = Extract<LandDef, { readonly mechanic: { readonly kind: 'w
 
 /** Whether `land`'s mechanic is the wind. */
 export function isWindLand(land: LandDef): land is WindLand {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- one land until land 2 joins the registry (M5-04)
   return land.mechanic.kind === 'wind';
 }
 

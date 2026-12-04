@@ -18,14 +18,12 @@ export interface BloomStatus {
 /** What bloom reads: the land only (the v1 → v2 migration checks it on a raw save). */
 export type BloomFacts = { readonly village: Pick<VillageState, 'id' | 'levels' | 'sichLevels' | 'mechanic'> };
 
-/** The land's own goal (SPEC §3.7), by its kind. */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments -- one land until land 2 joins the registry (M5-04)
+/**
+ * The land's own goal (SPEC §3.7): a v5 village is in a land of the wind, whose goal is storms (the type says so);
+ * land 2's catch comes with its nets (M5-06, M5-07).
+ */
 function goalMet(village: BloomFacts['village'], goal: LandDef<BloomFacts['village']['id']>['bloomGoal']): boolean {
-  switch (goal.kind) {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- one land until land 2 joins the registry (M5-04)
-    case 'storms':
-      return village.mechanic.stormsSurvived >= goal.storms;
-  }
+  return village.mechanic.stormsSurvived >= goal.storms;
 }
 
 export function bloomStatus(state: BloomFacts): BloomStatus {

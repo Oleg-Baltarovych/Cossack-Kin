@@ -2,6 +2,13 @@
 // shapes a land's data takes. Core reads a land only through `landOf(state.village.id)`. A land's own data lives in
 // `villages/<id>.ts`; this file only lists the lands. Data only.
 import { KHORTYTSIA, type KhortytsiaBuildingId, type WindMechanic } from './villages/khortytsia.ts';
+import {
+  VELYKYI_LUH,
+  type CatchGoal,
+  type LuhBuildingId,
+  type NetsMechanic,
+  type OfflinePassive,
+} from './villages/velykyi-luh.ts';
 
 /**
  * What differs in type from land to land: its building ids, its mechanic, its passive and its Bloom goal (each a
@@ -11,9 +18,14 @@ interface LandTypes {
   readonly khortytsia: {
     readonly building: KhortytsiaBuildingId;
     readonly mechanic: WindMechanic;
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments -- one land until land 2 joins the registry (M5-04)
     readonly passive: BuildingMultPassive<KhortytsiaBuildingId>;
     readonly bloomGoal: StormsGoal;
+  };
+  readonly 'velykyi-luh': {
+    readonly building: LuhBuildingId;
+    readonly mechanic: NetsMechanic;
+    readonly passive: OfflinePassive;
+    readonly bloomGoal: CatchGoal;
   };
 }
 
@@ -88,14 +100,16 @@ interface LandShape<L extends VillageId> {
   readonly passive: LandTypes[L]['passive'];
   readonly mechanic: LandTypes[L]['mechanic'];
   readonly bloomGoal: LandTypes[L]['bloomGoal'];
-  /** The land's own Sich building (SPEC §3.2.1 row 7): the watchtower. */
+  /** What the land begins with: a new game in land 1, a resettling into it (+ «Скриня предків», M5-05). */
+  readonly start: { readonly ducats: number };
+  /** The land's own Sich building (SPEC §3.2.1 row 7): the watchtower, the fishing camps. */
   readonly sichSpecial: { readonly nameKey: string; readonly descKey: string };
 }
 
 /** Land `L`'s content record; `LandDef` alone is any land (a union: narrowing one field narrows the land). */
 export type LandDef<L extends VillageId = VillageId> = L extends VillageId ? LandShape<L> : never;
 
-const BY_ID: { readonly [L in VillageId]: LandDef<L> } = { khortytsia: KHORTYTSIA };
+const BY_ID: { readonly [L in VillageId]: LandDef<L> } = { khortytsia: KHORTYTSIA, 'velykyi-luh': VELYKYI_LUH };
 
 /** Every land, in road order. */
 export const LANDS: readonly LandDef[] = Object.values(BY_ID).sort((a, b) => a.number - b.number);

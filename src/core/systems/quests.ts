@@ -13,7 +13,7 @@ import { TIER_LEVELS } from '../../content/economy.ts';
 import {
   CHAIN,
   CHORES,
-  QUEST_CHAIN,
+  QUEST_CHAINS,
   type ChainStep,
   type ChainStepId,
   type ChoreDef,
@@ -26,7 +26,7 @@ import {
 } from '../../content/quests.ts';
 import type { Reward } from '../../content/rewards.ts';
 import { SICH_BUILDINGS } from '../../content/sich.ts';
-import { landOf } from '../../content/lands.ts';
+import { landOf, type VillageId } from '../../content/lands.ts';
 import type { GameEvent } from '../events.ts';
 import { levelOf } from '../levels.ts';
 import { sichUnlocked } from '../modifiers.ts';
@@ -100,11 +100,9 @@ function view(
   return { kind, id, goal, reward, titleKey, base, progress, target, done: progress >= target };
 }
 
-const CHAINS: Readonly<Record<VillageState['id'], readonly ChainStep[]>> = { khortytsia: QUEST_CHAIN };
-
 /** The listed chain of the land (the chain state belongs to `village.id`; the land is not stored twice). */
-export function chainSteps(facts: { readonly village: Pick<VillageState, 'id'> }): readonly ChainStep[] {
-  return CHAINS[facts.village.id];
+export function chainSteps(facts: { readonly village: { readonly id: VillageId } }): readonly ChainStep[] {
+  return QUEST_CHAINS[facts.village.id];
 }
 
 function listedStep(facts: QuestFacts, index: number): ChainStep {

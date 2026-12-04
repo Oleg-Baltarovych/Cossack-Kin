@@ -28,17 +28,18 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
       return facts.stats.raidsWon >= t.count;
     case 'storms':
       return facts.village.mechanic.stormsSurvived >= t.count;
+    case 'catch':
+    case 'mechanicStep':
+      // Land 2's nets (M5-07): a v5 village is in a land of the wind, which has neither (no beat of land 1 asks).
+      return false;
     case 'bloom':
       return bloomStatus(facts).reached;
   }
 }
 
-/**
- * The beats that are due and not seen yet, in content order. One land so far: when land 2 comes (M5), filter by
- * `b.land === facts.village.id` here (the type makes that comparison constant today).
- */
+/** The beats of the village's land that are due and not seen yet, in content order (another land's never fire). */
 export function dueBeats(facts: StoryFacts, seen: readonly string[]): StoryBeat[] {
-  return STORY_BEATS.filter((b) => !seen.includes(b.id) && triggerMet(facts, b.trigger));
+  return STORY_BEATS.filter((b) => b.land === facts.village.id && !seen.includes(b.id) && triggerMet(facts, b.trigger));
 }
 
 /**

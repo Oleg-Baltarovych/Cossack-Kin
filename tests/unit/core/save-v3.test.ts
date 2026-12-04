@@ -2,6 +2,7 @@
 // steps silently without rewards; fresh chores) and `settings.tzOffsetMin` (0 until the platform tells the zone).
 // The migration tests assert invariants against the content, not content-derived numbers: M2-27 retunes goals and
 // rewards without touching them (ids and order are frozen — content/quests.ts).
+import { levelOf } from '../../../src/core/levels.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHORES, QUEST_CHAIN } from '../../../src/content/quests.ts';
@@ -26,7 +27,7 @@ const envelope = (payload: unknown, version: number): string => {
 function met(s: GameState, index: number): boolean {
   const g = QUEST_CHAIN[index]?.goal;
   if (!g || g.kind === 'count') return false;
-  return (g.kind === 'building' ? s.village.levels[g.id] : s.village.sichLevels[g.id]) >= g.level;
+  return (g.kind === 'building' ? levelOf(s.village, g.id) : s.village.sichLevels[g.id]) >= g.level;
 }
 
 /** The migration's invariants on any v2 game it turned into `s`. */
@@ -153,6 +154,10 @@ describe('validateState: quests and the time zone (M2-23)', () => {
     const goal = { kind: 'building', id: 'apiary', level: 75 };
     expect(reason(withChain({ kind: 'generated', goal }))).toBe('ok');
     expect(reason(withChain({ kind: 'generated', goal: { ...goal, id: 'maidan' } }))).toBe(
+      'range at quests.chain.goal.id',
+    );
+    // M5-04: a building of another land (land 2's hay meadow) is no goal of this land's chain.
+    expect(reason(withChain({ kind: 'generated', goal: { ...goal, id: 'hayfield' } }))).toBe(
       'range at quests.chain.goal.id',
     );
     expect(reason(withChain({ kind: 'generated', goal: { kind: 'sich', id: 'maidan', level: 51 } }))).toBe(
