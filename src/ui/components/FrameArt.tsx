@@ -4,7 +4,7 @@
 // `--px` is exact at dpr 3 but at 412@3.5 lays each 4-device-px image px out as 3 or 4 px with blended joins (UI-06
 // seam spike). The layer covers its host's padding box, under the host's content; it is decorative and takes no events.
 // Host contract (asserted in dev/test): positioned, `isolation: isolate`, no border. Needs `applyFrames` on an ancestor.
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FRAME_SPECS, frameFit, frameSnap, repeatFits, type FrameId } from '../frames.ts';
 import { observeLayout } from '../hooks/observeLayout.ts';
 import styles from './FrameArt.module.css';
@@ -28,7 +28,12 @@ function assertHost(host: HTMLElement): void {
   if (problems.length > 0) throw new Error(`FrameArt host ${problems.join(', ')}`);
 }
 
-export function FrameArt({ id }: { readonly id: FrameId }) {
+/**
+ * `children` ride the layer: laid out in image px (1 css px each, from the layer's padding box — inside the piece's
+ * left/right border slices) and snapped with it, so a detail drawn next to the piece (the HUD рушник's fringe) shares
+ * its device-px grid instead of being placed in `--px` on its own.
+ */
+export function FrameArt({ id, children }: { readonly id: FrameId; readonly children?: ReactNode }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -70,5 +75,9 @@ export function FrameArt({ id }: { readonly id: FrameId }) {
       },
     });
   }, [id]);
-  return <span ref={ref} className={`${styles.art ?? ''} ${styles[id] ?? ''}`} data-frame={id} aria-hidden="true" />;
+  return (
+    <span ref={ref} className={`${styles.art ?? ''} ${styles[id] ?? ''}`} data-frame={id} aria-hidden="true">
+      {children}
+    </span>
+  );
 }

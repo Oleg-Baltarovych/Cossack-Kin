@@ -17,7 +17,7 @@
   "ui.settings.music": "Музика",
   "ui.settings.sfx": "Звуки",
   "ui.settings.volume": "{value} з 10",
-  "ui.settings.soundLater": "Звуку в грі ще немає. Гучність запамʼятається.",
+  "ui.settings.soundLater": "Звуку в грі ще немає. Гучність збережеться.",
   "ui.settings.save": "Збереження",
   "ui.settings.save.desc": "Скопіюйте збереження чи збережіть файлом, щоб перенести гру або надіслати разом із помилкою.",
   "ui.settings.copy": "Копіювати",

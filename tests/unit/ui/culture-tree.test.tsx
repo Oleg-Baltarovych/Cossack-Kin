@@ -255,13 +255,13 @@ describe('culture tree (M4-13)', () => {
     expect(reason(learn)).toBe('Відкриється, коли в передмісті стане шинок');
   });
 
-  it('the fact: two lines until tapped (aria-expanded), the whole text always in the DOM', async () => {
+  it('the fact is plain text shown whole: no disclosure to open (UI-17 — a clamp cut it at larger text)', async () => {
     const panel = await openCulture(createStore(culture()));
     fireEvent.click(button(panel, 'music.bandura'));
-    const fact = within(card()).getByRole('button', { name: /^Бандура — / });
-    expect(fact.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(fact);
-    expect(fact.getAttribute('aria-expanded')).toBe('true');
+    expect(within(card()).queryByRole('button', { name: /^Бандура — / })).toBeNull();
+    const fact = within(card()).getByText(/^Бандура — /);
+    expect(fact.tagName).toBe('P');
+    expect(fact.closest('[aria-expanded]')).toBeNull();
   });
 
   it('the buy-amount chip stands in the «Герої» block on this tab, not above the tree (UI-10: one chip, no row)', async () => {

@@ -81,3 +81,7 @@
 .lead {
   composes: lead from './ReturnModal.module.css';
 }
+
+.dismiss {
+  composes: dismiss from './ReturnModal.module.css';
+}

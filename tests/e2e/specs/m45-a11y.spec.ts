@@ -138,7 +138,7 @@ test.describe('UI-16 focus ring (AC 6)', () => {
     await gotoReady(page, PRESET);
     const settings = await openMorePage(page, 'Ще', 'Налаштування');
     await expectRing(page, '«‹ Назад»', moreBack(page));
-    await expectRing(page, 'language', settings.getByRole('button', { name: 'English' }));
+    await expectRing(page, 'language', settings.getByRole('radio', { name: 'English' }));
     await expectRing(
       page,
       'motion radio',

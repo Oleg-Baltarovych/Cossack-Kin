@@ -78,8 +78,6 @@ export const UI_ROLES = {
   stitch: ['crimson', 3],
   /** The рушник's linen (its fringe under the HUD, UI-08). */
   linen: ['plaster', 4],
-  // The «Ще» page head's band under the crimson (UI-13 art review): brass, never the buy gold.
-  'band-brass': ['thatch', 4],
   // Documents on `parchment` (UI-11 «Про гру»; the raid map's recipe): its fill, ink for names and lines, crimson
   // section heads — each ≥ 4.5:1 on the fill (theme.test).
   parchment: ['thatch', 6],

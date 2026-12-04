@@ -103,7 +103,8 @@ export function StoryModal({ beat, onClose, onHero }: StoryModalProps) {
               {t('story.toHero')}
             </button>
           )}
-          <button ref={buttonRef} type="button" className={styles.claim} onClick={close}>
+          {/* Gold only when the beat granted something (its claim); a plain «Гаразд» is a raised control (ADR 014). */}
+          <button ref={buttonRef} type="button" className={g ? styles.claim : styles.dismiss} onClick={close}>
             {t(beat.more > 0 ? 'story.next' : 'story.ok')}
           </button>
         </div>

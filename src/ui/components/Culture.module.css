@@ -574,33 +574,10 @@
   color: var(--ui-meta);
 }
 
-/* The fact: two lines, the rest on a tap (aria-expanded); one tap target the card's width. */
+/* The fact, whole and wrapped (UI-17: the old two-line clamp cut it at larger text). */
 .fact {
-  display: block;
-  width: 100%;
-  min-height: var(--tap, 44px);
-  padding: 0;
-  font: inherit;
-  word-spacing: inherit;
   line-height: 1.5;
-  text-align: left;
   color: var(--ui-desc);
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.fact[aria-expanded='false'] .factText {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-
-.fact:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
 }
 
 /* A quest's or a story beat's target (M4-16): the rows' highlight recipe for SHEET.highlightMs — the selection frame

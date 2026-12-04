@@ -9,6 +9,7 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import {
+  canVibrate,
   hapticOf,
   webHaptics,
   type HapticKind,
@@ -76,6 +77,11 @@ describe('webHaptics', () => {
     expect(() => {
       h.pulse('buy');
     }).not.toThrow();
+  });
+
+  it('canVibrate: only a navigator with a vibrate function (the settings switch reads it, UI-17)', () => {
+    expect(canVibrate(fakeNavigator())).toBe(true);
+    expect(canVibrate({})).toBe(false);
   });
 
   it('before the page saw a tap the browser would refuse: no call', () => {

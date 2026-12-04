@@ -238,7 +238,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           />
         </ul>
       </div>
-      <Rushnyk place="hud" className={styles.rushnyk} />
+      <Rushnyk place="hud" className={styles.rushnyk} fringe={styles.fringe} />
     </header>
   );
 });

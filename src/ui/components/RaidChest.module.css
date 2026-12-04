@@ -10,21 +10,26 @@
 
 .claim {
   composes: claim from './ReturnModal.module.css';
+  position: relative;
 }
 
+/* The scroller runs down to the button's top (over the window's 8-px gap, kept as its bottom padding), so loot that
+   scrolls goes on right under the button. */
 .body {
   composes: body scroll from './ReturnModal.module.css';
+  margin-bottom: calc(-8 * var(--px));
+  padding-bottom: calc(8 * var(--px));
 }
 
-/* A 2-px ink shade where the scrolled loot meets the footer (UI-13 art review): it stays at the scroller's visible
-   foot, so a line cut by the button reads as going on under it. Takes no height (a −2-px margin). */
-.body::after {
+/* A 2-px ink shade where the scrolled loot meets the footer (UI-13 art review), flush with the button's top edge
+   (UI-17: at the scroller's foot it stood as a stray rule across the planks between the last card and the button). */
+.claim::before {
   content: '';
-  position: sticky;
-  bottom: 0;
-  display: block;
+  position: absolute;
+  left: calc(-1 * var(--px));
+  right: calc(-1 * var(--px));
+  bottom: calc(100% + var(--px));
   height: calc(2 * var(--px));
-  margin-top: calc(-2 * var(--px));
   background: var(--ui-scroll-shade);
   pointer-events: none;
 }

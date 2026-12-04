@@ -214,7 +214,7 @@ describe('building rows (M1-17)', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Ще' }));
     fireEvent.click(await menuEntry('Налаштування'));
-    fireEvent.click(await screen.findByRole('button', { name: 'English' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'English' }));
     expect(store.getState().settings.lang).toBe('en');
     const visible = (): string => container.textContent.replace('Українська', '');
     const clean = (): void => {

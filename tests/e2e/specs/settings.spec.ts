@@ -59,7 +59,7 @@ const NEWER_ENVELOPE = JSON.stringify({ version: SAVE_VERSION + 1, seq: 1, check
 test.describe('UI-12 settings page', () => {
   test('every control works and survives a reload', async ({ page }) => {
     let settings = await settingsPage(page);
-    await settings.getByRole('button', { name: 'K, M' }).click();
+    await settings.getByRole('radio', { name: 'K, M' }).click();
     const motion = settings.getByRole('radiogroup', { name: 'Менше руху' });
     await motion.getByRole('radio', { name: 'Увімк.' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
@@ -70,7 +70,7 @@ test.describe('UI-12 settings page', () => {
     await vibration.click();
     await settings.getByRole('slider', { name: 'Музика' }).fill('3');
     await settings.getByRole('slider', { name: 'Звуки' }).fill('0');
-    await settings.getByRole('button', { name: 'English' }).click();
+    await settings.getByRole('radio', { name: 'English' }).click();
     await expect(page.getByRole('tab', { name: 'More' })).toBeVisible();
     expect(JSON.parse((await stored(page)).prefs ?? '{}')).toEqual({
       v: 1,
@@ -87,8 +87,12 @@ test.describe('UI-12 settings page', () => {
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
     settings = await openMorePage(page, 'More', 'Settings');
-    await expect(settings.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(settings.getByRole('button', { name: 'K, M' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      settings.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'English' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await expect(
+      settings.getByRole('radiogroup', { name: 'Number format' }).getByRole('radio', { name: 'K, M' }),
+    ).toHaveAttribute('aria-checked', 'true');
     await expect(
       settings.getByRole('radiogroup', { name: 'Less motion' }).getByRole('radio', { name: 'On' }),
     ).toHaveAttribute('aria-checked', 'true');
@@ -161,7 +165,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
 
   test('copy → paste → import (en): the same game', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await (await settingsPage(page)).getByRole('button', { name: 'English' }).click();
+    await (await settingsPage(page)).getByRole('radio', { name: 'English' }).click();
     // The page stays, now in English (en is its own chunk: the switch waits for it).
     const settings = page.getByRole('region', { name: 'Settings', exact: true });
     await expect(settings).toBeVisible();
@@ -219,7 +223,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
 
   test('reset after two «Так»: the welcome of a new game; settings and ck.prefs kept', async ({ page }) => {
     const settings = await settingsPage(page);
-    await settings.getByRole('button', { name: 'K, M' }).click();
+    await settings.getByRole('radio', { name: 'K, M' }).click();
     await settings.getByRole('switch', { name: 'Більший текст' }).click();
     await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }));
     const old = await gameState(page);

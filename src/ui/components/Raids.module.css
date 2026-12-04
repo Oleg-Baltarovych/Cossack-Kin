@@ -257,7 +257,7 @@
   cursor: pointer;
 }
 
-/* «Ще раз»: the second choice, a raised wood control. */
+/* «Ще раз» and «Обрати похід» (opens the map, buys nothing): a raised wood control. */
 .second {
   color: var(--ui-name);
   background: var(--ui-control);

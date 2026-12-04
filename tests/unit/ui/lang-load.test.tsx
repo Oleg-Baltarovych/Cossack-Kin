@@ -127,14 +127,14 @@ describe('Settings language switch with a lazy en table', () => {
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Ще' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Налаштування' })); // no HUD here: the menu's entry
-    await screen.findByRole('button', { name: 'English' });
+    await screen.findByRole('radio', { name: 'English' });
     return store;
   }
 
   it('applies en only once its table has loaded', async () => {
     const m = await fresh();
     const store = await mount(m);
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     // Not yet: the state (and every string) stays uk while the table loads.
     expect(store.getState().settings.lang).toBe('uk');
     expect(await screen.findByRole('tab', { name: 'More' })).toBeTruthy();
@@ -146,12 +146,12 @@ describe('Settings language switch with a lazy en table', () => {
     const m = await fresh();
     const store = await mount(m);
     chunk.mode = 'fail';
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     expect(await screen.findByText('Мову не завантажено. Спробуйте ще раз.')).toBeTruthy();
     expect(store.getState().settings.lang).toBe('uk');
 
     chunk.mode = 'ok';
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     expect(await screen.findByRole('tab', { name: 'More' })).toBeTruthy();
     expect(store.getState().settings.lang).toBe('en');
     expect(chunk.loads).toBe(2);
@@ -162,11 +162,11 @@ describe('Settings language switch with a lazy en table', () => {
     const m = await fresh();
     const store = await mount(m);
     chunk.mode = 'gate';
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     await vi.waitFor(() => {
       expect(chunk.requests).toBe(1);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Українська' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Українська' }));
     await act(async () => {
       chunk.open();
       await vi.waitFor(() => {
