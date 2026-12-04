@@ -12,6 +12,9 @@ const DEBUG_CHUNK = {
   test: /\/src\/(ui\/debug\/gameDebug|platform\/transfer|render\/(settings|debug\/(params|modes)))\.ts$/,
 };
 
+// See `build.rolldownOptions`: the modules the entry imports statically (Rolldown's `$initial` tag), in one chunk.
+const START_CHUNK = { name: 'start', tags: ['$initial' as const] };
+
 // The version «Про гру» shows (UI-11): the package's own, never a commit or a date (the page has a baseline).
 const pkg: unknown = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 const version = typeof pkg === 'object' && pkg !== null && 'version' in pkg ? pkg.version : undefined;
@@ -26,15 +29,19 @@ export default defineConfig(({ mode }) => ({
   // elsewhere the link is only a hint — the modules still load through their imports.
   build: {
     modulePreload: { polyfill: false },
+    // Every module the first frame imports goes in ONE start chunk (M5-02). Left to itself, Rolldown splits each module
+    // a lazy chunk shares with the start code into a chunk of its own: more start bytes (each chunk's import/export
+    // glue) and their CSS as separate sheets linked before index.css — the cascade order the skin relies on (its sheet
+    // after the modules', ui.md) would change. One start chunk keeps the start CSS in module order, as before.
     // Dev/test builds: the debug code main.tsx awaits before the first render (ui/debug/loader.ts) is one chunk with a
     // fixed name, `__debug-<hash>.js` — startup.spec lets exactly it through. Production has no debug code.
-    ...(isDebugMode(mode)
-      ? {
-          rolldownOptions: {
-            output: { codeSplitting: { includeDependenciesRecursively: false, groups: [DEBUG_CHUNK] } },
-          },
-        }
-      : {}),
+    rolldownOptions: {
+      output: {
+        codeSplitting: isDebugMode(mode)
+          ? { includeDependenciesRecursively: false, groups: [DEBUG_CHUNK, START_CHUNK] }
+          : { groups: [START_CHUNK] },
+      },
+    },
   },
   define: {
     // Debug params, overlay and window.__CK__ exist only in allowlisted modes: development, test (M0-05/06).

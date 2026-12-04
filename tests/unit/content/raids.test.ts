@@ -1,6 +1,6 @@
 // Raid and relic content integrity (plan M3-02, SPEC §3.4/§2.6, ADR 012, rules/content.md).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { allStrings } from '../i18n/tables.ts';
 import { AGENT_BUDGET } from '../../../src/content/agents.ts';
 import { ARMY, SICH } from '../../../src/content/economy.ts';
 import { RAID_REVEAL } from '../../../src/content/juice.ts';
@@ -19,8 +19,7 @@ import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { collectModifiers } from '../../../src/core/modifiers.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 
-const locale = (lang: 'uk' | 'en'): Record<string, unknown> =>
-  JSON.parse(readFileSync(`src/i18n/locales/${lang}.json`, 'utf8')) as Record<string, unknown>;
+const locale = (lang: 'uk' | 'en'): Readonly<Record<string, unknown>> => allStrings(lang);
 
 const tierIndex = (id: RaidTierId): number => RAID_TIER_IDS.indexOf(id);
 const unique = (ids: readonly string[]): boolean => new Set(ids).size === ids.length;

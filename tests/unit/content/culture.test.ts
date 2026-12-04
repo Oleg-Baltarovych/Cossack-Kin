@@ -1,6 +1,6 @@
 // Culture and hero content integrity (plan M4-02, SPEC §3.5 «Модель M4», ADR 013, rules/content.md).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { allStrings } from '../i18n/tables.ts';
 import {
   CULTURE_BRANCH_IDS,
   CULTURE_BRANCHES,
@@ -15,8 +15,7 @@ import { RAIDS } from '../../../src/content/raids.ts';
 import { RELIC_DEFS } from '../../../src/content/relics.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
 
-const locale = (lang: 'uk' | 'en'): Record<string, unknown> =>
-  JSON.parse(readFileSync(`src/i18n/locales/${lang}.json`, 'utf8')) as Record<string, unknown>;
+const locale = (lang: 'uk' | 'en'): Readonly<Record<string, unknown>> => allStrings(lang);
 
 const unique = (ids: readonly string[]): boolean => new Set(ids).size === ids.length;
 const nodesOf = (branch: string): CultureNode[] => CULTURE_NODES.filter((n) => n.branch === branch);

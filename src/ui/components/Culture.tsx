@@ -6,6 +6,7 @@
 // (`heroesView`, percents by `effectPercent`); the UI only formats. A quest's or a story beat's target (M4-16) lights a
 // hero's card (`data-target`, the rows' gold rim for SHEET.highlightMs) or opens a node's card; the sheet scrolls it in
 // and, for «До героя», focuses the card.
+import '../../i18n/areas/culture.ts';
 import { memo, useCallback, useId, type ReactNode } from 'react';
 import type { CultureNodeId } from '../../content/culture.ts';
 import type { StoryTrigger } from '../../content/story.ts';

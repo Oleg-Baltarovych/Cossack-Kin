@@ -4,6 +4,7 @@
 // реліквія» and where to look — raids from the shortest tier that can find one. When the pity makes the next qualifying
 // success certain, one line says «Старі козаки кажуть: реліквія близько» — the same fact the map card shows. Pictures
 // are decorative: the words say everything (no state by picture or colour alone).
+import '../../i18n/areas/raids.ts';
 import type { RelicId } from '../../content/relics.ts';
 import { relicHint, relicsView, type RelicHintView, type RelicView } from '../../core/raid-selectors.ts';
 import type { GameState } from '../../core/state.ts';

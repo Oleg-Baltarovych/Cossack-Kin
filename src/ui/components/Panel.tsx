@@ -51,7 +51,8 @@ import { lessMotion } from '../motion.ts';
 import { scrollNearest } from '../scrollNearest.ts';
 import { useBackClose } from '../backStack.ts';
 import { QuestStrip } from './QuestStrip.tsx';
-import { RaidsBlock } from './Raids.tsx';
+// The «Походи» block is a lazy chunk (M5-02); its sheet stays here, in the start CSS order (ui/raidChunks.ts).
+import './Raids.module.css';
 import type { MoreMenuProps, MorePage } from './MoreMenu.tsx';
 import { FarmRow, HireRow, ListFloor, SichRow } from './Rows.tsx';
 import { FrameArt } from './FrameArt.tsx';
@@ -60,6 +61,7 @@ import { Icon } from './Icon.tsx';
 import type { CultureTabProps, OpenNode } from './Culture.tsx';
 import type { QuestsPageProps } from './QuestsPage.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
+import { RAIDS_BLOCK } from '../raidChunks.ts';
 
 // The «Культура» tab is its own chunk (M4-13): the start scripts stay under `check:dist`'s budget (startup.spec), and
 // the tab is never the first thing on screen. Its red dot and lock (core `tabMarks`) stay here, in the start chunk.
@@ -726,10 +728,11 @@ export function Panel({
     const section = sectionRef.current;
     const find = (): HTMLElement | null => scroll?.querySelector<HTMLElement>(`[data-target="${shown.key}"]`) ?? null;
     const { onReveal: notify, sheet: now, heights: hs, box: b, t: tr } = latest.current;
-    // «Культура» and the «Ще» pages are lazy chunks (M4-13, UI-11): their rows may come a moment later — wait for them
-    // as for the sheet's height.
-    const waits = shown.tab === 'culture' || shown.page !== null;
-    const marker = shown.page !== null ? `[data-page="${shown.page}"]` : '[data-culture]';
+    // «Культура», the «Ще» pages and the «Походи» block are lazy chunks (M4-13, UI-11, M5-02): their rows may come a
+    // moment later — wait for them as for the sheet's height.
+    const raid = isRaidKey(shown.key);
+    const waits = shown.tab === 'culture' || shown.page !== null || raid;
+    const marker = shown.page !== null ? `[data-page="${shown.page}"]` : raid ? '[data-raids]' : '[data-culture]';
     let told = false;
     const tell = (row: HTMLElement | null): void => {
       if (told || !shown.half || shown.focus) return;
@@ -1023,7 +1026,10 @@ export function Panel({
           )}
           {tab === 'sich' && (
             <div className={styles.listPage}>
-              <RaidsBlock onChoose={onChooseRaid} lit={raidSlotOf(lit)} current={raidSlotOf(current)} />
+              <LazySlot
+                of={RAIDS_BLOCK}
+                props={{ onChoose: onChooseRaid, lit: raidSlotOf(lit), current: raidSlotOf(current) }}
+              />
               <SichList mode={mode} marks={marks} />
               <ListFloor />
             </div>

@@ -19,6 +19,7 @@
 // choose); a choice is read out by a polite status line; Tab stays inside the window; Esc closes it like «Закрити».
 // The window takes the focus itself — except on the first-raid step (`raidGuide`), when the 5-minute flag does, lit
 // for SHEET.highlightMs (П9). «Менше руху»: the light does not pulse and the rider stands on its first frame.
+import '../../i18n/areas/raids.ts';
 import {
   useCallback,
   useEffect,

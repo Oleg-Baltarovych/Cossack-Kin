@@ -13,6 +13,7 @@
 // one); an unchanged slot keeps its view object. Everything shown comes from core selectors; the cards only dispatch.
 // One status line reads out a slot's change of state, a claim's loot (the chest window is M3-12) and a refused
 // «Ще раз» — never the countdown. Disabled buttons follow the rows (`disabled` + the reason as its description).
+import '../../i18n/areas/raids.ts';
 import { memo, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { RaidTierId, RegionId } from '../../content/raids.ts';
 import type { GameEvent } from '../../core/events.ts';
@@ -327,7 +328,7 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
   }, [cards]);
 
   return (
-    <section ref={ref} className={styles.block} aria-labelledby={headingId} tabIndex={-1}>
+    <section ref={ref} className={styles.block} aria-labelledby={headingId} tabIndex={-1} data-raids="">
       {/* One line where it fits: the title, the army's power and the found relics (Q10). */}
       <div className={styles.top}>
         <h2 id={headingId} className={styles.heading}>

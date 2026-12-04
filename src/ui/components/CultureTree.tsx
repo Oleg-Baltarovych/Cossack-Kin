@@ -7,6 +7,7 @@
 // off on it (`aria-describedby`). One tab stop for the tree; the arrows move along it (`treeStep`). Every number is
 // `cultureView`'s. A node opened by a tap scrolls in clear of its card (M4-16, UX audit M7); a quest's node
 // (`openNode`) opens its card the same way, and the sheet scrolls it in.
+import '../../i18n/areas/culture.ts';
 import {
   Fragment,
   memo,

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
 import {
+  addStrings,
   formatBig,
   formatDuration,
   formatPrice,
@@ -12,15 +13,22 @@ import {
 } from '../../../src/i18n/index.ts';
 import enTable from '../../../src/i18n/locales/en.json';
 import ukTable from '../../../src/i18n/locales/uk.json';
+// The lazy areas' tables, registered as their chunks do (M5-02), so `t` reads every key below.
+import '../../../src/i18n/areas/about.ts';
+import '../../../src/i18n/areas/culture.ts';
+import '../../../src/i18n/areas/raids.ts';
 import enSettings from '../../../src/i18n/locales/settings.en.json';
 import ukSettings from '../../../src/i18n/locales/settings.uk.json';
+import { AREA_TABLES, allStrings } from './tables.ts';
+
+addStrings({ uk: ukSettings, en: enSettings });
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { LANGS, type Lang } from '../../../src/core/state.ts';
 
 const TABLES = { uk: ukTable, en: enTable } as const;
-/** Each lazy page's own table (UI-12: «Налаштування»), uk and en. */
-const PAGE_TABLES = { settings: { uk: ukSettings, en: enSettings } } as const;
+/** Each lazy area's own table (UI-12 «Налаштування», M5-02 the raids, «Культура», «Про гру»), uk and en. */
+const PAGE_TABLES = AREA_TABLES;
 /** The expected text with a no-break space between each number and the word after it (a count and its unit). */
 const nb = (s: string): string => s.replace(/(\d) /gu, `$1${NBSP}`);
 
@@ -253,7 +261,7 @@ describe('a count and the word it counts never part (NBSP, plan M4 «Відкл�
   it('every plural form in both tables: its {count} is glued to the next word', () => {
     const loose: string[] = [];
     for (const lang of LANGS)
-      for (const [key, entry] of Object.entries(TABLES[lang]))
+      for (const [key, entry] of Object.entries(allStrings(lang)))
         if (typeof entry === 'object')
           for (const count of COUNTS[lang]) {
             const text = t(lang, key, { count, price: 'X', regions: 'R', back: 'B', min: 1, chance: 'C', value: 'V' });

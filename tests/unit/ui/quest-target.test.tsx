@@ -3,7 +3,7 @@
 // the target's tab at half with the row lit and current (a building, the hire row, a raid slot), the camera follows
 // (`onReveal` for a building, `onZone` for the Sich), and a counter with no row shows a hint instead. Read out.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHEET } from '../../../src/content/juice.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
@@ -13,6 +13,7 @@ import { createStore } from '../../../src/core/store.ts';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
+import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -66,6 +67,8 @@ const isLit = (el: Element | undefined) => /lit/.test(el?.className ?? '');
 const readOut = () => document.querySelector('section[data-state] > p[role="status"]')?.textContent ?? '';
 
 afterEach(cleanup);
+// The «Походи» block and the chest are lazy chunks GameUi preloads after the first paint (M5-02): here before any test.
+beforeAll(preloadRaidUi);
 
 describe('the quest strip leads to its target (M3-15)', () => {
   it('a farm step: «Хутір» at half, the building row lit and current, the camera to the building', () => {

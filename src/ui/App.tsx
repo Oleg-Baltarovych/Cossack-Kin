@@ -18,7 +18,8 @@ import { DocumentLang } from './components/DocumentLang.tsx';
 import { DocumentPhase } from './components/DocumentPhase.tsx';
 import { Hud } from './components/Hud.tsx';
 import { Panel, type Lead, type Reveal, type TabZone } from './components/Panel.tsx';
-import { RaidChest } from './components/RaidChest.tsx';
+// The chest is a lazy chunk (M5-02); its sheet stays here, in the start CSS order (ui/raidChunks.ts).
+import './components/RaidChest.module.css';
 import { LazySlot, retryable } from './components/LazySlot.tsx';
 import type { RaidMapProps } from './components/RaidMap.tsx';
 import { ReturnModal } from './components/ReturnModal.tsx';
@@ -35,6 +36,7 @@ import { useWorld, type StartWorld } from './hooks/useWorld.ts';
 import { lessMotion, onMotionChange } from './motion.ts';
 import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pageWindow.ts';
 import { appPrefs } from './prefs.ts';
+import { preloadRaidUi, RAID_CHEST } from './raidChunks.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
 import { SourcesContext, type HudTopic } from './sources.ts';
@@ -198,6 +200,14 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null || pageWindowOpen);
   const windowOpen = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null || pageWindowOpen;
   useDialogFocus(windowOpen);
+  const chestKey = chest?.key;
+  const closeChest = useCallback(() => {
+    if (chestKey !== undefined) toChests({ type: 'close', key: chestKey });
+  }, [chestKey]);
+  // The raid UI's chunks (M5-02): fetched after the first paint, here before any tap needs them.
+  useEffect(() => {
+    void preloadRaidUi();
+  }, []);
   // Esc and «Назад» close the top window (the stack the windows register on); the browser's Back is guarded only while
   // one is open (UI-04, Q14).
   useEffect(connectAppBack, []);
@@ -284,13 +294,9 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
           <ReturnModal onSich={toSich} />
         )}
         {chest && (
-          <RaidChest
-            key={chest.key}
-            chest={chest}
-            onClose={() => {
-              toChests({ type: 'close', key: chest.key });
-            }}
-          />
+          <div key={chest.key} className={styles.chestSlot}>
+            <LazySlot of={RAID_CHEST} props={{ chest, onClose: closeChest }} onClose={closeChest} />
+          </div>
         )}
         {beat && (
           <StoryModal

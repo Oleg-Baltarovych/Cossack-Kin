@@ -8,7 +8,7 @@
 // open and says why; a choice is read out; the first-raid step lights the 5-minute flag; arrows move between the
 // flags, Esc closes, the focus comes back.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHEET } from '../../../src/content/juice.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { BOARD, RAID_TIER_IDS, RAIDS, REGIONS, type RaidTierId } from '../../../src/content/raids.ts';
@@ -24,6 +24,7 @@ import { raidTier, type RaidSlot } from '../../../src/core/systems/raids.ts';
 import { formatBig, formatDuration, formatReturnAt, t } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 
 const T0 = 1_763_400_000_000;
 const IDLE: RaidSlot = { kind: 'idle' };
@@ -120,6 +121,9 @@ function flagName(o: RaidOfferView): string {
   const rumor = BOARD.rumors.find((r) => r.id === o.rumor);
   return rumor ? `${name}; чутка: ${t('uk', rumor.nameKey)}` : name;
 }
+
+// The «Походи» block and the chest are lazy chunks GameUi preloads after the first paint (M5-02): here before any test.
+beforeAll(preloadRaidUi);
 
 afterEach(() => {
   cleanup();

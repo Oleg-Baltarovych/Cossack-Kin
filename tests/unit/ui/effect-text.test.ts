@@ -5,8 +5,7 @@ import type { EffectAmount, EffectPreview } from '../../../src/core/culture-sele
 import { formatBig, formatDuration, formatPrice, t } from '../../../src/i18n/index.ts';
 import type { Text } from '../../../src/ui/hooks/useText.ts';
 import { amountLine, amountLineParts, effectLine, effectLineParts } from '../../../src/ui/effectText.ts';
-import en from '../../../src/i18n/locales/en.json';
-import uk from '../../../src/i18n/locales/uk.json';
+import { allStrings } from '../i18n/tables.ts';
 
 const textOf = (lang: 'uk' | 'en'): Text => ({
   lang,
@@ -68,7 +67,7 @@ describe('effectLineParts', () => {
   });
 
   it('every effect change line in uk and en has {now} and {after}', () => {
-    for (const dict of [uk, en] as const) {
+    for (const dict of [allStrings('uk'), allStrings('en')]) {
       const keys = Object.keys(dict).filter((k) => k.startsWith('effect.') && k.endsWith('.change'));
       expect(keys.length).toBeGreaterThan(5);
       for (const k of keys) {
