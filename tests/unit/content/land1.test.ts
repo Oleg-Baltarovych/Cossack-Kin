@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ARMY, BLOOM, FARM, FOOD, OFFLINE, SICH, TAP } from '../../../src/content/economy.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { SICH_BUILDING_IDS, SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 
 /** A locale entry: a string, or CLDR plural forms (M1-16). */
 type Entry = string | Readonly<Record<string, string>>;
@@ -31,7 +31,7 @@ const finitePositive = (n: number): boolean => Number.isFinite(n) && n > 0;
 describe('land 1 content (M1-03)', () => {
   it('has the 8 farm/suburb buildings of SPEC §3.2, unique, in order, 5 farm + 3 suburb', () => {
     const ids = KHORTYTSIA.buildings.map((b) => b.id);
-    expect(ids).toEqual([...FARM_BUILDING_IDS]);
+    expect(ids).toEqual([...KHORTYTSIA_BUILDING_IDS]);
     expect(new Set(ids).size).toBe(8);
     expect(KHORTYTSIA.buildings.filter((b) => b.zone === 'farm')).toHaveLength(5);
     expect(KHORTYTSIA.buildings.filter((b) => b.zone === 'suburb')).toHaveLength(3);
@@ -74,9 +74,9 @@ describe('land 1 content (M1-03)', () => {
   });
 
   it('wind: three levels with positive weights, calm < breeze < storm for the windmill', () => {
-    const [calm, breeze, storm] = KHORTYTSIA.wind.levels;
+    const [calm, breeze, storm] = KHORTYTSIA.mechanic.levels;
     expect([calm?.id, breeze?.id, storm?.id]).toEqual(['calm', 'breeze', 'storm']);
-    for (const l of KHORTYTSIA.wind.levels) expect(l.weight).toBeGreaterThan(0);
+    for (const l of KHORTYTSIA.mechanic.levels) expect(l.weight).toBeGreaterThan(0);
     expect((calm?.windmillMult ?? 0) < (breeze?.windmillMult ?? 0)).toBe(true);
     expect((breeze?.windmillMult ?? 0) < (storm?.windmillMult ?? 0)).toBe(true);
     expect(KHORTYTSIA.bloomGoal.windmillLevel).toBeLessThanOrEqual(FARM.levelMax);

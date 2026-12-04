@@ -18,6 +18,7 @@
 import { CULTURE_BRANCHES, CULTURE_NODES } from '../../../src/content/culture.ts';
 import { HEROES, type HeroId } from '../../../src/content/heroes.ts';
 import { FARM, SICH } from '../../../src/content/economy.ts';
+import { landOf } from '../../../src/content/lands.ts';
 import { PACING, type NoveltyKind } from '../../../src/content/pacing.ts';
 import { RAID_TIER_IDS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
 import type { RelicId } from '../../../src/content/relics.ts';
@@ -30,7 +31,6 @@ import {
   cultureBranchOpen,
   sichUnlocked,
   steadyModifiers,
-  villageOf,
   type Modifiers,
   type ScalarField,
 } from '../../../src/core/modifiers.ts';
@@ -311,7 +311,7 @@ function nextAction(
   // Culture and heroes after the raids (claimed before the presses) and before the Sich (culture-policy.ts).
   const culture = reviewCulture ? cultureChoice(s, heroesPressed) : null;
   if (culture) return culture.action;
-  const village = villageOf(s);
+  const village = landOf(s.village.id);
   // Glory: level the open Sich evenly (bloom wants all of them at 25), the cheaper first on a tie.
   const open = visibleSichIds(s)
     .flatMap((id) => {
@@ -429,7 +429,7 @@ export function simulate(options: SimOptions): SimResult {
   const advanceTo = (t: number): number => {
     // A storm seen with a windmill standing (on- or offline) is a novelty of the session it is seen in.
     if (!seen.has('firstStorm:') && state.village.levels.windmill > 0) {
-      const storms = stormStarts(state.seed, state.time.lastSeen, t, villageOf(state));
+      const storms = stormStarts(state.seed, state.time.lastSeen, t, landOf(state.village.id));
       const first = storms[0];
       if (first !== undefined) note(first, 'firstStorm');
     }
@@ -440,7 +440,7 @@ export function simulate(options: SimOptions): SimResult {
 
   /** Adds the glory prices of the culture, hero and Sich levels in `events` (bought on `before`) to the day. */
   const logSpent = (before: GameState, events: readonly GameEvent[]): void => {
-    const v = villageOf(before);
+    const v = landOf(before.village.id);
     for (const e of events) {
       if (e.type === 'CultureBought') {
         const node = CULTURE_NODES.find((n) => n.id === e.id);

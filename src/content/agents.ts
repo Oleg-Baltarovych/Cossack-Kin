@@ -2,7 +2,7 @@
 // land's path graph. Data and types only — path finding and stepping live in render/agents/ (cosmetic, never state).
 import type { HeroId } from './heroes.ts';
 import type { SichBuildingId } from './sich.ts';
-import type { FarmBuildingId } from './villages/khortytsia.ts';
+import type { BuildingId } from './lands.ts';
 import type { VisitorId } from './visitors.ts';
 
 /** Who walks (plan Q11): villagers stay outside the Sich; Cossacks go anywhere; visitors and carts come in M2-20/21. */
@@ -63,7 +63,7 @@ export const CART_PERIOD = { kharchS: 7500, minS: 50, maxS: 240 } as const;
 export type PoiKind = 'door' | 'work' | 'campfire' | 'gate' | 'way';
 
 /** A building of the land a node can belong to (the plots' building ids). */
-export type NodeBuilding = FarmBuildingId | SichBuildingId;
+export type NodeBuilding = BuildingId | SichBuildingId;
 
 /** The `work-<building>` animations (M2-17): what a villager does at a work spot. */
 export type WorkAnim = Extract<VillagerAnim, `work-${string}`>;

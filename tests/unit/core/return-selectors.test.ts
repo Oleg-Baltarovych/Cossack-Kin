@@ -2,7 +2,7 @@
 // squad is back with its chest unopened (a wood button, not gold) — and the offline limit said as a plain fact.
 import { describe, expect, it } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { RAID_TIER_IDS } from '../../../src/content/raids.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -33,7 +33,7 @@ function st(slots: readonly RaidSlot[] = [IDLE, IDLE, IDLE], culture: GameState[
   // Every farm building at the church's unlock level and a church: «Звичаї» is open (its ranks count).
   const church = SICH_BUILDINGS.find((b) => b.id === 'church')?.unlock;
   const level = church?.kind === 'farmAll' ? church.level : 0;
-  const levels = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, level])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, level])) as GameState['village']['levels'];
   return {
     ...s,
     village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church: 1 } },

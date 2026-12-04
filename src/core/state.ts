@@ -13,7 +13,7 @@ import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGION_IDS, tierRank } from '../conte
 import { RELIC_DEFS, RELIC_IDS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEAT_IDS, STORY_BEATS, type StoryBeatId } from '../content/story.ts';
-import { FARM_BUILDING_IDS, type FarmBuildingId } from '../content/villages/khortytsia.ts';
+import { BUILDING_IDS, landOf, type BuildingIdOf, type VillageId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
@@ -27,13 +27,17 @@ export const RETURN_REASONS = ['normal', 'clockBack', 'forwardJump'] as const;
 export type Lang = (typeof LANGS)[number];
 export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 
-export interface VillageState {
-  readonly id: 'khortytsia';
-  readonly levels: Readonly<Record<FarmBuildingId, number>>;
+/** The village of land `L`: its own building ids (ADR 019). */
+interface LandVillageState<L extends VillageId> {
+  readonly id: L;
+  readonly levels: Readonly<Record<BuildingIdOf<L>, number>>;
   readonly sichLevels: Readonly<Record<SichBuildingId, number>>;
   readonly lifetimeDucats: Big;
   readonly mechanic: { readonly kind: 'wind'; readonly stormsSurvived: number };
 }
+
+/** The current village, discriminated by its land id (v5: Khortytsia only; the v6 gate opens the rest, M5-06). */
+export type VillageState = { readonly [L in VillageId]: LandVillageState<L> }[VillageId];
 
 /** What the player earned while away, kept until `claimReturn` (plan §0: room for the M8 doubling). */
 export interface ReturnReport {
@@ -160,7 +164,7 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
   const s = seed >>> 0;
   const village: VillageState = {
     id: 'khortytsia',
-    levels: zeros(FARM_BUILDING_IDS),
+    levels: zeros(landOf('khortytsia').buildingIds),
     sichLevels: zeros(SICH_BUILDING_IDS),
     lifetimeDucats: Big.ZERO,
     mechanic: { kind: 'wind', stormsSurvived: 0 },
@@ -285,7 +289,7 @@ function levelGoal(value: unknown, path: string): LevelGoal {
   if (kind === 'building')
     return {
       kind,
-      id: oneOf(g['id'], `${path}.id`, FARM_BUILDING_IDS),
+      id: oneOf(g['id'], `${path}.id`, BUILDING_IDS),
       level: int(g['level'], `${path}.level`, 1, FARM.levelMax),
     };
   return {
@@ -636,7 +640,7 @@ function parse(raw: unknown): GameState {
     },
     village: {
       id: landId,
-      levels: levels(v['levels'], '$.village.levels', FARM_BUILDING_IDS, FARM.levelMax),
+      levels: levels(v['levels'], '$.village.levels', landOf(landId).buildingIds, FARM.levelMax),
       sichLevels: levels(v['sichLevels'], '$.village.sichLevels', SICH_BUILDING_IDS, SICH.levelMax),
       lifetimeDucats: big(v['lifetimeDucats'], '$.village.lifetimeDucats'),
       mechanic: {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FARM, TAP } from '../../../src/content/economy.ts';
 import { REWARD, type Reward } from '../../../src/content/rewards.ts';
 import { STORY_BEATS, type StoryBeatId } from '../../../src/content/story.ts';
-import { FARM_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -38,7 +38,7 @@ const WINS = STORY_BEATS.reduce((n, b) => (b.trigger.kind === 'raidsWon' ? Math.
 /** A mid game whose beats (all but the start) are due but not fired: what an online or offline step must fire. */
 function pending(seed = 9): GameState {
   const s = wealthy(seed);
-  const levels = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, 25])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 25])) as GameState['village']['levels'];
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(5000), glory: Big.from(300) },
@@ -86,7 +86,7 @@ describe('story beats fire once (M2-22, SPEC §2.5)', () => {
     act({ type: 'tap' }, 'tap');
     for (let i = 1; i <= 5; i++) act({ type: 'hire', n: 1 }, `hire ${String(i)}`);
     for (let i = 1; i <= 12; i++) act({ type: 'buySich', id: 'maidan', mode: 1 }, `maidan ${String(i)}`);
-    for (const id of FARM_BUILDING_IDS) act({ type: 'buyBuilding', id, mode: 25 }, `farm ${id}`);
+    for (const id of KHORTYTSIA_BUILDING_IDS) act({ type: 'buyBuilding', id, mode: 25 }, `farm ${id}`);
     for (let i = 1; i <= 3; i++) act({ type: 'buySich', id: 'church', mode: 1 }, `church ${String(i)}`);
     now += 8 * HOUR;
     all.push(...tick(s, now).events);

@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { StoryBeat, StoryBeatId } from '../../../src/content/story.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
-import { FARM_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -49,7 +49,7 @@ function seedWithStorm(): { seed: number; at: number } {
 /** One storm short of the beat, windmill high enough to weather storms, every real beat already seen. */
 function oneStormShort(seed: number): GameState {
   const s = createInitialState({ seed, now: T0 });
-  const levels = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, 30])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 30])) as GameState['village']['levels'];
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1000) },

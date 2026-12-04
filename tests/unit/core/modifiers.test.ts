@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARMY, DEFENCE, FOOD, OFFLINE } from '../../../src/content/economy.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { incomeRate } from '../../../src/core/economy.ts';
 import {
   collectModifiers,
@@ -18,7 +18,7 @@ const close = (a: number, b: number, rel = 1e-9): boolean => Math.abs(a - b) <= 
 const base = createInitialState({ seed: 1, now: 0 });
 /** The new game with farm levels / Sich levels overridden. */
 function at(
-  farm: Partial<Record<(typeof FARM_BUILDING_IDS)[number], number>>,
+  farm: Partial<Record<(typeof KHORTYTSIA_BUILDING_IDS)[number], number>>,
   sich: Partial<GameState['village']['sichLevels']> = {},
 ): GameState {
   return {
@@ -32,8 +32,11 @@ function at(
 }
 const per = (id: string): number => KHORTYTSIA.buildings.find((b) => b.id === id)?.kharchPerLevel ?? 0;
 const sichDef = (id: string): number => SICH_BUILDINGS.find((b) => b.id === id)?.effects.defencePerLevel ?? 0;
-const allFarm = (level: number): Record<(typeof FARM_BUILDING_IDS)[number], number> =>
-  Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, level])) as Record<(typeof FARM_BUILDING_IDS)[number], number>;
+const allFarm = (level: number): Record<(typeof KHORTYTSIA_BUILDING_IDS)[number], number> =>
+  Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, level])) as Record<
+    (typeof KHORTYTSIA_BUILDING_IDS)[number],
+    number
+  >;
 
 describe('kharch and the Cossack limit (M1-06)', () => {
   it('kharch sums only the food buildings', () => {

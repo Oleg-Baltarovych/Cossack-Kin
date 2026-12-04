@@ -6,7 +6,8 @@ import type { SichBuildingId } from '../content/sich.ts';
 import type { StoryBeatId } from '../content/story.ts';
 import type { RaidTierId, RegionId } from '../content/raids.ts';
 import type { RelicId } from '../content/relics.ts';
-import type { FarmBuildingId, WindLevel } from '../content/villages/khortytsia.ts';
+import type { BuildingId } from '../content/lands.ts';
+import type { WindLevel } from '../content/villages/khortytsia.ts';
 import type { Big } from './big.ts';
 import type { ReturnReport } from './state.ts';
 import type { QuestId, QuestKind } from './systems/quests.ts';
@@ -42,13 +43,13 @@ export type RejectReason =
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
   | { readonly type: 'WindChanged'; readonly at: number; readonly from: WindLevel; readonly to: WindLevel }
-  | { readonly type: 'BuildingUpgraded'; readonly id: FarmBuildingId; readonly from: number; readonly to: number }
+  | { readonly type: 'BuildingUpgraded'; readonly id: BuildingId; readonly from: number; readonly to: number }
   | { readonly type: 'SichUpgraded'; readonly id: SichBuildingId; readonly from: number; readonly to: number }
   /** A building reached a new visual tier (a milestone). */
   | {
       readonly type: 'TierReached';
       readonly zone: 'farm' | 'sich';
-      readonly id: FarmBuildingId | SichBuildingId;
+      readonly id: BuildingId | SichBuildingId;
       readonly tier: number;
     }
   | { readonly type: 'CossackHired'; readonly n: number; readonly total: number }

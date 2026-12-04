@@ -8,16 +8,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ARMY, OFFLINE } from '../../../src/content/economy.ts';
 import { EFFECT_FLOORS, EFFECT_TARGETS } from '../../../src/content/effects.ts';
+import { landOf } from '../../../src/content/lands.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import {
   collectModifiers,
   foldSources,
   modifierSources,
   sichUnlocked,
   steadyModifiers,
-  villageOf,
   type ModSource,
   type ModSourceRef,
   type Modifiers,
@@ -100,7 +100,10 @@ const NONE = foldSources([], 1);
 
 describe('foldSources: base ± shares, floors, the wind (M4-03)', () => {
   it('no source: every field at its base, the windmill at the wind', () => {
-    expect(NONE).toStrictEqual({ ...BASE, buildingMult: Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, 1])) });
+    expect(NONE).toStrictEqual({
+      ...BASE,
+      buildingMult: Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 1])),
+    });
     expect(foldSources([], 1.5).buildingMult.windmill).toBe(1.5);
   });
 
@@ -154,7 +157,7 @@ describe('the sources add up to each field (the UI breakdown, M4-07)', () => {
       const want = REDUCING.has(field) ? BASE[field] - sum : BASE[field] + sum;
       expect(close(mods[field], want), `${field}: ${String(mods[field])} vs ${String(want)}`).toBe(true);
     }
-    for (const id of FARM_BUILDING_IDS) {
+    for (const id of KHORTYTSIA_BUILDING_IDS) {
       const sum = sources.reduce(
         (acc, s) => (s.field === 'buildingMult' && s.building === id ? acc + s.share : acc),
         0,
@@ -186,7 +189,7 @@ describe('the sources add up to each field (the UI breakdown, M4-07)', () => {
   it('the wind of the moment acts on the windmill only, on top of the fold', () => {
     const { state } = SAMPLES[0] ?? randomState(1);
     for (const now of [T0, T0 + DAY / 3, T0 + 5 * DAY]) {
-      const wind = windLookAt(state.seed, now, villageOf(state)).windmillMult;
+      const wind = windLookAt(state.seed, now, landOf(state.village.id)).windmillMult;
       const live = collectModifiers(state, now);
       const steady = steadyModifiers(state);
       expect(live.buildingMult.windmill).toBe(steady.buildingMult.windmill * wind);

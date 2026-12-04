@@ -13,7 +13,7 @@ import {
 } from '../../../src/content/effects.ts';
 import { HEROES, type HeroDef, type HeroId } from '../../../src/content/heroes.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
-import { FARM_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -66,7 +66,7 @@ function late({
 } = {}): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
   const levels = { ...s.village.levels };
-  for (const id of FARM_BUILDING_IDS) levels[id] = farm;
+  for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = farm;
   return {
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },
@@ -224,7 +224,7 @@ function flat(m: Modifiers): Record<string, number> {
   for (const [k, v] of Object.entries(m)) {
     if (typeof v === 'number') out[k] = v;
   }
-  for (const id of FARM_BUILDING_IDS) out[`buildingMult.${id}`] = m.buildingMult[id];
+  for (const id of KHORTYTSIA_BUILDING_IDS) out[`buildingMult.${id}`] = m.buildingMult[id];
   return out;
 }
 /** The flat keys an effect moves and its signed step. */

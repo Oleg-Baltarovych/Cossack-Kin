@@ -14,11 +14,11 @@
 // Goals and rewards may be retuned.
 import type { Reward } from './rewards.ts';
 import type { SichBuildingId } from './sich.ts';
-import type { FarmBuildingId } from './villages/khortytsia.ts';
+import type { BuildingId } from './lands.ts';
 
 /** A building of the land (farm/suburb) or of the Sich at `level` or above. */
 export type LevelGoal =
-  | { readonly kind: 'building'; readonly id: FarmBuildingId; readonly level: number }
+  | { readonly kind: 'building'; readonly id: BuildingId; readonly level: number }
   | { readonly kind: 'sich'; readonly id: SichBuildingId; readonly level: number };
 
 /** The monotone counters a quest can count (`GameState.stats`). */
@@ -107,7 +107,7 @@ const STEP = { income: income(5), glory: glory(3), onboarding: glory(5) } as con
 function step(id: ChainStepId, goal: QuestGoal, reward: Reward): ChainStep {
   return { id, land: 'khortytsia', goal, reward, titleKey: `quest.${id}.title` };
 }
-const farm = (id: FarmBuildingId, level: number): LevelGoal => ({ kind: 'building', id, level });
+const farm = (id: BuildingId, level: number): LevelGoal => ({ kind: 'building', id, level });
 const sich = (id: SichBuildingId, level: number): LevelGoal => ({ kind: 'sich', id, level });
 const hired = (n: number): CountGoal => ({ kind: 'count', stat: 'hires', n });
 const raidsSent = (n: number): CountGoal => ({ kind: 'count', stat: 'raidsSent', n });

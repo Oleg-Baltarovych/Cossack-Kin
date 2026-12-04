@@ -25,12 +25,13 @@ import { RELIC_DEFS, type RelicEffect, type RelicId } from '../content/relics.ts
 import { SICH_BUILDINGS, type SichBuilding, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
 import {
-  FARM_BUILDING_IDS,
-  KHORTYTSIA,
-  type FarmBuildingId,
+  BUILDING_IDS,
+  landOf,
+  type BuildingId,
   type FarmEffect,
-  type Village,
-} from '../content/villages/khortytsia.ts';
+  type LandDef,
+  type VillageId,
+} from '../content/lands.ts';
 import type { Big } from './big.ts';
 import { incomeRate } from './economy.ts';
 import type { GameState, VillageState } from './state.ts';
@@ -40,7 +41,7 @@ export interface Modifiers {
   /** Farm and suburb income (defence: «спокій на хуторах»). */
   readonly incomeMult: number;
   /** Per-building income multiplier (the land passive and the wind on the windmill). */
-  readonly buildingMult: Readonly<Record<FarmBuildingId, number>>;
+  readonly buildingMult: Readonly<Record<BuildingId, number>>;
   readonly costMult: number;
   /** Culture prices (the Кобзар, «Кобза діда»). A reduction: 1 − Σ share, floored in content. */
   readonly cultureCostMult: number;
@@ -85,20 +86,18 @@ const EFFECT_FIELD: Readonly<Record<EffectField, ScalarField>> = {
  * effect goes to its field through `EFFECT_TARGETS`.
  */
 export type ModSourceRef =
-  | { readonly kind: 'farm'; readonly id: FarmBuildingId }
+  | { readonly kind: 'farm'; readonly id: BuildingId }
   | { readonly kind: 'sich'; readonly id: SichBuildingId }
   | { readonly kind: 'defence' }
   | { readonly kind: 'relic'; readonly id: RelicId }
-  | { readonly kind: 'land'; readonly id: Village['id'] }
+  | { readonly kind: 'land'; readonly id: VillageId }
   | { readonly kind: 'culture'; readonly id: CultureNodeId }
   | { readonly kind: 'hero'; readonly id: HeroId };
 
 /** One contribution to one field: a share of a multiplier (0.03 = +3 %), seconds for the caps. Never 0. */
 export type ModSource = (
-  { readonly field: ScalarField } | { readonly field: 'buildingMult'; readonly building: FarmBuildingId }
+  { readonly field: ScalarField } | { readonly field: 'buildingMult'; readonly building: BuildingId }
 ) & { readonly source: ModSourceRef; readonly share: number };
-
-const VILLAGES: Readonly<Record<GameState['village']['id'], Village>> = { khortytsia: KHORTYTSIA };
 
 /** What each scalar field is before any source. */
 const BASE: Readonly<Record<ScalarField, number>> = {
@@ -161,15 +160,10 @@ const RELIC_FIELD: Readonly<Record<RelicEffect['kind'], ScalarField>> = {
 };
 
 /** The building the wind of the moment multiplies (`collectModifiers`; the breakdown names it, M4-07). */
-export const WIND_BUILDING: FarmBuildingId = 'windmill';
+export const WIND_BUILDING: BuildingId = 'windmill';
 
 /** The farm building a land passive multiplies. */
-const PASSIVE_BUILDING: Readonly<Record<Village['passive']['kind'], FarmBuildingId>> = { windmillMult: 'windmill' };
-
-/** The content record of the state's land. */
-export function villageOf(state: { readonly village: Pick<VillageState, 'id'> }): Village {
-  return VILLAGES[state.village.id];
-}
+const PASSIVE_BUILDING: Readonly<Record<LandDef['passive']['kind'], BuildingId>> = { windmillMult: 'windmill' };
 
 /** Whether a Sich building can be bought (and its effects count) in this state. */
 export function sichUnlocked(
@@ -181,9 +175,9 @@ export function sichUnlocked(
     case 'start':
       return true;
     case 'farmAll':
-      return FARM_BUILDING_IDS.every((id) => state.village.levels[id] >= u.level);
+      return landOf(state.village.id).buildingIds.every((id) => state.village.levels[id] >= u.level);
     case 'land':
-      return villageOf(state).number >= u.land;
+      return landOf(state.village.id).number >= u.land;
   }
 }
 
@@ -249,7 +243,7 @@ function sichSum(state: GameState, perLevel: (b: SichBuilding) => number | undef
 /** «Харч» (SPEC §3.0): Σ level × kharchPerLevel over the food buildings. */
 export function kharch(state: GameState): number {
   let sum = 0;
-  for (const b of villageOf(state).buildings) {
+  for (const b of landOf(state.village.id).buildings) {
     if (b.kharchPerLevel !== undefined) sum += state.village.levels[b.id] * b.kharchPerLevel;
   }
   return sum;
@@ -273,7 +267,7 @@ export function defence(state: GameState): number {
  * the wind of the moment is no source (it varies with time: `collectModifiers` applies it on top).
  */
 export function modifierSources(state: GameState): ModSource[] {
-  const village = villageOf(state);
+  const village = landOf(state.village.id);
   const out: ModSource[] = [];
   const add = (src: ModSource): void => {
     if (src.share !== 0) out.push(src);
@@ -350,7 +344,7 @@ export function modifierSources(state: GameState): ModSource[] {
 
 /** All multipliers in force at `now` (ms) (SPEC §9.6): the wind on the windmill depends on the time. */
 export function collectModifiers(state: GameState, now: number): Modifiers {
-  return modifiersUnder(state, windLookAt(state.seed, now, villageOf(state)).windmillMult);
+  return modifiersUnder(state, windLookAt(state.seed, now, landOf(state.village.id)).windmillMult);
 }
 
 /**
@@ -372,8 +366,8 @@ function modifiersUnder(state: GameState, windmillMult: number): Modifiers {
  */
 export function foldSources(sources: readonly ModSource[], windmillMult: number): Modifiers {
   const fields: Record<ScalarField, number> = { ...BASE };
-  // fromEntries over FARM_BUILDING_IDS yields every id: the string-keyed result is the full record.
-  const buildingMult = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, 1])) as Record<FarmBuildingId, number>;
+  // fromEntries over BUILDING_IDS yields every id: the string-keyed result is the full record.
+  const buildingMult = Object.fromEntries(BUILDING_IDS.map((id) => [id, 1])) as Record<BuildingId, number>;
   for (const s of sources) {
     if (s.field === 'buildingMult') buildingMult[s.building] += s.share;
     else fields[s.field] += REDUCING.has(s.field) ? -s.share : s.share;
@@ -386,5 +380,5 @@ export function foldSources(sources: readonly ModSource[], windmillMult: number)
 /** Ducats per second of the farm and suburb under `mods`. */
 export function farmIncomeRate(state: GameState, mods: Modifiers): Big {
   // incomeMult folded into the per-building number product: one Big conversion per call (M1-09 review).
-  return incomeRate(state.village.levels, villageOf(state), (id) => mods.buildingMult[id] * mods.incomeMult);
+  return incomeRate(state.village.levels, landOf(state.village.id), (id) => mods.buildingMult[id] * mods.incomeMult);
 }

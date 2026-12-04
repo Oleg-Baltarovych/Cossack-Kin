@@ -16,7 +16,7 @@ import {
   type RaidRoute,
 } from '../../../src/content/agents.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import type { VisualTiers } from '../../../src/core/selectors.ts';
 import { KHORTYTSIA_RAID } from '../../../src/content/villages/khortytsia.paths.ts';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
@@ -167,7 +167,7 @@ describe('M3-14 a squad leaves', () => {
       phase: 0,
     });
     const tiers = Object.fromEntries(
-      [...FARM_BUILDING_IDS, ...SICH_BUILDING_IDS].map((id) => [id, id === 'walls' ? 0 : 1]),
+      [...KHORTYTSIA_BUILDING_IDS, ...SICH_BUILDING_IDS].map((id) => [id, id === 'walls' ? 0 : 1]),
     ) as VisualTiers;
     const ctx = (raids: readonly SquadScene[]): AgentContext => ({ minutes: 13 * 60, tiers, raids });
     const spawns = [kozak('kozak.a'), kozak('kozak.b'), kozak('kozak.a'), kozak('kozak.b')];

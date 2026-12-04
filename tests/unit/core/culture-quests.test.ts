@@ -7,7 +7,7 @@ import { CULTURE_NODES } from '../../../src/content/culture.ts';
 import { HEROES } from '../../../src/content/heroes.ts';
 import { BUILD_SYSTEMS, CHORE_IDS, CHORES, type ChoreId, type SystemId } from '../../../src/content/quests.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -46,7 +46,7 @@ function game({
 /** Every node of every branch at its max rank, both branches open (farm 25 + the church). */
 function cultureDone(s: GameState): GameState {
   const levels = { ...s.village.levels };
-  for (const id of FARM_BUILDING_IDS) levels[id] = 25;
+  for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = 25;
   return {
     ...s,
     village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church: 1 } },

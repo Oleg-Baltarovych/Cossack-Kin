@@ -6,7 +6,7 @@
 // It reads the raw payload: a malformed one throws, and `migrate` turns that into a refused save. Whatever else is
 // wrong is validateState's to catch after the chain.
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../../../content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../content/villages/khortytsia.ts';
 import type { VillageState } from '../../state.ts';
 import type { Migration } from './index.ts';
 
@@ -70,7 +70,7 @@ export const V1_TO_V2: Migration = {
     const land: Pick<VillageState, 'id' | 'levels' | 'sichLevels' | 'mechanic'> = {
       // The only land of v1; validateState checks the id itself.
       id: 'khortytsia',
-      levels: levels(village['levels'], FARM_BUILDING_IDS, 'levels'),
+      levels: levels(village['levels'], KHORTYTSIA_BUILDING_IDS, 'levels'),
       sichLevels: levels(village['sichLevels'], SICH_BUILDING_IDS, 'sichLevels'),
       mechanic: {
         kind: 'wind',

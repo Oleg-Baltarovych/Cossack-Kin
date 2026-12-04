@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BUY_MODES, FARM } from '../../../src/content/economy.ts';
 import { AFFORD } from '../../../src/content/hints.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
-import { FARM_BUILDING_IDS, type FarmBuildingId } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS, type KhortytsiaBuildingId } from '../../../src/content/villages/khortytsia.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { BuyMode } from '../../../src/core/economy.ts';
@@ -47,7 +47,7 @@ function farm(seed: number, { windmill = true } = {}): GameState {
   const { int, unit } = draws(seed);
   const s = createInitialState({ seed, now: T0 });
   const levels = { ...s.village.levels };
-  for (const id of FARM_BUILDING_IDS) levels[id] = int(8) === 0 ? FARM.levelMax : int(FARM.levelMax);
+  for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = int(8) === 0 ? FARM.levelMax : int(FARM.levelMax);
   if (!windmill) levels.windmill = 0;
   const base: GameState = { ...s, story: { seen: [...STORY_BEAT_IDS] }, village: { ...s.village, levels } };
   const income = farmIncomeRate(base, steadyModifiers(base)).toNumber();
@@ -59,7 +59,7 @@ function farm(seed: number, { windmill = true } = {}): GameState {
  * The score of one row as the selection must see it: the mode's offer of the row view (count, price), the steady
  * income and the steady Δincome of those levels; the arithmetic is `buyScore`, pinned by hand values below.
  */
-function score(s: GameState, id: FarmBuildingId, mode: BuyMode): number {
+function score(s: GameState, id: KhortytsiaBuildingId, mode: BuyMode): number {
   const row = farmRowView(s, id, mode);
   if (row.count === 0) return Infinity;
   const income = farmIncomeRate(s, steadyModifiers(s)).toNumber();
@@ -72,10 +72,10 @@ function score(s: GameState, id: FarmBuildingId, mode: BuyMode): number {
 }
 
 /** Argmin by brute force over the rows in their order; the first on a tie; null when no row scores. */
-function argmin(s: GameState, mode: BuyMode): FarmBuildingId | null {
-  let best: FarmBuildingId | null = null;
+function argmin(s: GameState, mode: BuyMode): KhortytsiaBuildingId | null {
+  let best: KhortytsiaBuildingId | null = null;
   let low = Infinity;
-  for (const id of FARM_BUILDING_IDS) {
+  for (const id of KHORTYTSIA_BUILDING_IDS) {
     const x = score(s, id, mode);
     if (x < low) {
       low = x;
@@ -139,7 +139,7 @@ describe('bestBuy (UI-02, Q6/Q7)', () => {
   it('is null when no row adds income (every building at the cap)', () => {
     const s0 = farm(5);
     const levels = Object.fromEntries(
-      FARM_BUILDING_IDS.map((id) => [id, FARM.levelMax]),
+      KHORTYTSIA_BUILDING_IDS.map((id) => [id, FARM.levelMax]),
     ) as GameState['village']['levels'];
     const s: GameState = { ...s0, village: { ...s0.village, levels } };
     for (const mode of BUY_MODES) expect(bestBuy(s, mode)).toBeNull();
@@ -219,7 +219,7 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
     let short = 0;
     let reach = 0;
     for (const s of SAMPLES) {
-      for (const id of FARM_BUILDING_IDS) {
+      for (const id of KHORTYTSIA_BUILDING_IDS) {
         const r = farmRowView(s, id, 10);
         if (r.count === 0) continue;
         const f = shortfall(s, r.price, 'ducats', r.blocked === 'ducats');
@@ -322,7 +322,7 @@ describe('nearestShort: the one row of each list that says «Бракує N · �
       };
       for (const mode of BUY_MODES) {
         const want = {
-          farm: FARM_BUILDING_IDS.find((id) => farmRowView(s, id, mode).blocked === 'ducats') ?? null,
+          farm: KHORTYTSIA_BUILDING_IDS.find((id) => farmRowView(s, id, mode).blocked === 'ducats') ?? null,
           sich: visibleSichIds(s).find((id) => sichRowView(s, id, mode).blocked === 'glory') ?? null,
         };
         expect(nearestShort(s, mode, 'farm'), `farm, seed ${String(i)} ${String(mode)}`).toBe(want.farm);

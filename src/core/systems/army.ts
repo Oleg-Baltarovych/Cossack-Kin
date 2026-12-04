@@ -7,9 +7,10 @@
 // Glory accrues linearly while the store has room: `gloryGain` caps it at `gloryCapSec` of income (the treasury
 // raises it), so a long absence fills the store and stops.
 import { ARMY } from '../../content/economy.ts';
+import { landOf } from '../../content/lands.ts';
 import { Big } from '../big.ts';
 import { bulkCost, buyCount, cost, type BuyMode, type Priced } from '../economy.ts';
-import { collectModifiers, maxCossacks, villageOf, type Modifiers } from '../modifiers.ts';
+import { collectModifiers, maxCossacks, type Modifiers } from '../modifiers.ts';
 import type { GameState } from '../state.ts';
 
 /** The infantry's price curve (economy `Priced`): selectors price the hire button with the same offer as a building. */
@@ -33,7 +34,7 @@ export function canHire(state: GameState, n: number, now = state.time.lastSeen):
   if (!Number.isInteger(n) || n <= 0) return { ok: false, reason: 'count' };
   if (state.army.infantry + n > maxCossacks(state)) return { ok: false, reason: 'kharch' };
   const mods = collectModifiers(state, now);
-  const price = hireBulkCost(state.army.infantry, n, villageOf(state).scale, mods.costMult);
+  const price = hireBulkCost(state.army.infantry, n, landOf(state.village.id).scale, mods.costMult);
   if (price.gt(state.currencies.ducats)) return { ok: false, reason: 'ducats' };
   return { ok: true, cost: price };
 }
@@ -59,7 +60,7 @@ export function hireCount(
     INFANTRY,
     have,
     state.currencies.ducats,
-    villageOf(state).scale,
+    landOf(state.village.id).scale,
     hireLimit(state),
     mode,
     mods.costMult,

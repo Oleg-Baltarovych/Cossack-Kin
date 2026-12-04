@@ -9,9 +9,10 @@
 // integral is the same with or without it (`returnRaids`).
 // At the end the due story beats fire (`checkStory`, M2-22): `integrate` is the same step without them, for
 // `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps.
+import { landOf } from '../content/lands.ts';
 import { Big } from './big.ts';
 import type { GameEvent } from './events.ts';
-import { collectModifiers, farmIncomeRate, villageOf } from './modifiers.ts';
+import { collectModifiers, farmIncomeRate } from './modifiers.ts';
 import type { GameState } from './state.ts';
 import { gloryRate } from './systems/army.ts';
 import { returnRaids, type RaidReturn } from './systems/raids.ts';
@@ -51,7 +52,7 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
   const from = state.time.lastSeen;
   // A non-finite clock is invalid input: Infinity would never end the wind scan, NaN would poison lastSeen.
   if (!Number.isFinite(now) || now <= from) return { state, events: [] };
-  const village = villageOf(state);
+  const village = landOf(state.village.id);
   const windmill = state.village.levels.windmill;
   const cuts = windBreakpoints(state.seed, from, now, village);
   const events: WindChanged[] = cuts.map((at) => ({

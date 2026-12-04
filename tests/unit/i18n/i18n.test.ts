@@ -110,7 +110,7 @@ describe('formatBig (M1-16, SPEC §11)', () => {
 describe('keys built at run time exist in both languages (M1-17 review)', () => {
   const dynamic = [
     ...(['ducats', 'glory', 'max', 'kharch'] as const).map((r) => `ui.block.${r}`),
-    ...KHORTYTSIA.wind.levels.map((l) => l.nameKey),
+    ...KHORTYTSIA.mechanic.levels.map((l) => l.nameKey),
     ...LANGS.map((l) => `lang.${l}`),
     ...['farm', 'sich', 'more'].map((tab) => `ui.tab.${tab}`),
     'ui.unlock.farmAll',

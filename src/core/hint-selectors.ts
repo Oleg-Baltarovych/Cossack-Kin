@@ -6,17 +6,10 @@
 import { FARM, SICH } from '../content/economy.ts';
 import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
 import { AFFORD } from '../content/hints.ts';
-import type { FarmBuildingId } from '../content/villages/khortytsia.ts';
+import { landOf, type BuildingId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { offer, type BuyMode, type Offer } from './economy.ts';
-import {
-  collectModifiers,
-  farmIncomeRate,
-  sichUnlocked,
-  steadyModifiers,
-  villageOf,
-  WIND_BUILDING,
-} from './modifiers.ts';
+import { collectModifiers, farmIncomeRate, sichUnlocked, steadyModifiers, WIND_BUILDING } from './modifiers.ts';
 import type { GameState } from './state.ts';
 import { gloryRate } from './systems/army.ts';
 
@@ -43,7 +36,7 @@ export function buyScore(price: number, gain: number, purse: number, income: num
 
 /** The offer under the «Найвигідніше» mark: its row, and the mode's own count, price and affordability (`offer`). */
 export interface BestOffer extends Offer {
-  readonly id: FarmBuildingId;
+  readonly id: BuildingId;
 }
 
 /**
@@ -53,7 +46,7 @@ export interface BestOffer extends Offer {
  * presses on it (`bestOffer(s, 1)`): its report is byte-identical to the formula it ran before.
  */
 export function bestOffer(state: GameState, mode: BuyMode): BestOffer | null {
-  const village = villageOf(state);
+  const village = landOf(state.village.id);
   const mods = steadyModifiers(state);
   const income = farmIncomeRate(state, mods).toNumber();
   const ducats = state.currencies.ducats;
@@ -80,7 +73,7 @@ export function bestOffer(state: GameState, mode: BuyMode): BestOffer | null {
 }
 
 /** The row of `bestOffer` (the mark of SPEC §6.1). */
-export function bestBuy(state: GameState, mode: BuyMode): FarmBuildingId | null {
+export function bestBuy(state: GameState, mode: BuyMode): BuildingId | null {
   return bestOffer(state, mode)?.id ?? null;
 }
 
@@ -152,10 +145,10 @@ export type ShortList = 'farm' | 'sich';
  * null when none is. One pass with the modifiers folded at most once (a list reads it every tick; a row view per row
  * would fold them per row).
  */
-export function nearestShort(state: GameState, mode: BuyMode, list: 'farm'): FarmBuildingId | null;
+export function nearestShort(state: GameState, mode: BuyMode, list: 'farm'): BuildingId | null;
 export function nearestShort(state: GameState, mode: BuyMode, list: 'sich'): SichBuildingId | null;
-export function nearestShort(state: GameState, mode: BuyMode, list: ShortList): FarmBuildingId | SichBuildingId | null {
-  const village = villageOf(state);
+export function nearestShort(state: GameState, mode: BuyMode, list: ShortList): BuildingId | SichBuildingId | null {
+  const village = landOf(state.village.id);
   if (list === 'farm') {
     const costMult = collectModifiers(state, state.time.lastSeen).costMult;
     const levels = state.village.levels;

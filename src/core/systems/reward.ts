@@ -6,9 +6,9 @@
 // checked — online after a tick or offline at the end of an absence. Granted ducats count into the land's lifetime
 // like any earned ducat; the glory store cap is the offline one and does not apply.
 import { REWARD, type Reward } from '../../content/rewards.ts';
-import type { Village } from '../../content/villages/khortytsia.ts';
+import { landOf, type LandDef } from '../../content/lands.ts';
 import { Big } from '../big.ts';
-import { farmIncomeRate, steadyModifiers, villageOf } from '../modifiers.ts';
+import { farmIncomeRate, steadyModifiers } from '../modifiers.ts';
 import type { GameState } from '../state.ts';
 import { gloryRate } from './army.ts';
 
@@ -31,7 +31,7 @@ export function rewardRates(state: GameState): RewardRates {
 }
 
 /** The amount of `reward` at `rates` in a land of `scale` / `gloryScale`. */
-export function rewardAmount(reward: Reward, rates: RewardRates, land: Pick<Village, 'scale' | 'gloryScale'>): Granted {
+export function rewardAmount(reward: Reward, rates: RewardRates, land: Pick<LandDef, 'scale' | 'gloryScale'>): Granted {
   switch (reward.kind) {
     case 'incomeMinutes': {
       const floor = Big.from(reward.minutes * REWARD.minPerMinute.ducats * land.scale);
@@ -48,7 +48,7 @@ export function rewardAmount(reward: Reward, rates: RewardRates, land: Pick<Vill
 
 /** Credits `reward` to `state` now. */
 export function grantReward(state: GameState, reward: Reward): { state: GameState; granted: Granted } {
-  const granted = rewardAmount(reward, rewardRates(state), villageOf(state));
+  const granted = rewardAmount(reward, rewardRates(state), landOf(state.village.id));
   const c = state.currencies;
   switch (granted.currency) {
     case 'ducats':

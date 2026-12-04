@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FARM, OFFLINE, SICH, START } from '../../../src/content/economy.ts';
 import { SAVE_MAX_EXPONENT } from '../../../src/content/numbers.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { Big } from '../../../src/core/big.ts';
 import {
   createInitialState,
@@ -40,7 +40,7 @@ describe('createInitialState (M1-04)', () => {
   const s = createInitialState({ seed: 0xdeadbeef, now: NOW });
 
   it('starts a new game: all buildings at 0, start ducats from content, time set to now, the seed kept', () => {
-    for (const id of FARM_BUILDING_IDS) expect(s.village.levels[id]).toBe(0);
+    for (const id of KHORTYTSIA_BUILDING_IDS) expect(s.village.levels[id]).toBe(0);
     for (const id of SICH_BUILDING_IDS) expect(s.village.sichLevels[id]).toBe(0);
     expect(s.currencies.ducats.toNumber()).toBe(START.ducats);
     expect(s.currencies.glory.isZero()).toBe(true);
