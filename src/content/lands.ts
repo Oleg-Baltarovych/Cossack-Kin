@@ -1,17 +1,26 @@
-// The land registry (SPEC §3.7, ADR 019; plan M5-03): every land of the road of the Host in order, and the shapes a
-// land's data takes. Core reads a land only through `landOf(state.village.id)`. A land's own data lives in
+// The land registry (SPEC §3.7, ADR 019; plan M5-03, M5-04): every land of the road of the Host in order, and the
+// shapes a land's data takes. Core reads a land only through `landOf(state.village.id)`. A land's own data lives in
 // `villages/<id>.ts`; this file only lists the lands. Data only.
 import { KHORTYTSIA, type KhortytsiaBuildingId, type WindMechanic } from './villages/khortytsia.ts';
 
-/** Building ids of each land (a new land adds its row here and its record to `BY_ID`). */
-interface LandBuildingIds {
-  readonly khortytsia: KhortytsiaBuildingId;
+/**
+ * What differs in type from land to land: its building ids, its mechanic, its passive and its Bloom goal (each a
+ * member of the unions below). A new land adds its row here and its record to `BY_ID`.
+ */
+interface LandTypes {
+  readonly khortytsia: {
+    readonly building: KhortytsiaBuildingId;
+    readonly mechanic: WindMechanic;
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments -- one land until land 2 joins the registry (M5-04)
+    readonly passive: BuildingMultPassive<KhortytsiaBuildingId>;
+    readonly bloomGoal: StormsGoal;
+  };
 }
 
 /** A land's id (SPEC §9.3 `VillageId`): the lands built so far. */
-export type VillageId = keyof LandBuildingIds;
+export type VillageId = keyof LandTypes;
 /** The farm/suburb building ids of land `L`. */
-export type BuildingIdOf<L extends VillageId> = LandBuildingIds[L];
+export type BuildingIdOf<L extends VillageId> = LandTypes[L]['building'];
 /** A farm/suburb building id of any land. */
 export type BuildingId = BuildingIdOf<VillageId>;
 
@@ -41,10 +50,30 @@ export interface FarmBuilding<Id extends BuildingId = BuildingId> {
   readonly descKey: string;
 }
 
-/** A land's unique mechanic config (SPEC §3.7). */
-export type LandMechanic = WindMechanic;
+/** «Вітряки ×2» (land 1): the income of one of the land's buildings × `mult` (a source of `modifierSources`). */
+export interface BuildingMultPassive<B extends BuildingId = BuildingId> {
+  readonly kind: 'buildingMult';
+  readonly building: B;
+  readonly mult: number;
+}
 
-export interface LandDef<L extends VillageId = VillageId> {
+/** A land's passive trait (SPEC §3.7 «Пасивна особливість»). */
+export type LandPassive = LandTypes[VillageId]['passive'];
+
+/** A land's unique mechanic config (SPEC §3.7). */
+export type LandMechanic = LandTypes[VillageId]['mechanic'];
+
+/** Survive `storms` storms with the windmill at ≥ windmillLevel (offline storms count; land 1). */
+export interface StormsGoal {
+  readonly kind: 'storms';
+  readonly storms: number;
+  readonly windmillLevel: number;
+}
+
+/** A land's own Bloom condition (SPEC §3.6 condition 3, §3.7 «Ціль для Розквіту»). */
+export type BloomGoal = LandTypes[VillageId]['bloomGoal'];
+
+interface LandShape<L extends VillageId> {
   readonly id: L;
   /** Order on the road of the Host (SPEC §3.7): 1, 2, … */
   readonly number: number;
@@ -56,14 +85,15 @@ export interface LandDef<L extends VillageId = VillageId> {
   /** The ids of `buildings`, in their order. */
   readonly buildingIds: readonly BuildingIdOf<L>[];
   readonly buildings: readonly FarmBuilding<BuildingIdOf<L>>[];
-  /** «Вітряки ×2». */
-  readonly passive: { readonly kind: 'windmillMult'; readonly mult: number };
-  readonly mechanic: LandMechanic;
-  /** Bloom goal (SPEC §3.7): survive `storms` storms with the windmill at ≥ windmillLevel (offline storms count). */
-  readonly bloomGoal: { readonly kind: 'storms'; readonly storms: number; readonly windmillLevel: number };
+  readonly passive: LandTypes[L]['passive'];
+  readonly mechanic: LandTypes[L]['mechanic'];
+  readonly bloomGoal: LandTypes[L]['bloomGoal'];
   /** The land's own Sich building (SPEC §3.2.1 row 7): the watchtower. */
   readonly sichSpecial: { readonly nameKey: string; readonly descKey: string };
 }
+
+/** Land `L`'s content record; `LandDef` alone is any land (a union: narrowing one field narrows the land). */
+export type LandDef<L extends VillageId = VillageId> = L extends VillageId ? LandShape<L> : never;
 
 const BY_ID: { readonly [L in VillageId]: LandDef<L> } = { khortytsia: KHORTYTSIA };
 

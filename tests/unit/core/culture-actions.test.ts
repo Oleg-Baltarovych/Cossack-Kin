@@ -20,6 +20,7 @@ import { Big } from '../../../src/core/big.ts';
 import { bulkCost } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import {
+  buildingMultOf,
   collectModifiers,
   modifierSources,
   steadyModifiers,
@@ -224,7 +225,7 @@ function flat(m: Modifiers): Record<string, number> {
   for (const [k, v] of Object.entries(m)) {
     if (typeof v === 'number') out[k] = v;
   }
-  for (const id of KHORTYTSIA_BUILDING_IDS) out[`buildingMult.${id}`] = m.buildingMult[id];
+  for (const id of KHORTYTSIA_BUILDING_IDS) out[`buildingMult.${id}`] = buildingMultOf(m, id);
   return out;
 }
 /** The flat keys an effect moves and its signed step. */

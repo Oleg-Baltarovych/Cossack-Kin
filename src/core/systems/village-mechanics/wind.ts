@@ -7,10 +7,19 @@ import type { LandDef } from '../../../content/lands.ts';
 import { KHORTYTSIA, type WindLevel, type WindLook } from '../../../content/villages/khortytsia.ts';
 import { hashUnit } from '../../rng.ts';
 
-const slotMs = (village: LandDef): number => village.mechanic.slotSec * 1000;
+/** A land whose mechanic is the wind (ADR 019: the mechanic kind narrows the land's record). */
+export type WindLand = Extract<LandDef, { readonly mechanic: { readonly kind: 'wind' } }>;
+
+/** Whether `land`'s mechanic is the wind. */
+export function isWindLand(land: LandDef): land is WindLand {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- one land until land 2 joins the registry (M5-04)
+  return land.mechanic.kind === 'wind';
+}
+
+const slotMs = (village: WindLand): number => village.mechanic.slotSec * 1000;
 
 /** The wind look of slot `index`: the content level whose cumulative weight covers the slot's hash. */
-function slotLook(seed: number, index: number, village: LandDef): WindLook {
+function slotLook(seed: number, index: number, village: WindLand): WindLook {
   const levels = village.mechanic.levels;
   const total = levels.reduce((s, l) => s + l.weight, 0);
   let x = hashUnit(seed, index) * total;
@@ -25,12 +34,12 @@ function slotLook(seed: number, index: number, village: LandDef): WindLook {
 }
 
 /** The wind look (level and windmill multiplier) at time `t`. */
-export function windLookAt(seed: number, t: number, village: LandDef = KHORTYTSIA): WindLook {
+export function windLookAt(seed: number, t: number, village: WindLand = KHORTYTSIA): WindLook {
   return slotLook(seed, Math.floor(t / slotMs(village)), village);
 }
 
 /** The wind level at time `t`. */
-export function windAt(seed: number, t: number, village: LandDef = KHORTYTSIA): WindLevel {
+export function windAt(seed: number, t: number, village: WindLand = KHORTYTSIA): WindLevel {
   return windLookAt(seed, t, village).id;
 }
 
@@ -39,7 +48,7 @@ function boundaries(
   seed: number,
   from: number,
   to: number,
-  village: LandDef,
+  village: WindLand,
   keep: (before: WindLevel, after: WindLevel) => boolean,
 ): number[] {
   const ms = slotMs(village);
@@ -55,12 +64,12 @@ function boundaries(
 }
 
 /** Every time in (from, to] the wind changes, in order. */
-export function windBreakpoints(seed: number, from: number, to: number, village: LandDef = KHORTYTSIA): number[] {
+export function windBreakpoints(seed: number, from: number, to: number, village: WindLand = KHORTYTSIA): number[] {
   return boundaries(seed, from, to, village, (a, b) => a !== b);
 }
 
 /** Every time in (from, to] a storm begins (a storm slot after a non-storm slot), in order. */
-export function stormStarts(seed: number, from: number, to: number, village: LandDef = KHORTYTSIA): number[] {
+export function stormStarts(seed: number, from: number, to: number, village: WindLand = KHORTYTSIA): number[] {
   return boundaries(seed, from, to, village, (a, b) => b === 'storm' && a !== 'storm');
 }
 
@@ -74,7 +83,7 @@ export function stormsSurvivedDuring(
   from: number,
   to: number,
   windmillLevel: number,
-  village: LandDef = KHORTYTSIA,
+  village: WindLand = KHORTYTSIA,
 ): number {
   if (windmillLevel < village.bloomGoal.windmillLevel) return 0;
   return stormStarts(seed, from, to, village).length;

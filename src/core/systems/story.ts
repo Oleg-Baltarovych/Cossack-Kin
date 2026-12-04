@@ -6,6 +6,7 @@
 // presets of a played game do the same (ui/debug/gameDebug.ts).
 import { STORY_BEATS, type StoryBeat, type StoryTrigger } from '../../content/story.ts';
 import type { GameEvent } from '../events.ts';
+import { levelOf } from '../levels.ts';
 import type { GameState, Stats } from '../state.ts';
 import { bloomStatus, type BloomFacts } from './bloom.ts';
 import { grantReward } from './reward.ts';
@@ -18,7 +19,7 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
     case 'start':
       return true;
     case 'building':
-      return facts.village.levels[t.id] >= t.level;
+      return levelOf(facts.village, t.id) >= t.level;
     case 'sich':
       return facts.village.sichLevels[t.id] >= t.level;
     case 'hired':

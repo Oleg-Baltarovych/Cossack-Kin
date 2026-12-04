@@ -34,11 +34,14 @@ export interface WindLook {
  */
 export interface WindMechanic {
   readonly kind: 'wind';
+  /** The building the wind of the moment multiplies (`collectModifiers`; the breakdown names it, M4-07). */
+  readonly building: KhortytsiaBuildingId;
   readonly slotSec: number;
   readonly levels: readonly WindLook[];
 }
 
-export const KHORTYTSIA: LandDef = {
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-arguments -- one land until land 2 joins the registry (M5-04)
+export const KHORTYTSIA: LandDef<'khortytsia'> = {
   id: 'khortytsia',
   number: 1,
   nameKey: 'village.khortytsia.name',
@@ -126,9 +129,10 @@ export const KHORTYTSIA: LandDef = {
       descKey: 'building.fair.desc',
     },
   ],
-  passive: { kind: 'windmillMult', mult: 2 },
+  passive: { kind: 'buildingMult', building: 'windmill', mult: 2 },
   mechanic: {
     kind: 'wind',
+    building: 'windmill',
     slotSec: 600,
     // Weights: гіпотеза (a storm roughly every hour and a half on average).
     levels: [

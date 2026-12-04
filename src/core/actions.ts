@@ -19,6 +19,7 @@ import { Big } from './big.ts';
 import { bulkCost, buyCount, tier, type BuyMode } from './economy.ts';
 import type { GameEvent, RejectReason } from './events.ts';
 import { collectModifiers, farmIncomeRate, sichUnlocked } from './modifiers.ts';
+import { levelOf } from './levels.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
 import { creditReport } from './offline.ts';
 import { canHire } from './systems/army.ts';
@@ -74,7 +75,7 @@ function buyBuilding(
   const village = landOf(s.village.id);
   const b = village.buildings.find((x) => x.id === a.id);
   if (!b) return 'locked';
-  const level = s.village.levels[a.id];
+  const level = levelOf(s.village, b.id);
   if (level >= FARM.levelMax) return 'max';
   const mods = collectModifiers(s, now);
   const n = buyCount(b, level, s.currencies.ducats, village.scale, FARM.levelMax, a.mode, mods.costMult);

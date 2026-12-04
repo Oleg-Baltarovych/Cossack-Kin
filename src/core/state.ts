@@ -13,10 +13,11 @@ import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGION_IDS, tierRank } from '../conte
 import { RELIC_DEFS, RELIC_IDS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEAT_IDS, STORY_BEATS, type StoryBeatId } from '../content/story.ts';
-import { BUILDING_IDS, landOf, type BuildingIdOf, type VillageId } from '../content/lands.ts';
+import { BUILDING_IDS, LANDS, landOf, type BuildingIdOf, type VillageId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
+import { isWindLand, type WindLand } from './systems/village-mechanics/wind.ts';
 import type { RaidLoot, RaidRoll, RaidSlot, RaidsState } from './systems/raids.ts';
 
 export const STATE_VERSION = 5;
@@ -26,6 +27,13 @@ export const RETURN_REASONS = ['normal', 'clockBack', 'forwardJump'] as const;
 
 export type Lang = (typeof LANGS)[number];
 export type NumberFormat = (typeof NUMBER_FORMATS)[number];
+
+/**
+ * The lands a v5 village can be in: those whose mechanic is the wind, the one mechanic state v5 holds. Save v6 opens
+ * every land with its own mechanic state (M5-06, ADR 019).
+ */
+type SavedLandId = WindLand['id'];
+const SAVED_LAND_IDS: readonly SavedLandId[] = LANDS.filter(isWindLand).map((l) => l.id);
 
 /** The village of land `L`: its own building ids (ADR 019). */
 interface LandVillageState<L extends VillageId> {
@@ -37,7 +45,7 @@ interface LandVillageState<L extends VillageId> {
 }
 
 /** The current village, discriminated by its land id (v5: Khortytsia only; the v6 gate opens the rest, M5-06). */
-export type VillageState = { readonly [L in VillageId]: LandVillageState<L> }[VillageId];
+export type VillageState = { readonly [L in SavedLandId]: LandVillageState<L> }[SavedLandId];
 
 /** What the player earned while away, kept until `claimReturn` (plan §0: room for the M8 doubling). */
 export interface ReturnReport {
@@ -606,7 +614,7 @@ function parse(raw: unknown): GameState {
   const story = object(root['story'], '$.story', ['seen']);
   const settings = object(root['settings'], '$.settings', ['lang', 'numberFormat', 'tzOffsetMin']);
   const tw = object(root['tapWindow'], '$.tapWindow', ['start', 'count']);
-  const landId = oneOf(v['id'], '$.village.id', ['khortytsia'] as const);
+  const landId = oneOf(v['id'], '$.village.id', SAVED_LAND_IDS);
   const culture = sparse(root['culture'], '$.culture', NODE_BOUNDS);
   const heroes = sparse(root['heroes'], '$.heroes', HERO_BOUNDS);
   const counters: Stats = {
@@ -644,7 +652,8 @@ function parse(raw: unknown): GameState {
       sichLevels: levels(v['sichLevels'], '$.village.sichLevels', SICH_BUILDING_IDS, SICH.levelMax),
       lifetimeDucats: big(v['lifetimeDucats'], '$.village.lifetimeDucats'),
       mechanic: {
-        kind: oneOf(m['kind'], '$.village.mechanic.kind', ['wind'] as const),
+        // The mechanic of the save is its land's.
+        kind: oneOf(m['kind'], '$.village.mechanic.kind', [landOf(landId).mechanic.kind]),
         stormsSurvived: int(m['stormsSurvived'], '$.village.mechanic.stormsSurvived', 0, MAX_INT),
       },
     },
