@@ -31,3 +31,10 @@
 - Positive: one surface recipe and one colour meaning per role; crimson gets a job; the UI shares the world's wood and light direction and stays dark at night; one small new sheet.
 - Negative / trade-offs: every Linux screenshot baseline with DOM UI moves twice (in M4-16a, then during M4.5); the ornament turns kitsch if it spreads past three places, and grain above 1 step of contrast becomes noise (art-director gate).
 - Follow-ups: the M4.5 plan (`ui-frame` generator, HUD, tab bar, «Ще», settings); ART-BIBLE §9 points here.
+
+## As built (M4.5, 2026-12-04)
+The decision stands. These implementation details changed during the build (plan `docs/plans/2026-11-29-m4.5-ui-refresh.md`, «Результат» of UI-06/07/09/10/17; SPEC §6.1, §12.4):
+- **Frames:** `ui-frame` has **8** nine-slices: the 7 planned plus `board` (UI-10, art review). They are drawn by the `FrameArt` layer. Plain `border-image` seamed at 412@3.5 (UI-06).
+- **DOM sheets:** every DOM sheet has power-of-two sides (`nav` and `ui` are 128×64). This replaced the planned `nav` ≤ 160×40 (UI-07/UI-09).
+- **Gold:** gold is only for buy or claim now. The best-buy plate is brass, and it turns quiet (`bestOff`) over a price the player cannot afford. Plain dismiss buttons are raised wood (UI-17).
+- **Open for the owner:** whether the section рушник should be a stamp after the heading or a rule, and whether it repeats on every heading (UI-17 art note).
