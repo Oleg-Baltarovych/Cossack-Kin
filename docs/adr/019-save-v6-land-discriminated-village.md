@@ -1,0 +1,29 @@
+# 019. Save v6: the village discriminated by land id; land registry; lazy land data
+
+- Status: Proposed (M5 plan `docs/plans/2026-12-04-m5-lands-prestige.md`, tasks M5-03 and M5-06)
+- Date: 2026-12-04
+
+## Context
+- SPEC §9.3 promised «village discriminated by id from M5». Today `VillageState` is Khortytsia-only: `levels: Record<FarmBuildingId, …>` with Khortytsia's ids, `mechanic: { kind: 'wind' }`, and `FarmBuildingId` is imported across core, UI, render and the simulator.
+- Land 2 (Великий Луг, SPEC §3.7) has 8 other buildings, its own mechanic state (nets) and a bloom goal of its own.
+- Start scripts are at 490 914 B of a 491 000 B prod ceiling (SPEC §12.4): no land's strings or layout may join the start chunk.
+
+## Decision
+- **Registry:** `content/lands.ts` exports `LANDS` (ordered by `number`) and `landOf(id)`; each `LandDef` names its building ids, numbers, Sich scale, passive, mechanic config and bloom goal. Core reads a land only through `landOf(state.village.id)` (the existing `villageOf` generalized).
+- **State v6:** `village` is a union keyed by `id`:
+  `{ id: 'khortytsia'; levels: Record<KhortytsiaBuildingId, number>; …; mechanic: { kind: 'wind'; stormsSurvived } }`
+  `| { id: 'velykyi-luh'; levels: Record<LuhBuildingId, number>; …; mechanic: { kind: 'nets'; slots: readonly NetSlot[]; catchTotal } }`.
+  New top-level fields: `legacyTree` (sparse ranks), `completedVillages` (`{ id, levels, sichLevels, bloomedAt }[]`), `tribute: { claimedAt }`, stats counters (`resettles`, `regaliaEarned`, `legacyRanks`, `netsHauled`, `catchTotal` lives in the mechanic).
+- **Migration 005 (v5 → v6):** village unchanged (still Khortytsia), empty tree and lands, `tribute.claimedAt = lastSeen`, counters 0; the beat list it marks (none) is pinned. Fixture `v6.json` captured in land 2 by `capture-save`.
+- **Gate:** building ids must be the land's own; mechanic kind must match the id; completed lands unique, below the current land's number, in order; `stats.resettles = completedVillages.length`; net slots like raid slots (fixed length, exact duration, time bounds).
+- **Lazy land data:** land strings live in `i18n/locales/land.<id>.{uk,en}.json` (`addStrings`), loaded at boot for the saved land before the first frame and prefetched at bloom; the world layout/paths of a land are imported dynamically by render. Only the economy numbers of a land are in the start chunk.
+
+## Alternatives considered
+- One flat `levels: Record<BuildingId, number>` over all lands — illegal states representable (Khortytsia ids in land 2).
+- Keeping every land's strings eager — breaks the start ceiling by several KB per land.
+- A generic `mechanic: unknown` — loses type safety the gate and `advance` rely on.
+
+## Consequences
+- Positive: land 3–8 add a union member and a registry row, not a refactor; old saves load through one more step.
+- Negative / trade-offs: a typed-id refactor across core/UI/render/sim before any feature (M5-03, behaviour byte-identical); boot awaits one small JSON for land ≥ 2.
+- Follow-ups: `FarmBuildingId` becomes `BuildingId<L>`; the `/new-village` checklist drops `regaliaThreshold` (ADR 018).

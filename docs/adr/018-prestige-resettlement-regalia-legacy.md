@@ -1,0 +1,29 @@
+# 018. Prestige: bloom, resettlement, regalia formula, legacy tree, lands of the kin
+
+- Status: Proposed (M5 plan `docs/plans/2026-12-04-m5-lands-prestige.md`; accepted with the owner's answers to Q1–Q18)
+- Date: 2026-12-04
+
+## Context
+- SPEC §2.2, §2.3, §3.6, §3.7, §14 (M5): a land blooms (all farm ≥ 50, every open Sich building ≥ 25, the land goal); the player may move to the next land, earning «Клейноди» (regalia) for the Родове дерево; finished lands become «Землі роду» paying tribute.
+- Constraints: pure core, one analytic `advance` (ADR 002); every buff is a `ModSource` (ADR 013); preview = grant (ADR 012 spirit); `pnpm balance --check` must hold land 1 at 4–6 days and land 2 at ×1.3–1.5 of land 1 (§2.3).
+- Genre practice: a prestige reset must show what you gain *before* you press, why waiting gives more, and must never hit a wall where nothing is worth doing.
+
+## Decision
+Resettlement is one core action `resettle` (allowed only when `bloomStatus.reached` and a next land exists in the build), with a pure preview selector that the action uses verbatim.
+- **Regalia:** `regalia = floor(PRESTIGE.regaliaMult × sqrt(lifetimeDucats / (land.scale × PRESTIGE.regaliaBase)))` (SPEC formula; `regaliaMult` 10 and `regaliaBase` in `content/prestige.ts`; one global base — the land's `scale` already normalizes). Granted only on `resettle`. Preview: «+N зараз», «наступний клейнод за X дукатів» (closed-form inverse, `ceil`), and the formula in words.
+- **Carry / reset** (SPEC §3.6, single source `RESETTLE` table in content, property-tested): carry glory, culture, heroes, relics, pysanky, regalia, infantry, story, stats, settings, raid slots as they are; reset ducats (to the new land's start + legacy), farm and Sich levels, the land mechanic, the land's quest chain (first step of the new land), `returnReport` credited first.
+- **Legacy tree** (`content/legacy-tree.ts`): ranked nodes bought with regalia (`base × growth^rank`, `number`), whole tree visible, no respec, sparse `legacyTree` record. Effects are `ModSource`s of a new kind `legacy` (appended last); «start ducats» applies at `resettle`.
+- **Lands of the kin:** `completedVillages` stores each finished land with its final levels (for the view mode). Tribute = source kind `lands` (`+PRESTIGE.tributeIncomeShare` income per land) + glory accrued analytically from `tribute.claimedAt`, capped at `PRESTIGE.tributeCapSec`, granted by the action `claimTribute` (no `advance` breakpoint needed — the pool is a pure function of time).
+- **Glory prices scale with the land:** Sich, culture and hero glory prices × `land.gloryScale` (one rule), so carried glory never buys a new land instantly.
+- Events: `Resettled { from, to, regalia }`, `LegacyBought { id, from, to }`, `TributeClaimed { glory }`; all from actions only; autosave immediately after each.
+
+## Alternatives considered
+- Per-land `regaliaThreshold` (the `/new-village` checklist) — redundant with `scale`; one base keeps the formula readable in the UI.
+- Regalia granted continuously or at bloom — removes the «stay longer for more» choice the SPEC wants.
+- Resetting heroes/culture — contradicts SPEC §3.6 and punishes the glory economy.
+- Tribute as ducats — useless after the ×1000 land scale (SPEC §3.6).
+
+## Consequences
+- Positive: the reset is fully previewable and test-provable (preview = grant); every bonus appears in the sources window; no new `advance` breakpoint.
+- Negative / trade-offs: glory prices scale per land (a SPEC rule change, §3.2.1/§3.5); the bot needs a resettle and legacy policy.
+- Follow-ups: the raid-slot legacy node waits for the M8 slot count decision (Q6); land 3 enables `resettle` from land 2 (M10).
