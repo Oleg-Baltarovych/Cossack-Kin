@@ -1044,10 +1044,19 @@ export function Panel({
           {tab === 'more' &&
             (page === null ? (
               <LazySlot of={MORE_MENU} props={{ onOpen: openPage, from }} />
-            ) : page === 'quests' ? (
-              <LazySlot key={page} of={QUESTS_PAGE} props={{ onGo }} />
             ) : (
-              <LazySlot key={page} of={PAGE_CHUNKS[page]} props={NO_PROPS} />
+              // A page, then the lists' floor boards over whatever is left of the sheet (UI-17 art review: a short
+              // page — «Завдання» — ended on flat wood 0 next to planked lists). A long page (Settings) keeps its text
+              // on wood 0: planks under it would need a board layer per 54 px of scroll (FrameArt; a `--px` tiled
+              // grain seams at 412@3.5), and the floor then has no room left — nothing drawn.
+              <div key={page} className={styles.listPage}>
+                {page === 'quests' ? (
+                  <LazySlot of={QUESTS_PAGE} props={{ onGo }} />
+                ) : (
+                  <LazySlot of={PAGE_CHUNKS[page]} props={NO_PROPS} />
+                )}
+                <ListFloor />
+              </div>
             ))}
         </div>
       </div>

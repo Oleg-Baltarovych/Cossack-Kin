@@ -338,6 +338,14 @@ test.describe('UI-15 larger text: nothing cut', () => {
         await page.locator('[data-node="music.bandura"]').click();
         await expect(page.locator('[data-card="music.bandura"]')).toBeVisible();
         expect(await listCuts(page), 'node card').toEqual([]);
+        // No line of the card is clamped away either (UI-17: the fact lost its end at larger text).
+        const clamped = await page.locator('[data-card="music.bandura"]').evaluate((card) =>
+          [...card.querySelectorAll<HTMLElement>('p, span')]
+            .filter((e) => e.querySelector('[data-icon]') === null && !e.hasAttribute('data-icon'))
+            .filter((e) => getComputedStyle(e).overflow !== 'visible' && e.scrollHeight > e.clientHeight + 1)
+            .map((e) => e.textContent),
+        );
+        expect(clamped, 'node card: no text cut').toEqual([]);
       });
 
       test(`the quest line wraps clear of «Забрати»: strip and «Завдання» (${tag})`, async ({ page }) => {

@@ -302,7 +302,6 @@ function NodeCard({
   // Another node's card is not «became affordable»: the node id is the hop's mode.
   const hop = useHop<HTMLButtonElement>(!disabled, n.id);
   const pressed = useRef(false);
-  const [factOpen, setFactOpen] = useState(false);
   // A press that turned the button off (the max, or the glory spent) would drop focus to the page: back to the node.
   useEffect(() => {
     if (disabled && pressed.current) onRefocus();
@@ -343,17 +342,8 @@ function NodeCard({
           </li>
         ))}
       </ul>
-      {/* Two lines until tapped (the card leaves room for the tree); assistive tech reads it whole either way. */}
-      <button
-        type="button"
-        className={styles.fact}
-        aria-expanded={factOpen}
-        onClick={() => {
-          setFactOpen((o) => !o);
-        }}
-      >
-        <span className={styles.factText}>{t(n.factKey)}</span>
-      </button>
+      {/* The whole fact, wrapped (UI-17 review: a two-line clamp lost its end at larger text — no text is ever cut). */}
+      <p className={styles.fact}>{t(n.factKey)}</p>
       {n.price !== null && <SourceLines field="cultureCostMult" className={styles.discount} />}
       {/* «Вивчити» across the card with the reason it is off on it (UI-14, audit M7): an off button never stands
           alone to be guessed at. Glory short on a node is quiet, like a ducat shortage (M4-16a review); locks keep

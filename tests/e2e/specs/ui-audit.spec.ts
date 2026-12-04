@@ -11,7 +11,7 @@ import { cameraSettled, gotoReady } from '../helpers/world.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { pickMode } from '../helpers/mode.ts';
-import { openMorePage } from '../helpers/more.ts';
+import { moreMenu, openMorePage } from '../helpers/more.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390x844 project only');
@@ -240,6 +240,8 @@ test.describe('ui-audit @audit', () => {
       await page.clock.setFixedTime(T0);
       await gotoReady(page, url('raids', time));
       await tab(page, L.uk.more);
+      // The menu is a lazy chunk: shoot it, not its «Завантаження…» line (UI-17).
+      await expect(moreMenu(page).getByRole('button', { name: 'Налаштування', exact: true })).toBeVisible();
       await shot(page, `09-more-half-${key}`);
       await openFull(page);
       await shot(page, `09-more-full-top-${key}`);

@@ -54,7 +54,8 @@
   margin: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 calc(6 * var(--px));
+  /* «Загін 1» stands 8 px clear of the title (UI-17 art review). */
+  gap: 0 calc(8 * var(--px));
   font-size: var(--font-m);
   font-weight: normal;
   line-height: 1.2;
@@ -300,15 +301,18 @@
   text-align: center;
 }
 
+/* A sunken `card` piece (UI-17 art review: a flat wood 0 box in a 1-px outline read as nothing on the window's wood 0).
+   A FrameArt host: positioned, isolated, no border (its rim is the art; the padding keeps the old border + 6). Its
+   width is the screen's − 12: even on every phone (repeatFits). */
 .card {
+  position: relative;
+  isolation: isolate;
   flex: none;
   display: grid;
   gap: calc(3 * var(--px));
   margin: 0 calc(6 * var(--px)) auto;
-  padding: calc(6 * var(--px));
+  padding: calc(7 * var(--px));
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
 }
 
 .cardHead {

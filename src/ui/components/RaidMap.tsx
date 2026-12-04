@@ -252,6 +252,7 @@ function OfferCard({ offer, slot, onStarted }: { offer: RaidOfferView; slot: num
         data-offer={offer.tier}
         data-blocked={offer.blocked ?? ''}
       >
+        <FrameArt id="card" />
         <header className={styles.cardHead}>
           <h3 id={titleId} className={styles.cardTitle}>
             {name}
