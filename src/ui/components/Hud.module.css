@@ -328,19 +328,16 @@
 }
 
 /* It drapes over the lintel: its hem row turns into a fringe of alternating linen and crimson threads, 1–2 px below
-   the lip (the crimson ones the longer). Whole `--px` steps from the strip's left edge (art-director UI-08). */
-.hud .rushnyk::after {
-  content: '';
+   the lip (the crimson ones the longer), from the strip's left edge (art-director UI-08). It rides the strip's FrameArt
+   layer (`Rushnyk fringe`): every length here is image px (1 css px, scaled and snapped with the strip — UI-17: in
+   `--px` it sat 1–2 device px left of the strip with a blended rim at 412@3.5); its left/right come from the caps. */
+.fringe {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% - var(--px));
-  height: calc(3 * var(--px));
+  top: calc(100% - 1px);
+  height: 3px;
   background:
-    repeating-linear-gradient(90deg, var(--ui-linen) 0 var(--px), var(--ui-stitch) var(--px) calc(2 * var(--px))) top /
-      100% calc(2 * var(--px)) no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 var(--px), var(--ui-stitch) var(--px) calc(2 * var(--px))) bottom /
-      100% var(--px) no-repeat;
+    repeating-linear-gradient(90deg, var(--ui-linen) 0 1px, var(--ui-stitch) 1px 2px) top / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 1px, var(--ui-stitch) 1px 2px) bottom / 100% 1px no-repeat;
 }
 
 /* The full value in the same format for screen readers (the rolling one on screen is aria-hidden, plan M2-26). */

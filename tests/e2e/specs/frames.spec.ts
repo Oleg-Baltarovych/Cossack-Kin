@@ -5,6 +5,9 @@
 //   an image px off at an odd length (whole device px still, so the palette check covers it).
 // - Review shots (@screens @frames, not baselines): reports/screens/<date>/frames/frames-<project>.png plus ×6 zoom
 //   crops of each piece's largest box (top-left and bottom-right corner with their joins) → frames-<project>-zoom-<id>.png.
+// - The рушник in the game (UI-17): every strip on screen (HUD + its fringe, a window's title, the section rules) is
+//   painted on whole device px, each image px one flat palette block — the HUD's fringe on the strip's own grid, its
+//   ends flush with the strip's.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -13,6 +16,8 @@ import { screensDir } from '../helpers/reports.ts';
 import { decodePng, encodePng, type RgbaImage } from '../../../tools/lib/png.ts';
 import { FRAME_IDS, FRAME_SPECS, type FrameId } from '../../../src/ui/frames.ts';
 import { frameBoxes } from '../../../src/ui/debug/frameBoxes.ts';
+import { openMorePage } from '../helpers/more.ts';
+import { gotoReady } from '../helpers/world.ts';
 
 const master = JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')) as {
   ramps: Record<string, string[]>;
@@ -91,6 +96,133 @@ async function openFrames(page: Page): Promise<{ boxes: Box[]; k: number; shot: 
   );
   return { boxes: boxes as Box[], k, shot: await page.screenshot({ fullPage: true }) };
 }
+
+/** A painted рушник strip on screen, device px: its FrameArt layer and, under the HUD's, the fringe row. */
+interface Strip {
+  readonly place: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly fringe: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
+}
+
+/** Every visible strip's layer and fringe rects (device px, unrounded) and the image-px size in device px. */
+async function strips(page: Page): Promise<{ k: number; list: Strip[] }> {
+  return page.evaluate(() => {
+    const d = window.devicePixelRatio;
+    const k = Math.round(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px-n')) * d);
+    const dev = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return { x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d };
+    };
+    const list = [...document.querySelectorAll<HTMLElement>('[data-rushnyk]')]
+      // Wholly on screen and not under a window's backdrop (an inert layer is dimmed).
+      .filter((s) => {
+        const r = s.getBoundingClientRect();
+        const fits = r.top >= 0 && r.bottom + 4 * k <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+        return fits && s.checkVisibility() && s.closest('[inert]') === null;
+      })
+      .map((s) => {
+        const layer = s.querySelector('[data-frame="rushnyk"]');
+        const fringe = s.querySelector('[data-fringe]');
+        return {
+          place: s.dataset['rushnyk'] ?? '',
+          ...(layer ? dev(layer) : { x: 0, y: 0, w: 0, h: 0 }),
+          fringe: fringe ? dev(fringe) : null,
+        };
+      });
+    return { k, list };
+  });
+}
+
+/** Device px of one strip's image-px blocks that are off the palette or not one flat colour, painted from `x0`,`y0`. */
+function blockFaults(shot: RgbaImage, k: number, s: Strip, x0: number, y0: number): { off: number; split: number } {
+  const cols = Math.round(s.w / k);
+  const h = Math.round(s.h / k);
+  /** Image-px rows: the strip, then (HUD) the fringe's two opaque rows and its bottom row's crimson threads (odd px). */
+  const rows: { y: number; odd: boolean }[] = [];
+  for (let r = 0; r < h; r++) rows.push({ y: y0 + r * k, odd: false });
+  if (s.fringe) rows.push({ y: y0 + h * k, odd: false }, { y: y0 + (h + 1) * k, odd: true });
+  let off = 0;
+  let split = 0;
+  for (const { y, odd } of rows)
+    for (let c = odd ? 1 : 0; c < cols; c += odd ? 2 : 1) {
+      const first = rgb(shot, x0 + c * k, y);
+      for (let dy = 0; dy < k; dy++)
+        for (let dx = 0; dx < k; dx++) {
+          const v = rgb(shot, x0 + c * k + dx, y + dy);
+          if (!PALETTE.has(v)) off += 1;
+          if (v !== first) split += 1;
+        }
+    }
+  return { off, split };
+}
+
+/**
+ * Problems of one strip in the shot. Where Chromium paints a FrameArt layer is read from the pixels, as the piece check
+ * above does (its rect is the unrounded layout box; Chromium starts a layer on a whole css px): the origin within one
+ * image px of the layer's rect whose image-px blocks are flat. A strip (or a fringe beside it) off the grid, blended, or a fringe on another phase than its strip
+ * has no such origin.
+ */
+function stripProblems(shot: RgbaImage, k: number, s: Strip): string[] {
+  const name = `${s.place}@${String(Math.round(s.x))},${String(Math.round(s.y))}`;
+  let best = { off: Number.POSITIVE_INFINITY, split: Number.POSITIVE_INFINITY, at: '' };
+  for (let dy = -k; dy <= k; dy++)
+    for (let dx = -k; dx <= k; dx++) {
+      const f = blockFaults(shot, k, s, Math.round(s.x) + dx, Math.round(s.y) + dy);
+      if (f.off + f.split < best.off + best.split) best = { ...f, at: `${String(dx)},${String(dy)}` };
+    }
+  const out: string[] = [];
+  if (s.fringe && (Math.abs(s.fringe.x - s.x) > 0.5 || Math.abs(s.fringe.w - s.w) > 0.5))
+    out.push(`${name}: fringe ${String(s.fringe.x)}+${String(s.fringe.w)} ≠ strip ${String(s.x)}+${String(s.w)}`);
+  if (best.off > 0) out.push(`${name}: ${String(best.off)} px off the palette (blend), best origin ${best.at}`);
+  if (best.split > 0) out.push(`${name}: ${String(best.split)} px differ inside an image px, best origin ${best.at}`);
+  return out;
+}
+
+test.describe('UI-17 the рушник in the game', () => {
+  test.use({ timezoneId: 'Europe/Kyiv' });
+
+  test('HUD strip + fringe, title and section strips: on the device grid, one flat colour per image px', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-06-01T10:00:00Z'));
+    await gotoReady(page, '/?time=13:00&freeze&still&seed=1&state=mid&ui=1');
+    const problems: string[] = [];
+    const check = async (where: string, want: readonly string[]) => {
+      const { k, list: all } = await strips(page);
+      const list = all.filter((s) => want.includes(s.place));
+      expect(
+        list.map((s) => s.place),
+        where,
+      ).toEqual(expect.arrayContaining([...want]));
+      if (want.includes('hud'))
+        expect(list.find((s) => s.place === 'hud')?.fringe, `${where}: the HUD strip has its fringe`).toBeTruthy();
+      const shot = decodePng(await page.screenshot());
+      for (const s of list) problems.push(...stripProblems(shot, k, s).map((p) => `${where}: ${p}`));
+    };
+    // The HUD's strip and its fringe over the world (a full sheet stands right under the HUD and covers the fringe).
+    await expect(page.locator('section[data-state]')).not.toHaveAttribute('data-state', 'full');
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await check('world', ['hud']);
+    // The settings page's section rules.
+    await openMorePage(page, 'Ще', 'Налаштування');
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await check('settings', ['section']);
+    // A window's title strip (the HUD's power chip opens its sources).
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Січ' }).click();
+    await page
+      .getByRole('tabpanel')
+      .getByRole('button', { name: /^Сила війська .* — джерела$/ })
+      .click();
+    await expect(page.getByRole('dialog', { name: /джерела$/ })).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await check('window', ['title']);
+    expect(problems).toEqual([]);
+  });
+});
 
 test.describe('UI-06 ui-frame nine-slices', () => {
   test('every piece at every size: on palette, where its host lands, on the image-px grid', async ({ page }) => {
