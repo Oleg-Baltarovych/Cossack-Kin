@@ -208,7 +208,7 @@ function Heroes({
     <section className={styles.block} aria-labelledby={headingId} data-culture="">
       {/* The heading and the buy-amount chip on one line (UI-10): the picker takes no row of its own. */}
       <div className={styles.headRow}>
-        <SectionHeading as="h2" id={headingId} className={styles.heading}>
+        <SectionHeading as="h2" id={headingId} className={styles.heading} first>
           {t('ui.heroes.title')}
         </SectionHeading>
         {picker}

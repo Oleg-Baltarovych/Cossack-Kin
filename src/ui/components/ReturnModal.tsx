@@ -99,7 +99,7 @@ function ReturnNext({ text, clockBack, onSich, claim, claimRef, raidsId }: NextP
     <>
       {(lead !== null || !clockBack) && (
         <div className={styles.next} data-return="next">
-          <SectionHeading>{t('return.next')}</SectionHeading>
+          <SectionHeading first>{t('return.next')}</SectionHeading>
           {!clockBack && <p className={styles.fact}>{t('return.limit', { time: dur(next.limitSec) })}</p>}
         </div>
       )}

@@ -1,7 +1,7 @@
-// The рушник strip (ADR 014, SPEC §6.1): cross-stitch on linen in exactly three places — a window's title plaque, a
-// section heading's rule, the middle of the HUD's lower edge. Every strip is this component with its place; the place
-// sets its length in whole 12-px tiles between the end caps (`rushnykWidth`). rushnyk-places.test lists where each
-// place may stand: a fourth place is a change to ADR 014, not to a component.
+// The рушник strip (ADR 014, SPEC §6.1): cross-stitch on linen in exactly three places — a window's title plaque, the
+// first section heading of a page or window (a stamp; owner decision 2026-12-04), the middle of the HUD's lower edge.
+// Every strip is this component with its place; the place sets its length in whole 12-px tiles between the end caps
+// (`rushnykWidth`). rushnyk-places.test lists where each place may stand: a fourth place is a change to ADR 014.
 import type { CSSProperties, ElementType, ReactNode } from 'react';
 import { FRAME_SPECS, rushnykWidth } from '../frames.ts';
 import skin from '../skin.module.css';
@@ -49,24 +49,28 @@ export function Rushnyk({
 }
 
 /**
- * A section heading (ADR 014 place 2): ochre words, then a one-tile рушник on the line's middle — it takes no height
- * (the strip is shorter than the line). `className` recolours it (a document's crimson heads on parchment).
+ * A section heading (ADR 014 place 2): ochre words; on a page's or window's FIRST heading only (`first`, set by the
+ * page's layout — owner decision 2026-12-04), a one-tile рушник «stamp» on the line's middle — it takes no height (the
+ * strip is shorter than the line). Every later heading is plain words, so a heading that forgets the flag stays plain
+ * (section-stamp.test renders each page). `className` recolours it (a document's crimson heads on parchment).
  */
 export function SectionHeading({
   as: Tag = 'h3',
   id,
   className,
+  first = false,
   children,
 }: {
   readonly as?: ElementType;
   readonly id?: string | undefined;
   readonly className?: string | undefined;
+  readonly first?: boolean;
   readonly children: ReactNode;
 }) {
   return (
     <Tag id={id} className={[skin.sectionHeading, className].filter(Boolean).join(' ')}>
       <span className={styles.words}>{children}</span>
-      <Rushnyk place="section" className={styles.rule} />
+      {first && <Rushnyk place="section" className={styles.rule} />}
     </Tag>
   );
 }

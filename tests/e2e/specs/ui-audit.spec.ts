@@ -40,6 +40,7 @@ const L = {
     map: /^Мапа походів/,
     back: 'З поверненням!',
     flags: 'Походи дня',
+    branches: 'Гілки культури',
   },
   en: {
     farm: 'Farm',
@@ -53,6 +54,7 @@ const L = {
     map: /^Raid map/,
     back: 'Welcome back!',
     flags: 'Today’s raids',
+    branches: 'Culture branches',
   },
 } as const;
 
@@ -75,6 +77,16 @@ async function openFull(page: Page, lang: Lang = 'uk'): Promise<void> {
 
 async function tab(page: Page, name: string): Promise<void> {
   await page.getByRole('tab', { name }).click();
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+}
+
+/**
+ * Opens «Культура» and waits for its lazy chunk by role (UI-19: a shot right after the tap caught «Loading…» — a fixed
+ * clock holds React's Suspense commit, testing.md), then for the sheet to stand still.
+ */
+async function culture(page: Page, lang: Lang = 'uk'): Promise<void> {
+  await tab(page, L[lang].culture);
+  await expect(page.getByRole('region', { name: L[lang].branches })).toBeVisible();
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
 }
 
@@ -214,7 +226,7 @@ test.describe('ui-audit @audit', () => {
     test(`08 culture tab, heroes, picker, tree (${key})`, async ({ page }) => {
       await page.clock.setFixedTime(T0);
       await gotoReady(page, url('culture', time));
-      await tab(page, L.uk.culture);
+      await culture(page);
       await cameraSettled(page);
       await shot(page, `08-culture-half-${key}`);
       await openFull(page);
@@ -273,7 +285,7 @@ test.describe('ui-audit @audit', () => {
     await bigText(page);
     await openFull(page);
     await shot(page, '10-large-text-farm-full-day');
-    await tab(page, L.uk.culture);
+    await culture(page);
     await shot(page, '10-large-text-culture-full-day');
     await page.locator('[data-node="music.bandura"]').click();
     await page.locator('[data-branch="music"]').evaluate((el) => {
@@ -287,7 +299,7 @@ test.describe('ui-audit @audit', () => {
     await gotoReady(page, url('culture', '13:00', 'en'));
     await openFull(page, 'en');
     await shot(page, '11-en-farm-full-day');
-    await tab(page, L.en.culture);
+    await culture(page, 'en');
     await shot(page, '11-en-culture-full-day');
     await page.locator('[data-node="music.bandura"]').click();
     await page.locator('[data-branch="music"]').evaluate((el) => {

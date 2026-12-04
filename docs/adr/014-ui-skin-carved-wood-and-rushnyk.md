@@ -37,4 +37,4 @@ The decision stands. These implementation details changed during the build (plan
 - **Frames:** `ui-frame` has **8** nine-slices: the 7 planned plus `board` (UI-10, art review). They are drawn by the `FrameArt` layer. Plain `border-image` seamed at 412@3.5 (UI-06).
 - **DOM sheets:** every DOM sheet has power-of-two sides (`nav` and `ui` are 128×64). This replaced the planned `nav` ≤ 160×40 (UI-07/UI-09).
 - **Gold:** gold is only for buy or claim now. The best-buy plate is brass, and it turns quiet (`bestOff`) over a price the player cannot afford. Plain dismiss buttons are raised wood (UI-17).
-- **Open for the owner:** whether the section рушник should be a stamp after the heading or a rule, and whether it repeats on every heading (UI-17 art note).
+- **Section рушник (owner decision 2026-12-04, UI-19):** a one-tile stamp after the heading, on the FIRST section heading of a page or window only; later headings are plain ochre words. `SectionHeading` draws it only with `first`, set by the page; `section-stamp.test` renders every page with headings.

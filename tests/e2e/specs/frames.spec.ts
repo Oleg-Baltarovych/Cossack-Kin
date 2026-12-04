@@ -206,10 +206,11 @@ test.describe('UI-17 the рушник in the game', () => {
     await expect(page.locator('section[data-state]')).not.toHaveAttribute('data-state', 'full');
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     await check('world', ['hud']);
-    // The settings page's section rules.
+    // The settings page's section stamp: on its first heading only (owner decision 2026-12-04, UI-19).
     await openMorePage(page, 'Ще', 'Налаштування');
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     await check('settings', ['section']);
+    await expect(page.locator('[data-rushnyk="section"]'), 'one section stamp on the page').toHaveCount(1);
     // A window's title strip (the HUD's power chip opens its sources).
     await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: 'Січ' }).click();
