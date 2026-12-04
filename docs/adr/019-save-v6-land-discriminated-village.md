@@ -1,6 +1,6 @@
 # 019. Save v6: the village discriminated by land id; land registry; lazy land data
 
-- Status: Proposed (M5 plan `docs/plans/2026-12-04-m5-lands-prestige.md`, tasks M5-03 and M5-06)
+- Status: Accepted (2026-12-04, with the owner's default answers Q1–Q18 of the M5 plan `docs/plans/2026-12-04-m5-lands-prestige.md`; built by M5-03 and M5-06; SPEC §9.3)
 - Date: 2026-12-04
 
 ## Context
@@ -13,9 +13,9 @@
 - **State v6:** `village` is a union keyed by `id`:
   `{ id: 'khortytsia'; levels: Record<KhortytsiaBuildingId, number>; …; mechanic: { kind: 'wind'; stormsSurvived } }`
   `| { id: 'velykyi-luh'; levels: Record<LuhBuildingId, number>; …; mechanic: { kind: 'nets'; slots: readonly NetSlot[]; catchTotal } }`.
-  New top-level fields: `legacyTree` (sparse ranks), `completedVillages` (`{ id, levels, sichLevels, bloomedAt }[]`), `tribute: { claimedAt }`, stats counters (`resettles`, `regaliaEarned`, `legacyRanks`, `netsHauled`, `catchTotal` lives in the mechanic).
-- **Migration 005 (v5 → v6):** village unchanged (still Khortytsia), empty tree and lands, `tribute.claimedAt = lastSeen`, counters 0; the beat list it marks (none) is pinned. Fixture `v6.json` captured in land 2 by `capture-save`.
-- **Gate:** building ids must be the land's own; mechanic kind must match the id; completed lands unique, below the current land's number, in order; `stats.resettles = completedVillages.length`; net slots like raid slots (fixed length, exact duration, time bounds).
+  New fields: `legacyTree` (sparse ranks), `completedVillages` (`{ id, levels, sichLevels, bloomedAt }[]` — levels kept for the view mode, Q8), `tribute: { claimedAt }`, `settings.autoBuy` («Господар» toggle, Q5), stats counters (`resettles`, `regaliaEarned`, `legacyRanks`, `netsSet`, `netsHauled`; `catchTotal` lives in the mechanic).
+- **Migration 005 (v5 → v6):** village unchanged (still Khortytsia), empty tree and lands, `tribute.claimedAt = lastSeen`, `autoBuy` true, counters 0; `raids.pity` carried unchanged — from v6 the relic pity counts on `claimRaid`, not at start (M4 deferred #15, Q15, same bump). Fixture `v6.json` captured in land 2 by `capture-save --seed 7 --days 8`.
+- **Gate:** building ids must be the land's own; mechanic kind must match the id; completed lands unique, below the current land's number, in order; `stats.resettles = completedVillages.length`; `regalia ≤ regaliaEarned`; legacy ranks `1…maxRank`, unknown ids dropped; `created ≤ tribute.claimedAt ≤ lastSeen`; net slots like raid slots (fixed length, closed slots `idle`, exact tone duration, time bounds, `set|ready` ≤ `netsSet − netsHauled`); culture ranks ≤ the overall `maxRankByLand` maximum (Q11).
 - **Lazy land data:** land strings live in `i18n/locales/land.<id>.{uk,en}.json` (`addStrings`), loaded at boot for the saved land before the first frame and prefetched at bloom; the world layout/paths of a land are imported dynamically by render. Only the economy numbers of a land are in the start chunk.
 
 ## Alternatives considered
