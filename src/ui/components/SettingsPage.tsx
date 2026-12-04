@@ -252,7 +252,7 @@ export function SettingsPage() {
       tabIndex={-1}
       aria-label={t('ui.settings.title')}
     >
-      <SectionHeading id={langHead} className={styles.title}>
+      <SectionHeading id={langHead} className={styles.title} first>
         {t('ui.settings.lang')}
       </SectionHeading>
       <Radios

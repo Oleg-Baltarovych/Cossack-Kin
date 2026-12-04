@@ -50,7 +50,9 @@ export function AboutPage() {
           <p className={styles.soft}>{t('about.made')}</p>
         </div>
         <div className={styles.block}>
-          <SectionHeading className={styles.title}>{t('about.libs')}</SectionHeading>
+          <SectionHeading className={styles.title} first>
+            {t('about.libs')}
+          </SectionHeading>
           <ul className={styles.list}>
             {CREDITS.map((c) => (
               <li key={c.name}>
