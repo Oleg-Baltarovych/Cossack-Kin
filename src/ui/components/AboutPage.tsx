@@ -3,6 +3,7 @@
 // so on `parchment` (ADR 014) inset under the page's plaque head, top-anchored, ending after its last line. A lazy page
 // of the «Ще» menu. `CREDITS` mirrors `package.json` (dependencies) and `THIRD_PARTY.md` — a unit test holds it to
 // both. Names, holders and licence names are proper names: not translated.
+import '../../i18n/areas/about.ts';
 import { useText } from '../hooks/useText.ts';
 import styles from './AboutPage.module.css';
 import { FrameArt } from './FrameArt.tsx';

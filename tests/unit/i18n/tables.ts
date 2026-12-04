@@ -1,0 +1,31 @@
+// Every string table of the game (M5-02): the start tables (`uk`, `en`) and each lazy area's own (`addStrings` in its
+// chunk: «Налаштування», the raids, «Культура», «Про гру»). Content tests read a key wherever it lives.
+import enAbout from '../../../src/i18n/locales/about.en.json';
+import ukAbout from '../../../src/i18n/locales/about.uk.json';
+import enCulture from '../../../src/i18n/locales/culture.en.json';
+import ukCulture from '../../../src/i18n/locales/culture.uk.json';
+import enTable from '../../../src/i18n/locales/en.json';
+import enRaids from '../../../src/i18n/locales/raids.en.json';
+import ukRaids from '../../../src/i18n/locales/raids.uk.json';
+import enSettings from '../../../src/i18n/locales/settings.en.json';
+import ukSettings from '../../../src/i18n/locales/settings.uk.json';
+import ukTable from '../../../src/i18n/locales/uk.json';
+
+type Table = Readonly<Record<string, unknown>>;
+
+export const MAIN_TABLES: Readonly<Record<'uk' | 'en', Table>> = { uk: ukTable, en: enTable };
+
+/** Each lazy area's own table, uk and en, by the area's name (`src/i18n/areas/<area>.ts` registers it). */
+export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', Table>>>> = {
+  settings: { uk: ukSettings, en: enSettings },
+  raids: { uk: ukRaids, en: enRaids },
+  culture: { uk: ukCulture, en: enCulture },
+  about: { uk: ukAbout, en: enAbout },
+};
+
+/** One language's every string: the start table and all area tables. */
+export function allStrings(lang: 'uk' | 'en'): Table {
+  const all: Record<string, unknown> = { ...MAIN_TABLES[lang] };
+  for (const area of Object.values(AREA_TABLES)) Object.assign(all, area[lang]);
+  return all;
+}

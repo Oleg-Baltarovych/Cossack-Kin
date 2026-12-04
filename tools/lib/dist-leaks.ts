@@ -148,6 +148,37 @@ export function checkEntryChunks(
   return problems;
 }
 
+const ENTRY_SCRIPT = /^assets\/index-[\w-]+\.js$/;
+const RUNTIME_SCRIPT = /^assets\/rolldown-runtime-[\w-]+\.js$/;
+const DEBUG_SCRIPT = /^assets\/__debug-[\w-]+\.js$/;
+
+/**
+ * M5-02: every module the first frame needs is in ONE start chunk (vite.config `START_CHUNK`). Without it Rolldown
+ * splits each module a lazy chunk shares into a start chunk of its own and links their sheets BEFORE index.css — the
+ * cascade the skin relies on (its sheet after the modules', ui.md) changes with no build error. So index.html must
+ * load exactly the entry, at most the bundler runtime (and `__debug` in debug builds), and exactly one stylesheet.
+ */
+export function checkStartShape(html: string, { debug }: { readonly debug: boolean }): string[] {
+  const problems: string[] = [];
+  const scripts = entryScripts(html);
+  if (!scripts.some((p) => ENTRY_SCRIPT.test(p)))
+    problems.push('index.html has no entry script assets/index-<hash>.js');
+  for (const path of scripts)
+    if (!ENTRY_SCRIPT.test(path) && !RUNTIME_SCRIPT.test(path) && !(debug && DEBUG_SCRIPT.test(path)))
+      problems.push(
+        `unexpected start script ${path} (only the entry, the bundler runtime and, in debug builds, __debug) — keep START_CHUNK`,
+      );
+  const sheets = [...html.matchAll(/<link\b[^>]*>/gi)]
+    .map(([tag]) => tag)
+    .filter((tag) => attr(tag, 'rel') === 'stylesheet')
+    .map((tag) => (attr(tag, 'href') ?? '').replace(/^(?:\.?\/)+/, ''));
+  if (sheets.length !== 1)
+    problems.push(
+      `index.html links ${String(sheets.length)} stylesheets (${sheets.join(', ')}); expected 1 — keep START_CHUNK`,
+    );
+  return problems;
+}
+
 const CSP_META = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"\s*\/?>/gi;
 
 /** Problems with the CSP of the built index.html: exactly one meta policy, equal to PROD_CSP, nothing unsafe. */

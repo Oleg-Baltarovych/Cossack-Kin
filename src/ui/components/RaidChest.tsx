@@ -10,6 +10,7 @@
 // Accessibility: a dialog named by its title, described by the whole loot in words from the first frame (a screen
 // reader never waits for the show); items not shown yet are hidden from it too. Tab stays inside, Esc closes like the
 // button, GameUi gives the focus back after the last window.
+import '../../i18n/areas/raids.ts';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { RAID_REVEAL } from '../../content/juice.ts';
 import type { RelicId } from '../../content/relics.ts';
@@ -23,7 +24,7 @@ import { useText, type Text } from '../hooks/useText.ts';
 import type { IconId } from '../icons.ts';
 import { lessMotion } from '../motion.ts';
 import { chestItems, revealTimes, type ChestClaim, type ChestItem, type ChestWindow } from '../raidReveal.ts';
-import { lootText, raidWhere } from '../raidText.ts';
+import { lootText, raidWhere } from '../raidLines.ts';
 import { grantedText } from '../rewards.ts';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import { FrameArt } from './FrameArt.tsx';

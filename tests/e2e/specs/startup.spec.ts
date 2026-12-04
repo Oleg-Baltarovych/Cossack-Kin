@@ -3,7 +3,12 @@
 // while the world cannot load, and the world must still reach `data-ready` under the strict CSP once they are released.
 import type { Route } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { entryScripts, PROD_START_CEILING_BYTES, START_CHUNK_BUDGET_BYTES } from '../../../tools/lib/dist-leaks.ts';
+import {
+  checkStartShape,
+  entryScripts,
+  PROD_START_CEILING_BYTES,
+  START_CHUNK_BUDGET_BYTES,
+} from '../../../tools/lib/dist-leaks.ts';
 import { waitReady } from '../helpers/world.ts';
 
 /** In every Pixi v8 module that logs (`[PixiJS] …`, `PixiJS Error: …`); never in our own code. */
@@ -34,7 +39,10 @@ test.describe('M2-04 start chunk', () => {
 
   test('the HUD is visible before the lazy world chunk loads and before data-ready', async ({ page }) => {
     // What paints the HUD: no Pixi in it, and the same budget as check:dist (sum of raw bytes of the start scripts).
-    const start = new Set(entryScripts(await (await page.request.get('/')).text()));
+    const html = await (await page.request.get('/')).text();
+    // One start chunk and one stylesheet (M5-02, vite.config START_CHUNK): the start CSS keeps its module order.
+    expect(checkStartShape(html, { debug: true })).toEqual([]);
+    const start = new Set(entryScripts(html));
     expect(start.size).toBeGreaterThan(0);
     let startBytes = 0;
     for (const path of start) {

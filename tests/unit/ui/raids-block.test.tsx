@@ -4,7 +4,7 @@
 // «Ще раз»; «Забрати все» from two) — the army's power with the found relics, and the red dot on «Січ» for a raid
 // that is back (never for an empty slot). Everything comes from the core's selectors; the cards only dispatch.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // A no-break space keeps «+5 %» on one line (M3-12 review).
 import { NBSP } from '../../../src/i18n/index.ts';
 import { raidTier } from '../../../src/core/systems/raids.ts';
@@ -16,6 +16,7 @@ import type { RaidRoll, RaidSlot } from '../../../src/core/systems/raids.ts';
 import type { RaidTierId } from '../../../src/content/raids.ts';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -84,6 +85,8 @@ beforeEach(() => {
   delete document.documentElement.dataset['motion'];
 });
 afterEach(cleanup);
+// The «Походи» block and the chest are lazy chunks GameUi preloads once the world is ready (M5-02): here before any test.
+beforeAll(preloadRaidUi);
 
 describe('the block on «Січ»: one card per open slot, the army power and the relics (M3-09, Q10)', () => {
   it('two open slots, both idle at the start; the power of the army is shown', () => {

@@ -2,13 +2,14 @@
 // The raid map's own chunk (M4-14 review): while it loads the slot says so, and if the import fails it says that —
 // either way with «Закрити» and Esc, since the rest of the UI is inert under it; closing gives the focus back.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 
 vi.mock('../../../src/ui/components/RaidMap.tsx', () => Promise.reject(new Error('chunk gone')));
 vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
@@ -16,6 +17,8 @@ vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
 afterEach(cleanup);
+// The «Походи» block and the chest are lazy chunks GameUi preloads once the world is ready (M5-02): here before any test.
+beforeAll(preloadRaidUi);
 
 const T0 = 1_763_400_000_000;
 

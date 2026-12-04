@@ -124,3 +124,11 @@ export const RAID_REVEAL = {
   itemStepMs: 300,
   relicMs: 1200,
 } as const;
+
+/**
+ * The raid UI's lazy chunks (M5-02, ui/raidChunks.ts) load once the world is ready (its code and atlases first); if no
+ * world comes (WebGL failed, a slow device) they load anyway after `fallbackMs`.
+ */
+export const RAID_UI_PRELOAD = {
+  fallbackMs: 8000,
+} as const;

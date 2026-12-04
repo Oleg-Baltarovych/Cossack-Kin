@@ -1,0 +1,12 @@
+{
+  "about.game": "Cossack Kin",
+  "about.author": "Author: Oleg Baltarovych",
+  "about.version": "Version {version}",
+  "about.made": "All the game's art is drawn by code.",
+  "about.libs": "Libraries",
+  "about.libs.shader": "The ColorMapFilter shader, adapted",
+  "about.license": "{license} licence, {holder}",
+  "about.font": "Font",
+  "about.refs": "References",
+  "about.refs.text": "Paintings by Arkhip Kuindzhi, Illia Repin and Serhii Vasylkivsky — public domain; a guide to light and mood only, not in the game."
+}

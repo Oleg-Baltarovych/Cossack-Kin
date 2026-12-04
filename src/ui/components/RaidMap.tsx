@@ -19,6 +19,7 @@
 // choose); a choice is read out by a polite status line; Tab stays inside the window; Esc closes it like «Закрити».
 // The window takes the focus itself — except on the first-raid step (`raidGuide`), when the 5-minute flag does, lit
 // for SHEET.highlightMs (П9). «Менше руху»: the light does not pulse and the rider stands on its first frame.
+import '../../i18n/areas/raids.ts';
 import {
   useCallback,
   useEffect,
@@ -51,7 +52,8 @@ import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useAct, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { SourceLines } from './SourceLines.tsx';
-import { raidWhere, regionName } from '../raidText.ts';
+import { raidWhere } from '../raidLines.ts';
+import { regionName } from '../raidText.ts';
 import { squadStride, useRaidMapAtlas, type MapSprite, type RaidMapAtlas } from '../raidMap.ts';
 import { grantedText } from '../rewards.ts';
 import { FrameArt } from './FrameArt.tsx';

@@ -1,7 +1,9 @@
 // A sheet tab in its own chunk (M4-13: «Культура»; the start scripts have a budget, ui.md). While the chunk loads, one
 // line «Завантаження…»; if it fails (offline web build, a deploy replaced the chunk), «Не вдалося завантажити» and a
 // retry that asks for the chunk again — `React.lazy` keeps a rejected import, so the retry makes a new lazy component.
-// The rest of the sheet runs on either way.
+// The rest of the sheet runs on either way. A chunk the first frame does not show but a tap may soon need (the «Походи»
+// block, the raid chest: M5-02) is `preload`ed once the world is ready; a slot mounted once it is here renders it at
+// once — no loading line, no extra frame.
 import {
   Component,
   lazy,
@@ -20,15 +22,33 @@ export interface Retryable<P extends object> {
   readonly current: () => LazyExoticComponent<ComponentType<P>>;
   /** Drops a failed attempt: the next render imports again. */
   readonly retry: () => void;
+  /** The component once an import has resolved (a preload or a slot's own); null before. */
+  readonly loaded: () => ComponentType<P> | null;
+  /** Imports the chunk ahead of its first slot; a failure is left to the slot (its notice and retry). */
+  readonly preload: () => Promise<void>;
 }
 
 export function retryable<P extends object>(load: () => Promise<{ default: ComponentType<P> }>): Retryable<P> {
-  let current = lazy(load);
+  let done: ComponentType<P> | null = null;
+  const remember = (): Promise<{ default: ComponentType<P> }> =>
+    load().then((m) => {
+      done = m.default;
+      return m;
+    });
+  let current = lazy(remember);
   return {
     current: () => current,
     retry: () => {
-      current = lazy(load);
+      current = lazy(remember);
     },
+    loaded: () => done,
+    preload: () =>
+      done !== null
+        ? Promise.resolve()
+        : remember().then(
+            () => undefined,
+            () => undefined,
+          ),
   };
 }
 
@@ -76,7 +96,9 @@ export function LazySlot<P extends object>({
 }) {
   const { t } = useText();
   const [attempt, setAttempt] = useState(0);
-  const Tab = of.current();
+  // Chosen once per mount: a slot that began lazy stays lazy (a type swap on a re-render would remount the tab).
+  const [ready] = useState(of.loaded);
+  const Tab = ready ?? of.current();
   const exit = onClose && <Exit onClose={onClose} />;
   return (
     <Boundary

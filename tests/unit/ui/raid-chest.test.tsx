@@ -4,7 +4,7 @@
 // frame and sends the coins; «менше руху» = the finished list, no shake, no coins; «Забрати все» = one window with a
 // part per squad; a failure says why it brought less. The loot shown is exactly what the core granted.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // A no-break space keeps «+5 %» on one line (M3-12 review).
 import { NBSP } from '../../../src/i18n/index.ts';
 import { RAID_REVEAL } from '../../../src/content/juice.ts';
@@ -16,6 +16,7 @@ import { raidTier, type RaidRoll, type RaidSlot } from '../../../src/core/system
 import { formatBig } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 
 const T0 = 1_763_400_000_000;
 const IDLE: RaidSlot = { kind: 'idle' };
@@ -82,6 +83,9 @@ const step = (ms: number): void => {
     vi.advanceTimersByTime(ms);
   });
 };
+
+// The «Походи» block and the chest are lazy chunks GameUi preloads once the world is ready (M5-02): here before any test.
+beforeAll(preloadRaidUi);
 
 beforeEach(() => {
   vi.useFakeTimers();

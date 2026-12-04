@@ -30,6 +30,30 @@ describe('LazySlot (M4-13)', () => {
     expect(await screen.findByText('готово')).toBeDefined();
   });
 
+  it('a preloaded chunk (M5-02): the slot shows the tab at once, no loading line, one import', async () => {
+    const load = vi.fn(() => Promise.resolve({ default: Loaded }));
+    const of = retryable(load);
+    await of.preload();
+    mount(of);
+    expect(screen.queryByText('Завантаження…')).toBeNull();
+    expect(screen.getByText('готово')).toBeDefined();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed preload leaves the slot its own import, notice and retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const load = vi
+      .fn<() => Promise<{ default: typeof Loaded }>>()
+      .mockRejectedValueOnce(new Error('chunk gone'))
+      .mockResolvedValue({ default: Loaded });
+    const of = retryable(load);
+    await of.preload();
+    mount(of);
+    expect(screen.getByText('Завантаження…')).toBeDefined();
+    expect(await screen.findByText('готово')).toBeDefined();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it('a failed import: the notice with a retry that imports again', async () => {
     // React reports the caught error to the console; it is the case under test.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

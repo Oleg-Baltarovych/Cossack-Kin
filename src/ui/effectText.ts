@@ -1,6 +1,7 @@
 // Effect lines of the «Культура» cards (plan M4-12/M4-13, §0.1 П4): a share of a hero or a culture node «зараз →
 // після» through the shared `effect.<kind>` keys, and the absolute number under it. Formatting only: every number comes
 // from a core view (`heroesView`, `cultureView`).
+import '../i18n/areas/culture.ts';
 import type { Big } from '../core/big.ts';
 import type { EffectAmount, EffectPreview } from '../core/culture-selectors.ts';
 import { NBSP } from '../i18n/index.ts';
