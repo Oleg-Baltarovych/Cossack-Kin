@@ -10,6 +10,8 @@ import { stripDebugAtlasesPlugin } from './tools/lib/vite-atlases.ts';
 const DEBUG_CHUNK = {
   name: '__debug',
   test: /\/src\/(ui\/debug\/gameDebug|platform\/transfer|render\/(settings|debug\/(params|modes)))\.ts$/,
+  // Only these modules: with their dependencies the group would swallow core into a start-preloaded chunk.
+  includeDependenciesRecursively: false,
 };
 
 // See `build.rolldownOptions`: the modules the entry imports statically (Rolldown's `$initial` tag), in one chunk.
@@ -38,7 +40,7 @@ export default defineConfig(({ mode }) => ({
     rolldownOptions: {
       output: {
         codeSplitting: isDebugMode(mode)
-          ? { includeDependenciesRecursively: false, groups: [DEBUG_CHUNK, START_CHUNK] }
+          ? { groups: [DEBUG_CHUNK, START_CHUNK] }
           : { groups: [START_CHUNK] },
       },
     },
