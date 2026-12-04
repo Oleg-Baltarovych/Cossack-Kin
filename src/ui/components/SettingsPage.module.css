@@ -32,8 +32,8 @@
   cursor: pointer;
 }
 
-/* The chosen one: a lighter raised control in the selection's 2-px crimson frame, its shade inside the frame. */
-.mode[aria-pressed='true'] {
+/* The chosen radio (UI-17: the motion group had no chosen look — it keyed on aria-pressed): a lighter raised control in the selection's 2-px crimson frame, its shade inside the frame. */
+.mode[aria-checked='true'] {
   color: var(--ui-name);
   background: var(--ui-control-on);
   box-shadow:
@@ -97,7 +97,7 @@
   color: var(--ui-body);
 }
 
-/* On/off as a word on a raised control; on = the chosen look (as .mode[aria-pressed]), off = plain. */
+/* On/off as a word on a raised control; on = the chosen look (as a checked .mode), off = plain. */
 .switch,
 .action {
   min-height: var(--tap, 44px);

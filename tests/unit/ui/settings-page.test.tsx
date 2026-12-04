@@ -62,10 +62,10 @@ function mount({
   return { store, storage, slots, remount };
 }
 
-const pressed = (group: string) =>
-  within(screen.getByRole('group', { name: group }))
-    .getAllByRole('button')
-    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+const checkedIn = (group: string) =>
+  within(screen.getByRole('radiogroup', { name: group }))
+    .getAllByRole('radio')
+    .filter((b) => b.getAttribute('aria-checked') === 'true')
     .map((b) => b.textContent);
 
 /** Navigator members a test replaces (jsdom has neither vibrate nor clipboard); put back after each test. */
@@ -91,10 +91,38 @@ afterEach(() => {
 describe('settings page: game settings and device prefs (UI-12)', () => {
   it('number format: the choice is GameState.settings.numberFormat', () => {
     const { store } = mount();
-    expect(pressed('Формат чисел')).toEqual(['тис., млн']);
-    fireEvent.click(screen.getByRole('button', { name: 'K, M' }));
+    expect(checkedIn('Формат чисел')).toEqual(['тис., млн']);
+    fireEvent.click(screen.getByRole('radio', { name: 'K, M' }));
     expect(store.getState().settings.numberFormat).toBe('short');
-    expect(pressed('Формат чисел')).toEqual(['K, M']);
+    expect(checkedIn('Формат чисел')).toEqual(['K, M']);
+  });
+
+  it('language and number format are radiogroups like «Менше руху»: one tab stop, the arrows choose (UI-17)', () => {
+    const { store } = mount();
+    const format = screen.getByRole('radiogroup', { name: 'Формат чисел' });
+    expect(
+      within(format)
+        .getAllByRole('radio')
+        .map((r) => r.tabIndex),
+    ).toEqual([0, -1]);
+    fireEvent.keyDown(within(format).getByRole('radio', { name: 'тис., млн' }), { key: 'ArrowRight' });
+    expect(store.getState().settings.numberFormat).toBe('short');
+    expect(document.activeElement).toBe(within(format).getByRole('radio', { name: 'K, M' }));
+    expect(checkedIn('Формат чисел')).toEqual(['K, M']);
+    const lang = screen.getByRole('radiogroup', { name: 'Мова' });
+    expect(checkedIn('Мова')).toEqual(['Українська']);
+    expect(
+      within(lang)
+        .getAllByRole('radio')
+        .map((r) => [r.tabIndex, r.lang]),
+    ).toEqual([
+      [0, 'uk'],
+      [-1, 'en'],
+    ]);
+    // en is loaded in unit tests (setup/locales.ts): the arrow sets it at once.
+    fireEvent.keyDown(within(lang).getByRole('radio', { name: 'Українська' }), { key: 'ArrowLeft' });
+    expect(store.getState().settings.lang).toBe('en');
+    expect(document.activeElement).toBe(within(lang).getByRole('radio', { name: 'English' }));
   });
 
   it('less motion: a radiogroup Система / Увімк. / Вимк. — the device pref, «Система» by default; arrows choose', () => {
@@ -156,7 +184,7 @@ describe('settings page: game settings and device prefs (UI-12)', () => {
     expect(music).toHaveProperty('disabled', false);
     expect(music.getAttribute('aria-valuetext')).toBe('7 з 10');
     expect(document.getElementById(music.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Звуку в грі ще немає. Гучність запамʼятається.',
+      'Звуку в грі ще немає. Гучність збережеться.',
     );
     fireEvent.change(music, { target: { value: '3' } });
     expect(appPrefs().get().music).toBe(3);

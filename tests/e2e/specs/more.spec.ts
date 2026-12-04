@@ -66,7 +66,7 @@ test.describe('UI-11 «Ще» menu', () => {
     await expect(settings).toBeFocused();
     await expect(sheet(page)).toHaveAttribute('data-state', 'full');
     await expect(moreBack(page)).toBeVisible();
-    await expect(settings.getByRole('button', { name: 'English' })).toBeVisible();
+    await expect(settings.getByRole('radio', { name: 'English' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(moreMenu(page)).toBeVisible();
     await expect(moreMenu(page).getByRole('button', { name: 'Налаштування' })).toBeFocused();

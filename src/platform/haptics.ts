@@ -38,6 +38,11 @@ export interface VibrateNavigator {
   readonly userActivation?: { readonly hasBeenActive: boolean };
 }
 
+/** Whether this browser can vibrate at all (iOS web cannot, Q10): the settings switch then says so and stays off. */
+export function canVibrate(nav: VibrateNavigator = navigator): boolean {
+  return typeof nav.vibrate === 'function';
+}
+
 /**
  * `navigator.vibrate`, while `enabled()` (the pref). Before the page saw a tap the browser refuses (and logs an
  * intervention) — a pulse then is skipped; real player actions always come after one.
@@ -45,7 +50,7 @@ export interface VibrateNavigator {
 export function webHaptics(nav: VibrateNavigator, enabled: () => boolean): Haptics {
   const vibrate = nav.vibrate?.bind(nav);
   return {
-    available: vibrate !== undefined,
+    available: canVibrate(nav),
     pulse(kind) {
       if (!vibrate || !enabled() || nav.userActivation?.hasBeenActive === false) return;
       vibrate(HAPTICS[kind]);

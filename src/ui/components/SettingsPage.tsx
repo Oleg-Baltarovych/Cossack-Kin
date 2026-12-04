@@ -9,6 +9,7 @@ import { LANGS, NUMBER_FORMATS, type GameState, type Lang } from '../../core/sta
 import { addStrings, langLoaded, loadLang } from '../../i18n/index.ts';
 import enPage from '../../i18n/locales/settings.en.json';
 import ukPage from '../../i18n/locales/settings.uk.json';
+import { canVibrate } from '../../platform/haptics.ts';
 import type { MotionChoice } from '../../platform/prefs.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
@@ -26,9 +27,6 @@ const VOLUME_MAX = 10;
 /** The offline limit the game uses now (seconds), from the breakdown's own fold. */
 const selectOfflineCap = (s: GameState): number => modifierBreakdown(s, 'offlineCapSec').value;
 const selectFormat = (s: GameState) => s.settings.numberFormat;
-
-/** Whether this browser can vibrate at all (iOS web cannot, Q10): the switch then says so and stays off. */
-const canVibrate = (): boolean => typeof navigator.vibrate === 'function';
 
 /** «Поки тебе немає»: the offline limit, a tap opens its sources (M4-14, SPEC §3.5 «Подача»). */
 function OfflineLimit() {
@@ -57,42 +55,10 @@ function OfflineLimit() {
   );
 }
 
-/** A row of mutually exclusive buttons (`aria-pressed`): the number format. Named by its visible heading. */
-function Choices<T extends string>({
-  labelledBy,
-  options,
-  chosen,
-  name,
-  onChoose,
-}: {
-  labelledBy: string;
-  options: readonly T[];
-  chosen: T;
-  name: (option: T) => string;
-  onChoose: (option: T) => void;
-}) {
-  return (
-    <div className={styles.modes} role="group" aria-labelledby={labelledBy}>
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          className={styles.mode}
-          aria-pressed={o === chosen}
-          onClick={() => {
-            onChoose(o);
-          }}
-        >
-          {name(o)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /**
- * One of a few (`radiogroup`, ui review UI-12): «Менше руху» — Система / Увімк. / Вимк. One radio in the tab order (the
- * chosen); the arrows move and choose, as native radios do.
+ * One of a few (`radiogroup`, ui review UI-12/UI-17): the language, the number format, «Менше руху» — every mutually
+ * exclusive choice of the page. One radio in the tab order (the chosen); the arrows move and choose, as native radios
+ * do. `langOf`: an option written in its own language (the language names).
  */
 function Radios<T extends string>({
   labelledBy,
@@ -100,13 +66,15 @@ function Radios<T extends string>({
   options,
   chosen,
   name,
+  langOf,
   onChoose,
 }: {
   labelledBy: string;
-  describedBy: string;
+  describedBy?: string | undefined;
   options: readonly T[];
   chosen: T;
   name: (option: T) => string;
+  langOf?: ((option: T) => string) | undefined;
   onChoose: (option: T) => void;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -140,6 +108,7 @@ function Radios<T extends string>({
           type="button"
           role="radio"
           className={styles.mode}
+          lang={langOf?.(o)}
           aria-checked={o === chosen}
           tabIndex={o === chosen ? 0 : -1}
           onClick={() => {
@@ -286,22 +255,14 @@ export function SettingsPage() {
       <SectionHeading id={langHead} className={styles.title}>
         {t('ui.settings.lang')}
       </SectionHeading>
-      <div className={styles.modes} role="group" aria-labelledby={langHead}>
-        {LANGS.map((l) => (
-          <button
-            key={l}
-            type="button"
-            className={styles.mode}
-            lang={l}
-            aria-pressed={l === lang}
-            onClick={() => {
-              choose(l);
-            }}
-          >
-            {t(`lang.${l}`)}
-          </button>
-        ))}
-      </div>
+      <Radios
+        labelledBy={langHead}
+        options={LANGS}
+        chosen={lang}
+        name={(l) => t(`lang.${l}`)}
+        langOf={(l) => l}
+        onChoose={choose}
+      />
       <p className={styles.langStatus} role="status">
         {failed ? t('ui.settings.langFailed') : null}
       </p>
@@ -310,7 +271,7 @@ export function SettingsPage() {
         <SectionHeading id={formatHead} className={styles.title}>
           {t('ui.settings.format')}
         </SectionHeading>
-        <Choices
+        <Radios
           labelledBy={formatHead}
           options={NUMBER_FORMATS}
           chosen={format}
