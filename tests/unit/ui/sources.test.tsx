@@ -6,7 +6,7 @@
 // «Ще раз» reads the time its start would roll.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
 import { modifierBreakdown, sourcesAmount, type ModifierBreakdown } from '../../../src/core/culture-selectors.ts';
@@ -36,7 +36,7 @@ beforeAll(preloadRaidUi);
 function late(): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
   const levels = { ...s.village.levels };
-  for (const id of FARM_BUILDING_IDS) levels[id] = 25;
+  for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = 25;
   return {
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },

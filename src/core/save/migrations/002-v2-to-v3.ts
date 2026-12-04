@@ -12,7 +12,7 @@
 // It reads the raw payload: a malformed one throws, and `migrate` turns that into a refused save. Whatever else is
 // wrong is validateState's to catch after the chain.
 import { SICH_BUILDING_IDS } from '../../../content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../content/villages/khortytsia.ts';
 import type { Stats } from '../../state.ts';
 import { newQuests, type QuestFacts } from '../../systems/quests.ts';
 import type { Migration } from './index.ts';
@@ -62,7 +62,7 @@ export const V2_TO_V3: Migration = {
       village: {
         // The only land of v2; validateState checks the id itself.
         id: 'khortytsia',
-        levels: levels(village['levels'], FARM_BUILDING_IDS, 'levels'),
+        levels: levels(village['levels'], KHORTYTSIA_BUILDING_IDS, 'levels'),
         sichLevels: levels(village['sichLevels'], SICH_BUILDING_IDS, 'sichLevels'),
       },
       stats: { ...stats, raidsSent: 0, raidsDone: 0, raidsWon: 0, cultureRanks: 0, heroLevels: 0 },

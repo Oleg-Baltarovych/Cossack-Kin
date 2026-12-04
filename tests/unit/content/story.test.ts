@@ -5,7 +5,7 @@ import { FARM, SICH } from '../../../src/content/economy.ts';
 import { HERO_IDS } from '../../../src/content/heroes.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 
 const locale = (lang: 'uk' | 'en'): Record<string, unknown> =>
   JSON.parse(readFileSync(`src/i18n/locales/${lang}.json`, 'utf8')) as Record<string, unknown>;
@@ -40,7 +40,7 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     for (const b of STORY_BEATS) {
       const t = b.trigger;
       if (t.kind === 'building') {
-        expect(FARM_BUILDING_IDS).toContain(t.id);
+        expect(KHORTYTSIA_BUILDING_IDS).toContain(t.id);
         expect(t.level).toBeGreaterThan(0);
         expect(t.level).toBeLessThanOrEqual(FARM.levelMax);
       }

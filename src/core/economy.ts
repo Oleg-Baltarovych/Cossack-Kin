@@ -6,7 +6,7 @@
 // The same `cost` prices Sich buildings (scale = the land's gloryScale, paid in glory).
 import type { BUY_MODES, Milestone } from '../content/economy.ts';
 import { FARM } from '../content/economy.ts';
-import type { FarmBuildingId, Village } from '../content/villages/khortytsia.ts';
+import type { BuildingId, LandDef } from '../content/lands.ts';
 import { Big } from './big.ts';
 
 /** Anything with a price: a farm or a Sich building. */
@@ -134,9 +134,9 @@ export function prod(b: Producing, level: number, scale: number, mult = 1): Big 
 
 /** Ducats per second of the whole farm and suburb; `buildingMult` carries per-building modifiers (M1-06). */
 export function incomeRate(
-  levels: Readonly<Record<FarmBuildingId, number>>,
-  village: Village,
-  buildingMult: (id: FarmBuildingId) => number = () => 1,
+  levels: Readonly<Record<BuildingId, number>>,
+  village: LandDef,
+  buildingMult: (id: BuildingId) => number = () => 1,
 ): Big {
   let total = 0;
   for (const b of village.buildings) total += prodRate(b, levels[b.id], village.scale, buildingMult(b.id));

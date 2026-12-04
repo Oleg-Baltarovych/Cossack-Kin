@@ -1,6 +1,6 @@
 // «Наказ кошового» and chores (plan M2-23, SPEC §3.10, §3.9 «День»).
 import { describe, expect, it } from 'vitest';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import {
   BUILD_SYSTEMS,
   CHAIN,
@@ -149,7 +149,7 @@ describe('«Наказ кошового»: the chain in order (M2-23)', () => {
 
   it('after the list: a generated step to the nearest building to its next milestone, fixed while it runs', () => {
     // Every listed goal is met by these levels; the apiary (72 → 75) is nearest to a milestone.
-    const levels = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, 60])) as GameState['village']['levels'];
+    const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 60])) as GameState['village']['levels'];
     const w = wealthy();
     let s: GameState = {
       ...w,
@@ -184,7 +184,7 @@ describe('«Наказ кошового»: the chain in order (M2-23)', () => {
 
   it('a Sich building can be the nearest; its reward is glory', () => {
     let s = wealthy();
-    const levels = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, 60])) as GameState['village']['levels'];
+    const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 60])) as GameState['village']['levels'];
     s = {
       ...s,
       village: {
@@ -389,7 +389,7 @@ describe('claimQuest only for a finished quest (M2-23)', () => {
 
 /** Every building of the land at `farm` / every Sich building at `sich`. */
 function landAt(s: GameState, farm: number, sich: number): GameState {
-  const levels = Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, farm])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, farm])) as GameState['village']['levels'];
   const sichLevels = Object.fromEntries(
     SICH_BUILDING_IDS.map((id) => [id, sich]),
   ) as GameState['village']['sichLevels'];

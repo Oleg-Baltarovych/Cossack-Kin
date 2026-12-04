@@ -100,9 +100,15 @@
 
 **M5-03** — `content/lands.ts`, `LandDef`, `landOf`; `KHORTYTSIA` → запис реєстру; `BuildingId`, `levels` за краєм; `villageOf` → `landOf`; рядкові view, бот і рендер — через реєстр. Нічого нового не грає.
 - AC (test-first): golden `modifier-fields-m4-03` без змін; `pnpm balance --check` — звіт байт у байт (`cmp`); typecheck доводить, що Хортиця не має id краю 2 (тест типів `@ts-expect-error` з поясненням).
-- Результат:
+- Результат: `content/lands.ts` (`LandDef`, `LANDS`, `landOf`, `VillageId`, `BuildingIdOf<L>`/`BuildingId`, `BUILDING_IDS`); Хортиця — запис 1 (`KHORTYTSIA_BUILDING_IDS`, `wind` → `mechanic { kind: 'wind' }`); `VillageState` — союз за `VillageId`; `villageOf` видалено — core/UI/рендер/бот читають `landOf(state.village.id)`. Тести: `lands.test.ts`, `land-types.test.ts` (`@ts-expect-error` + гейт сейва); у старих — лише перейменування id/імпортів.
+- Перевірки: `balance --check` байт у байт (`cmp`, sha256 2b33c4d2…), golden M4-03 без змін, typecheck/test (2564)/lint/format, build + check:dist (старт 462 204 B, +272), функціональні e2e 392 ✓ (136 skipped). Відхилення: світ рендеру (`KHORTYTSIA_WORLD`) — як і є, до M5-14; дефолти `wind.ts` лишились `KHORTYTSIA`.
 
 **M5-04** — `content/villages/velykyi-luh.ts` (8 будівель за Q1, `scale`, `gloryScale`, пасивка `offlineMult` ×1.5 і `offlineCapSec` +4 год, `NETS`, `WATER`, `bloomGoal { kind: 'catch', n: 100 }`, `start`), коші у `sich.ts` як `special` краю 2, віхи §2.5 (5), ланцюжок `velykyi-luh.*` (~25 кроків, append), 6 регіонів походів з P краю, 2 реліквії краю (Q14, наявні види ефектів); `land.velykyi-luh.{uk,en}.json`, джерела в `docs/content-sources.md`.
+  *Вхід з рев'ю M5-03 (зробити першим кроком M5-04):*
+  1. `KHORTYTSIA: LandDef<'khortytsia'>`, край 2 — так само.
+  2. Один доступ до рівнів: `levelOf(village, id)` (або read-view `Record<BuildingId, number>`) замість `levels[id]` у ~12 місцях (actions, hint-selectors, modifiers, selectors, bloom, quests, story); прибрати `Object.keys(...) as BuildingId[]` у `selectors.ts`.
+  3. Константи краю 1 у core (`WIND_BUILDING`, `PASSIVE_BUILDING` у `modifiers.ts`, `hint-selectors.ts`) → дані краю (`passive`/`mechanic` з `building`).
+  4. `LandMechanic`, `passive`, `bloomGoal` — союзи з дискримінантом; `wind.ts` звужує за `mechanic.kind`; гейт `state.ts` бере id країв з `LANDS`, а не `['khortytsia']`.
 - AC (тест контенту): ids унікальні, append-only; Σ max `offlineCapSec` ≤ 24 год з пасивкою, деревом і культурою; кожен ключ uk + en; глосарій «тоня», «плавні», «коші».
 - Результат:
 

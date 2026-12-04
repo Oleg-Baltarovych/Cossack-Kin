@@ -26,7 +26,7 @@ import {
 } from '../../content/quests.ts';
 import type { Reward } from '../../content/rewards.ts';
 import { SICH_BUILDINGS } from '../../content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../content/villages/khortytsia.ts';
+import { landOf } from '../../content/lands.ts';
 import type { GameEvent } from '../events.ts';
 import { sichUnlocked } from '../modifiers.ts';
 import { hash32 } from '../rng.ts';
@@ -213,7 +213,7 @@ export function generatedGoal(facts: QuestFacts): LevelGoal | null {
       bestGap = gap;
     }
   };
-  for (const id of FARM_BUILDING_IDS) {
+  for (const id of landOf(facts.village.id).buildingIds) {
     const l = facts.village.levels[id];
     const next = TIER_LEVELS.farm.find((t) => t > l);
     if (next !== undefined) consider({ kind: 'building', id, level: next }, l);

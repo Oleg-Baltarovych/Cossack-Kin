@@ -3,7 +3,7 @@
 // affordability or income did change. Names, prices and reasons all come from the core's selectors.
 import { memo, useCallback, useId, type ReactNode } from 'react';
 import type { SichBuildingId, SichUnlock } from '../../content/sich.ts';
-import type { FarmBuildingId } from '../../content/villages/khortytsia.ts';
+import type { BuildingId } from '../../content/lands.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import type { AffordCurrency } from '../../core/hint-selectors.ts';
 import { farmRowView, hireView, sichRowView, type BuyBlock } from '../../core/selectors.ts';
@@ -231,7 +231,7 @@ export const FarmRow = memo(function FarmRow({
   current = false,
   nearest = false,
   best = false,
-}: BuildingRowProps<FarmBuildingId> & {
+}: BuildingRowProps<BuildingId> & {
   /** The row under «Найвигідніше» (core `bestBuy` for the picker's mode; the list says which). */
   readonly best?: boolean;
 }) {

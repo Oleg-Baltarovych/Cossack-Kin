@@ -40,7 +40,7 @@ import type { ZoneId } from '../../content/villages/khortytsia.layout.ts';
 import { BUY_MODES } from '../../content/economy.ts';
 import type { GameState } from '../../core/state.ts';
 import type { BuyMode } from '../../core/economy.ts';
-import { villageOf } from '../../core/modifiers.ts';
+import { landOf } from '../../content/lands.ts';
 import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
 import { bestBuy, nearestShort } from '../../core/hint-selectors.ts';
 import { firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
@@ -338,7 +338,7 @@ interface Marks {
 }
 
 function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
-  const ids = useGame((s) => villageOf(s).buildings.map((b) => b.id), sameIds);
+  const ids = useGame((s) => landOf(s.village.id).buildings.map((b) => b.id), sameIds);
   // The nearest goal (M4-16a, Q8): core `nearestShort` — the first row, in display order, the ducats do not reach; only
   // it says «Бракує N · час», the others are read out with their buttons.
   const nearest = useGame((s) => nearestShort(s, mode, 'farm'));

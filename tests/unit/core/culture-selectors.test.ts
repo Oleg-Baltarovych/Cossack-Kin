@@ -8,7 +8,7 @@ import { HERO_IDS, HEROES, type HeroId } from '../../../src/content/heroes.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { RELIC_IDS } from '../../../src/content/relics.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import {
@@ -63,7 +63,7 @@ function late({
 } = {}): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
   const levels = { ...s.village.levels };
-  for (const id of FARM_BUILDING_IDS) levels[id] = 25;
+  for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = 25;
   levels.tavern = tavern;
   return {
     ...s,
@@ -393,7 +393,7 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
       time: { ...state.time, lastSeen: now, maxSeen: now },
     };
   }
-  const fields: readonly BreakdownField[] = [...SCALARS, ...FARM_BUILDING_IDS.map((building) => ({ building }))];
+  const fields: readonly BreakdownField[] = [...SCALARS, ...KHORTYTSIA_BUILDING_IDS.map((building) => ({ building }))];
   const same = (src: ModSource, f: BreakdownField): boolean =>
     typeof f === 'string' ? src.field === f : src.field === 'buildingMult' && src.building === f.building;
 

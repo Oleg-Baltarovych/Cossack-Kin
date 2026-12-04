@@ -29,9 +29,10 @@ import {
   type RumorId,
 } from '../../content/raids.ts';
 import { RELIC_DEFS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../../content/relics.ts';
+import { landOf } from '../../content/lands.ts';
 import { Big } from '../big.ts';
 import type { GameEvent } from '../events.ts';
-import { steadyModifiers, villageOf } from '../modifiers.ts';
+import { steadyModifiers } from '../modifiers.ts';
 import { hash32, next, pickStable, type Rng } from '../rng.ts';
 import type { GameState } from '../state.ts';
 import { armyPower } from './army.ts';
@@ -190,7 +191,7 @@ export function lootOf(
 ): { readonly success: LootAmounts; readonly failure: LootAmounts } {
   const t = raidTier(tier);
   const rates = rewardRates(state);
-  const land = villageOf(state);
+  const land = landOf(state.village.id);
   const ducats = rewardAmount({ kind: 'incomeMinutes', minutes: t.lootSec / SEC_PER_MIN }, rates, land);
   const glory = rewardAmount({ kind: 'gloryMinutes', minutes: t.gloryLootSec / SEC_PER_MIN }, rates, land);
   const success = { ducats: Big.from(ducats.amount).mul(lootMult), glory: Big.from(glory.amount).mul(lootMult) };

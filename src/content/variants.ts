@@ -2,7 +2,7 @@
 // a bench, pumpkins by the fence …) picked by core `plotVariant` from the game seed alone — no state, no save field,
 // the same seed always the same village. The add-ons and their positions are the layout's (`Plot.variant`).
 import type { SichBuildingId } from './sich.ts';
-import type { FarmBuildingId } from './villages/khortytsia.ts';
+import type { BuildingId } from './lands.ts';
 
 export interface PlotVariantSlot {
   /**
@@ -24,7 +24,7 @@ export const PLOT_VARIANTS = {
   tavern: { key: 5, options: 2 },
   fair: { key: 6, options: 3 },
   smithy: { key: 7, options: 3 },
-} as const satisfies Partial<Record<FarmBuildingId | SichBuildingId, PlotVariantSlot>>;
+} as const satisfies Partial<Record<BuildingId | SichBuildingId, PlotVariantSlot>>;
 
 export type VariantPlot = keyof typeof PLOT_VARIANTS;
 

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
@@ -39,7 +39,7 @@ describe('migration v1 → v2 (M2-22)', () => {
     // The fixture: 89 Cossacks (≥ 3), maidan 17 (≥ 10), no church.
     expect(v2['story']).toEqual({ seen: ['khortytsia.shore', 'khortytsia.messenger', 'khortytsia.council'] });
     const levels =
-      FARM_BUILDING_IDS.reduce((n, id) => n + (v1.village.levels[id] ?? 0), 0) +
+      KHORTYTSIA_BUILDING_IDS.reduce((n, id) => n + (v1.village.levels[id] ?? 0), 0) +
       SICH_BUILDING_IDS.reduce((n, id) => n + (v1.village.sichLevels[id] ?? 0), 0);
     expect(v2['stats']).toEqual({
       taps: v1.stats.taps,

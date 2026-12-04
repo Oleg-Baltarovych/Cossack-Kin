@@ -9,7 +9,7 @@ import {
   windBreakpoints,
 } from '../../../src/core/systems/village-mechanics/wind.ts';
 
-const SLOT_MS = KHORTYTSIA.wind.slotSec * 1000;
+const SLOT_MS = KHORTYTSIA.mechanic.slotSec * 1000;
 const DAY_MS = 24 * 3600 * 1000;
 const T0 = 1_763_400_000_000;
 const SEED = 0xc0ffee;
@@ -59,8 +59,8 @@ describe('wind: a pure function of (seed, time) (M1-07)', () => {
     const counts: Record<WindLevel, number> = { calm: 0, breeze: 0, storm: 0 };
     const slots = (30 * DAY_MS) / SLOT_MS;
     for (let i = 0; i < slots; i++) counts[windAt(SEED, T0 + i * SLOT_MS)] += 1;
-    const total = KHORTYTSIA.wind.levels.reduce((s, l) => s + l.weight, 0);
-    for (const l of KHORTYTSIA.wind.levels)
+    const total = KHORTYTSIA.mechanic.levels.reduce((s, l) => s + l.weight, 0);
+    for (const l of KHORTYTSIA.mechanic.levels)
       expect(Math.abs(counts[l.id] / slots - l.weight / total)).toBeLessThan(0.03);
   });
 });
@@ -85,7 +85,7 @@ describe('storms (M1-07)', () => {
 describe('the wind on the windmill (M1-07)', () => {
   it('collectModifiers(state, now): windmill × land passive × the wind multiplier now', () => {
     const s = createInitialState({ seed: SEED, now: T0 });
-    const look = (id: WindLevel): number => KHORTYTSIA.wind.levels.find((l) => l.id === id)?.windmillMult ?? 0;
+    const look = (id: WindLevel): number => KHORTYTSIA.mechanic.levels.find((l) => l.id === id)?.windmillMult ?? 0;
     for (let i = 0; i < 40; i++) {
       const now = T0 + i * SLOT_MS;
       const m = collectModifiers(s, now);

@@ -4,7 +4,7 @@
 // `tests/fixtures/golden/modifier-fields-m4-03.json` pinned before culture and hero sources existed (M4-05).
 import type { RelicId } from '../../../src/content/relics.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { createRng, next, type Rng } from '../../../src/core/rng.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 
@@ -35,7 +35,7 @@ export function randomState(seed: number): Sample {
   const s = createInitialState({ seed, now: T0 });
   const floor = int(40);
   const levels = { ...s.village.levels };
-  for (const id of FARM_BUILDING_IDS) levels[id] = floor + int(60);
+  for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = floor + int(60);
   const sichLevels = { ...s.village.sichLevels };
   for (const id of SICH_BUILDING_IDS) sichLevels[id] = int(50);
   const relics = GOLDEN_RELICS.filter((_, i) => (seed >> i) % 2 === 1);

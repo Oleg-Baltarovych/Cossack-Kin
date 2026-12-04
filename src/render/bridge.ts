@@ -18,7 +18,7 @@ import { SHAKE } from '../content/juice.ts';
 import { heroesSceneView } from '../core/culture-selectors.ts';
 import type { GameEvent } from '../core/events.ts';
 import { raidSceneView } from '../core/raid-selectors.ts';
-import { villageOf } from '../core/modifiers.ts';
+import { landOf } from '../content/lands.ts';
 import { plotVariants, populationView, visualTiers, type PlotVariants, type VisualTiers } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
@@ -59,7 +59,7 @@ export function sceneOf(
     heroes,
     tiers: tiersOf(state),
     variants: variantsOf(state),
-    wind: WIND_STRENGTH[windAt(state.seed, state.time.lastSeen, villageOf(state))],
+    wind: WIND_STRENGTH[windAt(state.seed, state.time.lastSeen, landOf(state.village.id))],
     cossacks: people.cossacks,
     villagers: people.villagers,
     cartPeriodS: people.cartPeriodS,

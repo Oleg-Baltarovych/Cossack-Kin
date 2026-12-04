@@ -15,7 +15,7 @@ import { HERO_IDS, type HeroId } from '../../../src/content/heroes.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { VISITOR_SCHEDULE } from '../../../src/content/visitors.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -60,7 +60,7 @@ const NIGHT = 23 * 60;
 
 function allStanding(): VisualTiers {
   const out: Record<string, number> = {};
-  for (const id of [...FARM_BUILDING_IDS, ...SICH_BUILDING_IDS] as NodeBuilding[]) out[id] = 4;
+  for (const id of [...KHORTYTSIA_BUILDING_IDS, ...SICH_BUILDING_IDS] as NodeBuilding[]) out[id] = 4;
   // Every farm and Sich id was written above.
   return out as VisualTiers;
 }

@@ -17,7 +17,7 @@ import type { EffectKind, RankedEffect } from '../content/effects.ts';
 import { HEROES, type HeroDef, type HeroId } from '../content/heroes.ts';
 import { RAID_TIER_IDS, type RaidTierId } from '../content/raids.ts';
 import { STORY_BEATS, type StoryTrigger } from '../content/story.ts';
-import type { FarmBuildingId } from '../content/villages/khortytsia.ts';
+import { landOf, type BuildingId } from '../content/lands.ts';
 import type { Big } from './big.ts';
 import { offer, type BuyMode } from './economy.ts';
 import {
@@ -31,7 +31,6 @@ import {
   modifierSources,
   reducingField,
   steadyModifiers,
-  villageOf,
   WIND_BUILDING,
   type ModSource,
   type Modifiers,
@@ -412,7 +411,7 @@ function heroNew(h: HeroDef, state: GameState): boolean {
 }
 
 /** A scalar field, or one farm building's multiplier. */
-export type BreakdownField = ScalarField | { readonly building: FarmBuildingId };
+export type BreakdownField = ScalarField | { readonly building: BuildingId };
 
 export interface BreakdownSource {
   readonly source: ModSourceRef;
@@ -460,7 +459,7 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
   if (typeof field === 'string') {
     return { ...common, reducing: reducingField(field), base: bare[field], wind: 1, value: mods[field] };
   }
-  const wind = field.building === WIND_BUILDING ? windLookAt(state.seed, at, villageOf(state)).windmillMult : 1;
+  const wind = field.building === WIND_BUILDING ? windLookAt(state.seed, at, landOf(state.village.id)).windmillMult : 1;
   return {
     ...common,
     reducing: false,

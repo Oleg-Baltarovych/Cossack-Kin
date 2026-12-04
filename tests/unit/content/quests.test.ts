@@ -5,7 +5,7 @@ import { FARM, SICH } from '../../../src/content/economy.ts';
 import { BUILD_SYSTEMS, CHAIN, CHAIN_STEP_IDS, CHORE_IDS, CHORES, QUEST_CHAIN } from '../../../src/content/quests.ts';
 import type { Reward } from '../../../src/content/rewards.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 
 const locale = (lang: 'uk' | 'en'): Record<string, unknown> =>
   JSON.parse(readFileSync(`src/i18n/locales/${lang}.json`, 'utf8')) as Record<string, unknown>;
@@ -30,7 +30,7 @@ describe('«Наказ кошового» of land 1 (M2-23)', () => {
     for (const q of QUEST_CHAIN) {
       const g = q.goal;
       if (g.kind === 'building') {
-        expect(FARM_BUILDING_IDS).toContain(g.id);
+        expect(KHORTYTSIA_BUILDING_IDS).toContain(g.id);
         expect(g.level > 0 && g.level <= FARM.levelMax, q.id).toBe(true);
       }
       if (g.kind === 'sich') {

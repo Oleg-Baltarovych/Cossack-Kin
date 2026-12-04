@@ -8,7 +8,7 @@
 import type { HeroId } from './heroes.ts';
 import type { Reward } from './rewards.ts';
 import type { SichBuildingId } from './sich.ts';
-import type { FarmBuildingId } from './villages/khortytsia.ts';
+import type { BuildingId } from './lands.ts';
 
 export const STORY_BEAT_IDS = [
   'khortytsia.shore',
@@ -30,7 +30,7 @@ export const PORTRAIT_MAX_PX = { w: 32, h: 36 } as const;
 /** A monotone condition: once it holds, it holds for good (levels and counters only grow within a land). */
 export type StoryTrigger =
   | { readonly kind: 'start' }
-  | { readonly kind: 'building'; readonly id: FarmBuildingId; readonly level: number }
+  | { readonly kind: 'building'; readonly id: BuildingId; readonly level: number }
   | { readonly kind: 'sich'; readonly id: SichBuildingId; readonly level: number }
   /** Cossacks hired in this land, all told (`stats.hires`). */
   | { readonly kind: 'hired'; readonly count: number }

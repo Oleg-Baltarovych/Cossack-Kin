@@ -12,7 +12,7 @@ import {
 } from '../../../src/content/agents.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { VISITOR_IDS, VISITOR_SCHEDULE, type VisitorId } from '../../../src/content/visitors.ts';
-import { FARM_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
 import { visitOfSlot } from '../../../src/core/systems/visitors.ts';
 import type { VisualTiers } from '../../../src/core/selectors.ts';
@@ -40,7 +40,7 @@ const spawnOf = (id: VisitorId): VisitorSpawn => {
 
 function tiers(standing: Partial<Record<NodeBuilding, number>>): VisualTiers {
   const out: Record<string, number> = {};
-  for (const id of [...FARM_BUILDING_IDS, ...SICH_BUILDING_IDS]) out[id] = standing[id] ?? 0;
+  for (const id of [...KHORTYTSIA_BUILDING_IDS, ...SICH_BUILDING_IDS]) out[id] = standing[id] ?? 0;
   // Every farm and Sich id was written above.
   return out as VisualTiers;
 }

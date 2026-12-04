@@ -13,12 +13,12 @@ import type { HeroId } from '../content/heroes.ts';
 import { BUILD_SYSTEMS, type SystemId } from '../content/quests.ts';
 import type { RaidTierId } from '../content/raids.ts';
 import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
-import type { FarmBuildingId } from '../content/villages/khortytsia.ts';
+import { landOf, type BuildingId } from '../content/lands.ts';
 import { advance } from './advance.ts';
 import { Big } from './big.ts';
 import { bulkCost, buyCount, tier, type BuyMode } from './economy.ts';
 import type { GameEvent, RejectReason } from './events.ts';
-import { collectModifiers, farmIncomeRate, sichUnlocked, villageOf } from './modifiers.ts';
+import { collectModifiers, farmIncomeRate, sichUnlocked } from './modifiers.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
 import { creditReport } from './offline.ts';
 import { canHire } from './systems/army.ts';
@@ -28,7 +28,7 @@ import { claimAllRaids, claimRaid, claimRaidAgain, raidReady, startRaid } from '
 import { checkStory } from './systems/story.ts';
 
 export type Action =
-  | { readonly type: 'buyBuilding'; readonly id: FarmBuildingId; readonly mode: BuyMode }
+  | { readonly type: 'buyBuilding'; readonly id: BuildingId; readonly mode: BuyMode }
   | { readonly type: 'buySich'; readonly id: SichBuildingId; readonly mode: BuyMode }
   | { readonly type: 'hire'; readonly n: number }
   | { readonly type: 'tap' }
@@ -71,7 +71,7 @@ function buyBuilding(
   a: Extract<Action, { type: 'buyBuilding' }>,
   now: number,
 ): ActionResult | RejectReason {
-  const village = villageOf(s);
+  const village = landOf(s.village.id);
   const b = village.buildings.find((x) => x.id === a.id);
   if (!b) return 'locked';
   const level = s.village.levels[a.id];
@@ -103,7 +103,7 @@ function buySich(s: GameState, a: Extract<Action, { type: 'buySich' }>): ActionR
   if (!b || !sichUnlocked(b, s)) return 'locked';
   const level = s.village.sichLevels[a.id];
   if (level >= SICH.levelMax) return 'max';
-  const scale = villageOf(s).gloryScale;
+  const scale = landOf(s.village.id).gloryScale;
   const n = buyCount(b, level, s.currencies.glory, scale, SICH.levelMax, a.mode);
   if (n === 0) return 'glory';
   const to = level + n;
@@ -142,7 +142,7 @@ function tap(s: GameState, now: number): ActionResult | null {
   const fresh = now - s.tapWindow.start >= MS_PER_SEC || now < s.tapWindow.start;
   const second = fresh ? { start: now, count: 0 } : s.tapWindow;
   if (second.count >= TAP.maxPerSec) return null;
-  const village = villageOf(s);
+  const village = landOf(s.village.id);
   const income = farmIncomeRate(s, collectModifiers(s, now));
   const amount = Big.max(Big.from(village.scale * TAP.minScaleMult), income.mul(TAP.incomeShare));
   return {

@@ -17,6 +17,7 @@ paths:
 - Row views (`farmRowView`, `sichRowView`, `hireView`, …) stay tick-stable: a row out of reach must not re-render on ticks (`tests/unit/ui/list.test.tsx`). Never put a per-tick value (shortfall, time to afford) into them — read it through its own selector (`hint-selectors.ts`). `sameView` is shallow: a nested object in a row view must be a stable reference (content's own object) — a fresh `{ ...m, left }` re-renders every row every tick (UI-10: `milestoneLeft` is a flat field). `bestBuy` is the bot's scoring: change it only with a byte-identical `pnpm balance` report or a balance re-run.
 - A purchase preview («зараз → після», `culture-selectors.ts`) measures the state the action would leave through the HUD's own functions (`meter`), never `perRank` × a field by hand; a new effect kind needs its `KIND_UNIT`/`KIND_METRIC` row.
 - Source order changes the fold only by float epsilon, and it is deterministic: append new source kinds last so existing exact snapshots keep holding.
+- Read the land only through `landOf(state.village.id)` (`content/lands.ts`, ADR 019); never import `KHORTYTSIA` or `KHORTYTSIA_BUILDING_IDS` into land-agnostic logic (only historic migrations 001–002 and the wind defaults do). Land-agnostic code types ids as `BuildingId`, land-1-only content (layout, wind building) as `KhortytsiaBuildingId`.
 - Illegal states unrepresentable: `ActiveRaid` as a union of `running | returned`, weather as a union, etc.
 - Relative imports end in `.ts` (Node runs core directly: `node tools/hello-core.ts`).
 

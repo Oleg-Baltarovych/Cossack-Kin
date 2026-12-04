@@ -3,7 +3,7 @@
 // comments. Times are in seconds. Ids are saved (a running raid stores its tier and region): renaming one needs a
 // save migration.
 
-import type { Village } from './villages/khortytsia.ts';
+import type { VillageId } from './lands.ts';
 
 export const RAID_TIER_IDS = ['m5', 'm30', 'h1', 'h4', 'h8'] as const;
 export type RaidTierId = (typeof RAID_TIER_IDS)[number];
@@ -178,7 +178,7 @@ export const REGIONS = {
     region('tavan', 44, 128, [9, 9], 'right'), // the Tavan crossing, down the Dnipro to the south-west
     region('dykePole', 142, 130, [0, 8], 'left'), // the open steppe, south-east
   ],
-} as const satisfies Readonly<Record<Village['id'], readonly Region[]>>;
+} as const satisfies Readonly<Record<VillageId, readonly Region[]>>;
 
 export const RUMOR_IDS = ['chumaky', 'ford', 'kurgan'] as const;
 export type RumorId = (typeof RUMOR_IDS)[number];

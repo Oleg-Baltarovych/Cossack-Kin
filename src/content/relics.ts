@@ -5,7 +5,7 @@
 
 import type { EffectKind } from './effects.ts';
 import { tierRank, type RaidTierId } from './raids.ts';
-import type { Village } from './villages/khortytsia.ts';
+import type { VillageId } from './lands.ts';
 
 export const RELIC_IDS = ['pernach', 'porokhivnytsia', 'kobza'] as const;
 export type RelicId = (typeof RELIC_IDS)[number];
@@ -23,7 +23,7 @@ export interface RelicEffect {
 export interface RelicDef {
   readonly id: RelicId;
   /** The land whose raids find it. */
-  readonly village: Village['id'];
+  readonly village: VillageId;
   /** The shortest raid tier that can find it (content test: that tier has a relic chance or counts for the pity). */
   readonly minTier: RaidTierId;
   readonly effect: RelicEffect;

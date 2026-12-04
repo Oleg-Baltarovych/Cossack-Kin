@@ -3,8 +3,8 @@
 // functions the economy uses. Read only by the window's lazy chunk («Оборона»'s view is `defenceView` in selectors.ts —
 // the HUD chip reads it too; the tab marks live in tab-selectors.ts).
 import { FOOD } from '../content/economy.ts';
-import type { FarmBuildingId, Village } from '../content/villages/khortytsia.ts';
-import { kharch, maxCossacks, villageOf } from './modifiers.ts';
+import { landOf, type BuildingId, type LandDef } from '../content/lands.ts';
+import { kharch, maxCossacks } from './modifiers.ts';
 import type { GameState } from './state.ts';
 
 export interface KharchView {
@@ -24,13 +24,13 @@ export interface KharchView {
   /** Kharch still missing for one more food place (1…perCossack). */
   readonly toNextPlace: number;
   /** The buildings that give kharch, in content order. */
-  readonly foodBuildings: readonly FarmBuildingId[];
+  readonly foodBuildings: readonly BuildingId[];
 }
 
 /** Per land, one array (a view compared field by field stays equal across ticks). */
-const FOOD_IDS = new WeakMap<Village, readonly FarmBuildingId[]>();
+const FOOD_IDS = new WeakMap<LandDef, readonly BuildingId[]>();
 
-function foodBuildings(village: Village): readonly FarmBuildingId[] {
+function foodBuildings(village: LandDef): readonly BuildingId[] {
   let ids = FOOD_IDS.get(village);
   if (!ids) {
     ids = village.buildings.filter((b) => b.kharchPerLevel !== undefined).map((b) => b.id);
@@ -55,6 +55,6 @@ export function kharchView(state: GameState): KharchView {
     hireLimit,
     freePlaces: Math.max(0, hireLimit - cossacks),
     toNextPlace: per - (produced % per),
-    foodBuildings: foodBuildings(villageOf(state)),
+    foodBuildings: foodBuildings(landOf(state.village.id)),
   };
 }

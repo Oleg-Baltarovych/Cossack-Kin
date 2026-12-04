@@ -19,7 +19,7 @@ import { START, TIER_LEVELS } from '../../content/economy.ts';
 import { applyAction, type Action } from '../../core/actions.ts';
 import { advance } from '../../core/advance.ts';
 import { SICH_BUILDINGS } from '../../content/sich.ts';
-import { FARM_BUILDING_IDS } from '../../content/villages/khortytsia.ts';
+import { landOf } from '../../content/lands.ts';
 import { Big } from '../../core/big.ts';
 import { createInitialState, LANGS, type GameState, type Lang } from '../../core/state.ts';
 import { newQuests } from '../../core/systems/quests.ts';
@@ -30,7 +30,7 @@ import type { Saver } from '../../platform/saves.ts';
 import { createTransfer, exportText, type TransferRefusal, type TransferResult } from '../../platform/transfer.ts';
 import { tier, type BuyMode } from '../../core/economy.ts';
 import { bestBuy } from '../../core/hint-selectors.ts';
-import { maxCossacks, sichUnlocked, villageOf } from '../../core/modifiers.ts';
+import { maxCossacks, sichUnlocked } from '../../core/modifiers.ts';
 import { visualTiers, type VisualTiers } from '../../core/selectors.ts';
 import { applyOffline } from '../../core/offline.ts';
 import type { MockNotifications, PlannedNotification } from '../../platform/notifications.ts';
@@ -202,7 +202,7 @@ function atTier(s: GameState, n: number): GameState {
   const level = (levels: readonly number[]): number => (n === 0 ? 0 : (levels[Math.min(n, levels.length) - 1] ?? 0));
   const levels = {
     ...s.village.levels,
-    ...Object.fromEntries(FARM_BUILDING_IDS.map((id) => [id, level(TIER_LEVELS.farm)])),
+    ...Object.fromEntries(landOf(s.village.id).buildingIds.map((id) => [id, level(TIER_LEVELS.farm)])),
   };
   const facts = { village: { ...s.village, levels } };
   const sich = Object.fromEntries(
@@ -217,7 +217,7 @@ function atTier(s: GameState, n: number): GameState {
  * preset leaves unbuilt (the church before farm level 25). Buildings of a later land stay empty.
  */
 export function tiersIgnoringUnlocks(s: GameState): VisualTiers {
-  const land = villageOf(s).number;
+  const land = landOf(s.village.id).number;
   const out = { ...visualTiers(s) };
   const sichTier = Math.max(...SICH_BUILDINGS.map((b) => tier(s.village.sichLevels[b.id], TIER_LEVELS.sich)));
   for (const b of SICH_BUILDINGS) {

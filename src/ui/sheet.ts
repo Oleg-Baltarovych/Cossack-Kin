@@ -1,7 +1,7 @@
 // The bottom sheet's state machine (plan M2-13, SPEC §6.1): collapsed (only the tab bar, the world full screen) /
 // half / full. Pure — the Panel measures heights and feeds drags, keys and taps on buildings through here.
 import { SHEET } from '../content/juice.ts';
-import { FARM_BUILDING_IDS, type FarmBuildingId } from '../content/villages/khortytsia.ts';
+import { BUILDING_IDS, type BuildingId } from '../content/lands.ts';
 import type { PlotBuilding } from '../content/villages/khortytsia.layout.ts';
 
 export const SHEET_STATES = ['collapsed', 'half', 'full'] as const;
@@ -70,8 +70,8 @@ export function sheetReducer(state: SheetState, action: SheetAction, cfg: SnapCo
   }
 }
 
-const FARM_IDS: readonly string[] = FARM_BUILDING_IDS;
-const isFarm = (id: PlotBuilding): id is FarmBuildingId => FARM_IDS.includes(id);
+const FARM_IDS: readonly string[] = BUILDING_IDS;
+const isFarm = (id: PlotBuilding): id is BuildingId => FARM_IDS.includes(id);
 
 /** The list (tab) that holds a building's row: farm and suburb buildings → «Хутір», the Sich's → «Січ». */
 export function tabOfBuilding(id: PlotBuilding): 'farm' | 'sich' {
