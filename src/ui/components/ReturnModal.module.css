@@ -87,7 +87,8 @@
 
 .title,
 .gains,
-.claim {
+.claim,
+.dismiss {
   flex: none;
 }
 
@@ -182,8 +183,10 @@
   min-width: min-content;
 }
 
-/* A lead goes somewhere, it buys or claims nothing: a raised wood control (ADR 014), not gold. */
-.lead {
+/* A lead goes somewhere and a plain dismiss («Гаразд», «Далі» of a beat without a grant) only closes: neither buys nor
+   claims, so a raised wood control (ADR 014), never gold. */
+.lead,
+.dismiss {
   min-height: var(--tap, 44px);
   padding: calc(4 * var(--px));
   font: inherit;
@@ -195,12 +198,14 @@
   cursor: pointer;
 }
 
-.lead:active {
+.lead:active,
+.dismiss:active {
   transform: translateY(var(--press-y));
   box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
 }
 
-.lead:focus-visible {
+.lead:focus-visible,
+.dismiss:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
 }

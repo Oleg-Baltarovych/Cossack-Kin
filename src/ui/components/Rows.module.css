@@ -151,6 +151,27 @@
     inset 0 0 0 calc(3 * var(--px)) var(--ui-disabled);
 }
 
+/* «Найкраще» while its price is out of reach (UI-17 art review): the bright brass read as a call to buy next to a
+   disabled price. The same 3-px band and plate, quiet: a 1-px ochre `heading` line on wood 0 and the plate wood 0 with
+   ochre words and outline, no rivets; the lit brass comes back once the button can buy. */
+.bestOff:not(.lit)::after {
+  box-shadow:
+    inset 0 0 0 var(--px) var(--ui-heading),
+    inset 0 0 0 calc(3 * var(--px)) var(--ui-frame);
+}
+
+.bestOff .badgeText {
+  color: var(--ui-heading);
+  background: var(--ui-frame);
+  border-color: var(--ui-heading);
+  box-shadow: none;
+}
+
+.bestOff .badgeText::before,
+.bestOff .badgeText::after {
+  content: none;
+}
+
 /* The best row's content sits 3 px lower (padding 8 over 2 instead of 5 and 5: the row keeps its height), so the
    plate overlaps the button's top edge by only a few px. */
 .best {

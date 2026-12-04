@@ -29,8 +29,8 @@ export function BootNotice({ notice, onClose }: { notice: Exclude<Notice, 'none'
         <div id={bodyId} className={styles.body}>
           <p>{t(`boot.${notice}.body`)}</p>
         </div>
-        {/* The only control: focused so Enter closes it. */}
-        <button type="button" className={styles.claim} autoFocus onClick={onClose}>
+        {/* The only control: focused so Enter closes it. It only dismisses — a raised control, not gold (ADR 014). */}
+        <button type="button" className={styles.dismiss} autoFocus onClick={onClose}>
           {t('boot.ok')}
         </button>
       </section>

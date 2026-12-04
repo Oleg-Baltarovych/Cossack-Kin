@@ -90,7 +90,37 @@ test.describe('UI-10 sheet head and rows', () => {
       await expect(marked).toHaveCount(1);
       await expect(marked).toHaveAttribute('data-building', best ?? '');
       await expect(marked).toContainText('Найвигідніше');
+      // Gold only on what can be bought now (ADR 014, UI-17): a plate over a disabled price is quiet wood 0 with
+      // ochre words; over a price that buys, the brass plate — never the buy gold either way.
+      const look = await marked.evaluate((li) => {
+        const role = (name: string): string => {
+          const probe = document.createElement('i');
+          probe.style.color = `var(--ui-${name})`;
+          document.body.append(probe);
+          const c = getComputedStyle(probe).color;
+          probe.remove();
+          return c;
+        };
+        const plate = li.querySelector('[data-badge] > span');
+        const button = li.querySelector('button');
+        return {
+          off: button?.disabled ?? false,
+          bg: plate ? getComputedStyle(plate).backgroundColor : '',
+          ink: plate ? getComputedStyle(plate).color : '',
+          roles: { buy: role('buy'), brass: role('brass'), frame: role('frame'), heading: role('heading') },
+        };
+      });
+      expect(look.bg, 'the plate is never the buy gold').not.toBe(look.roles.buy);
+      if (look.off)
+        expect([look.bg, look.ink], 'out of reach: wood 0 plate, ochre words').toEqual([
+          look.roles.frame,
+          look.roles.heading,
+        ]);
+      else expect(look.bg, 'buyable: the brass plate').toBe(look.roles.brass);
     }
+    // The mid preset's ×1 best row (the mill) is out of reach: the quiet branch above ran at least once.
+    await pickMode(page, '×1');
+    await expect(page.locator('[role="tabpanel"] li[data-best] button')).toBeDisabled();
   });
 
   for (const lang of LANGS)

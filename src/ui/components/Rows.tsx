@@ -138,7 +138,14 @@ function Row({
   const described = [best ? bestId : '', note !== null ? noteId : ''].filter(Boolean).join(' ');
   return (
     <li
-      className={[styles.row, best ? styles.best : '', highlighted ? styles.lit : ''].join(' ').trim()}
+      className={[
+        styles.row,
+        best ? styles.best : '',
+        best && disabled ? styles.bestOff : '',
+        highlighted ? styles.lit : '',
+      ]
+        .join(' ')
+        .trim()}
       data-building={building}
       data-target={target}
       data-best={best ? '' : undefined}

@@ -133,9 +133,10 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
           )}
         </div>
         {onChoose && (
+          // Opening the map buys nothing yet: a raised wood control (ADR 014 — gold is «Вирушити» / «Забрати»).
           <button
             type="button"
-            className={styles.button}
+            className={[styles.button, styles.second].join(' ')}
             disabled={note !== null}
             aria-label={text.t('ui.raids.chooseLabel', { n })}
             aria-describedby={note !== null ? noteId : undefined}
