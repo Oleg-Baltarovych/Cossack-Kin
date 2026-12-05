@@ -12,6 +12,7 @@ import {
   type RankedEffect,
 } from '../../../src/content/effects.ts';
 import { HEROES, type HeroDef, type HeroId } from '../../../src/content/heroes.ts';
+import { landOf } from '../../../src/content/lands.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
@@ -30,6 +31,9 @@ import {
 import { applyOffline } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
+
+/** Land 1's glory price scale: these states are in Khortytsia. */
+const G1 = landOf('khortytsia').gloryScale;
 
 const T0 = 1_763_400_000_000;
 const HOUR = 3600 * 1000;
@@ -94,12 +98,21 @@ const mine = (events: readonly GameEvent[]): GameEvent[] =>
 describe('culturePrice / heroPrice (plan §0)', () => {
   it('a rank costs base × growth^rank × cultureCostMult; a hero level base × growth^level', () => {
     const n = nodeOf('music.maidan');
-    expect(relDiff(culturePrice(n, 0, 1), Big.from(n.base))).toBeLessThan(1e-12);
-    expect(relDiff(culturePrice(n, 2, 1), Big.from(n.base * n.growth ** 2))).toBeLessThan(1e-12);
-    expect(relDiff(culturePrice(n, 2, 0.8), Big.from(n.base * n.growth ** 2 * 0.8))).toBeLessThan(1e-12);
+    expect(relDiff(culturePrice(n, 0, G1, 1), Big.from(n.base))).toBeLessThan(1e-12);
+    expect(relDiff(culturePrice(n, 2, G1, 1), Big.from(n.base * n.growth ** 2))).toBeLessThan(1e-12);
+    expect(relDiff(culturePrice(n, 2, G1, 0.8), Big.from(n.base * n.growth ** 2 * 0.8))).toBeLessThan(1e-12);
     const h = heroOf('otaman');
-    expect(relDiff(heroPrice(h, 1, 1), Big.from(h.base * h.growth))).toBeLessThan(1e-12);
-    expect(relDiff(heroPrice(h, 1, 3), bulkCost(h, 1, 3, 1))).toBeLessThan(1e-12);
+    expect(relDiff(heroPrice(h, 1, 1, G1), Big.from(h.base * h.growth))).toBeLessThan(1e-12);
+    expect(relDiff(heroPrice(h, 1, 3, G1), bulkCost(h, 1, 3, 1))).toBeLessThan(1e-12);
+  });
+
+  it("both scale with the land's gloryScale (SPEC §3.5 «M5», Q12): carried glory never buys a new land at once", () => {
+    const n = nodeOf('music.maidan');
+    const scale = landOf('velykyi-luh').gloryScale;
+    expect(scale).toBeGreaterThan(1);
+    expect(relDiff(culturePrice(n, 2, scale, 0.8), Big.from(n.base * n.growth ** 2 * scale * 0.8))).toBeLessThan(1e-12);
+    const h = heroOf('otaman');
+    expect(relDiff(heroPrice(h, 1, 3, scale), bulkCost(h, 1, 3, 1).mul(scale))).toBeLessThan(1e-12);
   });
 });
 
@@ -108,7 +121,7 @@ describe('buyCulture (M4-05)', () => {
     const n = nodeOf('music.dumy');
     const s = late({ culture: { 'music.dumy': 2 } });
     const r = applyAction(s, { type: 'buyCulture', id: n.id }, T0);
-    const price = culturePrice(n, 2, collectModifiers(s, T0).cultureCostMult);
+    const price = culturePrice(n, 2, G1, collectModifiers(s, T0).cultureCostMult);
     expect(r.state.culture).toEqual({ 'music.dumy': 3 });
     expect(relDiff(r.state.currencies.glory, s.currencies.glory.sub(price))).toBeLessThan(1e-12);
     expect(r.state.stats.cultureRanks).toBe(s.stats.cultureRanks + 1);
@@ -118,7 +131,7 @@ describe('buyCulture (M4-05)', () => {
 
   it('exact glory buys it (≤), a whisker less does not', () => {
     const n = nodeOf('customs.vechornytsi');
-    const price = culturePrice(n, 0, steadyModifiers(late()).cultureCostMult).toNumber();
+    const price = culturePrice(n, 0, G1, steadyModifiers(late()).cultureCostMult).toNumber();
     expect(applyAction(late({ glory: price }), { type: 'buyCulture', id: n.id }, T0).state.culture).toEqual({
       [n.id]: 1,
     });
@@ -159,7 +172,7 @@ describe('levelHero (M4-05)', () => {
     expect(one.state.heroes.otaman).toBe(2);
     expect(mine(one.events)).toEqual([{ type: 'HeroLevelled', id: 'otaman', from: 1, to: 2 }]);
     expect(one.state.stats.heroLevels).toBe(1);
-    expect(relDiff(one.state.currencies.glory, Big.from(LOTS).sub(heroPrice(otaman, 1, 1)))).toBeLessThan(1e-12);
+    expect(relDiff(one.state.currencies.glory, Big.from(LOTS).sub(heroPrice(otaman, 1, 1, G1)))).toBeLessThan(1e-12);
 
     // ×10 from level 1: ten levels, or the rest to the cap (read from content).
     const tenTo = Math.min(1 + 10, otaman.levelMax);
@@ -171,10 +184,10 @@ describe('levelHero (M4-05)', () => {
     const all = applyAction(late({ heroes: { otaman: near } }), { type: 'levelHero', id: 'otaman', mode: 25 }, T0);
     expect(all.state.heroes.otaman).toBe(otaman.levelMax);
     expect(
-      relDiff(all.state.currencies.glory, Big.from(LOTS).sub(heroPrice(otaman, near, otaman.levelMax - near))),
+      relDiff(all.state.currencies.glory, Big.from(LOTS).sub(heroPrice(otaman, near, otaman.levelMax - near, G1))),
     ).toBeLessThan(1e-12);
     // Max: as many as the glory covers.
-    const purse = heroPrice(otaman, 1, 4).toNumber() * 1.0001;
+    const purse = heroPrice(otaman, 1, 4, G1).toNumber() * 1.0001;
     const max = applyAction(late({ glory: purse }), { type: 'levelHero', id: 'otaman', mode: 'max' }, T0);
     expect(max.state.heroes.otaman).toBe(5);
     expect(mine(max.events)).toEqual([{ type: 'HeroLevelled', id: 'otaman', from: 1, to: 5 }]);
@@ -188,7 +201,7 @@ describe('levelHero (M4-05)', () => {
     expectRefused(late({ glory: 0 }), { type: 'levelHero', id: 'otaman', mode: 1 }, 'glory');
     expectRefused(late({ glory: 0 }), { type: 'levelHero', id: 'otaman', mode: 'max' }, 'glory');
     // ×10 needs all ten affordable.
-    const nine = heroPrice(otaman, 1, 9).toNumber() * 1.0001;
+    const nine = heroPrice(otaman, 1, 9, G1).toNumber() * 1.0001;
     expectRefused(late({ glory: nine }), { type: 'levelHero', id: 'otaman', mode: 10 }, 'glory');
   });
 });

@@ -15,6 +15,7 @@
 import { CULTURE_NODES } from '../../../src/content/culture.ts';
 import { BUY_MODES } from '../../../src/content/economy.ts';
 import { HEROES, type HeroId } from '../../../src/content/heroes.ts';
+import { landOf } from '../../../src/content/lands.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAID_TIER_IDS, RAIDS } from '../../../src/content/raids.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
@@ -24,7 +25,7 @@ import { cultureNodeOpen, farmIncomeRate, heroLevel, steadyModifiers } from '../
 import { applyOffline } from '../../../src/core/offline.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
-import { CULTURE_PRICE_SCALE, culturePrereqMet, culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
+import { culturePrereqMet, culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
 import { chainQuest, choreQuest } from '../../../src/core/systems/quests.ts';
 import { previewRaid, type RaidPreview } from '../../../src/core/systems/raids.ts';
 
@@ -90,17 +91,24 @@ function dayValue(s: GameState): DayValue {
   return { ducats: ducats / mods.costMult, glory };
 }
 
+/** The glory price scale of `s`'s land (SPEC §3.5 «M5»). */
+function gloryScaleOf(s: GameState): number {
+  return landOf(s.village.id).gloryScale;
+}
+
 /** Glory price of `a` (a culture rank or one hero level) on `s`; null when `a` is neither or at the max. */
 function priceOf(s: GameState, a: Action): Big | null {
   if (a.type === 'buyCulture') {
     const node = CULTURE_NODES.find((n) => n.id === a.id);
     const rank = s.culture[a.id] ?? 0;
-    return node && rank < node.maxRank ? culturePrice(node, rank, steadyModifiers(s).cultureCostMult) : null;
+    return node && rank < node.maxRank
+      ? culturePrice(node, rank, gloryScaleOf(s), steadyModifiers(s).cultureCostMult)
+      : null;
   }
   if (a.type === 'levelHero') {
     const hero = HEROES.find((h) => h.id === a.id);
     const level = heroLevel(a.id, s);
-    return hero && level > 0 && level < hero.levelMax ? heroPrice(hero, level, 1) : null;
+    return hero && level > 0 && level < hero.levelMax ? heroPrice(hero, level, 1, gloryScaleOf(s)) : null;
   }
   return null;
 }
@@ -130,14 +138,15 @@ export function cultureCandidates(s: GameState, pressed: ReadonlySet<HeroId> = N
   const out: Action[] = [];
   const glory = s.currencies.glory;
   const cultureCostMult = steadyModifiers(s).cultureCostMult;
+  const gloryScale = gloryScaleOf(s);
   for (const n of CULTURE_NODES) {
     const rank = s.culture[n.id] ?? 0;
     if (rank >= n.maxRank || !cultureNodeOpen(n, s) || !culturePrereqMet(n, s)) continue;
-    if (glory.gte(culturePrice(n, rank, cultureCostMult))) out.push({ type: 'buyCulture', id: n.id });
+    if (glory.gte(culturePrice(n, rank, gloryScale, cultureCostMult))) out.push({ type: 'buyCulture', id: n.id });
   }
   for (const h of HEROES) {
     const level = heroLevel(h.id, s);
-    if (!pressed.has(h.id) && level > 0 && level < h.levelMax && glory.gte(heroPrice(h, level, 1)))
+    if (!pressed.has(h.id) && level > 0 && level < h.levelMax && glory.gte(heroPrice(h, level, 1, gloryScale)))
       out.push({ type: 'levelHero', id: h.id, mode: 1 });
   }
   return out;
@@ -210,7 +219,7 @@ function heroPress(s: GameState, a: Action, needed: number): Action {
     n += 1;
   }
   const level = heroLevel(a.id, s);
-  const affordable = buyCount(hero, level, s.currencies.glory, CULTURE_PRICE_SCALE, hero.levelMax, 'max');
+  const affordable = buyCount(hero, level, s.currencies.glory, gloryScaleOf(s), hero.levelMax, 'max');
   const steps = BUY_MODES.filter((m): m is Exclude<BuyMode, 'max'> => m !== 'max');
   if (needed > n) {
     n = needed;

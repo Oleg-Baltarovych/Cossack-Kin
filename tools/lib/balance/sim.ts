@@ -444,10 +444,11 @@ export function simulate(options: SimOptions): SimResult {
     for (const e of events) {
       if (e.type === 'CultureBought') {
         const node = CULTURE_NODES.find((n) => n.id === e.id);
-        if (node) spent.culture += culturePrice(node, e.from, steadyModifiers(before).cultureCostMult).toNumber();
+        if (node)
+          spent.culture += culturePrice(node, e.from, v.gloryScale, steadyModifiers(before).cultureCostMult).toNumber();
       } else if (e.type === 'HeroLevelled') {
         const hero = HEROES.find((h) => h.id === e.id);
-        if (hero) spent.heroes += heroPrice(hero, e.from, e.to - e.from).toNumber();
+        if (hero) spent.heroes += heroPrice(hero, e.from, e.to - e.from, v.gloryScale).toNumber();
       } else if (e.type === 'SichUpgraded') {
         const b = SICH_BUILDINGS.find((x) => x.id === e.id);
         if (b) spent.sich += bulkCost(b, e.from, e.to - e.from, v.gloryScale).toNumber();

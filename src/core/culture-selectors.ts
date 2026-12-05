@@ -41,7 +41,7 @@ import { effectPercent } from './percent.ts';
 import { raidSuggested } from './raid-selectors.ts';
 import type { GameState } from './state.ts';
 import { armyPower, gloryRate } from './systems/army.ts';
-import { CULTURE_PRICE_SCALE, culturePrereqMet, culturePrice } from './systems/culture.ts';
+import { culturePrereqMet, culturePrice } from './systems/culture.ts';
 import { MS_PER_SEC, previewRaid } from './systems/raids.ts';
 import { windLookAt } from './systems/village-mechanics/wind.ts';
 
@@ -295,7 +295,8 @@ function nodeState(
   cultureCostMult: number,
 ): { readonly rank: number; readonly price: Big | null; readonly blocked: CultureBlock } {
   const rank = state.culture[node.id] ?? 0;
-  const price = rank >= node.maxRank ? null : culturePrice(node, rank, cultureCostMult);
+  const price =
+    rank >= node.maxRank ? null : culturePrice(node, rank, landOf(state.village.id).gloryScale, cultureCostMult);
   const blocked: CultureBlock = !cultureNodeOpen(node, state)
     ? 'locked'
     : price === null
@@ -375,7 +376,7 @@ export function heroesView(state: GameState, mode: BuyMode): readonly HeroView[]
     if (level >= h.levelMax) {
       return { ...base, count: 0, price: null, blocked: 'max', effects: previews(h.effects, level, null, null) };
     }
-    const o = offer(h, level, h.levelMax, state.currencies.glory, CULTURE_PRICE_SCALE, mode, 1);
+    const o = offer(h, level, h.levelMax, state.currencies.glory, landOf(state.village.id).gloryScale, mode, 1);
     const to = level + o.count;
     const counts = measurable(h.effects);
     const after = counts ? meter({ ...state, heroes: { ...state.heroes, [h.id]: to } }, tier) : null;
@@ -407,7 +408,7 @@ export function cultureClaimable(state: GameState): boolean {
 /** Came, never levelled, and the ×1 button of his card can be pressed (the card's own offer). */
 function heroNew(h: HeroDef, state: GameState): boolean {
   if (heroLevel(h.id, state) !== 1) return false;
-  return offer(h, 1, h.levelMax, state.currencies.glory, CULTURE_PRICE_SCALE, 1, 1).affordable;
+  return offer(h, 1, h.levelMax, state.currencies.glory, landOf(state.village.id).gloryScale, 1, 1).affordable;
 }
 
 /** A scalar field, or one farm building's multiplier. */

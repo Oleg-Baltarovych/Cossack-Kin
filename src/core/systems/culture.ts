@@ -5,28 +5,29 @@
 // `CultureBought` / `HeroLevelled` come only from these actions (time never buys).
 import { CULTURE_NODES, type CultureNode, type CultureNodeId } from '../../content/culture.ts';
 import { HEROES, type HeroDef, type HeroId } from '../../content/heroes.ts';
+import { landOf } from '../../content/lands.ts';
 import type { Big } from '../big.ts';
 import { bulkCost, buyCount, cost, type BuyMode } from '../economy.ts';
 import type { GameEvent, RejectReason } from '../events.ts';
 import { cultureNodeOpen, heroLevel, steadyModifiers } from '../modifiers.ts';
 import type { GameState } from '../state.ts';
 
-/** Culture and hero prices are not scaled by the land (glory scale applies to Sich buildings only; M5 decides). */
-export const CULTURE_PRICE_SCALE = 1;
-
 interface Result {
   readonly state: GameState;
   readonly events: readonly GameEvent[];
 }
 
-/** Glory price of rank `rank` → `rank + 1` (plan §0). */
-export function culturePrice(node: CultureNode, rank: number, cultureCostMult: number): Big {
-  return cost(node, rank, CULTURE_PRICE_SCALE, cultureCostMult);
+/**
+ * Glory price of rank `rank` → `rank + 1` (plan §0) in a land of `gloryScale` (SPEC §3.5 «M5», Q12: like the Sich, so
+ * carried glory never buys a new land's culture at once; land 1's scale is 1).
+ */
+export function culturePrice(node: CultureNode, rank: number, gloryScale: number, cultureCostMult: number): Big {
+  return cost(node, rank, gloryScale, cultureCostMult);
 }
 
-/** Glory price of `n` hero levels from `level` (the level of `level + 1` costs base × growth^level). */
-export function heroPrice(hero: HeroDef, level: number, n: number): Big {
-  return bulkCost(hero, level, n, CULTURE_PRICE_SCALE);
+/** Glory price of `n` hero levels from `level` (the level of `level + 1` costs base × growth^level) × `gloryScale`. */
+export function heroPrice(hero: HeroDef, level: number, n: number, gloryScale: number): Big {
+  return bulkCost(hero, level, n, gloryScale);
 }
 
 /** Whether `node`'s prerequisites hold: the root always, any/all of the listed nodes at rank ≥ 1. */
@@ -66,7 +67,7 @@ export function buyCulture(s: GameState, id: CultureNodeId): Result | RejectReas
   const rank = s.culture[id] ?? 0;
   if (rank >= node.maxRank) return 'max';
   if (!culturePrereqMet(node, s)) return 'prereq';
-  const price = culturePrice(node, rank, steadyModifiers(s).cultureCostMult);
+  const price = culturePrice(node, rank, landOf(s.village.id).gloryScale, steadyModifiers(s).cultureCostMult);
   if (s.currencies.glory.lt(price)) return 'glory';
   const to = rank + 1;
   return {
@@ -86,13 +87,14 @@ export function levelHero(s: GameState, id: HeroId, mode: BuyMode): Result | Rej
   const level = heroLevel(id, s);
   if (!hero || level === 0) return 'locked';
   if (level >= hero.levelMax) return 'max';
-  const n = buyCount(hero, level, s.currencies.glory, CULTURE_PRICE_SCALE, hero.levelMax, mode);
+  const gloryScale = landOf(s.village.id).gloryScale;
+  const n = buyCount(hero, level, s.currencies.glory, gloryScale, hero.levelMax, mode);
   if (n === 0) return 'glory';
   const to = level + n;
   return {
     state: {
       ...s,
-      currencies: { ...s.currencies, glory: s.currencies.glory.sub(heroPrice(hero, level, n)) },
+      currencies: { ...s.currencies, glory: s.currencies.glory.sub(heroPrice(hero, level, n, gloryScale)) },
       heroes: { ...s.heroes, [id]: to },
       stats: { ...s.stats, heroLevels: s.stats.heroLevels + n },
     },

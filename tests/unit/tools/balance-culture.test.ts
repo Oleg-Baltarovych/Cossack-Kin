@@ -21,6 +21,10 @@ import {
 } from '../../../tools/lib/balance/culture-policy.ts';
 import { calendarSessions, renderReport, evaluate } from '../../../tools/lib/balance/report.ts';
 import { simulate } from '../../../tools/lib/balance/sim.ts';
+import { landOf } from '../../../src/content/lands.ts';
+
+/** Land 1's glory price scale: these states are in Khortytsia. */
+const G1 = landOf('khortytsia').gloryScale;
 
 const T0 = 1_763_400_000_000;
 /** Every beat seen (rules/testing.md): a hero is the one the state stores; no beat fires inside a test. */
@@ -30,11 +34,11 @@ const ALL_SEEN: GameState['story']['seen'] = [...STORY_BEAT_IDS];
 const PURSE =
   2 *
   Math.max(
-    ...CULTURE_NODES.map((n) => culturePrice(n, 0, 1).toNumber()),
-    ...HEROES.map((h) => heroPrice(h, 1, 1).toNumber()),
+    ...CULTURE_NODES.map((n) => culturePrice(n, 0, G1, 1).toNumber()),
+    ...HEROES.map((h) => heroPrice(h, 1, 1, G1).toNumber()),
   );
 /** Glory far past any single price (the top rank of the dearest node × 1000). */
-const LOTS = 1000 * Math.max(...CULTURE_NODES.map((n) => culturePrice(n, n.maxRank - 1, 1).toNumber()));
+const LOTS = 1000 * Math.max(...CULTURE_NODES.map((n) => culturePrice(n, n.maxRank - 1, G1, 1).toNumber()));
 
 /** A mid game: the farm and the Sich built up, «Музика» open (tavern), `glory` in the purse, the chain on `step`. */
 function mid({
@@ -141,7 +145,7 @@ describe('cultureChoice: the bot policy', () => {
 
   it('a hero press is MAX when every level MAX buys pays back within the horizon', () => {
     // Glory for exactly two levels (from content): MAX buys two; the big army makes both pay back.
-    const s = otamanOnly(heroPrice(otaman, 1, 2).toNumber() * 1.0001, (x) => allPay(x, 2));
+    const s = otamanOnly(heroPrice(otaman, 1, 2, G1).toNumber() * 1.0001, (x) => allPay(x, 2));
     expect(cultureChoice(s)?.action).toEqual({ type: 'levelHero', id: 'otaman', mode: 'max' });
   });
 

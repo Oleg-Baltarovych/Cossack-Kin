@@ -13,6 +13,10 @@ import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice } from '../../../src/core/systems/culture.ts';
 import { pickRelic, previewRaid, rollRaid } from '../../../src/core/systems/raids.ts';
+import { landOf } from '../../../src/content/lands.ts';
+
+/** Land 1's glory price scale: these states are in Khortytsia. */
+const G1 = landOf('khortytsia').gloryScale;
 
 const T0 = 1_763_400_000_000;
 const KOBZA = RELIC_DEFS.find((r) => r.id === 'kobza') ?? fail('content: kobza');
@@ -103,7 +107,10 @@ describe('its bonus: −share of every culture price, only once found', () => {
     const withIt = steadyModifiers(raidState({ relics: [...OTHERS, 'kobza'] })).cultureCostMult;
     expect(withIt).toBeCloseTo(without - KOBZA.effect.share, 12);
     const node = CULTURE_NODES[0] ?? fail('content: no node');
-    expect(culturePrice(node, 0, withIt).toNumber()).toBeCloseTo(culturePrice(node, 0, without).toNumber() * withIt, 6);
+    expect(culturePrice(node, 0, G1, withIt).toNumber()).toBeCloseTo(
+      culturePrice(node, 0, G1, without).toNumber() * withIt,
+      6,
+    );
     const src = modifierSources(raidState({ relics: ['kobza'] })).filter((x) => x.source.kind === 'relic');
     expect(src).toEqual([
       { field: 'cultureCostMult', source: { kind: 'relic', id: 'kobza' }, share: KOBZA.effect.share },

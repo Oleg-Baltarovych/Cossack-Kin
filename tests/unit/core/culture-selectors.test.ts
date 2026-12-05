@@ -37,6 +37,10 @@ import { hudView, questTarget } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice } from '../../../src/core/systems/culture.ts';
 import { randomState } from './modifier-samples.ts';
+import { landOf } from '../../../src/content/lands.ts';
+
+/** Land 1's glory price scale: these states are in Khortytsia. */
+const G1 = landOf('khortytsia').gloryScale;
 
 const T0 = 1_763_400_000_000;
 const LOTS = 1e9;
@@ -355,7 +359,7 @@ describe('blocked mirrors the engine (M4-07)', () => {
     const mult = collectModifiers(s, s.time.lastSeen).cultureCostMult;
     for (const v of cultureView(s).branches.flatMap((b) => b.nodes)) {
       if (v.blocked !== null) continue;
-      expect(v.price?.eq(culturePrice(nodeOf(v.id), v.rank, mult)), v.id).toBe(true);
+      expect(v.price?.eq(culturePrice(nodeOf(v.id), v.rank, G1, mult)), v.id).toBe(true);
       const r = applyAction(s, { type: 'buyCulture', id: v.id }, s.time.lastSeen);
       const want = s.currencies.glory.sub(v.price ?? 0);
       expect(Math.abs(r.state.currencies.glory.sub(want).toNumber()), v.id).toBeLessThanOrEqual(tol);
@@ -371,7 +375,7 @@ describe('blocked mirrors the engine (M4-07)', () => {
     const s = { ...late({ heroes: { kobzar: 10 } }), relics: [...RELIC_IDS] };
     const mult = collectModifiers(s, s.time.lastSeen).cultureCostMult;
     expect(mult).toBeLessThan(1);
-    expect(nodeView(s, 'music.dumy').price?.eq(culturePrice(nodeOf('music.dumy'), 0, mult))).toBe(true);
+    expect(nodeView(s, 'music.dumy').price?.eq(culturePrice(nodeOf('music.dumy'), 0, G1, mult))).toBe(true);
   });
 });
 
@@ -447,7 +451,7 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
 
 describe('cultureClaimable — the red dot only for something new (M4-07, П8, Q13)', () => {
   const dumy = nodeOf('music.dumy');
-  const dumyPrice = culturePrice(dumy, 0, 1).toNumber();
+  const dumyPrice = culturePrice(dumy, 0, G1, 1).toNumber();
 
   it('a fresh game: nothing (the branch is closed, no hero came)', () => {
     expect(cultureClaimable(createInitialState({ seed: 5, now: T0 }))).toBe(false);
@@ -466,7 +470,7 @@ describe('cultureClaimable — the red dot only for something new (M4-07, П8, Q
   });
 
   it('a newly reachable node lights it again; a further rank of a bought node never does', () => {
-    const next = culturePrice(nodeOf('music.maidan'), 0, 1).toNumber();
+    const next = culturePrice(nodeOf('music.maidan'), 0, G1, 1).toNumber();
     expect(cultureClaimable(early(next, { culture: { 'music.dumy': 1 } }))).toBe(true);
     // Every node bought once (the tops at their max): plenty of glory for further ranks, no dot.
     const all = Object.fromEntries(CULTURE_NODES.map((n) => [n.id, 1]));
