@@ -159,6 +159,7 @@ export function raidBoard(seed: number, day: number): readonly RaidOffer[] {
   const rumor = BOARD.rumors[pickStable(hash32(board, n + 1), day, BOARD.rumors.length)]?.id;
   // BOARD lists at least one rumour and one rumour tier (content test M3-02).
   if (rumorTier === undefined || rumor === undefined) throw new Error('raids: no rumour on the board');
+  // TODO(M5-08): the board of the current land — `REGIONS[state.village.id]` once a save can stand in land 2.
   const left: RegionId[] = REGIONS.khortytsia.map((r) => r.id);
   return RAID_TIER_IDS.map((tier, i) => {
     const [region] = left.splice(pickStable(hash32(board, i), day, left.length), 1);

@@ -38,7 +38,7 @@ export type StoryTrigger =
   | { readonly kind: 'start' }
   | { readonly kind: 'building'; readonly id: BuildingId; readonly level: number }
   | { readonly kind: 'sich'; readonly id: SichBuildingId; readonly level: number }
-  /** Cossacks hired in this land, all told (`stats.hires`). */
+  /** Cossacks hired, all told (`stats.hires`: a lifetime counter across lands, not reset by resettling). */
   | { readonly kind: 'hired'; readonly count: number }
   /** Storms the windmill weathered (`village.mechanic.stormsSurvived`). */
   | { readonly kind: 'storms'; readonly count: number }

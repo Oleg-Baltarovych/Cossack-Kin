@@ -135,14 +135,16 @@ const pysanky = (n: number): Reward => ({ kind: 'pysanky', n });
  */
 const STEP = { income: income(5), glory: glory(3), onboarding: glory(5) } as const;
 
-function stepOf(land: VillageId) {
-  return (id: ChainStepId, goal: QuestGoal, reward: Reward): ChainStep => ({
-    id,
-    land,
-    goal,
-    reward,
-    titleKey: `quest.${id}.title`,
-  });
+/** The name of a step of land L: its id without the `<land>.` prefix. */
+type StepName<L extends VillageId> = ChainStepId extends infer I ? (I extends `${L}.${infer N}` ? N : never) : never;
+
+/** Steps of one land: each id written once, without its land prefix (start bytes, M5-04 review). */
+function stepOf<L extends VillageId>(land: L) {
+  return (name: StepName<L>, goal: QuestGoal, reward: Reward): ChainStep => {
+    // `${L}.${StepName<L>}` is a ChainStepId by StepName's construction; TS cannot narrow a template back to the union.
+    const id = `${land}.${name}` as ChainStepId;
+    return { id, land, goal, reward, titleKey: `quest.${id}.title` };
+  };
 }
 const step = stepOf('khortytsia');
 const luh = stepOf('velykyi-luh');
@@ -157,40 +159,40 @@ const cultureRanks = (n: number): CountGoal => ({ kind: 'count', stat: 'cultureR
  * M2-27 so that a goal takes real play: the cheap level-1 steps (windmill, potter, maidan) sit behind level-10/25 goals.
  */
 export const QUEST_CHAIN: readonly ChainStep[] = [
-  step('khortytsia.field1', farm('field', 1), STEP.onboarding),
-  step('khortytsia.garden1', farm('garden', 1), STEP.onboarding),
-  step('khortytsia.hire1', hired(1), STEP.glory),
+  step('field1', farm('field', 1), STEP.onboarding),
+  step('garden1', farm('garden', 1), STEP.onboarding),
+  step('hire1', hired(1), STEP.glory),
   // Q7: the first raid right after the first Cossack (SPEC §10 «… відправ у розвідку»); inserted with save v4.
-  step('khortytsia.raid1', raidsSent(1), STEP.glory),
-  step('khortytsia.field10', farm('field', 10), STEP.onboarding),
-  step('khortytsia.apiary1', farm('apiary', 1), STEP.onboarding),
-  step('khortytsia.hire3', hired(3), STEP.glory),
-  step('khortytsia.kurins1', sich('kurins', 1), STEP.glory),
-  step('khortytsia.garden10', farm('garden', 10), STEP.income),
-  step('khortytsia.windmill1', farm('windmill', 1), STEP.income),
-  step('khortytsia.apiary10', farm('apiary', 10), STEP.income),
-  step('khortytsia.field25', farm('field', 25), STEP.income),
-  step('khortytsia.windmill10', farm('windmill', 10), STEP.income),
-  step('khortytsia.potter1', farm('potter', 1), STEP.income),
-  step('khortytsia.maidan1', sich('maidan', 1), STEP.glory),
-  step('khortytsia.hire10', hired(10), STEP.glory),
-  step('khortytsia.smithy1', farm('smithy', 1), STEP.income),
-  step('khortytsia.maidan10', sich('maidan', 10), STEP.glory),
-  step('khortytsia.potter10', farm('potter', 10), STEP.income),
-  step('khortytsia.walls1', sich('walls', 1), STEP.glory),
-  step('khortytsia.tavern1', farm('tavern', 1), STEP.income),
+  step('raid1', raidsSent(1), STEP.glory),
+  step('field10', farm('field', 10), STEP.onboarding),
+  step('apiary1', farm('apiary', 1), STEP.onboarding),
+  step('hire3', hired(3), STEP.glory),
+  step('kurins1', sich('kurins', 1), STEP.glory),
+  step('garden10', farm('garden', 10), STEP.income),
+  step('windmill1', farm('windmill', 1), STEP.income),
+  step('apiary10', farm('apiary', 10), STEP.income),
+  step('field25', farm('field', 25), STEP.income),
+  step('windmill10', farm('windmill', 10), STEP.income),
+  step('potter1', farm('potter', 1), STEP.income),
+  step('maidan1', sich('maidan', 1), STEP.glory),
+  step('hire10', hired(10), STEP.glory),
+  step('smithy1', farm('smithy', 1), STEP.income),
+  step('maidan10', sich('maidan', 10), STEP.glory),
+  step('potter10', farm('potter', 10), STEP.income),
+  step('walls1', sich('walls', 1), STEP.glory),
+  step('tavern1', farm('tavern', 1), STEP.income),
   // Q12 (plan M4): the first culture rank once «Музика» opens with the tavern (its root «Кобзарські думи» is the one
   // node then within reach); inserted with save v5. Paid in glory, the currency culture costs.
-  step('khortytsia.culture1', cultureRanks(1), STEP.glory),
-  step('khortytsia.treasury1', sich('treasury', 1), STEP.glory),
-  step('khortytsia.smithy10', farm('smithy', 10), STEP.income),
-  step('khortytsia.fair1', farm('fair', 1), pysanky(2)),
-  step('khortytsia.tavern10', farm('tavern', 10), STEP.income),
-  step('khortytsia.kurins10', sich('kurins', 10), STEP.glory),
-  step('khortytsia.fair10', farm('fair', 10), STEP.income),
+  step('culture1', cultureRanks(1), STEP.glory),
+  step('treasury1', sich('treasury', 1), STEP.glory),
+  step('smithy10', farm('smithy', 10), STEP.income),
+  step('fair1', farm('fair', 1), pysanky(2)),
+  step('tavern10', farm('tavern', 10), STEP.income),
+  step('kurins10', sich('kurins', 10), STEP.glory),
+  step('fair10', farm('fair', 10), STEP.income),
   // The church can be bought once every farm building is at 25 (SPEC §3.2.1): this step waits for that.
-  step('khortytsia.church1', sich('church', 1), pysanky(3)),
-  step('khortytsia.field50', farm('field', 50), STEP.income),
+  step('church1', sich('church', 1), pysanky(3)),
+  step('field50', farm('field', 50), STEP.income),
 ];
 
 /**
@@ -199,35 +201,35 @@ export const QUEST_CHAIN: readonly ChainStep[] = [
  * Goals and rewards: гіпотеза for M5-10.
  */
 const LUH_CHAIN: readonly ChainStep[] = [
-  luh('velykyi-luh.hayfield1', farm('hayfield', 1), STEP.onboarding),
-  luh('velykyi-luh.cattle1', farm('cattle', 1), STEP.onboarding),
-  luh('velykyi-luh.kurins1', sich('kurins', 1), STEP.glory),
-  luh('velykyi-luh.hayfield10', farm('hayfield', 10), STEP.onboarding),
-  luh('velykyi-luh.bort1', farm('bort', 1), STEP.onboarding),
-  luh('velykyi-luh.raid1', raidsSent(1), STEP.glory),
-  luh('velykyi-luh.cattle10', farm('cattle', 10), STEP.income),
-  luh('velykyi-luh.special1', sich('special', 1), STEP.glory),
-  luh('velykyi-luh.smokehouse1', farm('smokehouse', 1), STEP.income),
-  luh('velykyi-luh.maidan1', sich('maidan', 1), STEP.glory),
-  luh('velykyi-luh.bort10', farm('bort', 10), STEP.income),
-  luh('velykyi-luh.hayfield25', farm('hayfield', 25), STEP.income),
-  luh('velykyi-luh.reeds1', farm('reeds', 1), STEP.income),
-  luh('velykyi-luh.walls1', sich('walls', 1), STEP.glory),
-  luh('velykyi-luh.smokehouse10', farm('smokehouse', 10), STEP.income),
-  luh('velykyi-luh.hire5', hired(5), STEP.glory),
-  luh('velykyi-luh.boatyard1', farm('boatyard', 1), STEP.income),
-  luh('velykyi-luh.maidan10', sich('maidan', 10), STEP.glory),
-  luh('velykyi-luh.reeds10', farm('reeds', 10), STEP.income),
-  luh('velykyi-luh.ferry1', farm('ferry', 1), STEP.income),
-  luh('velykyi-luh.culture1', cultureRanks(1), STEP.glory),
-  luh('velykyi-luh.treasury1', sich('treasury', 1), STEP.glory),
-  luh('velykyi-luh.boatyard10', farm('boatyard', 10), STEP.income),
-  luh('velykyi-luh.fishmarket1', farm('fishmarket', 1), pysanky(2)),
-  luh('velykyi-luh.special10', sich('special', 10), STEP.glory),
-  luh('velykyi-luh.ferry10', farm('ferry', 10), STEP.income),
-  luh('velykyi-luh.fishmarket10', farm('fishmarket', 10), STEP.income),
-  luh('velykyi-luh.church1', sich('church', 1), pysanky(3)),
-  luh('velykyi-luh.hayfield50', farm('hayfield', 50), STEP.income),
+  luh('hayfield1', farm('hayfield', 1), STEP.onboarding),
+  luh('cattle1', farm('cattle', 1), STEP.onboarding),
+  luh('kurins1', sich('kurins', 1), STEP.glory),
+  luh('hayfield10', farm('hayfield', 10), STEP.onboarding),
+  luh('bort1', farm('bort', 1), STEP.onboarding),
+  luh('raid1', raidsSent(1), STEP.glory),
+  luh('cattle10', farm('cattle', 10), STEP.income),
+  luh('special1', sich('special', 1), STEP.glory),
+  luh('smokehouse1', farm('smokehouse', 1), STEP.income),
+  luh('maidan1', sich('maidan', 1), STEP.glory),
+  luh('bort10', farm('bort', 10), STEP.income),
+  luh('hayfield25', farm('hayfield', 25), STEP.income),
+  luh('reeds1', farm('reeds', 1), STEP.income),
+  luh('walls1', sich('walls', 1), STEP.glory),
+  luh('smokehouse10', farm('smokehouse', 10), STEP.income),
+  luh('hire5', hired(5), STEP.glory),
+  luh('boatyard1', farm('boatyard', 1), STEP.income),
+  luh('maidan10', sich('maidan', 10), STEP.glory),
+  luh('reeds10', farm('reeds', 10), STEP.income),
+  luh('ferry1', farm('ferry', 1), STEP.income),
+  luh('culture1', cultureRanks(1), STEP.glory),
+  luh('treasury1', sich('treasury', 1), STEP.glory),
+  luh('boatyard10', farm('boatyard', 10), STEP.income),
+  luh('fishmarket1', farm('fishmarket', 1), pysanky(2)),
+  luh('special10', sich('special', 10), STEP.glory),
+  luh('ferry10', farm('ferry', 10), STEP.income),
+  luh('fishmarket10', farm('fishmarket', 10), STEP.income),
+  luh('church1', sich('church', 1), pysanky(3)),
+  luh('hayfield50', farm('hayfield', 50), STEP.income),
 ];
 
 /** Each land's listed chain (the chain state belongs to `village.id`). */

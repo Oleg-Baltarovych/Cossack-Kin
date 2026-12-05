@@ -31,6 +31,7 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
     case 'catch':
     case 'mechanicStep':
       // Land 2's nets (M5-07): a v5 village is in a land of the wind, which has neither (no beat of land 1 asks).
+      // TODO(M5-07): both are met by time (a тоня hauls offline) — check them at the end of `advance`, once `catchTotal` is stored.
       return false;
     case 'bloom':
       return bloomStatus(facts).reached;

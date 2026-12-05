@@ -12,7 +12,7 @@ import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/ques
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, tierRank, type RegionId } from '../content/raids.ts';
 import { RELIC_DEFS, RELIC_IDS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
-import { STORY_BEAT_IDS, STORY_BEATS, type StoryBeatId } from '../content/story.ts';
+import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
 import { LANDS, landOf, type BuildingId, type BuildingIdOf, type VillageId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
@@ -283,7 +283,7 @@ function beats(value: unknown, path: string): StoryBeatId[] {
   value.forEach((v: unknown, i) => {
     const at = `${path}.${String(i)}`;
     if (typeof v !== 'string') fail('type', at);
-    const id = STORY_BEAT_IDS.find((known) => known === v);
+    const id = STORY_BEATS.find((b) => b.id === v)?.id;
     if (id === undefined) return;
     if (out.includes(id)) fail('range', at);
     out.push(id);

@@ -111,6 +111,9 @@ export interface CatchGoal {
   readonly n: number;
 }
 
+/** A building's name and description keys (written once — each literal pair costs start bytes). */
+const keys = (id: LuhBuildingId) => ({ nameKey: `building.${id}.name`, descKey: `building.${id}.desc` });
+
 /*
  * Buildings: land 1's ladder (base, baseProd) under `scale` 1000, each growth +0.01 (the land is ×1.3–1.5 longer,
  * SPEC §2.3; the offline ×1.5 of «тиха вода» pulls the other way) — гіпотеза for M5-10. Food: hay, cattle, honey of the
@@ -132,8 +135,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       growth: 1.16,
       baseProd: 0.3,
       kharchPerLevel: 1,
-      nameKey: 'building.hayfield.name',
-      descKey: 'building.hayfield.desc',
+      ...keys('hayfield'),
     },
     {
       id: 'cattle',
@@ -142,8 +144,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       growth: 1.21,
       baseProd: 2.4,
       kharchPerLevel: 2,
-      nameKey: 'building.cattle.name',
-      descKey: 'building.cattle.desc',
+      ...keys('cattle'),
     },
     {
       id: 'bort',
@@ -152,8 +153,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       growth: 1.21,
       baseProd: 18,
       kharchPerLevel: 3,
-      nameKey: 'building.bort.name',
-      descKey: 'building.bort.desc',
+      ...keys('bort'),
     },
     {
       id: 'smokehouse',
@@ -162,8 +162,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       growth: 1.21,
       baseProd: 120,
       kharchPerLevel: 5,
-      nameKey: 'building.smokehouse.name',
-      descKey: 'building.smokehouse.desc',
+      ...keys('smokehouse'),
     },
     {
       id: 'reeds',
@@ -171,8 +170,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       base: 400e3,
       growth: 1.21,
       baseProd: 840,
-      nameKey: 'building.reeds.name',
-      descKey: 'building.reeds.desc',
+      ...keys('reeds'),
     },
     {
       id: 'boatyard',
@@ -181,8 +179,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       growth: 1.13,
       baseProd: 5.4e3,
       effect: { kind: 'armyPower', perLevel: 0.03 },
-      nameKey: 'building.boatyard.name',
-      descKey: 'building.boatyard.desc',
+      ...keys('boatyard'),
     },
     {
       id: 'ferry',
@@ -191,8 +188,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       growth: 1.13,
       baseProd: 36e3,
       effect: { kind: 'glory', perLevel: 0.01 },
-      nameKey: 'building.ferry.name',
-      descKey: 'building.ferry.desc',
+      ...keys('ferry'),
     },
     {
       id: 'fishmarket',
@@ -201,8 +197,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       growth: 1.11,
       baseProd: 240e3,
       effect: { kind: 'fairDay' },
-      nameKey: 'building.fishmarket.name',
-      descKey: 'building.fishmarket.desc',
+      ...keys('fishmarket'),
     },
   ],
   passive: { kind: 'offline', offlineMult: 1.5, offlineCapSec: 4 * 3600 },

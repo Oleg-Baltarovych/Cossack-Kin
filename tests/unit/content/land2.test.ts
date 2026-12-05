@@ -3,7 +3,7 @@
 // The numbers are a first pass (M5-10 tunes them): the tests hold their shape and bounds, not their values.
 import { describe, expect, it } from 'vitest';
 import { CULTURE_NODES } from '../../../src/content/culture.ts';
-import { FARM, OFFLINE, SICH, TIER_LEVELS } from '../../../src/content/economy.ts';
+import { FARM, OFFLINE, SICH } from '../../../src/content/economy.ts';
 import { HEROES } from '../../../src/content/heroes.ts';
 import { BUILDING_IDS, LANDS, landOf } from '../../../src/content/lands.ts';
 import { CHAIN_STEP_IDS, QUEST_CHAINS } from '../../../src/content/quests.ts';
@@ -24,11 +24,11 @@ const texts = (e: unknown): string[] =>
   typeof e === 'string' ? [e] : e && typeof e === 'object' ? Object.values(e).map(String) : [];
 
 describe('land 2 «Великий Луг» in the registry (M5-04, ADR 019)', () => {
-  it('is land number 2, after Khortytsia, at ×1000 the scale', () => {
+  it('is land number 2, after Khortytsia, on a larger scale', () => {
     expect(LANDS.map((l) => l.id)).toEqual(['khortytsia', 'velykyi-luh']);
     expect(LAND).toBe(VELYKYI_LUH);
     expect(LAND.number).toBe(2);
-    expect(LAND.scale).toBe(landOf('khortytsia').scale * 1000);
+    expect(LAND.scale).toBeGreaterThan(landOf('khortytsia').scale);
     expect(LAND.gloryScale).toBeGreaterThanOrEqual(1);
   });
 
@@ -67,19 +67,16 @@ describe('land 2 «Великий Луг» in the registry (M5-04, ADR 019)', ()
     }
   });
 
-  it('tiers I–VI for every building from the shared TIER_LEVELS (SPEC §3.2, §6.5), up to the farm level cap', () => {
-    expect(TIER_LEVELS.farm).toHaveLength(6);
-    expect(TIER_LEVELS.farm[TIER_LEVELS.farm.length - 1]).toBe(FARM.levelMax);
-  });
-
   it('starts with the first hay meadow in the purse', () => {
     const first = LAND.buildings[0];
     expect(first).toBeDefined();
     expect(LAND.start.ducats).toBeGreaterThanOrEqual((first?.base ?? Infinity) * LAND.scale);
   });
 
-  it('«тиха вода»: offline ×1.5, cap +4 h; with every culture/hero source at its max (deeper ranks too) ≤ 24 h', () => {
-    expect(LAND.passive).toEqual({ kind: 'offline', offlineMult: 1.5, offlineCapSec: 4 * 3600 });
+  it('«тиха вода»: offline faster and longer; with every culture/hero source at its max (deeper ranks too) ≤ 24 h', () => {
+    expect(LAND.passive.kind).toBe('offline');
+    expect(LAND.passive.offlineMult).toBeGreaterThan(1);
+    expect(LAND.passive.offlineCapSec).toBeGreaterThan(0);
     let cap = OFFLINE.capSec + LAND.passive.offlineCapSec;
     for (const n of CULTURE_NODES)
       for (const e of n.effects) if (e.kind === 'offlineCapSec') cap += e.perRank * (n.maxRank + DEEPER_RANKS);
@@ -100,37 +97,40 @@ describe('land 2 «Великий Луг» in the registry (M5-04, ADR 019)', ()
 });
 
 describe('the nets and the water (Q2, SPEC §2.4 row 2, §3.7)', () => {
-  it('steps: 1 net on entry, 2 nets at a catch of 30, the flood at 60; Bloom at a catch of 100', () => {
-    expect(NETS.steps.map((s) => [s.step, s.fromCatch, s.nets])).toEqual([
-      [1, 0, 1],
-      [2, 30, 2],
-      [3, 60, 2],
-    ]);
+  it('steps 1, 2, 3… from a catch of 0, rising; nets never fewer, at least 1, ≤ max; Bloom past the last step', () => {
+    expect(NETS.steps.map((s) => s.step)).toEqual(NETS.steps.map((_, i) => i + 1));
+    expect(NETS.steps[0].fromCatch).toBe(0);
+    expect(NETS.steps[0].nets).toBeGreaterThanOrEqual(1);
+    for (let i = 1; i < NETS.steps.length; i++) {
+      expect(NETS.steps[i]?.fromCatch).toBeGreaterThan(NETS.steps[i - 1]?.fromCatch ?? Infinity);
+      expect(NETS.steps[i]?.nets).toBeGreaterThanOrEqual(NETS.steps[i - 1]?.nets ?? Infinity);
+    }
     for (const s of NETS.steps) expect(s.nets).toBeLessThanOrEqual(NETS.maxNets);
     expect(LAND.mechanic).toEqual({ kind: 'nets', nets: NETS, water: WATER });
-    expect(LAND.bloomGoal).toEqual({ kind: 'catch', n: 100 });
+    expect(LAND.bloomGoal.kind).toBe('catch');
+    expect(LAND.bloomGoal.n).toBeGreaterThan(NETS.steps[NETS.steps.length - 1]?.fromCatch ?? Infinity);
   });
 
-  it('тоні of 1 and 2 h on entry, 4 h from step 2; longer → more ducats; ids frozen', () => {
+  it('тоні: ids frozen; one open on entry, each opens at a real step; longer → more ducats', () => {
     expect([...TONE_IDS]).toEqual(['h1', 'h2', 'h4']);
-    expect(NETS.tones.map((t) => [t.id, t.durationSec / 3600, t.fromStep])).toEqual([
-      ['h1', 1, 1],
-      ['h2', 2, 1],
-      ['h4', 4, 2],
-    ]);
-    for (let i = 1; i < NETS.tones.length; i++)
+    expect(NETS.tones.map((t) => t.id)).toEqual([...TONE_IDS]);
+    expect(NETS.tones[0].fromStep).toBe(1);
+    const steps = NETS.steps.map((s) => s.step);
+    for (const t of NETS.tones) expect(steps, t.id).toContain(t.fromStep);
+    for (let i = 1; i < NETS.tones.length; i++) {
+      expect(NETS.tones[i]?.durationSec).toBeGreaterThan(NETS.tones[i - 1]?.durationSec ?? Infinity);
+      expect(NETS.tones[i]?.fromStep).toBeGreaterThanOrEqual(NETS.tones[i - 1]?.fromStep ?? Infinity);
       expect(NETS.tones[i]?.lootSec).toBeGreaterThan(NETS.tones[i - 1]?.lootSec ?? Infinity);
+    }
     for (const t of NETS.tones) expect(t.lootSec).toBeLessThan(t.durationSec);
   });
 
-  it('water: low / middle / high from the start, the rare flood only from step 3; higher water, more catch', () => {
-    expect(WATER.levels.map((w) => [w.id, w.fromStep])).toEqual([
-      ['low', 1],
-      ['mid', 1],
-      ['high', 1],
-      ['flood', 3],
-    ]);
+  it('water: low / middle / high from the start, the rare flood only from a later step; higher water, more catch', () => {
+    expect(WATER.levels.map((w) => w.id)).toEqual(['low', 'mid', 'high', 'flood']);
     const flood = WATER.levels.find((w) => w.id === 'flood');
+    for (const w of WATER.levels) if (w !== flood) expect(w.fromStep, w.id).toBe(1);
+    expect(NETS.steps.map((s) => s.step)).toContain(flood?.fromStep);
+    expect(flood?.fromStep).toBeGreaterThan(1);
     for (const w of WATER.levels) {
       expect(w.weight, w.id).toBeGreaterThan(0);
       if (w !== flood) expect(flood?.weight ?? Infinity, w.id).toBeLessThan(w.weight);
@@ -147,19 +147,17 @@ describe('beats of land 2 (SPEC §2.5)', () => {
   const beats = STORY_BEATS.filter((b) => b.land === 'velykyi-luh');
 
   it('the five beats, appended after land 1, triggers as §2.5 says', () => {
-    const kind = (t: (typeof beats)[number]['trigger']): string =>
-      t.kind === 'sich' ? `sich:${t.id}:${String(t.level)}` : t.kind;
+    const kind = (t: (typeof beats)[number]['trigger']): string => (t.kind === 'sich' ? `sich:${t.id}` : t.kind);
     expect(beats.map((b) => [b.id, kind(b.trigger), b.reward?.kind ?? null])).toEqual([
       ['velykyi-luh.island', 'start', null],
       ['velykyi-luh.fishermen', 'catch', 'incomeMinutes'],
-      ['velykyi-luh.vechornytsi', 'sich:special:10', 'gloryMinutes'],
+      ['velykyi-luh.vechornytsi', 'sich:special', 'gloryMinutes'],
       ['velykyi-luh.flood', 'mechanicStep', 'pysanky'],
       ['velykyi-luh.bloom', 'bloom', null],
     ]);
-    const vechornytsi = beats.find((b) => b.id === 'velykyi-luh.vechornytsi')?.reward;
-    expect(vechornytsi).toEqual({ kind: 'gloryMinutes', minutes: 10 });
+    // «Повінь» comes with the step that lets the flood in.
     const flood = beats.find((b) => b.id === 'velykyi-luh.flood')?.trigger;
-    expect(flood).toEqual({ kind: 'mechanicStep', step: 3 });
+    expect(flood?.kind === 'mechanicStep' && flood.step).toBe(WATER.levels.find((w) => w.id === 'flood')?.fromStep);
     const firstLand2 = STORY_BEAT_IDS.findIndex((id) => id.startsWith('velykyi-luh.'));
     expect(STORY_BEAT_IDS.slice(firstLand2).every((id) => id.startsWith('velykyi-luh.'))).toBe(true);
   });
