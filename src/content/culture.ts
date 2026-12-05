@@ -7,6 +7,7 @@
 // 45 min a rank — the first hypotheses made Music nearly free). Facts: docs/content-sources.md.
 
 import type { RankedEffect } from './effects.ts';
+import type { VillageId } from './lands.ts';
 import type { StoryTrigger } from './story.ts';
 
 export const CULTURE_BRANCH_IDS = ['music', 'customs'] as const;
@@ -217,6 +218,17 @@ export const CULTURE_NODES: readonly CultureNode[] = (
   textKey: `culture.${n.id}.text`,
   factKey: `culture.${n.id}.fact`,
 }));
+
+/**
+ * «Глибші ранги» (SPEC §3.5 «M5», plan Q11): ranks each land adds to every node's `maxRank` — none in land 1, +2 from
+ * land 2 on. `buyCulture` holds the current land's max; the save gate the largest of any land (M5-06/M5-08).
+ */
+export const CULTURE_DEEPER_RANKS: Readonly<Record<VillageId, number>> = { khortytsia: 0, 'velykyi-luh': 2 };
+
+/** The highest rank of `node` learnable in `land`. */
+export function maxRankByLand(node: Pick<CultureNode, 'maxRank'>, land: VillageId): number {
+  return node.maxRank + CULTURE_DEEPER_RANKS[land];
+}
 
 function anyOf(...ids: CultureNodeId[]): CulturePrereq {
   return { kind: 'anyOf', ids };

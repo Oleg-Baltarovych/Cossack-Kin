@@ -2,7 +2,7 @@
 // ids, the registry entry, the nets and the water, the beats, the chain, the raid regions and every string in uk + en.
 // The numbers are a first pass (M5-10 tunes them): the tests hold their shape and bounds, not their values.
 import { describe, expect, it } from 'vitest';
-import { CULTURE_NODES } from '../../../src/content/culture.ts';
+import { CULTURE_NODES, maxRankByLand } from '../../../src/content/culture.ts';
 import { FARM, OFFLINE, SICH } from '../../../src/content/economy.ts';
 import { HEROES } from '../../../src/content/heroes.ts';
 import { BUILDING_IDS, LANDS, landOf } from '../../../src/content/lands.ts';
@@ -16,8 +16,6 @@ import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 
 const LAND = landOf('velykyi-luh');
 const LAND_TABLE = AREA_TABLES['land.velykyi-luh'];
-/** Q11 (plan M5): land 2 opens 2 deeper ranks of every culture node. */
-const DEEPER_RANKS = 2;
 
 /** Every text of an entry (a string, or CLDR plural forms). */
 const texts = (e: unknown): string[] =>
@@ -79,9 +77,9 @@ describe('land 2 «Великий Луг» in the registry (M5-04, ADR 019)', ()
     expect(LAND.passive.offlineCapSec).toBeGreaterThan(0);
     let cap = OFFLINE.capSec + LAND.passive.offlineCapSec;
     for (const n of CULTURE_NODES)
-      for (const e of n.effects) if (e.kind === 'offlineCapSec') cap += e.perRank * (n.maxRank + DEEPER_RANKS);
+      for (const e of n.effects) if (e.kind === 'offlineCapSec') cap += e.perRank * maxRankByLand(n, LAND.id);
     for (const h of HEROES) for (const e of h.effects) if (e.kind === 'offlineCapSec') cap += e.perRank * h.levelMax;
-    // The legacy tree's «Тиха пристань» joins this sum with its content (M5-05).
+    // With the legacy tree's «Тиха пристань» too: tests/unit/content/prestige.test.ts (M5-05).
     expect(cap).toBeLessThanOrEqual(OFFLINE.ceilingSec);
   });
 

@@ -6,6 +6,8 @@ import enCulture from '../../../src/i18n/locales/culture.en.json';
 import ukCulture from '../../../src/i18n/locales/culture.uk.json';
 import enLuh from '../../../src/i18n/locales/land.velykyi-luh.en.json';
 import ukLuh from '../../../src/i18n/locales/land.velykyi-luh.uk.json';
+import enPrestige from '../../../src/i18n/locales/prestige.en.json';
+import ukPrestige from '../../../src/i18n/locales/prestige.uk.json';
 import enTable from '../../../src/i18n/locales/en.json';
 import enRaids from '../../../src/i18n/locales/raids.en.json';
 import ukRaids from '../../../src/i18n/locales/raids.uk.json';
@@ -25,6 +27,8 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   about: { uk: ukAbout, en: enAbout },
   // M5-04 (ADR 019): land 2's own strings.
   'land.velykyi-luh': { uk: ukLuh, en: enLuh },
+  // M5-05 (ADR 018): the legacy tree and the resettle summary rows (the lazy «Край» tab).
+  prestige: { uk: ukPrestige, en: enPrestige },
 };
 
 /** One language's every string: the start table and all area tables. */
