@@ -24,24 +24,21 @@ import { HEROES, type HeroId } from '../content/heroes.ts';
 import { RELIC_DEFS, type RelicEffect, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDINGS, type SichBuilding, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
-import {
-  BUILDING_IDS,
-  landOf,
-  type BuildingId,
-  type FarmEffect,
-  type LandDef,
-  type VillageId,
-} from '../content/lands.ts';
+import { landOf, type BuildingId, type FarmEffect, type LandDef, type VillageId } from '../content/lands.ts';
 import type { Big } from './big.ts';
 import { incomeRate } from './economy.ts';
+import { levelOf } from './levels.ts';
 import type { GameState, VillageState } from './state.ts';
 import { windLookAt } from './systems/village-mechanics/wind.ts';
 
 export interface Modifiers {
   /** Farm and suburb income (defence: «спокій на хуторах»). */
   readonly incomeMult: number;
-  /** Per-building income multiplier (the land passive and the wind on the windmill). */
-  readonly buildingMult: Readonly<Record<BuildingId, number>>;
+  /**
+   * Per-building income multiplier (the land passive and the wind on the windmill): one entry per building of the
+   * land (`buildingMultOf` reads it).
+   */
+  readonly buildingMult: Readonly<Partial<Record<BuildingId, number>>>;
   readonly costMult: number;
   /** Culture prices (the Кобзар, «Кобза діда»). A reduction: 1 − Σ share, floored in content. */
   readonly cultureCostMult: number;
@@ -159,12 +156,6 @@ const RELIC_FIELD: Readonly<Record<RelicEffect['kind'], ScalarField>> = {
   cultureCost: 'cultureCostMult',
 };
 
-/** The building the wind of the moment multiplies (`collectModifiers`; the breakdown names it, M4-07). */
-export const WIND_BUILDING: BuildingId = 'windmill';
-
-/** The farm building a land passive multiplies. */
-const PASSIVE_BUILDING: Readonly<Record<LandDef['passive']['kind'], BuildingId>> = { windmillMult: 'windmill' };
-
 /** Whether a Sich building can be bought (and its effects count) in this state. */
 export function sichUnlocked(
   b: SichBuilding,
@@ -175,7 +166,7 @@ export function sichUnlocked(
     case 'start':
       return true;
     case 'farmAll':
-      return landOf(state.village.id).buildingIds.every((id) => state.village.levels[id] >= u.level);
+      return landOf(state.village.id).buildingIds.every((id) => levelOf(state.village, id) >= u.level);
     case 'land':
       return landOf(state.village.id).number >= u.land;
   }
@@ -192,7 +183,7 @@ export function cultureBranchOpen(
   const u = branch.unlock;
   switch (u.kind) {
     case 'building':
-      return state.village.levels[u.id] >= u.level;
+      return levelOf(state.village, u.id) >= u.level;
     case 'sich': {
       const b = SICH_BUILDINGS.find((x) => x.id === u.id);
       return b !== undefined && sichUnlocked(b, state) && state.village.sichLevels[u.id] >= u.level;
@@ -244,7 +235,7 @@ function sichSum(state: GameState, perLevel: (b: SichBuilding) => number | undef
 export function kharch(state: GameState): number {
   let sum = 0;
   for (const b of landOf(state.village.id).buildings) {
-    if (b.kharchPerLevel !== undefined) sum += state.village.levels[b.id] * b.kharchPerLevel;
+    if (b.kharchPerLevel !== undefined) sum += levelOf(state.village, b.id) * b.kharchPerLevel;
   }
   return sum;
 }
@@ -281,7 +272,7 @@ export function modifierSources(state: GameState): ModSource[] {
         add({
           field: FARM_EFFECT_FIELD[e.kind],
           source: { kind: 'farm', id: b.id },
-          share: e.perLevel * state.village.levels[b.id],
+          share: e.perLevel * levelOf(state.village, b.id),
         });
         break;
       case 'fairDay':
@@ -308,10 +299,11 @@ export function modifierSources(state: GameState): ModSource[] {
     if (!state.relics.includes(r.id)) continue;
     add({ field: RELIC_FIELD[r.effect.kind], source: { kind: 'relic', id: r.id }, share: r.effect.share });
   }
-  // The land passive «Вітряки ×N» as the share N − 1 of its building.
+  // The land passive «Вітряки ×N» as the share N − 1 of its building. A v5 village is in a land of the wind, whose
+  // passive is this one (the type says so); land 2's «тиха вода» joins the end of the list with save v6 (M5-08).
   add({
     field: 'buildingMult',
-    building: PASSIVE_BUILDING[village.passive.kind],
+    building: village.passive.building,
     source: { kind: 'land', id: village.id },
     share: village.passive.mult - 1,
   });
@@ -356,7 +348,7 @@ export function steadyModifiers(state: GameState): Modifiers {
 }
 
 function modifiersUnder(state: GameState, windmillMult: number): Modifiers {
-  return foldSources(modifierSources(state), windmillMult);
+  return foldSources(modifierSources(state), landOf(state.village.id), windmillMult);
 }
 
 /**
@@ -364,21 +356,28 @@ function modifiersUnder(state: GameState, windmillMult: number): Modifiers {
  * reduction — a field with a floor — subtracts and never falls below the floor). Fields multiply where the systems
  * combine them.
  */
-export function foldSources(sources: readonly ModSource[], windmillMult: number): Modifiers {
+export function foldSources(sources: readonly ModSource[], land: LandDef, windmillMult: number): Modifiers {
   const fields: Record<ScalarField, number> = { ...BASE };
-  // fromEntries over BUILDING_IDS yields every id: the string-keyed result is the full record.
-  const buildingMult = Object.fromEntries(BUILDING_IDS.map((id) => [id, 1])) as Record<BuildingId, number>;
+  const buildingMult: Partial<Record<BuildingId, number>> = {};
+  for (const id of land.buildingIds) buildingMult[id] = 1;
   for (const s of sources) {
-    if (s.field === 'buildingMult') buildingMult[s.building] += s.share;
+    if (s.field === 'buildingMult') buildingMult[s.building] = (buildingMult[s.building] ?? 1) + s.share;
     else fields[s.field] += REDUCING.has(s.field) ? -s.share : s.share;
   }
   for (const [field, floor] of FLOOR_LIST) fields[field] = Math.max(floor, fields[field]);
-  buildingMult[WIND_BUILDING] *= windmillMult;
+  // The wind of the moment on its building (a land without the wind has none).
+  const m = land.mechanic;
+  if (m.kind === 'wind') buildingMult[m.building] = (buildingMult[m.building] ?? 1) * windmillMult;
   return { ...fields, buildingMult };
+}
+
+/** A building's own multiplier under `mods` (1 for a building of another land: it stands nowhere here). */
+export function buildingMultOf(mods: Modifiers, id: BuildingId): number {
+  return mods.buildingMult[id] ?? 1;
 }
 
 /** Ducats per second of the farm and suburb under `mods`. */
 export function farmIncomeRate(state: GameState, mods: Modifiers): Big {
   // incomeMult folded into the per-building number product: one Big conversion per call (M1-09 review).
-  return incomeRate(state.village.levels, landOf(state.village.id), (id) => mods.buildingMult[id] * mods.incomeMult);
+  return incomeRate(state.village.levels, landOf(state.village.id), (id) => buildingMultOf(mods, id) * mods.incomeMult);
 }

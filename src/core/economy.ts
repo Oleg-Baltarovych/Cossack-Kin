@@ -8,6 +8,7 @@ import type { BUY_MODES, Milestone } from '../content/economy.ts';
 import { FARM } from '../content/economy.ts';
 import type { BuildingId, LandDef } from '../content/lands.ts';
 import { Big } from './big.ts';
+import type { LevelsView } from './levels.ts';
 
 /** Anything with a price: a farm or a Sich building. */
 export interface Priced {
@@ -134,11 +135,11 @@ export function prod(b: Producing, level: number, scale: number, mult = 1): Big 
 
 /** Ducats per second of the whole farm and suburb; `buildingMult` carries per-building modifiers (M1-06). */
 export function incomeRate(
-  levels: Readonly<Record<BuildingId, number>>,
+  levels: LevelsView,
   village: LandDef,
   buildingMult: (id: BuildingId) => number = () => 1,
 ): Big {
   let total = 0;
-  for (const b of village.buildings) total += prodRate(b, levels[b.id], village.scale, buildingMult(b.id));
+  for (const b of village.buildings) total += prodRate(b, levels[b.id] ?? 0, village.scale, buildingMult(b.id));
   return Big.from(total);
 }

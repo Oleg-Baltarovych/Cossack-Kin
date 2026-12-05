@@ -17,6 +17,7 @@ import ukTable from '../../../src/i18n/locales/uk.json';
 import '../../../src/i18n/areas/about.ts';
 import '../../../src/i18n/areas/culture.ts';
 import '../../../src/i18n/areas/raids.ts';
+import '../../../src/i18n/areas/land.velykyi-luh.ts';
 import enSettings from '../../../src/i18n/locales/settings.en.json';
 import ukSettings from '../../../src/i18n/locales/settings.uk.json';
 import { AREA_TABLES, allStrings } from './tables.ts';

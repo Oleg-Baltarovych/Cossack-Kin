@@ -1,9 +1,11 @@
 // Every string table of the game (M5-02): the start tables (`uk`, `en`) and each lazy area's own (`addStrings` in its
-// chunk: «Налаштування», the raids, «Культура», «Про гру»). Content tests read a key wherever it lives.
+// chunk: «Налаштування», the raids, «Культура», «Про гру»; a land's, ADR 019). Content tests read a key wherever it lives.
 import enAbout from '../../../src/i18n/locales/about.en.json';
 import ukAbout from '../../../src/i18n/locales/about.uk.json';
 import enCulture from '../../../src/i18n/locales/culture.en.json';
 import ukCulture from '../../../src/i18n/locales/culture.uk.json';
+import enLuh from '../../../src/i18n/locales/land.velykyi-luh.en.json';
+import ukLuh from '../../../src/i18n/locales/land.velykyi-luh.uk.json';
 import enTable from '../../../src/i18n/locales/en.json';
 import enRaids from '../../../src/i18n/locales/raids.en.json';
 import ukRaids from '../../../src/i18n/locales/raids.uk.json';
@@ -21,6 +23,8 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   raids: { uk: ukRaids, en: enRaids },
   culture: { uk: ukCulture, en: enCulture },
   about: { uk: ukAbout, en: enAbout },
+  // M5-04 (ADR 019): land 2's own strings.
+  'land.velykyi-luh': { uk: ukLuh, en: enLuh },
 };
 
 /** One language's every string: the start table and all area tables. */

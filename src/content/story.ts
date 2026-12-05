@@ -8,7 +8,7 @@
 import type { HeroId } from './heroes.ts';
 import type { Reward } from './rewards.ts';
 import type { SichBuildingId } from './sich.ts';
-import type { BuildingId } from './lands.ts';
+import type { BuildingId, VillageId } from './lands.ts';
 
 export const STORY_BEAT_IDS = [
   'khortytsia.shore',
@@ -18,6 +18,12 @@ export const STORY_BEAT_IDS = [
   // M4-08 (plan M4 Q4, Q5): the heroes' beats, appended — an id once shipped is never renamed or reordered.
   'khortytsia.kobzar',
   'khortytsia.kharakternyk',
+  // M5-04: land 2 (Великий Луг, SPEC §2.5), appended. A beat fires only in its own land (`dueBeats`).
+  'velykyi-luh.island',
+  'velykyi-luh.fishermen',
+  'velykyi-luh.vechornytsi',
+  'velykyi-luh.flood',
+  'velykyi-luh.bloom',
 ] as const;
 export type StoryBeatId = (typeof STORY_BEAT_IDS)[number];
 
@@ -32,10 +38,14 @@ export type StoryTrigger =
   | { readonly kind: 'start' }
   | { readonly kind: 'building'; readonly id: BuildingId; readonly level: number }
   | { readonly kind: 'sich'; readonly id: SichBuildingId; readonly level: number }
-  /** Cossacks hired in this land, all told (`stats.hires`). */
+  /** Cossacks hired, all told (`stats.hires`: a lifetime counter across lands, not reset by resettling). */
   | { readonly kind: 'hired'; readonly count: number }
   /** Storms the windmill weathered (`village.mechanic.stormsSurvived`). */
   | { readonly kind: 'storms'; readonly count: number }
+  /** Catch hauled from the nets, all told (land 2: `village.mechanic.catchTotal`, M5-07). */
+  | { readonly kind: 'catch'; readonly count: number }
+  /** The land's mechanic reached step `step` (SPEC §2.4: three steps per land; land 2's derive from the catch). */
+  | { readonly kind: 'mechanicStep'; readonly step: number }
   /**
    * Raids won in this land, all told (`stats.raidsWon`, M4-08): raised by the claim of a won raid, never by its return,
    * so only an action meets it (a hero beat may use it — rules/core.md).
@@ -52,7 +62,7 @@ export type StoryReward = Reward | { readonly kind: 'unlock'; readonly hero: Her
 
 export interface StoryBeat {
   readonly id: StoryBeatId;
-  readonly land: 'khortytsia';
+  readonly land: VillageId;
   readonly trigger: StoryTrigger;
   readonly portrait: PortraitId;
   readonly reward: StoryReward | null;
@@ -119,5 +129,55 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     reward: { kind: 'unlock', hero: 'kharakternyk' },
     titleKey: 'story.khortytsia.kharakternyk.title',
     textKey: 'story.khortytsia.kharakternyk.text',
+  },
+  // Land 2 (M5-04, SPEC §2.5). Rewards: гіпотеза (M5-10) — «Вечорниці» 10 min of glory as Q11 says.
+  {
+    id: 'velykyi-luh.island',
+    land: 'velykyi-luh',
+    trigger: { kind: 'start' },
+    portrait: 'otaman',
+    reward: null,
+    titleKey: 'story.velykyi-luh.island.title',
+    textKey: 'story.velykyi-luh.island.text',
+  },
+  {
+    id: 'velykyi-luh.fishermen',
+    land: 'velykyi-luh',
+    // «Перша сіть»: the first haul brings fishermen to the camp.
+    trigger: { kind: 'catch', count: 1 },
+    portrait: 'messenger',
+    reward: { kind: 'incomeMinutes', minutes: 10 },
+    titleKey: 'story.velykyi-luh.fishermen.title',
+    textKey: 'story.velykyi-luh.fishermen.text',
+  },
+  {
+    id: 'velykyi-luh.vechornytsi',
+    land: 'velykyi-luh',
+    // The land's special building is «Рибальські коші».
+    trigger: { kind: 'sich', id: 'special', level: 10 },
+    portrait: 'kobzar',
+    reward: { kind: 'gloryMinutes', minutes: 10 },
+    titleKey: 'story.velykyi-luh.vechornytsi.title',
+    textKey: 'story.velykyi-luh.vechornytsi.text',
+  },
+  {
+    id: 'velykyi-luh.flood',
+    land: 'velykyi-luh',
+    // Step 3 of the nets opens the flood («весняна» is an image: the water is a function of time, SPEC §3.7).
+    trigger: { kind: 'mechanicStep', step: 3 },
+    portrait: 'otaman',
+    reward: { kind: 'pysanky', n: 3 },
+    titleKey: 'story.velykyi-luh.flood.title',
+    textKey: 'story.velykyi-luh.flood.text',
+  },
+  {
+    id: 'velykyi-luh.bloom',
+    land: 'velykyi-luh',
+    // «Шлях до моря» (Q9): the end of the MVP road; its call to action leads to «Край».
+    trigger: { kind: 'bloom' },
+    portrait: 'kobzar',
+    reward: null,
+    titleKey: 'story.velykyi-luh.bloom.title',
+    textKey: 'story.velykyi-luh.bloom.text',
   },
 ];

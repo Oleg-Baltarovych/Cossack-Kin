@@ -12,6 +12,7 @@ import { collectModifiers, farmIncomeRate } from '../../../src/core/modifiers.ts
 import { tick } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
+import { dueBeats } from '../../../src/core/systems/story.ts';
 import { grantReward, rewardAmount, rewardRates, type Granted } from '../../../src/core/systems/reward.ts';
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 
@@ -33,7 +34,9 @@ function wealthy(seed = 5): GameState {
 }
 
 /** Raids won that bring the Характерник (content; M4-08). */
-const WINS = STORY_BEATS.reduce((n, b) => (b.trigger.kind === 'raidsWon' ? Math.max(n, b.trigger.count) : n), 0);
+/** The beats of land 1, where every game here plays (another land's never fire in it, M5-04). */
+const LAND1_BEATS = STORY_BEATS.filter((b) => b.land === 'khortytsia');
+const WINS = LAND1_BEATS.reduce((n, b) => (b.trigger.kind === 'raidsWon' ? Math.max(n, b.trigger.count) : n), 0);
 
 /** A mid game whose beats (all but the start) are due but not fired: what an online or offline step must fire. */
 function pending(seed = 9): GameState {
@@ -92,7 +95,7 @@ describe('story beats fire once (M2-22, SPEC §2.5)', () => {
     all.push(...tick(s, now).events);
 
     // Every beat but «Характерник на Січі»: raids won come from raid claims (hero-beats.test.ts plays those).
-    const played = STORY_BEATS.filter((b) => b.trigger.kind !== 'raidsWon');
+    const played = LAND1_BEATS.filter((b) => b.trigger.kind !== 'raidsWon');
     const counts = new Map<string, number>();
     for (const e of reached(all)) counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
     expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(played.map((b) => [b.id, 1])));
@@ -131,7 +134,7 @@ describe('online step by step = offline in one step (M2-22 AC)', () => {
       events.push(...r.events);
       online = r.state;
     }
-    expect(summary(offline.events).length).toBe(STORY_BEATS.length);
+    expect(summary(offline.events).length).toBe(LAND1_BEATS.length);
     expect(summary(events)).toEqual(summary(offline.events));
     expect(online.story.seen).toEqual(offline.state.story.seen);
     expect(online.time.lastSeen).toBe(offline.state.time.lastSeen);
@@ -144,7 +147,7 @@ describe('online step by step = offline in one step (M2-22 AC)', () => {
     // only by an action, which checks the story at once (content test `story.test.ts`) — so the hero beats here are
     // seen and their heroes came, as after that action; every other beat is still due.
     const s0 = pending();
-    const heroBeats = STORY_BEATS.filter((b) => b.reward?.kind === 'unlock');
+    const heroBeats = LAND1_BEATS.filter((b) => b.reward?.kind === 'unlock');
     expect(heroBeats.length).toBeGreaterThan(0);
     const s: GameState = {
       ...s0,
@@ -154,7 +157,7 @@ describe('online step by step = offline in one step (M2-22 AC)', () => {
     const offline = advance(s, end);
     let online = s;
     for (let t = T0 + 5 * SEC; t <= end; t += 5 * SEC) online = advance(online, t).state;
-    expect(summary(offline.events).length).toBe(STORY_BEATS.length - s.story.seen.length);
+    expect(summary(offline.events).length).toBe(LAND1_BEATS.length - s.story.seen.length);
     expect(rel(online.currencies.ducats, offline.state.currencies.ducats)).toBeLessThan(TOL);
     expect(rel(online.currencies.glory, offline.state.currencies.glory)).toBeLessThan(TOL);
     expect(rel(online.village.lifetimeDucats, offline.state.village.lifetimeDucats)).toBeLessThan(TOL);
@@ -364,5 +367,18 @@ describe('a hero beat (M4-04, SPEC §2.5, ADR 013)', () => {
     expect(r.state.heroes).toEqual({ otaman: 5 });
     expect(joined(r.events)).toEqual([]);
     expect(r.state.story.seen).toContain('khortytsia.council');
+  });
+});
+
+describe('beats of another land never fire here (M5-04, SPEC §2.5)', () => {
+  it('a land-1 game, every land-1 beat met, sees only land-1 beats — never land 2’s (its start beat neither)', () => {
+    const s = createInitialState({ seed: 3, now: T0 });
+    const other = STORY_BEATS.filter((b) => b.land !== s.village.id).map((b) => b.id);
+    expect(other.length).toBeGreaterThan(0);
+    const due = dueBeats(wealthy(), []).map((b) => b.id);
+    expect(due.length).toBeGreaterThan(0);
+    for (const id of other) expect(due, id).not.toContain(id);
+    const fired = advance(s, T0 + HOUR).events.flatMap((e) => (e.type === 'StoryBeatReached' ? [e.id] : []));
+    expect(fired).toEqual(['khortytsia.shore']);
   });
 });

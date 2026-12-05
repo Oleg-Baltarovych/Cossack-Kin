@@ -1,6 +1,8 @@
 // The 7 Sich buildings (SPEC §3.2.1; plan M1-03, Q3–Q5). Bought with glory: gloryCost(l) = base × gloryScale ×
 // growth^l. Effects are data the core's `collectModifiers` reads; numbers not in SPEC are «гіпотеза» for M1-15.
 
+import type { VillageId } from './lands.ts';
+
 export const SICH_BUILDING_IDS = ['kurins', 'maidan', 'walls', 'treasury', 'church', 'cannonry', 'special'] as const;
 export type SichBuildingId = (typeof SICH_BUILDING_IDS)[number];
 
@@ -39,6 +41,17 @@ export interface SichBuilding {
   readonly nameKey: string;
   readonly descKey: string;
 }
+
+/**
+ * The special building's effects in each land (SPEC §3.2.1 row 7; its name is the land's `sichSpecial`). Khortytsia's
+ * watchtower: + defence with its own weight (plan M1 Q3). Великий Луг's «Рибальські коші» (M5-04): fishing camps that
+ * feed the Host and hold its evenings (the «Вечорниці» beat at level 10) — a little defence and +glory; гіпотеза for
+ * M5-10. The core reads the special's effects of the current land from M5-08 (a v5 village is in land 1).
+ */
+export const SICH_SPECIAL_EFFECTS: { readonly [L in VillageId]: SichEffects } = {
+  khortytsia: { defencePerLevel: 2 },
+  'velykyi-luh': { defencePerLevel: 1, gloryPerLevel: 0.01 },
+};
 
 // Bases, growths and effect sizes: гіпотеза (SPEC gives only the effect types).
 export const SICH_BUILDINGS: readonly SichBuilding[] = [
@@ -102,8 +115,8 @@ export const SICH_BUILDINGS: readonly SichBuilding[] = [
     base: 300,
     growth: 1.18,
     unlock: { kind: 'start' },
-    // Khortytsia's watchtower: + defence with its own weight (plan Q3). Other lands override the effect in M5+.
-    effects: { defencePerLevel: 2 },
+    // Land 1's (the watchtower); the special of each land: SICH_SPECIAL_EFFECTS.
+    effects: SICH_SPECIAL_EFFECTS.khortytsia,
     nameKey: 'sich.special.name',
     descKey: 'sich.special.desc',
   },

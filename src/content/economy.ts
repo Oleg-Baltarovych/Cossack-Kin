@@ -83,9 +83,8 @@ export const ARMY = {
   gloryCapSec: 4 * 3600, // гіпотеза
 } as const;
 
-/** A new game (plan M1-04): enough ducats for the first field at once — the first purchase well inside 15 s. Гіпотеза. */
+/** A new game (plan M1-04); its ducats are the land's (`LandDef.start`, M5-04). */
 export const START = {
-  ducats: 10,
   lang: 'uk',
   numberFormat: 'words',
   /** Until the platform tells the time zone (plan Q9): UTC. */

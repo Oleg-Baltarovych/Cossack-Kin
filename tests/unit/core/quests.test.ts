@@ -1,4 +1,5 @@
 // «Наказ кошового» and chores (plan M2-23, SPEC §3.10, §3.9 «День»).
+import { levelOf } from '../../../src/core/levels.ts';
 import { describe, expect, it } from 'vitest';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import {
@@ -46,7 +47,7 @@ function meet(state: GameState, goal: QuestGoal, base = 0): GameState {
         ...state,
         village: {
           ...state.village,
-          levels: { ...state.village.levels, [goal.id]: Math.max(state.village.levels[goal.id], goal.level) },
+          levels: { ...state.village.levels, [goal.id]: Math.max(levelOf(state.village, goal.id), goal.level) },
         },
       };
     case 'sich':

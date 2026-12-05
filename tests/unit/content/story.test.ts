@@ -5,7 +5,10 @@ import { FARM, SICH } from '../../../src/content/economy.ts';
 import { HERO_IDS } from '../../../src/content/heroes.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
-import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { landOf } from '../../../src/content/lands.ts';
+
+/** Land 1's beats (land 2's: land2.test.ts, their strings in the lazy land table). */
+const LAND1_BEATS = STORY_BEATS.filter((b) => b.land === 'khortytsia');
 
 const locale = (lang: 'uk' | 'en'): Record<string, unknown> =>
   JSON.parse(readFileSync(`src/i18n/locales/${lang}.json`, 'utf8')) as Record<string, unknown>;
@@ -20,7 +23,7 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     // Ids, kinds and buildings only: levels and counts are balance numbers (checked for range below).
     const target = (t: (typeof STORY_BEATS)[number]['trigger']): string =>
       t.kind === 'building' || t.kind === 'sich' ? `${t.kind}:${t.id}` : t.kind;
-    expect(STORY_BEATS.map((b) => [b.id, target(b.trigger)])).toEqual([
+    expect(LAND1_BEATS.map((b) => [b.id, target(b.trigger)])).toEqual([
       ['khortytsia.shore', 'start'],
       ['khortytsia.messenger', 'hired'],
       ['khortytsia.council', 'sich:maidan'],
@@ -40,7 +43,7 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     for (const b of STORY_BEATS) {
       const t = b.trigger;
       if (t.kind === 'building') {
-        expect(KHORTYTSIA_BUILDING_IDS).toContain(t.id);
+        expect(landOf(b.land).buildingIds as readonly string[], b.id).toContain(t.id);
         expect(t.level).toBeGreaterThan(0);
         expect(t.level).toBeLessThanOrEqual(FARM.levelMax);
       }
@@ -49,6 +52,8 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
         expect(t.level).toBeGreaterThan(0);
         expect(t.level).toBeLessThanOrEqual(SICH.levelMax);
       }
+      if (t.kind === 'raidsWon' || t.kind === 'hired' || t.kind === 'catch' || t.kind === 'mechanicStep')
+        expect(Number.isInteger(t.kind === 'mechanicStep' ? t.step : t.count), b.id).toBe(true);
       if (t.kind === 'raidsWon' || t.kind === 'hired')
         expect(Number.isInteger(t.count) && t.count > 0, b.id).toBe(true);
       const r = b.reward;
@@ -74,6 +79,8 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     for (const b of STORY_BEATS) {
       expect(b.titleKey).toBe(`story.${b.id}.title`);
       expect(b.textKey).toBe(`story.${b.id}.text`);
+    }
+    for (const b of LAND1_BEATS) {
       for (const key of [b.titleKey, b.textKey]) {
         expect(typeof uk[key], `uk: ${key}`).toBe('string');
         expect(typeof en[key], `en: ${key}`).toBe('string');

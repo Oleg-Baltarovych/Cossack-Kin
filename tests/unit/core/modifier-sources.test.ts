@@ -11,8 +11,9 @@ import { EFFECT_FLOORS, EFFECT_TARGETS } from '../../../src/content/effects.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA, KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import {
+  buildingMultOf,
   collectModifiers,
   foldSources,
   modifierSources,
@@ -96,7 +97,7 @@ const REDUCING = new Set(
 const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
 
 const DEF: ModSourceRef = { kind: 'defence' };
-const NONE = foldSources([], 1);
+const NONE = foldSources([], KHORTYTSIA, 1);
 
 describe('foldSources: base ± shares, floors, the wind (M4-03)', () => {
   it('no source: every field at its base, the windmill at the wind', () => {
@@ -104,7 +105,7 @@ describe('foldSources: base ± shares, floors, the wind (M4-03)', () => {
       ...BASE,
       buildingMult: Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 1])),
     });
-    expect(foldSources([], 1.5).buildingMult.windmill).toBe(1.5);
+    expect(foldSources([], KHORTYTSIA, 1.5).buildingMult.windmill).toBe(1.5);
   });
 
   it('a bonus share raises its field only', () => {
@@ -113,6 +114,7 @@ describe('foldSources: base ± shares, floors, the wind (M4-03)', () => {
         { source: DEF, field: 'gloryMult', share: 0.25 },
         { source: DEF, field: 'gloryMult', share: 0.5 },
       ],
+      KHORTYTSIA,
       1,
     );
     expect(m).toStrictEqual({ ...NONE, gloryMult: BASE.gloryMult + 0.75 });
@@ -122,7 +124,7 @@ describe('foldSources: base ± shares, floors, the wind (M4-03)', () => {
     expect(REDUCING.size).toBeGreaterThan(0);
     for (const field of REDUCING) {
       if (field === 'buildingMult') throw new Error('content');
-      const m = foldSources([{ source: DEF, field, share: 0.125 }], 1);
+      const m = foldSources([{ source: DEF, field, share: 0.125 }], KHORTYTSIA, 1);
       expect(m, field).toStrictEqual({ ...NONE, [field]: BASE[field] - 0.125 });
     }
   });
@@ -134,15 +136,16 @@ describe('foldSources: base ± shares, floors, the wind (M4-03)', () => {
         { source: DEF, field: 'costMult', share: 0.75 * (1 - floor) },
         { source: DEF, field: 'costMult', share: 1 - floor },
       ],
+      KHORTYTSIA,
       1,
     );
     expect(m.costMult).toBe(floor);
   });
 
   it('a building share raises only that building, the wind multiplies the windmill after it', () => {
-    const m = foldSources([{ source: DEF, field: 'buildingMult', building: 'garden', share: 0.5 }], 2);
+    const m = foldSources([{ source: DEF, field: 'buildingMult', building: 'garden', share: 0.5 }], KHORTYTSIA, 2);
     expect(m.buildingMult).toStrictEqual({ ...NONE.buildingMult, garden: 1.5, windmill: 2 });
-    const w = foldSources([{ source: DEF, field: 'buildingMult', building: 'windmill', share: 0.5 }], 2);
+    const w = foldSources([{ source: DEF, field: 'buildingMult', building: 'windmill', share: 0.5 }], KHORTYTSIA, 2);
     expect(w.buildingMult.windmill).toBe(3);
   });
 });
@@ -162,7 +165,7 @@ describe('the sources add up to each field (the UI breakdown, M4-07)', () => {
         (acc, s) => (s.field === 'buildingMult' && s.building === id ? acc + s.share : acc),
         0,
       );
-      expect(close(mods.buildingMult[id], 1 + sum), id).toBe(true);
+      expect(close(buildingMultOf(mods, id), 1 + sum), id).toBe(true);
     }
   });
 
@@ -192,7 +195,7 @@ describe('the sources add up to each field (the UI breakdown, M4-07)', () => {
       const wind = windLookAt(state.seed, now, landOf(state.village.id)).windmillMult;
       const live = collectModifiers(state, now);
       const steady = steadyModifiers(state);
-      expect(live.buildingMult.windmill).toBe(steady.buildingMult.windmill * wind);
+      expect(buildingMultOf(live, 'windmill')).toBe(buildingMultOf(steady, 'windmill') * wind);
       expect({ ...live, buildingMult: null }).toStrictEqual({ ...steady, buildingMult: null });
     }
   });

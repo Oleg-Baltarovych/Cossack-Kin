@@ -8,7 +8,7 @@ import { HERO_IDS, HEROES, type HeroId } from '../../../src/content/heroes.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { RELIC_IDS } from '../../../src/content/relics.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
-import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { KHORTYTSIA, KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import {
@@ -41,7 +41,7 @@ import { randomState } from './modifier-samples.ts';
 const T0 = 1_763_400_000_000;
 const LOTS = 1e9;
 const ARRIVING = new Set(STORY_BEATS.flatMap((b) => (b.reward?.kind === 'unlock' ? [b.reward.hero] : [])));
-const SCALARS: readonly ScalarField[] = Object.keys(foldSources([], 1)).filter(
+const SCALARS: readonly ScalarField[] = Object.keys(foldSources([], KHORTYTSIA, 1)).filter(
   (k): k is ScalarField => k !== 'buildingMult',
 );
 

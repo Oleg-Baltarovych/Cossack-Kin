@@ -19,6 +19,7 @@ import { Big } from './big.ts';
 import { bulkCost, buyCount, tier, type BuyMode } from './economy.ts';
 import type { GameEvent, RejectReason } from './events.ts';
 import { collectModifiers, farmIncomeRate, sichUnlocked } from './modifiers.ts';
+import { levelOf } from './levels.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
 import { creditReport } from './offline.ts';
 import { canHire } from './systems/army.ts';
@@ -74,16 +75,16 @@ function buyBuilding(
   const village = landOf(s.village.id);
   const b = village.buildings.find((x) => x.id === a.id);
   if (!b) return 'locked';
-  const level = s.village.levels[a.id];
+  const level = levelOf(s.village, b.id);
   if (level >= FARM.levelMax) return 'max';
   const mods = collectModifiers(s, now);
   const n = buyCount(b, level, s.currencies.ducats, village.scale, FARM.levelMax, a.mode, mods.costMult);
   if (n === 0) return 'ducats';
   const to = level + n;
-  const events: GameEvent[] = [{ type: 'BuildingUpgraded', id: a.id, from: level, to }];
+  const events: GameEvent[] = [{ type: 'BuildingUpgraded', id: b.id, from: level, to }];
   const newTier = tier(to, FARM_MILESTONES);
   if (newTier > tier(level, FARM_MILESTONES))
-    events.push({ type: 'TierReached', zone: 'farm', id: a.id, tier: newTier });
+    events.push({ type: 'TierReached', zone: 'farm', id: b.id, tier: newTier });
   return {
     state: {
       ...s,
@@ -91,7 +92,7 @@ function buyBuilding(
         ...s.currencies,
         ducats: s.currencies.ducats.sub(bulkCost(b, level, n, village.scale, mods.costMult)),
       },
-      village: { ...s.village, levels: { ...s.village.levels, [a.id]: to } },
+      village: { ...s.village, levels: { ...s.village.levels, [b.id]: to } },
       stats: { ...s.stats, purchases: s.stats.purchases + 1, levelsBought: s.stats.levelsBought + n },
     },
     events,
