@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { CULTURE_NODES } from '../../../src/content/culture.ts';
 import { HEROES } from '../../../src/content/heroes.ts';
 import { CHAIN_STEP_IDS, QUEST_CHAIN } from '../../../src/content/quests.ts';
+
+/** Land 1's chain ids (land 2's are appended after them, M5-04). */
+const LAND1_IDS = CHAIN_STEP_IDS.filter((id) => id.startsWith('khortytsia.'));
 import { RAID_TIERS, RAIDS } from '../../../src/content/raids.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
@@ -118,14 +121,14 @@ describe('migration v4 → v5 (M4-04)', () => {
   });
 
   it('Q12: `culture1` sits right after `tavern1`; a v4 index keeps its step — those past `tavern1` shift by one', () => {
-    expect(CHAIN_STEP_IDS.indexOf('khortytsia.culture1')).toBe(CHAIN_STEP_IDS.indexOf('khortytsia.tavern1') + 1);
-    expect(QUEST_CHAIN.map((q) => q.id)).toEqual([...CHAIN_STEP_IDS]);
-    expect(CHAIN_STEP_IDS.filter((id) => id !== 'khortytsia.culture1')).toEqual([...V4_CHAIN]);
+    expect(LAND1_IDS.indexOf('khortytsia.culture1')).toBe(LAND1_IDS.indexOf('khortytsia.tavern1') + 1);
+    expect(QUEST_CHAIN.map((q) => q.id)).toEqual([...LAND1_IDS]);
+    expect(LAND1_IDS.filter((id) => id !== 'khortytsia.culture1')).toEqual([...V4_CHAIN]);
     V4_CHAIN.forEach((id, index) => {
       const out = migrated(withChain(index)) as { quests: { chain: { kind: string; index: number; base: number } } };
       expect(out.quests.chain.kind).toBe('listed');
       expect(out.quests.chain.base).toBe(0);
-      expect(CHAIN_STEP_IDS[out.quests.chain.index], `v4 step ${String(index)}`).toBe(id);
+      expect(LAND1_IDS[out.quests.chain.index], `v4 step ${String(index)}`).toBe(id);
     });
   });
 
@@ -138,7 +141,7 @@ describe('migration v4 → v5 (M4-04)', () => {
     const tavern = V4_CHAIN.indexOf('khortytsia.tavern1');
     expect(at(tavern)).toEqual({ kind: 'listed', index: tavern, base: 0 });
     expect(at(tavern + 1)).toEqual({ kind: 'listed', index: tavern + 2, base: 0 });
-    expect(at(V4_CHAIN.length - 1)).toEqual({ kind: 'listed', index: CHAIN_STEP_IDS.length - 1, base: 0 });
+    expect(at(V4_CHAIN.length - 1)).toEqual({ kind: 'listed', index: LAND1_IDS.length - 1, base: 0 });
   });
 
   it('a generated step and a finished chain pass unchanged', () => {

@@ -12,7 +12,9 @@ import { landOf, type BuildingId } from '../content/lands.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
 import { Big } from './big.ts';
 import { offer, prodRate, tier, type BuyMode } from './economy.ts';
+import { levelOf } from './levels.ts';
 import {
+  buildingMultOf,
   collectModifiers,
   cultureBranchOpen,
   defence,
@@ -22,7 +24,7 @@ import {
   sichUnlocked,
 } from './modifiers.ts';
 import type { GameEvent } from './events.ts';
-import type { GameState } from './state.ts';
+import type { GameState, VillageBuildingId } from './state.ts';
 import { armyPower, gloryRate, hireLimit, INFANTRY } from './systems/army.ts';
 import { windLookAt } from './systems/village-mechanics/wind.ts';
 import { PLOT_VARIANTS, VARIANT_SALT, type VariantPlot } from '../content/variants.ts';
@@ -137,9 +139,9 @@ export function farmRowView(state: GameState, id: BuildingId, mode: BuyMode): Fa
   const b = village.buildings.find((x) => x.id === id);
   if (!b) throw new Error(`selectors: no farm building ${id} in ${village.id}`);
   const mods = collectModifiers(state, state.time.lastSeen);
-  const level = state.village.levels[id];
+  const level = levelOf(state.village, id);
   const o = offer(b, level, FARM.levelMax, state.currencies.ducats, village.scale, mode, mods.costMult);
-  const mult = mods.buildingMult[id] * mods.incomeMult;
+  const mult = buildingMultOf(mods, id) * mods.incomeMult;
   const now = prodRate(b, level, village.scale, mult);
   const next = nextMilestone(level);
   return {
@@ -235,11 +237,11 @@ export function hireView(state: GameState, mode: BuyMode): HireView {
  * Visual tier per building (SPEC §6.5; plans M1-19, M2-05): 0 = empty plot, then the tier levels reached
  * (content TIER_LEVELS: I at level 1). Render draws a plot's look from this alone (layout `TierSprite`).
  */
-export type VisualTiers = Readonly<Record<BuildingId | SichBuildingId, number>>;
+export type VisualTiers = Readonly<Record<VillageBuildingId | SichBuildingId, number>>;
 
 export function visualTiers(state: GameState): VisualTiers {
-  const out: Partial<Record<BuildingId | SichBuildingId, number>> = {};
-  for (const b of landOf(state.village.id).buildings) out[b.id] = tier(state.village.levels[b.id], TIER_LEVELS.farm);
+  const out: Partial<Record<VillageBuildingId | SichBuildingId, number>> = {};
+  for (const b of landOf(state.village.id).buildings) out[b.id] = tier(levelOf(state.village, b.id), TIER_LEVELS.farm);
   for (const b of SICH_BUILDINGS) {
     // Like collectModifiers: a locked building's level (only a crafted save can hold one) counts for nothing.
     out[b.id] = sichUnlocked(b, state) ? tier(state.village.sichLevels[b.id], TIER_LEVELS.sich) : 0;
@@ -267,7 +269,7 @@ export interface PopulationView {
 export function populationView(state: GameState): PopulationView {
   const food = kharch(state);
   let levels = 0;
-  for (const id of Object.keys(state.village.levels) as BuildingId[]) levels += state.village.levels[id];
+  for (const id of landOf(state.village.id).buildingIds) levels += levelOf(state.village, id);
   // Like visualTiers: a locked Sich building's level (only a crafted save can hold one) counts for nothing.
   for (const b of SICH_BUILDINGS) if (sichUnlocked(b, state)) levels += state.village.sichLevels[b.id];
   const grown = VILLAGER_GROWTH.base + Math.floor(VILLAGER_GROWTH.perSqrtLevel * Math.sqrt(levels));
@@ -382,7 +384,7 @@ export function stripQuestKind(state: GameState): QuestKind {
  * (`none`, also a chain that is through). The UI maps it to a tab, a lit row and the camera; it decides nothing.
  */
 export type QuestTarget =
-  | { readonly kind: 'farm'; readonly id: BuildingId }
+  | { readonly kind: 'farm'; readonly id: VillageBuildingId }
   | {
       readonly kind: 'sich';
       readonly id: SichBuildingId;
@@ -426,8 +428,11 @@ function cultureTarget(state: GameState): QuestTarget {
 
 function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {
   switch (goal.kind) {
-    case 'building':
-      return { kind: 'farm', id: goal.id };
+    case 'building': {
+      // A goal names a building of the quest's land, which is the village's (`chainSteps`).
+      const b = landOf(state.village.id).buildings.find((x) => x.id === goal.id);
+      return b ? { kind: 'farm', id: b.id } : { kind: 'none' };
+    }
     case 'sich': {
       const b = SICH_BUILDINGS.find((x) => x.id === goal.id);
       return { kind: 'sich', id: goal.id, locked: b && !sichUnlocked(b, state) ? b.unlock : null };

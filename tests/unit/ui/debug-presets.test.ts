@@ -1,7 +1,9 @@
 // M2-30: every debug preset is a state a real game can reach — the HUD of a preset must never show what play cannot
 // («Козаки 40/37»). Each invariant below is one the core keeps in play (actions, advance, offline, claims).
+import { landOf } from '../../../src/content/lands.ts';
+import { levelOf as levelOfBuilding } from '../../../src/core/levels.ts';
 import { describe, expect, it } from 'vitest';
-import { TIER_LEVELS, START } from '../../../src/content/economy.ts';
+import { TIER_LEVELS } from '../../../src/content/economy.ts';
 import { QUEST_CHAIN, type QuestGoal } from '../../../src/content/quests.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
@@ -14,7 +16,7 @@ import { FROZEN_NOW, PRESETS, presetState, type Preset } from '../../../src/ui/d
 const sum = (r: Readonly<Record<string, number>>): number => Object.values(r).reduce((a, b) => a + b, 0);
 
 const levelOf = (s: GameState, g: Exclude<QuestGoal, { kind: 'count' }>): number =>
-  g.kind === 'building' ? s.village.levels[g.id] : s.village.sichLevels[g.id];
+  g.kind === 'building' ? levelOfBuilding(s.village, g.id) : s.village.sichLevels[g.id];
 
 /** Every preset, `tiers` at each of its tiers. */
 type Case = readonly [name: string, state: GameState];
@@ -52,7 +54,7 @@ describe.each(CASES)('debug preset %s is a state play can reach (M2-30)', (name,
   });
 
   it('earned its ducats: the purse never holds more than the start money plus all it ever earned', () => {
-    expect(s.currencies.ducats.lte(s.village.lifetimeDucats.add(START.ducats))).toBe(true);
+    expect(s.currencies.ducats.lte(s.village.lifetimeDucats.add(landOf(s.village.id).start.ducats))).toBe(true);
   });
 
   it('has fired every beat it reached and none it did not', () => {

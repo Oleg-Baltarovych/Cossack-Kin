@@ -31,7 +31,7 @@ import {
   modifierSources,
   reducingField,
   steadyModifiers,
-  WIND_BUILDING,
+  buildingMultOf,
   type ModSource,
   type Modifiers,
   type ModSourceRef,
@@ -442,7 +442,8 @@ export interface ModifierBreakdown {
 export function modifierBreakdown(state: GameState, field: BreakdownField): ModifierBreakdown {
   const at = state.time.lastSeen;
   const mods = collectModifiers(state, at);
-  const bare = foldSources([], 1);
+  const land = landOf(state.village.id);
+  const bare = foldSources([], land, 1);
   const mine = (s: ModSource): boolean =>
     typeof field === 'string' ? s.field === field : s.field === 'buildingMult' && s.building === field.building;
   const list = modifierSources(state).filter(mine);
@@ -459,13 +460,13 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
   if (typeof field === 'string') {
     return { ...common, reducing: reducingField(field), base: bare[field], wind: 1, value: mods[field] };
   }
-  const wind = field.building === WIND_BUILDING ? windLookAt(state.seed, at, landOf(state.village.id)).windmillMult : 1;
+  const wind = field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
   return {
     ...common,
     reducing: false,
-    base: bare.buildingMult[field.building],
+    base: buildingMultOf(bare, field.building),
     wind,
-    value: mods.buildingMult[field.building],
+    value: buildingMultOf(mods, field.building),
   };
 }
 

@@ -6,6 +6,7 @@
 // presets of a played game do the same (ui/debug/gameDebug.ts).
 import { STORY_BEATS, type StoryBeat, type StoryTrigger } from '../../content/story.ts';
 import type { GameEvent } from '../events.ts';
+import { levelOf } from '../levels.ts';
 import type { GameState, Stats } from '../state.ts';
 import { bloomStatus, type BloomFacts } from './bloom.ts';
 import { grantReward } from './reward.ts';
@@ -18,7 +19,7 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
     case 'start':
       return true;
     case 'building':
-      return facts.village.levels[t.id] >= t.level;
+      return levelOf(facts.village, t.id) >= t.level;
     case 'sich':
       return facts.village.sichLevels[t.id] >= t.level;
     case 'hired':
@@ -27,17 +28,19 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
       return facts.stats.raidsWon >= t.count;
     case 'storms':
       return facts.village.mechanic.stormsSurvived >= t.count;
+    case 'catch':
+    case 'mechanicStep':
+      // Land 2's nets (M5-07): a v5 village is in a land of the wind, which has neither (no beat of land 1 asks).
+      // TODO(M5-07): both are met by time (a тоня hauls offline) — check them at the end of `advance`, once `catchTotal` is stored.
+      return false;
     case 'bloom':
       return bloomStatus(facts).reached;
   }
 }
 
-/**
- * The beats that are due and not seen yet, in content order. One land so far: when land 2 comes (M5), filter by
- * `b.land === facts.village.id` here (the type makes that comparison constant today).
- */
+/** The beats of the village's land that are due and not seen yet, in content order (another land's never fire). */
 export function dueBeats(facts: StoryFacts, seen: readonly string[]): StoryBeat[] {
-  return STORY_BEATS.filter((b) => !seen.includes(b.id) && triggerMet(facts, b.trigger));
+  return STORY_BEATS.filter((b) => b.land === facts.village.id && !seen.includes(b.id) && triggerMet(facts, b.trigger));
 }
 
 /**

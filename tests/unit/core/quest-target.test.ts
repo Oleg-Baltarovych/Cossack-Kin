@@ -1,5 +1,6 @@
 // Where a tap on the quest strip leads (plan M3-15, SPEC §10.3, SPEC-REVIEW R-M2-25): the core names the target of the
 // shown quest — a building row, the hire row, a raid slot, or a hint for counters with no row — the UI only maps it.
+import { landOf } from '../../../src/content/lands.ts';
 import { describe, expect, it } from 'vitest';
 import { CHORES, QUEST_CHAIN, type QuestGoal } from '../../../src/content/quests.ts';
 import type { SichUnlock } from '../../../src/content/sich.ts';
@@ -50,7 +51,10 @@ const lockOf = (id: string): SichUnlock | null => (id === 'church' ? { kind: 'fa
 
 /** The target a goal must lead to with every slot idle (raid steps → the first slot). */
 function expected(goal: QuestGoal): QuestTarget {
-  if (goal.kind === 'building') return { kind: 'farm', id: goal.id };
+  if (goal.kind === 'building') {
+    const b = landOf('khortytsia').buildings.find((x) => x.id === goal.id);
+    return b ? { kind: 'farm', id: b.id } : { kind: 'none' };
+  }
   if (goal.kind === 'sich') return { kind: 'sich', id: goal.id, locked: lockOf(goal.id) };
   switch (goal.stat) {
     case 'hires':

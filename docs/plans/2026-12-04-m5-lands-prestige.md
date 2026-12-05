@@ -110,17 +110,21 @@
   3. Константи краю 1 у core (`WIND_BUILDING`, `PASSIVE_BUILDING` у `modifiers.ts`, `hint-selectors.ts`) → дані краю (`passive`/`mechanic` з `building`).
   4. `LandMechanic`, `passive`, `bloomGoal` — союзи з дискримінантом; `wind.ts` звужує за `mechanic.kind`; гейт `state.ts` бере id країв з `LANDS`, а не `['khortytsia']`.
 - AC (тест контенту): ids унікальні, append-only; Σ max `offlineCapSec` ≤ 24 год з пасивкою, деревом і культурою; кожен ключ uk + en; глосарій «тоня», «плавні», «коші».
-- Результат:
+- Результат: `26466d7` вхід з рев'ю M5-03 (`LandDef<L>` за `LandTypes`, `levelOf`, `mechanic.building`/`passive.building`, `WindLand`, гейт з `LANDS`); далі край 2: `villages/velykyi-luh.ts` (8 будівель, `NETS`/`WATER`/`TONE_IDS`, пасивка `offline`, `catch` 100, `start`), `SICH_SPECIAL_EFFECTS` (коші), 5 віх (тригери `catch`, `mechanicStep`; `dueBeats` — лише свого краю), ланцюжок 29 кроків (`QUEST_CHAINS`), 6 регіонів + `RAID_POWER_SCALE`, рядки `land.velykyi-luh` (+ глосарій), `land2.test.ts`; гейт: ціль ланцюжка й регіон — лише свого краю. `LandDef.start` для обох країв.
+- Перевірки: balance `cmp` байт у байт (sha 2b33c4d2…), test 2590, prod start 467 168 B (+4 964 до M5-03; після рев'ю −1 165: ключі будівель шаблоном, id кроку без префікса краю, гейт `beats()` з `STORY_BEATS` → `STORY_BEAT_IDS` не в старті). Замір (sourcemap, мініфіковано): `velykyi-luh.ts` 2,0 K, ланцюжок краю 2 1,1 K, 5 віх 0,8 K, 6 регіонів 0,24 K, назви в `uk.json` 0,44 K, решта ≈ 0,4 K — пер-крайова обв'язка; `CHAIN_STEP_IDS` уже tree-shaken. Геометрія регіонів, `NETS`/`WATER` лишились у старті (рішення рев'ю).
+- Відхилення / відкрите: **2 реліквії краю не додано** — кожна `RelicId` потребує іконки й силуету в `loot` (компіляція `Treasury`, ui.md), арт — не M5-04 (рішення архітектора: M5-11 чи окремий арт-крок); `VillageState` лишився краєм 1 (v6 — M5-06); Σ офлайн-ліміту з глибшими рангами вже 23 год — «Тиха пристань» (M5-05) має лише 1 год запасу; ефекти кошів, `RAID_POWER_SCALE`, `start` краю 2 ядро читає з M5-08.
 
 **M5-05** — `PRESTIGE` (`regaliaMult` 10, `regaliaBase`, `tributeIncomeShare` 0.02, `tributeCapSec` 24 год, ставка данини Q7), `RESETTLE` (рядок на кожне поле стану: `carry` | `reset` | `credit`), `LEGACY_NODES` (Q5), `maxRankByLand`, `gloryScale` у цінах культури/героїв. Числа — гіпотези M5-10.
+  *Вхід з M5-04:* офлайн-ліміт краю 2 вже 23 год (база 8 + пасивка 4 + культура з глибшими рангами) — «Тиха пристань» має запас ≈ 1 год до стелі 24 год: ранги/ставку вузла рахувати з цим.
 - AC (тест контенту): кожне поле `GameState` v6 має рядок `RESETTLE` (тест-перелік ключів); ціни ростуть; Σ max знижок ≤ підлог.
 - Результат:
 
-**M5-06** — `STATE_VERSION` 6, поля §0, `005-v5-to-v6.ts`, гейт ADR 019; запобіжник рахується на `claimRaid` (#15), міграція переносить `pity` без змін; `capture-save --seed 7 --days 8` → `v6.json` (край 2, сіті `set`, Хортиця в землях, ранг дерева).
+**M5-06** — `STATE_VERSION` 6, поля §0, `005-v5-to-v6.ts`, гейт ADR 019; запобіжник рахується на `claimRaid` (#15), міграція переносить `pity` без змін; `capture-save --seed 7 --days 8` → `v6.json` (край 2, сіті `set`, Хортиця в землях, ранг дерева). Вхід від рев'ю M5-04: стан механіки виводити з краю — поле `state` у `LandTypes` замість захардкодженого вітру в `LandVillageState<L>.mechanic` (`state.ts`); гейт `beats()` у v6 приймає лише id подій свого краю (зараз пропускає id іншого краю в `story.seen`).
 - AC (test-first): відмова на кожен новий інваріант; v1…v5 → v6 ланцюгом; v7 → `newer`; decode → encode → decode; походи в дорозі зберігають `success` і здобич через міграцію.
 - Результат:
 
 **M5-07** — `waterAt(seed, t)` (слоти, злиття сусідів як вітер), `setNets`/`haulNets` (відмови `range`, `slotBusy`, `notReady`, `locked`), кидок улову на старті, `until` — точка розриву, `NetsReady`/`WaterChanged`, `applyOffline` завершує сіті до реального `now` (як походи), кроки за `catchTotal`.
+  *Вхід з M5-04:* дописати кроки сітей у ланцюжок `velykyi-luh.*` (коментар у контенті); `raidBoard` бере регіони краю стану (зараз `REGIONS.khortytsia`).
 - AC (test-first): прев'ю = видача на 50 seeded станах; тіки 0.1 с = `advance` = `applyOffline`; годинник назад нічого не дає; повінь лише після кроку 3; golden-розклад води (заморожено).
 - Результат:
 
@@ -137,6 +141,7 @@
 - Результат:
 
 **M5-11 / M5-12 / M5-13** — `/new-village velykyi-luh`: атлас `velykyi-luh` ≤ 2048² (палітра — наявні рампи + до 2 нових для очерету й мулу, ART-BIBLE); зони хутір → передмістя → Січ на острові (ADR 011, `ZoneScene`); будівлі з тірами `TIER_LEVELS`; Січ — генератори Хортиці з матеріалом краю 2 (очерет, вербовий частокіл), коші I–IV; сіті на кілках і човни; `sprites:strip` для анімацій; кожна — контакт-лист + 390×844 день/ніч → art-director.
+  *Перенесено з M5-04 у M5-13:* 2 реліквії краю 2 (Q14) — іконка й силует у атласі `loot` (`Record<RelicId, IconId>` у `Treasury.tsx`), плюс фільтр реліквій за краєм у core (`unfound`, скарбниця/підказка, гейт; TODO у `systems/raids.ts`). Позиції регіонів краю 2 на мапі — перевірити art-director'ом.
 - Результат:
 
 **M5-14** — `worldOf(land)`; лінивий імпорт розкладки; `Resettled` → teardown + `unloadAtlases` + новий світ (без `StateReplaced`-параду); вода — рівень з `waterAt`, повінь заливає нижні ділянки (лише рендер), сіті на воді за `netsView`; шляхи й агенти краю 2 (append-правило спавнів); `?land=`, `state=luh`, `state=tiers&land=velykyi-luh`.

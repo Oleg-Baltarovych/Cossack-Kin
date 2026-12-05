@@ -9,7 +9,8 @@ import { AFFORD } from '../content/hints.ts';
 import { landOf, type BuildingId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { offer, type BuyMode, type Offer } from './economy.ts';
-import { collectModifiers, farmIncomeRate, sichUnlocked, steadyModifiers, WIND_BUILDING } from './modifiers.ts';
+import { levelOf } from './levels.ts';
+import { collectModifiers, farmIncomeRate, sichUnlocked, steadyModifiers } from './modifiers.ts';
 import type { GameState } from './state.ts';
 import { gloryRate } from './systems/army.ts';
 
@@ -54,7 +55,7 @@ export function bestOffer(state: GameState, mode: BuyMode): BestOffer | null {
   let best: BestOffer | null = null;
   let bestScore = Infinity;
   for (const b of village.buildings) {
-    const level = state.village.levels[b.id];
+    const level = levelOf(state.village, b.id);
     const o = offer(b, level, FARM.levelMax, ducats, village.scale, mode, mods.costMult);
     if (o.count === 0) continue;
     const next: GameState = {
@@ -93,7 +94,7 @@ export function timeToAfford(state: GameState, price: Big, currency: AffordCurre
 
 /** The time of `currency` depends on the wind (a windmill stands: its income is the breeze's, the real one varies). */
 export function affordApprox(state: GameState, currency: AffordCurrency): boolean {
-  return currency === 'ducats' && state.village.levels[WIND_BUILDING] > 0;
+  return currency === 'ducats' && levelOf(state.village, landOf(state.village.id).mechanic.building) > 0;
 }
 
 /**
@@ -151,10 +152,17 @@ export function nearestShort(state: GameState, mode: BuyMode, list: ShortList): 
   const village = landOf(state.village.id);
   if (list === 'farm') {
     const costMult = collectModifiers(state, state.time.lastSeen).costMult;
-    const levels = state.village.levels;
     return (
       village.buildings.find((b) => {
-        const o = offer(b, levels[b.id], FARM.levelMax, state.currencies.ducats, village.scale, mode, costMult);
+        const o = offer(
+          b,
+          levelOf(state.village, b.id),
+          FARM.levelMax,
+          state.currencies.ducats,
+          village.scale,
+          mode,
+          costMult,
+        );
         return o.count > 0 && !o.affordable;
       })?.id ?? null
     );

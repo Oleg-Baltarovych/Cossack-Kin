@@ -15,7 +15,7 @@
 //   ?seed=<n>         — the game seed (the same param seeds the cosmetic RNG)
 //   ?lang=uk|en       — the starting language
 //   ?ui=0             — no DOM UI: world-only screenshots (the e2e helper adds it unless a test asks for ui=1)
-import { START, TIER_LEVELS } from '../../content/economy.ts';
+import { TIER_LEVELS } from '../../content/economy.ts';
 import { applyAction, type Action } from '../../core/actions.ts';
 import { advance } from '../../core/advance.ts';
 import { SICH_BUILDINGS } from '../../content/sich.ts';
@@ -382,7 +382,7 @@ function played(s: GameState): GameState {
 
 /** The purse of a preset as income (M2-30): play only adds ducats through `lifetimeDucats`, past the start money. */
 function earned(s: GameState): GameState {
-  const income = s.currencies.ducats.sub(START.ducats);
+  const income = s.currencies.ducats.sub(landOf(s.village.id).start.ducats);
   const lifetimeDucats = income.gt(s.village.lifetimeDucats) ? income : s.village.lifetimeDucats;
   return { ...s, village: { ...s.village, lifetimeDucats } };
 }

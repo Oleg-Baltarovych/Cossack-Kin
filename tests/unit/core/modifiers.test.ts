@@ -4,6 +4,7 @@ import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { incomeRate } from '../../../src/core/economy.ts';
 import {
+  buildingMultOf,
   collectModifiers,
   defence,
   farmIncomeRate,
@@ -113,7 +114,7 @@ describe('collectModifiers: the one source of multipliers (M1-06)', () => {
   it('farmIncomeRate = incomeRate with the per-building multipliers × incomeMult', () => {
     const s = at({ field: 10, windmill: 25 }, { walls: 4 });
     const m = collectModifiers(s, 0);
-    const expected = incomeRate(s.village.levels, KHORTYTSIA, (id) => m.buildingMult[id]).mul(m.incomeMult);
+    const expected = incomeRate(s.village.levels, KHORTYTSIA, (id) => buildingMultOf(m, id)).mul(m.incomeMult);
     expect(farmIncomeRate(s, m).eq(expected)).toBe(true);
   });
 });
