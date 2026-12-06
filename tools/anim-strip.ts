@@ -1,14 +1,12 @@
 // `pnpm sprites:strip <id>…` (plan ART-06): animation strips for judging motion — one row per
 // `<variant>/<anim>`, frames left to right, each frame composited with its `@shadow` (and `@emissive` on top, ART-16) over a flat grass ground
 // (grass 2, the scene's base) and scaled ×8 with 1-logical-px gaps. Writes reports/sprites/<id>-anim.png.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadPalette } from '../assets-src/gen/lib/palette.ts';
 import { encodePng, type RgbaImage } from './lib/png.ts';
 import { renderGenerator, SpriteBuildError, type FrameImage } from './lib/sprites/atlas.ts';
-import { loadGenerators } from './lib/sprites/load.ts';
+import { loadGenerators, loadSpritePalettes } from './lib/sprites/load.ts';
 
-const PALETTE = 'assets-src/palettes/master.json';
 const OUT = 'reports/sprites';
 const SCALE = 8;
 const GAP = 2;
@@ -82,7 +80,7 @@ function strip(frames: readonly FrameImage[]): RgbaImage {
 }
 
 async function main(): Promise<void> {
-  const palette = loadPalette(JSON.parse(readFileSync(PALETTE, 'utf8')));
+  const palettes = loadSpritePalettes();
   const wanted = process.argv.slice(2);
   if (wanted.length === 0) throw new Error('sprites:strip: name at least one generator id');
   const generators = (await loadGenerators()).filter((g) => wanted.includes(g.id));
@@ -91,7 +89,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   for (const gen of generators) {
     const problems: string[] = [];
-    const frames = renderGenerator(gen, palette, problems);
+    const frames = renderGenerator(gen, palettes.forAtlas(gen.atlas), problems);
     if (problems.length > 0) throw new SpriteBuildError(problems);
     const file = join(OUT, `${gen.id}-anim.png`);
     writeFileSync(file, encodePng(strip(frames)));

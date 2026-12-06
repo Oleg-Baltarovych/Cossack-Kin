@@ -5,22 +5,20 @@
 // The output directory is generated and git-ignored: .png/.json files of atlases that no longer exist are
 // removed. Prints SHA-256 per file (two runs must print the same hashes) and atlas utilisation.
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { loadPalette } from '../assets-src/gen/lib/palette.ts';
 import { atlasIndex, buildAtlases, SpriteBuildError } from './lib/sprites/atlas.ts';
-import { loadGenerators } from './lib/sprites/load.ts';
+import { loadGenerators, loadSpritePalettes } from './lib/sprites/load.ts';
 
-const PALETTE = 'assets-src/palettes/master.json';
 const OUT = 'public/atlases';
 const INDEX = 'index.json';
 
 const sha256 = (data: Buffer | string): string => createHash('sha256').update(data).digest('hex');
 
 async function main(): Promise<void> {
-  const palette = loadPalette(JSON.parse(readFileSync(PALETTE, 'utf8')));
+  const palettes = loadSpritePalettes();
   const generators = await loadGenerators();
-  const atlases = buildAtlases(generators, palette);
+  const atlases = buildAtlases(generators, palettes.master, palettes.lands);
 
   mkdirSync(OUT, { recursive: true });
   const written = new Set<string>();

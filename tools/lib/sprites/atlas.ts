@@ -240,8 +240,16 @@ export function renderGenerator(gen: SpriteGenerator, palette: Palette, problems
   return out;
 }
 
-/** Runs every generator and builds one atlas per `generator.atlas`, sorted by atlas name. */
-export function buildAtlases(generators: readonly SpriteGenerator[], palette: Palette): AtlasOutput[] {
+/**
+ * Runs every generator and builds one atlas per `generator.atlas`, sorted by atlas name. A land atlas in `lands` is
+ * built and checked with its own palette (master + the land's ramps, plan M5 Q13); every other atlas with `palette`.
+ */
+export function buildAtlases(
+  generators: readonly SpriteGenerator[],
+  palette: Palette,
+  lands: ReadonlyMap<string, Palette> = new Map(),
+): AtlasOutput[] {
+  const paletteOf = (atlas: string): Palette => lands.get(atlas) ?? palette;
   const problems: string[] = [];
   const atlases = new Map<string, FrameImage[]>();
   const seen = new Set<string>();
@@ -254,7 +262,7 @@ export function buildAtlases(generators: readonly SpriteGenerator[], palette: Pa
     if (owners.length > 1) problems.push(`standalone atlas ${atlas} holds generators ${owners.join(', ')} (one only)`);
   }
   for (const gen of generators) {
-    for (const frame of renderGenerator(gen, palette, problems)) {
+    for (const frame of renderGenerator(gen, paletteOf(gen.atlas), problems)) {
       const key = `${gen.atlas}:${frame.name}`;
       if (seen.has(key)) {
         problems.push(`duplicate frame ${key}`);
@@ -278,7 +286,7 @@ export function buildAtlases(generators: readonly SpriteGenerator[], palette: Pa
   const out: AtlasOutput[] = [];
   for (const name of [...atlases.keys()].sort()) {
     try {
-      out.push(composeAtlas(name, atlases.get(name) ?? [], palette, standalone.has(name)));
+      out.push(composeAtlas(name, atlases.get(name) ?? [], paletteOf(name), standalone.has(name)));
     } catch (error) {
       if (error instanceof SpriteBuildError) problems.push(...error.problems);
       else throw error;

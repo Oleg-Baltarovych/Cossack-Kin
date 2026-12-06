@@ -1,5 +1,6 @@
 // Master palette for `pnpm sprites` (assets-src/palettes/master.json, art bible). Generators address colors
-// as (ramp, index); OKLab-nearest is only for external RGB sources (.aseprite / .px), plan §0.
+// as (ramp, index); OKLab-nearest is only for external RGB sources (.aseprite / .px), plan §0. A land atlas may add
+// its own ramps (`assets-src/palettes/<land>.json`, `extendPalette`).
 
 export interface Palette {
   /** Ramp names in file order. */
@@ -31,6 +32,35 @@ export function loadPalette(json: unknown): Palette {
     ramps.set(name, values);
   }
   return { rampNames: [...ramps.keys()], ramps, colors };
+}
+
+/** A land's own palette: the master ramps plus the land's (`assets-src/palettes/<land>.json`), for one atlas. */
+export interface LandPalette {
+  readonly atlas: string;
+  readonly palette: Palette;
+}
+
+const hexOf = (rgb: number): string => `#${rgb.toString(16).padStart(6, '0')}`;
+
+/**
+ * Appends a land palette file (`{ atlas, ramps }`) to `base` (plan M5 Q13). The land's ramps come after the master's,
+ * so every master ramp keeps its index; a ramp name or a colour the master already has is an error. The land's ramps
+ * exist for its atlas only: a generator of another atlas that uses one fails on the unknown ramp.
+ */
+export function extendPalette(base: Palette, json: unknown): LandPalette {
+  // Untrusted JSON: the cast only names the fields to read; both stay `unknown` until checked.
+  const file = typeof json === 'object' && json !== null ? (json as { atlas?: unknown; ramps?: unknown }) : {};
+  if (typeof file.atlas !== 'string') throw new Error('land palette: missing "atlas"');
+  const land = loadPalette({ ramps: file.ramps });
+  for (const name of land.rampNames) {
+    if (base.ramps.has(name)) throw new Error(`land palette ${file.atlas}: ramp "${name}" is already in the master`);
+  }
+  for (const rgb of land.colors.keys()) {
+    if (base.colors.has(rgb)) throw new Error(`land palette ${file.atlas}: ${hexOf(rgb)} is already in the master`);
+  }
+  const ramps: Record<string, string[]> = {};
+  for (const [name, colors] of [...base.ramps, ...land.ramps]) ramps[name] = colors.map(hexOf);
+  return { atlas: file.atlas, palette: loadPalette({ ramps }) };
 }
 
 /** OKLab (Björn Ottosson) of a 0xRRGGBB color. */
