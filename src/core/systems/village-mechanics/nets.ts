@@ -12,6 +12,7 @@ import {
   WATER,
   type NetsMechanic,
   type NetsStep,
+  type Tone,
   type ToneId,
   type WaterLevel,
   type WaterLook,
@@ -26,6 +27,23 @@ const MS_PER_SEC = 1000;
 const MS_PER_HOUR = 3_600_000;
 const SEC_PER_MIN = 60;
 const SLOT_MS = WATER.slotSec * MS_PER_SEC;
+const TOTAL_WEIGHT = WATER.levels.reduce((s, l) => s + l.weight, 0);
+
+/** The richest water's numbers (the save gate's bounds on a stored net), once at module load. */
+export const WATER_TOP = {
+  catchPerHour: Math.max(...WATER.levels.map((l) => l.catchPerHour)),
+  ducatMult: Math.max(...WATER.levels.map((l) => l.ducatMult)),
+} as const;
+
+/** The тоня of `id`; undefined for a stale or forged id (the action refuses it, the gate fails it). */
+export const toneOf = (id: unknown): Tone | undefined => NETS.tones.find((t) => t.id === id);
+
+/** The тоня of a typed id (every `ToneId` is in `NETS.tones`: content test). */
+function tone(id: ToneId): Tone {
+  const t = toneOf(id);
+  if (!t) throw new Error(`nets: no тоня ${id}`);
+  return t;
+}
 
 /** A net in the water: its тоня, when it was set and is due, and the catch and ducats fixed at the set. */
 export interface SetNet {
@@ -65,7 +83,7 @@ export function netsStepAt(nets: NetsMechanic['nets'], catchTotal: number): Nets
 /** The water look of slot `index` at mechanic step `step`. */
 function slotLook(seed: number, index: number, step: number): WaterLook {
   const levels: readonly WaterLook[] = WATER.levels;
-  let x = hashUnit(seed, index) * levels.reduce((s, l) => s + l.weight, 0);
+  let x = hashUnit(seed, index) * TOTAL_WEIGHT;
   let open: WaterLook = WATER.levels[0];
   for (const l of levels) {
     if (l.fromStep <= step) open = l;
@@ -114,9 +132,8 @@ export interface NetPreview {
 }
 
 /** The tone's ducats before the water: its loot seconds of the steady income (with the reward floor, like a raid's). */
-export function netBaseDucats(state: GameState, tone: ToneId): Big {
-  const t = NETS.tones.find((x) => x.id === tone) ?? NETS.tones[0];
-  const minutes = t.lootSec / SEC_PER_MIN;
+export function netBaseDucats(state: GameState, id: ToneId): Big {
+  const minutes = tone(id).lootSec / SEC_PER_MIN;
   const g = rewardAmount({ kind: 'incomeMinutes', minutes }, rewardRates(state), landOf(state.village.id));
   return g.currency === 'pysanky' ? Big.ZERO : g.amount;
 }
@@ -126,26 +143,24 @@ export function netBaseDucats(state: GameState, tone: ToneId): Big {
  * slot over [setAt, until] at the step of the moment (the step moves only on a haul); the ducats take the water's mean
  * ducat mult. A land without nets reads as step 1.
  */
-export function netPreview(state: GameState, tone: ToneId): NetPreview {
-  const t = NETS.tones.find((x) => x.id === tone) ?? NETS.tones[0];
+export function netPreview(state: GameState, id: ToneId): NetPreview {
+  const t = tone(id);
   const step = isNetsVillage(state.village) ? stepOf(state.village.mechanic).step : 1;
   const durationMs = t.durationSec * MS_PER_SEC;
   const from = state.time.lastSeen;
   const until = from + durationMs;
   let catchSum = 0;
   let multSum = 0;
-  let top = 0;
   for (let a = from; a < until;) {
     const b = Math.min(until, (Math.floor(a / SLOT_MS) + 1) * SLOT_MS);
     const look = slotLook(state.seed, Math.floor(a / SLOT_MS), step);
     catchSum += ((b - a) / MS_PER_HOUR) * look.catchPerHour;
     multSum += (b - a) * look.ducatMult;
-    top = Math.max(top, look.ducatMult);
     a = b;
   }
-  // A mean never exceeds its largest term; the min only absorbs float rounding (the save gate bounds by the top mult).
-  const waterMult = Math.min(top, multSum / durationMs);
-  return { durationMs, catch: catchSum, waterMult, ducats: netBaseDucats(state, tone).mul(waterMult) };
+  // A mean never exceeds the richest water; the min only absorbs float rounding (the save gate bounds by WATER_TOP).
+  const waterMult = Math.min(WATER_TOP.ducatMult, multSum / durationMs);
+  return { durationMs, catch: catchSum, waterMult, ducats: netBaseDucats(state, id).mul(waterMult) };
 }
 
 const withSlot = (slots: readonly NetSlot[], i: number, slot: NetSlot): NetSlot[] =>
@@ -170,7 +185,7 @@ export function setNets(
   const m = v.mechanic;
   const current = m.slots[slot];
   // A stale or forged тоня id is refused, never a throw.
-  const def = NETS.tones.find((x) => x.id === tone);
+  const def = toneOf(tone);
   if (!Number.isInteger(slot) || current === undefined || def === undefined) return 'range';
   const step = stepOf(m);
   if (slot >= step.nets || def.fromStep > step.step) return 'locked';

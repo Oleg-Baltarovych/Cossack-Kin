@@ -11,7 +11,7 @@ import type { GameState, Stats } from '../state.ts';
 import { bloomStatus, type BloomFacts } from './bloom.ts';
 import { grantReward } from './reward.ts';
 import { netsStepAt } from './village-mechanics/nets.ts';
-import { NETS } from '../../content/villages/velykyi-luh.ts';
+import { landOf } from '../../content/lands.ts';
 
 /** What a trigger reads: the land, the hire and won-raid counters (narrow, so a raw v1 save can be checked too). */
 export type StoryFacts = BloomFacts & { readonly stats: Pick<Stats, 'hires' | 'raidsWon'> };
@@ -34,10 +34,11 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
     // wind has neither (no beat of land 1 asks).
     case 'catch':
       return facts.village.mechanic.kind === 'nets' && facts.village.mechanic.catchTotal >= t.count;
-    case 'mechanicStep':
-      return (
-        facts.village.mechanic.kind === 'nets' && netsStepAt(NETS, facts.village.mechanic.catchTotal).step >= t.step
-      );
+    case 'mechanicStep': {
+      const land = landOf(facts.village.id).mechanic;
+      const m = facts.village.mechanic;
+      return land.kind === 'nets' && m.kind === 'nets' && netsStepAt(land.nets, m.catchTotal).step >= t.step;
+    }
     case 'bloom':
       return bloomStatus(facts).reached;
   }

@@ -10,7 +10,7 @@ import { FARM, OFFLINE, SICH, START, TAP } from '../content/economy.ts';
 import { SAVE_MAX_EXPONENT } from '../content/numbers.ts';
 import { CULTURE_NODES, maxRankByLand, type CultureNodeId } from '../content/culture.ts';
 import { LEGACY_MAX_RANK, LEGACY_NODE_IDS, type LegacyNodeId } from '../content/legacy-tree.ts';
-import { TONE_IDS, WATER } from '../content/villages/velykyi-luh.ts';
+import { TONE_IDS } from '../content/villages/velykyi-luh.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
 import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, tierRank, type RegionId } from '../content/raids.ts';
@@ -23,6 +23,8 @@ import { createRng, type Rng } from './rng.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
 import {
   netBaseDucats,
+  toneOf,
+  WATER_TOP,
   netsStepAt,
   type NetSlot,
   type NetsState,
@@ -704,17 +706,16 @@ function parseNet(
   kind: 'set' | 'ready',
   facts: { readonly time: GameState['time']; readonly step: number },
 ): SetNet {
-  const { nets, water } = landOf('velykyi-luh').mechanic;
   const n = object(value, path, ['tone', 'setAt', 'until', 'catch', 'ducats']);
   const tone = oneOf(n['tone'], `${path}.tone`, TONE_IDS);
-  const def = nets.tones.find((t) => t.id === tone) ?? fail('range', `${path}.tone`);
+  const def = toneOf(tone) ?? fail('range', `${path}.tone`);
   if (def.fromStep > facts.step) fail('range', `${path}.tone`);
   const setAt = int(n['setAt'], `${path}.setAt`, facts.time.created, facts.time.maxSeen);
   const durMs = def.durationSec * MS_PER_SEC;
   const until = int(n['until'], `${path}.until`, setAt + durMs, setAt + durMs);
   if (kind === 'ready' && until > facts.time.maxSeen) fail('range', `${path}.until`);
   // At most the richest water for the whole тоня.
-  const maxCatch = (def.durationSec / SEC_PER_HOUR) * Math.max(...water.levels.map((w) => w.catchPerHour));
+  const maxCatch = (def.durationSec / SEC_PER_HOUR) * WATER_TOP.catchPerHour;
   return {
     tone,
     setAt,
@@ -928,9 +929,8 @@ function parse(raw: unknown): GameState {
 function netDucatsBound(state: GameState): void {
   const m = state.village.mechanic;
   if (m.kind !== 'nets') return;
-  const top = Math.max(...WATER.levels.map((w) => w.ducatMult));
   m.slots.forEach((x, i) => {
-    if (x.kind !== 'idle' && x.net.ducats.gt(netBaseDucats(state, x.net.tone).mul(top)))
+    if (x.kind !== 'idle' && x.net.ducats.gt(netBaseDucats(state, x.net.tone).mul(WATER_TOP.ducatMult)))
       fail('range', `$.village.mechanic.slots.${String(i)}.net.ducats`);
   });
 }
