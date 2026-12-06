@@ -9,6 +9,7 @@ paths:
 - Slot choice (ADR 017): the higher `seq` wins, `lastSeen` only on a tie — never order slots by `lastSeen` first (import and a clock set back make the last write the earlier one). Every write goes through the saver, which continues `seq`.
 - One migration per step: `src/core/save/migrations/NNN-vX-to-vY.ts`, pure function, registered in order. Use `/save-migration`.
 - Every version has a fixture `tests/fixtures/saves/vN.json` captured from a real game state. Fixtures are immutable once committed (hook blocks edits) — they prove old saves still load. Migration code itself may be fixed if buggy.
+- A second fixture of a version (e.g. `v6-land2.json`, a moved game) comes from the same tool with a flag (`capture-save --land2`), every step a real action; `save-fixtures` lists only `vN.json`, so the extra one needs its own loading test.
 - Tests per migration: fixture vN → migrate → expected vN+1 shape; the full chain v1 → latest loads and passes `validateState`.
 - Loading never throws at the player: corrupted slot → other slot → otherwise offer import / fresh start with an explanation.
 - Save from a newer version (downgrade) → never overwrite it; tell the player to update.
