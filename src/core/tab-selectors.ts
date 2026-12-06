@@ -14,13 +14,18 @@ export interface TabMarks {
   readonly culture: boolean;
   /** «Ще»: a quest to claim — only while the sheet is down. */
   readonly more: boolean;
-  /** «Культура» before any branch opens: the branch whose condition the lock names (the tab is still chosen, Q15). */
+  /**
+   * «Культура» while no branch is open and no rank learned: the branch whose condition the lock names (the tab is still
+   * chosen, Q15).
+   */
   readonly cultureLock: CultureBranchId | null;
 }
 
 /** The red dots on the tabs and the culture lock, at the state's clock. */
 export function tabMarks(state: GameState, sheetDown: boolean): TabMarks {
-  const anyOpen = CULTURE_BRANCHES.some((b) => cultureBranchOpen(b, state));
+  // Open with any branch, or any rank learned (land 2 before its own unlocks: the ranks keep working — M5-08).
+  const anyOpen =
+    CULTURE_BRANCHES.some((b) => cultureBranchOpen(b, state)) || Object.values(state.culture).some((r) => r > 0);
   return {
     sich: raidClaimable(state, state.time.lastSeen),
     culture: sheetDown && cultureClaimable(state),

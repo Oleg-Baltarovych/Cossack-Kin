@@ -3,7 +3,7 @@
 // with the shared ×1/×10/×25/Max picker, `base × growth^level` a level. Their effects are not read here: they are
 // sources of `modifierSources` (modifiers.ts), so the engine and the UI breakdown see the same numbers.
 // `CultureBought` / `HeroLevelled` come only from these actions (time never buys).
-import { CULTURE_NODES, type CultureNode, type CultureNodeId } from '../../content/culture.ts';
+import { CULTURE_NODES, maxRankByLand, type CultureNode, type CultureNodeId } from '../../content/culture.ts';
 import { HEROES, type HeroDef, type HeroId } from '../../content/heroes.ts';
 import { landOf } from '../../content/lands.ts';
 import type { Big } from '../big.ts';
@@ -50,7 +50,10 @@ export function culturePrereqMet(node: CultureNode, state: Pick<GameState, 'cult
 export function learnableNode(state: GameState): CultureNode | null {
   return (
     CULTURE_NODES.find(
-      (n) => cultureNodeOpen(n, state) && (state.culture[n.id] ?? 0) < n.maxRank && culturePrereqMet(n, state),
+      (n) =>
+        cultureNodeOpen(n, state) &&
+        (state.culture[n.id] ?? 0) < maxRankByLand(n, state.village.id) &&
+        culturePrereqMet(n, state),
     ) ?? null
   );
 }
@@ -65,7 +68,8 @@ export function buyCulture(s: GameState, id: CultureNodeId): Result | RejectReas
   const node = CULTURE_NODES.find((n) => n.id === id);
   if (!node || !cultureNodeOpen(node, s)) return 'locked';
   const rank = s.culture[id] ?? 0;
-  if (rank >= node.maxRank) return 'max';
+  // The current land's top rank (Q11: deeper ranks from land 2; the save gate takes the deepest of any land).
+  if (rank >= maxRankByLand(node, s.village.id)) return 'max';
   if (!culturePrereqMet(node, s)) return 'prereq';
   const price = culturePrice(node, rank, landOf(s.village.id).gloryScale, steadyModifiers(s).cultureCostMult);
   if (s.currencies.glory.lt(price)) return 'glory';
