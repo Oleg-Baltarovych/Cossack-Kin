@@ -5,6 +5,7 @@ import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -15,7 +16,7 @@ function game(ducats = 1e6): GameState {
     // Every story beat already seen: beats have their own tests (story.test.ts), these are about the economy.
     story: { seen: [...STORY_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(ducats) },
-    village: { ...s.village, levels: { ...s.village.levels, field: 20 } },
+    village: withOwnLevels(s.village, { field: 20 }),
   };
 }
 

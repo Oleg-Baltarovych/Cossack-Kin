@@ -11,6 +11,7 @@ import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { formatBig } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 const HOUR = 3600_000;
@@ -24,7 +25,7 @@ function played(extra: (s: GameState) => GameState = (s) => s): GameState {
   return extra({
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1e6), glory: Big.from(1e6) },
-    village: { ...s.village, levels: { ...s.village.levels, field: 30 } },
+    village: withOwnLevels(s.village, { field: 30 }),
     story: { seen: ['khortytsia.shore'] },
   });
 }

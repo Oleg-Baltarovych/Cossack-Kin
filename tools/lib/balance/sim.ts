@@ -44,7 +44,8 @@ import { bloomStatus } from '../../../src/core/systems/bloom.ts';
 import { chainQuest, choreQuest, questRef } from '../../../src/core/systems/quests.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
 import { canStart, previewRaid } from '../../../src/core/systems/raids.ts';
-import { stormStarts } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { isWindLand, stormStarts } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 const MS = 1000;
 
@@ -428,8 +429,9 @@ export function simulate(options: SimOptions): SimResult {
 
   const advanceTo = (t: number): number => {
     // A storm seen with a windmill standing (on- or offline) is a novelty of the session it is seen in.
-    if (!seen.has('firstStorm:') && state.village.levels.windmill > 0) {
-      const storms = stormStarts(state.seed, state.time.lastSeen, t, landOf(state.village.id));
+    const land = landOf(state.village.id);
+    if (!seen.has('firstStorm:') && isWindLand(land) && levelOf(state.village, land.mechanic.building) > 0) {
+      const storms = stormStarts(state.seed, state.time.lastSeen, t, land);
       const first = storms[0];
       if (first !== undefined) note(first, 'firstStorm');
     }

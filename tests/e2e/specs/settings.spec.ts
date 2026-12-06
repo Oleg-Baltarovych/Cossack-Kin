@@ -14,6 +14,7 @@ import { openMorePage } from '../helpers/more.ts';
 import { closeBeat, closeWelcome } from '../helpers/story.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady, waitReady } from '../helpers/world.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 const URL = '/?time=13:00&seed=5&ui=1';
 
@@ -138,7 +139,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
 
     // Play on: a field bought.
     await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }));
-    expect((await gameState(page)).village.levels.field).toBe(1);
+    expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
 
     const chooser = page.waitForEvent('filechooser');
     await saveGroup(settings).getByRole('button', { name: 'Відкрити файл' }).click();
@@ -153,13 +154,14 @@ test.describe('UI-12 export / import / reset through the page', () => {
     await expect(saveStatus(settings)).toHaveText('Гру імпортовано.');
 
     const after = await gameState(page);
-    expect([after.seed, after.village.levels.field, after.stats.purchases]).toEqual([before.seed, 0, 0]);
+    expect([after.seed, levelOf(after.village, 'field'), after.stats.purchases]).toEqual([before.seed, 0, 0]);
     const saved = await stored(page);
     expect(saved.prefs).toBe(prefs);
-    expect(newestSaved(saved)?.village.levels.field).toBe(0);
+    const newest = newestSaved(saved);
+    expect(newest && levelOf(newest.village, 'field')).toBe(0);
     await page.reload();
     await waitReady(page);
-    expect((await gameState(page)).village.levels.field).toBe(0);
+    expect(levelOf((await gameState(page)).village, 'field')).toBe(0);
     expect((await stored(page)).prefs).toBe(prefs);
   });
 
@@ -186,7 +188,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
     await win.getByRole('button', { name: 'Yes, import' }).click();
     await expect(saveStatus(settings)).toHaveText('Game imported.');
     const after = await gameState(page);
-    expect([after.seed, after.village.levels.field]).toEqual([before.seed, 0]);
+    expect([after.seed, levelOf(after.village, 'field')]).toEqual([before.seed, 0]);
   });
 
   test('refusals name their reason and overwrite nothing (slots and prefs byte for byte)', async ({ page }) => {
@@ -235,7 +237,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
     // Esc on the first window: nothing happens.
     await page.keyboard.press('Escape');
     await expect(first).toBeHidden();
-    expect((await gameState(page)).village.levels.field).toBe(1);
+    expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
 
     await settings.getByRole('button', { name: 'Скинути прогрес' }).click();
     await first.getByRole('button', { name: 'Далі до скидання' }).click();
@@ -244,7 +246,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
     await second.getByRole('button', { name: 'Так, скинути прогрес' }).click();
     await closeBeat(page, 'Берег Дніпра');
     const fresh = await gameState(page);
-    expect([fresh.village.levels.field, fresh.stats.purchases]).toEqual([0, 0]);
+    expect([levelOf(fresh.village, 'field'), fresh.stats.purchases]).toEqual([0, 0]);
     expect(fresh.seed).not.toBe(old.seed);
     expect(fresh.settings).toEqual(old.settings);
     const saved = await stored(page);

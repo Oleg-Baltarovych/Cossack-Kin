@@ -13,11 +13,18 @@ import { landOf } from '../content/lands.ts';
 import { Big } from './big.ts';
 import type { GameEvent } from './events.ts';
 import { collectModifiers, farmIncomeRate } from './modifiers.ts';
-import type { GameState } from './state.ts';
+import type { GameState, VillageState } from './state.ts';
+import { levelOf } from './levels.ts';
 import { gloryRate } from './systems/army.ts';
 import { returnRaids, type RaidReturn } from './systems/raids.ts';
 import { checkStory } from './systems/story.ts';
-import { stormsSurvivedDuring, windAt, windBreakpoints } from './systems/village-mechanics/wind.ts';
+import {
+  isWindLand,
+  isWindVillage,
+  stormsSurvivedDuring,
+  windAt,
+  windBreakpoints,
+} from './systems/village-mechanics/wind.ts';
 
 const MS_PER_SEC = 1000;
 
@@ -52,15 +59,20 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
   const from = state.time.lastSeen;
   // A non-finite clock is invalid input: Infinity would never end the wind scan, NaN would poison lastSeen.
   if (!Number.isFinite(now) || now <= from) return { state, events: [] };
-  const village = landOf(state.village.id);
-  const windmill = state.village.levels.windmill;
-  const cuts = windBreakpoints(state.seed, from, now, village);
-  const events: WindChanged[] = cuts.map((at) => ({
-    type: 'WindChanged',
-    at,
-    from: windAt(state.seed, at - 1, village),
-    to: windAt(state.seed, at, village),
-  }));
+  const land = landOf(state.village.id);
+  // A land without wind (land 2: its water comes with M5-07) has no wind breakpoints and no storms.
+  const wind = isWindLand(land) ? land : null;
+  const windmill = wind === null ? 0 : levelOf(state.village, wind.mechanic.building);
+  const cuts = wind === null ? [] : windBreakpoints(state.seed, from, now, wind);
+  const events: WindChanged[] =
+    wind === null
+      ? []
+      : cuts.map((at) => ({
+          type: 'WindChanged',
+          at,
+          from: windAt(state.seed, at - 1, wind),
+          to: windAt(state.seed, at, wind),
+        }));
   let ducats = Big.ZERO;
   let glory = Big.ZERO;
   let storms = 0;
@@ -72,7 +84,7 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
       const sec = (t1 - t0) / MS_PER_SEC;
       ducats = ducats.add(farmIncomeRate(state, mods).mul(sec));
       glory = glory.add(gloryRate(state, mods).mul(sec));
-      storms += stormsSurvivedDuring(state.seed, t0, t1, windmill, village);
+      if (wind !== null) storms += stormsSurvivedDuring(state.seed, t0, t1, windmill, wind);
     }
     t0 = t1;
   }
@@ -85,12 +97,14 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
         ducats: state.currencies.ducats.add(ducats),
         glory: state.currencies.glory.add(glory),
       },
-      village: {
-        ...state.village,
-        lifetimeDucats: state.village.lifetimeDucats.add(ducats),
-        mechanic: { ...state.village.mechanic, stormsSurvived: state.village.mechanic.stormsSurvived + storms },
-      },
+      village: withStorms({ ...state.village, lifetimeDucats: state.village.lifetimeDucats.add(ducats) }, storms),
     },
     events,
   };
+}
+
+/** `village` with `storms` more weathered (a land of the wind); any other land's mechanic is left as it is. */
+function withStorms(village: VillageState, storms: number): VillageState {
+  if (!isWindVillage(village)) return village;
+  return { ...village, mechanic: { ...village.mechanic, stormsSurvived: village.mechanic.stormsSurvived + storms } };
 }

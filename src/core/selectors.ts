@@ -8,7 +8,7 @@ import { DEFENCE, FARM, FOOD, SICH, TIER_LEVELS, type Milestone } from '../conte
 import { CULTURE_BRANCHES, CULTURE_NODES, type CultureNodeId, type CultureUnlock } from '../content/culture.ts';
 import type { HeroId } from '../content/heroes.ts';
 import { SICH_BUILDINGS, type SichBuildingId, type SichUnlock } from '../content/sich.ts';
-import { landOf, type BuildingId } from '../content/lands.ts';
+import { BUILDING_IDS, landOf, type BuildingId } from '../content/lands.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
 import { Big } from './big.ts';
 import { offer, prodRate, tier, type BuyMode } from './economy.ts';
@@ -24,9 +24,9 @@ import {
   sichUnlocked,
 } from './modifiers.ts';
 import type { GameEvent } from './events.ts';
-import type { GameState, VillageBuildingId } from './state.ts';
+import type { GameState } from './state.ts';
 import { armyPower, gloryRate, hireLimit, INFANTRY } from './systems/army.ts';
-import { windLookAt } from './systems/village-mechanics/wind.ts';
+import { windLevelOf } from './systems/village-mechanics/wind.ts';
 import { PLOT_VARIANTS, VARIANT_SALT, type VariantPlot } from '../content/variants.ts';
 import { effectPercent } from './percent.ts';
 import { pickStable } from './rng.ts';
@@ -60,7 +60,8 @@ export interface HudView {
   readonly power: number;
   /** Income bonus from defence, in percent (`defenceView`'s total). */
   readonly defencePct: number;
-  readonly wind: WindLevel;
+  /** The wind of the moment; null in a land without wind (land 2, M5-07 gives it its water). */
+  readonly wind: WindLevel | null;
 }
 
 export interface DefenceView {
@@ -98,7 +99,7 @@ export function hudView(state: GameState): HudView {
     // = the raid board's power (steady mods): the wind moves only the windmill's income, never powerMult.
     power: armyPower(state, mods),
     defencePct: defenceView(state).incomePct,
-    wind: windLookAt(state.seed, state.time.lastSeen, landOf(state.village.id)).id,
+    wind: windLevelOf(state),
   };
 }
 
@@ -237,11 +238,12 @@ export function hireView(state: GameState, mode: BuyMode): HireView {
  * Visual tier per building (SPEC §6.5; plans M1-19, M2-05): 0 = empty plot, then the tier levels reached
  * (content TIER_LEVELS: I at level 1). Render draws a plot's look from this alone (layout `TierSprite`).
  */
-export type VisualTiers = Readonly<Record<VillageBuildingId | SichBuildingId, number>>;
+export type VisualTiers = Readonly<Record<BuildingId | SichBuildingId, number>>;
 
 export function visualTiers(state: GameState): VisualTiers {
-  const out: Partial<Record<VillageBuildingId | SichBuildingId, number>> = {};
-  for (const b of landOf(state.village.id).buildings) out[b.id] = tier(levelOf(state.village, b.id), TIER_LEVELS.farm);
+  const out: Partial<Record<BuildingId | SichBuildingId, number>> = {};
+  // Every land's id (another land's building stands nowhere here: 0), so a plot of any layout reads a number.
+  for (const id of BUILDING_IDS) out[id] = tier(levelOf(state.village, id), TIER_LEVELS.farm);
   for (const b of SICH_BUILDINGS) {
     // Like collectModifiers: a locked building's level (only a crafted save can hold one) counts for nothing.
     out[b.id] = sichUnlocked(b, state) ? tier(state.village.sichLevels[b.id], TIER_LEVELS.sich) : 0;
@@ -384,7 +386,7 @@ export function stripQuestKind(state: GameState): QuestKind {
  * (`none`, also a chain that is through). The UI maps it to a tab, a lit row and the camera; it decides nothing.
  */
 export type QuestTarget =
-  | { readonly kind: 'farm'; readonly id: VillageBuildingId }
+  | { readonly kind: 'farm'; readonly id: BuildingId }
   | {
       readonly kind: 'sich';
       readonly id: SichBuildingId;

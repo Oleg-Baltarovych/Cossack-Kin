@@ -6,7 +6,8 @@
 // end) and stays as committed — fixtures are immutable; this path is for the next version's fixture.
 // v5 (M4-04): the bot's game carries a hero (the otaman of «Рада на майдані»); culture ranks come from the bot's own
 // policy (M4-09; `v5.json` was captured with the stand-in before it and stays as committed).
-//   node tools/capture-save.ts --seed 7 --days 3 --out tests/fixtures/saves/v5.json
+// v6 (M5-06): land 1 still — resettling comes with M5-08; then a second fixture `v6-land2.json` (land 2, nets set).
+//   node tools/capture-save.ts --seed 7 --days 8 --out tests/fixtures/saves/v6.json
 import { existsSync, writeFileSync } from 'node:fs';
 import { RAIDS } from '../src/content/raids.ts';
 import { applyAction } from '../src/core/actions.ts';
@@ -54,5 +55,5 @@ if (Object.keys(final.heroes).length === 0) throw new Error('capture: no hero ar
 const seq = 1;
 writeFileSync(out, `${encodeSave(final, seq)}\n`);
 console.log(
-  `wrote ${out}: seed ${String(seed)}, ${String(days)} days, field ${String(final.village.levels.field)}, raids ${final.raids.slots.map((x) => x.kind).join('/')}, heroes ${JSON.stringify(final.heroes)}, culture ${JSON.stringify(final.culture)}, chain ${JSON.stringify(final.quests.chain)}`,
+  `wrote ${out}: seed ${String(seed)}, ${String(days)} days, land ${final.village.id}, levels ${JSON.stringify(final.village.levels)}, raids ${final.raids.slots.map((x) => x.kind).join('/')}, heroes ${JSON.stringify(final.heroes)}, culture ${JSON.stringify(final.culture)}, chain ${JSON.stringify(final.quests.chain)}`,
 );

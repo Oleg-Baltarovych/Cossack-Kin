@@ -22,6 +22,8 @@ import {
 import { calendarSessions, renderReport, evaluate } from '../../../tools/lib/balance/report.ts';
 import { simulate } from '../../../tools/lib/balance/sim.ts';
 import { landOf } from '../../../src/content/lands.ts';
+import { withOwnLevels } from '../core/land1.ts';
+import { land1, type Land1Village } from '../core/land1.ts';
 
 /** Land 1's glory price scale: these states are in Khortytsia. */
 const G1 = landOf('khortytsia').gloryScale;
@@ -53,11 +55,11 @@ function mid({
   culture?: GameState['culture'];
 } = {}): GameState {
   const s = createInitialState({ seed: 3, now: T0 });
-  const levels = Object.fromEntries(Object.keys(s.village.levels).map((id) => [id, 15])) as typeof s.village.levels;
+  const levels = Object.fromEntries(Object.keys(s.village.levels).map((id) => [id, 15])) as Land1Village['levels'];
   return {
     ...s,
     currencies: { ...s.currencies, glory: Big.from(glory) },
-    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, kurins: 12, maidan: 12 } },
+    village: { ...land1(s.village), levels, sichLevels: { ...s.village.sichLevels, kurins: 12, maidan: 12 } },
     army: { ...s.army, infantry: 20 },
     heroes,
     culture,
@@ -128,7 +130,7 @@ describe('cultureChoice: the bot policy', () => {
   /** «Музика» closed (no tavern): the otaman is the only candidate; the army makes his level pay back. */
   const otamanOnly = (glory: number, ok?: (x: GameState) => boolean): GameState => {
     const base = mid({ heroes: { otaman: 1 }, glory });
-    return paying({ ...base, village: { ...base.village, levels: { ...base.village.levels, tavern: 0 } } }, ok);
+    return paying({ ...base, village: withOwnLevels(base.village, { tavern: 0 }) }, ok);
   };
   const ONE: Action = { type: 'levelHero', id: 'otaman', mode: 1 };
   const otaman = HEROES.find((h) => h.id === 'otaman');
@@ -194,7 +196,7 @@ describe('cultureChoice: the bot policy', () => {
     const s: GameState = {
       ...base,
       army: { ...base.army, infantry: 0 },
-      village: { ...base.village, levels: { ...base.village.levels, tavern: 0 } },
+      village: withOwnLevels(base.village, { tavern: 0 }),
       quests: {
         ...base.quests,
         chores: { ...base.quests.chores, base: base.stats.heroLevels + short - choreQuest(base).target },

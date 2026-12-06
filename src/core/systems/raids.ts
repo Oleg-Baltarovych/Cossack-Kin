@@ -13,6 +13,8 @@
 // lootMult and relicChanceMult are the steady Modifiers' (treasury, relics: only via collectModifiers) + the rumour's
 // share. Relic and pysanky chances are clamped to 1 after the multipliers. Everything random is drawn once at start from
 // `state.rng`, always the same number of draws in the same order (ROLL_DRAWS) — that order is frozen (golden test).
+// The pity moves on the claim, not at the start (save v6, Q15; `claimedPity`): «реліквія близько» never tells how a
+// raid still on the road went.
 // The daily board is not state: a pure function of (seed, day), day = the quest day (`questDay`, §3.9).
 import {
   BOARD,
@@ -76,7 +78,7 @@ export interface RaidsState {
   readonly slots: readonly RaidSlot[];
   /** The quest day whose rumour was used (−1: never). */
   readonly rumorDay: number;
-  /** Qualifying successes without a relic since the last find (Q5, Q16). */
+  /** Qualifying successes without a relic claimed since the last find (Q5, Q16; v6: counted on the claim, Q15). */
   readonly pity: number;
 }
 
@@ -343,14 +345,14 @@ function draws(rng0: Rng): { u: readonly [number, number, number, number, number
 /**
  * Rolls a raid of `tier` started at `now` (ms): success, pysanky and relic from `state.rng`, loot at the steady rates
  * (the card's numbers, `previewRaid`). `state` must already be advanced to `now` (the startRaid action calls it after
- * `advance`, M3-05): the board day and the rumour come from `maxSeen`. Returns the roll, the advanced RNG, the new
- * pity counter and the new `rumorDay` (the action stores all four). Does not check `canStart`.
+ * `advance`, M3-05): the board day and the rumour come from `maxSeen`. Returns the roll, the advanced RNG and the new
+ * `rumorDay` (the action stores all three; the pity waits for the claim, `claimedPity`). Does not check `canStart`.
  */
 export function rollRaid(
   state: GameState,
   tier: RaidTierId,
   now: number,
-): { roll: RaidRoll; rng: Rng; pity: number; rumorDay: number } {
+): { roll: RaidRoll; rng: Rng; rumorDay: number } {
   const pre = previewRaid(state, tier);
   const { u, rng } = draws(state.rng);
   const [uSuccess, uPysanky, uCount, uRelic, uWhich] = u;
@@ -358,7 +360,6 @@ export function rollRaid(
   const { min, max } = RAIDS.pysanky;
   const pysanky = success && uPysanky < pre.pysankyChance ? min + Math.floor(uCount * (max - min + 1)) : 0;
   const relic = success && uRelic < pre.relicChance ? pickRelic(heldRelics(state), tier, uWhich) : null;
-  const pity = relic !== null ? 0 : success && pre.pityCounts ? state.raids.pity + 1 : state.raids.pity;
   const amounts = success ? pre.success : pre.failure;
   return {
     roll: {
@@ -372,7 +373,6 @@ export function rollRaid(
       loot: { ducats: amounts.ducats, glory: amounts.glory, pysanky, relic },
     },
     rng,
-    pity,
     rumorDay: pre.rumor !== null ? questDay(state) : state.raids.rumorDay,
   };
 }
@@ -384,8 +384,8 @@ const withSlot = (slots: readonly RaidSlot[], i: number, slot: RaidSlot): RaidSl
 
 /**
  * Sends a raid of `tier` from `slot` at `at` — the action's effective time (the state is advanced to it, so `at` lies
- * in [created, maxSeen]; never a raw clock behind the game's time). Stores the roll, the RNG, pity and rumorDay of
- * `rollRaid`, counts it sent. A refusal is its reason; the caller keeps the state.
+ * in [created, maxSeen]; never a raw clock behind the game's time). Stores the roll, the RNG and rumorDay of
+ * `rollRaid`, counts it sent; the pity stays (it moves on the claim). A refusal is its reason; the caller keeps the state.
  */
 export function startRaid(
   state: GameState,
@@ -397,12 +397,12 @@ export function startRaid(
   if (!isRaidTierId(tier)) return 'range';
   const check = canStart(state, slot, tier);
   if (!check.ok) return check.reason;
-  const { roll, rng, pity, rumorDay } = rollRaid(state, tier, at);
+  const { roll, rng, rumorDay } = rollRaid(state, tier, at);
   return {
     state: {
       ...state,
       rng,
-      raids: { slots: withSlot(state.raids.slots, slot, { kind: 'running', raid: roll }), rumorDay, pity },
+      raids: { ...state.raids, slots: withSlot(state.raids.slots, slot, { kind: 'running', raid: roll }), rumorDay },
       stats: { ...state.stats, raidsSent: state.stats.raidsSent + 1 },
     },
     events: [{ type: 'RaidStarted', slot, region: roll.region, tier, returnAt: roll.returnAt }],
@@ -442,6 +442,20 @@ export function returnRaids(state: GameState, upTo: number): { state: GameState;
 
 type Claimed = { state: GameState; events: GameEvent[] };
 
+/**
+ * The pity once `raid` is claimed (save v6, Q15, M4 deferred #15): a relic found → 0; a success of a tier that counts
+ * (≥ `pityMinTier`, a relic still left for it among those held now — found or in a slot) → + 1, kept below the
+ * threshold of the relics held (two raids on the road may both come back without one: the next qualifying success
+ * is sure either way, and the gate's bound holds); anything else leaves it. `state` is the state before the claim.
+ */
+export function claimedPity(state: GameState, raid: RaidRoll): number {
+  const { pity } = state.raids;
+  if (raid.loot.relic !== null) return 0;
+  const held = heldRelics(state);
+  if (!raid.success || !pityCounts(raid.tier) || unfound(held, raid.tier).length === 0) return pity;
+  return Math.min(pity + 1, pityThreshold(held.length) - 1);
+}
+
 /** Grants the returned `raid` of `slot`: its loot exactly as rolled (shown = granted), its relic; the slot is free. */
 function grantRaid(state: GameState, slot: number, raid: RaidRoll): Claimed {
   const { success, loot } = raid;
@@ -471,7 +485,11 @@ function grantRaid(state: GameState, slot: number, raid: RaidRoll): Claimed {
       village: { ...state.village, lifetimeDucats: state.village.lifetimeDucats.add(loot.ducats) },
       // `heldRelics` kept the roll off every relic found or in a slot: no duplicate to drop here.
       relics: loot.relic === null ? state.relics : [...state.relics, loot.relic],
-      raids: { ...state.raids, slots: withSlot(state.raids.slots, slot, { kind: 'idle' }) },
+      raids: {
+        ...state.raids,
+        slots: withSlot(state.raids.slots, slot, { kind: 'idle' }),
+        pity: claimedPity(state, raid),
+      },
       stats: {
         ...state.stats,
         raidsDone: state.stats.raidsDone + 1,

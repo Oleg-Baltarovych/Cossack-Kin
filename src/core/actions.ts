@@ -19,7 +19,7 @@ import { Big } from './big.ts';
 import { bulkCost, buyCount, tier, type BuyMode } from './economy.ts';
 import type { GameEvent, RejectReason } from './events.ts';
 import { collectModifiers, farmIncomeRate, sichUnlocked } from './modifiers.ts';
-import { levelOf } from './levels.ts';
+import { levelOf, withLevel } from './levels.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
 import { creditReport } from './offline.ts';
 import { canHire } from './systems/army.ts';
@@ -92,7 +92,7 @@ function buyBuilding(
         ...s.currencies,
         ducats: s.currencies.ducats.sub(bulkCost(b, level, n, village.scale, mods.costMult)),
       },
-      village: { ...s.village, levels: { ...s.village.levels, [b.id]: to } },
+      village: withLevel(s.village, b.id, to),
       stats: { ...s.stats, purchases: s.stats.purchases + 1, levelsBought: s.stats.levelsBought + n },
     },
     events,
@@ -192,6 +192,7 @@ function setSettings(s: GameState, a: Extract<Action, { type: 'setSettings' }>):
     state: {
       ...s,
       settings: {
+        ...s.settings,
         lang: a.lang ?? s.settings.lang,
         numberFormat: a.numberFormat ?? s.settings.numberFormat,
         tzOffsetMin: tz,

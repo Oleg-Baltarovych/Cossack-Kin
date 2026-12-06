@@ -9,6 +9,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 const HOUR = 3600_000;
@@ -23,7 +24,7 @@ function away(hired: boolean): GameState {
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1e6) },
-    village: { ...s.village, levels: { ...s.village.levels, field: 30 } },
+    village: withOwnLevels(s.village, { field: 30 }),
     army: { infantry: hired ? 3 : 0 },
     stats: { ...s.stats, hires: hired ? 3 : 0, raidsSent: 1 },
     story: { seen: hired ? ['khortytsia.shore'] : ['khortytsia.shore', 'khortytsia.messenger'] },

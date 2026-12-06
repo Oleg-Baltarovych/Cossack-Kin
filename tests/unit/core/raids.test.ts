@@ -11,14 +11,19 @@ import { dayAt } from '../../../src/core/systems/quests.ts';
 import {
   canStart,
   chance,
+  claimRaid,
+  claimedPity,
   lootOf,
   pickRelic,
   previewRaid,
   raidBoard,
   raidPower,
   rollRaid,
+  startRaid,
+  type RaidRoll,
   type RaidSlot,
 } from '../../../src/core/systems/raids.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const MIN = 60_000;
@@ -52,7 +57,7 @@ function raidState(
     ...s,
     rng: o.rngSeed === undefined ? s.rng : createRng(o.rngSeed),
     time: { ...s.time, lastSeen: maxSeen, maxSeen },
-    village: { ...s.village, levels: { ...s.village.levels, ...o.levels } },
+    village: withOwnLevels(s.village, { ...o.levels }),
     army: { infantry: o.infantry ?? 0 },
     raids: { slots: o.slots ?? [IDLE, IDLE, IDLE], rumorDay: o.rumorDay ?? -1, pity: o.pity ?? 0 },
     relics: o.relics ?? [],
@@ -60,6 +65,18 @@ function raidState(
 }
 
 const FARM = { field: 30, garden: 12, windmill: 8 } as const;
+
+/** The pity after `roll` (rolled on `s`) comes back in slot 0 and is claimed (v6: the claim moves the pity, Q15). */
+function pityOnClaim(s: GameState, roll: RaidRoll): number {
+  const back: GameState = {
+    ...s,
+    raids: { ...s.raids, slots: [{ kind: 'returned', raid: roll }, IDLE, IDLE] },
+    stats: { ...s.stats, raidsSent: s.stats.raidsSent + 1 },
+  };
+  const r = claimRaid(back, 0);
+  if (typeof r === 'string') throw new Error(r);
+  return r.state.raids.pity;
+}
 
 /** The first day from `from` whose rumour sits on `tier` (seed of `raidState`). */
 function rumorDayOf(seed: number, tier: RaidTierId, from: number): number {
@@ -134,14 +151,16 @@ describe('rollRaid', () => {
       const out: string[] = [];
       for (let i = 0; i < 5; i++) {
         const r = rollRaid(s, 'h1', T0);
+        // Each raid claimed before the next starts (the pity moves on the claim, v6).
+        const pity = pityOnClaim(s, r.roll);
         const l = r.roll.loot;
         out.push(
           [r.roll.region, r.roll.success, r.roll.rumor, l.ducats.toString(), l.glory.toString()]
-            .concat(String(l.pysanky), String(l.relic), String(r.pity), String(r.rng.state))
+            .concat(String(l.pysanky), String(l.relic), String(pity), String(r.rng.state))
             .map(String)
             .join(':'),
         );
-        s = { ...s, rng: r.rng, raids: { ...s.raids, pity: r.pity } };
+        s = { ...s, rng: r.rng, raids: { ...s.raids, pity } };
       }
       return out;
     });
@@ -244,7 +263,7 @@ describe('pity (Q5, Q16)', () => {
         const r = rollRaid(s, minTier, T0);
         expect(r.roll.success).toBe(true);
         expect(r.roll.loot.relic).not.toBeNull();
-        expect(r.pity).toBe(0);
+        expect(pityOnClaim(s, r.roll)).toBe(0);
       }
     }
   });
@@ -253,11 +272,12 @@ describe('pity (Q5, Q16)', () => {
     const p = tierOf(minTier).power;
     let without = 0;
     for (let seed = 1; seed <= 200; seed++) {
-      const r = rollRaid(raidState({ rngSeed: seed, infantry: p, pity: sure(0) - 1 }), minTier, T0);
+      const s = raidState({ rngSeed: seed, infantry: p, pity: sure(0) - 1 });
+      const r = rollRaid(s, minTier, T0);
       if (r.roll.loot.relic === null) {
         without++;
-        expect(r.pity).toBe(sure(0));
-      } else expect(r.pity).toBe(0);
+        expect(pityOnClaim(s, r.roll)).toBe(sure(0));
+      } else expect(pityOnClaim(s, r.roll)).toBe(0);
     }
     expect(without).toBeGreaterThan(0);
   });
@@ -266,10 +286,11 @@ describe('pity (Q5, Q16)', () => {
     const p = tierOf(minTier).power;
     let failures = 0;
     for (let seed = 1; seed <= 200; seed++) {
-      const r = rollRaid(raidState({ rngSeed: seed, infantry: p / 2, pity: sure(0) }), minTier, T0);
+      const s = raidState({ rngSeed: seed, infantry: p / 2, pity: sure(0) });
+      const r = rollRaid(s, minTier, T0);
       if (!r.roll.success) {
         failures++;
-        expect(r.pity).toBe(sure(0));
+        expect(pityOnClaim(s, r.roll)).toBe(sure(0));
         expect(r.roll.loot.relic).toBeNull();
         expect(r.roll.loot.pysanky).toBe(0);
       }
@@ -279,9 +300,10 @@ describe('pity (Q5, Q16)', () => {
 
   it('with every relic found the counter stays frozen on qualifying successes', () => {
     for (let seed = 1; seed <= 100; seed++) {
-      const r = rollRaid(raidState({ rngSeed: seed, infantry: 900, relics: RELIC_IDS, pity: 2 }), 'h8', T0);
+      const s = raidState({ rngSeed: seed, infantry: 900, relics: RELIC_IDS, pity: 2 });
+      const r = rollRaid(s, 'h8', T0);
       expect(r.roll.success).toBe(true);
-      expect(r.pity).toBe(2);
+      expect(pityOnClaim(s, r.roll)).toBe(2);
     }
     expect(previewRaid(raidState({ infantry: 900, relics: RELIC_IDS }), 'h8').pityCounts).toBe(false);
     expect(previewRaid(raidState({ infantry: 900 }), 'h8').pityCounts).toBe(true);
@@ -289,10 +311,57 @@ describe('pity (Q5, Q16)', () => {
   });
 
   it('tiers below pityMinTier neither count nor guarantee', () => {
-    const r = rollRaid(raidState({ rngSeed: 1, infantry: 5, pity: sure(0) }), 'm5', T0);
+    const s = raidState({ rngSeed: 1, infantry: 5, pity: sure(0) });
+    const r = rollRaid(s, 'm5', T0);
     expect(r.roll.success).toBe(true);
     expect(r.roll.loot.relic).toBeNull();
-    expect(r.pity).toBe(sure(0));
+    expect(pityOnClaim(s, r.roll)).toBe(sure(0));
+  });
+
+  it('v6 (Q15): the start leaves the pity; only the claim moves it — a raid on the road tells nothing', () => {
+    const p = tierOf(minTier).power;
+    let checked = 0;
+    for (let seed = 1; seed <= 50; seed++) {
+      const s = raidState({ rngSeed: seed, infantry: p, pity: sure(0) - 1 });
+      const started = startRaid(s, 0, minTier, T0);
+      if (typeof started === 'string') throw new Error(started);
+      const slot = started.state.raids.slots[0];
+      if (slot?.kind !== 'running' || slot.raid.loot.relic !== null) continue;
+      expect(slot.raid.success).toBe(true);
+      // Away: the pity and the next card are as before the start (before v6 they said «близько» already).
+      expect(started.state.raids.pity).toBe(sure(0) - 1);
+      expect(previewRaid(started.state, minTier).relicSure).toBe(false);
+      // Back and claimed: now it counts.
+      expect(pityOnClaim(s, slot.raid)).toBe(sure(0));
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('two raids back without a relic at one short of the threshold: the claims stop at threshold − 1 (the gate bound)', () => {
+    const p = tierOf(minTier).power;
+    let checked = 0;
+    for (let seed = 1; seed <= 200 && checked < 5; seed++) {
+      const s = raidState({ rngSeed: seed, infantry: p, pity: sure(0) - 1 });
+      const a = rollRaid(s, minTier, T0);
+      const b = rollRaid({ ...s, rng: a.rng }, minTier, T0);
+      if (a.roll.loot.relic !== null || b.roll.loot.relic !== null) continue;
+      expect(a.roll.success && b.roll.success).toBe(true);
+      const both: GameState = {
+        ...s,
+        rng: b.rng,
+        raids: { ...s.raids, slots: [{ kind: 'returned', raid: a.roll }, { kind: 'returned', raid: b.roll }, IDLE] },
+        stats: { ...s.stats, raidsSent: 2 },
+      };
+      expect(claimedPity(both, a.roll)).toBe(sure(0));
+      const one = claimRaid(both, 0);
+      if (typeof one === 'string') throw new Error(one);
+      const two = claimRaid(one.state, 1);
+      if (typeof two === 'string') throw new Error(two);
+      expect(two.state.raids.pity).toBe(sure(0));
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('relicSure in the preview is exactly the guaranteed case', () => {
@@ -315,7 +384,7 @@ describe('concurrent raids (relics held in slots)', () => {
     const s2: GameState = {
       ...first,
       rng: r1.rng,
-      raids: { ...first.raids, pity: r1.pity, slots: [{ kind, raid: r1.roll }, IDLE, IDLE] },
+      raids: { ...first.raids, slots: [{ kind, raid: r1.roll }, IDLE, IDLE] },
     };
     return { r1, s2 };
   }

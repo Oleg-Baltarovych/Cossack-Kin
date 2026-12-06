@@ -15,6 +15,8 @@ import { gloryRate } from '../../../src/core/systems/army.ts';
 import { dueBeats } from '../../../src/core/systems/story.ts';
 import { grantReward, rewardAmount, rewardRates, type Granted } from '../../../src/core/systems/reward.ts';
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { withOwnLevels } from './land1.ts';
+import { land1, type Land1Village } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -27,7 +29,7 @@ function wealthy(seed = 5): GameState {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1e30), glory: Big.from(1e30) },
     village: {
-      ...s.village,
+      ...land1(s.village),
       levels: { field: 30, garden: 30, apiary: 30, windmill: 30, potter: 20, smithy: 10, tavern: 5, fair: 1 },
     },
   };
@@ -41,13 +43,13 @@ const WINS = LAND1_BEATS.reduce((n, b) => (b.trigger.kind === 'raidsWon' ? Math.
 /** A mid game whose beats (all but the start) are due but not fired: what an online or offline step must fire. */
 function pending(seed = 9): GameState {
   const s = wealthy(seed);
-  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 25])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 25])) as Land1Village['levels'];
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(5000), glory: Big.from(300) },
     army: { infantry: 12 },
     stats: { ...s.stats, hires: 12, raidsSent: WINS, raidsDone: WINS, raidsWon: WINS },
-    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, maidan: 10, church: 1, kurins: 4 } },
+    village: { ...land1(s.village), levels, sichLevels: { ...s.village.sichLevels, maidan: 10, church: 1, kurins: 4 } },
   };
 }
 
@@ -284,12 +286,18 @@ describe('stats (M2-22, SPEC §3.10)', () => {
       // Nor a culture or hero one (v5 counters, M4-04).
       cultureRanks: 0,
       heroLevels: 0,
+      // Nor a resettling, legacy or nets one (v6 counters, M5-06).
+      resettles: 0,
+      regaliaEarned: 0,
+      legacyRanks: 0,
+      netsSet: 0,
+      netsHauled: 0,
     });
   });
 
   it('a buy capped by the level maximum counts only the levels bought', () => {
     const w = wealthy();
-    const s = { ...w, village: { ...w.village, levels: { ...w.village.levels, fair: FARM.levelMax - 3 } } };
+    const s = { ...w, village: withOwnLevels(w.village, { fair: FARM.levelMax - 3 }) };
     expect(applyAction(s, { type: 'buyBuilding', id: 'fair', mode: 25 }, T0 + SEC).state.stats.levelsBought).toBe(3);
   });
 
@@ -316,7 +324,7 @@ describe('a hero beat (M4-04, SPEC §2.5, ADR 013)', () => {
     return {
       ...s,
       story: { seen: ['khortytsia.shore'] },
-      village: { ...s.village, sichLevels: { ...s.village.sichLevels, maidan: 10 } },
+      village: { ...land1(s.village), sichLevels: { ...s.village.sichLevels, maidan: 10 } },
     };
   }
   type Joined = Extract<GameEvent, { type: 'HeroJoined' }>;

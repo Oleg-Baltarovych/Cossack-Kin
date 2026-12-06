@@ -18,6 +18,7 @@ import { amountLine } from '../../../src/ui/effectText.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import type { Text } from '../../../src/ui/hooks/useText.ts';
 import { pickMode } from './pickMode.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
@@ -233,7 +234,7 @@ describe('red dot comes with something new during play (M4-16, Q13)', () => {
       culture: all,
       heroes: { otaman: 4 },
       currencies: { ...base.currencies, ducats: Big.from(1e30), glory: Big.from(1e30) },
-      village: { ...base.village, levels: { ...base.village.levels, [id]: level - 1 } },
+      village: withOwnLevels(base.village, { [id]: level - 1 }),
       story: { seen: base.story.seen.filter((x) => x !== kobzarBeat.id) },
     };
     expect(cultureClaimable(s)).toBe(false);
