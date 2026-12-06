@@ -304,10 +304,10 @@ describe('relicsView and raidSceneView', () => {
     expect(relicHint(st({ relics: RELIC_DEFS.map((r) => r.id) }))).toBeNull();
   });
 
-  it('accepted leak (M3-12 decision, §3.4): «реліквія близько» follows the real pity, raids on the road included', () => {
-    // A sure success (chance 1) one step short of the pity's threshold: its start already counts it (the roll is made
-    // at the start), so the hint — and the card's relicSure — say «близько» while that raid is still away. That
-    // tells the player it succeeded without a relic; shown = rolled wins over hiding it (never a failure, no gain).
+  it('no leak (v6, Q15; M3-12 had accepted one): «реліквія близько» ignores raids on the road until they are claimed', () => {
+    // A sure success (chance 1) one step short of the pity's threshold. Before v6 its start already counted it, so the
+    // hint said «близько» while the raid was away — telling the player it succeeded without a relic. Now the claim
+    // counts it: away the hint stays quiet, claimed it says «близько».
     let checked = 0;
     for (let seed = 1; seed <= 12; seed += 1) {
       const base = st({ infantry: 2000 });
@@ -321,8 +321,11 @@ describe('relicsView and raidSceneView', () => {
       const slot = r.state.raids.slots[0];
       if (slot?.kind !== 'running' || slot.raid.loot.relic !== null) continue;
       expect(slot.raid.success).toBe(true);
-      expect(relicHint(r.state)?.near).toBe(true);
-      expect(raidBoardView(r.state).offers.find((o) => o.tier === RELICS.pityMinTier)?.relicSure).toBe(true);
+      expect(relicHint(r.state)?.near).toBe(false);
+      expect(raidBoardView(r.state).offers.find((o) => o.tier === RELICS.pityMinTier)?.relicSure).toBe(false);
+      const back = applyAction(r.state, { type: 'claimRaid', slot: 0 }, slot.raid.returnAt);
+      expect(back.state.raids.slots[0]?.kind).toBe('idle');
+      expect(relicHint(back.state)?.near).toBe(true);
       checked += 1;
     }
     expect(checked).toBeGreaterThan(0);

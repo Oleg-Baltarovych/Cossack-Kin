@@ -67,14 +67,15 @@ function dayWithH4Change(): GameState {
 }
 
 describe('startRaid (M3-05)', () => {
-  it('stores what rollRaid rolls on the state advanced to now: the roll, the RNG, pity, rumorDay; raidsSent + 1', () => {
+  it('stores what rollRaid rolls on the state advanced to now: the roll, the RNG, rumorDay; raidsSent + 1; pity kept', () => {
     const s = game();
     const now = T0 + 10 * MIN;
     const want = rollRaid(advance(s, now).state, 'h1', now);
     const r = applyAction(s, start(1, 'h1'), now);
     expect(r.state.raids.slots).toEqual([IDLE, { kind: 'running', raid: want.roll }, IDLE]);
     expect(r.state.rng).toEqual(want.rng);
-    expect(r.state.raids.pity).toBe(want.pity);
+    // v6 (Q15): the pity moves on the claim, never at the start.
+    expect(r.state.raids.pity).toBe(s.raids.pity);
     expect(r.state.raids.rumorDay).toBe(want.rumorDay);
     expect(r.state.stats.raidsSent).toBe(1);
     expect(want.roll.startedAt).toBe(now);
