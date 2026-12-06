@@ -72,6 +72,8 @@ function expected(goal: QuestGoal): QuestTarget {
     case 'purchases':
     case 'levelsBought':
     case 'heroLevels':
+    case 'netsSet':
+    case 'netsHauled':
       return { kind: 'none' };
   }
 }

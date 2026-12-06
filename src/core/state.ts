@@ -21,7 +21,15 @@ import { LANDS, landOf, type BuildingId, type BuildingIdOf, type LandDef, type V
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
-import { netsStepAt, type NetSlot, type NetsState, type SetNet } from './systems/village-mechanics/nets.ts';
+import {
+  netBaseDucats,
+  toneOf,
+  WATER_TOP,
+  netsStepAt,
+  type NetSlot,
+  type NetsState,
+  type SetNet,
+} from './systems/village-mechanics/nets.ts';
 import type { WindState } from './systems/village-mechanics/wind.ts';
 import type { RaidLoot, RaidRoll, RaidSlot, RaidsState } from './systems/raids.ts';
 
@@ -698,17 +706,16 @@ function parseNet(
   kind: 'set' | 'ready',
   facts: { readonly time: GameState['time']; readonly step: number },
 ): SetNet {
-  const { nets, water } = landOf('velykyi-luh').mechanic;
   const n = object(value, path, ['tone', 'setAt', 'until', 'catch', 'ducats']);
   const tone = oneOf(n['tone'], `${path}.tone`, TONE_IDS);
-  const def = nets.tones.find((t) => t.id === tone) ?? fail('range', `${path}.tone`);
+  const def = toneOf(tone) ?? fail('range', `${path}.tone`);
   if (def.fromStep > facts.step) fail('range', `${path}.tone`);
   const setAt = int(n['setAt'], `${path}.setAt`, facts.time.created, facts.time.maxSeen);
   const durMs = def.durationSec * MS_PER_SEC;
   const until = int(n['until'], `${path}.until`, setAt + durMs, setAt + durMs);
   if (kind === 'ready' && until > facts.time.maxSeen) fail('range', `${path}.until`);
   // At most the richest water for the whole тоня.
-  const maxCatch = (def.durationSec / SEC_PER_HOUR) * Math.max(...water.levels.map((w) => w.catchPerHour));
+  const maxCatch = (def.durationSec / SEC_PER_HOUR) * WATER_TOP.catchPerHour;
   return {
     tone,
     setAt,
@@ -873,7 +880,7 @@ function parse(raw: unknown): GameState {
   const seen = beats(story['seen'], '$.story.seen', lands);
   heroesArrived(heroes, seen);
   const tribute = object(root['tribute'], '$.tribute', ['claimedAt']);
-  return {
+  const state: GameState = {
     version: STATE_VERSION,
     seed: int(root['seed'], '$.seed', 0, UINT32_MAX),
     rng: { state: int(object(root['rng'], '$.rng', ['state'])['state'], '$.rng.state', 0, UINT32_MAX) },
@@ -910,6 +917,22 @@ function parse(raw: unknown): GameState {
     // The pool piles up from the game's own time: a claim is an action (≤ lastSeen), the first one the game's start.
     tribute: { claimedAt: int(tribute['claimedAt'], '$.tribute.claimedAt', created, lastSeen) },
   };
+  netDucatsBound(state);
+  return state;
+}
+
+/**
+ * A stored net's ducats are at most its тоня's at the richest water by the state's own steady rates (M5-07, review of
+ * M5-06): those rates only grow within a land (levels, Sich, relics, culture, heroes), so the rate at the set is never
+ * above the one read here. A new source that can fall must revisit this bound.
+ */
+function netDucatsBound(state: GameState): void {
+  const m = state.village.mechanic;
+  if (m.kind !== 'nets') return;
+  m.slots.forEach((x, i) => {
+    if (x.kind !== 'idle' && x.net.ducats.gt(netBaseDucats(state, x.net.tone).mul(WATER_TOP.ducatMult)))
+      fail('range', `$.village.mechanic.slots.${String(i)}.net.ducats`);
+  });
 }
 
 /** `$.a.b` → `a.b` (the root stays `$`). */

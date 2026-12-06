@@ -9,7 +9,8 @@
 // credits it (room for the M8 doubling); an unclaimed report is credited first. Under returnMinSec there is no
 // report: the income goes straight in. `tick` routes a short gap to `advance` and a long one here, so a long
 // "online" gap cannot bypass the caps. Raids are not capped (ADR 012): the income is integrated to the capped window,
-// but raids come back up to the real `now` — a forward jump too (Q8); with the clock behind nothing returns.
+// but raids come back up to the real `now` — a forward jump too (Q8); with the clock behind nothing returns. Nets the
+// same (M5-07: `readyNets`).
 import { OFFLINE } from '../content/economy.ts';
 import { advance, integrate, type AdvanceResult } from './advance.ts';
 import { Big } from './big.ts';
@@ -19,6 +20,7 @@ import type { GameState, ReturnReport } from './state.ts';
 import { gloryGain, gloryRate } from './systems/army.ts';
 import { returnRaids } from './systems/raids.ts';
 import { checkStory } from './systems/story.ts';
+import { readyNets } from './systems/village-mechanics/nets.ts';
 
 const MS_PER_SEC = 1000;
 
@@ -84,10 +86,11 @@ export function applyOffline(input: GameState, now: number): AdvanceResult {
     village: { ...counted.village, lifetimeDucats: s.village.lifetimeDucats },
     time: { ...s.time, lastSeen: now, maxSeen: Math.max(s.time.maxSeen, now) },
   };
-  // Raids finish to the real now, past the cap.
+  // Raids and nets finish to the real now, past the cap.
   const back = returnRaids(restored, now);
+  const nets = readyNets(back.state, now);
   // Beats due by now fire on the state kept (their rewards go straight in, not into the report).
-  const story = checkStory(back.state);
+  const story = checkStory(nets.state);
   const r = report(
     story.state,
     {
@@ -99,7 +102,7 @@ export function applyOffline(input: GameState, now: number): AdvanceResult {
     ducats,
     glory,
   );
-  const returned = back.returns.map((x) => x.event);
+  const returned = [...back.returns, ...nets.readies].sort((x, y) => x.at - y.at).map((x) => x.event);
   return { state: r.state, events: [...before, ...returned, ...story.events, ...r.events] };
 }
 

@@ -401,9 +401,9 @@ MVP (M4): герої Кошовий отаман, Кобзар, Характер
 **Сіті й вода — модель M5** (`core/systems/village-mechanics/nets.ts`, числа `NETS`/`WATER` у `content/villages/velykyi-luh.ts`; план M5 Q2):
 | Що | Як |
 |---|---|
-| Вода | `waterAt(seed, t)` — низька / середня / висока за слотами часу (злиття сусідів, як вітер); «повінь» — рідкісний рівень лише після кроку 3. Подія `WaterChanged` з `advance` — лише для рендеру; дохід від води не залежить |
+| Вода | `waterAt(seed, t)` — низька / середня / висока за слотами часу (злиття сусідів, як вітер); «повінь» — рідкісний рівень лише після кроку 3. Подія `WaterChanged` з `advance` — лише для рендеру; пасивний дохід від води не залежить (від неї — лише улов і дукати сіті) |
 | Кроки | похідні від `catchTotal`: 1 — на вході (1 сіть, тоні 1–2 год), 2 — улов 30 (2 сіті, тоня 4 год), 3 — улов 60 (повінь); ціль Розквіту — улов 100 |
-| Дії | `setNets { slot, tone }` (відмови `range`, `slotBusy`, `locked`) — **нічого не кидає**: улов = ∫ рівня води за `[setAt, until]` × `NETS.catchPerHour[рівень]`, дукати = `farmIncomeRate(steady) × lootSec[tone] × waterMult` — фіксуються на старті (прев'ю = видача, як походи), подія `NetsSet`; `haulNets { slot }` (відмова `notReady`) → `catchTotal`, дукати, подія `NetsHauled` |
+| Дії | `setNets { slot, tone }` (відмови `range`, `slotBusy`, `locked`) — **нічого не кидає**: улов = ∫ рівня води за `[setAt, until]` × `WATER.levels[рівень].catchPerHour`, дукати = `farmIncomeRate(steady) × lootSec[tone] × waterMult` (`waterMult` — середній за часом `ducatMult` води сіті) — фіксуються на старті (прев'ю = видача, як походи), подія `NetsSet`; `haulNets { slot }` (відмова `notReady`) → `catchTotal`, дукати, подія `NetsHauled` |
 | Час | `until` — точка розриву `advance` (`set → ready`, подія `NetsReady`); `applyOffline` завершує сіті до реального `now`, як походи (§3.8); тіки 0.1 с = `advance` = `applyOffline`; годинник назад нічого не дає |
 | Пасивка «тиха вода» | `offlineMult` ×1.5 і `offlineCapSec` +4 год — джерела краю в `modifierSources` (§9.6) |
 

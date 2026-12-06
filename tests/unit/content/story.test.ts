@@ -66,8 +66,8 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     // A hero raises rates from his arrival on; a beat that time could make due (storms, bloom) would bring him inside
     // an `advance` gap, at its end in one 8 h call but early in 0.1 s ticks — online ≠ offline. An action checks the
     // story at once, so an action-met trigger never stays due across a gap. `raidsWon` is raised by the claim (M4-08),
-    // never by the return, so it is an action's too.
-    const ACTION_MET = new Set(['building', 'sich', 'hired', 'raidsWon']);
+    // never by the return, so it is an action's too. Land 2's `catch` and `mechanicStep` move only on `haulNets` (M5-07).
+    const ACTION_MET = new Set(['building', 'sich', 'hired', 'raidsWon', 'catch', 'mechanicStep']);
     const heroBeats = STORY_BEATS.filter((b) => b.reward?.kind === 'unlock');
     expect(heroBeats.length).toBeGreaterThan(0);
     for (const b of heroBeats) expect(ACTION_MET.has(b.trigger.kind), b.id).toBe(true);

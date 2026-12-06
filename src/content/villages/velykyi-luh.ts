@@ -3,7 +3,7 @@
 // land 1's — 4 food buildings, `army`, +glory, the market), the land's passive «тиха вода», the nets and the water of its
 // mechanic (Q2), its Bloom goal and its start. Strings live in the lazy table `land.velykyi-luh.{uk,en}.json` (ADR 019).
 // Every number is a first pass («гіпотеза»): `pnpm balance` simulates land 2 from M5-10, which tunes them. Data only —
-// the nets logic is M5-07, the save that can hold this land is v6 (M5-06).
+// the nets logic is `core/systems/village-mechanics/nets.ts` (M5-07), the save that can hold this land is v6 (M5-06).
 import type { LandDef } from '../lands.ts';
 
 export const LUH_BUILDING_IDS = [
@@ -23,7 +23,10 @@ export type WaterLevel = 'low' | 'mid' | 'high' | 'flood';
 
 export interface WaterLook {
   readonly id: WaterLevel;
-  /** Relative chance of a slot getting this water (among the levels open at the mechanic's step). */
+  /**
+   * Relative chance of a slot getting this water. A level not open at the mechanic's step gives its slots to the open
+   * level before it (the flood's to the high water), so opening the flood reshuffles nothing else (`waterAt`, M5-07).
+   */
   readonly weight: number;
   /** The first mechanic step (1…3) at which this water can come (the flood: 3). */
   readonly fromStep: number;
@@ -36,7 +39,7 @@ export interface WaterLook {
 
 /**
  * Water (plan Q2): time is cut into `slotSec` slots, each slot's water a pure function of (seed, slot) like the wind of
- * land 1 (`waterAt`, M5-07); equal neighbours merge. No real seasons in the economy (M6): «весняна» is an image.
+ * land 1 (`waterAt`); equal neighbours merge. No real seasons in the economy (M6): «весняна» is an image.
  */
 export const WATER = {
   slotSec: 1800,
