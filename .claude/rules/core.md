@@ -19,6 +19,7 @@ paths:
 - Source order changes the fold only by float epsilon, and it is deterministic: append new source kinds last so existing exact snapshots keep holding.
 - Read the land only through `landOf(state.village.id)` (`content/lands.ts`, ADR 019); never import `KHORTYTSIA` or `KHORTYTSIA_BUILDING_IDS` into land-agnostic logic (only historic migrations 001–002 and the wind defaults do). Land-agnostic code types ids as `BuildingId`, land-1-only content (layout, wind building) as `KhortytsiaBuildingId`.
 - Read a farm level through `levelOf(village, id)` and a building multiplier through `buildingMultOf(mods, id)` (another land's id → 0 / 1). Until save v6 `VillageState` holds only lands of the wind (`SavedLandId`); events, quest targets and tiers name `VillageBuildingId`. Story beats, chains, regions and the gate are per land: a content row of land 2 must never act in land 1 (`dueBeats` filters by `land`).
+- Every glory price (Sich, culture rank, hero level) takes `landOf(state.village.id).gloryScale` (`culturePrice`/`heroPrice` ask for it; land 1 = 1).
 - Illegal states unrepresentable: `ActiveRaid` as a union of `running | returned`, weather as a union, etc.
 - Relative imports end in `.ts` (Node runs core directly: `node tools/hello-core.ts`).
 
