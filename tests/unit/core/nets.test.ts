@@ -16,9 +16,11 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
 import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
 import { createInitialState, freshVillage, validateState, type GameState } from '../../../src/core/state.ts';
-import { raidBoard } from '../../../src/core/systems/raids.ts';
+import { raidBoard, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { rewardAmount, rewardRates } from '../../../src/core/systems/reward.ts';
 import { questDay } from '../../../src/core/systems/quests.ts';
 import {
+  netBaseDucats,
   netPreview,
   netsStepAt,
   waterAt,
@@ -72,6 +74,7 @@ const rejected = (events: readonly GameEvent[]) =>
 const ofType = <K extends GameEvent['type']>(events: readonly GameEvent[], type: K) =>
   events.filter((e): e is Extract<GameEvent, { type: K }> => e.type === type);
 const tone = (id: ToneId) => NETS.tones.find((t) => t.id === id) ?? NETS.tones[0];
+const relDiff = (a: Big, b: Big): number => (b.isZero() ? (a.isZero() ? 0 : 1) : Math.abs(a.sub(b).div(b).toNumber()));
 const STEP2 = NETS.steps[1].fromCatch;
 const STEP3 = NETS.steps[2].fromCatch;
 
@@ -183,11 +186,46 @@ describe('setNets / haulNets (SPEC §3.7: nothing rolled; preview = grant)', () 
         }
         const pre = netPreview(s, id);
         expect(pre.catch).toBeCloseTo(catchSum, 9);
-        const base = netPreview(s, id).ducats.div(pre.waterMult);
         expect(pre.waterMult).toBeCloseTo(mult, 9);
-        expect(base.gt(0)).toBe(true);
+        expect(pre.ducats.eq(netBaseDucats(s, id).mul(pre.waterMult))).toBe(true);
       }
     }
+  });
+
+  it('the base ducats are the reward of the тоня`s loot seconds — the floor too, with no income at all', () => {
+    const rich = luh(4);
+    const bare = { ...rich, village: freshVillage('velykyi-luh') };
+    expect(rewardRates(bare).income.isZero()).toBe(true);
+    for (const s of [rich, bare])
+      for (const id of TONE_IDS) {
+        const want = rewardAmount(
+          { kind: 'incomeMinutes', minutes: tone(id).lootSec / 60 },
+          rewardRates(s),
+          landOf('velykyi-luh'),
+        );
+        expect(want.currency).toBe('ducats');
+        const amount = want.currency === 'ducats' ? want.amount : Big.ZERO;
+        expect(netBaseDucats(s, id).eq(amount)).toBe(true);
+        expect(amount.gt(0)).toBe(true);
+      }
+  });
+
+  it('the pay stays as stored: a building and a Sich level bought between the set and the haul change nothing', () => {
+    const s = luh(9);
+    const r = act(s, set(0, 'h2'));
+    const slot = netsOf(r.state).slots[0];
+    if (slot?.kind !== 'set') throw new Error('test setup');
+    const rich = { ...r.state, currencies: { ...r.state.currencies, ducats: Big.from(1e9), glory: Big.from(1e9) } };
+    const bought = act(act(rich, { type: 'buyBuilding', id: 'hayfield', mode: 1 }).state, {
+      type: 'buySich',
+      id: 'kurins',
+      mode: 1,
+    });
+    expect(rejected(bought.events)).toEqual([]);
+    expect(netPreview(bought.state, 'h2').ducats.gt(slot.net.ducats)).toBe(true);
+    const back = advance(bought.state, slot.net.until);
+    const h = act(back.state, haul(0));
+    expect(h.state.currencies.ducats.eq(back.state.currencies.ducats.add(slot.net.ducats))).toBe(true);
   });
 
   it('the ducats: the tone`s loot seconds of the steady income × the water`s mean ducat mult', () => {
@@ -205,6 +243,7 @@ describe('setNets / haulNets (SPEC §3.7: nothing rolled; preview = grant)', () 
       [set(-1, 'h1'), 'range'],
       [set(2, 'h1'), 'range'],
       [set(0.5, 'h1'), 'range'],
+      // A forged / stale id from outside (a save, the debug dispatch): the type cannot hold it, the action must refuse it.
       [{ type: 'setNets', slot: 0, tone: 'h3' as ToneId }, 'range'],
       [set(1, 'h1'), 'locked'], // step 1: one net
       [set(0, 'h4'), 'locked'], // step 1: тоні of 1–2 h
@@ -272,8 +311,18 @@ describe('time: the net`s until is a breakpoint (ticks = advance = applyOffline;
     }
     const once = advance(state, end);
     const away = applyOffline(state, end);
-    expect(netsOf(ticked)).toEqual(netsOf(once.state));
+    // The whole state: every field but the integrated currencies is equal; those agree to float tolerance.
+    const shape = (x: GameState) => ({
+      ...x,
+      currencies: { ...x.currencies, ducats: null, glory: null },
+      village: { ...x.village, lifetimeDucats: null },
+    });
+    expect(shape(ticked)).toEqual(shape(once.state));
+    expect(relDiff(ticked.currencies.ducats, once.state.currencies.ducats)).toBeLessThan(1e-9);
+    expect(relDiff(ticked.currencies.glory, once.state.currencies.glory)).toBeLessThan(1e-9);
+    expect(relDiff(ticked.village.lifetimeDucats, once.state.village.lifetimeDucats)).toBeLessThan(1e-9);
     expect(netsOf(away.state)).toEqual(netsOf(once.state));
+    expect(away.state.time).toEqual(once.state.time);
     expect(netsOf(once.state).slots[0]?.kind).toBe('ready');
     expect(ready).toBe(1);
     expect(ofType(once.events, 'NetsReady')).toEqual([{ type: 'NetsReady', slot: 0 }]);
@@ -296,6 +345,47 @@ describe('time: the net`s until is a breakpoint (ticks = advance = applyOffline;
     const after = kinds.slice(readyAt + 1).every((e) => e.type === 'WaterChanged' && e.at > until);
     expect(readyAt).toBeGreaterThanOrEqual(0);
     expect(before && after).toBe(true);
+  });
+
+  it('ties at one ms: the water turns and the net comes in at a slot boundary; two nets; a raid back', () => {
+    // A net set exactly on a slot boundary is due exactly on another (the тоні are whole slots).
+    expect((tone('h1').durationSec * SEC) % SLOT).toBe(0);
+    let seed = 1;
+    const at0 = (Math.ceil(T0 / SLOT) + 1) * SLOT;
+    const until = at0 + tone('h1').durationSec * SEC;
+    while (waterAt(seed, until - 1, 2) === waterAt(seed, until, 2)) seed += 1;
+    const s = luh(seed, { now: at0, catchTotal: STEP2 });
+    const two = act(act(s, set(0, 'h1')).state, set(1, 'h1')).state;
+    const raid: RaidSlot = {
+      kind: 'running',
+      raid: {
+        region: REGIONS['velykyi-luh'][0].id,
+        tier: 'h1',
+        startedAt: at0,
+        returnAt: until,
+        success: true,
+        rumor: false,
+        loot: { ducats: Big.from(1), glory: Big.from(1), pysanky: 0, relic: null },
+      },
+    };
+    const state = { ...two, raids: { ...two.raids, slots: [raid, ...two.raids.slots.slice(1)] } };
+    const timed = (events: readonly GameEvent[]) =>
+      events.flatMap((e) =>
+        e.type === 'WaterChanged'
+          ? [`water@${String(e.at - until)}`]
+          : e.type === 'RaidReturned'
+            ? [`raid${String(e.slot)}`]
+            : e.type === 'NetsReady'
+              ? [`net${String(e.slot)}`]
+              : [],
+      );
+    // advance: the weather first on a tie, then the raid, then the nets in slot order.
+    const tail = timed(advance(state, until).events).slice(-4);
+    expect(tail).toEqual(['water@0', 'raid0', 'net0', 'net1']);
+    // applyOffline (water events are the render's, dropped offline like the wind's): the same returns, same order.
+    const away = applyOffline(state, until);
+    expect(timed(away.events)).toEqual(['raid0', 'net0', 'net1']);
+    expect(netsOf(away.state)).toEqual(netsOf(advance(state, until).state));
   });
 
   it('applyOffline finishes the nets up to the real now, past the offline cap', () => {
