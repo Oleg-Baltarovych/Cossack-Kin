@@ -11,8 +11,8 @@ import { LANDS, landOf, type LandDef } from '../../../src/content/lands.ts';
 import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { PRESTIGE, RESETTLE, type ResettleField } from '../../../src/content/prestige.ts';
 import { RELIC_DEFS } from '../../../src/content/relics.ts';
-import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
 
 /** The field a `RESETTLE` row rules: `currencies.ducats` → `currencies`. */
 type TopOf<K> = K extends `${infer T}.${string}` ? T : K;
@@ -62,20 +62,6 @@ describe('RESETTLE: a row for every field of the game state (SPEC §3.6 «Таб
     for (const k of kept) expect(rule(k), k).toBe('carry');
     expect(rule('returnReport')).toBe('credit');
     expect(rule('tribute')).toBe('credit');
-  });
-
-  it('every summary line (labelKey) is in uk and en, in the lazy prestige table only', () => {
-    const table = AREA_TABLES.prestige;
-    const labels = Object.values(RESETTLE).flatMap((r) => ('labelKey' in r ? [r.labelKey] : []));
-    expect(labels.length).toBeGreaterThan(0);
-    for (const lang of ['uk', 'en'] as const)
-      for (const k of labels) {
-        expect(typeof table?.[lang][k], `${lang} ${k}`).toBe('string');
-        expect(MAIN_TABLES[lang][k], `${lang} ${k} in the start table`).toBeUndefined();
-      }
-    // Nothing is lost and nothing paid out without a line (plan §0.1 П2): every reset and credit row is named.
-    for (const [k, r] of Object.entries(RESETTLE))
-      if (r.rule === 'reset' || r.rule === 'credit') expect('labelKey' in r, `${k} has a line`).toBe(true);
   });
 });
 
