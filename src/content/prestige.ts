@@ -13,6 +13,11 @@ export const PRESTIGE = {
    */
   regaliaMult: 10,
   regaliaBase: 4e11,
+  /**
+   * The most regalia one move gives (a safety bound, far past any play: land 1 gives ≈ 50). Below 2²⁶, so the core's
+   * integer root stays exact; a lifetime past any float (a crafted save) gives this, never more.
+   */
+  regaliaMax: 1_000_000,
   /** Each land of the kin adds this share to all income (source `lands`, SPEC §3.6: +2 %). */
   tributeIncomeShare: 0.02,
   /** Tribute glory piles up for at most this long between claims (SPEC §3.6: 24 h, the offline ceiling). */

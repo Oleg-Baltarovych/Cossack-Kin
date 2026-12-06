@@ -95,6 +95,11 @@ describe('PRESTIGE (Q4, Q7)', () => {
     }
   });
 
+  it('regaliaMax: whole, and below 2²⁶ — the integer root in core of the formula stays exact up to it', () => {
+    expect(Number.isInteger(PRESTIGE.regaliaMax)).toBe(true);
+    expect(PRESTIGE.regaliaMax).toBeLessThan(2 ** 26);
+  });
+
   it('the tribute: a share of income, and glory minutes per hour fewer than the hour (waiting never beats playing)', () => {
     expect(PRESTIGE.tributeIncomeShare).toBeLessThan(1);
     expect(PRESTIGE.tributeGloryMinPerHour).toBeLessThan(60);

@@ -32,22 +32,39 @@ interface Result {
 const MS_PER_SEC = 1000;
 const SEC_PER_MIN = 60;
 const SEC_PER_HOUR = 3600;
-/** `regalia² = MULT² × lifetime / (scale × base)`: whole numbers both ways, so the bounds are exact. */
+/** `regalia² = MULT² × lifetime / (scale × base)`. */
 const MULT_SQ = PRESTIGE.regaliaMult ** 2;
-/** Below this, n² is an exact float: the floor of the root is corrected to the exact one. */
-const EXACT_ROOT = 2 ** 26;
 
-/** Regalia for `lifetime` ducats earned in `land`: `floor(regaliaMult × sqrt(lifetime / (scale × regaliaBase)))`. */
+/**
+ * Regalia for `lifetime` ducats earned in `land`: `floor(regaliaMult × sqrt(lifetime / (scale × regaliaBase)))`, at most
+ * `PRESTIGE.regaliaMax` (also for a lifetime past any float). The root is the exact integer root of the float ratio:
+ * n² is an exact float while n < 2²⁶, and the content holds `regaliaMax` below that (content test).
+ */
 export function regaliaFor(lifetime: Big, land: Pick<LandDef, 'scale'>): number {
   const q = (lifetime.toNumber() * MULT_SQ) / (land.scale * PRESTIGE.regaliaBase);
   if (!(q > 0)) return 0;
-  if (!Number.isFinite(q)) return Number.MAX_SAFE_INTEGER;
-  let n = Math.floor(Math.sqrt(q));
-  if (n < EXACT_ROOT) {
-    while ((n + 1) ** 2 <= q) n++;
-    while (n > 0 && n ** 2 > q) n--;
-  }
-  return Math.min(n, Number.MAX_SAFE_INTEGER);
+  let n = Math.min(Math.floor(Math.sqrt(q)), PRESTIGE.regaliaMax);
+  while (n < PRESTIGE.regaliaMax && (n + 1) ** 2 <= q) n++;
+  while (n > 0 && n ** 2 > q) n--;
+  return n;
+}
+
+/** One float step at `x`, at least one ducat (`regaliaAt` walks by it; `Big` may round finer steps away). */
+function ducatStep(x: number): number {
+  return Math.max(1, 2 ** (Math.floor(Math.log2(x)) - 52));
+}
+
+/**
+ * The least lifetime that gives `n` regalia in `land` (the inverse formula, rounded up to a whole ducat, then moved by
+ * float steps until `regaliaFor` agrees): there `regaliaFor` is `n`. Below it the regalia are `n − 1` one ducat lower
+ * while the lifetime is a safe integer (≤ 2⁵³); past that a ducat is under the resolution of `Big`, and the bound holds
+ * to it (≈ 1e-15 relative). 1 ≤ n ≤ `regaliaMax` (property test).
+ */
+export function regaliaAt(n: number, land: Pick<LandDef, 'scale'>): Big {
+  let at = Math.ceil((n ** 2 * land.scale * PRESTIGE.regaliaBase) / MULT_SQ);
+  while (regaliaFor(Big.from(at), land) < n) at += ducatStep(at);
+  while (at > 1 && regaliaFor(Big.from(at - ducatStep(at)), land) >= n) at -= ducatStep(at);
+  return Big.from(at);
 }
 
 /** The lifetime the regalia are counted from: the land's, with the waiting return report (it is credited first). */
@@ -61,13 +78,12 @@ export function regaliaNow(state: GameState): number {
 }
 
 /**
- * The lifetime at which the next regalia comes (the inverse formula, rounded up): `regaliaFor` there is exactly one
- * more than now («наступний клейнод за X дукатів», X = this − `regaliaLifetime`).
+ * The lifetime at which the next regalia comes: `regaliaFor` there is exactly one more than now («наступний клейнод за
+ * X дукатів», X = this − `regaliaLifetime`); null at `regaliaMax` (no next one).
  */
-export function regaliaNextAt(state: GameState): Big {
-  const land = landOf(state.village.id);
+export function regaliaNextAt(state: GameState): Big | null {
   const next = regaliaNow(state) + 1;
-  return Big.from(Math.ceil((next ** 2 * land.scale * PRESTIGE.regaliaBase) / MULT_SQ));
+  return next > PRESTIGE.regaliaMax ? null : regaliaAt(next, landOf(state.village.id));
 }
 
 /** The land after `land` on the road, if the build has it (Q9: none after land 2 in the MVP). */
@@ -126,6 +142,11 @@ function freshStart(to: LandDef, s: GameState): GameState {
   };
 }
 
+// `read`/`write` reach a `RESETTLE` path by name, so they are untyped by nature (Reflect, `as object`): every path is a
+// field or `field.part` of `GameState` (the content test checks the rows against a new game's fields), and every value
+// written is read from a `GameState` at the same path or built by its `grow` case — the result is a `GameState`.
+
+/** The value at `field` (or `field.part`) of `o`. */
 function read(o: object, field: ResettleField): unknown {
   let v: unknown = o;
   for (const k of field.split('.'))

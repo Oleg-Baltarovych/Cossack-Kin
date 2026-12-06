@@ -16,6 +16,7 @@ import { freshVillage, type GameState } from '../../../src/core/state.ts';
 import {
   regaliaFor,
   regaliaLifetime,
+  regaliaAt,
   regaliaNextAt,
   regaliaNow,
   resettle,
@@ -59,11 +60,51 @@ describe('regalia (Q4): floor(mult × sqrt(lifetime / (scale × base)))', () => 
         const now = regaliaNow(s);
         expect(now).toBe(regaliaFor(regaliaLifetime(s), land));
         const next = regaliaNextAt(s);
+        if (next === null) throw new Error('test setup: at the regalia cap');
         expect(next.gt(regaliaLifetime(s))).toBe(true);
         expect(regaliaFor(next, land)).toBe(now + 1);
         expect(regaliaFor(next.sub(1), land)).toBe(now);
       }
     }
+  });
+});
+
+describe('regaliaAt / regaliaNextAt: the inverse over the whole range (review M5-08)', () => {
+  /**
+   * «One ducat less»: a ducat while the lifetime is a safe integer; past 2⁵³ a ducat is below the float's (and `Big`'s)
+   * resolution, so one relative step of 1e-14 — still far under one regalia's width (n² × 1e-14 ≪ 2n).
+   */
+  const below = (x: Big): Big => (x.lte(Number.MAX_SAFE_INTEGER) ? x.sub(1) : x.mul(1 - 1e-14));
+  // Seeded n over 1 … regaliaMax: small, round, powers of two and their neighbours, and an LCG spread.
+  const ns = new Set<number>([1, 2, 3, 49, 50, 999, 1000, 1001, PRESTIGE.regaliaMax - 1, PRESTIGE.regaliaMax]);
+  for (let k = 1; 2 ** k <= PRESTIGE.regaliaMax; k++) for (const d of [-1, 0, 1]) ns.add(2 ** k + d);
+  let x = 12345;
+  for (let i = 0; i < 400; i++) {
+    x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+    ns.add(1 + (x % PRESTIGE.regaliaMax));
+  }
+
+  it('regaliaFor(regaliaAt(n)) = n and one step below gives n − 1, in every land', () => {
+    for (const land of [LAND1, LAND2])
+      for (const n of ns) {
+        if (n < 1 || n > PRESTIGE.regaliaMax) continue;
+        const at = regaliaAt(n, land);
+        expect(regaliaFor(at, land), `${land.id} ${String(n)}`).toBe(n);
+        expect(regaliaFor(below(at), land), `${land.id} ${String(n)} below`).toBe(n - 1);
+      }
+  });
+
+  it('the cap: a lifetime past any float gives regaliaMax, and there is no next one', () => {
+    const inf = Big.from(1e300).mul(1e300);
+    expect(Number.isFinite(inf.toNumber())).toBe(false);
+    for (const land of [LAND1, LAND2]) {
+      expect(regaliaFor(inf, land)).toBe(PRESTIGE.regaliaMax);
+      expect(regaliaFor(regaliaAt(PRESTIGE.regaliaMax, land).mul(4), land)).toBe(PRESTIGE.regaliaMax);
+    }
+    const s = bloomed(1);
+    const capped = { ...s, village: { ...s.village, lifetimeDucats: inf } };
+    expect(regaliaNow(capped)).toBe(PRESTIGE.regaliaMax);
+    expect(regaliaNextAt(capped)).toBeNull();
   });
 });
 
