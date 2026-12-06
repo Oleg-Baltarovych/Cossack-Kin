@@ -6,10 +6,12 @@ import { cspPlugin } from './tools/lib/csp.ts';
 import { stripDebugAtlasesPlugin } from './tools/lib/vite-atlases.ts';
 
 // `platform/transfer` (UI-05): the dev hook `__CK_GAME__.transfer` imports it, and a module only the debug code imports
-// would get a chunk of its own that startup.spec holds back; in production it is the settings page's lazy chunk.
+// would get a chunk of its own that startup.spec holds back; in production it is the settings page's lazy chunk. The lazy
+// action groups' reducers (ADR 020: `systems/prestige`, `village-mechanics/nets-actions`) likewise — the hook's
+// `dispatch` routes every action; in production they go with the «Край»/«Сіті» chunks.
 const DEBUG_CHUNK = {
   name: '__debug',
-  test: /\/src\/(ui\/debug\/gameDebug|platform\/transfer|render\/(settings|debug\/(params|modes)))\.ts$/,
+  test: /\/src\/(ui\/debug\/gameDebug|platform\/transfer|render\/(settings|debug\/(params|modes))|core\/systems\/(prestige|village-mechanics\/nets-actions))\.ts$/,
   // Only these modules: with their dependencies the group would swallow core into a start-preloaded chunk.
   includeDependenciesRecursively: false,
 };
