@@ -1,12 +1,14 @@
-// Player actions (SPEC §3.2–3.4, §3.8; plan §0, M1-10, Q8). One pure reducer: `applyAction(state, action, now)`
+// Player actions (SPEC §3.2–3.4, §3.8; plan §0, M1-10, Q8). Pure reducers: `applyAction(state, action, now)`
 // first advances time to `now` (income up to the click is earned), then applies the action. A refused action leaves
 // the (advanced) state as it is and adds `ActionRejected` with the reason — never a throw for a player error. An
 // accepted action is followed by the story check (M2-22): a beat its trigger now meets fires in the same turn; then
 // the quests finished by it report `QuestCompleted` (M2-23: only actions move levels and counters).
 // Raids (M3-05, ADR 012): `startRaid` rolls on the advanced state at the effective time; `claimRaid` / `claimAllRaids`
 // grant what was rolled. `RaidClaimed` / `RelicFound` come only from here; `RaidReturned` only from time.
-// Nets (M5-07): `setNets` / `haulNets` act at `lastSeen` (systems/village-mechanics/nets.ts); `NetsReady` only from time.
-// Prestige (M5-08): `resettle`, `buyLegacy`, `claimTribute` (systems/prestige.ts) act at `lastSeen`.
+// Lazy action groups (ADR 020, M5-08b): every reducer runs through one skeleton, `applyWith`. Prestige (`resettle`,
+// `buyLegacy`, `claimTribute`: `applyPrestige` in systems/prestige.ts) and nets (`setNets`, `haulNets`: `applyNets` in
+// systems/village-mechanics/nets-actions.ts) have their own reducers outside the start chunk — this module never
+// imports them (import-guard test); their callers (lazy UI via `store.run`, bot, debug) import the reducer they need.
 // Culture and heroes (M4-05): `buyCulture` / `levelHero` (systems/culture.ts); `CultureBought` / `HeroLevelled` only
 // from here.
 import type { CultureNodeId } from '../content/culture.ts';
@@ -30,11 +32,10 @@ import { canHire } from './systems/army.ts';
 import { buyCulture, learnableNode, levelHero, levellableHero } from './systems/culture.ts';
 import { claimQuest, questCompletions, type QuestKind } from './systems/quests.ts';
 import { claimAllRaids, claimRaid, claimRaidAgain, raidReady, startRaid } from './systems/raids.ts';
-import { buyLegacy, claimTribute, resettle } from './systems/prestige.ts';
 import { checkStory } from './systems/story.ts';
-import { haulNets, setNets } from './systems/village-mechanics/nets.ts';
 
-export type Action =
+/** The actions `applyAction` reduces (the start chunk's buttons). */
+export type CoreAction =
   | { readonly type: 'buyBuilding'; readonly id: BuildingId; readonly mode: BuyMode }
   | { readonly type: 'buySich'; readonly id: SichBuildingId; readonly mode: BuyMode }
   | { readonly type: 'hire'; readonly n: number }
@@ -54,16 +55,6 @@ export type Action =
   | { readonly type: 'buyCulture'; readonly id: CultureNodeId }
   /** Raise a hero who came, by the shared ×1/×10/×25/Max picker (SPEC §3.5; M4-05). */
   | { readonly type: 'levelHero'; readonly id: HeroId; readonly mode: BuyMode }
-  /** Set a net of `tone` in `slot` (land 2, SPEC §3.7; M5-07). */
-  | { readonly type: 'setNets'; readonly slot: number; readonly tone: ToneId }
-  /** Haul the ready net in `slot`. */
-  | { readonly type: 'haulNets'; readonly slot: number }
-  /** «Переселитися» to the next land (SPEC §3.6; M5-08). */
-  | { readonly type: 'resettle' }
-  /** One rank of a legacy node, for regalia. */
-  | { readonly type: 'buyLegacy'; readonly id: LegacyNodeId }
-  /** «Забрати» the tribute of the lands of the kin. */
-  | { readonly type: 'claimTribute' }
   | {
       readonly type: 'setSettings';
       readonly lang?: Lang;
@@ -73,6 +64,25 @@ export type Action =
       readonly autoBuy?: boolean;
     };
 
+/** The actions of the land's prestige (SPEC §3.6; M5-08), reduced by `applyPrestige` (systems/prestige.ts). */
+export type PrestigeAction =
+  /** «Переселитися» to the next land. */
+  | { readonly type: 'resettle' }
+  /** One rank of a legacy node, for regalia. */
+  | { readonly type: 'buyLegacy'; readonly id: LegacyNodeId }
+  /** «Забрати» the tribute of the lands of the kin. */
+  | { readonly type: 'claimTribute' };
+
+/** The nets of land 2 (SPEC §3.7; M5-07), reduced by `applyNets` (systems/village-mechanics/nets-actions.ts). */
+export type NetsAction =
+  /** Set a net of `tone` in `slot`. */
+  | { readonly type: 'setNets'; readonly slot: number; readonly tone: ToneId }
+  /** Haul the ready net in `slot`. */
+  | { readonly type: 'haulNets'; readonly slot: number };
+
+/** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
+export type Action = CoreAction | PrestigeAction | NetsAction;
+
 export interface ActionResult {
   readonly state: GameState;
   readonly events: readonly GameEvent[];
@@ -81,13 +91,12 @@ export interface ActionResult {
 const MS_PER_SEC = 1000;
 const FARM_MILESTONES = FARM.milestones.map((m) => m.level);
 
-function reject(state: GameState, events: readonly GameEvent[], action: Action, reason: RejectReason): ActionResult {
-  return { state, events: [...events, { type: 'ActionRejected', action: action.type, reason }] };
-}
+/** What one action does to the advanced state at its time `at`: a result, a refusal, or `null` (ignored silently). */
+export type ActionStep = (s: GameState, at: number) => ActionResult | RejectReason | null;
 
 function buyBuilding(
   s: GameState,
-  a: Extract<Action, { type: 'buyBuilding' }>,
+  a: Extract<CoreAction, { type: 'buyBuilding' }>,
   now: number,
 ): ActionResult | RejectReason {
   const village = landOf(s.village.id);
@@ -117,7 +126,7 @@ function buyBuilding(
   };
 }
 
-function buySich(s: GameState, a: Extract<Action, { type: 'buySich' }>): ActionResult | RejectReason {
+function buySich(s: GameState, a: Extract<CoreAction, { type: 'buySich' }>): ActionResult | RejectReason {
   const b = SICH_BUILDINGS.find((x) => x.id === a.id);
   if (!b || !sichUnlocked(b, s)) return 'locked';
   const level = s.village.sichLevels[a.id];
@@ -141,7 +150,7 @@ function buySich(s: GameState, a: Extract<Action, { type: 'buySich' }>): ActionR
   };
 }
 
-function hire(s: GameState, a: Extract<Action, { type: 'hire' }>, now: number): ActionResult | RejectReason {
+function hire(s: GameState, a: Extract<CoreAction, { type: 'hire' }>, now: number): ActionResult | RejectReason {
   const check = canHire(s, a.n, now);
   if (!check.ok) return check.reason;
   const total = s.army.infantry + a.n;
@@ -203,7 +212,7 @@ function systemReady(s: GameState, x: SystemId): boolean {
   }
 }
 
-function setSettings(s: GameState, a: Extract<Action, { type: 'setSettings' }>): ActionResult | RejectReason {
+function setSettings(s: GameState, a: Extract<CoreAction, { type: 'setSettings' }>): ActionResult | RejectReason {
   const tz = a.tzOffsetMin ?? s.settings.tzOffsetMin;
   if (!Number.isInteger(tz) || tz < TZ_OFFSET_MIN.min || tz > TZ_OFFSET_MIN.max) return 'range';
   return {
@@ -222,73 +231,54 @@ function setSettings(s: GameState, a: Extract<Action, { type: 'setSettings' }>):
 }
 
 /**
- * Advances to `now`, then applies `action`. A refusal is exactly `advance(state, now)` + `ActionRejected`: the state is
- * the one advanced to `now` (income, wind, raid returns), with nothing of the action in it — no RNG draw, no slot change.
+ * The one skeleton of every action group (ADR 020): advances to `now`, then runs `act` on the advanced state at its
+ * time. A refusal is exactly `advance(state, now)` + `ActionRejected` naming `type`: the state is the one advanced to
+ * `now` (income, wind, raid returns), with nothing of the action in it — no RNG draw, no slot change. An accepted action
+ * is followed by the story check and the quests it finished.
  */
-export function applyAction(state: GameState, action: Action, now: number): ActionResult {
+export function applyWith(state: GameState, now: number, type: Action['type'], act: ActionStep): ActionResult {
   const advanced = advance(state, now);
   const s = advanced.state;
   const before = advanced.events;
   // The action's time never runs behind `lastSeen` (a clock set back, or a non-finite `now`): otherwise every step back
   // would open a fresh tap second (M2-22 review). After `advance`, lastSeen = max(lastSeen, now).
-  const at = s.time.lastSeen;
-  let result: ActionResult | RejectReason | null;
-  switch (action.type) {
-    case 'buyBuilding':
-      result = buyBuilding(s, action, at);
-      break;
-    case 'buySich':
-      result = buySich(s, action);
-      break;
-    case 'hire':
-      result = hire(s, action, at);
-      break;
-    case 'tap':
-      result = tap(s, at);
-      break;
-    case 'claimReturn':
-      result = claimReturn(s);
-      break;
-    case 'claimQuest':
-      result = claimQuest(s, action.kind, choreSystems(s));
-      break;
-    case 'setSettings':
-      result = setSettings(s, action);
-      break;
-    case 'startRaid':
-      result = startRaid(s, action.slot, action.tier, at);
-      break;
-    case 'claimRaid':
-      result = action.again === true ? claimRaidAgain(s, action.slot, at) : claimRaid(s, action.slot);
-      break;
-    case 'claimAllRaids':
-      result = claimAllRaids(s);
-      break;
-    case 'buyCulture':
-      result = buyCulture(s, action.id);
-      break;
-    case 'levelHero':
-      result = levelHero(s, action.id, action.mode);
-      break;
-    case 'setNets':
-      result = setNets(s, action.slot, action.tone);
-      break;
-    case 'haulNets':
-      result = haulNets(s, action.slot);
-      break;
-    case 'resettle':
-      result = resettle(s);
-      break;
-    case 'buyLegacy':
-      result = buyLegacy(s, action.id);
-      break;
-    case 'claimTribute':
-      result = claimTribute(s);
-      break;
-  }
+  const result = act(s, s.time.lastSeen);
   if (result === null) return advanced;
-  if (typeof result === 'string') return reject(s, before, action, result);
+  if (typeof result === 'string')
+    return { state: s, events: [...before, { type: 'ActionRejected', action: type, reason: result }] };
   const story = checkStory(result.state);
   const quests = questCompletions(s, story.state);
   return { state: story.state, events: [...before, ...result.events, ...story.events, ...quests] };
+}
+
+/** Applies a start-chunk action at `now` (through `applyWith`). */
+export function applyAction(state: GameState, action: CoreAction, now: number): ActionResult {
+  return applyWith(state, now, action.type, (s, at) => {
+    switch (action.type) {
+      case 'buyBuilding':
+        return buyBuilding(s, action, at);
+      case 'buySich':
+        return buySich(s, action);
+      case 'hire':
+        return hire(s, action, at);
+      case 'tap':
+        return tap(s, at);
+      case 'claimReturn':
+        return claimReturn(s);
+      case 'claimQuest':
+        return claimQuest(s, action.kind, choreSystems(s));
+      case 'setSettings':
+        return setSettings(s, action);
+      case 'startRaid':
+        return startRaid(s, action.slot, action.tier, at);
+      case 'claimRaid':
+        return action.again === true ? claimRaidAgain(s, action.slot, at) : claimRaid(s, action.slot);
+      case 'claimAllRaids':
+        return claimAllRaids(s);
+      case 'buyCulture':
+        return buyCulture(s, action.id);
+      case 'levelHero':
+        return levelHero(s, action.id, action.mode);
+    }
+  });
 }

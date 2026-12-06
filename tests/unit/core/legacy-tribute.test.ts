@@ -5,13 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { PRESTIGE } from '../../../src/content/prestige.ts';
-import { applyAction } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { steadyModifiers } from '../../../src/core/modifiers.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
-import { tributeGlory } from '../../../src/core/systems/prestige.ts';
+import { applyPrestige, tributeGlory } from '../../../src/core/systems/prestige.ts';
 import { bloomed, HOUR, moved, SEC } from './prestige-states.ts';
 
 const rejected = (events: readonly GameEvent[]) =>
@@ -30,7 +29,7 @@ describe('buyLegacy (Q5)', () => {
       const total = Array.from({ length: node.maxRank }, (_, r) => legacyPrice(node, r)).reduce((a, b) => a + b, 0);
       s = { ...s, currencies: { ...s.currencies, regalia: total }, stats: { ...s.stats, regaliaEarned: total + 99 } };
       for (let r = 0; r < node.maxRank; r++) {
-        const r0 = applyAction(s, { type: 'buyLegacy', id: node.id }, s.time.lastSeen);
+        const r0 = applyPrestige(s, { type: 'buyLegacy', id: node.id }, s.time.lastSeen);
         expect(r0.events).toContainEqual({ type: 'LegacyBought', id: node.id, from: r, to: r + 1 });
         expect(r0.state.currencies.regalia).toBe(s.currencies.regalia - legacyPrice(node, r));
         expect(r0.state.legacyTree[node.id]).toBe(r + 1);
@@ -38,7 +37,7 @@ describe('buyLegacy (Q5)', () => {
         s = r0.state;
       }
       expect(s.currencies.regalia).toBe(0);
-      const max = applyAction(s, { type: 'buyLegacy', id: node.id }, s.time.lastSeen);
+      const max = applyPrestige(s, { type: 'buyLegacy', id: node.id }, s.time.lastSeen);
       expect(rejected(max.events)).toEqual(['max']);
     }
   });
@@ -53,7 +52,7 @@ describe('buyLegacy (Q5)', () => {
         legacyTree: {},
         currencies: { ...s0.currencies, regalia: legacyPrice(node, 0) - 1 },
       };
-      const r = applyAction(s, { type: 'buyLegacy', id }, s.time.lastSeen);
+      const r = applyPrestige(s, { type: 'buyLegacy', id }, s.time.lastSeen);
       expect(rejected(r.events)).toEqual(['regalia']);
       expect(r.state).toBe(s);
     }
@@ -69,7 +68,7 @@ describe('claimTribute (Q7)', () => {
       ...s,
       completedVillages: Array.from({ length: lands }, () => s.completedVillages[0]).flatMap((c) => (c ? [c] : [])),
     };
-    const ev = applyAction(more, { type: 'claimTribute' }, more.time.lastSeen).events.find(
+    const ev = applyPrestige(more, { type: 'claimTribute' }, more.time.lastSeen).events.find(
       (e) => e.type === 'TributeClaimed',
     );
     if (ev?.type !== 'TributeClaimed') throw new Error(`no TributeClaimed at ${String(h)} h`);
@@ -78,9 +77,9 @@ describe('claimTribute (Q7)', () => {
 
   it('no land of the kin: locked; nothing piled up: notReady', () => {
     const land1 = bloomed(5);
-    expect(rejected(applyAction(land1, { type: 'claimTribute' }, land1.time.lastSeen).events)).toEqual(['locked']);
+    expect(rejected(applyPrestige(land1, { type: 'claimTribute' }, land1.time.lastSeen).events)).toEqual(['locked']);
     const now = waited(s0, 0);
-    expect(rejected(applyAction(now, { type: 'claimTribute' }, now.time.lastSeen).events)).toEqual(['notReady']);
+    expect(rejected(applyPrestige(now, { type: 'claimTribute' }, now.time.lastSeen).events)).toEqual(['notReady']);
   });
 
   it('grows with the time waited and the lands, up to tributeCapSec, then flat', () => {
@@ -100,7 +99,7 @@ describe('claimTribute (Q7)', () => {
     // 5 minutes per hour → 5 × 60 s of glory income (content value read, the arithmetic by hand).
     const want = perSec.mul(PRESTIGE.tributeGloryMinPerHour * 60);
     expect(relDiff(paid(1), want)).toBeLessThan(1e-12);
-    const r = applyAction(s, { type: 'claimTribute' }, s.time.lastSeen);
+    const r = applyPrestige(s, { type: 'claimTribute' }, s.time.lastSeen);
     expect(relDiff(r.state.currencies.glory, s.currencies.glory.add(want))).toBeLessThan(1e-12);
     expect(r.state.tribute.claimedAt).toBe(s.time.lastSeen);
     expect(r.state.tribute.claimedAt).toBeLessThanOrEqual(r.state.time.lastSeen);
@@ -108,10 +107,10 @@ describe('claimTribute (Q7)', () => {
 
   it('a clock set back gives nothing: the pool is read at lastSeen, a second claim is refused', () => {
     const s = waited(s0, 3 * 3600);
-    const back = applyAction(s, { type: 'claimTribute' }, s.time.lastSeen - 10 * HOUR);
-    const fair = applyAction(s, { type: 'claimTribute' }, s.time.lastSeen);
+    const back = applyPrestige(s, { type: 'claimTribute' }, s.time.lastSeen - 10 * HOUR);
+    const fair = applyPrestige(s, { type: 'claimTribute' }, s.time.lastSeen);
     expect(back.state).toEqual(fair.state);
-    const again = applyAction(back.state, { type: 'claimTribute' }, s.time.lastSeen - 5 * HOUR);
+    const again = applyPrestige(back.state, { type: 'claimTribute' }, s.time.lastSeen - 5 * HOUR);
     expect(rejected(again.events)).toEqual(['notReady']);
     // A pool start after the clock (a crafted save) is no debt and no gift.
     expect(tributeGlory({ ...s, tribute: { claimedAt: s.time.lastSeen + HOUR } }).isZero()).toBe(true);

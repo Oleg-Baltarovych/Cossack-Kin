@@ -1,0 +1,90 @@
+// Import guard for the lazy action groups (ADR 020, plan M5-08b AC 3): the start chunk is every module `src/main.tsx`
+// reaches by static value imports (a module imported by the start goes into it whole); the reducers of the lazy groups
+// — `systems/prestige.ts`, `systems/village-mechanics/nets-actions.ts` — must never be in it. Their callers reach them
+// through a dynamic `import()` (lazy UI, the debug chunk) or from tools and tests. `import type` costs no bytes and is
+// not followed; `import { type A, b }` is (a value import).
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ENTRY = 'src/main.tsx';
+const LAZY_REDUCERS = ['src/core/systems/prestige.ts', 'src/core/systems/village-mechanics/nets-actions.ts'];
+/** Start-side modules named by ADR 020: they must be in the derived graph, or the scan has lost its way. */
+const START_ROOTS = [
+  'src/core/actions.ts',
+  'src/core/store.ts',
+  'src/core/advance.ts',
+  'src/core/offline.ts',
+  'src/core/state.ts',
+  'src/core/tab-selectors.ts',
+  'src/core/auto-buy.ts',
+  'src/core/systems/village-mechanics/nets.ts',
+  'src/ui/App.tsx',
+];
+
+const posix = (p: string): string => normalize(p).split('\\').join('/');
+
+/** The relative specifiers a module imports by value: static `import … from`, `export … from`, bare `import '…'`. */
+function staticImports(code: string): string[] {
+  const out: string[] = [];
+  const noComments = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  for (const m of noComments.matchAll(/^\s*(?:import|export)\s+(type\s+)?[^'";]*?\sfrom\s+['"]([^'"]+)['"]/gm))
+    if (m[1] === undefined && m[2] !== undefined) out.push(m[2]);
+  for (const m of noComments.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm)) if (m[1] !== undefined) out.push(m[1]);
+  return out.filter((s) => s.startsWith('.'));
+}
+
+function resolve(from: string, spec: string): string | null {
+  const base = posix(join(dirname(from), spec));
+  for (const p of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`])
+    if (/\.tsx?$/.test(p) && existsSync(p)) return p;
+  return null;
+}
+
+/** Every source module reachable from `entry` by static value imports. */
+function graph(entry: string): Set<string> {
+  const seen = new Set<string>();
+  const todo = [entry];
+  for (let path = todo.pop(); path !== undefined; path = todo.pop()) {
+    if (seen.has(path)) continue;
+    seen.add(path);
+    for (const spec of staticImports(readFileSync(path, 'utf8'))) {
+      const next = resolve(path, spec);
+      if (next !== null) todo.push(next);
+    }
+  }
+  return seen;
+}
+
+describe('the start chunk never imports a lazy action group (ADR 020)', () => {
+  const start = graph(ENTRY);
+
+  it('the scan sees the start: the ADR 020 start modules are in it', () => {
+    expect(START_ROOTS.filter((p) => !start.has(p))).toEqual([]);
+  });
+
+  it('no lazy reducer module is reachable from src/main.tsx by a static import', () => {
+    const chains = LAZY_REDUCERS.filter((p) => start.has(p)).map((lazy) => {
+      const importers = [...start].filter((p) =>
+        staticImports(readFileSync(p, 'utf8')).some((s) => resolve(p, s) === lazy),
+      );
+      return `${lazy} ← ${importers.map((p) => relative('.', p)).join(', ')}`;
+    });
+    expect(chains).toEqual([]);
+  });
+
+  it('the scanner follows value imports and skips type-only ones and dynamic import()', () => {
+    const code = [
+      "import { a } from './a.ts';",
+      "import {\n  b,\n  type B,\n} from './b.ts';",
+      "import type { C } from './c.ts';",
+      "export { d } from './d.ts';",
+      "export type { E } from './e.ts';",
+      "import './f.css';",
+      "const g = () => import('./g.ts');",
+      "// import { h } from './h.ts';",
+      "import { i } from 'pkg';",
+    ].join('\n');
+    expect(staticImports(code)).toEqual(['./a.ts', './b.ts', './d.ts', './f.css']);
+  });
+});

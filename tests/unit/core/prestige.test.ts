@@ -7,13 +7,13 @@ import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { PRESTIGE, RESETTLE, type ResettleField } from '../../../src/content/prestige.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { applyAction } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
 import { freshVillage, type GameState } from '../../../src/core/state.ts';
 import {
+  applyPrestige,
   regaliaFor,
   regaliaLifetime,
   regaliaAt,
@@ -113,7 +113,7 @@ describe('resettle: refusals (Q9)', () => {
     const s = bloomed(3);
     const short = { ...s, village: { ...s.village, sichLevels: { ...s.village.sichLevels, kurins: 0 } } };
     expect(resettlePreview(short)).toEqual({ ok: false, reason: 'notBloomed' });
-    const r = applyAction(short, { type: 'resettle' }, short.time.lastSeen);
+    const r = applyPrestige(short, { type: 'resettle' }, short.time.lastSeen);
     expect(rejected(r.events)).toEqual(['notBloomed']);
     expect(r.state).toBe(short);
   });
@@ -133,7 +133,7 @@ describe('resettle: refusals (Q9)', () => {
       },
     };
     expect(resettlePreview(done)).toEqual({ ok: false, reason: 'noNextLand' });
-    expect(rejected(applyAction(done, { type: 'resettle' }, done.time.lastSeen).events)).toEqual(['noNextLand']);
+    expect(rejected(applyPrestige(done, { type: 'resettle' }, done.time.lastSeen).events)).toEqual(['noNextLand']);
   });
 });
 
@@ -221,7 +221,7 @@ describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed gam
       if (!p.ok || typeof r === 'string') throw new Error('test setup');
       expect(r.state).toEqual(p.state);
       expect(r.events).toEqual(p.events);
-      const via = applyAction(s, { type: 'resettle' }, s.time.lastSeen);
+      const via = applyPrestige(s, { type: 'resettle' }, s.time.lastSeen);
       expect(via.events.some((e) => e.type === 'Resettled')).toBe(true);
       const decoded = decodeSave(encodeSave(via.state));
       expect(decoded.ok, `seed ${String(seed)}`).toBe(true);

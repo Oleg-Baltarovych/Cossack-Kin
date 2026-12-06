@@ -4,7 +4,7 @@ import { FARM, TAP } from '../../../src/content/economy.ts';
 import { REWARD, type Reward } from '../../../src/content/rewards.ts';
 import { STORY_BEATS, type StoryBeatId } from '../../../src/content/story.ts';
 import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -81,7 +81,7 @@ describe('story beats fire once (M2-22, SPEC §2.5)', () => {
     let now = T0;
     const all: GameEvent[] = [];
     const firedBy: Partial<Record<StoryBeatId, string>> = {};
-    const act = (action: Action, label: string): void => {
+    const act = (action: CoreAction, label: string): void => {
       now += SEC;
       const r = applyAction(s, action, now);
       for (const e of reached(r.events)) firedBy[e.id] = label;

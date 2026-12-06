@@ -24,9 +24,9 @@ import type { GameState, VillageState } from '../../state.ts';
 import { rewardAmount, rewardRates } from '../reward.ts';
 
 const MS_PER_SEC = 1000;
-const MS_PER_HOUR = 3_600_000;
 const SEC_PER_MIN = 60;
-const SLOT_MS = WATER.slotSec * MS_PER_SEC;
+/** One water slot (ms). */
+export const SLOT_MS = WATER.slotSec * MS_PER_SEC;
 const TOTAL_WEIGHT = WATER.levels.reduce((s, l) => s + l.weight, 0);
 
 /** The richest water's numbers (the save gate's bounds on a stored net), once at module load. */
@@ -39,7 +39,7 @@ export const WATER_TOP = {
 export const toneOf = (id: unknown): Tone | undefined => NETS.tones.find((t) => t.id === id);
 
 /** The тоня of a typed id (every `ToneId` is in `NETS.tones`: content test). */
-function tone(id: ToneId): Tone {
+export function tone(id: ToneId): Tone {
   const t = toneOf(id);
   if (!t) throw new Error(`nets: no тоня ${id}`);
   return t;
@@ -69,9 +69,9 @@ export interface NetsState {
   readonly catchTotal: number;
 }
 
-type NetsVillage = Extract<VillageState, { readonly mechanic: NetsState }>;
+export type NetsVillage = Extract<VillageState, { readonly mechanic: NetsState }>;
 
-const isNetsVillage = (v: VillageState): v is NetsVillage => v.mechanic.kind === 'nets';
+export const isNetsVillage = (v: VillageState): v is NetsVillage => v.mechanic.kind === 'nets';
 
 /** The step of the mechanic at `catchTotal`: the last one whose `fromCatch` it has reached (step 1 from 0). */
 export function netsStepAt(nets: NetsMechanic['nets'], catchTotal: number): NetsStep {
@@ -81,7 +81,7 @@ export function netsStepAt(nets: NetsMechanic['nets'], catchTotal: number): Nets
 }
 
 /** The water look of slot `index` at mechanic step `step`. */
-function slotLook(seed: number, index: number, step: number): WaterLook {
+export function slotLook(seed: number, index: number, step: number): WaterLook {
   const levels: readonly WaterLook[] = WATER.levels;
   let x = hashUnit(seed, index) * TOTAL_WEIGHT;
   let open: WaterLook = WATER.levels[0];
@@ -120,16 +120,7 @@ export function waterChanges(seed: number, from: number, to: number, step: numbe
 }
 
 /** The mechanic step of a village of the nets (from its catch). */
-const stepOf = (nets: NetsState): NetsStep => netsStepAt(NETS, nets.catchTotal);
-
-/** What a net of `tone` set now would bring: fixed at the set and stored (`SetNet`), paid on the haul. */
-export interface NetPreview {
-  readonly durationMs: number;
-  readonly catch: number;
-  /** The water's ducat mult, the time-weighted mean over the тоня. */
-  readonly waterMult: number;
-  readonly ducats: Big;
-}
+export const stepOf = (nets: NetsState): NetsStep => netsStepAt(NETS, nets.catchTotal);
 
 /** The tone's ducats before the water: its loot seconds of the steady income (with the reward floor, like a raid's). */
 export function netBaseDucats(state: GameState, id: ToneId): Big {
@@ -138,69 +129,11 @@ export function netBaseDucats(state: GameState, id: ToneId): Big {
   return g.currency === 'pysanky' ? Big.ZERO : g.amount;
 }
 
-/**
- * The net of `tone` set at `lastSeen` (the state advanced to the moment shown). The catch integrates the water slot by
- * slot over [setAt, until] at the step of the moment (the step moves only on a haul); the ducats take the water's mean
- * ducat mult. A land without nets reads as step 1.
- */
-export function netPreview(state: GameState, id: ToneId): NetPreview {
-  const t = tone(id);
-  const step = isNetsVillage(state.village) ? stepOf(state.village.mechanic).step : 1;
-  const durationMs = t.durationSec * MS_PER_SEC;
-  const from = state.time.lastSeen;
-  const until = from + durationMs;
-  let catchSum = 0;
-  let multSum = 0;
-  for (let a = from; a < until;) {
-    const b = Math.min(until, (Math.floor(a / SLOT_MS) + 1) * SLOT_MS);
-    const look = slotLook(state.seed, Math.floor(a / SLOT_MS), step);
-    catchSum += ((b - a) / MS_PER_HOUR) * look.catchPerHour;
-    multSum += (b - a) * look.ducatMult;
-    a = b;
-  }
-  // A mean never exceeds the richest water; the min only absorbs float rounding (the save gate bounds by WATER_TOP).
-  const waterMult = Math.min(WATER_TOP.ducatMult, multSum / durationMs);
-  return { durationMs, catch: catchSum, waterMult, ducats: netBaseDucats(state, id).mul(waterMult) };
-}
-
-const withSlot = (slots: readonly NetSlot[], i: number, slot: NetSlot): NetSlot[] =>
-  slots.map((x, j) => (j === i ? slot : x));
-
-const withNets = (state: GameState, village: NetsVillage, mechanic: NetsState): GameState => ({
+/** `state` with the mechanic of its village of the nets replaced. */
+export const withNets = (state: GameState, village: NetsVillage, mechanic: NetsState): GameState => ({
   ...state,
   village: { ...village, mechanic },
 });
-
-/**
- * Sets a net of `tone` in `slot` at `lastSeen` (the action's effective time). Refusals: `locked` — no nets in this land,
- * or the slot / тоня not open at the step; `range` — no such slot or тоня; `slotBusy` — a net stands or waits there.
- */
-export function setNets(
-  state: GameState,
-  slot: number,
-  tone: ToneId,
-): { state: GameState; events: GameEvent[] } | 'locked' | 'range' | 'slotBusy' {
-  const v = state.village;
-  if (!isNetsVillage(v)) return 'locked';
-  const m = v.mechanic;
-  const current = m.slots[slot];
-  // A stale or forged тоня id is refused, never a throw.
-  const def = toneOf(tone);
-  if (!Number.isInteger(slot) || current === undefined || def === undefined) return 'range';
-  const step = stepOf(m);
-  if (slot >= step.nets || def.fromStep > step.step) return 'locked';
-  if (current.kind !== 'idle') return 'slotBusy';
-  const pre = netPreview(state, tone);
-  const setAt = state.time.lastSeen;
-  const net: SetNet = { tone, setAt, until: setAt + pre.durationMs, catch: pre.catch, ducats: pre.ducats };
-  return {
-    state: {
-      ...withNets(state, v, { ...m, slots: withSlot(m.slots, slot, { kind: 'set', net }) }),
-      stats: { ...state.stats, netsSet: state.stats.netsSet + 1 },
-    },
-    events: [{ type: 'NetsSet', slot, tone, until: net.until, catch: net.catch, ducats: net.ducats }],
-  };
-}
 
 /** A net back by `upTo`, with its time (advance merges it into the time order of its events). */
 export interface NetReady {
@@ -223,44 +156,6 @@ export function readyNets(state: GameState, upTo: number): { state: GameState; r
   });
   if (readies.length === 0) return { state, readies };
   return { state: withNets(state, v, { ...v.mechanic, slots }), readies };
-}
-
-/**
- * Hauls the ready net in `slot`: its catch to `catchTotal`, its ducats to the purse (and the land's lifetime). A haul
- * that opens step 3 brings the flood into the water of the moment: `WaterChanged` when the level at `lastSeen` turns.
- * Refusals: `locked` — no nets in this land; `range` — no such slot; `notReady` — idle or still in the water.
- */
-export function haulNets(
-  state: GameState,
-  slot: number,
-): { state: GameState; events: GameEvent[] } | 'locked' | 'range' | 'notReady' {
-  const v = state.village;
-  if (!isNetsVillage(v)) return 'locked';
-  const m = v.mechanic;
-  const current = m.slots[slot];
-  if (!Number.isInteger(slot) || current === undefined) return 'range';
-  if (current.kind !== 'ready') return 'notReady';
-  const { net } = current;
-  const mechanic: NetsState = {
-    ...m,
-    slots: withSlot(m.slots, slot, { kind: 'idle' }),
-    catchTotal: m.catchTotal + net.catch,
-  };
-  const at = state.time.lastSeen;
-  const from = waterAt(state.seed, at, stepOf(m).step);
-  const to = waterAt(state.seed, at, stepOf(mechanic).step);
-  const c = state.currencies;
-  const events: GameEvent[] = [{ type: 'NetsHauled', slot, tone: net.tone, catch: net.catch, ducats: net.ducats }];
-  if (from !== to) events.push({ type: 'WaterChanged', at, from, to });
-  return {
-    state: {
-      ...state,
-      currencies: { ...c, ducats: c.ducats.add(net.ducats) },
-      village: { ...v, mechanic, lifetimeDucats: v.lifetimeDucats.add(net.ducats) },
-      stats: { ...state.stats, netsHauled: state.stats.netsHauled + 1 },
-    },
-    events,
-  };
 }
 
 /** The water changes in (from, to] of a land of the nets (render only); none elsewhere. */

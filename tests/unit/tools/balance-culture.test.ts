@@ -8,7 +8,7 @@ import { BUY_MODES } from '../../../src/content/economy.ts';
 import { CALENDAR_LAND1 } from '../../../src/content/pacing.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { CHAIN_STEP_IDS, type ChainStepId, type ChoreId } from '../../../src/content/quests.ts';
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
@@ -88,7 +88,7 @@ function paying(
   throw new Error('no army makes the purchase pay back');
 }
 
-const refused = (s: GameState, a: Action): boolean =>
+const refused = (s: GameState, a: CoreAction): boolean =>
   applyAction(s, a, s.time.lastSeen).events.some((e) => e.type === 'ActionRejected');
 
 describe('paybackMinutes: the purchase measured on the state after the real action', () => {
@@ -105,7 +105,7 @@ describe('paybackMinutes: the purchase measured on the state after the real acti
   it('more glory income now = a glory node is repaid in fewer minutes of it (price fixed)', () => {
     const weak = mid();
     const strong: GameState = { ...weak, army: { ...weak.army, infantry: 40 } };
-    const a: Action = { type: 'buyCulture', id: 'music.maidan' };
+    const a: CoreAction = { type: 'buyCulture', id: 'music.maidan' };
     const withRoot = (s: GameState): GameState => ({ ...s, culture: { 'music.dumy': 1 } });
     expect(paybackMinutes(withRoot(strong), a)).toBeLessThan(paybackMinutes(withRoot(weak), a));
   });
@@ -132,7 +132,7 @@ describe('cultureChoice: the bot policy', () => {
     const base = mid({ heroes: { otaman: 1 }, glory });
     return paying({ ...base, village: withOwnLevels(base.village, { tavern: 0 }) }, ok);
   };
-  const ONE: Action = { type: 'levelHero', id: 'otaman', mode: 1 };
+  const ONE: CoreAction = { type: 'levelHero', id: 'otaman', mode: 1 };
   const otaman = HEROES.find((h) => h.id === 'otaman');
   if (!otaman) throw new Error('no otaman');
   /** Levels of `n` ×1 presses from `s`, each paying back within the horizon (the policy's measure). */
