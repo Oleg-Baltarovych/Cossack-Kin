@@ -117,6 +117,11 @@ export const LANDS: readonly LandDef[] = Object.values(BY_ID).sort((a, b) => a.n
 /** Every farm/suburb building id of every land, each once, in road order. */
 export const BUILDING_IDS: readonly BuildingId[] = [...new Set(LANDS.flatMap((l) => l.buildingIds))];
 
+/** The land after `land` on the road, if the build has it (Q9: none after land 2 in the MVP). */
+export function nextLand(land: Pick<LandDef, 'number'>): LandDef | null {
+  return LANDS.find((l) => l.number === land.number + 1) ?? null;
+}
+
 /** The content record of land `id`. */
 export function landOf<L extends VillageId>(id: L): LandDef<L> {
   return BY_ID[id];

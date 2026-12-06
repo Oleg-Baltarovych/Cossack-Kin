@@ -6,9 +6,10 @@
 // Lazy (ADR 020, UI-09): it imports the lazy reducer modules, so nothing in the start chunk imports it (import-guard
 // test); the tab's red dot is `tabMarks` (start), from cheap state facts.
 // Row views (`legacyRowView`, `landRowView`, `toneRowView`, `netSlotView`, `krayView`) are flat and tick-stable: a
-// per-tick number (a тоня's catch, the tribute, the time to the next regalia) has its own selector or view.
+// per-tick number has its own selector: `resettleNext`, `tributeView`, `tonePreview`. `resettleView` and `landsView`
+// are tick-stable too.
 import { BLOOM } from '../content/economy.ts';
-import { landOf, type BuildingId, type LandDef, type VillageId } from '../content/lands.ts';
+import { landOf, nextLand, type BuildingId, type LandDef, type VillageId } from '../content/lands.ts';
 import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice, type LegacyNodeId } from '../content/legacy-tree.ts';
 import { PRESTIGE, RESETTLE, type ResettleField, type ResettleRule } from '../content/prestige.ts';
 import { RAID_TIER_IDS } from '../content/raids.ts';
@@ -22,13 +23,13 @@ import { sichUnlocked } from './modifiers.ts';
 import { effectPercent } from './percent.ts';
 import type { QuestTarget } from './selectors.ts';
 import type { GameState } from './state.ts';
-import { bloomStatus } from './systems/bloom.ts';
+import { bloomSichBuildings, bloomStatus } from './systems/bloom.ts';
 import {
-  nextLand,
   regaliaLifetime,
   regaliaNextAt,
   regaliaNow,
   resettlePreview,
+  startPurse,
   tributeGlory,
 } from './systems/prestige.ts';
 import { netPreview, type NetPreview } from './systems/village-mechanics/nets-actions.ts';
@@ -65,10 +66,6 @@ export interface KrayView {
   readonly next: VillageId | null;
 }
 
-/** The Sich buildings that exist in `land` (the cannon foundry is a land-5 building). */
-const sichOf = (land: LandDef) =>
-  SICH_BUILDINGS.filter((b) => b.unlock.kind !== 'land' || land.number >= b.unlock.land);
-
 /** The first id of `ids` at the least `level`. */
 function lowest<Id>(ids: readonly Id[], level: (id: Id) => number): { readonly id: Id; readonly level: number } {
   let best: { id: Id; level: number } | null = null;
@@ -86,7 +83,7 @@ export function krayView(state: GameState): KrayView {
   const farmIds: readonly BuildingId[] = land.buildingIds;
   const farm = lowest(farmIds, (id) => levelOf(state.village, id));
   const sich = lowest(
-    sichOf(land).map((b) => b.id),
+    bloomSichBuildings(land).map((b) => b.id),
     (id) => state.village.sichLevels[id],
   );
   const m = state.village.mechanic;
@@ -154,40 +151,50 @@ export interface ResettleView {
   /** `resettle`'s refusal; null — it can be pressed. */
   readonly blocked: 'notBloomed' | 'noNextLand' | null;
   readonly to: VillageId | null;
-  /** The regalia a move now gives (when it can be pressed: exactly the action's). */
+  /** The regalia a move now gives (when it can be pressed: exactly the action's); moves only at a threshold. */
   readonly regalia: number;
-  /** The land's lifetime at which the next regalia comes; null at `regaliaMax`. */
-  readonly nextAt: Big | null;
-  /** Ducats still to earn to it. */
-  readonly nextShort: Big | null;
-  /** ≈ seconds to it on the steady income (`timeToAfford`); null with no income or at the cap. Per tick. */
-  readonly nextInSec: number | null;
   /** The new land's purse after the move (its start + «Скриня предків»); null while refused. */
   readonly startDucats: Big | null;
   readonly lines: readonly ResettleLine[];
 }
 
-/** The resettle card at the state's clock: the action's own preview (preview = grant) and the next regalia. */
+/** The resettle card at the state's clock: the action's own preview (preview = grant). Tick-stable. */
 export function resettleView(state: GameState): ResettleView {
   const p = resettlePreview(state);
-  const nextAt = regaliaNextAt(state);
-  const lifetime = regaliaLifetime(state);
-  // The lifetime grows with the purse: the wait for it is the wait for a purse of that size.
-  const asPurse: GameState = { ...state, currencies: { ...state.currencies, ducats: lifetime } };
-  const next = {
-    nextAt,
-    nextShort: nextAt && nextAt.sub(lifetime),
-    nextInSec: nextAt && timeToAfford(asPurse, nextAt, 'ducats'),
-    lines: RESETTLE_LINES,
-  };
-  if (p.ok) return { blocked: null, to: p.to, regalia: p.regalia, startDucats: p.state.currencies.ducats, ...next };
+  if (p.ok)
+    return {
+      blocked: null,
+      to: p.to,
+      regalia: p.regalia,
+      startDucats: p.state.currencies.ducats,
+      lines: RESETTLE_LINES,
+    };
   return {
     blocked: p.reason,
     to: nextLand(landOf(state.village.id))?.id ?? null,
     regalia: regaliaNow(state),
     startDucats: null,
-    ...next,
+    lines: RESETTLE_LINES,
   };
+}
+
+/** «Наступний клейнод за X · ≈ час» (П1) — per tick. */
+export interface ResettleNext {
+  /** The land's lifetime at which the next regalia comes; null at `regaliaMax`. */
+  readonly nextAt: Big | null;
+  /** Ducats still to earn to it. */
+  readonly nextShort: Big | null;
+  /** ≈ seconds to it on the steady income (`timeToAfford`); null with no income or at the cap. */
+  readonly nextInSec: number | null;
+}
+
+export function resettleNext(state: GameState): ResettleNext {
+  const nextAt = regaliaNextAt(state);
+  if (nextAt === null) return { nextAt, nextShort: null, nextInSec: null };
+  const lifetime = regaliaLifetime(state);
+  // The lifetime grows with the purse: the wait for it is the wait for a purse of that size.
+  const asPurse: GameState = { ...state, currencies: { ...state.currencies, ducats: lifetime } };
+  return { nextAt, nextShort: nextAt.sub(lifetime), nextInSec: timeToAfford(asPurse, nextAt, 'ducats') };
 }
 
 // ——— The legacy tree ———
@@ -207,7 +214,7 @@ export type LegacyAmount =
     }
   /** «Тиха пристань»: the offline cap in seconds (`meter`). */
   | { readonly unit: 'offlineCapSec'; readonly now: number; readonly after: number | null }
-  /** «Скриня предків»: extra ducats `land` begins with (the next land; with none, this one's scale). */
+  /** «Скриня предків»: the purse `land` begins with after a move (the next land; with none, this one). */
   | { readonly unit: 'startDucats'; readonly land: VillageId; readonly now: Big; readonly after: Big | null }
   /** «Господар»: seconds between purchases (null now: no rank yet). */
   | { readonly unit: 'autoBuySec'; readonly now: number | null; readonly after: number | null };
@@ -260,10 +267,11 @@ export function legacyRowView(state: GameState, id: LegacyNodeId): LegacyRowView
         after: afterMeter()?.num('offlineCapSec') ?? null,
       };
     case 'startDucats': {
+      // The action's own purse (`startPurse`), on the state now and on the state the rank leaves.
       const here = landOf(state.village.id);
       const land = nextLand(here) ?? here;
-      const purse = (r: number) => Big.from(e.perRank * r * land.scale);
-      return { ...base, unit: 'startDucats', land: land.id, now: purse(rank), after: to === null ? null : purse(to) };
+      const after = to === null ? null : startPurse({ ...state, legacyTree: { ...state.legacyTree, [id]: to } }, land);
+      return { ...base, unit: 'startDucats', land: land.id, now: startPurse(state, land), after };
     }
     case 'autoBuy':
       return {
@@ -312,26 +320,37 @@ export interface LandsView {
   readonly count: number;
   /** The lands' share of all income (source `lands`), as a shown percent. */
   readonly incomePercent: number;
-  /** Glory «Забрати» pays now (per tick). */
-  readonly tribute: Big;
-  /** Seconds until the pool stops growing (0: full); null with no land. Per tick. */
-  readonly toCapSec: number | null;
-  /** `claimTribute`'s refusal; null — it can be pressed. */
+  /** `claimTribute`'s refusal; null — it can be pressed. Rows: `landRowView(state, i)` for i < count. */
   readonly blocked: 'locked' | 'notReady' | null;
-  readonly lands: readonly LandRowView[];
 }
 
+/** The lands block. Tick-stable (`notReady` turns once, on the first tick after a claim). */
 export function landsView(state: GameState): LandsView {
   const count = state.completedVillages.length;
-  const tribute = tributeGlory(state);
-  const waitedSec = Math.max(0, state.time.lastSeen - state.tribute.claimedAt) / MS_PER_SEC;
   return {
     count,
     incomePercent: effectPercent(count * PRESTIGE.tributeIncomeShare),
-    tribute,
-    toCapSec: count === 0 ? null : Math.max(0, PRESTIGE.tributeCapSec - waitedSec),
-    blocked: count === 0 ? 'locked' : tribute.isZero() ? 'notReady' : null,
-    lands: state.completedVillages.flatMap((_, i) => landRowView(state, i) ?? []),
+    blocked: count === 0 ? 'locked' : tributeGlory(state).isZero() ? 'notReady' : null,
+  };
+}
+
+/** The tribute pool — per tick. */
+export interface TributeView {
+  /** Glory «Забрати» pays now. */
+  readonly tribute: Big;
+  /** Seconds until the pool stops growing (0: full); null with no land. */
+  readonly toCapSec: number | null;
+  /** The pool at its cap («до X»), at the income now. */
+  readonly atCap: Big;
+}
+
+export function tributeView(state: GameState): TributeView {
+  const capMs = PRESTIGE.tributeCapSec * MS_PER_SEC;
+  const waitedMs = Math.max(0, state.time.lastSeen - state.tribute.claimedAt);
+  return {
+    tribute: tributeGlory(state),
+    toCapSec: state.completedVillages.length === 0 ? null : Math.max(0, capMs - waitedMs) / MS_PER_SEC,
+    atCap: tributeGlory({ ...state, tribute: { claimedAt: state.time.lastSeen - capMs } }),
   };
 }
 

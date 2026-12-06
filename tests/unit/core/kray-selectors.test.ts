@@ -20,10 +20,15 @@ import {
   netSlotView,
   netsView,
   RESETTLE_LINES,
+  resettleNext,
   resettleView,
   tonePreview,
   toneRowView,
+  tributeView,
 } from '../../../src/core/kray-selectors.ts';
+import { steadyModifiers } from '../../../src/core/modifiers.ts';
+import { effectPercent } from '../../../src/core/percent.ts';
+import { gloryRate } from '../../../src/core/systems/army.ts';
 import { levelOf, withLevels } from '../../../src/core/levels.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
@@ -92,17 +97,17 @@ describe('resettleView (П1): «+N зараз · наступний за X · �
   it('the next regalia: at `nextAt` lifetime the card says one more, and ≈ time is the shortfall on the steady income', () => {
     for (const seed of SEEDS) {
       const s = bloomed(seed);
-      const v = resettleView(s);
+      const v = resettleNext(s);
       const nextAt = regaliaNextAt(s);
-      expect(v.regalia).toBe(regaliaNow(s));
-      expect(nextAt).not.toBeNull();
-      if (nextAt === null || v.nextAt === null || v.nextShort === null) return;
+      expect(resettleView(s).regalia).toBe(regaliaNow(s));
+      if (nextAt === null || v.nextAt === null || v.nextShort === null)
+        throw new Error('test setup: at the regalia cap');
       expect(v.nextAt.eq(nextAt)).toBe(true);
       expect(v.nextShort.eq(nextAt.sub(regaliaLifetime(s)))).toBe(true);
       const asPurse: GameState = { ...s, currencies: { ...s.currencies, ducats: regaliaLifetime(s) } };
       expect(v.nextInSec).toBe(timeToAfford(asPurse, nextAt, 'ducats'));
       const there: GameState = { ...s, village: { ...s.village, lifetimeDucats: nextAt } };
-      expect(resettleView(there).regalia).toBe(v.regalia + 1);
+      expect(resettleView(there).regalia).toBe(regaliaNow(s) + 1);
     }
   });
 
@@ -196,41 +201,55 @@ describe('legacyView: each node’s rank, price and «now → after», the same 
     const glory = legacyRowView(s, 'glory');
     if (glory.unit !== 'ducatsPerSec' || glory.after === null) throw new Error('glory: income expected');
     expect(glory.after.gt(glory.now)).toBe(true);
-    expect([glory.percentNow, glory.percentAfter]).toEqual([0, 10]);
+    const share = LEGACY_NODES.find((n) => n.id === 'glory')?.effect;
+    if (share?.kind !== 'income') throw new Error('content: glory');
+    expect([glory.percentNow, glory.percentAfter]).toEqual([0, effectPercent(share.perRank)]);
+    // «Скриня»: now = the purse the move gives today, after = the purse a move gives once the rank is bought.
     const chest = legacyRowView(s, 'chest');
     if (chest.unit !== 'startDucats' || chest.after === null) throw new Error('chest: start ducats expected');
     expect(chest.land).toBe('velykyi-luh');
-    expect(chest.now.isZero()).toBe(true);
-    const per = LEGACY_NODES.find((n) => n.id === 'chest')?.effect;
-    if (per?.kind !== 'startDucats') throw new Error('content: chest');
-    expect(chest.after.eq(per.perRank * LAND2.scale)).toBe(true);
+    expect(resettleView(s).startDucats?.eq(chest.now)).toBe(true);
+    const bought = applyPrestige(s, { type: 'buyLegacy', id: 'chest' }, s.time.lastSeen).state;
+    const there = applyPrestige(bought, { type: 'resettle' }, bought.time.lastSeen).state;
+    expect(there.currencies.ducats.eq(chest.after)).toBe(true);
+    expect(chest.after.gt(chest.now)).toBe(true);
     const v = legacyView(s);
     expect(v.rows.map((r) => r.id)).toEqual(LEGACY_NODE_IDS);
     expect(v).toMatchObject({ regalia: 1e4, autoBuy: s.settings.autoBuy });
   });
 });
 
-describe('landsView: the lands of the kin, their tribute and the time to its cap', () => {
+describe('landsView / tributeView: the lands of the kin, their tribute and the time to its cap', () => {
   it('no land yet: locked, nothing piles up', () => {
-    const v = landsView(bloomed(1));
-    expect(v).toMatchObject({ count: 0, blocked: 'locked', toCapSec: null, lands: [] });
-    expect(v.tribute.isZero()).toBe(true);
+    expect(landsView(bloomed(1))).toEqual({ count: 0, incomePercent: 0, blocked: 'locked' });
+    const t = tributeView(bloomed(1));
+    expect(t.toCapSec).toBeNull();
+    expect(t.tribute.isZero() && t.atCap.isZero()).toBe(true);
+    expect(landRowView(bloomed(1), 0)).toBeNull();
   });
 
   it('the shown tribute is what «Забрати» pays; ≈ to the cap counts down to 0', () => {
     for (const seed of [1, 5, 9]) {
-      const s = waited(moved(seed), 2 * 3600);
+      const s = waited(moved(seed), (2 * HOUR) / SEC);
       const v = landsView(s);
-      expect(v.count).toBe(1);
-      expect(v.blocked).toBeNull();
-      expect(v.tribute.eq(tributeGlory(s))).toBe(true);
-      expect(v.toCapSec).toBe(PRESTIGE.tributeCapSec - 2 * 3600);
+      expect(v).toMatchObject({ count: 1, blocked: null, incomePercent: effectPercent(PRESTIGE.tributeIncomeShare) });
+      const t = tributeView(s);
+      expect(t.tribute.eq(tributeGlory(s))).toBe(true);
+      expect(t.toCapSec).toBe(PRESTIGE.tributeCapSec - (2 * HOUR) / SEC);
       const r = applyPrestige(s, { type: 'claimTribute' }, s.time.lastSeen);
-      expect(r.events).toContainEqual({ type: 'TributeClaimed', glory: v.tribute });
+      expect(r.events).toContainEqual({ type: 'TributeClaimed', glory: t.tribute });
       expect(landsView(r.state).blocked).toBe('notReady');
-      expect(landsView(waited(s, PRESTIGE.tributeCapSec + 3600)).toCapSec).toBe(0);
-      expect(v.lands).toEqual([landRowView(s, 0)]);
-      expect(v.lands[0]).toMatchObject({ id: 'khortytsia', nameKey: LAND1.nameKey, number: 1 });
+      // At the cap the pool is «до X» and stops: an hour past it changes nothing.
+      const full = waited(s, PRESTIGE.tributeCapSec + HOUR / SEC);
+      expect(tributeView(full).toCapSec).toBe(0);
+      expect(tributeView(full).tribute.eq(t.atCap)).toBe(true);
+      expect(t.atCap.gt(t.tribute)).toBe(true);
+      expect(landRowView(s, 0)).toEqual({
+        id: 'khortytsia',
+        nameKey: LAND1.nameKey,
+        number: 1,
+        bloomedAt: s.completedVillages[0]?.bloomedAt,
+      });
     }
   });
 });
@@ -250,8 +269,9 @@ describe('netsView: the тоні, the catch they bring, the water now and next',
       const longest = Math.max(...NETS.tones.map((t) => t.durationSec)) * SEC;
       const change = waterChanges(s.seed, at, at + longest, v.step)[0] ?? null;
       expect([v.waterNext, v.waterNextAt]).toEqual([change?.to ?? null, change?.at ?? null]);
-      expect(v).toMatchObject({ step: 1, nets: 1, free: 1, goal: LAND2.bloomGoal.n });
-      expect(TONE_IDS.map((id) => toneRowView(s, id).open)).toEqual(NETS.tones.map((t) => t.fromStep <= 1));
+      const first = NETS.steps[0];
+      expect(v).toMatchObject({ step: first.step, nets: first.nets, free: first.nets, goal: LAND2.bloomGoal.n });
+      expect(TONE_IDS.map((id) => toneRowView(s, id).open)).toEqual(NETS.tones.map((t) => t.fromStep <= first.step));
       const pre = tonePreview(s, 'h1');
       const r = applyNets(s, { type: 'setNets', slot: 0, tone: 'h1' }, at);
       expect(r.events).toContainEqual({
@@ -263,8 +283,8 @@ describe('netsView: the тоні, the catch they bring, the water now and next',
         ducats: pre.ducats,
       });
       expect(netSlotView(r.state, 0)).toMatchObject({ kind: 'set', tone: 'h1', until: at + pre.durationMs });
-      expect(netSlotView(r.state, 1).kind).toBe('closed');
-      expect(netsView(r.state)?.free).toBe(0);
+      for (let i = first.nets; i < NETS.maxNets; i++) expect(netSlotView(r.state, i).kind).toBe('closed');
+      expect(netsView(r.state)?.free).toBe(first.nets - 1);
     }
   });
 });
@@ -300,15 +320,26 @@ describe('tabMarks.kray (SPEC §6.1 «Край у M5»): Bloom, tribute ≥ 1 h,
     expect(tabMarks(r.state, true).kray).toBe(false);
   });
 
+  it('no glory income (no army): the tribute never lights it — «Забрати» would pay nothing', () => {
+    const s = { ...treeBought(moved(4)), army: { infantry: 0 } };
+    if (!gloryRate(s, steadyModifiers(s)).isZero()) throw new Error('test setup: glory income expected 0');
+    expect(tabMarks(waited(s, PRESTIGE.tributeMarkSec + HOUR / SEC), true).kray).toBe(false);
+  });
+
   it('land 2 at its Bloom with no next land in the build: no dot (nothing to press)', () => {
     expect(tabMarks(treeBought(bloomedLand2(1)), true).kray).toBe(false);
   });
 });
 
 describe('row views are tick-stable (rule: a row out of reach does not re-render on ticks)', () => {
-  it('kray, legacy, land, тоня and net slot rows are the same view after 50 ticks', () => {
+  it('kray, resettle, lands, legacy, land, тоня and net slot views are the same view after 50 ticks', () => {
     const at = (s: GameState) => {
-      const views: object[] = [krayView(s), ...LEGACY_NODE_IDS.map((id) => legacyRowView(s, id))];
+      const views: object[] = [
+        krayView(s),
+        resettleView(s),
+        landsView(s),
+        ...LEGACY_NODE_IDS.map((id) => legacyRowView(s, id)),
+      ];
       for (let i = 0; i < s.completedVillages.length; i++) views.push(landRowView(s, i) ?? {});
       if (isNetsVillage(s.village)) {
         views.push(...TONE_IDS.map((id) => toneRowView(s, id)));

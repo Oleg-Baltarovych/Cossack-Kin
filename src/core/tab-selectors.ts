@@ -8,7 +8,7 @@ import { questClaimable } from './selectors.ts';
 import type { GameState } from './state.ts';
 import { gloryRate } from './systems/army.ts';
 import { bloomStatus } from './systems/bloom.ts';
-import { LANDS, landOf } from '../content/lands.ts';
+import { landOf, nextLand } from '../content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../content/legacy-tree.ts';
 import { PRESTIGE } from '../content/prestige.ts';
 
@@ -36,8 +36,7 @@ export interface TabMarks {
  * move (no Bloom in the new land), «Забрати» (the pool starts again), the node's first rank.
  */
 function krayMark(s: GameState): boolean {
-  const number = landOf(s.village.id).number;
-  if (LANDS.some((l) => l.number === number + 1) && bloomStatus(s).reached) return true;
+  if (nextLand(landOf(s.village.id)) !== null && bloomStatus(s).reached) return true;
   if (LEGACY_NODES.some((n) => (s.legacyTree[n.id] ?? 0) === 0 && legacyPrice(n, 0) <= s.currencies.regalia))
     return true;
   // The pool is a share of the glory income: with none (no army) there is nothing to claim.
