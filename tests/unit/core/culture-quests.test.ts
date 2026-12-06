@@ -14,7 +14,7 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { questTarget } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { choreQuest, nextChore } from '../../../src/core/systems/quests.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 import { land1 } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
@@ -39,7 +39,7 @@ function game({
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(1e30), glory: Big.from(1e15) },
-    village: withLevels(s.village, { tavern }),
+    village: withOwnLevels(s.village, { tavern }),
     heroes,
     culture,
   };

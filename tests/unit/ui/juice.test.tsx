@@ -15,7 +15,7 @@ import { Hud } from '../../../src/ui/components/Hud.tsx';
 import { FarmRow } from '../../../src/ui/components/Rows.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { trackScale, uiScale } from '../../../src/ui/theme.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -26,7 +26,7 @@ function makeState(ducats: number, field = 20): GameState {
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(ducats) },
-    village: withLevels(s.village, { field }),
+    village: withOwnLevels(s.village, { field }),
   };
 }
 

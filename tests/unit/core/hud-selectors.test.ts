@@ -15,7 +15,7 @@ import { effectPercent } from '../../../src/core/percent.ts';
 import { defenceView, hudView } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import type { RaidSlot } from '../../../src/core/systems/raids.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const IDLE: RaidSlot = { kind: 'idle' };
@@ -32,7 +32,7 @@ function makeState(
   return {
     ...s,
     village: {
-      ...withLevels(s.village, { ...over.levels }),
+      ...withOwnLevels(s.village, { ...over.levels }),
       sichLevels: { ...s.village.sichLevels, ...over.sich },
     },
     army: { infantry: over.infantry ?? 0 },

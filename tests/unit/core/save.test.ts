@@ -1,4 +1,5 @@
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 import { describe, expect, it } from 'vitest';
 import { SAVE } from '../../../src/content/numbers.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -17,7 +18,7 @@ function game(over: { ducats?: number; lastSeen?: number; field?: number } = {})
     ...s,
     time: { ...s.time, lastSeen, maxSeen: Math.max(lastSeen, s.time.maxSeen) },
     currencies: { ...s.currencies, ducats: Big.from(over.ducats ?? 1234.5) },
-    village: withLevels(s.village, { field: over.field ?? 12 }),
+    village: withOwnLevels(s.village, { field: over.field ?? 12 }),
   };
 }
 

@@ -17,7 +17,7 @@ import type { RaidTierId } from '../../../src/content/raids.ts';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -33,7 +33,7 @@ function game(o: { infantry?: number; slots?: readonly RaidSlot[]; lang?: 'uk' |
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1e6) },
-    village: withLevels(s.village, { field: 10 }),
+    village: withOwnLevels(s.village, { field: 10 }),
     army: { infantry: o.infantry ?? 60 },
     raids: { ...s.raids, slots: o.slots ?? [IDLE, IDLE, IDLE] },
     settings: { ...s.settings, lang: o.lang ?? 'uk' },

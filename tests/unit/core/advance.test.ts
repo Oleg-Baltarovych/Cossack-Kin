@@ -8,7 +8,7 @@ import { createRng, next } from '../../../src/core/rng.ts';
 import { collectModifiers, farmIncomeRate } from '../../../src/core/modifiers.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { stormStarts, windBreakpoints } from '../../../src/core/systems/village-mechanics/wind.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 import { land1, stormsOf } from './land1.ts';
 
 type WindChanged = Extract<GameEvent, { type: 'WindChanged' }>;
@@ -105,7 +105,7 @@ describe('advance(state, now) (M1-09)', () => {
     const lowMill: GameState = {
       ...withMill,
       village: {
-        ...withLevels(withMill.village, { windmill: KHORTYTSIA.bloomGoal.windmillLevel - 1 }),
+        ...withOwnLevels(withMill.village, { windmill: KHORTYTSIA.bloomGoal.windmillLevel - 1 }),
       },
     };
     expect(stormsOf(advance(lowMill, end).state.village)).toBe(0);
@@ -129,7 +129,7 @@ describe('advance: review cases (M1-09)', () => {
   /** Only the windmill levelled: income swings with the wind (×0.5 / ×1 / ×3), so a wrong segment wind shows. */
   function millOnly(seed: number): GameState {
     const s = createInitialState({ seed, now: 0 });
-    return { ...s, village: withLevels(s.village, { windmill: 30 }) };
+    return { ...s, village: withOwnLevels(s.village, { windmill: 30 }) };
   }
   const rateAt = (s: GameState, t: number): number => farmIncomeRate(s, collectModifiers(s, t)).toNumber();
   const at = (s: GameState, t: number): GameState => ({ ...s, time: { lastSeen: t, maxSeen: t, created: t } });

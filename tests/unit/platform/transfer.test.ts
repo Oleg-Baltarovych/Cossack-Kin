@@ -19,7 +19,8 @@ import { PREFS_KEY, webPrefs } from '../../../src/platform/prefs.ts';
 import { bootGame } from '../../../src/platform/saves.ts';
 import { webStorage } from '../../../src/platform/storage.ts';
 import { createTransfer, exportText, type TransferRefusal } from '../../../src/platform/transfer.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_800_000_000_000;
 const PREFS_TEXT = '{"v":1,"motion":"less","text":"large","vibration":false,"music":3,"sfx":9}';
@@ -49,7 +50,7 @@ function played(field: number, at = T0): GameState {
     ...s,
     time: { ...s.time, lastSeen: at, maxSeen: at },
     currencies: { ...s.currencies, ducats: Big.from(12_345) },
-    village: withLevels(s.village, { field }),
+    village: withOwnLevels(s.village, { field }),
   };
 }
 

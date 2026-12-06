@@ -15,7 +15,7 @@ import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import type { RaidRoll, RaidSlot } from '../../../src/core/systems/raids.ts';
 import { windBreakpoints } from '../../../src/core/systems/village-mechanics/wind.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -30,7 +30,7 @@ function game(rngSeed = 3): GameState {
     ...s,
     rng: createRng(rngSeed),
     story: { seen: [...LAND1_BEAT_IDS] },
-    village: withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
+    village: withOwnLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     army: { infantry: 2000 },
     stats: { ...s.stats, hires: 2000 },
   };

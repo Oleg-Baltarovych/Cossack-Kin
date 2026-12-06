@@ -38,7 +38,8 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice } from '../../../src/core/systems/culture.ts';
 import { randomState } from './modifier-samples.ts';
 import { landOf } from '../../../src/content/lands.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 import { land1 } from './land1.ts';
 
 /** Land 1's glory price scale: these states are in Khortytsia. */
@@ -87,7 +88,7 @@ function early(glory: number, extra: Partial<GameState> = {}): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
   return {
     ...s,
-    village: withLevels(s.village, { tavern: 1 }),
+    village: withOwnLevels(s.village, { tavern: 1 }),
     currencies: { ...s.currencies, glory: Big.from(glory) },
     ...extra,
   };
@@ -393,7 +394,7 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
       culture,
       heroes,
       village: {
-        ...withLevels(state.village, { tavern: Math.max(1, levelOf(state.village, 'tavern')) }),
+        ...withOwnLevels(state.village, { tavern: Math.max(1, levelOf(state.village, 'tavern')) }),
       },
       time: { ...state.time, lastSeen: now, maxSeen: now },
     };

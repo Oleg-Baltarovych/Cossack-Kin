@@ -19,7 +19,8 @@ import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { appPrefs } from '../../../src/ui/prefs.ts';
 import { openMorePage } from './morePage.ts';
 import { TransferHostContext } from '../../../src/ui/transferHost.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 const HOUR_MS = 3_600_000;
@@ -329,7 +330,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     const played: GameState = {
       ...game(),
       settings: { ...game().settings, numberFormat: 'short' },
-      village: withLevels(game().village, { field: 7 }),
+      village: withOwnLevels(game().village, { field: 7 }),
     };
     const { store } = mount({ state: played });
     fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
@@ -406,7 +407,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     const storage: StorageService = { ...mem, erase: () => held.then(() => mem.erase()) };
     const played: GameState = {
       ...game(),
-      village: withLevels(game().village, { field: 7 }),
+      village: withOwnLevels(game().village, { field: 7 }),
     };
     const { store, remount } = mount({ state: played, storage });
     fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));

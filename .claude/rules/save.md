@@ -12,4 +12,5 @@ paths:
 - Tests per migration: fixture vN → migrate → expected vN+1 shape; the full chain v1 → latest loads and passes `validateState`.
 - Loading never throws at the player: corrupted slot → other slot → otherwise offer import / fresh start with an explanation.
 - Save from a newer version (downgrade) → never overwrite it; tell the player to update.
+- A land's `buildingIds` (order and set) is frozen once a v6 save can hold that land in `completedVillages` (levels are positional arrays): appending or reordering a building needs a migration.
 - Gate tests validate the current version only: an old-version test walks the rest of the chain first (`migrate(x, N)`), never `validateState` on a vN payload.

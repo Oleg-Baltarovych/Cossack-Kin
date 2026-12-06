@@ -12,7 +12,7 @@ import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 
@@ -77,7 +77,7 @@ describe('the section рушник: a stamp on the first heading of a page only 
 
   it('the return window: «Що далі» is its first heading, stamped', () => {
     const farm = createInitialState({ seed: 9, now: T0 });
-    const back = applyOffline({ ...farm, village: withLevels(farm.village, { field: 20 }) }, T0 + 2 * HOUR).state;
+    const back = applyOffline({ ...farm, village: withOwnLevels(farm.village, { field: 20 }) }, T0 + 2 * HOUR).state;
     render(
       <GameProvider store={createStore(back)} now={() => T0 + 2 * HOUR}>
         <ReturnModal />

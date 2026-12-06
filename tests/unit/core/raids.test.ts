@@ -23,7 +23,7 @@ import {
   type RaidRoll,
   type RaidSlot,
 } from '../../../src/core/systems/raids.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const MIN = 60_000;
@@ -57,7 +57,7 @@ function raidState(
     ...s,
     rng: o.rngSeed === undefined ? s.rng : createRng(o.rngSeed),
     time: { ...s.time, lastSeen: maxSeen, maxSeen },
-    village: withLevels(s.village, { ...o.levels }),
+    village: withOwnLevels(s.village, { ...o.levels }),
     army: { infantry: o.infantry ?? 0 },
     raids: { slots: o.slots ?? [IDLE, IDLE, IDLE], rumorDay: o.rumorDay ?? -1, pity: o.pity ?? 0 },
     relics: o.relics ?? [],

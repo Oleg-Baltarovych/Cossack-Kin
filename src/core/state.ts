@@ -9,7 +9,7 @@
 import { FARM, OFFLINE, SICH, START, TAP } from '../content/economy.ts';
 import { SAVE_MAX_EXPONENT } from '../content/numbers.ts';
 import { CULTURE_NODES, maxRankByLand, type CultureNodeId } from '../content/culture.ts';
-import { LEGACY_NODES, type LegacyNodeId } from '../content/legacy-tree.ts';
+import { LEGACY_MAX_RANK, LEGACY_NODE_IDS, type LegacyNodeId } from '../content/legacy-tree.ts';
 import { TONE_IDS } from '../content/villages/velykyi-luh.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
 import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
@@ -645,7 +645,7 @@ const NODE_BOUNDS = CULTURE_NODES.map((n) => ({
   id: n.id,
   max: Math.max(...LANDS.map((l) => maxRankByLand(n, l.id))),
 }));
-const LEGACY_BOUNDS = LEGACY_NODES.map((n) => ({ id: n.id, max: n.maxRank }));
+const LEGACY_BOUNDS = LEGACY_NODE_IDS.map((id) => ({ id, max: LEGACY_MAX_RANK[id] }));
 const HERO_BOUNDS = HEROES.map((h) => ({ id: h.id, max: h.levelMax }));
 /** Every stored hero arrived: his unlock beat was seen (a hero no beat brings in this build cannot be there). */
 function heroesArrived(heroes: Partial<Record<HeroId, number>>, seen: readonly StoryBeatId[]): void {

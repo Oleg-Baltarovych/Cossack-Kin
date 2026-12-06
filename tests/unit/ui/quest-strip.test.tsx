@@ -19,7 +19,7 @@ import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { coinsFor } from '../../../src/ui/coins.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -45,7 +45,7 @@ const spent = (s: GameState): GameState => ({
 
 const fieldBuilt = (s: GameState): GameState => ({
   ...s,
-  village: withLevels(s.village, { field: 1 }),
+  village: withOwnLevels(s.village, { field: 1 }),
 });
 
 function mount(state: GameState, props: PanelProps = {}): { store: GameStore; unmount: () => void } {

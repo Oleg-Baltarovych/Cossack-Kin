@@ -24,7 +24,7 @@ import { createRng } from '../../../src/core/rng.ts';
 import { hudView } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { previewRaid, raidPower, raidTier, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -38,7 +38,7 @@ function st(o: { infantry?: number; relics?: readonly RelicId[]; slots?: readonl
   const s = createInitialState({ seed: 5, now: T0 });
   return {
     ...s,
-    village: withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
+    village: withOwnLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     army: { infantry: o.infantry ?? 100 },
     relics: o.relics ?? [],
     raids: { ...s.raids, slots: o.slots ?? [IDLE, IDLE, IDLE] },

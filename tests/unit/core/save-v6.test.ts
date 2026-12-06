@@ -12,6 +12,7 @@ import { RAID_TIERS, REGIONS } from '../../../src/content/raids.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
 import { NETS, WATER } from '../../../src/content/villages/velykyi-luh.ts';
+import { applyAction } from '../../../src/core/actions.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
@@ -149,6 +150,24 @@ describe('migration v5 → v6 (M5-06)', () => {
     const away = r.state.raids.slots.filter((s) => s.kind !== 'idle');
     expect(away.length).toBeGreaterThan(0);
     expect(r.state.raids.pity).toBe((before['raids'] as { pity: number }).pity);
+  });
+
+  it('accepted (Q15): a v5 raid on the road counted the pity at its start, and its claim in v6 counts it again', () => {
+    // v5.json: slot 0 a success without a relic, slot 1 a success with «Пернач»; the pity was 0 after both starts.
+    const r = decodeSave(raw(5));
+    if (!r.ok) throw new Error(r.reason);
+    const [plain, found] = r.state.raids.slots;
+    if (plain?.kind !== 'running' || found?.kind !== 'running') throw new Error('fixture: two raids away');
+    expect([plain.raid.success, plain.raid.loot.relic, found.raid.loot.relic]).toEqual([true, null, 'pernach']);
+    expect(r.state.raids.pity).toBe(0);
+    const back = Math.max(plain.raid.returnAt, found.raid.returnAt);
+    // The success without a relic moves the pity on its claim (once more: player-favourable, bounded by the gate).
+    const one = applyAction(r.state, { type: 'claimRaid', slot: 0 }, back);
+    expect(one.state.raids.pity).toBe(1);
+    expect(reason(json(one.state))).toBe('ok');
+    // The find resets it.
+    const two = applyAction(one.state, { type: 'claimRaid', slot: 1 }, back);
+    expect(two.state.raids.pity).toBe(0);
   });
 
   it('regalia held in an old save (none in play) become regalia earned, so «held ≤ earned» never refuses it', () => {

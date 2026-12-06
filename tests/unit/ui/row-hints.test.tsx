@@ -13,7 +13,7 @@ import { formatPrice, formatShortDuration, t } from '../../../src/i18n/index.ts'
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { pickMode } from './pickMode.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -26,7 +26,7 @@ function farm(over: { ducats: number; levels?: Partial<GameState['village']['lev
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(over.ducats) },
-    village: withLevels(s.village, { field: 30, garden: 12, apiary: 4, ...over.levels }),
+    village: withOwnLevels(s.village, { field: 30, garden: 12, apiary: 4, ...over.levels }),
   };
 }
 

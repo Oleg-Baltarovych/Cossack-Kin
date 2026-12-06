@@ -15,7 +15,8 @@ import { decodeSave } from '../../../src/core/save/serialize.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import type { RaidSlot } from '../../../src/core/systems/raids.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -152,7 +153,7 @@ describe('«Кобзар біля шинку»: the tavern level of the threshol
       ...s0,
       currencies: { ...s0.currencies, ducats: Big.from(1e12) },
       story: { seen: ['khortytsia.shore'] },
-      village: withLevels(s0.village, { tavern: TAVERN - 1 }),
+      village: withOwnLevels(s0.village, { tavern: TAVERN - 1 }),
     };
     const r = applyAction(s, { type: 'buyBuilding', id: 'tavern', mode: 1 }, T0 + SEC);
     expect(levelOf(r.state.village, 'tavern')).toBe(TAVERN);

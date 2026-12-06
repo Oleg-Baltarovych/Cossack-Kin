@@ -21,7 +21,7 @@ import { createRng, next, type Rng } from '../../../src/core/rng.ts';
 import { farmRowView, sichRowView, visibleSichIds } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 import { land1, type Land1Village } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
@@ -67,7 +67,7 @@ function score(s: GameState, id: KhortytsiaBuildingId, mode: BuyMode): number {
   const income = farmIncomeRate(s, steadyModifiers(s)).toNumber();
   const next: GameState = {
     ...s,
-    village: withLevels(s.village, { [id]: row.level + row.count }),
+    village: withOwnLevels(s.village, { [id]: row.level + row.count }),
   };
   const gain = farmIncomeRate(next, steadyModifiers(next)).toNumber() - income;
   return buyScore(row.price.toNumber(), gain, s.currencies.ducats.toNumber(), income);
@@ -204,7 +204,7 @@ describe('timeToAfford (UI-02, Q8)', () => {
 
   it('ducats with a windmill standing is an estimate («≈»): the wind moves the real time', () => {
     const s = farm(4, { windmill: false });
-    const milled: GameState = { ...s, village: withLevels(s.village, { windmill: 3 }) };
+    const milled: GameState = { ...s, village: withOwnLevels(s.village, { windmill: 3 }) };
     expect(affordApprox(milled, 'ducats')).toBe(true);
     expect(affordApprox(s, 'ducats')).toBe(false);
   });
@@ -277,7 +277,7 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
 
   it('a windmill standing: ducats are an estimate («≈»), glory never', () => {
     const s0 = farm(4, { windmill: false });
-    const s: GameState = { ...s0, village: withLevels(s0.village, { windmill: 3 }) };
+    const s: GameState = { ...s0, village: withOwnLevels(s0.village, { windmill: 3 }) };
     const ducats = shortfall(s, s.currencies.ducats.add(farmIncomeRate(s, steadyModifiers(s)).mul(90)), 'ducats', true);
     expect(ducats.affordApprox).toBe(true);
     expect(ducats.affordInSec).not.toBeNull();

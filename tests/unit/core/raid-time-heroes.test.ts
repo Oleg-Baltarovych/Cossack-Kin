@@ -18,7 +18,7 @@ import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { raidSlotsView } from '../../../src/core/raid-selectors.ts';
 import { previewRaid, rollRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -42,7 +42,7 @@ function game(level: number, rngSeed = 3, at = T0): GameState {
     rng: createRng(rngSeed),
     time: { created: T0, lastSeen: at, maxSeen: at },
     story: { seen: [...LAND1_BEAT_IDS] },
-    village: withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
+    village: withOwnLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     currencies: { ...s.currencies, glory: Big.from(1e15) },
     army: { infantry: 2000 },
     stats: { ...s.stats, hires: 2000, heroLevels: Math.max(0, level - 1) },

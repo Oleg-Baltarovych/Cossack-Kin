@@ -17,7 +17,8 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { applyAction } from '../../../src/core/actions.ts';
 import { AGENT_BUDGET, CART_PERIOD, VILLAGER_GROWTH } from '../../../src/content/agents.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -37,7 +38,7 @@ function makeState(over: {
       glory: Big.from(over.glory ?? 0),
     },
     village: {
-      ...withLevels(s.village, { ...over.levels }),
+      ...withOwnLevels(s.village, { ...over.levels }),
       sichLevels: { ...s.village.sichLevels, ...over.sich },
     },
     army: { infantry: over.infantry ?? 0 },

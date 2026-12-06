@@ -10,7 +10,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 const HOUR = 3600_000;
@@ -19,7 +19,7 @@ function farm(lang: GameState['settings']['lang'] = 'uk', infantry = 0): GameSta
   const s = createInitialState({ seed: 9, now: T0 });
   return {
     ...s,
-    village: withLevels(s.village, { field: 20, garden: 10 }),
+    village: withOwnLevels(s.village, { field: 20, garden: 10 }),
     army: { infantry },
     settings: { ...s.settings, lang },
   };

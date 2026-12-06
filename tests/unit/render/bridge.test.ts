@@ -21,7 +21,8 @@ import {
   showcaseTiers,
   tiersIgnoringUnlocks,
 } from '../../../src/ui/debug/gameDebug.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -73,7 +74,7 @@ describe('plotShown (M1-19)', () => {
     expect(plotShown(undefined, visualTiers(rich()), null)).toBe(true);
     const at = (potter: number): boolean => {
       const s = rich();
-      return plotShown(plot, visualTiers({ ...s, village: withLevels(s.village, { potter }) }), null);
+      return plotShown(plot, visualTiers({ ...s, village: withOwnLevels(s.village, { potter }) }), null);
     };
     expect([at(0), at(1), at(24), at(25)]).toEqual([false, true, true, false]);
   });
@@ -198,7 +199,7 @@ describe('ordinary upgrade juice (M2-29 D, SPEC §6.5)', () => {
     connectWorld(f.world, store);
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, T0 + 100);
     const leveled = rich();
-    store.replace({ ...leveled, village: withLevels(leveled.village, { field: 40 }) });
+    store.replace({ ...leveled, village: withOwnLevels(leveled.village, { field: 40 }) });
     store.tick(T0 + 3_600_000);
     store.dispatch({ type: 'buySich', id: 'kurins', mode: 1 }, T0 + 3_600_100);
     expect(f.bumped).toEqual([]);
@@ -290,7 +291,7 @@ describe('plot variants in the scene (M2-10)', () => {
   it('a variant add-on stands only with its plot variant, and never without a game (the M-ART frames)', () => {
     const tiers = visualTiers({
       ...rich(),
-      village: withLevels(rich().village, { potter: 1 }),
+      village: withOwnLevels(rich().village, { potter: 1 }),
     });
     const variants = (potter: number) => ({ ...plotVariants(rich()), potter });
     expect(plotShown(kennel, tiers, variants(1))).toBe(true);
@@ -372,7 +373,7 @@ describe('connectWorld follows every change (M1-19 code review)', () => {
     const f = fakeWorld();
     connectWorld(f.world, store);
     const built = rich();
-    store.replace({ ...built, village: withLevels(built.village, { potter: 30 }) });
+    store.replace({ ...built, village: withOwnLevels(built.village, { potter: 30 }) });
     expect(f.scenes.at(-1)?.tiers?.potter).toBe(3);
     const count = f.scenes.length;
     store.tick(store.getState().time.lastSeen + 3 * 3600_000);

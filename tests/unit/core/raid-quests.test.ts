@@ -11,7 +11,7 @@ import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { chainQuest, choreQuest } from '../../../src/core/systems/quests.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const HOUR = 3_600_000;
@@ -35,7 +35,7 @@ function newGame(seed = 5): GameState {
   const s = createInitialState({ seed, now: T0 });
   return {
     ...s,
-    village: withLevels(s.village, { field: 30, garden: 12 }),
+    village: withOwnLevels(s.village, { field: 30, garden: 12 }),
     story: { seen: [...LAND1_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(1e30), glory: Big.from(1e30) },
   };

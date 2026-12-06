@@ -15,7 +15,7 @@ import { gloryRate } from '../../../src/core/systems/army.ts';
 import { dueBeats } from '../../../src/core/systems/story.ts';
 import { grantReward, rewardAmount, rewardRates, type Granted } from '../../../src/core/systems/reward.ts';
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 import { land1, type Land1Village } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
@@ -297,7 +297,7 @@ describe('stats (M2-22, SPEC §3.10)', () => {
 
   it('a buy capped by the level maximum counts only the levels bought', () => {
     const w = wealthy();
-    const s = { ...w, village: withLevels(w.village, { fair: FARM.levelMax - 3 }) };
+    const s = { ...w, village: withOwnLevels(w.village, { fair: FARM.levelMax - 3 }) };
     expect(applyAction(s, { type: 'buyBuilding', id: 'fair', mode: 25 }, T0 + SEC).state.stats.levelsBought).toBe(3);
   });
 

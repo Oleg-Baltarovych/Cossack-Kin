@@ -11,7 +11,8 @@ import { FarmRow } from '../../../src/ui/components/Rows.tsx';
 import { ShortBy } from '../../../src/ui/components/ShortBy.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { menuEntry } from './morePage.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -20,7 +21,7 @@ function makeState(over: { ducats?: number; field?: number; lang?: GameState['se
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(over.ducats ?? 10) },
-    village: withLevels(s.village, { field: over.field ?? 0 }),
+    village: withOwnLevels(s.village, { field: over.field ?? 0 }),
     settings: { ...s.settings, lang: over.lang ?? 'uk' },
   };
 }

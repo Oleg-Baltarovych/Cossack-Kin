@@ -26,7 +26,7 @@ import {
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { DAY, GOLDEN_RELICS, randomState, SAMPLES, STATES, T0 } from './modifier-samples.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 interface GoldenRow {
   readonly now: number;
@@ -63,7 +63,7 @@ describe('modifierSources: states without culture and heroes fold to the M4-03 v
     const withCulture: GameState = {
       ...state,
       story: { seen: [...STORY_BEAT_IDS] },
-      village: withLevels(state.village, { tavern: 1 }),
+      village: withOwnLevels(state.village, { tavern: 1 }),
       culture: { 'music.dumy': 2, 'music.maidan': 1 },
       heroes: { otaman: 3 },
     };

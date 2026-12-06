@@ -7,7 +7,9 @@
 //   stats.resettles, legacyRanks, netsSet, netsHauled = 0; stats.regaliaEarned = the regalia held (0 in any v5 game:
 //                              nothing gave them before v6 — so the v6 bound «held ≤ earned» never refuses an old save)
 //   raids                    = unchanged: the pity carries over as it is (from v6 it moves on the claim, Q15), raids
-//                              on the road keep their roll (success, loot) and come back as rolled
+//                              on the road keep their roll (success, loot) and come back as rolled. Accepted (Q15): a v5
+//                              raid on the road already moved the pity at its start, and its v6 claim moves it again —
+//                              player-favourable, rare, and `claimedPity`'s cap keeps the gate's bound (save-v6 test)
 // It reads the raw payload: a malformed one throws, and `migrate` turns that into a refused save. Whatever else is
 // wrong is validateState's to catch after the chain.
 import { START } from '../../../content/economy.ts';

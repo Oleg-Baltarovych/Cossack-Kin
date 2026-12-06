@@ -14,7 +14,7 @@ import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -239,7 +239,7 @@ describe('culture targets lead into «Культура» (M4-16)', () => {
     const s = game();
     return {
       ...s,
-      village: withLevels(s.village, { tavern: 1 }),
+      village: withOwnLevels(s.village, { tavern: 1 }),
       currencies: { ...s.currencies, glory: Big.from(1e9) },
       story: { seen: [...STORY_BEAT_IDS] },
       ...extra,
@@ -270,7 +270,7 @@ describe('culture targets lead into «Культура» (M4-16)', () => {
 
   it('«culture1» with the branch still closed: the node, but the branch condition instead of «lit»', async () => {
     const s = cultured();
-    mount(onStep({ ...s, village: withLevels(s.village, { tavern: 0 }) }, 'khortytsia.culture1'));
+    mount(onStep({ ...s, village: withOwnLevels(s.village, { tavern: 0 }) }, 'khortytsia.culture1'));
     fireEvent.click(go(strip()));
     await screen.findByRole('region', { name: 'Кобзарські думи' });
     const reason = 'Ще закрито. Відкриється, коли в передмісті стане шинок.';

@@ -14,7 +14,7 @@ import {
 } from '../../../src/core/modifiers.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const close = (a: number, b: number, rel = 1e-9): boolean => Math.abs(a - b) <= rel * Math.max(1, Math.abs(b));
 const base = createInitialState({ seed: 1, now: 0 });
@@ -26,7 +26,7 @@ function at(
   return {
     ...base,
     village: {
-      ...withLevels(base.village, { ...farm }),
+      ...withOwnLevels(base.village, { ...farm }),
       sichLevels: { ...base.village.sichLevels, ...sich },
     },
   };

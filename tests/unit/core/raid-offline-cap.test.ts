@@ -7,7 +7,7 @@ import { applyAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 vi.mock('../../../src/content/economy.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../src/content/economy.ts')>();
@@ -22,7 +22,7 @@ function game(): GameState {
   return {
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },
-    village: withLevels(s.village, { field: 30, garden: 12 }),
+    village: withOwnLevels(s.village, { field: 30, garden: 12 }),
     army: { infantry: 2000 },
     stats: { ...s.stats, hires: 2000 },
   };

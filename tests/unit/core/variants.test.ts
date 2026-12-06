@@ -4,7 +4,7 @@ import { PLOT_VARIANTS, type VariantPlot } from '../../../src/content/variants.t
 import { pickStable } from '../../../src/core/rng.ts';
 import { plotVariant, plotVariants } from '../../../src/core/selectors.ts';
 import { createInitialState } from '../../../src/core/state.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const PLOTS = Object.keys(PLOT_VARIANTS) as VariantPlot[];
@@ -37,7 +37,7 @@ describe('plotVariant (M2-10)', () => {
     const later = {
       ...s,
       time: { ...s.time, lastSeen: T0 + 9e6 },
-      village: withLevels(s.village, { potter: 40 }),
+      village: withOwnLevels(s.village, { potter: 40 }),
     };
     expect(plotVariants(s)).toEqual(Object.fromEntries(PLOTS.map((p) => [p, plotVariant(2, p)])));
     expect(plotVariants(later)).toEqual(plotVariants(s));

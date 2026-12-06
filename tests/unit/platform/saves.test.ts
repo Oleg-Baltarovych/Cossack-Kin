@@ -7,7 +7,8 @@ import { createStore } from '../../../src/core/store.ts';
 import { startAutosave, SAVE_EVERY_MS } from '../../../src/platform/autosave.ts';
 import { bootGame } from '../../../src/platform/saves.ts';
 import { memoryStorage, webStorage, type StorageService } from '../../../src/platform/storage.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -17,7 +18,7 @@ function game(field = 5, lastSeen = T0): GameState {
     ...s,
     time: { ...s.time, lastSeen, maxSeen: lastSeen },
     currencies: { ...s.currencies, ducats: Big.from(1e9) },
-    village: withLevels(s.village, { field }),
+    village: withOwnLevels(s.village, { field }),
   };
 }
 

@@ -13,7 +13,7 @@ import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { chainSteps, questDay } from '../../../src/core/systems/quests.ts';
 import { previewRaid, raidBoard, rollRaid, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const MIN = 60_000;
@@ -30,7 +30,7 @@ function game(o: { infantry?: number; rngSeed?: number; slots?: readonly RaidSlo
     rng: createRng(o.rngSeed ?? 3),
     time: { lastSeen: at, maxSeen: at, created: T0 },
     story: { seen: [...LAND1_BEAT_IDS] },
-    village: withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
+    village: withOwnLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     army: { infantry: o.infantry ?? 2000 },
     stats: { ...s.stats, hires: o.infantry ?? 2000 },
     raids: { slots: o.slots ?? [IDLE, IDLE, IDLE], rumorDay: -1, pity: 0 },

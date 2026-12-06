@@ -9,7 +9,8 @@ import { bulkCost } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { collectModifiers, farmIncomeRate } from '../../../src/core/modifiers.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const field = KHORTYTSIA.buildings.find((b) => b.id === 'field');
@@ -22,7 +23,7 @@ function rich(ducats: number, glory = 0, farm: Partial<GameState['village']['lev
     // Every story beat already seen: beats have their own tests (story.test.ts), these are about the economy.
     story: { seen: [...LAND1_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(ducats), glory: Big.from(glory) },
-    village: withLevels(s.village, { ...farm }),
+    village: withOwnLevels(s.village, { ...farm }),
   };
 }
 const types = (events: readonly GameEvent[]): string[] => events.map((e) => e.type);

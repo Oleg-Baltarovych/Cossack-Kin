@@ -22,7 +22,7 @@ import {
 import { calendarSessions, renderReport, evaluate } from '../../../tools/lib/balance/report.ts';
 import { simulate } from '../../../tools/lib/balance/sim.ts';
 import { landOf } from '../../../src/content/lands.ts';
-import { withLevels } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 import { land1, type Land1Village } from '../core/land1.ts';
 
 /** Land 1's glory price scale: these states are in Khortytsia. */
@@ -130,7 +130,7 @@ describe('cultureChoice: the bot policy', () => {
   /** «Музика» closed (no tavern): the otaman is the only candidate; the army makes his level pay back. */
   const otamanOnly = (glory: number, ok?: (x: GameState) => boolean): GameState => {
     const base = mid({ heroes: { otaman: 1 }, glory });
-    return paying({ ...base, village: withLevels(base.village, { tavern: 0 }) }, ok);
+    return paying({ ...base, village: withOwnLevels(base.village, { tavern: 0 }) }, ok);
   };
   const ONE: Action = { type: 'levelHero', id: 'otaman', mode: 1 };
   const otaman = HEROES.find((h) => h.id === 'otaman');
@@ -196,7 +196,7 @@ describe('cultureChoice: the bot policy', () => {
     const s: GameState = {
       ...base,
       army: { ...base.army, infantry: 0 },
-      village: withLevels(base.village, { tavern: 0 }),
+      village: withOwnLevels(base.village, { tavern: 0 }),
       quests: {
         ...base.quests,
         chores: { ...base.quests.chores, base: base.stats.heroLevels + short - choreQuest(base).target },
