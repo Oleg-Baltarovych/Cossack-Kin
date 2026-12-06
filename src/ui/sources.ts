@@ -25,7 +25,7 @@ export const useOpenSources = (): ((field: SourceField) => void) => useContext(S
 /** «Харч», «Оборона» (UI-09): the same window, its body a short explanation. */
 export const useOpenExplain = (): ((topic: ExplainTopic) => void) => useContext(SourcesContext);
 
-/** Who gives the share: a building, a relic, a culture node, a hero, the land or the defence. */
+/** Who gives the share: a building, a relic, a culture node, a hero, the land, the defence, the legacy tree or the lands. */
 export function sourceName(text: Text, ref: ModSourceRef): string {
   switch (ref.kind) {
     case 'farm':
@@ -42,6 +42,11 @@ export function sourceName(text: Text, ref: ModSourceRef): string {
       return text.t('ui.sources.land', { land: text.t(`village.${ref.id}.name`) });
     case 'defence':
       return text.t('ui.sources.defence');
+    // The node's own name lives in the lazy `prestige` table: the window names the tree (M5-16 may name the node).
+    case 'legacy':
+      return text.t('ui.sources.legacy');
+    case 'lands':
+      return text.t('ui.sources.lands');
   }
 }
 
