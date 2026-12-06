@@ -11,6 +11,7 @@ import {
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { EFFECT_FLOORS, EFFECT_KINDS, EFFECT_TARGETS, type EffectKind } from '../../../src/content/effects.ts';
 import { HERO_IDS, HEROES } from '../../../src/content/heroes.ts';
+import { landOf, type LandDef } from '../../../src/content/lands.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { RELIC_DEFS } from '../../../src/content/relics.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
@@ -46,8 +47,16 @@ describe('culture branches (M4-02, ADR 013)', () => {
     const music = CULTURE_BRANCHES.find((b) => b.id === 'music');
     const customs = CULTURE_BRANCHES.find((b) => b.id === 'customs');
     const pokrova = STORY_BEATS.find((b) => b.id === 'khortytsia.pokrova');
-    expect(music?.unlock).toEqual({ kind: 'building', id: 'tavern', level: 1 });
-    expect(customs?.unlock).toEqual(pokrova?.trigger);
+    expect(music?.unlock.khortytsia).toEqual({ kind: 'building', id: 'tavern', level: 1 });
+    expect(customs?.unlock.khortytsia).toEqual(pokrova?.trigger);
+    // Every land names its own buildings (M5-05): land 2's music opens with its +glory tavern at the same level.
+    const luhMusic = music?.unlock['velykyi-luh'];
+    const tavernOf = (l: LandDef): string | undefined => l.buildings.find((b) => b.effect?.kind === 'glory')?.id;
+    expect(luhMusic?.kind === 'building' && luhMusic.id).toBe(tavernOf(landOf('velykyi-luh')));
+    expect(luhMusic?.kind === 'building' && luhMusic.level).toBe(
+      music?.unlock.khortytsia.kind === 'building' && music.unlock.khortytsia.level,
+    );
+    expect(customs?.unlock['velykyi-luh']).toEqual(customs?.unlock.khortytsia);
   });
 });
 

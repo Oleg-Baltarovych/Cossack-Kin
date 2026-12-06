@@ -7,27 +7,41 @@
 // 45 min a rank — the first hypotheses made Music nearly free). Facts: docs/content-sources.md.
 
 import type { RankedEffect } from './effects.ts';
+import type { VillageId } from './lands.ts';
 import type { StoryTrigger } from './story.ts';
 
 export const CULTURE_BRANCH_IDS = ['music', 'customs'] as const;
 export type CultureBranchId = (typeof CULTURE_BRANCH_IDS)[number];
 
-/** When a branch opens: derived, not stored (ADR 013) — a monotone building condition, like a story trigger. */
+/**
+ * When a branch opens for buying: derived, not stored (ADR 013) — a monotone building condition, like a story trigger.
+ * Learned ranks count whatever it says (SPEC §3.6: culture is never lost — a new land resets the buildings it names).
+ */
 export type CultureUnlock = Extract<StoryTrigger, { readonly kind: 'building' | 'sich' }>;
 
 export interface CultureBranch {
   readonly id: CultureBranchId;
-  readonly unlock: CultureUnlock;
+  /** Per land: each land names its own building (land 1's tavern stands nowhere in land 2; M5-05). */
+  readonly unlock: Readonly<Record<VillageId, CultureUnlock>>;
   readonly nameKey: string;
   /** «Відкриється, коли…» on the locked branch (plan §0.1 П1). */
   readonly unlockKey: string;
 }
 
+const CHURCH: CultureUnlock = { kind: 'sich', id: 'church', level: 1 };
+
 export const CULTURE_BRANCHES: readonly CultureBranch[] = [
-  // Q5: with the first tavern level (S4–S6).
-  { id: 'music', unlock: { kind: 'building', id: 'tavern', level: 1 }, ...branchKeys('music') },
-  // Q4: the church stands — the trigger of the «Освячення Покрова» beat (content test).
-  { id: 'customs', unlock: { kind: 'sich', id: 'church', level: 1 }, ...branchKeys('customs') },
+  // Q5: with the first tavern level (S4–S6); land 2: its tavern, «Шинок на перевозі», level 1 alike.
+  {
+    id: 'music',
+    unlock: {
+      khortytsia: { kind: 'building', id: 'tavern', level: 1 },
+      'velykyi-luh': { kind: 'building', id: 'ferry', level: 1 },
+    },
+    ...branchKeys('music'),
+  },
+  // Q4: the church stands — the trigger of the «Освячення Покрова» beat (content test); every land's Sich has one.
+  { id: 'customs', unlock: { khortytsia: CHURCH, 'velykyi-luh': CHURCH }, ...branchKeys('customs') },
 ];
 
 /** Append only (saved in `culture`). Order: branch by branch, row by row. */
@@ -217,6 +231,17 @@ export const CULTURE_NODES: readonly CultureNode[] = (
   textKey: `culture.${n.id}.text`,
   factKey: `culture.${n.id}.fact`,
 }));
+
+/**
+ * «Глибші ранги» (SPEC §3.5 «M5», plan Q11): ranks each land adds to every node's `maxRank` — none in land 1, +2 from
+ * land 2 on. `buyCulture` holds the current land's max; the save gate the largest of any land (M5-06/M5-08).
+ */
+export const CULTURE_DEEPER_RANKS: Readonly<Record<VillageId, number>> = { khortytsia: 0, 'velykyi-luh': 2 };
+
+/** The highest rank of `node` learnable in `land`. */
+export function maxRankByLand(node: Pick<CultureNode, 'maxRank'>, land: VillageId): number {
+  return node.maxRank + CULTURE_DEEPER_RANKS[land];
+}
 
 function anyOf(...ids: CultureNodeId[]): CulturePrereq {
   return { kind: 'anyOf', ids };

@@ -1,9 +1,9 @@
 // Food, defence and the single modifier collector (SPEC §3.0, §3.2, §3.2.1, §9.6; plan M1-06, M4-03; ADR 013). Every
 // buff is a `ModSource` of `modifierSources(state)`, and `collectModifiers(state, now)` folds them — systems never read
 // buff buildings, relics, culture or heroes directly. Sich effects count only for unlocked buildings, relics only once
-// found (plan M3-06), culture ranks only in an open branch and heroes only once they came (M4-05): the save gate does
-// not enforce unlocks, so a crafted save with a level on a locked building gains nothing from it (security review
-// M1-04). No cache yet (measure first, plan §0).
+// found (plan M3-06), heroes only once they came (M4-05): the save gate does not enforce unlocks, so a crafted save
+// with a level on a locked building gains nothing from it (security review M1-04). Learned culture ranks always count
+// (SPEC §3.6: never lost on resettling; M5-05) — the branch unlock gates buying only. No cache yet (measure first, plan §0).
 import {
   CULTURE_BRANCHES,
   CULTURE_NODES,
@@ -27,8 +27,8 @@ import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
 import { landOf, type BuildingId, type FarmEffect, type LandDef, type VillageId } from '../content/lands.ts';
 import type { Big } from './big.ts';
 import { incomeRate } from './economy.ts';
-import { levelOf } from './levels.ts';
-import type { GameState, VillageState } from './state.ts';
+import { levelOf, type LandVillage } from './levels.ts';
+import type { GameState } from './state.ts';
 import { windLookAt } from './systems/village-mechanics/wind.ts';
 
 export interface Modifiers {
@@ -159,7 +159,7 @@ const RELIC_FIELD: Readonly<Record<RelicEffect['kind'], ScalarField>> = {
 /** Whether a Sich building can be bought (and its effects count) in this state. */
 export function sichUnlocked(
   b: SichBuilding,
-  state: { readonly village: Pick<VillageState, 'id' | 'levels'> },
+  state: { readonly village: Pick<LandVillage, 'id' | 'levels'> },
 ): boolean {
   const u = b.unlock;
   switch (u.kind) {
@@ -173,14 +173,12 @@ export function sichUnlocked(
 }
 
 /**
- * Whether a culture branch is open (ADR 013: derived, never stored). A Sich condition also needs the building unlocked:
- * a crafted level on a locked church opens nothing (as it gives no Sich effect).
+ * Whether a culture branch is open for buying in the current land (ADR 013: derived, never stored; the unlock is the
+ * land's own, M5-05). A Sich condition also needs the building unlocked: a crafted level on a locked church opens
+ * nothing. Learned ranks count whether it is open or not (`modifierSources`).
  */
-export function cultureBranchOpen(
-  branch: CultureBranch,
-  state: { readonly village: Pick<VillageState, 'id' | 'levels' | 'sichLevels'> },
-): boolean {
-  const u = branch.unlock;
+export function cultureBranchOpen(branch: CultureBranch, state: { readonly village: LandVillage }): boolean {
+  const u = branch.unlock[state.village.id];
   switch (u.kind) {
     case 'building':
       return levelOf(state.village, u.id) >= u.level;
@@ -194,7 +192,7 @@ export function cultureBranchOpen(
 /** Each branch by id, built once (`modifierSources` runs on every tick). */
 const BRANCH_BY_ID: ReadonlyMap<CultureBranch['id'], CultureBranch> = new Map(CULTURE_BRANCHES.map((b) => [b.id, b]));
 
-/** The branch of `node` is open: its ranks count and it can be bought. */
+/** The branch of `node` is open in the current land: a rank of it can be bought (learned ranks count regardless). */
 export function cultureNodeOpen(node: CultureNode, state: GameState): boolean {
   const branch = BRANCH_BY_ID.get(node.branch);
   return branch !== undefined && cultureBranchOpen(branch, state);
@@ -327,9 +325,8 @@ export function modifierSources(state: GameState): ModSource[] {
       }
     }
   };
-  for (const n of CULTURE_NODES) {
-    if (cultureNodeOpen(n, state)) ranked({ kind: 'culture', id: n.id }, n.effects, state.culture[n.id] ?? 0);
-  }
+  // Learned ranks always count (SPEC §3.6: culture is never lost, M5-05); the branch unlock gates buying only.
+  for (const n of CULTURE_NODES) ranked({ kind: 'culture', id: n.id }, n.effects, state.culture[n.id] ?? 0);
   for (const h of HEROES) ranked({ kind: 'hero', id: h.id }, h.effects, heroLevel(h.id, state));
   return out;
 }
