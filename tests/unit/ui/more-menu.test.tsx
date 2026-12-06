@@ -15,6 +15,7 @@ import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { appBackStack } from '../../../src/ui/backStack.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { menuEntry, openMorePage } from './morePage.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -25,7 +26,7 @@ const game = (): GameState => createInitialState({ seed: 5, now: T0 });
 /** The chain's first step done (its field bought): a claim waits on the chain. */
 const fieldBuilt = (s: GameState): GameState => ({
   ...s,
-  village: { ...s.village, levels: { ...s.village.levels, field: 1 } },
+  village: withLevels(s.village, { field: 1 }),
 });
 
 function mount(state: GameState, props: PanelProps = {}) {

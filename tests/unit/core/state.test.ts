@@ -1,3 +1,4 @@
+import { levelOf } from '../../../src/core/levels.ts';
 import { describe, expect, it } from 'vitest';
 import { landOf } from '../../../src/content/lands.ts';
 import { FARM, OFFLINE, SICH } from '../../../src/content/economy.ts';
@@ -41,7 +42,7 @@ describe('createInitialState (M1-04)', () => {
   const s = createInitialState({ seed: 0xdeadbeef, now: NOW });
 
   it('starts a new game: all buildings at 0, start ducats from content, time set to now, the seed kept', () => {
-    for (const id of KHORTYTSIA_BUILDING_IDS) expect(s.village.levels[id]).toBe(0);
+    for (const id of KHORTYTSIA_BUILDING_IDS) expect(levelOf(s.village, id)).toBe(0);
     for (const id of SICH_BUILDING_IDS) expect(s.village.sichLevels[id]).toBe(0);
     expect(s.currencies.ducats.toNumber()).toBe(landOf('khortytsia').start.ducats);
     expect(s.currencies.glory.isZero()).toBe(true);
@@ -83,7 +84,7 @@ describe('validateState: the save gate (M1-04)', () => {
     );
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.state.village.levels.field).toBe(37);
+      expect(levelOf(r.state.village, 'field')).toBe(37);
       expect(r.state.currencies.ducats.eq(Big.fromString('1.5e42') ?? Big.ZERO)).toBe(true);
       expect(r.state.returnReport?.capped).toBe(true);
     }

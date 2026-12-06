@@ -1,4 +1,5 @@
 // The Характерник on raids (plan M4-06, SPEC §3.4 «Час походу», ADR 013, Q8): `raidTimeMult` (steady) shortens a raid
+import { LAND1_BEAT_IDS } from './land1.ts';
 // at its start — `returnAt = startedAt + ceil(durMs × raidTimeMult)`, stored, inside the v5 gate's window
 // [ceil(durMs × RAIDS.minTimeMult), durMs]; a raid on the road never changes when he levels up; the card shows the
 // roll's time and relic chance; a shortened raid returns alike by ticks, one advance and applyOffline. The state has
@@ -6,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEROES, type HeroDef } from '../../../src/content/heroes.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
-import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
+import { STORY_BEATS } from '../../../src/content/story.ts';
 import { applyAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -17,6 +18,7 @@ import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { raidSlotsView } from '../../../src/core/raid-selectors.ts';
 import { previewRaid, rollRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -39,8 +41,8 @@ function game(level: number, rngSeed = 3, at = T0): GameState {
     ...s,
     rng: createRng(rngSeed),
     time: { created: T0, lastSeen: at, maxSeen: at },
-    story: { seen: [...STORY_BEAT_IDS] },
-    village: { ...s.village, levels: { ...s.village.levels, field: 30, garden: 12, windmill: 8 } },
+    story: { seen: [...LAND1_BEAT_IDS] },
+    village: withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     currencies: { ...s.currencies, glory: Big.from(1e15) },
     army: { infantry: 2000 },
     stats: { ...s.stats, hires: 2000, heroLevels: Math.max(0, level - 1) },

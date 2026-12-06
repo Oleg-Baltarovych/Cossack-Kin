@@ -15,6 +15,7 @@ import { decodeSave } from '../../../src/core/save/serialize.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import type { RaidSlot } from '../../../src/core/systems/raids.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -126,7 +127,7 @@ describe('old saves: a met hero trigger fires on the first check, with the modal
 
   it('the v1 fixture (tavern past the threshold): the v1 → v2 migration leaves «Кобзар біля шинку» unseen; it fires on the first check', () => {
     const s = loaded(raw(1));
-    expect(s.village.levels.tavern).toBeGreaterThanOrEqual(TAVERN);
+    expect(levelOf(s.village, 'tavern')).toBeGreaterThanOrEqual(TAVERN);
     expect(s.story.seen).not.toContain('khortytsia.kobzar');
     const r = applyOffline(s, s.time.lastSeen + SEC);
     expect(story(r.events)).toContainEqual(KOBZAR[0]);
@@ -137,7 +138,7 @@ describe('old saves: a met hero trigger fires on the first check, with the modal
   it('every older fixture whose tavern is at the threshold gets the Кобзар on its first advance', () => {
     for (const v of [1, 2, 3, 4, 5]) {
       const s = loaded(raw(v));
-      if (s.village.levels.tavern < TAVERN) continue;
+      if (levelOf(s.village, 'tavern') < TAVERN) continue;
       const r = advance(s, s.time.lastSeen + SEC);
       expect(r.state.heroes['kobzar'], `v${String(v)}`).toBe(1);
     }
@@ -151,10 +152,10 @@ describe('«Кобзар біля шинку»: the tavern level of the threshol
       ...s0,
       currencies: { ...s0.currencies, ducats: Big.from(1e12) },
       story: { seen: ['khortytsia.shore'] },
-      village: { ...s0.village, levels: { ...s0.village.levels, tavern: TAVERN - 1 } },
+      village: withLevels(s0.village, { tavern: TAVERN - 1 }),
     };
     const r = applyAction(s, { type: 'buyBuilding', id: 'tavern', mode: 1 }, T0 + SEC);
-    expect(r.state.village.levels.tavern).toBe(TAVERN);
+    expect(levelOf(r.state.village, 'tavern')).toBe(TAVERN);
     expect(story(r.events)).toEqual(KOBZAR);
     expect(r.state.heroes).toEqual({ kobzar: 1 });
   });

@@ -54,13 +54,6 @@ export type ResettleRow =
 const label = <K extends string>(k: K): `resettle.row.${K}` => `resettle.row.${k}`;
 
 /**
- * The save v6 fields this table already rules (ADR 018, 019) that save v5 does not have yet. M5-06 adds them to
- * `GameState` and empties this list: `tests/unit/content/prestige.test.ts` fails, at compile time and at run time,
- * while the list and the state disagree — so a field can never be added to the state without a row here.
- */
-export const RESETTLE_PENDING_V6 = ['legacyTree', 'completedVillages', 'tribute'] as const;
-
-/**
  * One row per field of `GameState`; a field whose parts differ is ruled part by part (`currencies.ducats`,
  * `quests.chain`). Key order = the order of the summary lines.
  */

@@ -10,6 +10,7 @@ import { validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { closeWelcome } from '../helpers/story.ts';
 import { waitReady } from '../helpers/world.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 const URL = '/?time=13:00&seed=5&ui=1';
 const T0 = new Date('2026-06-01T09:00:00Z').getTime();
@@ -61,7 +62,7 @@ test.describe('M1-20 progress across reloads', () => {
     await newGame(page);
     await page.getByRole('button', { name: /Пшеничне поле/ }).click();
     const before = await gameState(page);
-    expect(before.village.levels.field).toBe(1);
+    expect(levelOf(before.village, 'field')).toBe(1);
 
     await page.reload();
     await waitReady(page);
@@ -79,7 +80,7 @@ test.describe('M1-20 progress across reloads', () => {
     // Hiding the page saves it (lifecycle onPause): that save is what the reload loads.
     await hide(page);
     const saved = await savedState(page);
-    expect(saved.village.levels.field).toBe(1);
+    expect(levelOf(saved.village, 'field')).toBe(1);
 
     const back = saved.time.lastSeen + 3 * HOUR;
     await page.clock.setFixedTime(back);

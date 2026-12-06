@@ -11,6 +11,7 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { tick } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { stormStarts, windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { land1, type Land1Village } from './land1.ts';
 
 // A synthetic id outside the content union: it only lives in this file's mocked content (hoisted with vi.mock).
 const { STORM_BEAT, STORMS_BEFORE } = vi.hoisted(() => ({
@@ -49,12 +50,12 @@ function seedWithStorm(): { seed: number; at: number } {
 /** One storm short of the beat, windmill high enough to weather storms, every real beat already seen. */
 function oneStormShort(seed: number): GameState {
   const s = createInitialState({ seed, now: T0 });
-  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 30])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 30])) as Land1Village['levels'];
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1000) },
     village: {
-      ...s.village,
+      ...land1(s.village),
       levels: { ...levels, windmill: KHORTYTSIA.bloomGoal.windmillLevel },
       mechanic: { kind: 'wind', stormsSurvived: STORMS_BEFORE },
     },

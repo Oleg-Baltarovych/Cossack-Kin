@@ -14,6 +14,7 @@ import {
 } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { choreQuest, choreRewardsLeft } from '../../../src/core/systems/quests.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const DAY = 86_400_000;
@@ -67,7 +68,7 @@ describe('quest lines (M2-25)', () => {
 
   it('a level step shows the level reached against the target', () => {
     const s = onStep(game(), 'khortytsia.field10');
-    const v = chain({ ...s, village: { ...s.village, levels: { ...s.village.levels, field: 4 } } });
+    const v = chain({ ...s, village: withLevels(s.village, { field: 4 }) });
     expect(v).toMatchObject({ progress: 4, target: 10, done: false });
   });
 
@@ -135,7 +136,7 @@ describe('something to claim (the red dot, M2-25)', () => {
 
   it('a finished chain step', () => {
     const s = game();
-    expect(questClaimable({ ...s, village: { ...s.village, levels: { ...s.village.levels, field: 1 } } })).toBe(true);
+    expect(questClaimable({ ...s, village: withLevels(s.village, { field: 1 }) })).toBe(true);
   });
 
   it('a finished chore while it still pays; a finished chore past the day limit is no news', () => {
@@ -152,7 +153,7 @@ describe('something to claim (the red dot, M2-25)', () => {
 describe('the one-line strip in the sheet (M2-25 review, SPEC §10.3)', () => {
   const field = (s: GameState, level: number): GameState => ({
     ...s,
-    village: { ...s.village, levels: { ...s.village.levels, field: level } },
+    village: withLevels(s.village, { field: level }),
   });
 
   it('shows the chain step while nothing waits', () => {

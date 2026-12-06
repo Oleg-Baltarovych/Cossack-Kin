@@ -15,6 +15,7 @@ import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { closeWelcome } from '../helpers/story.ts';
 import { gotoReady, waitReady } from '../helpers/world.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 
@@ -67,8 +68,7 @@ async function council(page: Page, time: string): Promise<void> {
   const state: GameState = {
     ...s0,
     village: {
-      ...s0.village,
-      levels: { ...s0.village.levels, field: 30 },
+      ...withLevels(s0.village, { field: 30 }),
       sichLevels: { ...s0.village.sichLevels, maidan: 9 },
     },
     currencies: { ...s0.currencies, ducats: Big.from(1e9), glory: Big.from(1e6) },
@@ -164,7 +164,7 @@ test.describe('M4-16 the culture1 step leads to its node', () => {
     const s0 = createInitialState({ seed: 1, now: T0 });
     const state: GameState = {
       ...s0,
-      village: { ...s0.village, levels: { ...s0.village.levels, field: 25, tavern: 1 } },
+      village: withLevels(s0.village, { field: 25, tavern: 1 }),
       currencies: { ...s0.currencies, glory: Big.from(1e6) },
       stats: { ...s0.stats, purchases: 2, levelsBought: 26 },
       story: { seen: ['khortytsia.shore'] },

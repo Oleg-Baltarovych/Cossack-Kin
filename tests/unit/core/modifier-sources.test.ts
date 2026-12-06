@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ARMY, OFFLINE } from '../../../src/content/economy.ts';
 import { EFFECT_FLOORS, EFFECT_TARGETS } from '../../../src/content/effects.ts';
-import { landOf } from '../../../src/content/lands.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA, KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
+import { land1 } from './land1.ts';
 import {
   buildingMultOf,
   collectModifiers,
@@ -26,6 +26,7 @@ import {
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { DAY, GOLDEN_RELICS, randomState, SAMPLES, STATES, T0 } from './modifier-samples.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 interface GoldenRow {
   readonly now: number;
@@ -62,7 +63,7 @@ describe('modifierSources: states without culture and heroes fold to the M4-03 v
     const withCulture: GameState = {
       ...state,
       story: { seen: [...STORY_BEAT_IDS] },
-      village: { ...state.village, levels: { ...state.village.levels, tavern: 1 } },
+      village: withLevels(state.village, { tavern: 1 }),
       culture: { 'music.dumy': 2, 'music.maidan': 1 },
       heroes: { otaman: 3 },
     };
@@ -191,8 +192,10 @@ describe('the sources add up to each field (the UI breakdown, M4-07)', () => {
 
   it('the wind of the moment acts on the windmill only, on top of the fold', () => {
     const { state } = SAMPLES[0] ?? randomState(1);
+    // The samples are land-1 games: Khortytsia's wind.
+    expect(land1(state.village).id).toBe(KHORTYTSIA.id);
     for (const now of [T0, T0 + DAY / 3, T0 + 5 * DAY]) {
-      const wind = windLookAt(state.seed, now, landOf(state.village.id)).windmillMult;
+      const wind = windLookAt(state.seed, now, KHORTYTSIA).windmillMult;
       const live = collectModifiers(state, now);
       const steady = steadyModifiers(state);
       expect(buildingMultOf(live, 'windmill')).toBe(buildingMultOf(steady, 'windmill') * wind);

@@ -38,6 +38,8 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice } from '../../../src/core/systems/culture.ts';
 import { randomState } from './modifier-samples.ts';
 import { landOf } from '../../../src/content/lands.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { land1 } from './land1.ts';
 
 /** Land 1's glory price scale: these states are in Khortytsia. */
 const G1 = landOf('khortytsia').gloryScale;
@@ -66,14 +68,14 @@ function late({
   church?: number;
 } = {}): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
-  const levels = { ...s.village.levels };
+  const levels = { ...land1(s.village).levels };
   for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = 25;
   levels.tavern = tavern;
   return {
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },
     currencies: { ...s.currencies, glory: Big.from(glory) },
-    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church, maidan: 10 } },
+    village: { ...land1(s.village), levels, sichLevels: { ...s.village.sichLevels, church, maidan: 10 } },
     army: { infantry: 40 },
     culture,
     heroes: heroes ?? Object.fromEntries([...ARRIVING].map((id) => [id, 1])),
@@ -85,7 +87,7 @@ function early(glory: number, extra: Partial<GameState> = {}): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
   return {
     ...s,
-    village: { ...s.village, levels: { ...s.village.levels, tavern: 1 } },
+    village: withLevels(s.village, { tavern: 1 }),
     currencies: { ...s.currencies, glory: Big.from(glory) },
     ...extra,
   };
@@ -391,8 +393,7 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
       culture,
       heroes,
       village: {
-        ...state.village,
-        levels: { ...state.village.levels, tavern: Math.max(1, state.village.levels.tavern) },
+        ...withLevels(state.village, { tavern: Math.max(1, levelOf(state.village, 'tavern')) }),
       },
       time: { ...state.time, lastSeen: now, maxSeen: now },
     };

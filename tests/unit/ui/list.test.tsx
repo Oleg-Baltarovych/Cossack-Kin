@@ -11,6 +11,7 @@ import { FarmRow } from '../../../src/ui/components/Rows.tsx';
 import { ShortBy } from '../../../src/ui/components/ShortBy.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { menuEntry } from './morePage.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -19,7 +20,7 @@ function makeState(over: { ducats?: number; field?: number; lang?: GameState['se
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(over.ducats ?? 10) },
-    village: { ...s.village, levels: { ...s.village.levels, field: over.field ?? 0 } },
+    village: withLevels(s.village, { field: over.field ?? 0 }),
     settings: { ...s.settings, lang: over.lang ?? 'uk' },
   };
 }
@@ -103,7 +104,7 @@ describe('building rows (M1-17)', () => {
     mount(store, <Panel />);
     const field = screen.getByRole('button', { name: /Пшеничне поле/ });
     fireEvent.click(field);
-    expect(store.getState().village.levels.field).toBe(1);
+    expect(levelOf(store.getState().village, 'field')).toBe(1);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /Город/ }).disabled).toBe(true);
     expect(screen.getAllByText('Бракує дукатів').length).toBeGreaterThan(0);
   });

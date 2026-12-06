@@ -89,6 +89,8 @@ export const START = {
   numberFormat: 'words',
   /** Until the platform tells the time zone (plan Q9): UTC. */
   tzOffsetMin: 0,
+  /** «Господар» on once learned (ADR 019, Q5): the player turns it off in the tree. */
+  autoBuy: true,
 } as const;
 
 /** Bloom of a land (SPEC §3.6; plan Q6: M1 checks conditions 1–2 plus the land's goal, no resettling yet). */

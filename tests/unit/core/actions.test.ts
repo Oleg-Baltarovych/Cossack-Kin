@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { LAND1_BEAT_IDS } from './land1.ts';
+
 import { FARM, SICH, TAP } from '../../../src/content/economy.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction } from '../../../src/core/actions.ts';
@@ -8,6 +9,7 @@ import { bulkCost } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { collectModifiers, farmIncomeRate } from '../../../src/core/modifiers.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 const field = KHORTYTSIA.buildings.find((b) => b.id === 'field');
@@ -18,9 +20,9 @@ function rich(ducats: number, glory = 0, farm: Partial<GameState['village']['lev
   return {
     ...s,
     // Every story beat already seen: beats have their own tests (story.test.ts), these are about the economy.
-    story: { seen: [...STORY_BEAT_IDS] },
+    story: { seen: [...LAND1_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(ducats), glory: Big.from(glory) },
-    village: { ...s.village, levels: { ...s.village.levels, ...farm } },
+    village: withLevels(s.village, { ...farm }),
   };
 }
 const types = (events: readonly GameEvent[]): string[] => events.map((e) => e.type);
@@ -33,7 +35,7 @@ describe('buying farm buildings (M1-10)', () => {
   it('×1 buys a level, pays for it and emits BuildingUpgraded', () => {
     const s = rich(10);
     const r = applyAction(s, { type: 'buyBuilding', id: 'field', mode: 1 }, T0);
-    expect(r.state.village.levels.field).toBe(1);
+    expect(levelOf(r.state.village, 'field')).toBe(1);
     expect(r.state.currencies.ducats.isZero()).toBe(true);
     expect(r.state.stats.purchases).toBe(1);
     // The first field is also the first step of «Наказ кошового» (M2-23).
@@ -43,14 +45,14 @@ describe('buying farm buildings (M1-10)', () => {
   it('crossing a milestone emits TierReached', () => {
     const s = rich(1e9, 0, { field: 9 });
     const r = applyAction(s, { type: 'buyBuilding', id: 'field', mode: 1 }, T0);
-    expect(r.state.village.levels.field).toBe(10);
+    expect(levelOf(r.state.village, 'field')).toBe(10);
     expect(r.events).toContainEqual({ type: 'TierReached', zone: 'farm', id: 'field', tier: 1 });
   });
 
   it('MAX buys as many as the ducats cover and pays exactly their price', () => {
     const s = rich(1e5);
     const r = applyAction(s, { type: 'buyBuilding', id: 'field', mode: 'max' }, T0);
-    const n = r.state.village.levels.field;
+    const n = levelOf(r.state.village, 'field');
     expect(n).toBeGreaterThan(10);
     const paid = bulkCost(field, 0, n, KHORTYTSIA.scale);
     expect(r.state.currencies.ducats.sub(Big.from(1e5).sub(paid)).toNumber()).toBeCloseTo(0, 6);
@@ -170,7 +172,8 @@ describe('claimReturn and settings (M1-10)', () => {
 
   it('setSettings changes the language / number format', () => {
     const r = applyAction(rich(0), { type: 'setSettings', lang: 'en', numberFormat: 'short' }, T0);
-    expect(r.state.settings).toEqual({ lang: 'en', numberFormat: 'short', tzOffsetMin: 0 });
+    // Only what the action names: the other settings (autoBuy, v6) stay.
+    expect(r.state.settings).toEqual({ ...rich(0).settings, lang: 'en', numberFormat: 'short', tzOffsetMin: 0 });
   });
 
   it('setSettings takes the time zone (M2-23, Q9); one outside UTC−12…+14 or not whole minutes is refused', () => {

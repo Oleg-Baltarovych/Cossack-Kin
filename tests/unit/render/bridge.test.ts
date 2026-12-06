@@ -21,6 +21,7 @@ import {
   showcaseTiers,
   tiersIgnoringUnlocks,
 } from '../../../src/ui/debug/gameDebug.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -72,11 +73,7 @@ describe('plotShown (M1-19)', () => {
     expect(plotShown(undefined, visualTiers(rich()), null)).toBe(true);
     const at = (potter: number): boolean => {
       const s = rich();
-      return plotShown(
-        plot,
-        visualTiers({ ...s, village: { ...s.village, levels: { ...s.village.levels, potter } } }),
-        null,
-      );
+      return plotShown(plot, visualTiers({ ...s, village: withLevels(s.village, { potter }) }), null);
     };
     expect([at(0), at(1), at(24), at(25)]).toEqual([false, true, true, false]);
   });
@@ -151,11 +148,11 @@ describe('construction and tier juice (M2-12)', () => {
     const f = fakeWorld();
     connectWorld(f.world, store);
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, T0 + 100);
-    expect(store.getState().village.levels.field).toBe(1);
+    expect(levelOf(store.getState().village, 'field')).toBe(1);
     expect(f.built).toEqual(['field']);
     expect(f.celebrated).toEqual([]);
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 10 }, T0 + 200);
-    expect(store.getState().village.levels.field).toBe(11);
+    expect(levelOf(store.getState().village, 'field')).toBe(11);
     expect(f.built).toEqual(['field']);
     expect(f.celebrated).toEqual(['field']);
     // 0 → 10 in one purchase: built and celebrated (the celebration waits for the reveal in render).
@@ -201,7 +198,7 @@ describe('ordinary upgrade juice (M2-29 D, SPEC §6.5)', () => {
     connectWorld(f.world, store);
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, T0 + 100);
     const leveled = rich();
-    store.replace({ ...leveled, village: { ...leveled.village, levels: { ...leveled.village.levels, field: 40 } } });
+    store.replace({ ...leveled, village: withLevels(leveled.village, { field: 40 }) });
     store.tick(T0 + 3_600_000);
     store.dispatch({ type: 'buySich', id: 'kurins', mode: 1 }, T0 + 3_600_100);
     expect(f.bumped).toEqual([]);
@@ -293,7 +290,7 @@ describe('plot variants in the scene (M2-10)', () => {
   it('a variant add-on stands only with its plot variant, and never without a game (the M-ART frames)', () => {
     const tiers = visualTiers({
       ...rich(),
-      village: { ...rich().village, levels: { ...rich().village.levels, potter: 1 } },
+      village: withLevels(rich().village, { potter: 1 }),
     });
     const variants = (potter: number) => ({ ...plotVariants(rich()), potter });
     expect(plotShown(kennel, tiers, variants(1))).toBe(true);
@@ -375,7 +372,7 @@ describe('connectWorld follows every change (M1-19 code review)', () => {
     const f = fakeWorld();
     connectWorld(f.world, store);
     const built = rich();
-    store.replace({ ...built, village: { ...built.village, levels: { ...built.village.levels, potter: 30 } } });
+    store.replace({ ...built, village: withLevels(built.village, { potter: 30 }) });
     expect(f.scenes.at(-1)?.tiers?.potter).toBe(3);
     const count = f.scenes.length;
     store.tick(store.getState().time.lastSeen + 3 * 3600_000);

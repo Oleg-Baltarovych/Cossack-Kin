@@ -1,5 +1,5 @@
 // «Наказ кошового» and chores (plan M2-23, SPEC §3.10, §3.9 «День»).
-import { levelOf } from '../../../src/core/levels.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
 import { describe, expect, it } from 'vitest';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import {
@@ -27,6 +27,7 @@ import {
   questRef,
 } from '../../../src/core/systems/quests.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
+import { land1, type Land1Village } from './land1.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const MIN = 60_000;
@@ -46,15 +47,14 @@ function meet(state: GameState, goal: QuestGoal, base = 0): GameState {
       return {
         ...state,
         village: {
-          ...state.village,
-          levels: { ...state.village.levels, [goal.id]: Math.max(levelOf(state.village, goal.id), goal.level) },
+          ...withLevels(state.village, { [goal.id]: Math.max(levelOf(state.village, goal.id), goal.level) }),
         },
       };
     case 'sich':
       return {
         ...state,
         village: {
-          ...state.village,
+          ...land1(state.village),
           sichLevels: {
             ...state.village.sichLevels,
             [goal.id]: Math.max(state.village.sichLevels[goal.id], goal.level),
@@ -150,12 +150,12 @@ describe('«Наказ кошового»: the chain in order (M2-23)', () => {
 
   it('after the list: a generated step to the nearest building to its next milestone, fixed while it runs', () => {
     // Every listed goal is met by these levels; the apiary (72 → 75) is nearest to a milestone.
-    const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 60])) as GameState['village']['levels'];
+    const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 60])) as Land1Village['levels'];
     const w = wealthy();
     let s: GameState = {
       ...w,
       village: {
-        ...w.village,
+        ...land1(w.village),
         levels: { ...levels, apiary: 72 },
         sichLevels: {
           ...w.village.sichLevels,
@@ -175,7 +175,7 @@ describe('«Наказ кошового»: the chain in order (M2-23)', () => {
     expect(g?.reward).toEqual(CHAIN.generated.reward.building);
     // The goal stays put while another building gets nearer.
     const moved = applyAction(s, { type: 'buyBuilding', id: 'field', mode: 10 }, s.time.lastSeen).state;
-    expect(moved.village.levels.field).toBe(70);
+    expect(levelOf(moved.village, 'field')).toBe(70);
     expect(chainQuest(moved)?.goal).toEqual({ kind: 'building', id: 'apiary', level: 75 });
     // Done → claimed → the next generated step from the levels of that moment: the field, 70 → 75.
     const next = claim(meet(moved, { kind: 'building', id: 'apiary', level: 75 }), 'chain');
@@ -185,11 +185,11 @@ describe('«Наказ кошового»: the chain in order (M2-23)', () => {
 
   it('a Sich building can be the nearest; its reward is glory', () => {
     let s = wealthy();
-    const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 60])) as GameState['village']['levels'];
+    const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 60])) as Land1Village['levels'];
     s = {
       ...s,
       village: {
-        ...s.village,
+        ...land1(s.village),
         levels,
         sichLevels: {
           ...s.village.sichLevels,
@@ -390,11 +390,11 @@ describe('claimQuest only for a finished quest (M2-23)', () => {
 
 /** Every building of the land at `farm` / every Sich building at `sich`. */
 function landAt(s: GameState, farm: number, sich: number): GameState {
-  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, farm])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, farm])) as Land1Village['levels'];
   const sichLevels = Object.fromEntries(
     SICH_BUILDING_IDS.map((id) => [id, sich]),
   ) as GameState['village']['sichLevels'];
-  return { ...s, village: { ...s.village, levels, sichLevels } };
+  return { ...s, village: { ...land1(s.village), levels, sichLevels } };
 }
 
 describe('review fixes (M2-23)', () => {
@@ -414,14 +414,14 @@ describe('review fixes (M2-23)', () => {
     const locked = landAt(wealthy(), 20, 10);
     const lockedSich = {
       ...locked,
-      village: { ...locked.village, sichLevels: { ...locked.village.sichLevels, church: 0, cannonry: 0 } },
+      village: { ...land1(locked.village), sichLevels: { ...locked.village.sichLevels, church: 0, cannonry: 0 } },
     };
     expect(generatedGoal(lockedSich)).toEqual({ kind: 'building', id: 'field', level: 25 });
     // Farm at 30 opens the church: now it is nearest (0 → 1); the foundry stays locked.
     const open = landAt(wealthy(), 30, 10);
     const openSich = {
       ...open,
-      village: { ...open.village, sichLevels: { ...open.village.sichLevels, church: 0, cannonry: 0 } },
+      village: { ...land1(open.village), sichLevels: { ...open.village.sichLevels, church: 0, cannonry: 0 } },
     };
     expect(generatedGoal(openSich)).toEqual({ kind: 'sich', id: 'church', level: 1 });
   });

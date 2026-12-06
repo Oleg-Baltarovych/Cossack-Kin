@@ -17,6 +17,7 @@ import { formatBig } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 const IDLE: RaidSlot = { kind: 'idle' };
@@ -41,7 +42,7 @@ function game(slots: readonly RaidSlot[], lang: 'uk' | 'en' = 'uk'): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
   return {
     ...s,
-    village: { ...s.village, levels: { ...s.village.levels, field: 10 } },
+    village: withLevels(s.village, { field: 10 }),
     army: { infantry: 60 },
     raids: { ...s.raids, slots },
     story: { seen: ['khortytsia.shore'] },

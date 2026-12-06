@@ -1,15 +1,17 @@
 // Quests with raids (plan M3-07, SPEC §3.10, Q7): the chain step `raid1` and the raid chores are completed by the real
+import { LAND1_BEAT_IDS } from './land1.ts';
 // raid actions — `startRaid` moves `raidsSent`, `claimRaid` moves `raidsDone` — counted from the quest's `base`.
 import { describe, expect, it } from 'vitest';
 import { CHORES, type ChoreId } from '../../../src/content/quests.ts';
 import type { RaidTierId } from '../../../src/content/raids.ts';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { chainQuest, choreQuest } from '../../../src/core/systems/quests.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const HOUR = 3_600_000;
@@ -33,8 +35,8 @@ function newGame(seed = 5): GameState {
   const s = createInitialState({ seed, now: T0 });
   return {
     ...s,
-    village: { ...s.village, levels: { ...s.village.levels, field: 30, garden: 12 } },
-    story: { seen: [...STORY_BEAT_IDS] },
+    village: withLevels(s.village, { field: 30, garden: 12 }),
+    story: { seen: [...LAND1_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(1e30), glory: Big.from(1e30) },
   };
 }

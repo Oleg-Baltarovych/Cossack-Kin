@@ -10,6 +10,7 @@ import { modifierBreakdown } from '../../../src/core/culture-selectors.ts';
 import { returnNextView } from '../../../src/core/return-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { raidTier, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { land1, type Land1Village } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -33,10 +34,10 @@ function st(slots: readonly RaidSlot[] = [IDLE, IDLE, IDLE], culture: GameState[
   // Every farm building at the church's unlock level and a church: «Звичаї» is open (its ranks count).
   const church = SICH_BUILDINGS.find((b) => b.id === 'church')?.unlock;
   const level = church?.kind === 'farmAll' ? church.level : 0;
-  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, level])) as GameState['village']['levels'];
+  const levels = Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, level])) as Land1Village['levels'];
   return {
     ...s,
-    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church: 1 } },
+    village: { ...land1(s.village), levels, sichLevels: { ...s.village.sichLevels, church: 1 } },
     culture,
     raids: { ...s.raids, slots },
   };

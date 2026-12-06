@@ -4,7 +4,7 @@
 // the Характерник (his beat seen, M4-08) and level him up between raids — raids he
 // shortens at their start keep the v5 gate, and those on the road never change (checkStep: same kind = same raid).
 import { describe, expect, it } from 'vitest';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { LAND1_BEAT_IDS } from './land1.ts';
 import { RAID_TIER_IDS } from '../../../src/content/raids.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
@@ -30,7 +30,7 @@ function start(seed: number): GameState {
   const kharakternyk = 1 + ((seed * 7) % 20);
   return {
     ...s,
-    story: seen ? { seen: [...STORY_BEAT_IDS] } : s.story,
+    story: seen ? { seen: [...LAND1_BEAT_IDS] } : s.story,
     heroes: seen ? { otaman: 1, kobzar: 1, kharakternyk } : s.heroes,
     currencies: { ...s.currencies, ducats: Big.from(1e9), glory: Big.from(1e6) },
     army: { infantry: 40 + (seed % 5) * 300 },

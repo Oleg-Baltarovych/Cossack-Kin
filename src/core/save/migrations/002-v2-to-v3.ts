@@ -65,7 +65,20 @@ export const V2_TO_V3: Migration = {
         levels: levels(village['levels'], KHORTYTSIA_BUILDING_IDS, 'levels'),
         sichLevels: levels(village['sichLevels'], SICH_BUILDING_IDS, 'sichLevels'),
       },
-      stats: { ...stats, raidsSent: 0, raidsDone: 0, raidsWon: 0, cultureRanks: 0, heroLevels: 0 },
+      // The counters of later versions are 0 here: only the v2 ones can be a quest's (the quest facts take every one).
+      stats: {
+        ...stats,
+        raidsSent: 0,
+        raidsDone: 0,
+        raidsWon: 0,
+        cultureRanks: 0,
+        heroLevels: 0,
+        resettles: 0,
+        regaliaEarned: 0,
+        legacyRanks: 0,
+        netsSet: 0,
+        netsHauled: 0,
+      },
     };
     const tzOffsetMin = 0;
     const maxSeen = num(obj(root['time'], 'time')['maxSeen'], 'maxSeen');

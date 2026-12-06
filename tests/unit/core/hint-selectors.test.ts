@@ -21,6 +21,8 @@ import { createRng, next, type Rng } from '../../../src/core/rng.ts';
 import { farmRowView, sichRowView, visibleSichIds } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
+import { withLevels } from '../../../src/core/levels.ts';
+import { land1, type Land1Village } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const MS = 1000;
@@ -46,10 +48,10 @@ function draws(seed: number): { int: (max: number) => number; unit: () => number
 function farm(seed: number, { windmill = true } = {}): GameState {
   const { int, unit } = draws(seed);
   const s = createInitialState({ seed, now: T0 });
-  const levels = { ...s.village.levels };
+  const levels = { ...land1(s.village).levels };
   for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = int(8) === 0 ? FARM.levelMax : int(FARM.levelMax);
   if (!windmill) levels.windmill = 0;
-  const base: GameState = { ...s, story: { seen: [...STORY_BEAT_IDS] }, village: { ...s.village, levels } };
+  const base: GameState = { ...s, story: { seen: [...STORY_BEAT_IDS] }, village: { ...land1(s.village), levels } };
   const income = farmIncomeRate(base, steadyModifiers(base)).toNumber();
   const ducats = income * 36_000 * unit() ** 3;
   return { ...base, currencies: { ...base.currencies, ducats: Big.from(ducats) }, army: { infantry: int(30) } };
@@ -65,7 +67,7 @@ function score(s: GameState, id: KhortytsiaBuildingId, mode: BuyMode): number {
   const income = farmIncomeRate(s, steadyModifiers(s)).toNumber();
   const next: GameState = {
     ...s,
-    village: { ...s.village, levels: { ...s.village.levels, [id]: row.level + row.count } },
+    village: withLevels(s.village, { [id]: row.level + row.count }),
   };
   const gain = farmIncomeRate(next, steadyModifiers(next)).toNumber() - income;
   return buyScore(row.price.toNumber(), gain, s.currencies.ducats.toNumber(), income);
@@ -140,8 +142,8 @@ describe('bestBuy (UI-02, Q6/Q7)', () => {
     const s0 = farm(5);
     const levels = Object.fromEntries(
       KHORTYTSIA_BUILDING_IDS.map((id) => [id, FARM.levelMax]),
-    ) as GameState['village']['levels'];
-    const s: GameState = { ...s0, village: { ...s0.village, levels } };
+    ) as Land1Village['levels'];
+    const s: GameState = { ...s0, village: { ...land1(s0.village), levels } };
     for (const mode of BUY_MODES) expect(bestBuy(s, mode)).toBeNull();
   });
 
@@ -202,7 +204,7 @@ describe('timeToAfford (UI-02, Q8)', () => {
 
   it('ducats with a windmill standing is an estimate («≈»): the wind moves the real time', () => {
     const s = farm(4, { windmill: false });
-    const milled: GameState = { ...s, village: { ...s.village, levels: { ...s.village.levels, windmill: 3 } } };
+    const milled: GameState = { ...s, village: withLevels(s.village, { windmill: 3 }) };
     expect(affordApprox(milled, 'ducats')).toBe(true);
     expect(affordApprox(s, 'ducats')).toBe(false);
   });
@@ -275,7 +277,7 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
 
   it('a windmill standing: ducats are an estimate («≈»), glory never', () => {
     const s0 = farm(4, { windmill: false });
-    const s: GameState = { ...s0, village: { ...s0.village, levels: { ...s0.village.levels, windmill: 3 } } };
+    const s: GameState = { ...s0, village: withLevels(s0.village, { windmill: 3 }) };
     const ducats = shortfall(s, s.currencies.ducats.add(farmIncomeRate(s, steadyModifiers(s)).mul(90)), 'ducats', true);
     expect(ducats.affordApprox).toBe(true);
     expect(ducats.affordInSec).not.toBeNull();
@@ -318,7 +320,7 @@ describe('nearestShort: the one row of each list that says «Бракує N · �
       const s: GameState = {
         ...s0,
         currencies: { ...s0.currencies, glory: Big.from(i * 7) },
-        village: { ...s0.village, sichLevels: { ...s0.village.sichLevels, kurins: i % 4, maidan: i % 3 } },
+        village: { ...land1(s0.village), sichLevels: { ...s0.village.sichLevels, kurins: i % 4, maidan: i % 3 } },
       };
       for (const mode of BUY_MODES) {
         const want = {

@@ -14,6 +14,8 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { questTarget } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { choreQuest, nextChore } from '../../../src/core/systems/quests.ts';
+import { withLevels } from '../../../src/core/levels.ts';
+import { land1 } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -37,7 +39,7 @@ function game({
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(1e30), glory: Big.from(1e15) },
-    village: { ...s.village, levels: { ...s.village.levels, tavern } },
+    village: withLevels(s.village, { tavern }),
     heroes,
     culture,
   };
@@ -45,11 +47,11 @@ function game({
 
 /** Every node of every branch at its max rank, both branches open (farm 25 + the church). */
 function cultureDone(s: GameState): GameState {
-  const levels = { ...s.village.levels };
+  const levels = { ...land1(s.village).levels };
   for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = 25;
   return {
     ...s,
-    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church: 1 } },
+    village: { ...land1(s.village), levels, sichLevels: { ...s.village.sichLevels, church: 1 } },
     culture: Object.fromEntries(CULTURE_NODES.map((n) => [n.id, n.maxRank])),
   };
 }

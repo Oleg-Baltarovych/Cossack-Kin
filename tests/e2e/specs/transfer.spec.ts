@@ -8,6 +8,7 @@ import { validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { closeWelcome } from '../helpers/story.ts';
 import { waitReady } from '../helpers/world.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 const URL = '/?time=13:00&seed=5&ui=1';
 
@@ -43,10 +44,10 @@ test.describe('UI-05 export / import / reset', () => {
     await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large', vibration: false }));
     const exported = await page.evaluate(() => window.__CK_GAME__?.transfer.exportText() ?? '');
     const before = await gameState(page);
-    expect(before.village.levels.field).toBe(0);
+    expect(levelOf(before.village, 'field')).toBe(0);
 
     await page.getByRole('button', { name: /Пшеничне поле/ }).click();
-    expect((await gameState(page)).village.levels.field).toBe(1);
+    expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
     const prefs = (await stored(page)).prefs;
     expect(prefs).not.toBeNull();
 
@@ -66,14 +67,15 @@ test.describe('UI-05 export / import / reset', () => {
       saved: true,
     });
     const after = await gameState(page);
-    expect([after.seed, after.village.levels.field, after.stats.purchases]).toEqual([before.seed, 0, 0]);
+    expect([after.seed, levelOf(after.village, 'field'), after.stats.purchases]).toEqual([before.seed, 0, 0]);
     const saved = await stored(page);
     expect(saved.prefs).toBe(prefs);
-    expect(newestSaved(saved)?.village.levels.field).toBe(0);
+    const newest = newestSaved(saved);
+    expect(newest && levelOf(newest.village, 'field')).toBe(0);
 
     await page.reload();
     await waitReady(page);
-    expect((await gameState(page)).village.levels.field).toBe(0);
+    expect(levelOf((await gameState(page)).village, 'field')).toBe(0);
     expect((await stored(page)).prefs).toBe(prefs);
   });
 
@@ -87,14 +89,14 @@ test.describe('UI-05 export / import / reset', () => {
     await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'setSettings', numberFormat: 'short' }));
     await page.getByRole('button', { name: /Пшеничне поле/ }).click();
     const old = await gameState(page);
-    expect(old.village.levels.field).toBe(1);
+    expect(levelOf(old.village, 'field')).toBe(1);
     const prefs = (await stored(page)).prefs;
 
     expect(await page.evaluate(() => window.__CK_GAME__?.transfer.resetGame())).toEqual({ ok: true, saved: true });
     // The onboarding of a new game: its welcome beat again.
     await closeWelcome(page);
     const fresh = await gameState(page);
-    expect(fresh.village.levels.field).toBe(0);
+    expect(levelOf(fresh.village, 'field')).toBe(0);
     expect(fresh.stats.purchases).toBe(0);
     expect(fresh.seed).not.toBe(old.seed);
     expect(fresh.settings).toEqual(old.settings);
@@ -105,7 +107,7 @@ test.describe('UI-05 export / import / reset', () => {
     await page.reload();
     await waitReady(page);
     const reloaded = await gameState(page);
-    expect([reloaded.seed, reloaded.village.levels.field, reloaded.settings.numberFormat]).toEqual([
+    expect([reloaded.seed, levelOf(reloaded.village, 'field'), reloaded.settings.numberFormat]).toEqual([
       fresh.seed,
       0,
       'short',

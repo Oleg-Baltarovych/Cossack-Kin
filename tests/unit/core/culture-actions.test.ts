@@ -34,6 +34,8 @@ import {
 import { applyOffline } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
+import { withLevels } from '../../../src/core/levels.ts';
+import { land1 } from './land1.ts';
 
 /** Land 1's glory price scale: these states are in Khortytsia. */
 const G1 = landOf('khortytsia').gloryScale;
@@ -73,13 +75,13 @@ function late({
   church?: number;
 } = {}): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
-  const levels = { ...s.village.levels };
+  const levels = { ...land1(s.village).levels };
   for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = farm;
   return {
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },
     currencies: { ...s.currencies, glory: Big.from(glory) },
-    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church } },
+    village: { ...land1(s.village), levels, sichLevels: { ...s.village.sichLevels, church } },
     culture,
     heroes: heroes ?? Object.fromEntries([...ARRIVING].map((id) => [id, 1])),
   };
@@ -142,7 +144,7 @@ describe('buyCulture (M4-05)', () => {
   });
 
   it('refusals = advance(s, now) + ActionRejected: locked branch, prereq (anyOf, allOf), max, glory', () => {
-    const tavernLess = { ...late(), village: { ...late().village, levels: { ...late().village.levels, tavern: 0 } } };
+    const tavernLess = { ...late(), village: withLevels(late().village, { tavern: 0 }) };
     expectRefused(tavernLess, { type: 'buyCulture', id: 'music.dumy' }, 'locked');
     expectRefused(late({ church: 0 }), { type: 'buyCulture', id: 'customs.vechornytsi' }, 'locked');
     // A church level with the church still locked (farm below 25): a crafted level opens nothing.
@@ -279,7 +281,7 @@ describe('learned ranks always count (SPEC §3.6: culture is never lost); a hero
   it("ranks with the branch's unlock building gone (another land's tavern, a reset church) still count", () => {
     const maxed = Object.fromEntries(CULTURE_NODES.map((n) => [n.id, n.maxRank]));
     const closed = late({ church: 0, culture: maxed });
-    const tavernLess = { ...closed, village: { ...closed.village, levels: { ...closed.village.levels, tavern: 0 } } };
+    const tavernLess = { ...closed, village: withLevels(closed.village, { tavern: 0 }) };
     expect(CULTURE_BRANCHES.every((b) => !cultureBranchOpen(b, tavernLess))).toBe(true);
     const branches = new Set(
       modifierSources(tavernLess).flatMap((x) => (x.source.kind === 'culture' ? [nodeOf(x.source.id).branch] : [])),

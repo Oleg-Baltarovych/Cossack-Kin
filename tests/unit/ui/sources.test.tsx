@@ -21,6 +21,7 @@ import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
+import { land1 } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -35,13 +36,13 @@ beforeAll(preloadRaidUi);
 /** A played land: every beat seen, the heroes at a few levels, a culture node learned, the Sich built up. */
 function late(): GameState {
   const s = createInitialState({ seed: 5, now: T0 });
-  const levels = { ...s.village.levels };
+  const levels = { ...land1(s.village).levels };
   for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = 25;
   return {
     ...s,
     story: { seen: [...STORY_BEAT_IDS] },
     currencies: { ...s.currencies, ducats: Big.from(1e9), glory: Big.from(1e9) },
-    village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, church: 1, maidan: 10 } },
+    village: { ...land1(s.village), levels, sichLevels: { ...s.village.sichLevels, church: 1, maidan: 10 } },
     army: { infantry: 400 },
     culture: { 'music.dumy': 2, 'customs.vechornytsi': 1 },
     heroes: { otaman: 3, kobzar: 2, kharakternyk: 5 },
@@ -187,7 +188,7 @@ describe('«Харч» and «Оборона» explained (UI-09 + review)', () =>
     const base = late();
     const s: GameState = {
       ...base,
-      village: { ...base.village, sichLevels: { ...base.village.sichLevels, kurins: 4 } },
+      village: { ...land1(base.village), sichLevels: { ...base.village.sichLevels, kurins: 4 } },
     };
     mount(s);
     const v = kharchView(s);

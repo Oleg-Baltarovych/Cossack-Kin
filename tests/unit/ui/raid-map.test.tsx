@@ -25,6 +25,7 @@ import { formatBig, formatDuration, formatReturnAt, t } from '../../../src/i18n/
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 const IDLE: RaidSlot = { kind: 'idle' };
@@ -39,7 +40,7 @@ function game(o: { infantry?: number; lang?: Lang; slots?: readonly RaidSlot[]; 
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1e6) },
-    village: { ...s.village, levels: { ...s.village.levels, field: 30, garden: 12, windmill: 8 } },
+    village: withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     army: { infantry: o.infantry ?? 120 },
     raids: { ...s.raids, slots: o.slots ?? [IDLE, IDLE, IDLE], pity: o.pity ?? 0 },
     settings: { ...s.settings, lang: o.lang ?? 'uk' },

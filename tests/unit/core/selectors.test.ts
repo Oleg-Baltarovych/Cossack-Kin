@@ -17,6 +17,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { applyAction } from '../../../src/core/actions.ts';
 import { AGENT_BUDGET, CART_PERIOD, VILLAGER_GROWTH } from '../../../src/content/agents.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -36,8 +37,7 @@ function makeState(over: {
       glory: Big.from(over.glory ?? 0),
     },
     village: {
-      ...s.village,
-      levels: { ...s.village.levels, ...over.levels },
+      ...withLevels(s.village, { ...over.levels }),
       sichLevels: { ...s.village.sichLevels, ...over.sich },
     },
     army: { infantry: over.infantry ?? 0 },
@@ -241,7 +241,7 @@ describe('selectors agree with the reducer (M1-17 review)', () => {
           const r = applyAction(s, { type: 'buyBuilding', id: b.id, mode }, s.time.lastSeen);
           const accepted = !r.events.some((e) => e.type === 'ActionRejected');
           expect(accepted, `${b.id} ×${String(mode)}`).toBe(v.blocked === null);
-          if (accepted) expect(r.state.village.levels[b.id]).toBe(v.level + v.count);
+          if (accepted) expect(levelOf(r.state.village, b.id)).toBe(v.level + v.count);
         }
         for (const id of visibleSichIds(s)) {
           const v = sichRowView(s, id, mode);

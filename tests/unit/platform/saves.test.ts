@@ -7,6 +7,7 @@ import { createStore } from '../../../src/core/store.ts';
 import { startAutosave, SAVE_EVERY_MS } from '../../../src/platform/autosave.ts';
 import { bootGame } from '../../../src/platform/saves.ts';
 import { memoryStorage, webStorage, type StorageService } from '../../../src/platform/storage.ts';
+import { levelOf, withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -16,7 +17,7 @@ function game(field = 5, lastSeen = T0): GameState {
     ...s,
     time: { ...s.time, lastSeen, maxSeen: lastSeen },
     currencies: { ...s.currencies, ducats: Big.from(1e9) },
-    village: { ...s.village, levels: { ...s.village.levels, field } },
+    village: withLevels(s.village, { field }),
   };
 }
 
@@ -44,7 +45,7 @@ describe('bootGame + saver: two rotating slots (M1-13)', () => {
     [a, b] = await slots(storage);
     const field = (raw: string | null): number | null => {
       const r = raw === null ? null : decodeSave(raw);
-      return r?.ok ? r.state.village.levels.field : null;
+      return r?.ok ? levelOf(r.state.village, 'field') : null;
     };
     expect([field(a), field(b)]).toEqual([3, 2]);
   });
@@ -54,7 +55,7 @@ describe('bootGame + saver: two rotating slots (M1-13)', () => {
     await storage.save('a', encodeSave(game(7, T0 + 1000)));
     await storage.save('b', encodeSave(game(6, T0)));
     const boot = await bootGame(storage, fresh);
-    expect(boot.state.village.levels.field).toBe(7);
+    expect(levelOf(boot.state.village, 'field')).toBe(7);
     boot.saver.save(game(8, T0 + 2000));
     const [a, b] = await slots(storage);
     expect(a).toBe(encodeSave(game(7, T0 + 1000)));
@@ -66,7 +67,7 @@ describe('bootGame + saver: two rotating slots (M1-13)', () => {
     await storage.save('a', encodeSave(game(9, T0 + 5000)).replace(/"checksum":"\w+"/, '"checksum":"deadbeef"'));
     await storage.save('b', encodeSave(game(4)));
     const boot = await bootGame(storage, fresh);
-    expect([boot.notice, boot.state.village.levels.field]).toEqual(['restored', 4]);
+    expect([boot.notice, levelOf(boot.state.village, 'field')]).toEqual(['restored', 4]);
   });
 
   it('both corrupted → a fresh game with the «corrupt» notice; the damaged text is kept aside first', async () => {
@@ -74,7 +75,7 @@ describe('bootGame + saver: two rotating slots (M1-13)', () => {
     await storage.save('a', '{');
     await storage.save('b', 'garbage');
     const boot = await bootGame(storage, fresh);
-    expect([boot.notice, boot.state.village.levels.field]).toEqual(['corrupt', 0]);
+    expect([boot.notice, levelOf(boot.state.village, 'field')]).toEqual(['corrupt', 0]);
     expect([...storage.backups.entries()]).toEqual([
       ['a', '{'],
       ['b', 'garbage'],
@@ -154,7 +155,8 @@ describe('startAutosave (M1-13, SPEC §9.5)', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, T0 + 100);
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy.mock.lastCall?.[0].village.levels.field).toBe(10);
+    const last = spy.mock.lastCall?.[0];
+    expect(last && levelOf(last.village, 'field')).toBe(10);
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, T0 + 200);
     expect(spy).toHaveBeenCalledTimes(2);
     store.dispatch({ type: 'hire', n: 1 }, T0 + 300);
@@ -256,7 +258,7 @@ describe('saver.writeNow / erase (UI-05)', () => {
     await vi.advanceTimersByTimeAsync(0);
     const a = await storage.load('a');
     const r = a === null ? null : decodeSave(a);
-    expect(r?.ok && r.state.village.levels.field).toBe(6);
+    expect(r?.ok && levelOf(r.state.village, 'field')).toBe(6);
     stop();
   });
 });

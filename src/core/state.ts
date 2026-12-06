@@ -1,26 +1,31 @@
-// GameState v5 (SPEC §9.3; plan §0, M1-04, M2-22, M2-23, M3-04, M4-04): v2 = v1 + `story` and the quest counters in
+// GameState v6 (SPEC §9.3; plan §0, M1-04, M2-22, M2-23, M3-04, M4-04, M5-06): v2 = v1 + `story` and the quest counters in
 // `stats`; v3 adds `quests` and `settings.tzOffsetMin`; v4 adds `raids`, `relics` and the raid counters (ADR 012); v5
-// adds the sparse `culture` and `heroes` records and their counters (ADR 013) — later
+// adds the sparse `culture` and `heroes` records and their counters (ADR 013); v6 opens every land (`village` a union
+// by land id with its own mechanic state), the legacy tree, the lands of the kin, the tribute, `settings.autoBuy` and
+// the resettling/nets counters (ADR 018, 019) — later
 // fields come with a version bump and a migration (save/migrations). Derived values (kharch, defence, tier, wind, «unlocked») are computed, never stored.
 // `validateState` is the gate a save passes through: it takes the JSON form (Big values as strings), rejects anything
 // it does not know, and returns a typed error instead of throwing (rules: save.md, security.md).
 import { FARM, OFFLINE, SICH, START, TAP } from '../content/economy.ts';
 import { SAVE_MAX_EXPONENT } from '../content/numbers.ts';
-import { CULTURE_NODES, type CultureNodeId } from '../content/culture.ts';
+import { CULTURE_NODES, maxRankByLand, type CultureNodeId } from '../content/culture.ts';
+import { LEGACY_NODES, type LegacyNodeId } from '../content/legacy-tree.ts';
+import { TONE_IDS } from '../content/villages/velykyi-luh.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
 import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, tierRank, type RegionId } from '../content/raids.ts';
 import { RELIC_DEFS, RELIC_IDS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
-import { LANDS, landOf, type BuildingId, type BuildingIdOf, type VillageId } from '../content/lands.ts';
+import { LANDS, landOf, type BuildingId, type BuildingIdOf, type LandDef, type VillageId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
-import { isWindLand, type WindLand } from './systems/village-mechanics/wind.ts';
+import { netsStepAt, type NetSlot, type NetsState, type SetNet } from './systems/village-mechanics/nets.ts';
+import type { WindState } from './systems/village-mechanics/wind.ts';
 import type { RaidLoot, RaidRoll, RaidSlot, RaidsState } from './systems/raids.ts';
 
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 export const LANGS = ['uk', 'en'] as const;
 export const NUMBER_FORMATS = ['words', 'short'] as const;
 export const RETURN_REASONS = ['normal', 'clockBack', 'forwardJump'] as const;
@@ -28,27 +33,38 @@ export const RETURN_REASONS = ['normal', 'clockBack', 'forwardJump'] as const;
 export type Lang = (typeof LANGS)[number];
 export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 
-/**
- * The lands a v5 village can be in: those whose mechanic is the wind, the one mechanic state v5 holds. Save v6 opens
- * every land with its own mechanic state (M5-06, ADR 019).
- */
-type SavedLandId = WindLand['id'];
-const SAVED_LAND_IDS: readonly SavedLandId[] = LANDS.filter(isWindLand).map((l) => l.id);
+/** The village mechanic state of each mechanic kind of the content (`LandDef.mechanic.kind`). */
+interface MechanicStates {
+  readonly wind: WindState;
+  readonly nets: NetsState;
+}
 
-/** The village of land `L`: its own building ids (ADR 019). */
+/**
+ * The mechanic state of land `L`, derived from the land's own mechanic (M5-04 review: never a hard-coded wind). Kept in
+ * core, not in `LandTypes`: a state holds `Big`, and content never imports core.
+ */
+export type MechanicStateOf<L extends VillageId> = MechanicStates[LandDef<L>['mechanic']['kind']];
+
+/** The village of land `L`: its own building ids and its own mechanic state (ADR 019). */
 interface LandVillageState<L extends VillageId> {
   readonly id: L;
   readonly levels: Readonly<Record<BuildingIdOf<L>, number>>;
   readonly sichLevels: Readonly<Record<SichBuildingId, number>>;
   readonly lifetimeDucats: Big;
-  readonly mechanic: { readonly kind: 'wind'; readonly stormsSurvived: number };
+  readonly mechanic: MechanicStateOf<L>;
 }
 
-/** A farm/suburb building of a land a village can be in (v5: land 1; events, quest targets and tiers name these). */
-export type VillageBuildingId = BuildingIdOf<SavedLandId>;
+/** The current village, discriminated by its land id (save v6: every land of the registry, ADR 019). */
+export type VillageState = { readonly [L in VillageId]: LandVillageState<L> }[VillageId];
 
-/** The current village, discriminated by its land id (v5: Khortytsia only; the v6 gate opens the rest, M5-06). */
-export type VillageState = { readonly [L in SavedLandId]: LandVillageState<L> }[SavedLandId];
+/** A land the kin has left behind (SPEC §3.6 «Землі роду»): its levels in `buildingIds`/Sich order, kept for the view (Q8). */
+export interface CompletedVillage {
+  readonly id: VillageId;
+  readonly levels: readonly number[];
+  readonly sichLevels: readonly number[];
+  /** When the kin moved on from it (ms). */
+  readonly bloomedAt: number;
+}
 
 /** What the player earned while away, kept until `claimReturn` (plan §0: room for the M8 doubling). */
 export interface ReturnReport {
@@ -81,6 +97,16 @@ export interface Stats {
   readonly cultureRanks: number;
   /** v5: hero levels bought, all told (an arrival's free level 1 is not one); ≥ Σ (level − 1) in `heroes`. */
   readonly heroLevels: number;
+  /** v6: moves to a new land (= `completedVillages.length`). */
+  readonly resettles: number;
+  /** v6: regalia ever earned; ≥ the regalia held (they come only from resettling). */
+  readonly regaliaEarned: number;
+  /** v6: legacy ranks bought, all told; ≥ Σ ranks in `legacyTree`. */
+  readonly legacyRanks: number;
+  /** v6: nets set, all told. */
+  readonly netsSet: number;
+  /** v6: nets hauled, all told; netsHauled ≤ netsSet. */
+  readonly netsHauled: number;
 }
 
 /**
@@ -113,6 +139,8 @@ export interface Settings {
   readonly numberFormat: NumberFormat;
   /** Local time minus UTC, in minutes (the platform writes it at start and on return, plan Q9): the quest day. */
   readonly tzOffsetMin: number;
+  /** v6: «Господар» buys while the game is open (once its legacy rank is learned; plan Q5). */
+  readonly autoBuy: boolean;
 }
 
 /** Time zones run from UTC−12 to UTC+14 (minutes). */
@@ -150,6 +178,12 @@ export interface GameState {
   /** Taps counted in the current second (TAP.maxPerSec, plan Q8): the second's start (ms) and the count so far. */
   readonly tapWindow: { readonly start: number; readonly count: number };
   readonly settings: Settings;
+  /** v6: legacy ranks, sparse — a node missing is rank 0 (SPEC §3.6, ADR 018). */
+  readonly legacyTree: Readonly<Partial<Record<LegacyNodeId, number>>>;
+  /** v6: the lands left behind, in road order — every land before the current one. */
+  readonly completedVillages: readonly CompletedVillage[];
+  /** v6: the tribute of the lands of the kin piles up from `claimedAt` (ms; plan Q7). */
+  readonly tribute: { readonly claimedAt: number };
 }
 
 function zeros<K extends string>(ids: readonly K[]): Record<K, number> {
@@ -165,6 +199,36 @@ function zeros<K extends string>(ids: readonly K[]): Record<K, number> {
  */
 export const V4_RAID_SLOTS = 3;
 
+/** The length of `mechanic.slots` of a land of the nets in the v6 shape (frozen like `V4_RAID_SLOTS`; = `NETS.maxNets`). */
+export const V6_NET_SLOTS = 2;
+
+/** A new village of land `id`: every level 0, its mechanic from scratch (a new game; a resettling, M5-08). */
+export function freshVillage(id: VillageId): VillageState {
+  const sichLevels = zeros(SICH_BUILDING_IDS);
+  switch (id) {
+    case 'khortytsia':
+      return {
+        id,
+        levels: zeros(landOf(id).buildingIds),
+        sichLevels,
+        lifetimeDucats: Big.ZERO,
+        mechanic: { kind: 'wind', stormsSurvived: 0 },
+      };
+    case 'velykyi-luh':
+      return {
+        id,
+        levels: zeros(landOf(id).buildingIds),
+        sichLevels,
+        lifetimeDucats: Big.ZERO,
+        mechanic: {
+          kind: 'nets',
+          slots: Array.from({ length: V6_NET_SLOTS }, (): NetSlot => ({ kind: 'idle' })),
+          catchTotal: 0,
+        },
+      };
+  }
+}
+
 /** No raid under way: every slot idle, no rumour used, the pity at 0 (a new game and the v3 → v4 migration). */
 export function freshRaids(): RaidsState {
   return { slots: Array.from({ length: V4_RAID_SLOTS }, (): RaidSlot => ({ kind: 'idle' })), rumorDay: -1, pity: 0 };
@@ -173,13 +237,7 @@ export function freshRaids(): RaidsState {
 /** A new game at `now` (ms) with `seed` (any integer, taken as uint32). */
 export function createInitialState({ seed, now }: { seed: number; now: number }): GameState {
   const s = seed >>> 0;
-  const village: VillageState = {
-    id: 'khortytsia',
-    levels: zeros(landOf('khortytsia').buildingIds),
-    sichLevels: zeros(SICH_BUILDING_IDS),
-    lifetimeDucats: Big.ZERO,
-    mechanic: { kind: 'wind', stormsSurvived: 0 },
-  };
+  const village = freshVillage('khortytsia');
   const stats: Stats = {
     taps: 0,
     purchases: 0,
@@ -191,6 +249,11 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     raidsWon: 0,
     cultureRanks: 0,
     heroLevels: 0,
+    resettles: 0,
+    regaliaEarned: 0,
+    legacyRanks: 0,
+    netsSet: 0,
+    netsHauled: 0,
   };
   return {
     version: STATE_VERSION,
@@ -209,7 +272,15 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     culture: {},
     heroes: {},
     tapWindow: { start: now, count: 0 },
-    settings: { lang: START.lang, numberFormat: START.numberFormat, tzOffsetMin: START.tzOffsetMin },
+    settings: {
+      lang: START.lang,
+      numberFormat: START.numberFormat,
+      tzOffsetMin: START.tzOffsetMin,
+      autoBuy: START.autoBuy,
+    },
+    legacyTree: {},
+    completedVillages: [],
+    tribute: { claimedAt: now },
   };
 }
 
@@ -245,6 +316,7 @@ const MAX_INT = Number.MAX_SAFE_INTEGER;
 export const MAX_DATE_MS = 8.64e15;
 const UINT32_MAX = 0xffffffff;
 const MS_PER_SEC = 1000;
+const SEC_PER_HOUR = 3600;
 
 type Obj = Readonly<Record<string, unknown>>;
 
@@ -276,17 +348,19 @@ function real(value: unknown, path: string, min: number, max: number): number {
 /**
  * Beat ids, each at most once. An id this build does not know is dropped, not refused: a renamed or removed beat
  * must never brick a save (platform review M2-22); its beat, if it still exists under a new id, fires again once.
+ * v6: a known beat must belong to a land the kin has lived in (`lands`: the current one and those left behind) — a
+ * later land's beat cannot have fired (M5-04 review).
  */
-function beats(value: unknown, path: string): StoryBeatId[] {
+function beats(value: unknown, path: string, lands: readonly VillageId[]): StoryBeatId[] {
   if (!Array.isArray(value)) return fail('type', path);
   const out: StoryBeatId[] = [];
   value.forEach((v: unknown, i) => {
     const at = `${path}.${String(i)}`;
     if (typeof v !== 'string') fail('type', at);
-    const id = STORY_BEATS.find((b) => b.id === v)?.id;
-    if (id === undefined) return;
-    if (out.includes(id)) fail('range', at);
-    out.push(id);
+    const beat = STORY_BEATS.find((b) => b.id === v);
+    if (beat === undefined) return;
+    if (out.includes(beat.id) || !lands.includes(beat.land)) fail('range', at);
+    out.push(beat.id);
   });
   return out;
 }
@@ -484,12 +558,14 @@ function parseRoll(
 
 function parseRaids(
   value: unknown,
-  land: VillageId,
+  lands: readonly VillageId[],
   stats: Stats,
   time: GameState['time'],
   relics: readonly RelicId[],
 ): RaidsState {
-  const regions = REGIONS[land].map((r) => r.id);
+  // A squad on the road keeps going through a resettling (RESETTLE `raids: carry`): a region of a land the kin has left
+  // is still a raid of this save; a land not reached yet is not (M5-04).
+  const regions = lands.flatMap((l) => REGIONS[l].map((r) => r.id));
   const p = '$.raids';
   const o = object(value, p, ['slots', 'rumorDay', 'pity']);
   // The easternmost zone's day of maxSeen, +1 for a zone change on the boundary (as chores.day).
@@ -564,7 +640,12 @@ function sparse<K extends string>(
   return out;
 }
 
-const NODE_BOUNDS = CULTURE_NODES.map((n) => ({ id: n.id, max: n.maxRank }));
+// v6: a rank up to the deepest any land allows (Q11: `maxRankByLand`; buying checks the current land's, M5-08).
+const NODE_BOUNDS = CULTURE_NODES.map((n) => ({
+  id: n.id,
+  max: Math.max(...LANDS.map((l) => maxRankByLand(n, l.id))),
+}));
+const LEGACY_BOUNDS = LEGACY_NODES.map((n) => ({ id: n.id, max: n.maxRank }));
 const HERO_BOUNDS = HEROES.map((h) => ({ id: h.id, max: h.levelMax }));
 /** Every stored hero arrived: his unlock beat was seen (a hero no beat brings in this build cannot be there). */
 function heroesArrived(heroes: Partial<Record<HeroId, number>>, seen: readonly StoryBeatId[]): void {
@@ -576,6 +657,129 @@ function heroesArrived(heroes: Partial<Record<HeroId, number>>, seen: readonly S
 
 const sum = (r: Readonly<Partial<Record<string, number>>>, less = 0): number =>
   Object.values(r).reduce<number>((a, v) => a + (v ?? 0) - less, 0);
+
+// --- lands, the legacy tree, the tribute and the nets (v6) ---------------------------------------------------------
+// ADR 019: a village holds its own land's building ids and mechanic; the lands left behind are exactly those before the
+// current one on the road, in order (resettling goes one land on); the nets are kept like the raid slots — a fixed
+// length, closed slots idle, a stored net only what `setNets` could store (M5-07), no more out than set and not hauled.
+
+/** `count` whole numbers in 0…max (a land left behind: levels in its `buildingIds` / Sich order). */
+function levelList(value: unknown, path: string, count: number, max: number): number[] {
+  if (!Array.isArray(value)) return fail('type', path);
+  if (value.length !== count) fail('range', path);
+  return value.map((v: unknown, i) => int(v, `${path}.${String(i)}`, 0, max));
+}
+
+function parseCompleted(value: unknown, land: VillageId, time: GameState['time']): CompletedVillage[] {
+  const p = '$.completedVillages';
+  if (!Array.isArray(value)) return fail('type', p);
+  const before = LANDS.filter((l) => l.number < landOf(land).number).map((l) => l.id);
+  if (value.length !== before.length) fail('range', p);
+  let after = time.created;
+  return value.map((v: unknown, i): CompletedVillage => {
+    const at = `${p}.${String(i)}`;
+    const o = object(v, at, ['id', 'levels', 'sichLevels', 'bloomedAt']);
+    const id = oneOf(o['id'], `${at}.id`, before.slice(i, i + 1));
+    // Left in road order, each at an action's time (≤ lastSeen).
+    after = int(o['bloomedAt'], `${at}.bloomedAt`, after, time.lastSeen);
+    return {
+      id,
+      levels: levelList(o['levels'], `${at}.levels`, landOf(id).buildingIds.length, FARM.levelMax),
+      sichLevels: levelList(o['sichLevels'], `${at}.sichLevels`, SICH_BUILDING_IDS.length, SICH.levelMax),
+      bloomedAt: after,
+    };
+  });
+}
+
+/** A stored net (`kind` of its slot): a тоня open at the step, its exact duration, inside the game's time. */
+function parseNet(
+  value: unknown,
+  path: string,
+  kind: 'set' | 'ready',
+  facts: { readonly time: GameState['time']; readonly step: number },
+): SetNet {
+  const { nets, water } = landOf('velykyi-luh').mechanic;
+  const n = object(value, path, ['tone', 'setAt', 'until', 'catch', 'ducats']);
+  const tone = oneOf(n['tone'], `${path}.tone`, TONE_IDS);
+  const def = nets.tones.find((t) => t.id === tone) ?? fail('range', `${path}.tone`);
+  if (def.fromStep > facts.step) fail('range', `${path}.tone`);
+  const setAt = int(n['setAt'], `${path}.setAt`, facts.time.created, facts.time.maxSeen);
+  const durMs = def.durationSec * MS_PER_SEC;
+  const until = int(n['until'], `${path}.until`, setAt + durMs, setAt + durMs);
+  if (kind === 'ready' && until > facts.time.maxSeen) fail('range', `${path}.until`);
+  // At most the richest water for the whole тоня.
+  const maxCatch = (def.durationSec / SEC_PER_HOUR) * Math.max(...water.levels.map((w) => w.catchPerHour));
+  return {
+    tone,
+    setAt,
+    until,
+    catch: real(n['catch'], `${path}.catch`, 0, maxCatch),
+    ducats: big(n['ducats'], `${path}.ducats`),
+  };
+}
+
+function parseNets(value: unknown, stats: Stats, time: GameState['time']): NetsState {
+  const p = '$.village.mechanic';
+  const m = object(value, p, ['kind', 'slots', 'catchTotal']);
+  oneOf(m['kind'], `${p}.kind`, ['nets'] as const);
+  const catchTotal = real(m['catchTotal'], `${p}.catchTotal`, 0, MAX_INT);
+  const step = netsStepAt(landOf('velykyi-luh').mechanic.nets, catchTotal);
+  const list: unknown = m['slots'];
+  if (!Array.isArray(list)) return fail('type', `${p}.slots`);
+  if (list.length !== V6_NET_SLOTS) fail('range', `${p}.slots`);
+  const slots = list.map((v: unknown, i): NetSlot => {
+    const at = `${p}.slots.${String(i)}`;
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) return fail('type', at);
+    const kind = oneOf((v as Obj)['kind'], `${at}.kind`, ['idle', 'set', 'ready'] as const);
+    if (kind === 'idle') {
+      object(v, at, ['kind']);
+      return { kind };
+    }
+    // Slots past the step's nets stay idle (the step only grows: a net set earlier never closes its slot).
+    if (i >= step.nets) fail('range', `${at}.kind`);
+    const s = object(v, at, ['kind', 'net']);
+    return { kind, net: parseNet(s['net'], `${at}.net`, kind, { time, step: step.step }) };
+  });
+  // Every net out was set and is not hauled yet: a crafted slot is not a free haul.
+  if (slots.filter((s) => s.kind !== 'idle').length > stats.netsSet - stats.netsHauled) fail('range', `${p}.slots`);
+  return { kind: 'nets', slots, catchTotal };
+}
+
+function parseVillage(v: Obj, stats: Stats, time: GameState['time']): VillageState {
+  const id = oneOf(
+    v['id'],
+    '$.village.id',
+    LANDS.map((l) => l.id),
+  );
+  const sichLevels = levels(v['sichLevels'], '$.village.sichLevels', SICH_BUILDING_IDS, SICH.levelMax);
+  const lifetimeDucats = big(v['lifetimeDucats'], '$.village.lifetimeDucats');
+  const p = '$.village.levels';
+  // The mechanic of the save is its land's (a mismatched kind is refused by the land's own parser).
+  switch (id) {
+    case 'khortytsia': {
+      const m = object(v['mechanic'], '$.village.mechanic', ['kind', 'stormsSurvived']);
+      const mechanic: WindState = {
+        kind: oneOf(m['kind'], '$.village.mechanic.kind', ['wind'] as const),
+        stormsSurvived: int(m['stormsSurvived'], '$.village.mechanic.stormsSurvived', 0, MAX_INT),
+      };
+      return {
+        id,
+        levels: levels(v['levels'], p, landOf(id).buildingIds, FARM.levelMax),
+        sichLevels,
+        lifetimeDucats,
+        mechanic,
+      };
+    }
+    case 'velykyi-luh':
+      return {
+        id,
+        levels: levels(v['levels'], p, landOf(id).buildingIds, FARM.levelMax),
+        sichLevels,
+        lifetimeDucats,
+        mechanic: parseNets(v['mechanic'], stats, time),
+      };
+  }
+}
 
 const ROOT_KEYS = [
   'version',
@@ -595,6 +799,9 @@ const ROOT_KEYS = [
   'heroes',
   'tapWindow',
   'settings',
+  'legacyTree',
+  'completedVillages',
+  'tribute',
 ] as const;
 
 function parse(raw: unknown): GameState {
@@ -609,7 +816,6 @@ function parse(raw: unknown): GameState {
   const created = int(t['created'], '$.time.created', 0, lastSeen);
   const c = object(root['currencies'], '$.currencies', ['ducats', 'glory', 'regalia', 'pysanky']);
   const v = object(root['village'], '$.village', ['id', 'levels', 'sichLevels', 'lifetimeDucats', 'mechanic']);
-  const m = object(v['mechanic'], '$.village.mechanic', ['kind', 'stormsSurvived']);
   const army = object(root['army'], '$.army', ['infantry']);
   const infantry = int(army['infantry'], '$.army.infantry', 0, MAX_INT);
   const stats = object(root['stats'], '$.stats', [
@@ -623,13 +829,19 @@ function parse(raw: unknown): GameState {
     'raidsWon',
     'cultureRanks',
     'heroLevels',
+    'resettles',
+    'regaliaEarned',
+    'legacyRanks',
+    'netsSet',
+    'netsHauled',
   ]);
   const story = object(root['story'], '$.story', ['seen']);
-  const settings = object(root['settings'], '$.settings', ['lang', 'numberFormat', 'tzOffsetMin']);
+  const settings = object(root['settings'], '$.settings', ['lang', 'numberFormat', 'tzOffsetMin', 'autoBuy']);
   const tw = object(root['tapWindow'], '$.tapWindow', ['start', 'count']);
-  const landId = oneOf(v['id'], '$.village.id', SAVED_LAND_IDS);
   const culture = sparse(root['culture'], '$.culture', NODE_BOUNDS);
   const heroes = sparse(root['heroes'], '$.heroes', HERO_BOUNDS);
+  const legacyTree = sparse(root['legacyTree'], '$.legacyTree', LEGACY_BOUNDS);
+  const netsSet = int(stats['netsSet'], '$.stats.netsSet', 0, MAX_INT);
   const counters: Stats = {
     taps: int(stats['taps'], '$.stats.taps', 0, MAX_INT),
     purchases: int(stats['purchases'], '$.stats.purchases', 0, MAX_INT),
@@ -641,13 +853,26 @@ function parse(raw: unknown): GameState {
     // Every rank held was bought; every level above an arrival's free first one was bought (counters only grow).
     cultureRanks: int(stats['cultureRanks'], '$.stats.cultureRanks', sum(culture), MAX_INT),
     heroLevels: int(stats['heroLevels'], '$.stats.heroLevels', sum(heroes, 1), MAX_INT),
+    // Checked against `completedVillages` below (one move per land left behind).
+    resettles: int(stats['resettles'], '$.stats.resettles', 0, MAX_INT),
+    regaliaEarned: int(stats['regaliaEarned'], '$.stats.regaliaEarned', 0, MAX_INT),
+    legacyRanks: int(stats['legacyRanks'], '$.stats.legacyRanks', sum(legacyTree), MAX_INT),
+    netsSet,
+    netsHauled: int(stats['netsHauled'], '$.stats.netsHauled', 0, netsSet),
   };
   const relics = relicList(root['relics'], '$.relics');
   // Every relic found came with a won raid.
   if (relics.length > counters.raidsWon) fail('range', '$.relics');
   const time = { lastSeen, maxSeen, created };
-  const seen = beats(story['seen'], '$.story.seen');
+  const village = parseVillage(v, counters, time);
+  const landId = village.id;
+  const completedVillages = parseCompleted(root['completedVillages'], landId, time);
+  if (counters.resettles !== completedVillages.length) fail('range', '$.stats.resettles');
+  // The lands the kin has lived in: their beats may be seen, their raids may still be on the road.
+  const lands = [...completedVillages.map((c) => c.id), landId];
+  const seen = beats(story['seen'], '$.story.seen', lands);
   heroesArrived(heroes, seen);
+  const tribute = object(root['tribute'], '$.tribute', ['claimedAt']);
   return {
     version: STATE_VERSION,
     seed: int(root['seed'], '$.seed', 0, UINT32_MAX),
@@ -656,26 +881,17 @@ function parse(raw: unknown): GameState {
     currencies: {
       ducats: big(c['ducats'], '$.currencies.ducats'),
       glory: big(c['glory'], '$.currencies.glory'),
-      regalia: int(c['regalia'], '$.currencies.regalia', 0, MAX_INT),
+      // Regalia come only from resettling: never more held than ever earned.
+      regalia: int(c['regalia'], '$.currencies.regalia', 0, counters.regaliaEarned),
       pysanky: int(c['pysanky'], '$.currencies.pysanky', 0, MAX_INT),
     },
-    village: {
-      id: landId,
-      levels: levels(v['levels'], '$.village.levels', landOf(landId).buildingIds, FARM.levelMax),
-      sichLevels: levels(v['sichLevels'], '$.village.sichLevels', SICH_BUILDING_IDS, SICH.levelMax),
-      lifetimeDucats: big(v['lifetimeDucats'], '$.village.lifetimeDucats'),
-      mechanic: {
-        // The mechanic of the save is its land's.
-        kind: oneOf(m['kind'], '$.village.mechanic.kind', [landOf(landId).mechanic.kind]),
-        stormsSurvived: int(m['stormsSurvived'], '$.village.mechanic.stormsSurvived', 0, MAX_INT),
-      },
-    },
+    village,
     army: { infantry },
     returnReport: parseReport(root['returnReport']),
     stats: counters,
     story: { seen },
     quests: parseQuests(root['quests'], landId, counters, maxSeen),
-    raids: parseRaids(root['raids'], landId, counters, time, relics),
+    raids: parseRaids(root['raids'], lands, counters, time, relics),
     relics,
     culture,
     heroes,
@@ -687,7 +903,12 @@ function parse(raw: unknown): GameState {
       lang: oneOf(settings['lang'], '$.settings.lang', LANGS),
       numberFormat: oneOf(settings['numberFormat'], '$.settings.numberFormat', NUMBER_FORMATS),
       tzOffsetMin: int(settings['tzOffsetMin'], '$.settings.tzOffsetMin', TZ_OFFSET_MIN.min, TZ_OFFSET_MIN.max),
+      autoBuy: bool(settings['autoBuy'], '$.settings.autoBuy'),
     },
+    legacyTree,
+    completedVillages,
+    // The pool piles up from the game's own time: a claim is an action (≤ lastSeen), the first one the game's start.
+    tribute: { claimedAt: int(tribute['claimedAt'], '$.tribute.claimedAt', created, lastSeen) },
   };
 }
 

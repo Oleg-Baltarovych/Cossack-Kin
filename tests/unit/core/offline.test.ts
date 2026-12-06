@@ -7,6 +7,7 @@ import { collectModifiers } from '../../../src/core/modifiers.ts';
 import { applyOffline, resume, tick } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
+import { land1, stormsOf } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const HOUR = 3600 * 1000;
@@ -19,7 +20,7 @@ function midGame(seed = 21): GameState {
     ...s,
     army: { infantry: 12 },
     village: {
-      ...s.village,
+      ...land1(s.village),
       levels: { field: 40, garden: 35, apiary: 30, windmill: 27, potter: 20, smithy: 12, tavern: 8, fair: 2 },
       sichLevels: { ...s.village.sichLevels, walls: 6, kurins: 4, maidan: 3 },
     },
@@ -100,8 +101,8 @@ describe('applyOffline (M1-11, SPEC §3.8, §12.1)', () => {
 
   it('applies the cap before advance: wind events and work stay bounded for any absence', () => {
     const s = midGame();
-    const a = applyOffline(s, T0 + 9 * HOUR).state.village.mechanic.stormsSurvived;
-    const b = applyOffline(s, T0 + 9 * DAY).state.village.mechanic.stormsSurvived;
+    const a = stormsOf(applyOffline(s, T0 + 9 * HOUR).state.village);
+    const b = stormsOf(applyOffline(s, T0 + 9 * DAY).state.village);
     expect(b).toBeLessThanOrEqual(a + 3); // storms counted only within the counted window (both ≤ 8 h)
     expect(applyOffline(s, T0 + 365 * DAY).events.length).toBeLessThan(5);
   });

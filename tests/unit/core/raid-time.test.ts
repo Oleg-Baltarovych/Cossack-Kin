@@ -1,9 +1,10 @@
 // Raids and time (plan M3-05, AC M3 2, SPEC §3.8, ADR 012): `returnAt` is a breakpoint of `advance` (running →
+import { LAND1_BEAT_IDS } from './land1.ts';
 // returned + RaidReturned, exactly once); 0.1-s ticks = one advance = applyOffline; applyOffline finishes raids to the
 // real `now` (a forward jump too, Q8); a clock set back changes nothing; a day change leaves slots alone; time never
 // claims (RaidClaimed / RelicFound only from an action).
 import { describe, expect, it } from 'vitest';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+
 import { OFFLINE } from '../../../src/content/economy.ts';
 import type { RaidTierId } from '../../../src/content/raids.ts';
 import { applyAction } from '../../../src/core/actions.ts';
@@ -14,6 +15,7 @@ import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import type { RaidRoll, RaidSlot } from '../../../src/core/systems/raids.ts';
 import { windBreakpoints } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -27,8 +29,8 @@ function game(rngSeed = 3): GameState {
   return {
     ...s,
     rng: createRng(rngSeed),
-    story: { seen: [...STORY_BEAT_IDS] },
-    village: { ...s.village, levels: { ...s.village.levels, field: 30, garden: 12, windmill: 8 } },
+    story: { seen: [...LAND1_BEAT_IDS] },
+    village: withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     army: { infantry: 2000 },
     stats: { ...s.stats, hires: 2000 },
   };

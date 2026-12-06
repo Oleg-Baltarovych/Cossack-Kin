@@ -18,11 +18,10 @@ import { SHAKE } from '../content/juice.ts';
 import { heroesSceneView } from '../core/culture-selectors.ts';
 import type { GameEvent } from '../core/events.ts';
 import { raidSceneView } from '../core/raid-selectors.ts';
-import { landOf } from '../content/lands.ts';
 import { plotVariants, populationView, visualTiers, type PlotVariants, type VisualTiers } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
-import { windAt } from '../core/systems/village-mechanics/wind.ts';
+import { windLevelOf } from '../core/systems/village-mechanics/wind.ts';
 import type { HeroesScene, HeroScene, SquadScene } from './agents/sim.ts';
 import type { WorldApp, WorldTap } from './App.ts';
 import { WIND_STRENGTH } from './atmosphere/config.ts';
@@ -59,7 +58,8 @@ export function sceneOf(
     heroes,
     tiers: tiersOf(state),
     variants: variantsOf(state),
-    wind: WIND_STRENGTH[windAt(state.seed, state.time.lastSeen, landOf(state.village.id))],
+    // A land without wind (land 2 until its world, M5-14): the steady air of a breeze.
+    wind: WIND_STRENGTH[windLevelOf(state) ?? 'breeze'],
     cossacks: people.cossacks,
     villagers: people.villagers,
     cartPeriodS: people.cartPeriodS,

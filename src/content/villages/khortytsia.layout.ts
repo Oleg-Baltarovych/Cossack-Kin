@@ -10,7 +10,7 @@
 import { TIER_LEVELS } from '../economy.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../sich.ts';
 import type { VariantPlot } from '../variants.ts';
-import type { KhortytsiaBuildingId } from './khortytsia.ts';
+import type { BuildingId } from '../lands.ts';
 import type { AgentSpawn, PathGraph, RaidRoute, ZonePaths } from '../agents.ts';
 import {
   FARM_PATHS,
@@ -21,8 +21,11 @@ import {
   SUBURB_PATHS,
 } from './khortytsia.paths.ts';
 
-/** A building whose level drives what stands on its plot (farm and Sich ids do not overlap). */
-export type PlotBuilding = KhortytsiaBuildingId | SichBuildingId;
+/**
+ * A building whose level drives what stands on a plot (farm and Sich ids do not overlap). Any land's id (save v6: the
+ * events, quest targets and tiers name any land's): this layout has plots only for land 1's — another id finds none.
+ */
+export type PlotBuilding = BuildingId | SichBuildingId;
 
 /**
  * Ties a prop or decal to a building's plot (plan M1-19, SPEC §6.5): shown while the building's visual tier is in

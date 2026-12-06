@@ -8,6 +8,7 @@ import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { collectModifiers, steadyModifiers } from '../../../src/core/modifiers.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { lootOf, previewRaid, raidBoard, raidPower, rollRaid } from '../../../src/core/systems/raids.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 const T0 = 1_763_400_000_000;
 const DAY = 86_400_000;
@@ -24,8 +25,7 @@ function st(
     ...s,
     time: { ...s.time, lastSeen: maxSeen, maxSeen },
     village: {
-      ...s.village,
-      levels: { ...s.village.levels, field: 30, garden: 12, windmill: 8 },
+      ...withLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
       sichLevels: { ...s.village.sichLevels, treasury: o.treasury ?? 0 },
     },
     army: { infantry: o.infantry ?? 100 },

@@ -29,7 +29,7 @@ import type { Big } from './big.ts';
 import { incomeRate } from './economy.ts';
 import { levelOf, type LandVillage } from './levels.ts';
 import type { GameState } from './state.ts';
-import { windLookAt } from './systems/village-mechanics/wind.ts';
+import { isWindLand, windLookAt } from './systems/village-mechanics/wind.ts';
 
 export interface Modifiers {
   /** Farm and suburb income (defence: «спокій на хуторах»). */
@@ -297,14 +297,15 @@ export function modifierSources(state: GameState): ModSource[] {
     if (!state.relics.includes(r.id)) continue;
     add({ field: RELIC_FIELD[r.effect.kind], source: { kind: 'relic', id: r.id }, share: r.effect.share });
   }
-  // The land passive «Вітряки ×N» as the share N − 1 of its building. A v5 village is in a land of the wind, whose
-  // passive is this one (the type says so); land 2's «тиха вода» joins the end of the list with save v6 (M5-08).
-  add({
-    field: 'buildingMult',
-    building: village.passive.building,
-    source: { kind: 'land', id: village.id },
-    share: village.passive.mult - 1,
-  });
+  // The land passive «Вітряки ×N» as the share N − 1 of its building; land 2's «тиха вода» (offline) joins the end of
+  // the list as its own source (M5-08).
+  if (village.passive.kind === 'buildingMult')
+    add({
+      field: 'buildingMult',
+      building: village.passive.building,
+      source: { kind: 'land', id: village.id },
+      share: village.passive.mult - 1,
+    });
   // M4-05, appended last (the fold of the sources above stays bit-exact): culture nodes of open branches, then the
   // heroes that came.
   const ranked = (source: ModSourceRef, effects: readonly RankedEffect[], rank: number): void => {
@@ -333,7 +334,9 @@ export function modifierSources(state: GameState): ModSource[] {
 
 /** All multipliers in force at `now` (ms) (SPEC §9.6): the wind on the windmill depends on the time. */
 export function collectModifiers(state: GameState, now: number): Modifiers {
-  return modifiersUnder(state, windLookAt(state.seed, now, landOf(state.village.id)).windmillMult);
+  const land = landOf(state.village.id);
+  // A land without wind turns nothing with it: the steady ×1.
+  return modifiersUnder(state, isWindLand(land) ? windLookAt(state.seed, now, land).windmillMult : 1);
 }
 
 /**
