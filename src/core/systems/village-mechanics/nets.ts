@@ -9,7 +9,6 @@
 import { landOf } from '../../../content/lands.ts';
 import {
   NETS,
-  TONE_IDS,
   WATER,
   type NetsMechanic,
   type NetsStep,
@@ -157,8 +156,6 @@ const withNets = (state: GameState, village: NetsVillage, mechanic: NetsState): 
   village: { ...village, mechanic },
 });
 
-const isTone = (id: unknown): id is ToneId => (TONE_IDS as readonly unknown[]).includes(id);
-
 /**
  * Sets a net of `tone` in `slot` at `lastSeen` (the action's effective time). Refusals: `locked` — no nets in this land,
  * or the slot / тоня not open at the step; `range` — no such slot or тоня; `slotBusy` — a net stands or waits there.
@@ -172,10 +169,11 @@ export function setNets(
   if (!isNetsVillage(v)) return 'locked';
   const m = v.mechanic;
   const current = m.slots[slot];
-  if (!Number.isInteger(slot) || current === undefined || !isTone(tone)) return 'range';
-  const step = stepOf(m);
+  // A stale or forged тоня id is refused, never a throw.
   const def = NETS.tones.find((x) => x.id === tone);
-  if (slot >= step.nets || def === undefined || def.fromStep > step.step) return 'locked';
+  if (!Number.isInteger(slot) || current === undefined || def === undefined) return 'range';
+  const step = stepOf(m);
+  if (slot >= step.nets || def.fromStep > step.step) return 'locked';
   if (current.kind !== 'idle') return 'slotBusy';
   const pre = netPreview(state, tone);
   const setAt = state.time.lastSeen;
@@ -197,7 +195,7 @@ export interface NetReady {
 
 /**
  * Every set net with `until ≤ upTo` (ms) becomes ready — the `until` breakpoint of `advance` (no rate changes: only the
- * state and the event), like `returnRaids`. In time order (slot order on a tie); the same state when none is due.
+ * state and the event), like `returnRaids`. In slot order (the callers merge by `at`); the same state when none is due.
  */
 export function readyNets(state: GameState, upTo: number): { state: GameState; readies: readonly NetReady[] } {
   const v = state.village;
@@ -209,7 +207,6 @@ export function readyNets(state: GameState, upTo: number): { state: GameState; r
     return { kind: 'ready', net: x.net };
   });
   if (readies.length === 0) return { state, readies };
-  readies.sort((a, b) => a.at - b.at || a.event.slot - b.event.slot);
   return { state: withNets(state, v, { ...v.mechanic, slots }), readies };
 }
 
