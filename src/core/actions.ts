@@ -5,6 +5,7 @@
 // the quests finished by it report `QuestCompleted` (M2-23: only actions move levels and counters).
 // Raids (M3-05, ADR 012): `startRaid` rolls on the advanced state at the effective time; `claimRaid` / `claimAllRaids`
 // grant what was rolled. `RaidClaimed` / `RelicFound` come only from here; `RaidReturned` only from time.
+// Nets (M5-07): `setNets` / `haulNets` act at `lastSeen` (systems/village-mechanics/nets.ts); `NetsReady` only from time.
 // Culture and heroes (M4-05): `buyCulture` / `levelHero` (systems/culture.ts); `CultureBought` / `HeroLevelled` only
 // from here.
 import type { CultureNodeId } from '../content/culture.ts';
@@ -12,6 +13,7 @@ import { FARM, SICH, TAP } from '../content/economy.ts';
 import type { HeroId } from '../content/heroes.ts';
 import { BUILD_SYSTEMS, type SystemId } from '../content/quests.ts';
 import type { RaidTierId } from '../content/raids.ts';
+import type { ToneId } from '../content/villages/velykyi-luh.ts';
 import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
 import { landOf, type BuildingId } from '../content/lands.ts';
 import { advance } from './advance.ts';
@@ -27,6 +29,7 @@ import { buyCulture, learnableNode, levelHero, levellableHero } from './systems/
 import { claimQuest, questCompletions, type QuestKind } from './systems/quests.ts';
 import { claimAllRaids, claimRaid, claimRaidAgain, raidReady, startRaid } from './systems/raids.ts';
 import { checkStory } from './systems/story.ts';
+import { haulNets, setNets } from './systems/village-mechanics/nets.ts';
 
 export type Action =
   | { readonly type: 'buyBuilding'; readonly id: BuildingId; readonly mode: BuyMode }
@@ -48,6 +51,10 @@ export type Action =
   | { readonly type: 'buyCulture'; readonly id: CultureNodeId }
   /** Raise a hero who came, by the shared ×1/×10/×25/Max picker (SPEC §3.5; M4-05). */
   | { readonly type: 'levelHero'; readonly id: HeroId; readonly mode: BuyMode }
+  /** Set a net of `tone` in `slot` (land 2, SPEC §3.7; M5-07). */
+  | { readonly type: 'setNets'; readonly slot: number; readonly tone: ToneId }
+  /** Haul the ready net in `slot`. */
+  | { readonly type: 'haulNets'; readonly slot: number }
   | {
       readonly type: 'setSettings';
       readonly lang?: Lang;
@@ -250,6 +257,12 @@ export function applyAction(state: GameState, action: Action, now: number): Acti
       break;
     case 'levelHero':
       result = levelHero(s, action.id, action.mode);
+      break;
+    case 'setNets':
+      result = setNets(s, action.slot, action.tone);
+      break;
+    case 'haulNets':
+      result = haulNets(s, action.slot);
       break;
   }
   if (result === null) return advanced;

@@ -21,6 +21,7 @@
   "story.velykyi-luh.bloom.text": "Луг розквітнув: повні комори, повні сіті, повна Січ. Старі козаки дивляться вниз за водою — там, за дельтою, лежить море. Шлях туди відкриється згодом.",
   "quest.velykyi-luh.hayfield1.title": "Викоси сінокіс",
   "quest.velykyi-luh.cattle1.title": "Заведи зимівник з худобою",
+  "quest.velykyi-luh.nets1.title": "Постав першу сіть на тоні",
   "quest.velykyi-luh.kurins1.title": "Збудуй курінь на новій Січі",
   "quest.velykyi-luh.hayfield10.title": "Підніми сінокіс до рівня {level}",
   "quest.velykyi-luh.bort1.title": "Знайди борті",
@@ -30,6 +31,12 @@
   "quest.velykyi-luh.smokehouse1.title": "Збудуй коптильню",
   "quest.velykyi-luh.maidan1.title": "Розчисть майдан на острові",
   "quest.velykyi-luh.bort10.title": "Підніми борті до рівня {level}",
+  "quest.velykyi-luh.hauls5.title": {
+    "one": "Витягни ще {count} сіть",
+    "few": "Витягни ще {count} сіті",
+    "many": "Витягни ще {count} сітей",
+    "other": "Витягни ще {count} сіті"
+  },
   "quest.velykyi-luh.hayfield25.title": "Підніми сінокіс до рівня {level}",
   "quest.velykyi-luh.reeds1.title": "Почни різати очерет",
   "quest.velykyi-luh.walls1.title": "Обнеси Січ валом",

@@ -463,6 +463,9 @@ function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {
         }
         case 'purchases':
         case 'levelsBought':
+        // The nets block on «Хутір» comes with M5-14 (it will be the nets steps' target).
+        case 'netsSet':
+        case 'netsHauled':
           return { kind: 'none' };
       }
   }

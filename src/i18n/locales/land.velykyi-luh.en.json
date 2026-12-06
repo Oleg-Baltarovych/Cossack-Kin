@@ -21,6 +21,7 @@
   "story.velykyi-luh.bloom.text": "The Luh is in bloom: full barns, full nets, a full Sich. Old Cossacks look downstream — past the delta lies the sea. The road there will open later.",
   "quest.velykyi-luh.hayfield1.title": "Mow the hay meadow",
   "quest.velykyi-luh.cattle1.title": "Set up a winter farm with cattle",
+  "quest.velykyi-luh.nets1.title": "Set your first net on a fishing ground",
   "quest.velykyi-luh.kurins1.title": "Build a kurin at the new Sich",
   "quest.velykyi-luh.hayfield10.title": "Raise the hay meadow to level {level}",
   "quest.velykyi-luh.bort1.title": "Find wild hives",
@@ -30,6 +31,10 @@
   "quest.velykyi-luh.smokehouse1.title": "Build a smokehouse",
   "quest.velykyi-luh.maidan1.title": "Clear the maidan on the island",
   "quest.velykyi-luh.bort10.title": "Raise the wild hives to level {level}",
+  "quest.velykyi-luh.hauls5.title": {
+    "one": "Haul {count} more net",
+    "other": "Haul {count} more nets"
+  },
   "quest.velykyi-luh.hayfield25.title": "Raise the hay meadow to level {level}",
   "quest.velykyi-luh.reeds1.title": "Start cutting reed",
   "quest.velykyi-luh.walls1.title": "Ring the Sich with a rampart",

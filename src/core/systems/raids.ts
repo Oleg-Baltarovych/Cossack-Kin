@@ -31,7 +31,7 @@ import {
   type RumorId,
 } from '../../content/raids.ts';
 import { RELIC_DEFS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../../content/relics.ts';
-import { landOf } from '../../content/lands.ts';
+import { landOf, type VillageId } from '../../content/lands.ts';
 import { Big } from '../big.ts';
 import type { GameEvent } from '../events.ts';
 import { steadyModifiers } from '../modifiers.ts';
@@ -148,12 +148,12 @@ export interface RaidOffer {
 }
 
 /**
- * The board of `day` (SPEC §2.6): one offer per tier, in tier order, each in a region of its own — tier i picks
+ * The board of `day` in `land`'s regions (SPEC §2.6; M5-07): one offer per tier, in tier order, each in a region of its own — tier i picks
  * among the regions the earlier tiers left (`pickStable`, keyed by the day) — and one rumour on a `BOARD.rumorTiers`
  * tier. Streams of `hash32(seed, BOARD.salt)`: i < tiers — the tier's region, tiers — the rumour's tier, tiers + 1 —
  * which rumour.
  */
-export function raidBoard(seed: number, day: number): readonly RaidOffer[] {
+export function raidBoard(seed: number, day: number, land: VillageId = 'khortytsia'): readonly RaidOffer[] {
   const board = hash32(seed, BOARD.salt);
   const n = RAID_TIER_IDS.length;
   const rumorTiers: readonly RaidTierId[] = BOARD.rumorTiers;
@@ -161,8 +161,7 @@ export function raidBoard(seed: number, day: number): readonly RaidOffer[] {
   const rumor = BOARD.rumors[pickStable(hash32(board, n + 1), day, BOARD.rumors.length)]?.id;
   // BOARD lists at least one rumour and one rumour tier (content test M3-02).
   if (rumorTier === undefined || rumor === undefined) throw new Error('raids: no rumour on the board');
-  // TODO(M5-08): the board of the current land — `REGIONS[state.village.id]` once a save can stand in land 2.
-  const left: RegionId[] = REGIONS.khortytsia.map((r) => r.id);
+  const left: RegionId[] = REGIONS[land].map((r) => r.id);
   return RAID_TIER_IDS.map((tier, i) => {
     const [region] = left.splice(pickStable(hash32(board, i), day, left.length), 1);
     // REGIONS has more regions than there are tiers (content test M3-02).
@@ -174,7 +173,7 @@ export function raidBoard(seed: number, day: number): readonly RaidOffer[] {
 /** The offer of `tier` on today's board and whether its rumour is still unused today (Q3). */
 function offerOf(state: GameState, tier: RaidTierId): { offer: RaidOffer; rumor: RumorId | null } {
   const day = questDay(state);
-  const offer = raidBoard(state.seed, day).find((o) => o.tier === tier);
+  const offer = raidBoard(state.seed, day, state.village.id).find((o) => o.tier === tier);
   if (!offer) throw new Error(`raids: no offer for ${tier}`);
   return { offer, rumor: state.raids.rumorDay === day ? null : offer.rumor };
 }

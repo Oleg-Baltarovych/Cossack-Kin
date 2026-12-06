@@ -7,6 +7,7 @@ import type { StoryBeatId } from '../content/story.ts';
 import type { RaidTierId, RegionId } from '../content/raids.ts';
 import type { RelicId } from '../content/relics.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
+import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { Big } from './big.ts';
 import type { BuildingId } from '../content/lands.ts';
 import type { ReturnReport } from './state.ts';
@@ -38,11 +39,34 @@ export type RejectReason =
   /** startRaid: ArmyPower < minPowerShare × P. */
   | 'power'
   /** claimRaid / claimAllRaids: nothing returned in the slot (idle or still on its way). */
-  | 'notReturned';
+  | 'notReturned'
+  /** haulNets: no net back in the slot (idle or still in the water). */
+  | 'notReady';
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
   | { readonly type: 'WindChanged'; readonly at: number; readonly from: WindLevel; readonly to: WindLevel }
+  /** The water of land 2 changed at `at` (ms): from time, or a haul that opened the flood (render only, M5-07). */
+  | { readonly type: 'WaterChanged'; readonly at: number; readonly from: WaterLevel; readonly to: WaterLevel }
+  /** A net was set (action only); catch and ducats are fixed now and paid on the haul. */
+  | {
+      readonly type: 'NetsSet';
+      readonly slot: number;
+      readonly tone: ToneId;
+      readonly until: number;
+      readonly catch: number;
+      readonly ducats: Big;
+    }
+  /** A net is back (from time: a tick, an absence, a load), once per net. */
+  | { readonly type: 'NetsReady'; readonly slot: number }
+  /** A ready net was hauled (action only): exactly what was fixed at the set. */
+  | {
+      readonly type: 'NetsHauled';
+      readonly slot: number;
+      readonly tone: ToneId;
+      readonly catch: number;
+      readonly ducats: Big;
+    }
   | { readonly type: 'BuildingUpgraded'; readonly id: BuildingId; readonly from: number; readonly to: number }
   | { readonly type: 'SichUpgraded'; readonly id: SichBuildingId; readonly from: number; readonly to: number }
   /** A building reached a new visual tier (a milestone). */

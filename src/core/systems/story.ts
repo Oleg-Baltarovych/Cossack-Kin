@@ -10,6 +10,8 @@ import { levelOf } from '../levels.ts';
 import type { GameState, Stats } from '../state.ts';
 import { bloomStatus, type BloomFacts } from './bloom.ts';
 import { grantReward } from './reward.ts';
+import { netsStepAt } from './village-mechanics/nets.ts';
+import { NETS } from '../../content/villages/velykyi-luh.ts';
 
 /** What a trigger reads: the land, the hire and won-raid counters (narrow, so a raw v1 save can be checked too). */
 export type StoryFacts = BloomFacts & { readonly stats: Pick<Stats, 'hires' | 'raidsWon'> };
@@ -28,11 +30,14 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
       return facts.stats.raidsWon >= t.count;
     case 'storms':
       return facts.village.mechanic.kind === 'wind' && facts.village.mechanic.stormsSurvived >= t.count;
+    // Land 2's nets (M5-07): the catch moves only on the haul (an action), so both are met by an action; a land of the
+    // wind has neither (no beat of land 1 asks).
     case 'catch':
+      return facts.village.mechanic.kind === 'nets' && facts.village.mechanic.catchTotal >= t.count;
     case 'mechanicStep':
-      // Land 2's nets (M5-07): a v5 village is in a land of the wind, which has neither (no beat of land 1 asks).
-      // TODO(M5-07): both are met by time (a тоня hauls offline) — check them at the end of `advance`, once `catchTotal` is stored.
-      return false;
+      return (
+        facts.village.mechanic.kind === 'nets' && netsStepAt(NETS, facts.village.mechanic.catchTotal).step >= t.step
+      );
     case 'bloom':
       return bloomStatus(facts).reached;
   }

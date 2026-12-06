@@ -164,9 +164,9 @@ describe('beats of land 2 (SPEC §2.5)', () => {
 describe('the chain of land 2 «Наказ кошового» (SPEC §3.10)', () => {
   const chain = QUEST_CHAINS['velykyi-luh'];
 
-  it('about 25 steps, appended after land 1, each named and placed in land 2', () => {
+  it('about 25 steps (+2 nets steps, M5-07), appended after land 1, each named and placed in land 2', () => {
     expect(chain.length).toBeGreaterThanOrEqual(20);
-    expect(chain.length).toBeLessThanOrEqual(30);
+    expect(chain.length).toBeLessThanOrEqual(32);
     const firstLand2 = CHAIN_STEP_IDS.findIndex((id) => id.startsWith('velykyi-luh.'));
     expect(CHAIN_STEP_IDS.slice(firstLand2)).toEqual(chain.map((s) => s.id));
     expect(QUEST_CHAINS.khortytsia.every((s) => s.land === 'khortytsia')).toBe(true);

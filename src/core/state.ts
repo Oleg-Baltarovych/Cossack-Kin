@@ -10,7 +10,7 @@ import { FARM, OFFLINE, SICH, START, TAP } from '../content/economy.ts';
 import { SAVE_MAX_EXPONENT } from '../content/numbers.ts';
 import { CULTURE_NODES, maxRankByLand, type CultureNodeId } from '../content/culture.ts';
 import { LEGACY_MAX_RANK, LEGACY_NODE_IDS, type LegacyNodeId } from '../content/legacy-tree.ts';
-import { TONE_IDS } from '../content/villages/velykyi-luh.ts';
+import { TONE_IDS, WATER } from '../content/villages/velykyi-luh.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
 import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, tierRank, type RegionId } from '../content/raids.ts';
@@ -21,7 +21,13 @@ import { LANDS, landOf, type BuildingId, type BuildingIdOf, type LandDef, type V
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
-import { netsStepAt, type NetSlot, type NetsState, type SetNet } from './systems/village-mechanics/nets.ts';
+import {
+  netBaseDucats,
+  netsStepAt,
+  type NetSlot,
+  type NetsState,
+  type SetNet,
+} from './systems/village-mechanics/nets.ts';
 import type { WindState } from './systems/village-mechanics/wind.ts';
 import type { RaidLoot, RaidRoll, RaidSlot, RaidsState } from './systems/raids.ts';
 
@@ -873,7 +879,7 @@ function parse(raw: unknown): GameState {
   const seen = beats(story['seen'], '$.story.seen', lands);
   heroesArrived(heroes, seen);
   const tribute = object(root['tribute'], '$.tribute', ['claimedAt']);
-  return {
+  const state: GameState = {
     version: STATE_VERSION,
     seed: int(root['seed'], '$.seed', 0, UINT32_MAX),
     rng: { state: int(object(root['rng'], '$.rng', ['state'])['state'], '$.rng.state', 0, UINT32_MAX) },
@@ -910,6 +916,23 @@ function parse(raw: unknown): GameState {
     // The pool piles up from the game's own time: a claim is an action (≤ lastSeen), the first one the game's start.
     tribute: { claimedAt: int(tribute['claimedAt'], '$.tribute.claimedAt', created, lastSeen) },
   };
+  netDucatsBound(state);
+  return state;
+}
+
+/**
+ * A stored net's ducats are at most its тоня's at the richest water by the state's own steady rates (M5-07, review of
+ * M5-06): those rates only grow within a land (levels, Sich, relics, culture, heroes), so the rate at the set is never
+ * above the one read here. A new source that can fall must revisit this bound.
+ */
+function netDucatsBound(state: GameState): void {
+  const m = state.village.mechanic;
+  if (m.kind !== 'nets') return;
+  const top = Math.max(...WATER.levels.map((w) => w.ducatMult));
+  m.slots.forEach((x, i) => {
+    if (x.kind !== 'idle' && x.net.ducats.gt(netBaseDucats(state, x.net.tone).mul(top)))
+      fail('range', `$.village.mechanic.slots.${String(i)}.net.ducats`);
+  });
 }
 
 /** `$.a.b` → `a.b` (the root stays `$`). */

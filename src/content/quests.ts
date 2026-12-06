@@ -33,7 +33,10 @@ export type StatId =
   /** v5 (M4): culture ranks bought, all told. */
   | 'cultureRanks'
   /** v5 (M4): hero levels bought (the free first level of an arrival is not one). */
-  | 'heroLevels';
+  | 'heroLevels'
+  /** v6 (M5-07): nets set / hauled in land 2, all told. */
+  | 'netsSet'
+  | 'netsHauled';
 
 /** `stat` grown by `n` since the quest began. */
 export interface CountGoal {
@@ -84,9 +87,10 @@ export const CHAIN_STEP_IDS = [
   'khortytsia.church1',
   'khortytsia.field50',
   // M5-04: the chain of land 2 (Великий Луг), appended. Frozen from the first build a player can reach land 2 in
-  // (M5-08); until then M5-07 may still insert the nets steps (`netsSet`, a v6 counter) into it.
+  // (M5-08); M5-07 inserted the nets steps (`nets1`, `hauls5`).
   'velykyi-luh.hayfield1',
   'velykyi-luh.cattle1',
+  'velykyi-luh.nets1',
   'velykyi-luh.kurins1',
   'velykyi-luh.hayfield10',
   'velykyi-luh.bort1',
@@ -96,6 +100,7 @@ export const CHAIN_STEP_IDS = [
   'velykyi-luh.smokehouse1',
   'velykyi-luh.maidan1',
   'velykyi-luh.bort10',
+  'velykyi-luh.hauls5',
   'velykyi-luh.hayfield25',
   'velykyi-luh.reeds1',
   'velykyi-luh.walls1',
@@ -153,6 +158,7 @@ const sich = (id: SichBuildingId, level: number): LevelGoal => ({ kind: 'sich', 
 const hired = (n: number): CountGoal => ({ kind: 'count', stat: 'hires', n });
 const raidsSent = (n: number): CountGoal => ({ kind: 'count', stat: 'raidsSent', n });
 const cultureRanks = (n: number): CountGoal => ({ kind: 'count', stat: 'cultureRanks', n });
+const count = (stat: StatId, n: number): CountGoal => ({ kind: 'count', stat, n });
 
 /**
  * Land 1, in the order of the calendar (SPEC §2.4 S1…S8). The first five are the onboarding (SPEC §10, M9). Spaced in
@@ -203,6 +209,8 @@ export const QUEST_CHAIN: readonly ChainStep[] = [
 const LUH_CHAIN: readonly ChainStep[] = [
   luh('hayfield1', farm('hayfield', 1), STEP.onboarding),
   luh('cattle1', farm('cattle', 1), STEP.onboarding),
+  // The nets on entry (SPEC §2.4 step 1); a handful of hauls toward step 2 in the middle of the land.
+  luh('nets1', count('netsSet', 1), STEP.glory),
   luh('kurins1', sich('kurins', 1), STEP.glory),
   luh('hayfield10', farm('hayfield', 10), STEP.onboarding),
   luh('bort1', farm('bort', 1), STEP.onboarding),
@@ -212,6 +220,7 @@ const LUH_CHAIN: readonly ChainStep[] = [
   luh('smokehouse1', farm('smokehouse', 1), STEP.income),
   luh('maidan1', sich('maidan', 1), STEP.glory),
   luh('bort10', farm('bort', 10), STEP.income),
+  luh('hauls5', count('netsHauled', 5), STEP.income),
   luh('hayfield25', farm('hayfield', 25), STEP.income),
   luh('reeds1', farm('reeds', 1), STEP.income),
   luh('walls1', sich('walls', 1), STEP.glory),

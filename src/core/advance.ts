@@ -6,7 +6,8 @@
 // equivalence test hold. The offline cap, the glory store and the clock-cheat guard are `applyOffline`'s (M1-11).
 // Raids (M3-05, ADR 012): every `returnAt ∈ (lastSeen, now]` is a breakpoint for the state only — the running slot
 // turns returned and `RaidReturned` comes in time order with the wind's events; no rate changes, so the income
-// integral is the same with or without it (`returnRaids`).
+// integral is the same with or without it (`returnRaids`). Nets (M5-07) alike: every `until ∈ (lastSeen, now]` turns a set
+// net ready (`readyNets`, `NetsReady`), and the water's slot changes give `WaterChanged` for render (no rate reads it).
 // At the end the due story beats fire (`checkStory`, M2-22): `integrate` is the same step without them, for
 // `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps.
 import { landOf } from '../content/lands.ts';
@@ -16,8 +17,9 @@ import { collectModifiers, farmIncomeRate } from './modifiers.ts';
 import type { GameState, VillageState } from './state.ts';
 import { levelOf } from './levels.ts';
 import { gloryRate } from './systems/army.ts';
-import { returnRaids, type RaidReturn } from './systems/raids.ts';
+import { returnRaids } from './systems/raids.ts';
 import { checkStory } from './systems/story.ts';
+import { netsWaterChanges, readyNets } from './systems/village-mechanics/nets.ts';
 import {
   isWindLand,
   isWindVillage,
@@ -38,35 +40,42 @@ export function advance(state: GameState, now: number): AdvanceResult {
   const moved = integrate(state, now);
   if (moved.state === state) return moved;
   const back = returnRaids(moved.state, now);
-  const story = checkStory(back.state);
-  return { state: story.state, events: [...inTimeOrder(moved.events, back.returns), ...story.events] };
+  const nets = readyNets(back.state, now);
+  const story = checkStory(nets.state);
+  return {
+    state: story.state,
+    events: [...inTimeOrder(moved.events, [...back.returns, ...nets.readies]), ...story.events],
+  };
 }
 
-type WindChanged = Extract<GameEvent, { type: 'WindChanged' }>;
+type TimeChanged = Extract<GameEvent, { type: 'WindChanged' | 'WaterChanged' }>;
 
-/** The wind's events and the raids' returns merged by time; the wind first on a tie (the sort is stable). */
-function inTimeOrder(wind: readonly WindChanged[], returns: readonly RaidReturn[]): GameEvent[] {
-  if (returns.length === 0) return [...wind];
+/** The wind's and the water's events and the raids' and nets' returns merged by time; the weather first on a tie (the sort is stable). */
+function inTimeOrder(
+  changes: readonly TimeChanged[],
+  returns: readonly { readonly at: number; readonly event: GameEvent }[],
+): GameEvent[] {
+  if (returns.length === 0) return [...changes];
   const timed: { readonly at: number; readonly event: GameEvent }[] = [
-    ...wind.map((event) => ({ at: event.at, event })),
+    ...changes.map((event) => ({ at: event.at, event })),
     ...returns,
   ];
   return timed.sort((x, y) => x.at - y.at).map((x) => x.event);
 }
 
-/** `advance` without the story check and the raids: income, glory, storms and wind events only. */
-export function integrate(state: GameState, now: number): { state: GameState; events: readonly WindChanged[] } {
+/** `advance` without the story check, the raids and the nets: income, glory, storms, wind and water events only. */
+export function integrate(state: GameState, now: number): { state: GameState; events: readonly TimeChanged[] } {
   const from = state.time.lastSeen;
   // A non-finite clock is invalid input: Infinity would never end the wind scan, NaN would poison lastSeen.
   if (!Number.isFinite(now) || now <= from) return { state, events: [] };
   const land = landOf(state.village.id);
-  // A land without wind (land 2: its water comes with M5-07) has no wind breakpoints and no storms.
+  // A land without wind (land 2) has no wind breakpoints and no storms; its water changes are events only.
   const wind = isWindLand(land) ? land : null;
   const windmill = wind === null ? 0 : levelOf(state.village, wind.mechanic.building);
   const cuts = wind === null ? [] : windBreakpoints(state.seed, from, now, wind);
-  const events: WindChanged[] =
+  const events: TimeChanged[] =
     wind === null
-      ? []
+      ? netsWaterChanges(state, now).map((c) => ({ type: 'WaterChanged', ...c }))
       : cuts.map((at) => ({
           type: 'WindChanged',
           at,
