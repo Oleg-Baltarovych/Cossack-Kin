@@ -1,0 +1,190 @@
+// Resettling (plan M5-08; SPEC §3.6 «Модель M5»; ADR 018; Q3, Q4, Q9): the regalia formula at its bounds and its
+// inverse, the refusals, and `RESETTLE` ↔ behaviour — every `carry` row byte-identical, every `reset` row the new
+// land's fresh start, every `credit` paid and then fresh, every `grow` by its `how`; the game after a move passes the
+// save gate.
+import { describe, expect, it } from 'vitest';
+import { landOf } from '../../../src/content/lands.ts';
+import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
+import { PRESTIGE, RESETTLE, type ResettleField } from '../../../src/content/prestige.ts';
+import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
+import { applyAction } from '../../../src/core/actions.ts';
+import { Big } from '../../../src/core/big.ts';
+import type { GameEvent } from '../../../src/core/events.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
+import { freshVillage, type GameState } from '../../../src/core/state.ts';
+import {
+  regaliaFor,
+  regaliaLifetime,
+  regaliaNextAt,
+  regaliaNow,
+  resettle,
+  resettlePreview,
+} from '../../../src/core/systems/prestige.ts';
+import { newQuests } from '../../../src/core/systems/quests.ts';
+import { bloomed, moved } from './prestige-states.ts';
+
+const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1);
+const LAND1 = landOf('khortytsia');
+const LAND2 = landOf('velykyi-luh');
+/** The lifetime that gives exactly `n` regalia in `land` by the formula (n² × scale × base / mult²). */
+const exactly = (n: number, scale: number): Big =>
+  Big.from((n ** 2 * scale * PRESTIGE.regaliaBase) / PRESTIGE.regaliaMult ** 2);
+const read = (o: object, field: string): unknown =>
+  field.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o);
+const bytes = (v: unknown): string => JSON.stringify(v);
+const rejected = (events: readonly GameEvent[]) =>
+  events.flatMap((e) => (e.type === 'ActionRejected' ? [e.reason] : []));
+
+describe('regalia (Q4): floor(mult × sqrt(lifetime / (scale × base)))', () => {
+  it('nothing earned → 0; the formula exactly at a threshold, one ducat short is one less', () => {
+    expect(regaliaFor(Big.ZERO, LAND1)).toBe(0);
+    for (const land of [LAND1, LAND2])
+      for (const n of [1, 2, 7, 10, 49, 50, 51, 333]) {
+        const at = exactly(n, land.scale);
+        expect(regaliaFor(at, land), `${land.id} ${String(n)}`).toBe(n);
+        expect(regaliaFor(at.sub(Math.max(1, at.toNumber() * 1e-12)), land), `${land.id} ${String(n)} − 1`).toBe(n - 1);
+      }
+  });
+
+  it('scale-free: the same lifetime / scale gives the same regalia in every land', () => {
+    for (const l of [3e12, 1e13, 7.7e13])
+      expect(regaliaFor(Big.from(l * LAND2.scale), LAND2)).toBe(regaliaFor(Big.from(l), LAND1));
+  });
+
+  it('regaliaNextAt: there the regalia are exactly one more, one ducat before it still the same (credits count)', () => {
+    for (const seed of SEEDS) {
+      for (const s of [bloomed(seed), bloomed(seed, { report: true }), moved(seed)]) {
+        const land = landOf(s.village.id);
+        const now = regaliaNow(s);
+        expect(now).toBe(regaliaFor(regaliaLifetime(s), land));
+        const next = regaliaNextAt(s);
+        expect(next.gt(regaliaLifetime(s))).toBe(true);
+        expect(regaliaFor(next, land)).toBe(now + 1);
+        expect(regaliaFor(next.sub(1), land)).toBe(now);
+      }
+    }
+  });
+});
+
+describe('resettle: refusals (Q9)', () => {
+  it('before the Bloom: notBloomed, and the state is only advanced', () => {
+    const s = bloomed(3);
+    const short = { ...s, village: { ...s.village, sichLevels: { ...s.village.sichLevels, kurins: 0 } } };
+    expect(resettlePreview(short)).toEqual({ ok: false, reason: 'notBloomed' });
+    const r = applyAction(short, { type: 'resettle' }, short.time.lastSeen);
+    expect(rejected(r.events)).toEqual(['notBloomed']);
+    expect(r.state).toBe(short);
+  });
+
+  it('land 2 bloomed: noNextLand (the road to the sea opens in an update)', () => {
+    const s = moved(4);
+    if (s.village.id !== 'velykyi-luh') throw new Error('test setup');
+    const levels = Object.fromEntries(Object.keys(s.village.levels).map((k) => [k, 60]));
+    const sichLevels = Object.fromEntries(SICH_BUILDING_IDS.map((k) => [k, 30]));
+    const done: GameState = {
+      ...s,
+      village: {
+        ...s.village,
+        levels: { ...s.village.levels, ...levels },
+        sichLevels: { ...s.village.sichLevels, ...sichLevels },
+        mechanic: { ...s.village.mechanic, catchTotal: LAND2.bloomGoal.n },
+      },
+    };
+    expect(resettlePreview(done)).toEqual({ ok: false, reason: 'noNextLand' });
+    expect(rejected(applyAction(done, { type: 'resettle' }, done.time.lastSeen).events)).toEqual(['noNextLand']);
+  });
+});
+
+describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed games)', () => {
+  const rows = Object.entries(RESETTLE) as [ResettleField, (typeof RESETTLE)[ResettleField]][];
+
+  it('the seeded games carry something: a raid on the road, legacy ranks, culture, a waiting report', () => {
+    const games = SEEDS.map((seed) => bloomed(seed, { report: seed % 2 === 0 }));
+    expect(games.some((s) => s.raids.slots.some((x) => x.kind !== 'idle'))).toBe(true);
+    expect(games.some((s) => (s.legacyTree.chest ?? 0) > 0)).toBe(true);
+    expect(games.some((s) => s.returnReport !== null)).toBe(true);
+    expect(games.every((s) => Object.keys(s.culture).length > 0)).toBe(true);
+  });
+
+  it('carry byte-identical; reset = the new land fresh; credit paid then fresh; grow by its how', () => {
+    for (const seed of SEEDS) {
+      const before = bloomed(seed, { report: seed % 2 === 0 });
+      const p = resettlePreview(before);
+      if (!p.ok) throw new Error(`seed ${String(seed)}: ${p.reason}`);
+      const after = p.state;
+      const at = before.time.lastSeen;
+      const village = freshVillage(LAND2.id);
+      const chest = LEGACY_NODES.find((n) => n.effect.kind === 'startDucats');
+      const chestDucats =
+        chest?.effect.kind === 'startDucats' ? chest.effect.perRank * (before.legacyTree[chest.id] ?? 0) : 0;
+      const report = before.returnReport;
+      const regalia = regaliaFor(regaliaLifetime(before), LAND1);
+      expect(p.regalia).toBe(regalia);
+      expect(regalia).toBeGreaterThan(0);
+      const fresh: Partial<Record<ResettleField, unknown>> = {
+        'currencies.ducats': Big.from(LAND2.start.ducats + chestDucats * LAND2.scale),
+        village,
+        'quests.chain': newQuests({ village, stats: before.stats }, before.seed, at, before.settings.tzOffsetMin).chain,
+        returnReport: null,
+        tribute: { claimedAt: at },
+      };
+      const grown: Partial<Record<ResettleField, unknown>> = {
+        'currencies.glory': before.currencies.glory.add(report?.glory ?? 0),
+        'currencies.regalia': before.currencies.regalia + regalia,
+        completedVillages: [
+          {
+            id: LAND1.id,
+            levels: LAND1.buildingIds.map((id) => levelOf(before.village, id)),
+            sichLevels: SICH_BUILDING_IDS.map((id) => before.village.sichLevels[id]),
+            bloomedAt: at,
+          },
+        ],
+        stats: {
+          ...before.stats,
+          resettles: before.stats.resettles + 1,
+          regaliaEarned: before.stats.regaliaEarned + regalia,
+        },
+      };
+      for (const [field, row] of rows) {
+        const got = bytes(read(after, field));
+        const tag = `seed ${String(seed)} ${field} (${row.rule})`;
+        switch (row.rule) {
+          case 'carry':
+            expect(got, tag).toBe(bytes(read(before, field)));
+            break;
+          case 'reset':
+          case 'credit':
+            expect(field in fresh, tag).toBe(true);
+            expect(got, tag).toBe(bytes(fresh[field]));
+            break;
+          case 'grow':
+            expect(field in grown, tag).toBe(true);
+            expect(got, tag).toBe(bytes(grown[field]));
+            break;
+        }
+      }
+      // The credit was paid: its event, before the move's.
+      const types = p.events.map((e) => e.type);
+      expect(types.at(-1)).toBe('Resettled');
+      expect(types.includes('ReturnClaimed')).toBe(report !== null);
+      expect(p.events.at(-1)).toEqual({ type: 'Resettled', from: LAND1.id, to: LAND2.id, regalia });
+    }
+  });
+
+  it('preview = action; the game after the move passes the save gate (encode → decode)', () => {
+    for (const seed of SEEDS.slice(0, 8)) {
+      const s = bloomed(seed, { report: seed % 2 === 1 });
+      const p = resettlePreview(s);
+      const r = resettle(s);
+      if (!p.ok || typeof r === 'string') throw new Error('test setup');
+      expect(r.state).toEqual(p.state);
+      expect(r.events).toEqual(p.events);
+      const via = applyAction(s, { type: 'resettle' }, s.time.lastSeen);
+      expect(via.events.some((e) => e.type === 'Resettled')).toBe(true);
+      const decoded = decodeSave(encodeSave(via.state));
+      expect(decoded.ok, `seed ${String(seed)}`).toBe(true);
+      if (decoded.ok) expect(bytes(decoded.state)).toBe(bytes(via.state));
+    }
+  });
+});

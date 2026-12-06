@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BLOOM, FARM } from '../../../src/content/economy.ts';
 import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
-import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { landOf } from '../../../src/content/lands.ts';
+import { createInitialState, freshVillage, type GameState } from '../../../src/core/state.ts';
 import { bloomStatus } from '../../../src/core/systems/bloom.ts';
 import { land1, type Land1Village } from './land1.ts';
 
@@ -39,5 +40,29 @@ describe('bloomStatus (SPEC §3.6, plan Q6)', () => {
     const s = state(BLOOM.farmLevel, BLOOM.sichLevel, 3);
     const noCannons = { ...s, village: { ...land1(s.village), sichLevels: { ...s.village.sichLevels, cannonry: 0 } } };
     expect(bloomStatus(noCannons).sich).toBe(true);
+  });
+});
+
+describe('bloomStatus in land 2: the goal is the catch (SPEC §3.7, plan M5-08)', () => {
+  const luh = (catchTotal: number): GameState => {
+    const s = state(BLOOM.farmLevel, BLOOM.sichLevel, 0);
+    const v = freshVillage('velykyi-luh');
+    if (v.id !== 'velykyi-luh') throw new Error('test setup: land 2 expected');
+    const levels = Object.fromEntries(Object.keys(v.levels).map((k) => [k, BLOOM.farmLevel]));
+    return {
+      ...s,
+      village: {
+        ...v,
+        levels: { ...v.levels, ...levels },
+        sichLevels: s.village.sichLevels,
+        mechanic: { ...v.mechanic, catchTotal },
+      },
+    };
+  };
+  const goal = landOf('velykyi-luh').bloomGoal.n;
+
+  it('the catch at the goal blooms; one short does not; storms count for nothing there', () => {
+    expect(bloomStatus(luh(goal))).toEqual({ farm: true, sich: true, goal: true, reached: true });
+    expect(bloomStatus(luh(goal - 1))).toMatchObject({ goal: false, reached: false });
   });
 });
