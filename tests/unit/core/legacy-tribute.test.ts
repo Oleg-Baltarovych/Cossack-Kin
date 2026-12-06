@@ -62,8 +62,19 @@ describe('buyLegacy (Q5)', () => {
 
 describe('claimTribute (Q7)', () => {
   const s0 = moved(5);
-  const perHour = (s: GameState): Big =>
-    gloryRate(s, steadyModifiers(s)).mul(PRESTIGE.tributeGloryMinPerHour * 60 * s.completedVillages.length);
+  /** What the claim pays after `h` hours with `lands` lands of the kin (a formula check: the gate allows one land here). */
+  const paid = (h: number, lands = 1): Big => {
+    const s = waited(s0, h * 3600);
+    const more = {
+      ...s,
+      completedVillages: Array.from({ length: lands }, () => s.completedVillages[0]).flatMap((c) => (c ? [c] : [])),
+    };
+    const ev = applyAction(more, { type: 'claimTribute' }, more.time.lastSeen).events.find(
+      (e) => e.type === 'TributeClaimed',
+    );
+    if (ev?.type !== 'TributeClaimed') throw new Error(`no TributeClaimed at ${String(h)} h`);
+    return ev.glory;
+  };
 
   it('no land of the kin: locked; nothing piled up: notReady', () => {
     const land1 = bloomed(5);
@@ -72,20 +83,27 @@ describe('claimTribute (Q7)', () => {
     expect(rejected(applyAction(now, { type: 'claimTribute' }, now.time.lastSeen).events)).toEqual(['notReady']);
   });
 
-  it('pays minutes of steady glory per hour per land, capped at tributeCapSec; claimedAt = lastSeen after', () => {
-    expect(gloryRate(s0, steadyModifiers(s0)).gt(0)).toBe(true);
+  it('grows with the time waited and the lands, up to tributeCapSec, then flat', () => {
     const capH = PRESTIGE.tributeCapSec / 3600;
-    for (const h of [1, 5, capH, capH + 1, capH * 3]) {
-      const s = waited(s0, h * 3600);
-      const r = applyAction(s, { type: 'claimTribute' }, s.time.lastSeen);
-      const want = perHour(s).mul(Math.min(h, capH));
-      const ev = r.events.find((e) => e.type === 'TributeClaimed');
-      if (ev?.type !== 'TributeClaimed') throw new Error(`no TributeClaimed at ${String(h)} h`);
-      expect(relDiff(ev.glory, want), `${String(h)} h`).toBeLessThan(1e-9);
-      expect(relDiff(r.state.currencies.glory, s.currencies.glory.add(want))).toBeLessThan(1e-9);
-      expect(r.state.tribute.claimedAt).toBe(s.time.lastSeen);
-      expect(r.state.tribute.claimedAt).toBeLessThanOrEqual(r.state.time.lastSeen);
-    }
+    const full = paid(capH);
+    expect(full.gt(0)).toBe(true);
+    expect(relDiff(paid(capH / 2), full.div(2))).toBeLessThan(1e-12);
+    expect(relDiff(paid(1).mul(capH), full)).toBeLessThan(1e-12);
+    expect(relDiff(paid(capH, 2), full.mul(2))).toBeLessThan(1e-12);
+    for (const h of [capH + 1, capH * 3]) expect(paid(h).eq(full), `${String(h)} h`).toBe(true);
+  });
+
+  it('one land, one hour: tributeGloryMinPerHour minutes of the steady glory rate, into the purse; claimedAt = lastSeen', () => {
+    const s = waited(s0, 3600);
+    const perSec = gloryRate(s, steadyModifiers(s));
+    expect(perSec.gt(0)).toBe(true);
+    // 5 minutes per hour → 5 × 60 s of glory income (content value read, the arithmetic by hand).
+    const want = perSec.mul(PRESTIGE.tributeGloryMinPerHour * 60);
+    expect(relDiff(paid(1), want)).toBeLessThan(1e-12);
+    const r = applyAction(s, { type: 'claimTribute' }, s.time.lastSeen);
+    expect(relDiff(r.state.currencies.glory, s.currencies.glory.add(want))).toBeLessThan(1e-12);
+    expect(r.state.tribute.claimedAt).toBe(s.time.lastSeen);
+    expect(r.state.tribute.claimedAt).toBeLessThanOrEqual(r.state.time.lastSeen);
   });
 
   it('a clock set back gives nothing: the pool is read at lastSeen, a second claim is refused', () => {
