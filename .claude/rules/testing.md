@@ -15,6 +15,7 @@ paths:
 - Never hard-code a balance number in a test (a retune breaks it): read it from the row / content.
 
 ## Unit specifics
+- `tests/unit/core/__snapshots__/action-groups.test.ts.snap` holds digests (state + events) recorded against the single pre-ADR-020 `applyAction`: a changed digest is a behaviour change — never `vitest -u` it in a refactor; only a deliberate prestige/nets rule change re-records it (say so in the commit).
 - Economy tests mark all of their land's beats seen in their builders (`LAND1_BEAT_IDS`, `tests/unit/core/land1.ts`; save v6 refuses a beat of a land not lived in); a new debug preset joins `tests/unit/ui/debug-presets.test.ts` via `PRESETS` (every preset must be a state play can reach).
 - jsdom: React listens for `webkitAnimationEnd` — dispatch both `animationend` names; `checkVisibility` is missing; fake timers also fake rAF + `performance` (count frames with `vi.getTimerCount()`).
 - `tests/unit/lint/core-purity.test.ts` lints a virtual `src/core/…` path, so it applies `disableTypeChecked`; ESLint core-purity rules mirror `.claude/hooks/core-purity.mjs` — change both.
