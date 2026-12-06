@@ -89,6 +89,17 @@ export function planeProfile(plane: FarPlane, w: number): Profile {
       for (const c of crestClusters(x0, x1, plane.seed)) crowns.push({ ...c, base: 0 });
     }
   }
+  if (plane.kind === 'isle') {
+    // Crest woods: clusters on the upper half of each hill (its dome is `rock`, the crowns ride on it).
+    for (const [x0, x1] of plane.hills) {
+      const q = (x1 - x0) / 4;
+      for (const c of crestClusters(Math.round(x0 + q), Math.round(x1 - q), plane.seed)) crowns.push({ ...c, base: 0 });
+    }
+  }
+  if (plane.kind === 'reeds') {
+    // A lone willow: one round crown 4–5 px across, its trunk hidden in the reeds (base on the band).
+    for (const cx of plane.willows) crowns.push({ cx, r: 4 + Math.floor(hash(cx, plane.seed) * 2), base: 6 });
+  }
   if (plane.kind === 'grove') {
     for (const [x0, x1, crownH] of plane.groves) {
       const centres: number[] = [];
@@ -113,6 +124,22 @@ export function planeProfile(plane: FarPlane, w: number): Profile {
         const d = (x - cx) / hw;
         if (d * d < 1) r = Math.max(r, 8 + kh * (1 - d * d) * (1 - d * d));
       }
+    } else if (plane.kind === 'isle') {
+      for (const [x0, x1, top] of plane.hills) {
+        // A dome: √(1 − d²) shoulders (steep at the waterline, as the isle rises out of the water), a little
+        // asymmetric — the sunlit left flank steeper — with a soft ±1 px wobble of the crest.
+        const mid = x0 + (x1 - x0) * 0.45;
+        const d = x < mid ? (x - mid) / (mid - x0) : (x - mid) / (x1 - mid);
+        if (d * d < 1) r = Math.max(r, top * Math.sqrt(1 - d * d) + 2 * noise1(x, 9, plane.seed) - 1);
+      }
+    } else if (plane.kind === 'reeds') {
+      for (const [x0, x1] of plane.beds) {
+        if (x < x0 || x >= x1) continue;
+        // A 3–4 px band with plumes: every column 0–2 px above it, the bed's ends tapering over 4 px.
+        const end = Math.min(x - x0, x1 - 1 - x);
+        const plume = hash(x, plane.seed + 5) < 0.4 ? 1 + Math.floor(hash(x, plane.seed + 6) * 2) : 0;
+        r = Math.max(r, Math.min(3 + noise1(x, 13, plane.seed), 1 + end) + (end >= 2 ? plume : 0));
+      }
     } else if (plane.kind === 'cliffs') {
       for (const [x0, x1, top] of [...plane.plateaus, ...(plane.rapids ?? [])]) {
         const crest = top + 2 * noise1(x, 11, plane.seed) - 1;
@@ -126,9 +153,10 @@ export function planeProfile(plane: FarPlane, w: number): Profile {
     for (const c of crowns) {
       const dx = x - c.cx;
       if (dx * dx > c.r * c.r) continue;
-      const base = plane.kind === 'cliffs' ? r : c.base;
-      // Crest trees are flattened domes (no "chimneys"); grove crowns are round.
-      const top = base + Math.sqrt(c.r * c.r - dx * dx) * (plane.kind === 'cliffs' ? 0.8 : 1);
+      const onRock = plane.kind === 'cliffs' || plane.kind === 'isle';
+      const base = onRock ? r : c.base;
+      // Crest trees are flattened domes (no "chimneys"); grove crowns and the reeds' willows are round.
+      const top = base + Math.sqrt(c.r * c.r - dx * dx) * (onRock ? 0.8 : 1);
       if (top > h) {
         h = top;
         owner = c.cx;
@@ -223,7 +251,14 @@ export function paintPlane(
           steps -= (scarpRight ? 1 : 0.5) * (1 - 0.6 * haze);
       }
       // Crest trees: half a step under the bluff. Grove crowns: their shaded right side a little deeper.
-      if (tree && plane.kind === 'cliffs') steps -= 0.5;
+      if (tree && (plane.kind === 'cliffs' || plane.kind === 'isle')) steps -= 0.5;
+      // The isle's flanks: the sun-side (left) slope a third of a step lighter, the right one darker.
+      if (plane.kind === 'isle' && !tree) {
+        if (left < top) steps += 0.3;
+        else if (right < top) steps -= 0.3;
+      }
+      // Reeds: the plumes (above the 3-px band) half a step toward the sky, a willow's crown half a step deeper.
+      if (plane.kind === 'reeds') steps += tree ? -0.5 : r >= 3 ? 0.4 : 0;
       // (Only within the crown's top rows: down to the ground the shaded halves read as vertical stripes.)
       if (plane.kind === 'grove' && x > crownX + 1 && right < top && fromTop < 4) steps -= 0.3;
       // Misty foot: the lowest rows sink into the air (in fog up to 60 % of the plane).
