@@ -5,6 +5,7 @@
 // Every change goes through `tick` first, so the first click after a long absence counts that absence through
 // `applyOffline` (with its caps) — an action can never integrate an uncapped gap.
 import { applyAction, type Action } from './actions.ts';
+import { autoBuyEveryMs, autoBuyStep } from './auto-buy.ts';
 import type { GameEvent } from './events.ts';
 import { resume as resumeCore, tick as tickCore } from './offline.ts';
 import type { GameState } from './state.ts';
@@ -46,9 +47,26 @@ export function createStore(initial: GameState): GameStore {
     return events;
   };
 
+  // «Господар» (M5-08, Q5): the store's own cadence, in memory only — the first tick, a reload or a return starts it
+  // again, so an absence never buys. `null` = not running.
+  let autoFrom: number | null = null;
+  const autoBuy = (now: number): readonly GameEvent[] => {
+    const every = autoBuyEveryMs(state);
+    if (every === null) autoFrom = null;
+    else if (autoFrom === null || now < autoFrom) autoFrom = now;
+    else if (now - autoFrom >= every) {
+      autoFrom = now;
+      const r = autoBuyStep(state, now);
+      if (r) return commit(r.state, r.events);
+    }
+    return [];
+  };
+
   const tick = (now: number): readonly GameEvent[] => {
     const r = tickCore(state, now);
-    return commit(r.state, r.events);
+    const events = commit(r.state, r.events);
+    const auto = autoBuy(now);
+    return auto.length === 0 ? events : [...events, ...auto];
   };
 
   return {
@@ -56,6 +74,8 @@ export function createStore(initial: GameState): GameStore {
     tick,
     resume(now) {
       const r = resumeCore(state, now);
+      // Back from an absence: the cadence starts again now (nothing bought for the gap).
+      autoFrom = now;
       return commit(r.state, r.events);
     },
     dispatch(action, now) {
