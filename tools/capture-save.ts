@@ -8,9 +8,15 @@
 // policy (M4-09; `v5.json` was captured with the stand-in before it and stays as committed).
 // v6 (M5-06): land 1 still — resettling comes with M5-08; then a second fixture `v6-land2.json` (land 2, nets set).
 //   node tools/capture-save.ts --seed 7 --days 8 --out tests/fixtures/saves/v6.json
+// `--land2` (M5-08): the bot's bloomed game resettles through the real action, buys a legacy rank, builds the first
+// farms of land 2 and sets a net, a few minutes later — a land-2 save (Khortytsia among the lands of the kin).
+//   node tools/capture-save.ts --seed 7 --days 8 --land2 --out tests/fixtures/saves/v6-land2.json
 import { existsSync, writeFileSync } from 'node:fs';
+import { landOf } from '../src/content/lands.ts';
+import { LEGACY_NODES, legacyPrice } from '../src/content/legacy-tree.ts';
 import { RAIDS } from '../src/content/raids.ts';
-import { applyAction } from '../src/core/actions.ts';
+import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
+import { applyAction, type Action } from '../src/core/actions.ts';
 import { encodeSave } from '../src/core/save/serialize.ts';
 import type { GameState } from '../src/core/state.ts';
 import { simulate } from './lib/balance/sim.ts';
@@ -45,7 +51,25 @@ function claimAll(start: GameState): GameState {
   }
   return s;
 }
-const final = claimAll(played);
+const MIN_MS = 60_000;
+/** Applies `action` a minute after the last one; a refusal fails the capture (the fixture must be what play made). */
+function act(s: GameState, action: Action): GameState {
+  const r = applyAction(s, action, s.time.lastSeen + MIN_MS);
+  const no = r.events.find((e) => e.type === 'ActionRejected');
+  if (no) throw new Error(`capture: ${action.type} refused (${JSON.stringify(no)})`);
+  return r.state;
+}
+/** The move to land 2 and its first minutes, all through the real actions (M5-08). */
+function toLand2(start: GameState): GameState {
+  let s = act(claimAll(start), { type: 'resettle' });
+  const cheapest = LEGACY_NODES.reduce((a, b) => (legacyPrice(b, 0) < legacyPrice(a, 0) ? b : a));
+  s = act(s, { type: 'buyLegacy', id: cheapest.id });
+  const first = landOf(s.village.id).buildingIds[0];
+  if (first === undefined) throw new Error('capture: a land without buildings');
+  s = act(s, { type: 'buyBuilding', id: first, mode: 'max' });
+  return act(s, { type: 'setNets', slot: 0, tone: TONE_IDS[0] });
+}
+const final = claimAll(process.argv.includes('--land2') ? toLand2(played) : played);
 // A fixture of a raiding game carries raids: the bot keeps every open slot busy at the end of a session.
 if (final.raids.slots.slice(0, RAIDS.slots).every((x) => x.kind === 'idle'))
   throw new Error('capture: the played game has no raid out — play more days');
@@ -55,5 +79,5 @@ if (Object.keys(final.heroes).length === 0) throw new Error('capture: no hero ar
 const seq = 1;
 writeFileSync(out, `${encodeSave(final, seq)}\n`);
 console.log(
-  `wrote ${out}: seed ${String(seed)}, ${String(days)} days, land ${final.village.id}, levels ${JSON.stringify(final.village.levels)}, raids ${final.raids.slots.map((x) => x.kind).join('/')}, heroes ${JSON.stringify(final.heroes)}, culture ${JSON.stringify(final.culture)}, chain ${JSON.stringify(final.quests.chain)}`,
+  `wrote ${out}: seed ${String(seed)}, ${String(days)} days, land ${final.village.id}, levels ${JSON.stringify(final.village.levels)}, raids ${final.raids.slots.map((x) => x.kind).join('/')}, heroes ${JSON.stringify(final.heroes)}, culture ${JSON.stringify(final.culture)}, chain ${JSON.stringify(final.quests.chain)}, legacy ${JSON.stringify(final.legacyTree)}, lands ${final.completedVillages.map((c) => c.id).join('/')}, mechanic ${JSON.stringify(final.village.mechanic)}`,
 );
