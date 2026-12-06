@@ -9,7 +9,8 @@ import type { RelicId } from '../content/relics.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
 import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { Big } from './big.ts';
-import type { BuildingId } from '../content/lands.ts';
+import type { BuildingId, VillageId } from '../content/lands.ts';
+import type { LegacyNodeId } from '../content/legacy-tree.ts';
 import type { ReturnReport } from './state.ts';
 import type { QuestId, QuestKind } from './systems/quests.ts';
 import type { Granted } from './systems/reward.ts';
@@ -40,8 +41,14 @@ export type RejectReason =
   | 'power'
   /** claimRaid / claimAllRaids: nothing returned in the slot (idle or still on its way). */
   | 'notReturned'
-  /** haulNets: no net back in the slot (idle or still in the water). */
-  | 'notReady';
+  /** haulNets: no net back in the slot (idle or still in the water); claimTribute: nothing piled up yet. */
+  | 'notReady'
+  /** buyLegacy: fewer regalia than the rank's price. */
+  | 'regalia'
+  /** resettle: the land has not bloomed. */
+  | 'notBloomed'
+  /** resettle: no next land in the build (Q9: after land 2 in the MVP). */
+  | 'noNextLand';
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
@@ -123,6 +130,12 @@ export type GameEvent =
     }
   /** A relic joined the collection (with its RaidClaimed; action only). */
   | { readonly type: 'RelicFound'; readonly id: RelicId }
+  /** The kin moved on to land `to` (from the resettle action only), with the regalia of the land left. */
+  | { readonly type: 'Resettled'; readonly from: VillageId; readonly to: VillageId; readonly regalia: number }
+  /** A legacy rank was bought (action only: one rank, `to` = `from` + 1). */
+  | { readonly type: 'LegacyBought'; readonly id: LegacyNodeId; readonly from: number; readonly to: number }
+  /** The tribute of the lands of the kin was paid in (claimTribute, or first on resettling). */
+  | { readonly type: 'TributeClaimed'; readonly glory: Big }
   | { readonly type: 'ActionRejected'; readonly action: string; readonly reason: RejectReason }
   /** The whole state was replaced (a loaded save or a reset): listeners re-read it from scratch. */
   | { readonly type: 'StateReplaced' };

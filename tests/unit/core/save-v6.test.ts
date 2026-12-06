@@ -501,3 +501,31 @@ describe('validateState v6: content of one land never acts in another (M5-04 rev
     });
   });
 });
+
+describe('v6-land2 fixture (M5-08): a played game moved to land 2', () => {
+  const text = readFileSync(`${DIR}/v6-land2.json`, 'utf8').trim();
+
+  it('loads through the boot path; land 2 with a net set, Khortytsia a land of the kin, a legacy rank; re-encodes as is', () => {
+    const r = decodeSave(text);
+    if (!r.ok) throw new Error(r.reason);
+    const s = r.state;
+    expect(s.village.id).toBe('velykyi-luh');
+    expect(s.village.mechanic.kind === 'nets' && s.village.mechanic.slots.some((x) => x.kind === 'set')).toBe(true);
+    expect(s.completedVillages.map((c) => c.id)).toEqual(['khortytsia']);
+    expect(s.stats.resettles).toBe(1);
+    expect(Object.values(s.legacyTree).some((rank) => rank > 0)).toBe(true);
+    expect(s.stats.regaliaEarned).toBeGreaterThan(0);
+    expect(chooseSave(text, null).kind).toBe('loaded');
+    expect(encodeSave(s, 1)).toBe(text);
+  });
+
+  it('plays on: the net comes in and is hauled, the tribute pays', () => {
+    const r = decodeSave(text);
+    if (!r.ok) throw new Error(r.reason);
+    const later = r.state.time.lastSeen + 4 * HOUR;
+    const hauled = applyAction(r.state, { type: 'haulNets', slot: 0 }, later);
+    expect(hauled.events.some((e) => e.type === 'NetsHauled')).toBe(true);
+    const tribute = applyAction(hauled.state, { type: 'claimTribute' }, later);
+    expect(tribute.events.some((e) => e.type === 'TributeClaimed')).toBe(true);
+  });
+});

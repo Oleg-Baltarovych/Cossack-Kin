@@ -17,6 +17,12 @@ const IMPORTANT: ReadonlySet<GameEvent['type']> = new Set([
   'RaidClaimed',
   'HeroJoined',
   'StateReplaced',
+  // M5-08: a move to a new land, a legacy rank, the tribute and the nets cannot be redone after a closed tab.
+  'Resettled',
+  'LegacyBought',
+  'TributeClaimed',
+  'NetsSet',
+  'NetsHauled',
 ]);
 
 /** Starts saving `store` through `saver`; returns the stop function. */

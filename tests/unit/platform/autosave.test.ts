@@ -77,6 +77,24 @@ describe('autosave (SPEC §9.5)', () => {
     expect(saver.saved).toHaveLength(2);
   });
 
+  it('saves at once after an irreversible step of M5: a move, a legacy rank, the tribute, a net set or hauled (M5-08)', () => {
+    const state = createInitialState({ seed: 1, now: NOW });
+    const steps: GameEvent[] = [
+      { type: 'Resettled', from: 'khortytsia', to: 'velykyi-luh', regalia: 50 },
+      { type: 'LegacyBought', id: 'chest', from: 0, to: 1 },
+      { type: 'TributeClaimed', glory: state.currencies.glory },
+      { type: 'NetsSet', slot: 0, tone: 'h1', until: NOW, catch: 2, ducats: state.currencies.ducats },
+      { type: 'NetsHauled', slot: 0, tone: 'h1', catch: 2, ducats: state.currencies.ducats },
+    ];
+    for (const e of steps) {
+      const store = fakeStore(state);
+      const saver = spySaver();
+      startAutosave(store, saver);
+      store.emit(e);
+      expect(saver.saved, e.type).toEqual([state]);
+    }
+  });
+
   it('a raid that only comes back (time, not the player) waits for the interval', () => {
     const store = fakeStore(createInitialState({ seed: 1, now: NOW }));
     const saver = spySaver();

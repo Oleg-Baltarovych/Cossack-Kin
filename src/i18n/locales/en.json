@@ -414,6 +414,8 @@
   "ui.sources.line": "{share} · {name}",
   "ui.sources.defence": "Peace on the farmsteads",
   "ui.sources.land": "Land trait: {land}",
+  "ui.sources.legacy": "Legacy tree",
+  "ui.sources.lands": "Lands of the kin",
   "ui.sources.close": "Close",
   "ui.offline.title": "While you are away",
   "ui.sources.without": "Without these bonuses",

@@ -1,7 +1,7 @@
 // Resettlement — «Переселення» (SPEC §3.6 «Модель M5»; ADR 018; plan M5-05, Q3, Q4, Q7). Data only: the regalia
 // formula's constants, the tribute of the lands of the kin, and `RESETTLE` — what happens to every field of the game
 // state when the kin moves on. The action (`resettle`), its preview and the «Залишиться / Почнеться заново» lines all
-// read the same table (M5-08, M5-15). Numbers: гіпотеза for M5-10.
+// read the same table (M5-08, M5-15; the lines' keys: `ui/resettleRows.ts`). Numbers: гіпотеза for M5-10.
 
 import { OFFLINE } from './economy.ts';
 
@@ -13,6 +13,11 @@ export const PRESTIGE = {
    */
   regaliaMult: 10,
   regaliaBase: 4e11,
+  /**
+   * The most regalia one move gives (a safety bound, far past any play: land 1 gives ≈ 50). Below 2²⁶, so the core's
+   * integer root stays exact; a lifetime past any float (a crafted save) gives this, never more.
+   */
+  regaliaMax: 1_000_000,
   /** Each land of the kin adds this share to all income (source `lands`, SPEC §3.6: +2 %). */
   tributeIncomeShare: 0.02,
   /** Tribute glory piles up for at most this long between claims (SPEC §3.6: 24 h, the offline ceiling). */
@@ -42,16 +47,12 @@ export type ResettleGrowth =
   /** + the move's own counters (resettles, regalia earned; v6). */
   | 'counters';
 
-/** The line of «Залишиться / Почнеться заново» (area `prestige`); bookkeeping the player never sees has none. */
-type Label = { readonly labelKey?: string };
-
+/**
+ * A row's rule. Its «Залишиться / Почнеться заново» line is the UI's (`ui/resettleRows.ts`, lazy — M5-08 review: the
+ * labels stay out of the start scripts, where the core reads this table).
+ */
 export type ResettleRow =
-  | ({ readonly rule: 'carry' | 'reset' } & Label)
-  | ({ readonly rule: 'grow'; readonly how: ResettleGrowth } & Label)
-  /** A credit is always named: the summary says what is paid out first. */
-  | { readonly rule: 'credit'; readonly labelKey: string };
-
-const label = <K extends string>(k: K): `resettle.row.${K}` => `resettle.row.${k}`;
+  { readonly rule: 'carry' | 'reset' | 'credit' } | { readonly rule: 'grow'; readonly how: ResettleGrowth };
 
 /**
  * One row per field of `GameState`; a field whose parts differ is ruled part by part (`currencies.ducats`,
@@ -63,31 +64,31 @@ export const RESETTLE = {
   rng: { rule: 'carry' },
   time: { rule: 'carry' },
   /** The new land's `start` (+ «Скриня предків»); the credited ducats count only toward the regalia. */
-  'currencies.ducats': { rule: 'reset', labelKey: label('ducats') },
-  'currencies.glory': { rule: 'grow', how: 'credits', labelKey: label('glory') },
-  'currencies.regalia': { rule: 'grow', how: 'regalia', labelKey: label('regalia') },
-  'currencies.pysanky': { rule: 'carry', labelKey: label('pysanky') },
+  'currencies.ducats': { rule: 'reset' },
+  'currencies.glory': { rule: 'grow', how: 'credits' },
+  'currencies.regalia': { rule: 'grow', how: 'regalia' },
+  'currencies.pysanky': { rule: 'carry' },
   /** Farm and Sich levels, the lifetime ducats, the land's mechanic: the new land's own, from its `start`. */
-  village: { rule: 'reset', labelKey: label('village') },
+  village: { rule: 'reset' },
   /** The squads: the new land's food limit binds new hires only (SPEC §3.6). */
-  army: { rule: 'carry', labelKey: label('army') },
-  returnReport: { rule: 'credit', labelKey: label('returnReport') },
+  army: { rule: 'carry' },
+  returnReport: { rule: 'credit' },
   stats: { rule: 'grow', how: 'counters' },
   story: { rule: 'carry' },
   /** The new land's chain from its first step. */
-  'quests.chain': { rule: 'reset', labelKey: label('chain') },
+  'quests.chain': { rule: 'reset' },
   'quests.chores': { rule: 'carry' },
   /** Raid slots as they are (a squad on the road comes back in the new land), the pity, the rumour day. */
-  raids: { rule: 'carry', labelKey: label('raids') },
-  relics: { rule: 'carry', labelKey: label('relics') },
-  culture: { rule: 'carry', labelKey: label('culture') },
-  heroes: { rule: 'carry', labelKey: label('heroes') },
+  raids: { rule: 'carry' },
+  relics: { rule: 'carry' },
+  culture: { rule: 'carry' },
+  heroes: { rule: 'carry' },
   tapWindow: { rule: 'carry' },
   settings: { rule: 'carry' },
-  legacyTree: { rule: 'carry', labelKey: label('legacyTree') },
-  completedVillages: { rule: 'grow', how: 'appendLand', labelKey: label('lands') },
+  legacyTree: { rule: 'carry' },
+  completedVillages: { rule: 'grow', how: 'appendLand' },
   /** The pending tribute glory is paid first; the pool starts again at the move (`claimedAt = lastSeen`). */
-  tribute: { rule: 'credit', labelKey: label('tribute') },
+  tribute: { rule: 'credit' },
 } as const satisfies Readonly<Record<string, ResettleRow>>;
 
 /** A row of `RESETTLE`: a `GameState` field, or `field.part`. */

@@ -470,6 +470,8 @@
   "ui.sources.line": "{share} · {name}",
   "ui.sources.defence": "Спокій на хуторах",
   "ui.sources.land": "Особливість краю: {land}",
+  "ui.sources.legacy": "Родове дерево",
+  "ui.sources.lands": "Землі роду",
   "ui.sources.close": "Закрити",
   "ui.offline.title": "Поки тебе немає",
   "ui.sources.without": "Без цих бонусів",

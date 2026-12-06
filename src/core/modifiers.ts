@@ -21,6 +21,8 @@ import {
   type RankedEffect,
 } from '../content/effects.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
+import { LEGACY_NODES, type LegacyNodeId } from '../content/legacy-tree.ts';
+import { PRESTIGE } from '../content/prestige.ts';
 import { RELIC_DEFS, type RelicEffect, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDINGS, type SichBuilding, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
@@ -89,7 +91,11 @@ export type ModSourceRef =
   | { readonly kind: 'relic'; readonly id: RelicId }
   | { readonly kind: 'land'; readonly id: VillageId }
   | { readonly kind: 'culture'; readonly id: CultureNodeId }
-  | { readonly kind: 'hero'; readonly id: HeroId };
+  | { readonly kind: 'hero'; readonly id: HeroId }
+  /** A legacy node's ranks (M5-08). */
+  | { readonly kind: 'legacy'; readonly id: LegacyNodeId }
+  /** The lands of the kin: +`tributeIncomeShare` income each (M5-08). */
+  | { readonly kind: 'lands' };
 
 /** One contribution to one field: a share of a multiplier (0.03 = +3 %), seconds for the caps. Never 0. */
 export type ModSource = (
@@ -297,8 +303,8 @@ export function modifierSources(state: GameState): ModSource[] {
     if (!state.relics.includes(r.id)) continue;
     add({ field: RELIC_FIELD[r.effect.kind], source: { kind: 'relic', id: r.id }, share: r.effect.share });
   }
-  // The land passive «Вітряки ×N» as the share N − 1 of its building; land 2's «тиха вода» (offline) joins the end of
-  // the list as its own source (M5-08).
+  // The land passive «Вітряки ×N» as the share N − 1 of its building; land 2's «тиха вода» (offline) is at the end of
+  // the list (M5-08).
   if (village.passive.kind === 'buildingMult')
     add({
       field: 'buildingMult',
@@ -329,6 +335,22 @@ export function modifierSources(state: GameState): ModSource[] {
   // Learned ranks always count (SPEC §3.6: culture is never lost, M5-05); the branch unlock gates buying only.
   for (const n of CULTURE_NODES) ranked({ kind: 'culture', id: n.id }, n.effects, state.culture[n.id] ?? 0);
   for (const h of HEROES) ranked({ kind: 'hero', id: h.id }, h.effects, heroLevel(h.id, state));
+  // M5-08, appended last: land 2's «тиха вода», the legacy tree, the lands of the kin.
+  if (village.passive.kind === 'offline') {
+    const source: ModSourceRef = { kind: 'land', id: village.id };
+    add({ field: 'offlineMult', source, share: village.passive.offlineMult - 1 });
+    add({ field: 'offlineCapSec', source, share: village.passive.offlineCapSec });
+  }
+  for (const n of LEGACY_NODES) {
+    const e = n.effect;
+    if (e.kind === 'income' || e.kind === 'offlineCapSec')
+      ranked({ kind: 'legacy', id: n.id }, [e], state.legacyTree[n.id] ?? 0);
+  }
+  add({
+    field: 'incomeMult',
+    source: { kind: 'lands' },
+    share: PRESTIGE.tributeIncomeShare * state.completedVillages.length,
+  });
   return out;
 }
 

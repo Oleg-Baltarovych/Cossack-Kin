@@ -12,6 +12,7 @@ import {
   type CultureNodeId,
   type CulturePrereq,
   type CultureUnlock,
+  maxRankByLand,
 } from '../content/culture.ts';
 import type { EffectKind, RankedEffect } from '../content/effects.ts';
 import { HEROES, type HeroDef, type HeroId } from '../content/heroes.ts';
@@ -296,7 +297,9 @@ function nodeState(
 ): { readonly rank: number; readonly price: Big | null; readonly blocked: CultureBlock } {
   const rank = state.culture[node.id] ?? 0;
   const price =
-    rank >= node.maxRank ? null : culturePrice(node, rank, landOf(state.village.id).gloryScale, cultureCostMult);
+    rank >= maxRankByLand(node, state.village.id)
+      ? null
+      : culturePrice(node, rank, landOf(state.village.id).gloryScale, cultureCostMult);
   const blocked: CultureBlock = !cultureNodeOpen(node, state)
     ? 'locked'
     : price === null
@@ -329,7 +332,7 @@ export function cultureView(state: GameState): CultureView {
       textKey: node.textKey,
       factKey: node.factKey,
       rank,
-      maxRank: node.maxRank,
+      maxRank: maxRankByLand(node, state.village.id),
       price,
       blocked,
       effects: previews(node.effects, rank, to, counts ? { now, after } : null),
