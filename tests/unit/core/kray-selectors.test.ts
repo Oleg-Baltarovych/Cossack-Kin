@@ -283,7 +283,8 @@ describe('netsView: the тоні, the catch they bring, the water now and next',
         ducats: pre.ducats,
       });
       expect(netSlotView(r.state, 0)).toMatchObject({ kind: 'set', tone: 'h1', until: at + pre.durationMs });
-      for (let i = first.nets; i < NETS.maxNets; i++) expect(netSlotView(r.state, i).kind).toBe('closed');
+      const closed = Array.from({ length: NETS.maxNets }, (_, i) => i).filter((i) => i >= first.nets);
+      for (const i of closed) expect(netSlotView(r.state, i).kind).toBe('closed');
       expect(netsView(r.state)?.free).toBe(first.nets - 1);
     }
   });
