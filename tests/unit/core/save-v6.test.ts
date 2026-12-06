@@ -513,7 +513,7 @@ describe('v6-land2 fixture (M5-08): a played game moved to land 2', () => {
     expect(s.village.mechanic.kind === 'nets' && s.village.mechanic.slots.some((x) => x.kind === 'set')).toBe(true);
     expect(s.completedVillages.map((c) => c.id)).toEqual(['khortytsia']);
     expect(s.stats.resettles).toBe(1);
-    expect(Object.values(s.legacyTree).some((rank) => (rank ?? 0) > 0)).toBe(true);
+    expect(Object.values(s.legacyTree).some((rank) => rank > 0)).toBe(true);
     expect(s.stats.regaliaEarned).toBeGreaterThan(0);
     expect(chooseSave(text, null).kind).toBe('loaded');
     expect(encodeSave(s, 1)).toBe(text);
