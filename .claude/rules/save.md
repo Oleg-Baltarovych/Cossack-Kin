@@ -12,3 +12,4 @@ paths:
 - Tests per migration: fixture vN → migrate → expected vN+1 shape; the full chain v1 → latest loads and passes `validateState`.
 - Loading never throws at the player: corrupted slot → other slot → otherwise offer import / fresh start with an explanation.
 - Save from a newer version (downgrade) → never overwrite it; tell the player to update.
+- Gate tests validate the current version only: an old-version test walks the rest of the chain first (`migrate(x, N)`), never `validateState` on a vN payload.
