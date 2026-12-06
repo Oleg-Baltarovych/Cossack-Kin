@@ -423,7 +423,7 @@ function cultureTarget(state: GameState): QuestTarget {
   if (learnable) return { kind: 'culture', id: learnable.id, locked: null };
   const closed = CULTURE_BRANCHES.find((b) => !cultureBranchOpen(b, state));
   const node = CULTURE_NODES.find((n) => n.branch === (closed ?? CULTURE_BRANCHES[0])?.id);
-  return node ? { kind: 'culture', id: node.id, locked: closed?.unlock ?? null } : { kind: 'none' };
+  return node ? { kind: 'culture', id: node.id, locked: closed?.unlock[state.village.id] ?? null } : { kind: 'none' };
 }
 
 function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {

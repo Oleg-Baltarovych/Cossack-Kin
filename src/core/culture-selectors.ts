@@ -340,7 +340,7 @@ export function cultureView(state: GameState): CultureView {
       id: b.id,
       nameKey: b.nameKey,
       unlockKey: b.unlockKey,
-      unlock: b.unlock,
+      unlock: b.unlock[state.village.id],
       open: cultureBranchOpen(b, state),
       nodes: CULTURE_NODES.filter((n) => n.branch === b.id).map(nodeView),
     })),

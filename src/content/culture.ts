@@ -13,22 +13,35 @@ import type { StoryTrigger } from './story.ts';
 export const CULTURE_BRANCH_IDS = ['music', 'customs'] as const;
 export type CultureBranchId = (typeof CULTURE_BRANCH_IDS)[number];
 
-/** When a branch opens: derived, not stored (ADR 013) — a monotone building condition, like a story trigger. */
+/**
+ * When a branch opens for buying: derived, not stored (ADR 013) — a monotone building condition, like a story trigger.
+ * Learned ranks count whatever it says (SPEC §3.6: culture is never lost — a new land resets the buildings it names).
+ */
 export type CultureUnlock = Extract<StoryTrigger, { readonly kind: 'building' | 'sich' }>;
 
 export interface CultureBranch {
   readonly id: CultureBranchId;
-  readonly unlock: CultureUnlock;
+  /** Per land: each land names its own building (land 1's tavern stands nowhere in land 2; M5-05). */
+  readonly unlock: Readonly<Record<VillageId, CultureUnlock>>;
   readonly nameKey: string;
   /** «Відкриється, коли…» on the locked branch (plan §0.1 П1). */
   readonly unlockKey: string;
 }
 
+const CHURCH: CultureUnlock = { kind: 'sich', id: 'church', level: 1 };
+
 export const CULTURE_BRANCHES: readonly CultureBranch[] = [
-  // Q5: with the first tavern level (S4–S6).
-  { id: 'music', unlock: { kind: 'building', id: 'tavern', level: 1 }, ...branchKeys('music') },
-  // Q4: the church stands — the trigger of the «Освячення Покрова» beat (content test).
-  { id: 'customs', unlock: { kind: 'sich', id: 'church', level: 1 }, ...branchKeys('customs') },
+  // Q5: with the first tavern level (S4–S6); land 2: its tavern, «Шинок на перевозі», level 1 alike.
+  {
+    id: 'music',
+    unlock: {
+      khortytsia: { kind: 'building', id: 'tavern', level: 1 },
+      'velykyi-luh': { kind: 'building', id: 'ferry', level: 1 },
+    },
+    ...branchKeys('music'),
+  },
+  // Q4: the church stands — the trigger of the «Освячення Покрова» beat (content test); every land's Sich has one.
+  { id: 'customs', unlock: { khortytsia: CHURCH, 'velykyi-luh': CHURCH }, ...branchKeys('customs') },
 ];
 
 /** Append only (saved in `culture`). Order: branch by branch, row by row. */

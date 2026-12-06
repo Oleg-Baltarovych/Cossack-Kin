@@ -1,6 +1,6 @@
 // Culture and hero actions (plan M4-05, SPEC §3.5 «Модель M4», ADR 013): `buyCulture` (one rank), `levelHero` (the
-// shared ×1/×10/×25/Max picker), their events and refusals, and the culture/hero sources of `modifierSources` — only
-// open branches and heroes that came count, a crafted save gains nothing. Every hero has his beat (M4-08), so every
+// shared ×1/×10/×25/Max picker), their events and refusals, and the culture/hero sources of `modifierSources` — learned
+// ranks always count (the unlock gates buying only, M5-05), heroes only once they came. Every hero has his beat (M4-08), so every
 // effect kind has its case (M4-06).
 import { describe, expect, it } from 'vitest';
 import { CULTURE_BRANCHES, CULTURE_NODES, type CultureNode, type CultureNodeId } from '../../../src/content/culture.ts';
@@ -13,6 +13,8 @@ import {
 } from '../../../src/content/effects.ts';
 import { HEROES, type HeroDef, type HeroId } from '../../../src/content/heroes.ts';
 import { landOf } from '../../../src/content/lands.ts';
+import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
+import { LUH_BUILDING_IDS, type LuhBuildingId } from '../../../src/content/villages/velykyi-luh.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
@@ -23,6 +25,7 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import {
   buildingMultOf,
   collectModifiers,
+  cultureBranchOpen,
   modifierSources,
   steadyModifiers,
   type Modifiers,
@@ -272,19 +275,49 @@ describe('a rank / a level changes exactly its fields by perRank (one case per e
   });
 });
 
-describe('a crafted save: a rank in a closed branch or a hero whose beat is unseen gains nothing', () => {
-  it('ranks in a closed branch: no culture source, the modifiers of a state without them', () => {
+describe('learned ranks always count (SPEC §3.6: culture is never lost); a hero whose beat is unseen gains nothing', () => {
+  it("ranks with the branch's unlock building gone (another land's tavern, a reset church) still count", () => {
     const maxed = Object.fromEntries(CULTURE_NODES.map((n) => [n.id, n.maxRank]));
     const closed = late({ church: 0, culture: maxed });
     const tavernLess = { ...closed, village: { ...closed.village, levels: { ...closed.village.levels, tavern: 0 } } };
-    expect(modifierSources(tavernLess).some((x) => x.source.kind === 'culture')).toBe(false);
-    expect(steadyModifiers(tavernLess)).toStrictEqual(steadyModifiers({ ...tavernLess, culture: {} }));
-    // Music open, customs closed: only music counts.
-    const kinds = new Set(
-      modifierSources(closed).flatMap((x) => (x.source.kind === 'culture' ? [nodeOf(x.source.id).branch] : [])),
+    expect(CULTURE_BRANCHES.every((b) => !cultureBranchOpen(b, tavernLess))).toBe(true);
+    const branches = new Set(
+      modifierSources(tavernLess).flatMap((x) => (x.source.kind === 'culture' ? [nodeOf(x.source.id).branch] : [])),
     );
-    expect([...kinds]).toEqual(['music']);
-    expect(CULTURE_BRANCHES.map((b) => b.id)).toContain('customs');
+    expect([...branches].sort()).toEqual(CULTURE_BRANCHES.map((b) => b.id).sort());
+    const culture = (x: GameState): unknown[] => modifierSources(x).filter((m) => m.source.kind === 'culture');
+    expect(culture(tavernLess)).toStrictEqual(culture(late({ culture: maxed })));
+    // Buying stays gated by the unlock.
+    expectRefused(tavernLess, { type: 'buyCulture', id: 'music.dumy' }, 'locked');
+  });
+
+  it("land 2 opens a branch by its own unlock (content per land): the ferry tavern, the land's church", () => {
+    const sich = createInitialState({ seed: 5, now: T0 }).village.sichLevels;
+    const luh = (levels: Partial<Record<LuhBuildingId, number>>, church: number) => ({
+      village: { id: 'velykyi-luh' as const, levels, sichLevels: { ...sich, church } },
+    });
+    const all = (lvl: number): Record<LuhBuildingId, number> =>
+      Object.fromEntries(LUH_BUILDING_IDS.map((id) => [id, lvl])) as Record<LuhBuildingId, number>;
+    const music = CULTURE_BRANCHES.find((b) => b.id === 'music');
+    const customs = CULTURE_BRANCHES.find((b) => b.id === 'customs');
+    if (!music || !customs) throw new Error('branches');
+    // Music: land 1's tavern stands nowhere in land 2. Customs: every land's Sich has its church (levels reset).
+    expect(music.unlock['velykyi-luh']).not.toEqual(music.unlock.khortytsia);
+    expect(cultureBranchOpen(music, luh({}, 0))).toBe(false);
+    const musicUnlock = music.unlock['velykyi-luh'];
+    expect(musicUnlock.kind).toBe('building');
+    if (musicUnlock.kind !== 'building') return;
+    expect(LUH_BUILDING_IDS as readonly string[]).toContain(musicUnlock.id);
+    expect(cultureBranchOpen(music, luh({ [musicUnlock.id]: musicUnlock.level }, 0))).toBe(true);
+    // Land 1's tavern stands nowhere in land 2.
+    expect(cultureBranchOpen(music, luh({ ...all(0), [musicUnlock.id]: musicUnlock.level - 1 }, 0))).toBe(false);
+    const customsUnlock = customs.unlock['velykyi-luh'];
+    expect(customsUnlock.kind).toBe('sich');
+    if (customsUnlock.kind !== 'sich') return;
+    const church = SICH_BUILDINGS.find((b) => b.id === customsUnlock.id)?.unlock;
+    const farm = church?.kind === 'farmAll' ? church.level : 0;
+    expect(cultureBranchOpen(customs, luh(all(farm), customsUnlock.level))).toBe(true);
+    expect(cultureBranchOpen(customs, luh(all(farm), customsUnlock.level - 1))).toBe(false);
   });
 
   it('a hero no seen beat brought: no hero source', () => {

@@ -431,7 +431,7 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
     }
   });
 
-  it('names culture and hero sources; a closed branch is not among them', () => {
+  it('names culture and hero sources; learned ranks of a closed branch count too (M5-05: culture is never lost)', () => {
     const s = late({ church: 0, culture: { 'music.dumy': 2, 'customs.toloka': 2 }, heroes: { otaman: 3 } });
     expect(modifierBreakdown(s, 'incomeMult').sources.map((x) => x.source)).toContainEqual({
       kind: 'culture',
@@ -443,8 +443,11 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
       share,
       shown: effectPercent(share),
     });
-    expect(modifierBreakdown(s, 'costMult').sources).toEqual([]);
-    expect(modifierBreakdown(s, 'costMult')).toMatchObject({ reducing: true, value: 1, base: 1 });
+    expect(modifierBreakdown(s, 'costMult').sources.map((x) => x.source)).toEqual([
+      { kind: 'culture', id: 'customs.toloka' },
+    ]);
+    expect(modifierBreakdown(s, 'costMult')).toMatchObject({ reducing: true, base: 1 });
+    expect(modifierBreakdown(s, 'costMult').value).toBeLessThan(1);
     expect(modifierBreakdown(s, 'offlineCapSec').unit).toBe('seconds');
   });
 });
