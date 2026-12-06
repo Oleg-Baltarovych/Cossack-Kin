@@ -7,15 +7,20 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEGACY_NODE_IDS } from '../../../src/content/legacy-tree.ts';
 import { NETS, TONE_IDS } from '../../../src/content/villages/velykyi-luh.ts';
-import { applyAction, type Action, type ActionResult } from '../../../src/core/actions.ts';
+import type { ActionResult, NetsAction, PrestigeAction } from '../../../src/core/actions.ts';
 import { decodeSave } from '../../../src/core/save/serialize.ts';
 import type { GameState } from '../../../src/core/state.ts';
+import { applyPrestige } from '../../../src/core/systems/prestige.ts';
+import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
 import { HOUR, bloomed, moved } from './prestige-states.ts';
 
 const FIXTURE = 'tests/fixtures/saves/v6-land2.json';
 
-/** The reducer under test for one prestige/nets action. */
-const run = (s: GameState, a: Action, now: number): ActionResult => applyAction(s, a, now);
+type Action = PrestigeAction | NetsAction;
+
+/** The reducer of the action's group (the digests were recorded through the single `applyAction`). */
+const run = (s: GameState, a: Action, now: number): ActionResult =>
+  a.type === 'setNets' || a.type === 'haulNets' ? applyNets(s, a, now) : applyPrestige(s, a, now);
 
 const digest = (r: ActionResult): string =>
   createHash('sha256')

@@ -17,7 +17,7 @@ import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { LUH_BUILDING_IDS, type LuhBuildingId } from '../../../src/content/villages/velykyi-luh.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import { bulkCost } from '../../../src/core/economy.ts';
@@ -91,7 +91,7 @@ const relDiff = (a: Big, b: Big): number => (b.isZero() ? (a.isZero() ? 0 : 1) :
 const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
 const NOW = T0 + 5000; // a gap: the refusal must still be the advanced state
 
-function expectRefused(s: GameState, action: Action, reason: string): void {
+function expectRefused(s: GameState, action: CoreAction, reason: string): void {
   const r = applyAction(s, action, NOW);
   const adv = advance(s, NOW);
   expect(r.state).toEqual(adv.state);
@@ -234,7 +234,7 @@ function before(e: Entity): GameState {
   need(e.def);
   return late({ culture });
 }
-const actionOf = (e: Entity): Action =>
+const actionOf = (e: Entity): CoreAction =>
   e.kind === 'node' ? { type: 'buyCulture', id: e.def.id } : { type: 'levelHero', id: e.def.id, mode: 1 };
 
 /** Every field of `m` as a flat map (`buildingMult.<id>` for the per-building one). */

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CHORES, type ChoreId } from '../../../src/content/quests.ts';
 import type { RaidTierId } from '../../../src/content/raids.ts';
 
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -20,7 +20,7 @@ const of = <T extends GameEvent['type']>(events: readonly GameEvent[], type: T):
   events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
 
 /** Applies `action` at `now`; throws when it is refused (a refusal here is a broken test setup). */
-function act(s: GameState, action: Action, now: number): { state: GameState; events: readonly GameEvent[] } {
+function act(s: GameState, action: CoreAction, now: number): { state: GameState; events: readonly GameEvent[] } {
   const r = applyAction(s, action, now);
   const no = of(r.events, 'ActionRejected')[0];
   if (no) throw new Error(`${action.type} refused: ${no.reason}`);

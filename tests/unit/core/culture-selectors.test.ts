@@ -9,7 +9,7 @@ import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { RELIC_IDS } from '../../../src/content/relics.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { KHORTYTSIA, KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import {
   cultureClaimable,
@@ -142,7 +142,7 @@ const previewOf = (s: GameState, o: Owner, kind: EffectKind): EffectPreview => {
   if (!e) throw new Error(`no ${kind} preview`);
   return e;
 };
-const actionOf = (o: Owner): Action =>
+const actionOf = (o: Owner): CoreAction =>
   o.kind === 'node' ? { type: 'buyCulture', id: o.id } : { type: 'levelHero', id: o.id, mode: 1 };
 
 /** Relative difference of two Big values (glory 1e15 − a price loses the low digits). */

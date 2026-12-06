@@ -4,6 +4,7 @@
 // state, `reset` from the new land's fresh start, `credit` paid first and then fresh, `grow` by its `how`), so the
 // table, the summary lines and the action cannot drift apart. `Resettled` / `LegacyBought` / `TributeClaimed` come
 // only from these actions; the tribute pool is a pure function of time (no `advance` breakpoint).
+// A lazy action group (ADR 020): `applyPrestige` is the reducer; nothing in the start chunk imports this module.
 import { LANDS, landOf, type LandDef, type VillageId } from '../../content/lands.ts';
 import { LEGACY_NODES, legacyPrice, type LegacyNodeId } from '../../content/legacy-tree.ts';
 import {
@@ -14,6 +15,7 @@ import {
   type ResettleRow,
 } from '../../content/prestige.ts';
 import { SICH_BUILDING_IDS } from '../../content/sich.ts';
+import { applyWith, type ActionResult, type PrestigeAction } from '../actions.ts';
 import { Big } from '../big.ts';
 import type { GameEvent, RejectReason } from '../events.ts';
 import { levelOf } from '../levels.ts';
@@ -251,4 +253,18 @@ export function buyLegacy(s: GameState, id: LegacyNodeId): Result | RejectReason
     },
     events: [{ type: 'LegacyBought', id, from: rank, to }],
   };
+}
+
+/** Applies a prestige action at `now` through the one action skeleton (`applyWith`). */
+export function applyPrestige(state: GameState, a: PrestigeAction, now: number): ActionResult {
+  return applyWith(state, now, a.type, (s) => {
+    switch (a.type) {
+      case 'resettle':
+        return resettle(s);
+      case 'buyLegacy':
+        return buyLegacy(s, a.id);
+      case 'claimTribute':
+        return claimTribute(s);
+    }
+  });
 }

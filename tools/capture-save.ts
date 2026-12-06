@@ -16,7 +16,9 @@ import { landOf } from '../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../src/content/legacy-tree.ts';
 import { RAIDS } from '../src/content/raids.ts';
 import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
-import { applyAction, type Action } from '../src/core/actions.ts';
+import { applyAction, type ActionResult, type CoreAction } from '../src/core/actions.ts';
+import { applyPrestige } from '../src/core/systems/prestige.ts';
+import { applyNets } from '../src/core/systems/village-mechanics/nets-actions.ts';
 import { encodeSave } from '../src/core/save/serialize.ts';
 import type { GameState } from '../src/core/state.ts';
 import { simulate } from './lib/balance/sim.ts';
@@ -52,22 +54,26 @@ function claimAll(start: GameState): GameState {
   return s;
 }
 const MIN_MS = 60_000;
-/** Applies `action` a minute after the last one; a refusal fails the capture (the fixture must be what play made). */
-function act(s: GameState, action: Action): GameState {
-  const r = applyAction(s, action, s.time.lastSeen + MIN_MS);
+/**
+ * Applies `reducer` (an action group's, ADR 020) a minute after the last action; a refusal fails the capture (the
+ * fixture must be what play made).
+ */
+function act(s: GameState, reducer: (s: GameState, now: number) => ActionResult): GameState {
+  const r = reducer(s, s.time.lastSeen + MIN_MS);
   const no = r.events.find((e) => e.type === 'ActionRejected');
-  if (no) throw new Error(`capture: ${action.type} refused (${JSON.stringify(no)})`);
+  if (no) throw new Error(`capture: action refused (${JSON.stringify(no)})`);
   return r.state;
 }
+const core = (a: CoreAction) => (s: GameState, now: number) => applyAction(s, a, now);
 /** The move to land 2 and its first minutes, all through the real actions (M5-08). */
 function toLand2(start: GameState): GameState {
-  let s = act(claimAll(start), { type: 'resettle' });
+  let s = act(claimAll(start), (x, now) => applyPrestige(x, { type: 'resettle' }, now));
   const cheapest = LEGACY_NODES.reduce((a, b) => (legacyPrice(b, 0) < legacyPrice(a, 0) ? b : a));
-  s = act(s, { type: 'buyLegacy', id: cheapest.id });
+  s = act(s, (x, now) => applyPrestige(x, { type: 'buyLegacy', id: cheapest.id }, now));
   const first = landOf(s.village.id).buildingIds[0];
   if (first === undefined) throw new Error('capture: a land without buildings');
-  s = act(s, { type: 'buyBuilding', id: first, mode: 'max' });
-  return act(s, { type: 'setNets', slot: 0, tone: TONE_IDS[0] });
+  s = act(s, core({ type: 'buyBuilding', id: first, mode: 'max' }));
+  return act(s, (x, now) => applyNets(x, { type: 'setNets', slot: 0, tone: TONE_IDS[0] }, now));
 }
 const final = claimAll(process.argv.includes('--land2') ? toLand2(played) : played);
 // A fixture of a raiding game carries raids: the bot keeps every open slot busy at the end of a session.

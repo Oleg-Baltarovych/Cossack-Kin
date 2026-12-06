@@ -9,7 +9,7 @@ import { REGIONS } from '../../../src/content/raids.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
 import { NETS, TONE_IDS, WATER, type ToneId } from '../../../src/content/villages/velykyi-luh.ts';
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction, type NetsAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -21,12 +21,12 @@ import { rewardAmount, rewardRates } from '../../../src/core/systems/reward.ts';
 import { questDay } from '../../../src/core/systems/quests.ts';
 import {
   netBaseDucats,
-  netPreview,
   netsStepAt,
   waterAt,
   waterChanges,
   type NetsState,
 } from '../../../src/core/systems/village-mechanics/nets.ts';
+import { applyNets, netPreview } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
 import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
@@ -66,7 +66,9 @@ const netsOf = (s: GameState): NetsState => {
   if (s.village.mechanic.kind !== 'nets') throw new Error('test: not a land of the nets');
   return s.village.mechanic;
 };
-const act = (s: GameState, a: Action, now = s.time.lastSeen) => applyAction(s, a, now);
+type Action = CoreAction | NetsAction;
+const act = (s: GameState, a: Action, now = s.time.lastSeen) =>
+  a.type === 'setNets' || a.type === 'haulNets' ? applyNets(s, a, now) : applyAction(s, a, now);
 const set = (slot: number, tone: ToneId): Action => ({ type: 'setNets', slot, tone });
 const haul = (slot: number): Action => ({ type: 'haulNets', slot });
 const rejected = (events: readonly GameEvent[]) =>

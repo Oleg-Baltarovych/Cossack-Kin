@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RELIC_IDS } from '../../../src/content/relics.ts';
 import type { RaidTierId } from '../../../src/content/raids.ts';
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createRng } from '../../../src/core/rng.ts';
@@ -37,8 +37,8 @@ function game(o: { infantry?: number; rngSeed?: number; slots?: readonly RaidSlo
   };
 }
 
-const start = (slot: number, tier: RaidTierId): Action => ({ type: 'startRaid', slot, tier });
-const claim = (slot: number): Action => ({ type: 'claimRaid', slot });
+const start = (slot: number, tier: RaidTierId): CoreAction => ({ type: 'startRaid', slot, tier });
+const claim = (slot: number): CoreAction => ({ type: 'claimRaid', slot });
 const of = <T extends GameEvent['type']>(events: readonly GameEvent[], type: T): Extract<GameEvent, { type: T }>[] =>
   events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
 const rejected = (events: readonly GameEvent[]): string | undefined => of(events, 'ActionRejected')[0]?.reason;
@@ -150,7 +150,7 @@ describe('startRaid (M3-05)', () => {
     const busy = applyAction(game(), start(0, 'h8'), T0).state;
     const later = T0 + 20 * MIN;
     const advanced = advance(busy, later).state;
-    const refusals: [Action, string][] = [
+    const refusals: [CoreAction, string][] = [
       [start(0, 'm5'), 'slotBusy'],
       [start(1, 'd1' as RaidTierId), 'range'],
       [claim(0), 'notReturned'],
@@ -329,7 +329,7 @@ describe('claimRaid (M3-05)', () => {
 });
 
 describe('claimRaid again: «Ще раз» as one action (M3-09 review, §0.1 П12)', () => {
-  const again = (slot: number): Action => ({ type: 'claimRaid', slot, again: true });
+  const again = (slot: number): CoreAction => ({ type: 'claimRaid', slot, again: true });
 
   it('grants the loot, then starts the same tier from the same slot — both event sets, one state', () => {
     const back = sentAndBack(game(), 1, 'm30');

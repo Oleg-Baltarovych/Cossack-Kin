@@ -4,7 +4,7 @@
 // live in src/platform; the store only takes `now`.
 // Every change goes through `tick` first, so the first click after a long absence counts that absence through
 // `applyOffline` (with its caps) — an action can never integrate an uncapped gap.
-import { applyAction, type Action } from './actions.ts';
+import { applyAction, type ActionResult, type CoreAction } from './actions.ts';
 import { autoBuyEveryMs, autoBuyStep } from './auto-buy.ts';
 import type { GameEvent } from './events.ts';
 import { resume as resumeCore, tick as tickCore } from './offline.ts';
@@ -13,8 +13,13 @@ import type { GameState } from './state.ts';
 export interface GameStore {
   /** The current state; the same object until something changes. */
   getState(): GameState;
-  /** Applies a player action at `now` (ms); returns its events (also delivered to `onEvent`). */
-  dispatch(action: Action, now: number): readonly GameEvent[];
+  /** Applies a start-chunk player action at `now` (ms); returns its events (also delivered to `onEvent`). */
+  dispatch(action: CoreAction, now: number): readonly GameEvent[];
+  /**
+   * Ticks to `now`, then applies `apply` (a reducer of a lazy action group, ADR 020: e.g.
+   * `(s, n) => applyPrestige(s, a, n)`) and commits; `dispatch` is `run` with `applyAction`.
+   */
+  run(apply: (state: GameState, now: number) => ActionResult, now: number): readonly GameEvent[];
   /** Moves time to `now` (the platform loop calls it at 10 Hz). */
   tick(now: number): readonly GameEvent[];
   /** The first tick after the page comes back or a save loads: also reports a clock set back (`clockBack`). */
@@ -69,6 +74,12 @@ export function createStore(initial: GameState): GameStore {
     return auto.length === 0 ? events : [...events, ...auto];
   };
 
+  const run = (apply: (s: GameState, now: number) => ActionResult, now: number): readonly GameEvent[] => {
+    const moved = tickCore(state, now);
+    const r = apply(moved.state, now);
+    return commit(r.state, [...moved.events, ...r.events]);
+  };
+
   return {
     getState: () => state,
     tick,
@@ -78,11 +89,8 @@ export function createStore(initial: GameState): GameStore {
       autoFrom = now;
       return commit(r.state, r.events);
     },
-    dispatch(action, now) {
-      const moved = tickCore(state, now);
-      const r = applyAction(moved.state, action, now);
-      return commit(r.state, [...moved.events, ...r.events]);
-    },
+    run,
+    dispatch: (action, now) => run((s, n) => applyAction(s, action, n), now),
     replace(next) {
       // A load or a reset: «Господар» starts its cadence again from the next tick.
       autoFrom = null;

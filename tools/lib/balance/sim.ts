@@ -23,7 +23,7 @@ import { PACING, type NoveltyKind } from '../../../src/content/pacing.ts';
 import { RAID_TIER_IDS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
 import type { RelicId } from '../../../src/content/relics.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { applyAction, type Action } from '../../../src/core/actions.ts';
+import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import type { Big } from '../../../src/core/big.ts';
 import { bulkCost, cost, tier, type Priced } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -306,7 +306,7 @@ function nextAction(
   prices: PriceCache,
   reviewCulture: boolean,
   heroesPressed: ReadonlySet<HeroId>,
-): Action | null {
+): CoreAction | null {
   const hire = hireCount(s, now);
   if (hire > 0) return { type: 'hire', n: hire };
   // Culture and heroes after the raids (claimed before the presses) and before the Sich (culture-policy.ts).
@@ -458,7 +458,7 @@ export function simulate(options: SimOptions): SimResult {
     }
   };
 
-  const act = (action: Action, t: number): { ok: boolean; noticeable: number } => {
+  const act = (action: CoreAction, t: number): { ok: boolean; noticeable: number } => {
     const r = applyAction(state, action, t);
     if (r.events.some((e) => e.type === 'ActionRejected')) return { ok: false, noticeable: 0 };
     logSpent(state, r.events);

@@ -12,7 +12,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type { Action } from '../../core/actions.ts';
+import type { ActionResult, CoreAction } from '../../core/actions.ts';
 import type { GameEvent } from '../../core/events.ts';
 import { Big } from '../../core/big.ts';
 import type { GameState } from '../../core/state.ts';
@@ -106,9 +106,18 @@ export function useGameHandle(): {
 }
 
 /** Dispatches a player action at the provider's `now`; returns its events (a tap shows its number from `Tapped`). */
-export function useAct(): (action: Action) => readonly GameEvent[] {
+export function useAct(): (action: CoreAction) => readonly GameEvent[] {
   const { store, now } = useGameContext();
-  return useCallback((action: Action) => store.dispatch(action, now()), [store, now]);
+  return useCallback((action: CoreAction) => store.dispatch(action, now()), [store, now]);
+}
+
+/**
+ * Sends an action of a lazy group (ADR 020) at the provider's `now`: the lazy chunk passes its own reducer, e.g.
+ * `send((s, n) => applyPrestige(s, { type: 'resettle' }, n))`; returns its events.
+ */
+export function useDispatchWith(): (apply: (state: GameState, now: number) => ActionResult) => readonly GameEvent[] {
+  const { store, now } = useGameContext();
+  return useCallback((apply: (state: GameState, now: number) => ActionResult) => store.run(apply, now()), [store, now]);
 }
 
 /**
