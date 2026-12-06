@@ -19,5 +19,7 @@
   "resettle.row.culture": "Culture",
   "resettle.row.heroes": "Heroes",
   "resettle.row.legacyTree": "Legacy tree",
-  "resettle.row.lands": "Lands of the kin"
+  "resettle.row.lands": "Lands of the kin",
+  "resettle.row.returnReport": "Earned while away",
+  "resettle.row.tribute": "Tribute of the lands of the kin"
 }

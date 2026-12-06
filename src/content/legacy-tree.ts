@@ -1,6 +1,6 @@
 // «Родове дерево» — the legacy tree (SPEC §3.6 «Модель M5»; ADR 018; plan M5-05, Q5, Q6). Bought with regalia, rank
-// by rank: a rank costs `base × growth^rank` regalia (rank = the ranks already bought; core rounds it, M5-08). No
-// prerequisites, the whole tree is shown, no respec. Ids are saved (`legacyTree`, save v6): append only, never rename.
+// by rank: a rank costs `legacyPrice(node, rank)` = ⌈base × growth^rank⌉ whole regalia (rank = the ranks already
+// bought). No prerequisites, the whole tree is shown, no respec. Ids are saved (`legacyTree`, save v6): append only, never rename.
 // No «+1 raid slot» node in M5 (Q6). Costs and effect sizes: гіпотеза for M5-10 (≈ 50 regalia from land 1's Bloom).
 import type { EffectKind } from './effects.ts';
 
@@ -10,20 +10,15 @@ const H = 3600; // s per hour
 export const LEGACY_NODE_IDS = ['glory', 'chest', 'harbor', 'steward'] as const;
 export type LegacyNodeId = (typeof LEGACY_NODE_IDS)[number];
 
-export const LEGACY = {
-  /**
-   * «Господар»: one level of the cheapest farm building every `autoBuySec[rank − 1]` s, only while the game is open
-   * (a store step, never `advance`: offline stays analytic, ADR 002), with a switch (`settings.autoBuy`, v6).
-   */
-  autoBuySec: [60, 30, 15],
-} as const;
-
 export type LegacyEffect =
   /** A modifier share or cap, like a culture rank: a source of kind `legacy` in `modifierSources` (M5-08). */
   | { readonly kind: Extract<EffectKind, 'income' | 'offlineCapSec'>; readonly perRank: number }
   /** «Скриня предків»: the new land begins with `perRank × rank × land.scale` more ducats (at `resettle`). */
   | { readonly kind: 'startDucats'; readonly perRank: number }
-  /** «Господар»: the auto-buy interval at each rank (`LEGACY.autoBuySec`). */
+  /**
+   * «Господар»: one level of the cheapest farm building every `everySec[rank − 1]` s, only while the game is open (a
+   * store step, never `advance`: offline stays analytic, ADR 002), with a switch (`settings.autoBuy`, v6).
+   */
   | { readonly kind: 'autoBuy'; readonly everySec: readonly number[] };
 
 export interface LegacyNode {
@@ -45,18 +40,17 @@ export const LEGACY_NODES: readonly LegacyNode[] = (
   [
     // «Слава роду»: +10 % of all income a rank.
     { id: 'glory', maxRank: 10, base: 10, growth: 1.5, effect: { kind: 'income', perRank: 0.1 } },
-    // «Скриня предків»: 10 first hay meadows of land 2 a rank (land 2's hay meadow costs 10 × scale).
+    // «Скриня предків»: +100 × land.scale ducats a rank at the move — ten times land 2's start purse (10 × scale).
     { id: 'chest', maxRank: 5, base: 5, growth: 2, effect: { kind: 'startDucats', perRank: 100 } },
     // «Тиха пристань»: +1 h of the offline cap. One rank: land 2 already reaches 23 h of the 24 h ceiling with its
     // passive and the deeper culture ranks (plan M5-05 «Вхід з M5-04»; content test).
     { id: 'harbor', maxRank: 1, base: 15, growth: 2, effect: { kind: 'offlineCapSec', perRank: H } },
     // «Господар»: auto-buy, faster each rank.
-    {
-      id: 'steward',
-      maxRank: LEGACY.autoBuySec.length,
-      base: 20,
-      growth: 2,
-      effect: { kind: 'autoBuy', everySec: LEGACY.autoBuySec },
-    },
+    { id: 'steward', maxRank: 3, base: 20, growth: 2, effect: { kind: 'autoBuy', everySec: [60, 30, 15] } },
   ] satisfies readonly NodeData[]
 ).map((n) => ({ ...n, nameKey: `legacy.${n.id}.name`, textKey: `legacy.${n.id}.text` }));
+
+/** Regalia for rank `rank` → `rank + 1` of `node`: whole regalia, rounded up. */
+export function legacyPrice(node: Pick<LegacyNode, 'base' | 'growth'>, rank: number): number {
+  return Math.ceil(node.base * node.growth ** rank);
+}

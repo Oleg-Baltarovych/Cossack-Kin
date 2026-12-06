@@ -19,5 +19,7 @@
   "resettle.row.culture": "Культура",
   "resettle.row.heroes": "Герої",
   "resettle.row.legacyTree": "Родове дерево",
-  "resettle.row.lands": "Землі роду"
+  "resettle.row.lands": "Землі роду",
+  "resettle.row.returnReport": "Здобуте за відсутності",
+  "resettle.row.tribute": "Данина земель роду"
 }
