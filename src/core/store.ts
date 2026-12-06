@@ -84,6 +84,8 @@ export function createStore(initial: GameState): GameStore {
       return commit(r.state, [...moved.events, ...r.events]);
     },
     replace(next) {
+      // A load or a reset: «Господар» starts its cadence again from the next tick.
+      autoFrom = null;
       commit(next, [{ type: 'StateReplaced' }]);
     },
     subscribe(listener) {

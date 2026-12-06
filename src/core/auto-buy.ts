@@ -25,11 +25,15 @@ export function autoBuyEveryMs(state: GameState): number | null {
   return null;
 }
 
-/** One auto-buy at `now`: the cheapest next level of the land if affordable (never a dearer one instead), else null. */
+/**
+ * One auto-buy at `now`: the cheapest next level of the land if affordable (never a dearer one instead), else null —
+ * also when the buy would be refused (the store commits only a real purchase). Priced at `lastSeen`, where
+ * `buyBuilding` acts (a clock behind never prices at an earlier moment).
+ */
 export function autoBuyStep(state: GameState, now: number): ActionResult | null {
   if (autoBuyEveryMs(state) === null) return null;
   const land = landOf(state.village.id);
-  const mult = collectModifiers(state, now).costMult;
+  const mult = collectModifiers(state, state.time.lastSeen).costMult;
   let id = null;
   let price: Big | null = null;
   for (const b of land.buildings) {
@@ -39,5 +43,6 @@ export function autoBuyStep(state: GameState, now: number): ActionResult | null 
     if (price === null || p.lt(price)) [id, price] = [b.id, p];
   }
   if (id === null || price === null || state.currencies.ducats.lt(price)) return null;
-  return applyAction(state, { type: 'buyBuilding', id, mode: 1 }, now);
+  const r = applyAction(state, { type: 'buyBuilding', id, mode: 1 }, now);
+  return r.events.some((e) => e.type === 'ActionRejected') ? null : r;
 }

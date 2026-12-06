@@ -66,6 +66,16 @@ describe('autoBuyStep (Q5)', () => {
     }
   });
 
+  it('a clock behind: prices and buys at lastSeen, as the buy action does', () => {
+    const s = steward(1);
+    const behind = s.time.lastSeen - 10 * SEC;
+    const { best } = cheapest(s);
+    if (!best) throw new Error('test setup');
+    const got = autoBuyStep(s, behind);
+    expect(got).toEqual(applyAction(s, { type: 'buyBuilding', id: best.id, mode: 1 }, behind));
+    expect(got?.events.some((e) => e.type === 'ActionRejected')).toBe(false);
+  });
+
   it('the cheapest unaffordable: nothing (it never buys a dearer one instead)', () => {
     const s0 = steward(1);
     const { price } = cheapest(s0);
@@ -101,6 +111,20 @@ describe('the store runs «Господар» while the game is open', () => {
     expect(autoBuyEveryMs(off)).toBeNull();
     const kept = applyAction(off, { type: 'setSettings', lang: 'en' }, s.time.lastSeen).state;
     expect(kept.settings.autoBuy).toBe(false);
+  });
+
+  it('a load (replace) starts the cadence again: no buy at the old due time', () => {
+    const s = steward(1);
+    const every = autoBuyEveryMs(s) ?? 0;
+    const store = createStore(s);
+    const t0 = s.time.lastSeen;
+    store.tick(t0 + 100);
+    store.tick(t0 + every - 100);
+    store.replace(s);
+    store.tick(t0 + every + 100);
+    expect(store.getState().stats.purchases).toBe(s.stats.purchases);
+    store.tick(t0 + 2 * every + 100);
+    expect(store.getState().stats.purchases).toBe(s.stats.purchases + 1);
   });
 
   it('the switch off: ticks never buy', () => {
