@@ -5,13 +5,14 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { driveGame } from '../../../src/platform/lifecycle.ts';
 import { createLoop } from '../../../src/platform/loop.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 let visibility: DocumentVisibilityState = 'visible';
 
 function farm(): GameState {
   const s = createInitialState({ seed: 3, now: T0 });
-  return { ...s, village: { ...s.village, levels: { ...s.village.levels, field: 10 } } };
+  return { ...s, village: withOwnLevels(s.village, { field: 10 }) };
 }
 
 function setVisibility(v: DocumentVisibilityState): void {

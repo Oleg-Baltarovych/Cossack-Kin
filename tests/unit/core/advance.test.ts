@@ -8,6 +8,8 @@ import { createRng, next } from '../../../src/core/rng.ts';
 import { collectModifiers, farmIncomeRate } from '../../../src/core/modifiers.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { stormStarts, windBreakpoints } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { withOwnLevels } from './land1.ts';
+import { land1, stormsOf } from './land1.ts';
 
 type WindChanged = Extract<GameEvent, { type: 'WindChanged' }>;
 const T0 = 1_763_400_000_000;
@@ -26,7 +28,7 @@ function midGame(seed: number, now = T0): GameState {
     story: { seen: [...STORY_BEAT_IDS] },
     army: { infantry: 12 },
     village: {
-      ...s.village,
+      ...land1(s.village),
       levels: { field: 40, garden: 35, apiary: 30, windmill: 27, potter: 20, smithy: 12, tavern: 8, fair: 2 },
       sichLevels: { ...s.village.sichLevels, walls: 6, kurins: 4, maidan: 3 },
     },
@@ -62,7 +64,7 @@ describe('advance(state, now) (M1-09)', () => {
     expect(windBreakpoints(s.seed, T0, end).length).toBeGreaterThan(5); // the wind really changed meanwhile
     expect(relDiff(ticked.currencies.ducats, once.currencies.ducats)).toBeLessThan(1e-3);
     expect(relDiff(ticked.currencies.glory, once.currencies.glory)).toBeLessThan(1e-3);
-    expect(ticked.village.mechanic.stormsSurvived).toBe(once.village.mechanic.stormsSurvived);
+    expect(stormsOf(ticked.village)).toBe(stormsOf(once.village));
   });
 
   it('additivity: a → b → c equals a → c (50 seeded cases)', () => {
@@ -80,7 +82,7 @@ describe('advance(state, now) (M1-09)', () => {
       const oneStep = advance(s, c).state;
       expect(relDiff(twoStep.currencies.ducats, oneStep.currencies.ducats)).toBeLessThan(1e-9);
       expect(relDiff(twoStep.currencies.glory, oneStep.currencies.glory)).toBeLessThan(1e-9);
-      expect(twoStep.village.mechanic.stormsSurvived).toBe(oneStep.village.mechanic.stormsSurvived);
+      expect(stormsOf(twoStep.village)).toBe(stormsOf(oneStep.village));
       expect(twoStep.time).toEqual(oneStep.time);
     }
   });
@@ -99,15 +101,14 @@ describe('advance(state, now) (M1-09)', () => {
     const end = T0 + 24 * HOUR;
     const withMill = midGame(5);
     const storms = stormStarts(withMill.seed, T0, end).length;
-    expect(advance(withMill, end).state.village.mechanic.stormsSurvived).toBe(storms);
+    expect(stormsOf(advance(withMill, end).state.village)).toBe(storms);
     const lowMill: GameState = {
       ...withMill,
       village: {
-        ...withMill.village,
-        levels: { ...withMill.village.levels, windmill: KHORTYTSIA.bloomGoal.windmillLevel - 1 },
+        ...withOwnLevels(withMill.village, { windmill: KHORTYTSIA.bloomGoal.windmillLevel - 1 }),
       },
     };
-    expect(advance(lowMill, end).state.village.mechanic.stormsSurvived).toBe(0);
+    expect(stormsOf(advance(lowMill, end).state.village)).toBe(0);
   });
 
   it('a new game earns nothing (no buildings, no army) but still moves its clock', () => {
@@ -128,7 +129,7 @@ describe('advance: review cases (M1-09)', () => {
   /** Only the windmill levelled: income swings with the wind (×0.5 / ×1 / ×3), so a wrong segment wind shows. */
   function millOnly(seed: number): GameState {
     const s = createInitialState({ seed, now: 0 });
-    return { ...s, village: { ...s.village, levels: { ...s.village.levels, windmill: 30 } } };
+    return { ...s, village: withOwnLevels(s.village, { windmill: 30 }) };
   }
   const rateAt = (s: GameState, t: number): number => farmIncomeRate(s, collectModifiers(s, t)).toNumber();
   const at = (s: GameState, t: number): GameState => ({ ...s, time: { lastSeen: t, maxSeen: t, created: t } });
@@ -158,7 +159,7 @@ describe('advance: review cases (M1-09)', () => {
 
   it('storm assertions are not vacuous: the seeds used do see storms', () => {
     expect(stormStarts(3, T0, T0 + 8 * HOUR).length).toBeGreaterThan(0);
-    expect(advance(midGame(3), T0 + 8 * HOUR).state.village.mechanic.stormsSurvived).toBeGreaterThan(0);
+    expect(stormsOf(advance(midGame(3), T0 + 8 * HOUR).state.village)).toBeGreaterThan(0);
     expect(stormStarts(5, T0, T0 + 24 * HOUR).length).toBeGreaterThan(0);
   });
 });

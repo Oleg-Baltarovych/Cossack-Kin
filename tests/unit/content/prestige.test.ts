@@ -9,31 +9,28 @@ import { EFFECT_FLOORS, EFFECT_KINDS, EFFECT_TARGETS, type EffectKind } from '..
 import { HEROES } from '../../../src/content/heroes.ts';
 import { LANDS, landOf, type LandDef } from '../../../src/content/lands.ts';
 import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
-import { PRESTIGE, RESETTLE, RESETTLE_PENDING_V6, type ResettleField } from '../../../src/content/prestige.ts';
+import { PRESTIGE, RESETTLE, type ResettleField } from '../../../src/content/prestige.ts';
 import { RELIC_DEFS } from '../../../src/content/relics.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 
 /** The field a `RESETTLE` row rules: `currencies.ducats` → `currencies`. */
 type TopOf<K> = K extends `${infer T}.${string}` ? T : K;
-type Pending = (typeof RESETTLE_PENDING_V6)[number];
 
 const EPS = 1e-9;
 const top = (k: string): string => k.split('.')[0] ?? k;
 const fieldsOf = (o: object): string[] => Object.keys(o).sort();
 
 describe('RESETTLE: a row for every field of the game state (SPEC §3.6 «Таблиця переносу»)', () => {
-  it('compile time: every GameState field has a row; every row names a GameState field or a pending v6 one', () => {
+  it('compile time: every GameState field has a row; every row names a GameState field', () => {
     expectTypeOf<Exclude<keyof GameState, TopOf<ResettleField>>>().toEqualTypeOf<never>();
-    expectTypeOf<Exclude<TopOf<ResettleField>, keyof GameState>>().toEqualTypeOf<Pending>();
+    expectTypeOf<Exclude<TopOf<ResettleField>, keyof GameState>>().toEqualTypeOf<never>();
   });
 
-  it('run time: the rows cover exactly the fields of a new game, plus the v6 fields still to come (M5-06)', () => {
+  it('run time: the rows cover exactly the fields of a new game (a new state field cannot come without its row)', () => {
     const state = createInitialState({ seed: 1, now: 1_000 });
     const tops = [...new Set(Object.keys(RESETTLE).map(top))];
-    // M5-06 adds these fields: then delete them from RESETTLE_PENDING_V6 (this line fails until you do).
-    for (const f of RESETTLE_PENDING_V6) expect(Object.keys(state), `${f} is in the state now`).not.toContain(f);
-    expect(tops.sort()).toEqual([...fieldsOf(state), ...RESETTLE_PENDING_V6].sort());
+    expect(tops.sort()).toEqual(fieldsOf(state));
   });
 
   it('a field ruled part by part has a row for each part and none for the whole', () => {

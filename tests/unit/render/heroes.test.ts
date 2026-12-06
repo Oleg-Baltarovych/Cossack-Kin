@@ -36,6 +36,7 @@ import {
 } from '../../../src/render/agents/sim.ts';
 import { connectWorld, heroesOf } from '../../../src/render/bridge.ts';
 import type { SceneState } from '../../../src/render/scene.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 const { paths: GRAPH, agents: SPAWNS } = KHORTYTSIA_WORLD;
@@ -270,7 +271,7 @@ function beforeKobzar(): GameState {
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(1e9) },
-    village: { ...s.village, levels: { ...s.village.levels, tavern: TAVERN } },
+    village: withOwnLevels(s.village, { tavern: TAVERN }),
     story: { seen: STORY_BEAT_IDS.filter((id) => id !== 'khortytsia.kobzar') },
     heroes: { otaman: 1, kharakternyk: 1 },
   };

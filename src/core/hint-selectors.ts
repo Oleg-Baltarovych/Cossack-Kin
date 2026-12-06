@@ -9,9 +9,10 @@ import { AFFORD } from '../content/hints.ts';
 import { landOf, type BuildingId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { offer, type BuyMode, type Offer } from './economy.ts';
-import { levelOf } from './levels.ts';
+import { levelOf, withLevel } from './levels.ts';
 import { collectModifiers, farmIncomeRate, sichUnlocked, steadyModifiers } from './modifiers.ts';
 import type { GameState } from './state.ts';
+import { isWindLand } from './systems/village-mechanics/wind.ts';
 import { gloryRate } from './systems/army.ts';
 
 export type AffordCurrency = 'ducats' | 'glory';
@@ -60,7 +61,7 @@ export function bestOffer(state: GameState, mode: BuyMode): BestOffer | null {
     if (o.count === 0) continue;
     const next: GameState = {
       ...state,
-      village: { ...state.village, levels: { ...state.village.levels, [b.id]: level + o.count } },
+      village: withLevel(state.village, b.id, level + o.count),
     };
     // The levels' own modifiers: a farm level can move a field (farm effects, a branch that opens).
     const gain = farmIncomeRate(next, steadyModifiers(next)).toNumber() - income;
@@ -94,7 +95,8 @@ export function timeToAfford(state: GameState, price: Big, currency: AffordCurre
 
 /** The time of `currency` depends on the wind (a windmill stands: its income is the breeze's, the real one varies). */
 export function affordApprox(state: GameState, currency: AffordCurrency): boolean {
-  return currency === 'ducats' && levelOf(state.village, landOf(state.village.id).mechanic.building) > 0;
+  const land = landOf(state.village.id);
+  return currency === 'ducats' && isWindLand(land) && levelOf(state.village, land.mechanic.building) > 0;
 }
 
 /**

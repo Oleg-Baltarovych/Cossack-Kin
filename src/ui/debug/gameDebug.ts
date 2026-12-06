@@ -21,6 +21,7 @@ import { advance } from '../../core/advance.ts';
 import { SICH_BUILDINGS } from '../../content/sich.ts';
 import { landOf } from '../../content/lands.ts';
 import { Big } from '../../core/big.ts';
+import { withLevels } from '../../core/levels.ts';
 import { createInitialState, LANGS, type GameState, type Lang } from '../../core/state.ts';
 import { newQuests } from '../../core/systems/quests.ts';
 import { dueBeats } from '../../core/systems/story.ts';
@@ -185,11 +186,7 @@ function showcase(s: GameState): GameState {
   return fedHost({
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(2.5e9), glory: Big.from(4_200) },
-    village: {
-      ...s.village,
-      levels: { ...s.village.levels, ...farm },
-      sichLevels: { ...s.village.sichLevels, ...sich },
-    },
+    village: { ...withLevels(s.village, farm), sichLevels: { ...s.village.sichLevels, ...sich } },
   });
 }
 
@@ -200,16 +197,16 @@ function showcase(s: GameState): GameState {
  */
 function atTier(s: GameState, n: number): GameState {
   const level = (levels: readonly number[]): number => (n === 0 ? 0 : (levels[Math.min(n, levels.length) - 1] ?? 0));
-  const levels = {
-    ...s.village.levels,
-    ...Object.fromEntries(landOf(s.village.id).buildingIds.map((id) => [id, level(TIER_LEVELS.farm)])),
-  };
-  const facts = { village: { ...s.village, levels } };
+  const village = withLevels(
+    s.village,
+    Object.fromEntries(landOf(s.village.id).buildingIds.map((id) => [id, level(TIER_LEVELS.farm)])),
+  );
+  const facts = { village };
   const sich = Object.fromEntries(
     SICH_BUILDINGS.map((b) => [b.id, sichUnlocked(b, facts) ? level(TIER_LEVELS.sich) : 0]),
   );
   // A full host on the scene (M2-19): the Sich's people at the tier shown — its guards, both fires — as with `showcase`.
-  return fedHost({ ...s, village: { ...s.village, levels, sichLevels: { ...s.village.sichLevels, ...sich } } });
+  return fedHost({ ...s, village: { ...village, sichLevels: { ...village.sichLevels, ...sich } } });
 }
 
 /**
@@ -349,8 +346,7 @@ export function presetState(preset: Preset, seed: number, now: number, tier = TO
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(48_500), glory: Big.from(140) },
     village: {
-      ...s.village,
-      levels: { ...s.village.levels, field: 32, garden: 26, apiary: 14, windmill: 10, potter: 3 },
+      ...withLevels(s.village, { field: 32, garden: 26, apiary: 14, windmill: 10, potter: 3 }),
       sichLevels: { ...s.village.sichLevels, kurins: 3, walls: 2, maidan: 1 },
     },
     army: { infantry: 6 },

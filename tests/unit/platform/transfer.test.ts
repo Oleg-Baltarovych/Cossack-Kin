@@ -3,6 +3,7 @@
 // typed reason that leaves the game and the slots exactly as they were. A success replaces the state (`StateReplaced`)
 // and writes it once, through the normal saver, into the slot that is not the newest. Reset removes only the game's own
 // keys and keeps the settings (Q12). Device prefs (`ck.prefs`, ADR 016) are never touched by either.
+import { START } from '../../../src/content/economy.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,8 @@ import { PREFS_KEY, webPrefs } from '../../../src/platform/prefs.ts';
 import { bootGame } from '../../../src/platform/saves.ts';
 import { webStorage } from '../../../src/platform/storage.ts';
 import { createTransfer, exportText, type TransferRefusal } from '../../../src/platform/transfer.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_800_000_000_000;
 const PREFS_TEXT = '{"v":1,"motion":"less","text":"large","vibration":false,"music":3,"sfx":9}';
@@ -47,7 +50,7 @@ function played(field: number, at = T0): GameState {
     ...s,
     time: { ...s.time, lastSeen: at, maxSeen: at },
     currencies: { ...s.currencies, ducats: Big.from(12_345) },
-    village: { ...s.village, levels: { ...s.village.levels, field } },
+    village: withOwnLevels(s.village, { field }),
   };
 }
 
@@ -114,7 +117,7 @@ describe('importGame (UI-05)', () => {
     const result = await g.transfer.importGame(exported, T0 + 10_000);
     expect(result).toEqual({ ok: true, saved: true });
     const s = g.store.getState();
-    expect([s.village.levels.field, s.seed]).toEqual([7, 11]);
+    expect([levelOf(s.village, 'field'), s.seed]).toEqual([7, 11]);
     // Resumed to `now` (the existing gates): the newer clock wins the next boot.
     expect(s.time.lastSeen).toBe(T0 + 10_000);
     expect(replaced(g.events)).toBe(1);
@@ -122,7 +125,7 @@ describe('importGame (UI-05)', () => {
     expect(g.kv.writes).toEqual(['ck.save_b']);
     expect(g.kv.data.get('ck.save_a')).toBe(encodeSave(played(2, T0 + 5_000), 1));
     const b = decodeSave(g.kv.data.get('ck.save_b') ?? '');
-    expect(b.ok && [b.state.village.levels.field, b.seq]).toEqual([7, 2]);
+    expect(b.ok && [levelOf(b.state.village, 'field'), b.seq]).toEqual([7, 2]);
     expect(g.kv.data.get(PREFS_KEY)).toBe(PREFS_TEXT);
     expect(g.kv.data.get('other')).toBe('keep');
   });
@@ -251,7 +254,7 @@ describe('importGame (UI-05)', () => {
       webStorage(() => g.kv),
       () => createInitialState({ seed: 1, now: T0 }),
     );
-    expect(again.state.village.levels.field).toBe(7);
+    expect(levelOf(again.state.village, 'field')).toBe(7);
   });
 
   it('the quest day never goes back across an import: a save from a later day keeps its day', async () => {
@@ -278,7 +281,7 @@ describe('importGame (UI-05)', () => {
     release();
     expect(await first).toEqual({ ok: true, saved: true });
     expect(g.store.getState().time.lastSeen).toBe(T0 + 9_000);
-    expect(g.store.getState().village.levels.field).toBe(7);
+    expect(levelOf(g.store.getState().village, 'field')).toBe(7);
     // Free again once done, also after a refusal.
     expect(await g.real.importGame('x')).toEqual({ ok: false, reason: 'json' });
     expect((await g.real.resetGame()).ok).toBe(true);
@@ -301,7 +304,7 @@ describe('importGame (UI-05)', () => {
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(await g.transfer.importGame(exportText(played(7)), T0 + 1_000)).toEqual({ ok: true, saved: false });
-    expect(g.store.getState().village.levels.field).toBe(7);
+    expect(levelOf(g.store.getState().village, 'field')).toBe(7);
     warn.mockRestore();
   });
 });
@@ -340,7 +343,7 @@ describe('resetGame (UI-05, Q12)', () => {
     const result = await g.transfer.resetGame(T0 + 1_000);
     expect(result).toEqual({ ok: true, saved: true });
     const s = g.store.getState();
-    expect(s.settings).toEqual({ lang: 'en', numberFormat: 'short', tzOffsetMin: 120 });
+    expect(s.settings).toEqual({ lang: 'en', numberFormat: 'short', tzOffsetMin: 120, autoBuy: START.autoBuy });
     const fresh = createInitialState({ seed: 4242, now: T0 + 1_000 });
     expect(JSON.stringify(s)).toBe(JSON.stringify({ ...fresh, settings: s.settings }));
     expect(s.story.seen).toEqual([]);

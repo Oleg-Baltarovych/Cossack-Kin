@@ -13,6 +13,7 @@ import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { closeBeat } from '../helpers/story.ts';
 import { waitReady } from '../helpers/world.ts';
 import { pickMode } from '../helpers/mode.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 const URL = '/?time=13:00&seed=7&ui=1';
 const FIXTURE = readFileSync('tests/fixtures/saves/v3.json', 'utf8').trim();
@@ -66,11 +67,11 @@ test.describe('M2-24 story beats and quests across a reload', () => {
     await page.getByRole('button', { name: 'Шторка' }).click();
 
     // The church opens once every farm building is at 25: the tavern and the fair are below it in the fixture.
-    const farm = (id: 'field' | 'tavern' | 'fair') => async () => (await gameState(page)).village.levels[id];
+    const farm = (id: 'field' | 'tavern' | 'fair') => async () => levelOf((await gameState(page)).village, id);
     await buyTo(page, /«Шинок»/, farm('tavern'), 25);
     await buyTo(page, /«Ярмарок»/, farm('fair'), 25);
     // The fixture's host is at the food limit: ten more field levels feed one more Cossack (the hire below).
-    await buyTo(page, /«Пшеничне поле»/, farm('field'), start.village.levels.field + 10);
+    await buyTo(page, /«Пшеничне поле»/, farm('field'), levelOf(start.village, 'field') + 10);
     await page.getByRole('tab', { name: 'Січ' }).click();
     await pickMode(page, '×1');
     const gloryBefore = (await gameState(page)).currencies.glory;
@@ -158,7 +159,7 @@ test.describe('M2-24 story beats and quests across a reload', () => {
     expect(bought, 'the field level is bought').toContain('BuildingUpgraded');
     expect(bought).not.toContain('StoryBeatReached');
     const acted = await gameState(page);
-    expect(acted.village.levels.field).toBe(before.village.levels.field + 1);
+    expect(levelOf(acted.village, 'field')).toBe(levelOf(before.village, 'field') + 1);
     expect(acted.story.seen).toEqual(before.story.seen);
     expect(acted.currencies.glory.eq(before.currencies.glory)).toBe(true);
   });

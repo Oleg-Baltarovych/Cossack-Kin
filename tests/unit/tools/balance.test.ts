@@ -21,6 +21,7 @@ import {
   simulate,
   type SimResult,
 } from '../../../tools/lib/balance/sim.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const HOUR = 3600_000;
 
@@ -35,7 +36,7 @@ describe('simulate (M1-14, SPEC §12.3)', () => {
     const initial = {
       ...s,
       currencies: { ...s.currencies, ducats: Big.ZERO },
-      village: { ...s.village, levels: { ...s.village.levels, field: 1 } },
+      village: withOwnLevels(s.village, { field: 1 }),
       quests: { ...s.quests, chain: { kind: 'done' as const } },
     };
     const r = simulate({ seed: 1, days: 1, taps: false, initial });
@@ -173,7 +174,7 @@ describe('story beats, «Наказ кошового» and chores in the sim (M2
     const initial = {
       ...s,
       currencies: { ...s.currencies, ducats: Big.ZERO },
-      village: { ...s.village, levels: { ...s.village.levels, field: 1 } },
+      village: withOwnLevels(s.village, { field: 1 }),
     };
     const r = simulate({ seed: 1, days: 1, taps: false, initial });
     expect(r.novelties.find((n) => n.kind === 'chainStep')).toMatchObject({

@@ -15,10 +15,10 @@ paths:
 - Never hard-code a balance number in a test (a retune breaks it): read it from the row / content.
 
 ## Unit specifics
-- Economy tests mark all story beats seen in their builders; a new debug preset joins `tests/unit/ui/debug-presets.test.ts` via `PRESETS` (every preset must be a state play can reach).
+- Economy tests mark all of their land's beats seen in their builders (`LAND1_BEAT_IDS`, `tests/unit/core/land1.ts`; save v6 refuses a beat of a land not lived in); a new debug preset joins `tests/unit/ui/debug-presets.test.ts` via `PRESETS` (every preset must be a state play can reach).
 - jsdom: React listens for `webkitAnimationEnd` — dispatch both `animationend` names; `checkVisibility` is missing; fake timers also fake rAF + `performance` (count frames with `vi.getTimerCount()`).
 - `tests/unit/lint/core-purity.test.ts` lints a virtual `src/core/…` path, so it applies `disableTypeChecked`; ESLint core-purity rules mirror `.claude/hooks/core-purity.mjs` — change both.
-- A hero in a test: mark his beat seen (all of `STORY_BEAT_IDS`) and store his level, as a save after his beat would; to see him arrive, leave his beat unseen and meet its trigger with an action.
+- A hero in a test: mark his beat seen (all of his land's beats, `LAND1_BEAT_IDS`) and store his level, as a save after his beat would; to see him arrive, leave his beat unseen and meet its trigger with an action.
 - A lazy chunk renders after the DOM atlas fetch settles: a test that checks icons by `data-icon` stubs `fetch` with a never-settling promise (a rejected one leaves no icon element at all).
 - Content/tool tests read frame names from generator metadata (`frameNames`), never from `public/atlases/` (CI runs tests before `pnpm sprites`).
 

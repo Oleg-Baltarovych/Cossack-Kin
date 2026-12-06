@@ -12,6 +12,7 @@ import { moreMenu, openMorePage } from '../helpers/more.ts';
 import { closeWelcome } from '../helpers/story.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady, waitReady } from '../helpers/world.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 declare global {
   interface Window {
@@ -52,7 +53,7 @@ test.describe('UI-16 export / import / refusals (AC 3)', () => {
     await saveGroup(settings).getByRole('button', { name: 'Зберегти файлом' }).click();
     const exported = readFileSync(await (await download).path(), 'utf8');
     const before = await gameState(page);
-    expect(before.village.levels.field).toBe(1);
+    expect(levelOf(before.village, 'field')).toBe(1);
 
     // Play on: the number format and a second field, so the live game no longer equals the file.
     await dispatch(page, { type: 'setSettings', numberFormat: 'short' });

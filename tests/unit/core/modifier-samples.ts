@@ -7,6 +7,7 @@ import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { createRng, next, type Rng } from '../../../src/core/rng.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { land1 } from './land1.ts';
 
 export const T0 = 1_763_400_000_000;
 export const DAY = 24 * 3600 * 1000;
@@ -34,12 +35,12 @@ export function randomState(seed: number): Sample {
   const int = draws(seed);
   const s = createInitialState({ seed, now: T0 });
   const floor = int(40);
-  const levels = { ...s.village.levels };
+  const levels = { ...land1(s.village).levels };
   for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = floor + int(60);
   const sichLevels = { ...s.village.sichLevels };
   for (const id of SICH_BUILDING_IDS) sichLevels[id] = int(50);
   const relics = GOLDEN_RELICS.filter((_, i) => (seed >> i) % 2 === 1);
-  return { state: { ...s, relics, village: { ...s.village, levels, sichLevels } }, now: T0 + int(30 * DAY) };
+  return { state: { ...s, relics, village: { ...land1(s.village), levels, sichLevels } }, now: T0 + int(30 * DAY) };
 }
 
 export const SAMPLES: readonly Sample[] = Array.from({ length: STATES }, (_, i) => randomState(i + 1));

@@ -18,12 +18,15 @@ export interface BloomStatus {
 /** What bloom reads: the land only (the v1 → v2 migration checks it on a raw save). */
 export type BloomFacts = { readonly village: Pick<VillageState, 'id' | 'levels' | 'sichLevels' | 'mechanic'> };
 
-/**
- * The land's own goal (SPEC §3.7): a v5 village is in a land of the wind, whose goal is storms (the type says so);
- * land 2's catch comes with its nets (M5-06, M5-07).
- */
-function goalMet(village: BloomFacts['village'], goal: LandDef<BloomFacts['village']['id']>['bloomGoal']): boolean {
-  return village.mechanic.stormsSurvived >= goal.storms;
+/** The land's own goal (SPEC §3.7): storms weathered (land 1) or catch hauled (land 2), read from its mechanic state. */
+function goalMet(village: BloomFacts['village'], goal: LandDef['bloomGoal']): boolean {
+  const m = village.mechanic;
+  switch (goal.kind) {
+    case 'storms':
+      return m.kind === 'wind' && m.stormsSurvived >= goal.storms;
+    case 'catch':
+      return m.kind === 'nets' && m.catchTotal >= goal.n;
+  }
 }
 
 export function bloomStatus(state: BloomFacts): BloomStatus {

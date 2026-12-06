@@ -1,8 +1,9 @@
 // Raid actions (plan M3-05, SPEC §3.4, ADR 012): startRaid / claimRaid / claimAllRaids — the roll comes from the state
+import { LAND1_BEAT_IDS } from './land1.ts';
 // advanced to `now` and is stored as rolled; the claim grants exactly what was rolled (shown = granted); refusals leave
 // the state as it is and say why; the start time is the effective time (never a raw clock behind the game's time).
 import { describe, expect, it } from 'vitest';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+
 import { RELIC_IDS } from '../../../src/content/relics.ts';
 import type { RaidTierId } from '../../../src/content/raids.ts';
 import { applyAction, type Action } from '../../../src/core/actions.ts';
@@ -12,6 +13,7 @@ import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { chainSteps, questDay } from '../../../src/core/systems/quests.ts';
 import { previewRaid, raidBoard, rollRaid, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const MIN = 60_000;
@@ -27,8 +29,8 @@ function game(o: { infantry?: number; rngSeed?: number; slots?: readonly RaidSlo
     ...s,
     rng: createRng(o.rngSeed ?? 3),
     time: { lastSeen: at, maxSeen: at, created: T0 },
-    story: { seen: [...STORY_BEAT_IDS] },
-    village: { ...s.village, levels: { ...s.village.levels, field: 30, garden: 12, windmill: 8 } },
+    story: { seen: [...LAND1_BEAT_IDS] },
+    village: withOwnLevels(s.village, { field: 30, garden: 12, windmill: 8 }),
     army: { infantry: o.infantry ?? 2000 },
     stats: { ...s.stats, hires: o.infantry ?? 2000 },
     raids: { slots: o.slots ?? [IDLE, IDLE, IDLE], rumorDay: -1, pity: 0 },
@@ -67,14 +69,15 @@ function dayWithH4Change(): GameState {
 }
 
 describe('startRaid (M3-05)', () => {
-  it('stores what rollRaid rolls on the state advanced to now: the roll, the RNG, pity, rumorDay; raidsSent + 1', () => {
+  it('stores what rollRaid rolls on the state advanced to now: the roll, the RNG, rumorDay; raidsSent + 1; pity kept', () => {
     const s = game();
     const now = T0 + 10 * MIN;
     const want = rollRaid(advance(s, now).state, 'h1', now);
     const r = applyAction(s, start(1, 'h1'), now);
     expect(r.state.raids.slots).toEqual([IDLE, { kind: 'running', raid: want.roll }, IDLE]);
     expect(r.state.rng).toEqual(want.rng);
-    expect(r.state.raids.pity).toBe(want.pity);
+    // v6 (Q15): the pity moves on the claim, never at the start.
+    expect(r.state.raids.pity).toBe(s.raids.pity);
     expect(r.state.raids.rumorDay).toBe(want.rumorDay);
     expect(r.state.stats.raidsSent).toBe(1);
     expect(want.roll.startedAt).toBe(now);
@@ -183,7 +186,12 @@ describe('startRaid (M3-05)', () => {
 
   it('clock set back: the raid starts at the effective time (lastSeen), and the save gate accepts the state', () => {
     // created = lastSeen: a raw `now` before it would be below `created` and the gate would refuse its own save.
-    const s = { ...game({ at: T0 + HOUR }), time: { lastSeen: T0 + HOUR, maxSeen: T0 + 2 * HOUR, created: T0 + HOUR } };
+    const s = {
+      ...game({ at: T0 + HOUR }),
+      time: { lastSeen: T0 + HOUR, maxSeen: T0 + 2 * HOUR, created: T0 + HOUR },
+      // A game created then (v6: the tribute pool starts at its creation at the earliest).
+      tribute: { claimedAt: T0 + HOUR },
+    };
     const r = applyAction(s, start(0, 'h1'), T0 - DAY);
     const raid = rollIn(r.state, 0);
     expect(raid.startedAt).toBe(T0 + HOUR);

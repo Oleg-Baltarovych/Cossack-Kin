@@ -12,6 +12,7 @@ import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { NBSP } from '../../../src/i18n/index.ts';
 import { pickMode } from './pickMode.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -23,7 +24,7 @@ function makeState(over: { ducats: number; field: number; infantry?: number; lan
   return {
     ...s,
     currencies: { ...s.currencies, ducats: Big.from(over.ducats) },
-    village: { ...s.village, levels: { ...s.village.levels, field: over.field } },
+    village: withOwnLevels(s.village, { field: over.field }),
     army: { infantry: over.infantry ?? 0 },
     settings: { ...s.settings, lang: over.lang ?? 'uk' },
   };

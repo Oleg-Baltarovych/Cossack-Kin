@@ -18,6 +18,8 @@
 - **Gate:** building ids must be the land's own; mechanic kind must match the id; completed lands unique, below the current land's number, in order; `stats.resettles = completedVillages.length`; `regalia ≤ regaliaEarned`; legacy ranks `1…maxRank`, unknown ids dropped; `created ≤ tribute.claimedAt ≤ lastSeen`; net slots like raid slots (fixed length, closed slots `idle`, exact tone duration, time bounds, `set|ready` ≤ `netsSet − netsHauled`); culture ranks ≤ the overall `maxRankByLand` maximum (Q11).
 - **Lazy land data:** land strings live in `i18n/locales/land.<id>.{uk,en}.json` (`addStrings`), loaded at boot for the saved land before the first frame and prefetched at bloom; the world layout/paths of a land are imported dynamically by render. Only the economy numbers of a land are in the start chunk.
 
+- **As built (M5-06):** the gate takes «completed» as exactly the lands before the current one, in road order — this also rules out the rejected Q9 alternative (re-founding land 2 after leaving it). Regalia, legacy ranks, `catchTotal` and `netsSet` are bounded only loosely (held ≤ earned, Σ ranks ≤ counter, catch per net ≤ the richest water) by design: the threat model is local-only (an export is trusted, SPEC §9.5); revisit if regalia ever become purchasable.
+
 ## Alternatives considered
 - One flat `levels: Record<BuildingId, number>` over all lands — illegal states representable (Khortytsia ids in land 2).
 - Keeping every land's strings eager — breaks the start ceiling by several KB per land.

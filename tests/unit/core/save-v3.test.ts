@@ -201,7 +201,7 @@ describe('validateState: quests and the time zone (M2-23)', () => {
   it('tzOffsetMin: whole minutes within UTC−12…+14', () => {
     const tz = (v: unknown): unknown => ({
       ...plain(),
-      settings: { lang: 'uk', numberFormat: 'words', tzOffsetMin: v },
+      settings: { lang: 'uk', numberFormat: 'words', tzOffsetMin: v, autoBuy: true },
     });
     expect(reason(tz(-720))).toBe('ok');
     expect(reason(tz(840))).toBe('ok');

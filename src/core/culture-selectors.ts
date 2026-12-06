@@ -43,7 +43,7 @@ import type { GameState } from './state.ts';
 import { armyPower, gloryRate } from './systems/army.ts';
 import { culturePrereqMet, culturePrice } from './systems/culture.ts';
 import { MS_PER_SEC, previewRaid } from './systems/raids.ts';
-import { windLookAt } from './systems/village-mechanics/wind.ts';
+import { isWindLand, windLookAt } from './systems/village-mechanics/wind.ts';
 
 /** How a share reads: a percent (`effectPercent`) or seconds (the caps; the UI formats a duration). */
 export type ShareUnit = 'percent' | 'seconds';
@@ -461,7 +461,8 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
   if (typeof field === 'string') {
     return { ...common, reducing: reducingField(field), base: bare[field], wind: 1, value: mods[field] };
   }
-  const wind = field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
+  const wind =
+    isWindLand(land) && field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
   return {
     ...common,
     reducing: false,

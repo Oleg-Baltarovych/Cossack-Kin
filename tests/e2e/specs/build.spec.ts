@@ -20,6 +20,7 @@ import { gotoReady, readStats } from '../helpers/world.ts';
 // Type-only: the window.__CK_GAME__ declaration.
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { pickMode } from '../helpers/mode.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 const T0 = new Date('2026-06-01T10:00:00Z').getTime();
 const FRAME_MS = 16;
@@ -121,7 +122,7 @@ test.describe('M2-12 construction and tiers', () => {
 
       await page.getByRole('button', { name: /Пшеничне поле/ }).click();
       // The economy never waits for the animation.
-      expect((await gameState(page)).village.levels.field).toBe(1);
+      expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
 
       await advance(page, SETTLE_MS); // the build starts at this frame
       const frames: Buffer[] = [];
@@ -166,7 +167,7 @@ test.describe('M2-12 construction and tiers', () => {
 
       await pickMode(page, '×10');
       await page.getByRole('button', { name: /Пшеничне поле/ }).click();
-      expect((await gameState(page)).village.levels.field).toBe(11);
+      expect(levelOf((await gameState(page)).village, 'field')).toBe(11);
       const banner = tierBanner(page);
       await expect(banner).toHaveText('Пшеничне поле — тір II');
       await expect(banner).toHaveAttribute('aria-live', 'polite');
@@ -221,7 +222,7 @@ test.describe('M2-12 construction and tiers', () => {
     const before = region(await shot(page, testInfo, 'still-0-empty'), rows);
 
     await page.getByRole('button', { name: /Пшеничне поле/ }).click();
-    expect((await gameState(page)).village.levels.field).toBe(1);
+    expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
     await advance(page, SETTLE_MS); // the build starts
     await advance(page, 40);
     const stage = region(await shot(page, testInfo, 'still-1-stage0'), rows);

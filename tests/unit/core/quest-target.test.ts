@@ -10,6 +10,7 @@ import { applyAction } from '../../../src/core/actions.ts';
 import { firstBuyTarget, questTarget, stripQuestKind, type QuestTarget } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { raidTier, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -110,7 +111,7 @@ describe('questTarget: chain steps (M3-15)', () => {
     const s = onStep(game(), church);
     expect(questTarget(s, 'chain')).toEqual({ kind: 'sich', id: 'church', locked: { kind: 'farmAll', level: 25 } });
     const levels = Object.fromEntries(Object.keys(s.village.levels).map((id) => [id, 25]));
-    const open = { ...s, village: { ...s.village, levels: { ...s.village.levels, ...levels } } };
+    const open = { ...s, village: withOwnLevels(s.village, { ...levels }) };
     expect(questTarget(open, 'chain')).toEqual({ kind: 'sich', id: 'church', locked: null });
     // A building of a later land (hidden in land 1): its land.
     const hidden = {

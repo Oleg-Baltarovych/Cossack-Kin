@@ -6,6 +6,7 @@ import { validateState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { closeWelcome } from '../helpers/story.ts';
 import { waitReady } from '../helpers/world.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 
 const URL = '/?time=13:00&seed=3&ui=1';
 
@@ -25,13 +26,13 @@ test.describe('M1-13 saves', () => {
     await closeWelcome(page);
     await page.getByRole('button', { name: /Пшеничне поле/ }).click();
     const before = await gameState(page);
-    expect(before.village.levels.field).toBe(1);
+    expect(levelOf(before.village, 'field')).toBe(1);
 
     await page.reload();
     await waitReady(page);
     const after = await gameState(page);
     expect(after.seed).toBe(before.seed);
-    expect(after.village.levels.field).toBe(1);
+    expect(levelOf(after.village, 'field')).toBe(1);
     expect(after.stats.purchases).toBe(1);
     // The fields kept earning between the save and the check: never less than what was saved.
     expect(after.currencies.ducats.gte(before.currencies.ducats)).toBe(true);
@@ -51,6 +52,6 @@ test.describe('M1-13 saves', () => {
     await expect(notice).toBeVisible();
     await notice.getByRole('button', { name: 'Зрозуміло' }).click();
     await expect(notice).toBeHidden();
-    expect((await gameState(page)).village.levels.field).toBe(0);
+    expect(levelOf((await gameState(page)).village, 'field')).toBe(0);
   });
 });

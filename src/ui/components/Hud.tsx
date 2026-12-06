@@ -214,11 +214,13 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
             }}
           />
         </ul>
-        {/* The wind: its icon only, over the рушник (Q19); the word is for screen readers. */}
-        <p className={styles.wind}>
-          <Icon id={`wind-${v.wind}`} />
-          <span className={styles.exact}>{t('ui.hud.wind', { wind: t(`wind.${v.wind}`) })}</span>
-        </p>
+        {/* The wind: its icon only, over the рушник (Q19); the word is for screen readers. None in a land without wind. */}
+        {v.wind !== null && (
+          <p className={styles.wind}>
+            <Icon id={`wind-${v.wind}`} />
+            <span className={styles.exact}>{t('ui.hud.wind', { wind: t(`wind.${v.wind}`) })}</span>
+          </p>
+        )}
         <ul className={styles.side}>
           <HudButton
             chip="defence"

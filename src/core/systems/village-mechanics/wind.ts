@@ -3,12 +3,27 @@
 // slots merge, so a wind lasts a whole number of slots. Nothing is stored: online ticks and offline integrate the same
 // schedule (no RNG cursor), and `windBreakpoints` / `stormStarts` give the change points `advance` cuts its segments at.
 // Times are milliseconds (epoch), like `now` everywhere in the core.
-import type { LandDef } from '../../../content/lands.ts';
+import { landOf, type LandDef, type VillageId } from '../../../content/lands.ts';
 import { KHORTYTSIA, type WindLevel, type WindLook } from '../../../content/villages/khortytsia.ts';
 import { hashUnit } from '../../rng.ts';
+import type { VillageState } from '../../state.ts';
 
 /** A land whose mechanic is the wind (ADR 019: the mechanic kind narrows the land's record). */
 export type WindLand = Extract<LandDef, { readonly mechanic: { readonly kind: 'wind' } }>;
+
+/** The village mechanic state of a land of the wind (save v1+): storms weathered with the windmill up. */
+export interface WindState {
+  readonly kind: 'wind';
+  readonly stormsSurvived: number;
+}
+
+/** A village of a land of the wind (save v6: narrows the village by its mechanic). */
+export type WindVillage = Extract<VillageState, { readonly mechanic: WindState }>;
+
+/** Whether `village` is in a land of the wind (its mechanic state counts storms). */
+export function isWindVillage(village: VillageState): village is WindVillage {
+  return village.mechanic.kind === 'wind';
+}
 
 /** Whether `land`'s mechanic is the wind. */
 export function isWindLand(land: LandDef): land is WindLand {
@@ -35,6 +50,16 @@ function slotLook(seed: number, index: number, village: WindLand): WindLook {
 /** The wind look (level and windmill multiplier) at time `t`. */
 export function windLookAt(seed: number, t: number, village: WindLand = KHORTYTSIA): WindLook {
   return slotLook(seed, Math.floor(t / slotMs(village)), village);
+}
+
+/** The wind of the moment (at `lastSeen`) in the land of `state`; null in a land without wind (land 2). */
+export function windLevelOf(state: {
+  readonly seed: number;
+  readonly time: { readonly lastSeen: number };
+  readonly village: { readonly id: VillageId };
+}): WindLevel | null {
+  const land = landOf(state.village.id);
+  return isWindLand(land) ? windAt(state.seed, state.time.lastSeen, land) : null;
 }
 
 /** The wind level at time `t`. */

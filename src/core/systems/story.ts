@@ -27,7 +27,7 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
     case 'raidsWon':
       return facts.stats.raidsWon >= t.count;
     case 'storms':
-      return facts.village.mechanic.stormsSurvived >= t.count;
+      return facts.village.mechanic.kind === 'wind' && facts.village.mechanic.stormsSurvived >= t.count;
     case 'catch':
     case 'mechanicStep':
       // Land 2's nets (M5-07): a v5 village is in a land of the wind, which has neither (no beat of land 1 asks).

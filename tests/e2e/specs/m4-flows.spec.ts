@@ -15,9 +15,10 @@ import { createInitialState, validateState, type GameState } from '../../../src/
 import type { RaidRoll } from '../../../src/core/systems/raids.ts';
 import { raidTier } from '../../../src/core/systems/raids.ts';
 import { HEROES } from '../../../src/content/heroes.ts';
-import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
+import { STORY_BEATS } from '../../../src/content/story.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { waitReady } from '../helpers/world.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 
 test.use({ timezoneId: 'UTC' });
 test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
@@ -28,7 +29,9 @@ const SETTLE_MS = 1000;
 const ARMY = 1000;
 const FULL = 'Шторка';
 
-const allBeatsExcept = (skip: string) => STORY_BEAT_IDS.filter((id) => id !== skip);
+/** Land 1's beats (save v6: another land's beat cannot be seen here — the gate refuses it). */
+const LAND1_BEATS = STORY_BEATS.filter((b) => b.land === 'khortytsia').map((b) => b.id);
+const allBeatsExcept = (skip: string) => LAND1_BEATS.filter((id) => id !== skip);
 
 function fresh(): GameState {
   return createInitialState({ seed: SEED, now: T0 });
@@ -91,8 +94,7 @@ test.describe('M4-17 hero by play', () => {
     const state: GameState = {
       ...s0,
       village: {
-        ...s0.village,
-        levels: { ...s0.village.levels, field: 30 },
+        ...withLevels(s0.village, { field: 30 }),
         sichLevels: { ...s0.village.sichLevels, maidan: 9 },
       },
       army: { infantry: ARMY },
@@ -139,9 +141,9 @@ test.describe('M4-17 a node is a source', () => {
     // Tavern open (the «Музика» branch), the root learned by the core so the node of row 2 is open to learn.
     const base: GameState = {
       ...s0,
-      village: { ...s0.village, levels: { ...s0.village.levels, tavern: 1 } },
+      village: withLevels(s0.village, { tavern: 1 }),
       currencies: { ...s0.currencies, glory: Big.from(1e9) },
-      story: { seen: [...STORY_BEAT_IDS] },
+      story: { seen: [...LAND1_BEATS] },
     };
     const state = act(base, { type: 'buyCulture', id: 'music.dumy' }, 'CultureBought');
     await openGame(page, state, T0 + SETTLE_MS);
@@ -177,9 +179,9 @@ test.describe('M4-17 reload keeps culture and heroes', () => {
     const s0 = fresh();
     let state: GameState = {
       ...s0,
-      village: { ...s0.village, levels: { ...s0.village.levels, tavern: 1 } },
+      village: withLevels(s0.village, { tavern: 1 }),
       currencies: { ...s0.currencies, glory: Big.from(1e9) },
-      story: { seen: [...STORY_BEAT_IDS] },
+      story: { seen: [...LAND1_BEATS] },
       heroes: { otaman: 3, kobzar: 2 },
       // The save gate: the counters are at least the ranks and levels held (otaman 2 + kobzar 1).
       stats: { ...s0.stats, heroLevels: 3 },
@@ -265,7 +267,7 @@ function armyState(heroes: GameState['heroes']): GameState {
       hires: ARMY,
       heroLevels: Object.values(heroes).reduce((n, level) => n + level - 1, 0),
     },
-    story: { seen: [...STORY_BEAT_IDS] },
+    story: { seen: [...LAND1_BEATS] },
     heroes,
   };
 }

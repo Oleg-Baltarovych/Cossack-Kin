@@ -1,3 +1,5 @@
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from './land1.ts';
 import { describe, expect, it } from 'vitest';
 import { SAVE } from '../../../src/content/numbers.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -16,7 +18,7 @@ function game(over: { ducats?: number; lastSeen?: number; field?: number } = {})
     ...s,
     time: { ...s.time, lastSeen, maxSeen: Math.max(lastSeen, s.time.maxSeen) },
     currencies: { ...s.currencies, ducats: Big.from(over.ducats ?? 1234.5) },
-    village: { ...s.village, levels: { ...s.village.levels, field: over.field ?? 12 } },
+    village: withOwnLevels(s.village, { field: over.field ?? 12 }),
   };
 }
 
@@ -129,14 +131,14 @@ describe('chooseSave: two rotating slots (M1-13)', () => {
     const replaced = encodeSave(game({ lastSeen: T0 + 60_000, field: 11 }), 41);
     const written = encodeSave(game({ lastSeen: T0, field: 10 }), 42);
     const r = chooseSave(replaced, written);
-    expect(r.kind === 'loaded' && [r.slot, r.state.village.levels.field, r.seq]).toEqual(['b', 10, 42]);
+    expect(r.kind === 'loaded' && [r.slot, levelOf(r.state.village, 'field'), r.seq]).toEqual(['b', 10, 42]);
     const s = chooseSave(written, replaced);
-    expect(s.kind === 'loaded' && [s.slot, s.state.village.levels.field]).toEqual(['a', 10]);
+    expect(s.kind === 'loaded' && [s.slot, levelOf(s.state.village, 'field')]).toEqual(['a', 10]);
   });
 
   it('equal seq (saves written outside the saver, e.g. seeded by hand): the later lastSeen, whichever slot it is in', () => {
     const r = chooseSave(older, newer);
-    expect(r.kind === 'loaded' && [r.slot, r.state.village.levels.field, r.fallback]).toEqual(['b', 11, false]);
+    expect(r.kind === 'loaded' && [r.slot, levelOf(r.state.village, 'field'), r.fallback]).toEqual(['b', 11, false]);
     const s = chooseSave(newer, older);
     expect(s.kind === 'loaded' && s.slot).toBe('a');
   });
@@ -205,9 +207,9 @@ describe('save safety (M1-13 security + platform review)', () => {
     const first = encodeSave(game({ field: 1 }), 7);
     const second = encodeSave(game({ field: 2 }), 8);
     const r = chooseSave(second, first);
-    expect(r.kind === 'loaded' && [r.slot, r.state.village.levels.field]).toEqual(['a', 2]);
+    expect(r.kind === 'loaded' && [r.slot, levelOf(r.state.village, 'field')]).toEqual(['a', 2]);
     const s = chooseSave(first, second);
-    expect(s.kind === 'loaded' && [s.slot, s.state.village.levels.field]).toEqual(['b', 2]);
+    expect(s.kind === 'loaded' && [s.slot, levelOf(s.state.village, 'field')]).toEqual(['b', 2]);
     expect(s.kind === 'loaded' && s.seq).toBe(8);
   });
 });

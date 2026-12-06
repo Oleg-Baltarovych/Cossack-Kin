@@ -13,6 +13,7 @@ import {
   hireCost,
   hireCount,
 } from '../../../src/core/systems/army.ts';
+import { withOwnLevels } from './land1.ts';
 
 const close = (a: number, b: number, rel = 1e-9): boolean => Math.abs(a - b) <= rel * Math.max(1, Math.abs(b));
 const NOW = 0;
@@ -29,7 +30,7 @@ function with_(
     ...base,
     currencies: { ...base.currencies, ducats: Big.from(ducats) },
     army: { infantry },
-    village: { ...base.village, levels: { ...base.village.levels, field, ...extra } },
+    village: withOwnLevels(base.village, { field, ...extra }),
   };
 }
 

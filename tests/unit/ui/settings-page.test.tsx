@@ -19,6 +19,8 @@ import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { appPrefs } from '../../../src/ui/prefs.ts';
 import { openMorePage } from './morePage.ts';
 import { TransferHostContext } from '../../../src/ui/transferHost.ts';
+import { levelOf } from '../../../src/core/levels.ts';
+import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 const HOUR_MS = 3_600_000;
@@ -328,7 +330,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     const played: GameState = {
       ...game(),
       settings: { ...game().settings, numberFormat: 'short' },
-      village: { ...game().village, levels: { ...game().village.levels, field: 7 } },
+      village: withOwnLevels(game().village, { field: 7 }),
     };
     const { store } = mount({ state: played });
     fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
@@ -350,12 +352,12 @@ describe('settings page: export, import, reset (UI-12)', () => {
     const second = screen.getByRole('alertdialog', { name: 'Скинути прогрес' });
     // Cancel on the second: nothing happened.
     fireEvent.click(within(second).getByRole('button', { name: 'Скасувати' }));
-    expect(store.getState().village.levels.field).toBe(7);
+    expect(levelOf(store.getState().village, 'field')).toBe(7);
     fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
     fireEvent.click(screen.getByRole('button', { name: 'Далі до скидання' }));
     fireEvent.click(screen.getByRole('button', { name: 'Так, скинути прогрес' }));
     await waitFor(() => {
-      expect(store.getState().village.levels.field).toBe(0);
+      expect(levelOf(store.getState().village, 'field')).toBe(0);
     });
     expect(store.getState().settings.numberFormat).toBe('short');
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -405,7 +407,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     const storage: StorageService = { ...mem, erase: () => held.then(() => mem.erase()) };
     const played: GameState = {
       ...game(),
-      village: { ...game().village, levels: { ...game().village.levels, field: 7 } },
+      village: withOwnLevels(game().village, { field: 7 }),
     };
     const { store, remount } = mount({ state: played, storage });
     fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
@@ -425,11 +427,11 @@ describe('settings page: export, import, reset (UI-12)', () => {
     await waitFor(() => {
       expect(status('Збереження')).toBe('Зачекайте: попередня дія ще триває.');
     });
-    expect(store.getState().village.levels.field).toBe(7);
+    expect(levelOf(store.getState().village, 'field')).toBe(7);
 
     release();
     await waitFor(() => {
-      expect(store.getState().village.levels.field).toBe(0);
+      expect(levelOf(store.getState().village, 'field')).toBe(0);
     });
     // Only the reset wrote: its new game, not the import's ducats.
     expect(store.getState().currencies.ducats.toString()).not.toBe(Big.from(12_345).toString());

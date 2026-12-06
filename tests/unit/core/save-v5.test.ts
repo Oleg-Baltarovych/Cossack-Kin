@@ -5,7 +5,8 @@
 // window `returnAt − startedAt ∈ [ceil(dur × RAIDS.minTimeMult), dur]`.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CULTURE_NODES } from '../../../src/content/culture.ts';
+import { CULTURE_NODES, maxRankByLand } from '../../../src/content/culture.ts';
+import { LANDS } from '../../../src/content/lands.ts';
 import { HEROES } from '../../../src/content/heroes.ts';
 import { CHAIN_STEP_IDS, QUEST_CHAIN } from '../../../src/content/quests.ts';
 
@@ -38,6 +39,12 @@ const migrated = (payload: unknown): Json => {
 const reason = (value: unknown): string => {
   const r = validateState(value);
   return r.ok ? 'ok' : `${r.error.reason} at ${r.error.path}`;
+};
+/** A v5 payload taken on through the rest of the chain (the gate checks the current version only). */
+const latest = (v5: unknown): unknown => {
+  const m = migrate(v5, 5);
+  if (!m.ok) throw new Error('migration v5 → latest');
+  return m.value;
 };
 
 /** The v4 chain as it shipped (pinned, not derived from live content: the migration is frozen to it). */
@@ -90,7 +97,7 @@ describe('migration v4 → v5 (M4-04)', () => {
     expect(v5['heroes']).toEqual({ otaman: 1 });
     const stats = v5['stats'] as Json;
     expect([stats['cultureRanks'], stats['heroLevels']]).toEqual([0, 0]);
-    expect(reason(v5)).toBe('ok');
+    expect(reason(latest(v5))).toBe('ok');
   });
 
   it('grants nothing else: everything but the version, the new fields, the counters and the chain index is the v4 game', () => {
@@ -134,7 +141,7 @@ describe('migration v4 → v5 (M4-04)', () => {
 
   it('Q12 boundaries pass the gate: `tavern1` stays (culture1 comes next), the last v4 step stays the last step', () => {
     const at = (index: number): unknown => {
-      const r = validateState(migrated(withChain(index)));
+      const r = validateState(latest(migrated(withChain(index))));
       if (!r.ok) throw new Error(`${r.error.reason} at ${r.error.path}`);
       return r.state.quests.chain;
     };
@@ -154,7 +161,7 @@ describe('migration v4 → v5 (M4-04)', () => {
 
   it('a v4 raid with the exact duration of its tier passes the v5 gate (the fixture’s raids load unchanged)', () => {
     const v4 = payloadOf(raw(4));
-    const r = validateState(migrated(v4));
+    const r = validateState(latest(migrated(v4)));
     if (!r.ok) throw new Error(`${r.error.reason} at ${r.error.path}`);
     expect(JSON.parse(JSON.stringify(r.state.raids))).toEqual(v4['raids']);
     expect(r.state.raids.slots.some((s) => s.kind === 'running')).toBe(true);
@@ -188,32 +195,16 @@ describe('migration v4 → v5 (M4-04)', () => {
   });
 });
 
-describe('v5 saves load, and a newer one is never touched (M4-04)', () => {
+describe('v5 saves load through the chain (M4-04; v6: M5-06)', () => {
   it('v5.json passes chooseSave: a played game, the otaman arrived, a raid on the road', () => {
     const boot = chooseSave(raw(5), null);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
-    expect(s.version).toBe(5);
+    expect(s.version).toBe(STATE_VERSION);
     expect(s.army.infantry).toBeGreaterThan(0);
     expect(s.story.seen).toContain('khortytsia.council');
     expect(s.heroes).toEqual({ otaman: 1 });
     expect(s.raids.slots.map((slot) => slot.kind)).toContain('running');
-  });
-
-  it('a v6 save (envelope or payload) is «newer»: refused and blocks both slots', () => {
-    const v5 = payloadOf(raw(5));
-    expect(decodeSave(envelope(v5, 6))).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(envelope({ ...v5, version: 6 }, 5))).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(raw(5), envelope({ ...v5, version: 6 }, 6))).toEqual({ kind: 'newer' });
-  });
-
-  it('decode → encode → decode leaves the v5 save unchanged', () => {
-    const first = decodeSave(raw(5));
-    if (!first.ok) throw new Error(first.reason);
-    const again = decodeSave(encodeSave(first.state, first.seq));
-    if (!again.ok) throw new Error(again.reason);
-    expect(again.state).toEqual(first.state);
-    expect(encodeSave(again.state, again.seq)).toBe(raw(5));
   });
 });
 
@@ -247,7 +238,7 @@ const otaman = found(
 describe('validateState v5: culture and heroes (M4-04, SPEC §9.3)', () => {
   it('a new game: empty records, counters 0', () => {
     const s = createInitialState({ seed: 1, now: T0 });
-    expect(s.version).toBe(5);
+    expect(s.version).toBe(STATE_VERSION);
     expect(s.culture).toEqual({});
     expect(s.heroes).toEqual({});
     expect([s.stats.cultureRanks, s.stats.heroLevels]).toEqual([0, 0]);
@@ -269,7 +260,8 @@ describe('validateState v5: culture and heroes (M4-04, SPEC §9.3)', () => {
   });
 
   it('a rank is a whole number in 1…maxRank of its node (0 is not stored: a missing node is rank 0)', () => {
-    const max = dumy.maxRank;
+    // v6 (Q11): up to the deepest rank any land allows.
+    const max = Math.max(...LANDS.map((l) => maxRankByLand(dumy, l.id)));
     const at = (rank: unknown): string => reason(game({ culture: { 'music.dumy': rank } }, { cultureRanks: 100 }));
     expect(at(1)).toBe('ok');
     expect(at(max + 1)).toBe('range at culture.music.dumy');
