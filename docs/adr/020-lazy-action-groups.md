@@ -9,7 +9,7 @@
 - The whole render is already a lazy chunk; land 2 enters the start through core (`lands.ts`, chain, beats), not render.
 
 ## Decision
-- **Skeleton:** pure `applyWith(state, now, act: (s, at) => ActionResult | RejectReason | null)` in `core/actions.ts` — `advance` → act at `lastSeen` → rejection / `checkStory` / `questCompletions`, exactly what follows the `switch` today. No module state, no registry.
+- **Skeleton:** pure `applyWith(state, now, type, act: (s, at) => ActionResult | RejectReason | null)` (`type` names the action in `ActionRejected`) in `core/actions.ts` — `advance` → act at `lastSeen` → rejection / `checkStory` / `questCompletions`, exactly what follows the `switch` today. No module state, no registry.
 - **Groups, each with its own exhaustive `switch`:** `applyAction(state, a: CoreAction, now)` (start); `applyPrestige(state, a: PrestigeAction, now)` in `systems/prestige.ts`; `applyNets(state, a: NetsAction, now)` in a new `systems/village-mechanics/nets-actions.ts` (`setNets`, `haulNets`, `netPreview`). Time/gate parts of nets (`waterAt`, `readyNets`, `netsStepAt`, `netBaseDucats`, `toneOf`) stay in `nets.ts` (start).
 - `Action = CoreAction | PrestigeAction | NetsAction` stays one type union (`ActionRejected.action`, analytics, tests); types cost no bytes.
 - **Store:** `run(apply: (s, now) => ActionResult, now)` = tick → apply → commit; `dispatch(action, now)` = `run` with `applyAction`. A lazy chunk calls `store.run((s, n) => applyPrestige(s, a, n), now)` (UI hook `useDispatchWith`). An action cannot be sent without importing its reducer — the compiler rules out an «unregistered» action.
@@ -18,7 +18,7 @@
 - **Guard:** a static import-scan test (like `i18n/areas.test`) — start-side modules (`actions.ts`, `store.ts`, `advance.ts`, `offline.ts`, `state.ts`, `tab-selectors.ts`, and the start UI) never import `systems/prestige.ts` or `nets-actions.ts`. The ceiling in `check:dist` stays the byte check.
 
 ## Consequences
-- Positive: ≈ 3 900–4 200 B leave the start (estimate; measured by source map in M5-08b); the same model later offloads raid and culture/hero actions (M6 follow-up, est. 4–8 KB). Determinism and the one-skeleton rule for quests/beats hold: every group goes through `applyWith`.
+- Positive: 5 349 B left the start (measured by source map in M5-08b; estimate was 3 900–4 200 — the nets actions left `nets.ts` too); the same model later offloads raid and culture/hero actions (M6 follow-up, est. 4–8 KB). Determinism and the one-skeleton rule for quests/beats hold: every group goes through `applyWith`.
 - Negative / trade-offs: three reducer entry points instead of one; start-side code must not call a lazy group's helper (guard test); debug/e2e dispatches of `resettle`/nets move to `run`.
 - Follow-ups: M5-09 puts its lazy selectors (`resettlePreview`, `netsView`) next to these modules; M5-15/M5-17 dispatch through `run`. Fallback if the post-M5-17 checkpoint projects < 4 KB headroom: (b′) lazy land-2 chain and raid-region texts, then owner question Q19 (M5 plan).
 
