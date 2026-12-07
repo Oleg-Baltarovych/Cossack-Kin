@@ -1,7 +1,7 @@
 // Сірий український віл — the grey steppe ox of the zymivnyk's yard (plan M5-12, add-on of `cattle`; ART-BIBLE §6):
 // the old Ukrainian grey breed the chumaks drove — a long, deep body in ash-grey (stone 5 lit back, stone 4, stone 3
 // flank shade, stone 2 belly and far legs), a darker head and dewlap, a dark muzzle (ink 2), and the breed's long
-// lyre horns, pale (plaster 5) to dark tips (ink 2). Seen side-on facing left. `a` grazes (head down, the jaw
+// lyre horns, 1 px wide, grey-tan with light tips (out sideways, up, a px in; grazing: up and back). Seen side-on facing left. `a` grazes (head down, the jaw
 // chewing), `b` stands with its head up (an ear flick); in both the tail swishes. 4 frames @ 4 fps; no outline on the
 // 1-px tail and horn tips (the sprite's own darkest steps rim it). 32×24, pivot at the feet; a contact shadow.
 import { compose, contactShadow } from '../../lib/passes.ts';
@@ -53,52 +53,76 @@ function head(p: Plot, down: boolean, chew: number, flick: number): void {
     }
     // Head: 5 × 4, muzzle at the bottom-left.
     for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) p.set(1 + c, 16 + r, 'stone', c < 2 ? 2 : 3);
+    // Muzzle: 2 px of ink at the front-bottom (the jaw drops with `chew`); the eye.
+    p.set(1, 18 + chew, 'ink', 2);
     p.set(1, 19 + chew, 'ink', 2);
     p.set(2, 19 + chew, 'ink', 2);
     p.set(3, 17, 'ink', 1);
-    // Horns: from the poll, out and up in a lyre.
-    lyre(p, 5, 15);
+    // Horns: from the lowered poll they turn up and back over the neck.
+    lyre(p, 4, 15, GRAZE_NEAR, GRAZE_FAR);
     return;
   }
   // Head up: the neck rises from the withers, the head held forward.
   for (let k = 0; k < 4; k++)
     for (let r = 0; r < 5; r++) p.set(8 - k, 7 + r - Math.floor(k / 2), 'stone', r === 0 ? 4 : 3);
   for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) p.set(1 + c, 6 + r, 'stone', c < 2 ? 2 : r === 0 ? 4 : 3);
+  p.set(1, 8, 'ink', 2);
   p.set(1, 9, 'ink', 2);
   p.set(2, 9, 'ink', 2);
   p.set(3, 7, 'ink', 1);
-  // Ear (flicks up a px) and the dewlap.
+  // Ear (flicks up a px) and a 2-px dewlap under the throat.
   p.set(7, 6 - flick, 'stone', 2);
-  for (let y = 10; y < 13; y++) p.set(6, y, 'stone', 2);
-  // Lyre horns: out and up from the poll, pale to dark tips.
-  lyre(p, 4, 5);
+  p.set(6, 10, 'stone', 2);
+  p.set(6, 11, 'stone', 2);
+  // Lyre horns: out sideways, up, and a px in at the top.
+  lyre(p, 4, 5, LYRE_NEAR, LYRE_FAR);
 }
 
+type Horn = readonly (readonly [number, number])[];
+/** Head up: the near horn sweeps forward (out), up, and a px back in; the far one mirrors it behind the poll. */
+const LYRE_NEAR: Horn = [
+  [-1, 0],
+  [-2, -1],
+  [-3, -2],
+  [-3, -3],
+  [-3, -4],
+  [-2, -5],
+];
+const LYRE_FAR: Horn = [
+  [1, 0],
+  [2, -1],
+  [3, -2],
+  [3, -3],
+  [3, -4],
+  [2, -5],
+];
+/** Grazing: from the lowered poll the horns rise clear of the neck and turn back (right) at the top. */
+const GRAZE_NEAR: Horn = [
+  [0, -1],
+  [0, -2],
+  [0, -3],
+  [1, -4],
+  [2, -5],
+];
+const GRAZE_FAR: Horn = [
+  [-1, -1],
+  [-1, -2],
+  [-1, -3],
+  [-1, -4],
+  [0, -5],
+];
+
 /**
- * The breed's lyre horns from the poll at (x, y): the near horn sweeps forward and up, the far one back and up, each
- * curling in at the top — pale (plaster 5, plaster 3 underside) to dark tips (ink 2).
+ * The breed's lyre horns from the poll at (x, y), 1 px wide: grey-tan at the base (plaster 2, plaster 3 on the near
+ * horn), only the top 2 px light (plaster 5 / 4 on the far horn).
  */
-function lyre(p: Plot, x: number, y: number): void {
-  const near = [
-    [-1, 0],
-    [-2, -1],
-    [-2, -2],
-    [-2, -3],
-    [-1, -4],
-  ] as const;
-  const far = [
-    [1, 0],
-    [2, -1],
-    [3, -2],
-    [3, -3],
-    [2, -4],
-  ] as const;
-  for (const [horn, shade] of [
-    [far, 3],
-    [near, 5],
+function lyre(p: Plot, x: number, y: number, near: Horn, far: Horn): void {
+  for (const [horn, base, tip] of [
+    [far, 2, 4],
+    [near, 3, 5],
   ] as const) {
     horn.forEach(([dx, dy], i) => {
-      p.set(x + dx, y + dy, i === horn.length - 1 ? 'ink' : 'plaster', i === horn.length - 1 ? 2 : shade);
+      p.set(x + dx, y + dy, 'plaster', i >= horn.length - 2 ? tip : base);
     });
   }
 }
