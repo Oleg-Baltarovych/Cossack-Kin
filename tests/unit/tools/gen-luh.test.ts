@@ -8,7 +8,7 @@ import luhGround from '../../../assets-src/gen/velykyi-luh/luh-ground/index.ts';
 import protoka from '../../../assets-src/gen/velykyi-luh/protoka/index.ts';
 import protokaEnd from '../../../assets-src/gen/velykyi-luh/protoka-end/index.ts';
 import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
-import { WATER } from '../../../src/content/villages/velykyi-luh.ts';
+import { LUH_BUILDING_IDS, WATER } from '../../../src/content/villages/velykyi-luh.ts';
 import { renderGenerator, type FrameImage } from '../../../tools/lib/sprites/atlas.ts';
 import { colorStats } from '../../../tools/lib/sprites/contact-sheet.ts';
 import { loadGenerators, loadSpritePalettes } from '../../../tools/lib/sprites/load.ts';
@@ -36,9 +36,10 @@ function rampAt(f: FrameImage, x: number, y: number): string | null {
 const opaque = (f: FrameImage): boolean => f.image.data.every((v, i) => i % 4 !== 3 || v === 255);
 
 describe('velykyi-luh atlas (M5-11)', () => {
-  it('every base frame keeps the prop/tile budget: ≤ 16 colours from ≤ 4 ramps', async () => {
+  it('every world piece and add-on keeps the prop/tile budget: ≤ 16 colours from ≤ 4 ramps (buildings: gen-luh-buildings)', async () => {
     const over: string[] = [];
-    for (const gen of (await loadGenerators()).filter((g) => g.atlas === 'velykyi-luh')) {
+    const buildings: readonly string[] = LUH_BUILDING_IDS;
+    for (const gen of (await loadGenerators()).filter((g) => g.atlas === 'velykyi-luh' && !buildings.includes(g.id))) {
       for (const f of frames(gen).values()) {
         if (f.name.includes('@')) continue;
         const s = colorStats(f.image, palette);

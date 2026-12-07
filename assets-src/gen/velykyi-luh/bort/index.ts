@@ -64,7 +64,7 @@ export const BORT_TIERS: Readonly<Record<string, Tier>> = {
   t5: {
     trees: [
       [-30, 40, 10, 0.6],
-      [-10, 48, 12, 0.62],
+      [-10, 51, 12, 0.62],
       [12, 38, 10, 0.6],
       [32, 44, 11, 0.62],
     ],
@@ -77,7 +77,7 @@ export const BORT_TIERS: Readonly<Record<string, Tier>> = {
   t6: {
     trees: [
       [-30, 40, 10, 0.6],
-      [-10, 50, 12, 0.62],
+      [-10, 54, 12, 0.62],
       [12, 38, 10, 0.6],
       [32, 44, 11, 0.62],
     ],
@@ -207,7 +207,9 @@ const bort: SpriteGenerator = {
     if (t.shelter !== undefined) shelter(back, cx + t.shelter, g - 2, 20, 17);
     if (t.holubets !== undefined) holubets(back, cx + t.holubets, g - 1, 24);
     const trees = new Plot();
-    t.trees.forEach((tree, i) => pollard(trees, cx + tree[0], g, tree, `${key}:${String(i)}`));
+    t.trees.forEach((tree, i) => {
+      pollard(trees, cx + tree[0], g, tree, `${key}:${String(i)}`);
+    });
     const front = new Plot();
     const first = t.trees[0];
     if (t.ladder === true && first)

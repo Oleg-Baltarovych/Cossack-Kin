@@ -422,19 +422,23 @@ export function trestle(plot: Plot, cx: number, ground: number, h: number): void
 // ── light ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * A lantern (ліхтар) hung from a post's arm: a 3×4 box, wood 2 frame and cap, horn panes ink 1 by day and gold 4 on
- * the `glow` plot (its `@emissive` mask) — the night focal point of a yard without a window.
+ * A lantern (ліхтар) hung from a post's arm: a 4×6 box, wood 2 frame and cap, two columns of horn panes (ink 1 by day,
+ * gold 4 with a gold 5 top row on the `glow` plot — its `@emissive` mask): the night focal point of a yard without a
+ * window.
  */
 export function lantern(plot: Plot, glow: Plot, x: number, top: number): void {
   plot.set(x + 1, top, 'wood', 1);
-  for (let c = 0; c < 3; c++) plot.set(x + c, top + 1, 'wood', 2);
+  plot.set(x + 2, top, 'wood', 1);
+  for (let c = 0; c < 4; c++) plot.set(x + c, top + 1, 'wood', 2);
   for (let r = 2; r < 5; r++) {
     plot.set(x, r + top, 'wood', 2);
-    plot.set(x + 2, r + top, 'wood', 1);
-    plot.set(x + 1, r + top, 'ink', 1);
-    glow.set(x + 1, r + top, 'gold', r === 2 ? 5 : 4);
+    plot.set(x + 3, r + top, 'wood', 1);
+    for (const c of [1, 2]) {
+      plot.set(x + c, r + top, 'ink', 1);
+      glow.set(x + c, r + top, 'gold', r === 2 ? 5 : 4);
+    }
   }
-  for (let c = 0; c < 3; c++) plot.set(x + c, top + 5, 'wood', 1);
+  for (let c = 0; c < 4; c++) plot.set(x + c, top + 5, 'wood', 1);
 }
 
 /** A post `h` tall (wood 4 / 2) with an arm to the right at its top: a lantern hangs from the arm's end. */
@@ -443,7 +447,7 @@ export function lanternPost(plot: Plot, glow: Plot, x: number, ground: number, h
     plot.set(x, y, 'wood', 4);
     plot.set(x + 1, y, 'wood', 2);
   }
-  for (let c = 2; c <= 5; c++) plot.set(x + c, ground - h + 1, 'wood', 3);
+  for (let c = 2; c <= 6; c++) plot.set(x + c, ground - h + 1, 'wood', 3);
   plot.set(x + 2, ground - h + 2, 'wood', 2);
   lantern(plot, glow, x + 4, ground - h + 2);
 }
@@ -451,21 +455,23 @@ export function lanternPost(plot: Plot, glow: Plot, x: number, ground: number, h
 /** A tar fire under a cauldron (смолярня): a ring of silt clods, the pot (ink), the flames on `glow` (gold 4/5). */
 export function tarFire(plot: Plot, glow: Plot, cx: number, ground: number): void {
   for (let c = -5; c <= 5; c++) plot.set(cx + c, ground, 'silt', c < 0 ? 2 : 1);
-  for (let c = -4; c <= 4; c++) {
-    for (let r = 1; r <= 2; r++) {
+  // Flames: 3 rows under the pot, licking up its sides a row further (tongues at the ends).
+  for (let r = 1; r <= 4; r++) {
+    const half = 4;
+    for (let c = -half; c <= half; c++) {
+      if (r === 4 && Math.abs(c) < 4) continue;
       plot.set(cx + c, ground - r, 'ink', 1);
-      if (Math.abs(c) < 4) glow.set(cx + c, ground - r, 'gold', (c + r) % 3 === 0 ? 5 : 4);
+      glow.set(cx + c, ground - r, 'gold', (c + r) % 3 === 0 || r === 1 ? 5 : 4);
     }
   }
-  // The cauldron: a squat pot over the flames, a lit rim, tar on top.
-  for (let r = 3; r <= 6; r++) {
-    const half = r === 3 ? 2 : 3;
+  // The cauldron: a squat pot over the flames, its lit rim, tar on top with one glint.
+  for (let r = 4; r <= 7; r++) {
+    const half = r === 4 ? 2 : 3;
     for (let c = -half; c <= half; c++) plot.set(cx + c, ground - r, 'ink', c < -1 ? 3 : 2);
   }
-  for (let c = -3; c <= 3; c++) plot.set(cx + c, ground - 7, 'ink', c < 0 ? 3 : 2);
-  // Tar on top: a dark pool with one lit glint.
-  for (let c = -2; c <= 2; c++) plot.set(cx + c, ground - 7, 'ink', 1);
-  plot.set(cx - 1, ground - 7, 'wood', 4);
+  for (let c = -3; c <= 3; c++) plot.set(cx + c, ground - 8, 'ink', c < 0 ? 3 : 2);
+  for (let c = -2; c <= 2; c++) plot.set(cx + c, ground - 8, 'ink', 1);
+  plot.set(cx - 1, ground - 8, 'wood', 4);
 }
 
 /**
