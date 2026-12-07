@@ -7,15 +7,16 @@
 //           drying to cracks at the top, silt 1, a wet line), the near bank's top in shade (silt 1, wet line silt 0);
 // - `mid`   water rows 7–23, narrow silt banks, sedge at the near bank's grass edge;
 // - `high`  bank-full (rows 3–28): sedge and young reed standing in the water by both banks;
-// - `flood` the channel is drowned with the meadow: water over the whole tile, the channel's bed a band of deeper
-//           water (water 2/3 with the current's dashes), tips of the banks' sedge standing out at top and bottom.
+// - `flood` the channel is drowned with the meadow: the flood overlay's water over the whole tile (water ramp only,
+//           no bed band — art-director M5-11 review), the same in `protoka-end`.
 // `protoka-end` (same variants and frames): the channel narrowing to its end over the tile's left 40 px, choked by a
-// reed clump — where a channel silts up into the плавні (render mirrors nothing: an end only ever closes a run on the
-// left; the run's right end leaves the world or goes under a bridge).
+// reed clump — where a channel silts up into the плавні. Left end only: never mirror it (light from the top-left);
+// the run's right end leaves the world or goes under a bridge (recorded for M5-14).
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { grassGround } from '../../lib/recipes.ts';
 import {
+  floodWater,
   hashAt,
   reedStalk,
   sedgeTuft,
@@ -47,8 +48,6 @@ const BANKS: Readonly<Record<Exclude<WaterLevelId, 'flood'>, Column>> = {
   mid: { g0: 3, w0: 7, w1: 24, g1: 28 },
   high: { g0: 3, w0: 4, w1: 28, g1: 29 },
 };
-/** The flood's channel bed (deeper water) inside the drowned tile. */
-const FLOOD_BED = { top: 8, bottom: 23 } as const;
 /** `protoka-end`: the channel closes over x < END_X, to nothing at END_TIP. */
 const END_X = 40;
 const END_TIP = 8;
@@ -143,34 +142,13 @@ function reedClump(plot: Plot, c: Column, key: string): void {
   sedgeTuft(plot, END_TIP + 9, foot + 1, 6, `${key}:clump-sedge`, 2);
 }
 
-function paintFlood(plot: Plot, end: boolean, frame: number): void {
-  const key = 'protoka.flood';
-  const s = seedOf(key);
-  // The channel's bed: deeper water between ragged edges; over the closed end the meadow's flood alone.
-  const bed = (x: number, y: number): boolean => {
-    if (end && x < END_X) return false;
-    const top = FLOOD_BED.top + Math.round(wrapNoise(x, 0, 16, 1, s) * 2);
-    const bottom = FLOOD_BED.bottom - Math.round(wrapNoise(x, 1, 16, 1, s + 1) * 2);
-    return y >= top && y < bottom;
-  };
-  waterBody(plot, { x0: 0, x1: W, top: 0, bottom: H, frame, seed: 'flood', perspective: false });
-  // The bed a step deeper where the shallow flood shows water 3/4; its dashes stay (the current runs on).
-  for (const [k, px] of [...plot.px.entries()].sort((a, b) => a[0] - b[0])) {
-    const x = k % 4096;
-    const y = Math.floor(k / 4096);
-    if (bed(x, y) && px.ramp === 'water' && px.shade <= 4) plot.set(x, y, 'water', px.shade - 1);
-  }
-  // The banks' sedge standing out of the water above and below the bed.
-  for (let k = 0; k < 8; k++) {
-    const x = Math.floor(hashAt(k, 0, `${key}:tips`) * W);
-    const y = k % 2 === 0 ? 2 + (k % 4) : H - 4 - (k % 3);
-    plot.set(x, y, 'reed', 2);
-    plot.set(x, y - 1, 'reed', 1);
-    plot.set(x + 1, y, 'grass', 3);
-    plot.set(x, y + 1, 'water', 2);
-  }
-  if (end) reedClump(plot, { g0: 6, w0: 10, w1: 20, g1: 24 }, key);
-  wrapTile(plot);
+/**
+ * The drowned channel (art-director M5-11 review): the meadow's flood texture over the whole tile — the same
+ * `floodWater` and seed as the `flood` overlay, no darker bed band (it showed as a stripe across the board) and no
+ * land px, so `protoka.flood`, `protoka-end.flood` and `flood.sheet` meet without a seam.
+ */
+function paintFlood(plot: Plot, frame: number): void {
+  floodWater(plot, { x0: 0, x1: W, top: 0, bottom: H, frame, seed: 'flood' });
 }
 
 function protokaGenerator(id: 'protoka' | 'protoka-end'): SpriteGenerator {
@@ -184,7 +162,7 @@ function protokaGenerator(id: 'protoka' | 'protoka-end'): SpriteGenerator {
     anchor: { x: 0, y: 0 },
     generate(_rng, { variant, frame, buffer, rampSize }) {
       const plot = new Plot();
-      if (variant === 'flood') paintFlood(plot, end, frame);
+      if (variant === 'flood') paintFlood(plot, frame);
       else if (variant === 'low' || variant === 'mid' || variant === 'high') paintBanks(plot, variant, end, frame);
       compose(buffer, [plot.part(1, 1)], rampSize, { light: false, occlusion: false });
     },

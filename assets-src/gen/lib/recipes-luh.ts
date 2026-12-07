@@ -123,6 +123,45 @@ export function waterBody(plot: Plot, spec: WaterSpec): void {
 }
 
 /**
+ * Flood water (art-director M5-11 review: the dash water read as brick): the bulk in two neighbouring tones, water 3
+ * and water 4, as long horizontal runs (8–30 px, periodic over the tile); the third tone only as short light wave
+ * strokes (water 5, 2–5 px) on one row in six (rows ≡ 2 mod 6), each stroke twinkling with its own phase over the
+ * SHIMMER_FRAMES like the river's dashes (ART-BIBLE §8.5). The water ramp only — M5-14 remaps these px toward the sky
+ * tint. `inside` masks the span (a flood's ragged edges).
+ */
+export function floodWater(
+  plot: Plot,
+  spec: { x0: number; x1: number; top: number; bottom: number; frame: number; seed: string; inside?: (x: number, y: number) => boolean },
+): void {
+  const { x0, x1, top, bottom, frame, seed } = spec;
+  const inside = spec.inside ?? (() => true);
+  const s = seedOf(`${seed}:runs`);
+  for (let y = top; y < bottom; y++) {
+    for (let x = x0; x < x1; x++) {
+      if (!inside(x, y)) continue;
+      // Runs: noise long in x (cells 32 px), changing every 3 rows with a row-wise jitter so no two rows share edges.
+      const n = wrapNoise(x + Math.floor(hashAt(0, y, `${seed}:jit`) * 8), Math.floor(y / 3), 32, 1, s);
+      plot.set(x, y, 'water', n > 0.5 ? 4 : 3);
+    }
+  }
+  for (let y = top; y < bottom; y++) {
+    if (mod(y, 6) !== 2) continue;
+    for (let k = 0; k < 3; k++) {
+      const phase = Math.floor(hashAt(k, y, `${seed}:phase`) * SHIMMER_FRAMES);
+      const state = mod(frame - phase, SHIMMER_FRAMES);
+      if (state === 3) continue;
+      const start = Math.floor(hashAt(k, y, `${seed}:at`) * TILE_W) + k * 21;
+      const full = 3 + Math.floor(hashAt(k, y, `${seed}:len`) * 3);
+      const len = state === 1 ? full : full - 1;
+      for (let i = 0; i < len; i++) {
+        const x = x0 + mod(start + i, x1 - x0);
+        if (inside(x, y)) plot.set(x, y, 'water', 5);
+      }
+    }
+  }
+}
+
+/**
  * Silt (мул) over a rect: damp silt 1 with dry-crust patches (silt 2) where the noise is high, wet hollows (silt 0)
  * where it is low (`wet` 0…1 shifts the balance), and polygonal cracks (silt 0) only in the crust — a 2-px cell edge
  * plates of about 16 × 7 px, so the dry mud reads as plates, not as a grid.
@@ -205,8 +244,9 @@ export function sedgeTuft(plot: Plot, cx: number, ground: number, height: number
 /**
  * A reed stalk (очерет) standing `height` px: a 1-px stem (reed 1 lit, reed 0 low in the clump), a blade leaf peeling
  * off a third up to one side (reed 2 on its lit top), and on some a cattail head (earth 2 lit / earth 1, 2×4) —
- * `dry` stalks are last year's straw (thatch 2 / thatch 1), no head. `lean` px at the top, linear; `leafAt` = the
- * leaf's height as a share of the stalk (default a third).
+ * `dry` stalks are last year's straw (thatch 2 / thatch 1): straight, with 1–2 straight diagonal leaves, no head.
+ * `lean` px at the top, linear; `leafAt` = the leaf's height as a share of the stalk (default a third); `rim` adds a
+ * 1-px reed 2 rim on the stem's lit left side.
  */
 export function reedStalk(
   plot: Plot,
@@ -214,16 +254,28 @@ export function reedStalk(
   ground: number,
   height: number,
   lean: number,
-  options: { dry?: boolean; head?: boolean; leafSide?: 1 | -1; leafAt?: number } = {},
+  options: { dry?: boolean; head?: boolean; leafSide?: 1 | -1; leafAt?: number; rim?: boolean } = {},
 ): void {
   const ramp: RampName = options.dry === true ? 'thatch' : 'reed';
-  const at = (k: number): number => x + Math.round((lean * k) / height);
-  for (let k = 0; k < height; k++) {
-    const shade = options.dry === true ? (k < 3 ? 1 : 2) : k < 4 ? 0 : k > height - 4 ? 2 : 1;
-    plot.set(at(k), ground - k, ramp, shade);
-  }
   const side = options.leafSide ?? 1;
   const k0 = Math.round(height * (options.leafAt ?? 1 / 3));
+  if (options.dry === true) {
+    // Last year's straw stands straight: a 1-px stem (thatch 1 low, thatch 2) and 1–2 straight diagonal leaves.
+    for (let k = 0; k < height; k++) plot.set(x, ground - k, ramp, k < 3 ? 1 : 2);
+    for (const [k, dir] of [
+      [k0, side],
+      [Math.round(height * 0.6), -side],
+    ] as const) {
+      for (let i = 1; i <= 4; i++) plot.set(x + dir * i, ground - k - i, ramp, 2);
+    }
+    return;
+  }
+  const at = (k: number): number => x + Math.round((lean * k) / height);
+  for (let k = 0; k < height; k++) {
+    plot.set(at(k), ground - k, ramp, k < 4 ? 0 : k > height - 4 ? 2 : 1);
+    // A lit rim on the stem's left (sun) side above the clump's dark foot.
+    if (options.rim === true && k >= 4) plot.set(at(k) - 1, ground - k, 'reed', 2);
+  }
   // The leaf: up and out 3 px, then 4–5 px out and slowly down (a bow, by whole px).
   const leaf: readonly (readonly [number, number])[] = [
     [1, 1],
@@ -236,9 +288,9 @@ export function reedStalk(
     [8, 1],
   ];
   for (const [dx, dy] of leaf) {
-    plot.set(at(k0) + side * dx, ground - k0 - dy, ramp, options.dry === true ? 2 : dx < 4 ? 1 : 2);
+    plot.set(at(k0) + side * dx, ground - k0 - dy, ramp, dx < 4 ? 1 : 2);
   }
-  if (options.head === true && options.dry !== true) {
+  if (options.head === true) {
     const hx = at(height - 3);
     for (let k = 0; k < 4; k++) {
       plot.set(hx, ground - height + 2 + k, 'earth', k === 0 ? 3 : 2);
