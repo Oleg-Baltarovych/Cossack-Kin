@@ -4,7 +4,7 @@
 // with «Пернач» and «Порохівниця» held keeps its 30-min pysanky; the pity's sure find waits for a long enough raid.
 import { describe, expect, it } from 'vitest';
 import { RAID_TIER_IDS, RAID_TIERS, tierRank, type RaidTierId } from '../../../src/content/raids.ts';
-import { RELIC_DEFS, pityThreshold, type RelicId } from '../../../src/content/relics.ts';
+import { RELIC_DEFS, pityThreshold, relicsOfLand, type RelicId } from '../../../src/content/relics.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { CULTURE_NODES } from '../../../src/content/culture.ts';
 import { relicHint } from '../../../src/core/raid-selectors.ts';
@@ -20,7 +20,8 @@ const G1 = landOf('khortytsia').gloryScale;
 
 const T0 = 1_763_400_000_000;
 const KOBZA = RELIC_DEFS.find((r) => r.id === 'kobza') ?? fail('content: kobza');
-const OTHERS: readonly RelicId[] = RELIC_DEFS.filter((r) => r.id !== 'kobza').map((r) => r.id);
+const LAND1 = relicsOfLand('khortytsia');
+const OTHERS: readonly RelicId[] = LAND1.filter((r) => r.id !== 'kobza').map((r) => r.id);
 const SHORT = RAID_TIER_IDS.filter((t) => tierRank(t) < tierRank(KOBZA.minTier));
 const LONG = RAID_TIER_IDS.filter((t) => tierRank(t) >= tierRank(KOBZA.minTier));
 const tierOf = (id: RaidTierId) => RAID_TIERS.find((t) => t.id === id) ?? fail(`content: ${id}`);
@@ -42,8 +43,8 @@ function raidState(o: { rngSeed?: number; relics?: readonly RelicId[]; pity?: nu
 }
 
 describe('content (Q14)', () => {
-  it('appended last (relic ids are saved, append only); −culture price; found from 1 h', () => {
-    expect(RELIC_DEFS[RELIC_DEFS.length - 1]?.id).toBe('kobza');
+  it('land 1’s last (relic ids are saved, append only); −culture price; found from 1 h', () => {
+    expect(LAND1[LAND1.length - 1]?.id).toBe('kobza');
     expect(KOBZA.effect.kind).toBe('cultureCost');
     expect(KOBZA.minTier).toBe('h1');
   });
@@ -83,11 +84,11 @@ describe('found only on raids of 1 h and longer', () => {
 
   it('pickRelic: a short tier draws among the others only, a long one among all unfound', () => {
     for (const u of [0, 0.34, 0.67, 0.999]) {
-      expect(pickRelic([], SHORT[SHORT.length - 1] ?? fail('no short tier'), u)).not.toBe('kobza');
-      expect(pickRelic(OTHERS, 'm30', u)).toBeNull();
-      expect(pickRelic(OTHERS, 'h1', u)).toBe('kobza');
+      expect(pickRelic([], SHORT[SHORT.length - 1] ?? fail('no short tier'), u, 'khortytsia')).not.toBe('kobza');
+      expect(pickRelic(OTHERS, 'm30', u, 'khortytsia')).toBeNull();
+      expect(pickRelic(OTHERS, 'h1', u, 'khortytsia')).toBe('kobza');
     }
-    const drawn = new Set([0, 0.34, 0.67, 0.999].map((u) => pickRelic([], 'h8', u)));
+    const drawn = new Set([0, 0.34, 0.67, 0.999].map((u) => pickRelic([], 'h8', u, 'khortytsia')));
     expect(drawn.has('kobza')).toBe(true);
   });
 

@@ -7,7 +7,8 @@ import type { EffectKind } from './effects.ts';
 import { tierRank, type RaidTierId } from './raids.ts';
 import type { VillageId } from './lands.ts';
 
-export const RELIC_IDS = ['pernach', 'porokhivnytsia', 'kobza'] as const;
+// M5-13 (plan Q14), appended: land 2's «Тулумбас» and «Печатка Війська».
+export const RELIC_IDS = ['pernach', 'porokhivnytsia', 'kobza', 'tulumbas', 'pechatka'] as const;
 export type RelicId = (typeof RELIC_IDS)[number];
 
 /**
@@ -33,10 +34,10 @@ export interface RelicDef {
   readonly factKey: string;
 }
 
-function relic(id: RelicId, minTier: RaidTierId, effect: RelicEffect): RelicDef {
+function relic(id: RelicId, minTier: RaidTierId, effect: RelicEffect, village: VillageId = 'khortytsia'): RelicDef {
   return {
     id,
-    village: 'khortytsia',
+    village,
     minTier,
     effect,
     nameKey: `relic.${id}.name`,
@@ -54,7 +55,17 @@ export const RELIC_DEFS: readonly RelicDef[] = [
   relic('pernach', 'm30', { kind: 'power', share: 0.05 }),
   relic('porokhivnytsia', 'm30', { kind: 'loot', share: 0.1 }),
   relic('kobza', 'h1', { kind: 'cultureCost', share: 0.05 }),
+  // M5-13 (plan Q14: 2 relics of land 2, existing effect kinds), found only on land 2's raids: «Тулумбас» (the Sich's
+  // war drum that called the host to the rada and the march) +5 % power from 30 min, «Печатка Війська» (the Host's seal)
+  // +10 % loot from 1 h. Shares: гіпотеза, the land-1 pair's sizes (M5-10 bot measures).
+  relic('tulumbas', 'm30', { kind: 'power', share: 0.05 }, 'velykyi-luh'),
+  relic('pechatka', 'h1', { kind: 'loot', share: 0.1 }, 'velykyi-luh'),
 ];
+
+/** The relics a land's raids find (`village`), in content order (the order is part of every pick). */
+export function relicsOfLand(land: VillageId): readonly RelicDef[] {
+  return RELIC_DEFS.filter((r) => r.village === land);
+}
 
 /**
  * Whether a raid of `tier` can find relic `r` at all: from its `minTier` on (M4-06). The one definition — the roll

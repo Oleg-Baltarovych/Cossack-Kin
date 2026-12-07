@@ -17,6 +17,11 @@ export const LOOT_ICONS = [
   // M4-06, appended (frames keep their atlas places): «Кобза діда» and its silhouette.
   'kobza',
   'kobza-unknown',
+  // M5-13, appended: land 2's relics, «Тулумбас» and «Печатка Війська», and their silhouettes.
+  'tulumbas',
+  'tulumbas-unknown',
+  'pechatka',
+  'pechatka-unknown',
 ] as const;
 export type LootIconId = (typeof LOOT_ICONS)[number];
 
@@ -278,11 +283,103 @@ function kobza(i: Icon): void {
   i.set(7, 6, 'wood', 2, { flat: true });
 }
 
+/**
+ * Тулумбас: the Sich's war drum (M5-13) — a hemispherical brass kettle seen a little from above, a pale hide head with
+ * a dark rim, a zigzag lacing down the bowl, and a wooden drumstick with a round knob laid across it (4 ramps: gold,
+ * thatch, wood, ink).
+ */
+function tulumbas(i: Icon): void {
+  // The kettle: the lower half of an ellipse from the head down to its rounded foot.
+  i.fill(
+    (x, y) => {
+      const dx = (x - 7.5) / 6.6;
+      const dy = (y - 7) / 7.4;
+      return y >= 7 && dx * dx + dy * dy <= 1;
+    },
+    'gold',
+    2,
+    { cx: 5, cy: 9, r: 6 },
+  );
+  // The lacing: a zigzag of dark cord from the rim to the belly.
+  for (const [x, y] of [
+    [3, 9],
+    [4, 10],
+    [5, 9],
+    [6, 10],
+    [7, 9],
+    [8, 10],
+    [9, 9],
+    [10, 10],
+    [11, 9],
+    [12, 10],
+  ] as const)
+    if (i.has(x, y)) i.set(x, y, 'gold', 0, { flat: true });
+  // The hide head: a flat ellipse over the bowl, lit hide with a dark rim row under it.
+  i.fill(
+    (x, y) => {
+      const dx = (x - 7.5) / 6.6;
+      const dy = (y - 6.5) / 2;
+      return dx * dx + dy * dy <= 1;
+    },
+    'thatch',
+    5,
+    { cx: 5, cy: 5, r: 4 },
+  );
+  for (let x = 1; x <= 14; x++) if (i.has(x, 8)) i.set(x, 8, 'gold', 1, { flat: true });
+  // The drumstick across the head, its knob resting near the middle.
+  stroke(i, [14, 1.5], [9.5, 5], 0.6, 'wood', 3);
+  i.disc(8.5, 5.5, 1.2, 'wood', 2);
+  i.set(8, 5, 'wood', 4, { flat: true });
+}
+
+/**
+ * Печатка Війська: the Host's seal (M5-13) — a brass matrix with a turned wooden handle standing on its round face, and
+ * beside it a crimson wax impression with the seal's mark (a small figure in relief) (4 ramps: gold, wood, crimson,
+ * ink).
+ */
+function pechatka(i: Icon): void {
+  // The wax impression, lower left, under the matrix.
+  i.disc(4.5, 11.5, 3.6, 'crimson', 3);
+  for (const [x, y] of [
+    [4, 9],
+    [4, 10],
+    [3, 11],
+    [4, 11],
+    [5, 11],
+    [4, 12],
+    [3, 13],
+    [5, 13],
+  ] as const)
+    if (i.has(x, y)) i.set(x, y, 'crimson', 5, { flat: true });
+  // The matrix: a flared brass foot, a waisted body, the wooden handle with its knob.
+  i.poly(
+    [
+      [7, 15],
+      [15, 15],
+      [14, 13],
+      [12.5, 12],
+      [12, 8],
+      [10, 8],
+      [9.5, 12],
+      [8, 13],
+    ],
+    'gold',
+    3,
+  );
+  for (let x = 7; x <= 14; x++) if (i.has(x, 14)) i.set(x, 14, 'gold', 1, { flat: true });
+  i.rect(10, 4, 11, 7, 'wood', 3);
+  i.disc(10.5, 2.5, 2, 'wood', 4);
+  i.set(9, 7, 'gold', 4, { flat: true });
+  i.set(12, 7, 'gold', 2, { flat: true });
+}
+
 /** Relics not yet found show as their silhouette (the «Скарбниця», §0.1 П5): the shape, none of the colours. */
 const SILHOUETTE: Partial<Readonly<Record<LootIconId, true>>> = {
   'pernach-unknown': true,
   'porokhivnytsia-unknown': true,
   'kobza-unknown': true,
+  'tulumbas-unknown': true,
+  'pechatka-unknown': true,
 };
 
 const DRAW: Readonly<Record<LootIconId, (i: Icon) => void>> = {
@@ -294,6 +391,10 @@ const DRAW: Readonly<Record<LootIconId, (i: Icon) => void>> = {
   'porokhivnytsia-unknown': porokhivnytsia,
   kobza,
   'kobza-unknown': kobza,
+  tulumbas,
+  'tulumbas-unknown': tulumbas,
+  pechatka,
+  'pechatka-unknown': pechatka,
 };
 
 const icon: SpriteGenerator = {

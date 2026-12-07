@@ -6,7 +6,7 @@ import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // A no-break space keeps «+5 %» on one line (M3-12 review).
 import { NBSP } from '../../../src/i18n/index.ts';
-import { pityThreshold, RELIC_DEFS, type RelicId } from '../../../src/content/relics.ts';
+import { pityThreshold, relicsOfLand, type RelicId } from '../../../src/content/relics.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
@@ -14,6 +14,8 @@ import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
 
 const T0 = 1_763_400_000_000;
+/** Land 1's relics: these games are in Khortytsia (M5-13: the treasury lists the land's own and the found ones). */
+const RELIC_DEFS = relicsOfLand('khortytsia');
 
 // The atlases never arrive (an icon keeps its box and id while the page loads lazily, UI-11): pictures by id.
 vi.stubGlobal('fetch', () => new Promise(() => undefined));

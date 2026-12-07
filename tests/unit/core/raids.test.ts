@@ -2,7 +2,7 @@
 // board, relics without duplicates and the pity, loot at the steady rates, the card preview.
 import { describe, expect, it } from 'vitest';
 import { BOARD, RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, type RaidTierId } from '../../../src/content/raids.ts';
-import { RELIC_IDS, RELICS, pityThreshold, type RelicId } from '../../../src/content/relics.ts';
+import { RELICS, pityThreshold, relicsOfLand, type RelicId } from '../../../src/content/relics.ts';
 import { Big } from '../../../src/core/big.ts';
 import { collectModifiers } from '../../../src/core/modifiers.ts';
 import { createRng } from '../../../src/core/rng.ts';
@@ -24,6 +24,9 @@ import {
   type RaidSlot,
 } from '../../../src/core/systems/raids.ts';
 import { withOwnLevels } from './land1.ts';
+
+/** Land 1's relics: these games are in Khortytsia (M5-13: a land's raids find only its own). */
+const RELIC_IDS: readonly RelicId[] = relicsOfLand('khortytsia').map((r) => r.id);
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
 const MIN = 60_000;
@@ -224,10 +227,10 @@ describe('rollRaid', () => {
 
   it('pickRelic draws among the unfound relics only (on a 30-min raid: «Кобза діда» is found from 1 h, M4-06)', () => {
     for (const u of [0, 0.25, 0.5, 0.75, 0.999]) {
-      expect(pickRelic([], 'm30', u)).not.toBeNull();
-      expect(pickRelic(['pernach'], 'm30', u)).toBe('porokhivnytsia');
-      expect(pickRelic(['porokhivnytsia'], 'm30', u)).toBe('pernach');
-      expect(pickRelic(RELIC_IDS, 'h8', u)).toBeNull();
+      expect(pickRelic([], 'm30', u, 'khortytsia')).not.toBeNull();
+      expect(pickRelic(['pernach'], 'm30', u, 'khortytsia')).toBe('porokhivnytsia');
+      expect(pickRelic(['porokhivnytsia'], 'm30', u, 'khortytsia')).toBe('pernach');
+      expect(pickRelic(RELIC_IDS, 'h8', u, 'khortytsia')).toBeNull();
     }
   });
 

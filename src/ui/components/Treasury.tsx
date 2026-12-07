@@ -20,6 +20,8 @@ const SILHOUETTE: Readonly<Record<RelicId, IconId>> = {
   pernach: 'pernach-unknown',
   porokhivnytsia: 'porokhivnytsia-unknown',
   kobza: 'kobza-unknown',
+  tulumbas: 'tulumbas-unknown',
+  pechatka: 'pechatka-unknown',
 };
 
 const selectRelics = (s: GameState): readonly RelicView[] => relicsView(s);
