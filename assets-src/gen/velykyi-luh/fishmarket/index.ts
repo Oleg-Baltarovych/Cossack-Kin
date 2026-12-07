@@ -1,10 +1,12 @@
 // Рибний торг, tiers I–VI (plan M5-12, SPEC §3.7 «Будівлі (Q1)», ART-BIBLE §6 «ярмарок (ятки, рядна, бочки)»): the
-// fish market of the ferry suburb — the floodplain's catch sold off plank tables under reed awnings. I one stall with
-// a lantern on its post (the market's light at night); II a second stall, fish traps (верші); III the fish store
-// (рибальня), a whitewashed house on the left with a window, a рушник and the chimney; IV a carved porch, barrels of
-// salted fish, a drying rack of fresh fish; V a long covered row (ряди) of three stalls under one roof; VI a painted
-// band; the gilt scales of VI are the `luh-gilt.scales` add-on. The lantern and the windows are `@emissive`. Ramps:
-// plaster, thatch, wood, ink, silt, crimson. 168×72, pivot at the market's centre.
+// fish market of the ferry suburb — the floodplain's catch sold off plank tables under reed awnings, dried fish hung
+// from the awning beams. I one stall with a lantern hung at its post (the market's light at night, a 3×4 pane with a
+// warm halo and a rim on the nearest fish); II a second stall, fish traps (верші); III the fish store (рибальня), a
+// whitewashed house on the left with a window, a рушник and the chimney; IV a carved porch, barrels of salted fish, a
+// drying rack of fresh fish, a second lantern at the far end; V a long market row (ряди) under one deep roof on three
+// posts — fish laid out, a rack of dried fish, barrels and a basket; VI a painted band; the gilt scales of VI are the
+// `luh-gilt.scales` add-on. Lanterns and windows are `@emissive`. Ramps: plaster, thatch, wood, ink, silt, crimson.
+// 168×72, pivot at the market's centre.
 import { castShadow } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { barrel } from '../../lib/recipes-suburb.ts';
@@ -13,9 +15,9 @@ import {
   fishRack,
   fishStall,
   house,
-  lanternPost,
   noHouse,
   reedLeanTo,
+  stallLantern,
   versha,
 } from '../../lib/recipes-luh-yard.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
@@ -30,7 +32,8 @@ interface Tier {
   readonly stalls: readonly (readonly [number, number])[];
   /** One long roof over the stalls (V–VI) instead of an awning each: its span. */
   readonly row?: readonly [number, number];
-  readonly lantern: number;
+  /** A second lantern at the far end (from IV). */
+  readonly lantern2?: boolean;
   readonly traps?: readonly number[];
   /** The fish store: wall span, roof rise, windows. */
   readonly store?: { readonly wall: readonly [number, number]; readonly rise: number; readonly windows: number };
@@ -41,13 +44,12 @@ interface Tier {
 }
 
 export const FISHMARKET_TIERS: Readonly<Record<string, Tier>> = {
-  t1: { stalls: [[-12, 24]], lantern: -20 },
+  t1: { stalls: [[-12, 24]] },
   t2: {
     stalls: [
       [-20, 22],
       [8, 22],
     ],
-    lantern: -28,
     traps: [34],
   },
   t3: {
@@ -55,7 +57,6 @@ export const FISHMARKET_TIERS: Readonly<Record<string, Tier>> = {
       [-10, 22],
       [18, 22],
     ],
-    lantern: -18,
     traps: [44],
     store: { wall: [-62, -22], rise: 20, windows: 1 },
   },
@@ -64,10 +65,10 @@ export const FISHMARKET_TIERS: Readonly<Record<string, Tier>> = {
       [-10, 22],
       [18, 22],
     ],
-    lantern: -18,
     traps: [48],
     store: { wall: [-64, -22], rise: 21, windows: 1 },
     porch: true,
+    lantern2: true,
     barrels: [-72, 60],
     rack: [44, 16],
   },
@@ -78,10 +79,10 @@ export const FISHMARKET_TIERS: Readonly<Record<string, Tier>> = {
       [36, 20],
     ],
     row: [-16, 60],
-    lantern: -20,
     traps: [64],
     store: { wall: [-70, -24], rise: 22, windows: 2 },
     porch: true,
+    lantern2: true,
     barrels: [-78, 74],
   },
   t6: {
@@ -91,16 +92,16 @@ export const FISHMARKET_TIERS: Readonly<Record<string, Tier>> = {
       [36, 20],
     ],
     row: [-16, 60],
-    lantern: -20,
     traps: [64],
     store: { wall: [-74, -24], rise: 23, windows: 2 },
     porch: true,
+    lantern2: true,
     barrels: [-80, 74, 67],
     painted: true,
   },
 };
 
-const fallback: Tier = { stalls: [], lantern: -20 };
+const fallback: Tier = { stalls: [] };
 
 /** Where the `luh-gilt.scales` add-on hangs (offset from the pivot): on the first stall's front. */
 export function fishmarketScales(variant: string): { readonly dx: number } {
@@ -140,21 +141,45 @@ const fishmarket: SpriteGenerator = {
 
     const back = new Plot();
     const glow = new Plot();
-    if (t.rack) fishRack(back, cx + t.rack[0], g - 1, t.rack[1], 15, false);
-    if (t.row) {
-      // Ряди: one long reed roof on posts every 12 px over the stalls.
-      const [r0, r1] = t.row;
-      for (let x = cx + r0; x <= cx + r1; x += 12) {
-        for (let y = g - 21; y <= g; y++) back.set(x, y, 'wood', 4);
-        for (let y = g - 21; y <= g; y++) back.set(x + 1, y, 'wood', 2);
-      }
-      reedLeanTo(back, cx + r0 - 3, cx + r1 + 4, g - 26, 3, 5);
-    }
     const front = new Plot();
-    for (const [dx, w] of t.stalls) fishStall(front, cx + dx, g, w, !t.row);
-    lanternPost(front, glow, cx + t.lantern, g, 22);
+    if (t.rack) fishRack(back, cx + t.rack[0], g - 1, t.rack[1], 15, false);
+    const first = t.stalls[0];
+    const last = t.stalls[t.stalls.length - 1];
+    if (t.row) {
+      // Ряди (art-director M5-12): one long reed roof with a wide overhang on posts at the ends and the centre only;
+      // the bays differ — fish laid out, a rack of dried fish, barrels and a basket.
+      const [r0, r1] = t.row;
+      for (const x of [cx + r0, cx + Math.round((r0 + r1) / 2), cx + r1]) {
+        for (let y = g - 21; y <= g; y++) {
+          back.set(x, y, 'wood', 4);
+          back.set(x + 1, y, 'wood', 2);
+        }
+      }
+      reedLeanTo(back, cx + r0 - 7, cx + r1 + 8, g - 27, 3, 6);
+      t.stalls.forEach(([dx, w], i) => {
+        if (i === 1) fishRack(back, cx + dx + 2, g - 1, w - 4, 14, true);
+        else if (i === 2) {
+          barrel(front, cx + dx + 5, g, 9);
+          barrel(front, cx + dx + 13, g, 8);
+          versha(front, cx + dx + 8, g - 9, 8);
+        } else fishStall(front, cx + dx, g, w, { awning: false, shaded: true, rim: glow });
+      });
+    } else {
+      t.stalls.forEach(([dx, w], i) => {
+        fishStall(front, cx + dx, g, w, { rim: i === 0 ? glow : null });
+      });
+    }
     for (const tx of t.traps ?? []) versha(front, cx + tx, g, 9);
     for (const bx of t.barrels ?? []) barrel(front, cx + bx, g, 9);
+    // Lanterns last (their halo lands on what is already drawn): hung at the first stall's (row's) front-left post,
+    // from IV a second one at the far end.
+    const solid = (x: number, y: number): boolean =>
+      front.has(x, y) || back.has(x, y) || h.body.has(x, y) || h.roof.has(x, y);
+    const lampTop = t.row ? g - 20 : g - 15;
+    if (first) stallLantern(front, glow, cx + (t.row ? t.row[0] : first[0]) - 3, lampTop, solid);
+    if (t.lantern2 === true && last) {
+      stallLantern(front, glow, cx + (t.row ? t.row[1] : last[0] + last[1]) - 3, lampTop, solid);
+    }
 
     composeYard(buffer, rampSize, layers.emissive, h, { back, front, glow });
     if (layers.shadow) {

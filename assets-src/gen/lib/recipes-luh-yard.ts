@@ -441,17 +441,6 @@ export function lantern(plot: Plot, glow: Plot, x: number, top: number): void {
   for (let c = 0; c < 4; c++) plot.set(x + c, top + 5, 'wood', 1);
 }
 
-/** A post `h` tall (wood 4 / 2) with an arm to the right at its top: a lantern hangs from the arm's end. */
-export function lanternPost(plot: Plot, glow: Plot, x: number, ground: number, h: number): void {
-  for (let y = ground - h; y <= ground; y++) {
-    plot.set(x, y, 'wood', 4);
-    plot.set(x + 1, y, 'wood', 2);
-  }
-  for (let c = 2; c <= 6; c++) plot.set(x + c, ground - h + 1, 'wood', 3);
-  plot.set(x + 2, ground - h + 2, 'wood', 2);
-  lantern(plot, glow, x + 4, ground - h + 2);
-}
-
 /** A tar fire under a cauldron (смолярня): a ring of silt clods, the pot (ink), the flames on `glow` (gold 4/5). */
 export function tarFire(plot: Plot, glow: Plot, cx: number, ground: number): void {
   for (let c = -5; c <= 5; c++) plot.set(cx + c, ground, 'silt', c < 0 ? 2 : 1);
@@ -526,34 +515,90 @@ export function noHouse(): House {
 }
 
 /**
- * A fish stall (ятка): a plank table `w` wide on trestle legs (wood 4 top, wood 2 edge), the catch laid on it — fresh
- * fish side by side (plaster 4 backs, plaster 2 bellies, a dark eye), a wicker basket (wood 3/2) under the table —
- * and a reed awning on four posts over it.
+ * A fresh fish laid on a table, head at (`x`, `y`) and sloping down-right (art-director M5-12): a 4-px silver body
+ * two rows deep — plaster 3 back, plaster 2 belly (never the top tone, which glares at night) — an ink eye behind the
+ * head and a forked ink tail. `rim` gets a gold 3 px on the back (the nearest lantern's light) on the glow plot.
  */
-export function fishStall(plot: Plot, x: number, ground: number, w: number, awning = true): void {
+export function layFish(plot: Plot, x: number, y: number, rim: Plot | null = null): void {
+  const back: readonly (readonly [number, number])[] = [
+    [0, 0],
+    [1, 0],
+    [2, 1],
+    [3, 1],
+  ];
+  for (const [dx, dy] of back) {
+    plot.set(x + dx, y + dy, 'plaster', 3);
+    plot.set(x + dx, y + dy + 1, 'plaster', 2);
+  }
+  plot.set(x + 1, y, 'ink', 1);
+  plot.set(x + 4, y + 2, 'ink', 1);
+  plot.set(x + 5, y + 1, 'ink', 1);
+  plot.set(x + 5, y + 3, 'ink', 1);
+  rim?.set(x, y, 'gold', 3);
+  rim?.set(x + 2, y + 1, 'gold', 3);
+}
+
+/**
+ * A stall lantern (ліхтар) hung under an awning: a 5×6 box — wood 1 cap and foot, wood 2 sides — round a 3×4 horn
+ * pane, plaster 3 by day so the lantern reads in the day frame too; on `glow` the pane (gold 4, gold 5 top row) and a
+ * 1-px warm halo (gold 2, checker-dithered) over whatever of the sprite is round it (`halo` px must be the sprite's).
+ */
+export function stallLantern(
+  plot: Plot,
+  glow: Plot,
+  x: number,
+  top: number,
+  halo: (x: number, y: number) => boolean,
+): void {
+  plot.set(x + 2, top - 1, 'wood', 1);
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 5; c++) {
+      const pane = r >= 1 && r <= 4 && c >= 1 && c <= 3;
+      if (pane) {
+        plot.set(x + c, top + r, 'plaster', 3);
+        glow.set(x + c, top + r, 'gold', r === 1 ? 5 : 4);
+      } else plot.set(x + c, top + r, 'wood', r === 0 || r === 5 ? 1 : c === 0 ? 2 : 1);
+    }
+  }
+  for (let r = -2; r <= 7; r++) {
+    for (let c = -2; c <= 6; c++) {
+      const ring = r === -2 || r === 7 || c === -2 || c === 6;
+      if (!ring || (x + c + top + r) % 2 !== 0 || !halo(x + c, top + r)) continue;
+      glow.set(x + c, top + r, 'gold', 2);
+    }
+  }
+}
+
+/**
+ * A fish stall (ятка): a plank table `w` wide on trestle legs (wood 4 top, wood 2 edge; `shaded` under a deep roof:
+ * the back of the top one step down), fresh fish laid on it sloping (`layFish`), a wicker basket (wood 3/2) under the
+ * table, and — unless the stall stands under a market row — a reed awning on two posts with 2–3 dried fish (amber)
+ * hung from its beam. Returns the fish heads (for a lantern's rim light).
+ */
+export function fishStall(
+  plot: Plot,
+  x: number,
+  ground: number,
+  w: number,
+  options: { readonly awning?: boolean; readonly shaded?: boolean; readonly rim?: Plot | null } = {},
+): void {
   const top = ground - 7;
   for (let c = 0; c < w; c++) {
-    plot.set(x + c, top, 'wood', 4);
+    plot.set(x + c, top, 'wood', options.shaded === true && c > w / 3 ? 3 : 4);
     plot.set(x + c, top + 1, 'wood', 2);
   }
   for (const lx of [x + 1, x + w - 2]) for (let y = top + 2; y <= ground; y++) plot.set(lx, y, 'wood', 1);
-  for (let c = 2; c + 5 < w - 1; c += 6) {
-    for (let k = 0; k < 5; k++) {
-      plot.set(x + c + k, top - 1, 'plaster', k === 4 ? 2 : 4);
-      plot.set(x + c + k, top - 2, 'plaster', k < 4 ? (k === 0 ? 2 : 3) : 2);
-    }
-    plot.set(x + c + 1, top - 2, 'ink', 1);
-  }
+  for (let c = 2; c + 6 < w; c += 6)
+    layFish(plot, x + c, top - 4 + ((c / 6) % 2), c === 2 ? (options.rim ?? null) : null);
   // Basket under the table.
   for (let r = 0; r < 4; r++) {
     for (let c = 3; c < 9; c++) plot.set(x + c, ground - r, 'wood', r === 3 ? 4 : (c + r) % 2 === 0 ? 3 : 2);
   }
-  if (!awning) return;
+  if (options.awning === false) return;
   const roof = ground - 20;
   for (const px of [x - 1, x + w - 1]) {
-    for (let y = roof + 3; y <= ground; y++) {
-      plot.set(px, y, 'wood', px < x ? 4 : 2);
-    }
+    for (let y = roof + 3; y <= ground; y++) plot.set(px, y, 'wood', px < x ? 4 : 2);
   }
   reedLeanTo(plot, x - 3, x + w + 1, roof, 2, 4);
+  for (let c = x + 4; c < x + w - 3; c += Math.max(4, Math.floor(w / 3))) hungFish(plot, c, roof + 6, 6, true);
 }
