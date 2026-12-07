@@ -1,9 +1,9 @@
 // Шинок на перевозі, tiers I–VI (plan M5-12, SPEC §3.7 «Будівлі (Q1)», ART-BIBLE §6): the inn at the ferry over a
 // channel of the Великий Луг — the long whitewashed house of the land-1 tavern on a silt pryzba, with the ferryman's
 // gear on its right: a mooring post with a coil of rope (I), a ferry boat pulled up on the bank (II), a bench by the
-// wall, then III a porch over the door, a рушник and the chimney; IV three windows, carved porch posts, a комора
-// against the left end, barrels; V longer, the ferry's rope posts (the cable that hauls the пором across) and a cart
-// shed (заїзд); VI a painted band under the eaves. The віхоть sign with a lantern swinging on the bank is the
+// wall, then III a gallery on posts on the water side, a рушник and the chimney; IV three windows, carved gallery posts, a комора
+// against the left end, barrels; V longer, the ferry's rope posts (the cable that hauls the пором across) and the
+// gallery run on into a cart shed (заїзд); VI a painted band under the eaves. The віхоть sign with a lantern swinging on the bank is the
 // `ferry-sign` add-on (`ferrySign`), the gilt jug of VI the `luh-gilt.jug` add-on. Windows `@emissive`. Ramps:
 // plaster, thatch, wood, ink, silt, crimson. 168×80, pivot at the house's base.
 import { castShadow } from '../../lib/passes.ts';
@@ -41,13 +41,13 @@ interface Tier {
 export const FERRY_TIERS: Readonly<Record<string, Tier>> = {
   t1: { wall: [-22, 22], rise: 21, windows: 1, post: 34 },
   t2: { wall: [-26, 26], rise: 22, windows: 2, post: 62, boat: [30, 28], bench: true },
-  t3: { wall: [-30, 30], rise: 23, windows: 2, post: 68, boat: [34, 30], bench: true, porch: true, chimney: 7 },
+  t3: { wall: [-30, 30], rise: 23, windows: 2, post: 76, boat: [46, 26], bench: true, porch: true, chimney: 7 },
   t4: {
     wall: [-34, 34],
     rise: 24,
     windows: 3,
-    post: 76,
-    boat: [38, 34],
+    post: 84,
+    boat: [50, 30],
     porch: true,
     carved: true,
     chimney: 7,
@@ -59,7 +59,7 @@ export const FERRY_TIERS: Readonly<Record<string, Tier>> = {
     rise: 25,
     windows: 3,
     post: 82,
-    boat: [44, 30],
+    boat: [54, 26],
     porch: true,
     carved: true,
     chimney: 7,
@@ -73,7 +73,7 @@ export const FERRY_TIERS: Readonly<Record<string, Tier>> = {
     rise: 25,
     windows: 3,
     post: 84,
-    boat: [46, 30],
+    boat: [56, 26],
     porch: true,
     carved: true,
     chimney: 11,
@@ -88,7 +88,7 @@ export const FERRY_TIERS: Readonly<Record<string, Tier>> = {
 const fallback: Tier = { wall: [-22, 22], rise: 21, windows: 1, post: 34 };
 const tierOf = (variant: string): Tier => FERRY_TIERS[variant] ?? fallback;
 
-/** Where the `ferry-sign` stands: left of the door, under the porch's reach (offset from the pivot). */
+/** Where the `ferry-sign` stands: left of the house, on the bank (offset from the pivot). */
 export function ferrySign(variant: string): { readonly dx: number } {
   const t = tierOf(variant);
   return { dx: t.wall[0] - 6 + (t.komora !== undefined ? t.komora - t.wall[0] - 4 : 0) };
@@ -128,8 +128,6 @@ const ferry: SpriteGenerator = {
       windows: t.windows,
       ...(t.chimney !== undefined ? { chimney: t.chimney } : {}),
       rushnyk: t.porch === true,
-      porch: t.porch === true,
-      carved: t.carved === true,
       painted: t.painted === true,
     });
 
@@ -142,10 +140,21 @@ const ferry: SpriteGenerator = {
       for (let x = c0 - 1; x <= c0 + 8; x++) back.set(x, g - 28, 'wood', 3);
       line(back, c0 + 8, g - 27, W - 1, g - 18, 'thatch', 2);
     }
-    // Cart shed (заїзд) past the right end.
-    if (t.shed !== undefined) {
-      const s1 = cx + t.shed;
-      for (const px of [x1 + 1, s1 - 2]) timberPost(back, px, g - 16, g, 2);
+    // From III the porch is a gallery on posts along the water side (right), its deck raised over the wet bank with
+    // a baluster rail; from V it runs on as the cart shed (заїзд). Carved posts (IV) carry crimson notches.
+    if (t.porch === true) {
+      const s1 = t.shed !== undefined ? cx + t.shed : x1 + 12;
+      const posts = t.shed !== undefined ? [x1 + 1, x1 + 12, s1 - 2] : [x1 + 1, s1 - 2];
+      for (const px of posts) {
+        timberPost(back, px, g - 16, g, 2);
+        if (t.carved === true) for (let y = g - 14; y < g - 4; y += 3) back.set(px, y, 'crimson', 3);
+      }
+      for (let x = x1; x <= x1 + 11; x++) {
+        back.set(x, g - 3, 'wood', 4);
+        back.set(x, g - 2, 'wood', 2);
+        back.set(x, g - 8, 'wood', x === x1 ? 4 : 3);
+        if ((x - x1) % 3 === 1) for (let y = g - 7; y <= g - 4; y++) back.set(x, y, 'wood', 2);
+      }
       reedLeanTo(back, x1, s1, g - 20, 3, 4);
     }
     const side = new Plot();
