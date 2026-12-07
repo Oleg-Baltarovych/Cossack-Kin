@@ -17,16 +17,16 @@ export const LUH_FAR_PLANES: readonly FarPlane[] = [
       [310, 470],
       [492, 700],
     ],
-    willows: [60, 210, 380, 560, 640],
+    willows: [52, 61, 230, 402, 590],
   },
   // Томаківка, the isle-hill (≈ 80 m over the floodplain): one wooded dome on the Sich's side, a low second isle.
   {
     kind: 'isle',
     layer: 'far',
-    depth: 1.3,
+    depth: 1.9,
     seed: 43,
     hills: [
-      [430, 640, 34],
+      [400, 640, 40],
       [150, 230, 12],
     ],
   },
@@ -43,6 +43,6 @@ export const LUH_FAR_PLANES: readonly FarPlane[] = [
       [740, 980],
       [1010, 1140],
     ],
-    willows: [40, 120, 260, 330, 520, 610, 800, 900, 1080],
+    willows: [40, 47, 260, 330, 337, 610, 800, 1080],
   },
 ];

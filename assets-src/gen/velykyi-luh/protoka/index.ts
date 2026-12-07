@@ -115,10 +115,15 @@ function paintBanks(plot: Plot, level: Exclude<WaterLevelId, 'flood'>, end: bool
       const c = at(x);
       const near = hashAt(k, 1, `${key}:sedge`) < 0.6;
       const foot = level === 'high' ? (near ? c.w1 - 1 : c.w0 + 1) : c.g1;
-      if (level === 'high' && hashAt(k, 2, `${key}:sedge`) < 0.4) {
-        reedStalk(plot, x, foot, 9 + Math.floor(hashAt(k, 3, `${key}:sedge`) * 4), 1, { leafSide: -1 });
+      // Nothing may reach the tile's top row: a stalk cut by the edge would show as a flat cut under the meadow tile.
+      const room = foot - 1;
+      if (level === 'high' && near && hashAt(k, 2, `${key}:sedge`) < 0.4) {
+        reedStalk(plot, x, foot, Math.min(room - 3, 9 + Math.floor(hashAt(k, 3, `${key}:sedge`) * 4)), 1, {
+          leafSide: -1,
+        });
       } else {
-        sedgeTuft(plot, x, foot, 5 + Math.floor(hashAt(k, 3, `${key}:sedge`) * 3), `${key}:${String(k)}`, 1);
+        const h = Math.min(room, 5 + Math.floor(hashAt(k, 3, `${key}:sedge`) * 3));
+        if (h >= 3) sedgeTuft(plot, x, foot, h, `${key}:${String(k)}`, 1);
       }
     }
   }
@@ -132,11 +137,8 @@ function reedClump(plot: Plot, c: Column, key: string): void {
   for (let k = 0; k < 6; k++) {
     const x = END_TIP - 4 + k * 2 + Math.floor(hashAt(k, 0, `${key}:clump`) * 2);
     const h = 10 + Math.floor(hashAt(k, 1, `${key}:clump`) * 6);
-    reedStalk(plot, x, foot + (k % 2), h, k < 3 ? -1 : 1, {
-      dry: hashAt(k, 2, `${key}:clump`) < 0.25,
-      head: hashAt(k, 3, `${key}:clump`) < 0.4,
-      leafSide: k % 2 === 0 ? -1 : 1,
-    });
+    // Green stalks only (no straw, no cattail heads): the tile keeps the 4-ramp prop budget (ART-BIBLE §4).
+    reedStalk(plot, x, foot + (k % 2), h, k < 3 ? -1 : 1, { leafSide: k % 2 === 0 ? -1 : 1 });
   }
   sedgeTuft(plot, END_TIP + 9, foot + 1, 6, `${key}:clump-sedge`, 2);
 }

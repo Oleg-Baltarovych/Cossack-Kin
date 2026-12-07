@@ -46,7 +46,7 @@ describe('planeProfile — land 2 kinds (M5-11)', () => {
     expect(Math.max(...band)).toBeLessThanOrEqual(8);
     expect(new Set(band).size).toBeGreaterThan(2); // ragged plumes, not a ruled line
     expect(p.height[55]).toBe(0);
-    expect(p.height[30] ?? 0).toBeGreaterThanOrEqual(10);
+    expect(p.height[30] ?? 0).toBeGreaterThanOrEqual(6);
   });
 
   it('paints only master-palette colours at every key, and every land-2 plane fits its layer buffer', () => {

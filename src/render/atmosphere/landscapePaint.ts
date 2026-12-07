@@ -97,8 +97,8 @@ export function planeProfile(plane: FarPlane, w: number): Profile {
     }
   }
   if (plane.kind === 'reeds') {
-    // A lone willow: one round crown 4–5 px across, its trunk hidden in the reeds (base on the band).
-    for (const cx of plane.willows) crowns.push({ cx, r: 4 + Math.floor(hash(cx, plane.seed) * 2), base: 6 });
+    // A lone willow: one round crown 6–9 px across sitting on the band (its trunk hidden in the reeds).
+    for (const cx of plane.willows) crowns.push({ cx, r: 3 + Math.floor(hash(cx, plane.seed) * 2), base: 3 });
   }
   if (plane.kind === 'grove') {
     for (const [x0, x1, crownH] of plane.groves) {

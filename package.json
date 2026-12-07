@@ -12,6 +12,7 @@
     "sprites": "node tools/build-sprites.ts",
     "sprites:sheet": "node tools/contact-sheet.ts",
     "sprites:strip": "node tools/anim-strip.ts",
+    "sprites:land": "node tools/land-preview.ts",
     "luts": "node tools/build-luts.ts",
     "balance": "node tools/balance-sim.ts",
     "build": "pnpm sprites && pnpm luts && vite build",

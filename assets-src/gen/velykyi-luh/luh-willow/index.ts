@@ -31,7 +31,7 @@ const inCrown = (x: number, y: number): boolean =>
 
 function trunkAndHead(p: Plot): void {
   // Trunk: 8 px wide, flaring 1 px at the foot, from the head down; bark wood 1/2 with furrows wood 0, lit left
-  // column wood 3; a dark hollow scar (ink 1) on the shaded side.
+  // column wood 3; a dark hollow scar (wood 0) on the shaded side.
   for (let y = HEAD + 4; y <= LUH_WILLOW_GROUND; y++) {
     const flare = y >= LUH_WILLOW_GROUND - 1 ? 1 : 0;
     for (let c = -flare; c < 8 + flare; c++) {
@@ -42,7 +42,7 @@ function trunkAndHead(p: Plot): void {
     }
   }
   for (let y = HEAD + 7; y < HEAD + 11; y++) {
-    for (let x = CX + 1; x < CX + 3; x++) p.set(x, y, 'ink', 1);
+    for (let x = CX + 1; x < CX + 3; x++) p.set(x, y, 'wood', 0);
   }
   // The head: a knobbly swelling 12 px wide, knuckles lit top-left.
   for (let y = HEAD; y < HEAD + 5; y++) {
