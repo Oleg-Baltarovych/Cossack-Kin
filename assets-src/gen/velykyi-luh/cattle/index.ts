@@ -8,7 +8,7 @@
 // `@emissive`. Ramps: plaster, thatch, wood, ink, silt, crimson. 156×76, pivot at the house's base.
 import { castShadow, compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
-import { wattle } from '../../lib/recipes.ts';
+import { hashAt } from '../../lib/recipes-luh.ts';
 import { haycock, haystack, house, reedLeanTo } from '../../lib/recipes-luh-yard.ts';
 import { plankDoor, timberPost } from '../../lib/recipes-suburb.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
@@ -105,6 +105,41 @@ export function cattleGate(variant: string): { readonly dx: number; readonly lif
   return { dx: (t?.yard ?? 44) - 1, lift: 16 };
 }
 
+/**
+ * Тин (art-director M5-12, like land 1's): willow rods woven horizontally between stakes every 7 px — each 1-px rod
+ * passes in front of one stake (wood 4 lit, wood 3) and behind the next (wood 2), swapping each row, so the weave
+ * reads as courses, not a lattice; a wood 1 shadow row at the foot. Stakes wood 4/2 with pointed tops above the rods.
+ */
+function tyn(p: Plot, x0: number, x1: number, top: number, bottom: number): void {
+  const stake = (x: number): boolean => (x - x0) % 7 === 0 || (x - x0) % 7 === 1;
+  for (let y = top; y <= bottom; y++) {
+    for (let x = x0; x < x1; x++) {
+      if (stake(x)) continue;
+      const bay = Math.floor((x - x0) / 7);
+      const front = (bay + y) % 2 === 0;
+      const shade = y === bottom ? 1 : front ? ((x - x0) % 7 === 4 ? 4 : 3) : 2;
+      p.set(x, y, 'wood', shade);
+    }
+  }
+  for (let x = x0; x < x1; x++) {
+    if (!stake(x)) continue;
+    const lit = (x - x0) % 7 === 0;
+    for (let y = top - 3; y <= bottom; y++) p.set(x, y, 'wood', lit ? 4 : 2);
+    if (lit) p.delete(x, top - 3);
+  }
+}
+
+/** Hay forked up onto the lean-to's roof (a loft): a low rounded heap of thatch 4/3 with straggling strands. */
+function hayLoft(p: Plot, x0: number, x1: number, top: number, drop: number, key: string): void {
+  const w = x1 - x0;
+  for (let x = x0; x <= x1; x++) {
+    const roof = top + Math.floor(((x - x0) * (drop + 0)) / Math.max(1, x1 - x0 + 4));
+    const u = (x - x0) / w;
+    const hgt = Math.round(4 * (1 - (2 * u - 1) * (2 * u - 1))) + (hashAt(x, 0, key) < 0.3 ? 1 : 0);
+    for (let k = 1; k <= hgt; k++) p.set(x, roof - k + 1, 'thatch', k === hgt ? 4 : (x + k) % 3 === 0 ? 2 : 3);
+  }
+}
+
 const cattle: SpriteGenerator = {
   atlas: 'velykyi-luh',
   id: 'cattle',
@@ -152,8 +187,9 @@ const cattle: SpriteGenerator = {
       }
       for (const px of [Math.round((x1 + l1) / 2), l1 - 1]) timberPost(yard, px, top + 5, backY, 2);
       reedLeanTo(yard, x1 - 2, l1 + 2, top, 5, 5);
+      hayLoft(yard, x1 + 2, l1 - 2, top, 5, `cattle.${v}:loft`);
     }
-    wattle(yard, { seed: `cattle.${v}:fence`, x: x1, w: yEnd - x1, ground: backY + 1, top: backY - 8, courses: 2 });
+    tyn(yard, x1, yEnd, backY - 8, backY);
     // Gate posts at the yard's right end, taller than the fence.
     timberPost(yard, yEnd, g - 16, g, 2);
     for (let y = backY - 7; y <= g - 1; y += 4) {
