@@ -12,7 +12,7 @@ import { LEGACY_NODES, legacyPrice, type LegacyNodeId } from '../../../src/conte
 import { landOf } from '../../../src/content/lands.ts';
 import { steadyModifiers } from '../../../src/core/modifiers.ts';
 import type { GameState } from '../../../src/core/state.ts';
-import { applyPrestige } from '../../../src/core/systems/prestige.ts';
+import { applyPrestige, startPurse } from '../../../src/core/systems/prestige.ts';
 
 export interface LegacyContext {
   /** The days the land at hand is expected to take (the land before's days × the nominal slowdown). */
@@ -36,19 +36,21 @@ export interface LegacyChoice {
 function daysSaved(s: GameState, id: LegacyNodeId, ctx: LegacyContext): number {
   const node = LEGACY_NODES.find((n) => n.id === id);
   if (!node) return 0;
+  const after = applyPrestige(s, { type: 'buyLegacy', id }, s.time.lastSeen).state;
   switch (node.effect.kind) {
     case 'income':
     case 'offlineCapSec': {
-      const r = applyPrestige(s, { type: 'buyLegacy', id }, s.time.lastSeen);
       const before = steadyModifiers(s);
-      const after = steadyModifiers(r.state);
+      const now = steadyModifiers(after);
       const capBefore = Math.min(before.offlineCapSec, ctx.gapSec);
-      const capAfter = Math.min(after.offlineCapSec, ctx.gapSec);
-      const f = after.incomeMult / before.incomeMult - 1 + (capAfter / capBefore - 1) * ctx.offlineShare;
+      const capAfter = Math.min(now.offlineCapSec, ctx.gapSec);
+      const f = now.incomeMult / before.incomeMult - 1 + (capAfter / capBefore - 1) * ctx.offlineShare;
       return f > 0 ? (ctx.landDays * f) / (1 + f) : 0;
     }
     case 'startDucats': {
-      const purse = node.effect.perRank * landOf(s.village.id).scale;
+      // The purse the rank adds to the land's start, as the core pays it on a move (`startPurse`).
+      const land = landOf(s.village.id);
+      const purse = startPurse(after, land).toNumber() - startPurse(s, land).toNumber();
       return ctx.firstDayDucats > 0 ? Math.min(ctx.landDays, purse / ctx.firstDayDucats) : 0;
     }
     case 'autoBuy':

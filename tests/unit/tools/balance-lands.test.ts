@@ -2,15 +2,15 @@
 // tree by payback, the nets, the new novelties and the land-2 gates of `--check`. The bot plays the real core (no copy of a
 // formula): the assertions read what the core did.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { landOf, LANDS } from '../../../src/content/lands.ts';
+import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
-import { CALENDAR_LAND2, PACING } from '../../../src/content/pacing.ts';
+import { CALENDAR_LAND2, PACING, type CalendarEntry } from '../../../src/content/pacing.ts';
 import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { Big } from '../../../src/core/big.ts';
 import { regaliaFor } from '../../../src/core/systems/prestige.ts';
 import { legacyChoice } from '../../../tools/lib/balance/legacy-policy.ts';
-import { calendarSessions, evaluate, renderReport } from '../../../tools/lib/balance/report.ts';
+import { calendarSessions, evaluate, landDays, renderReport } from '../../../tools/lib/balance/report.ts';
 import { parseSeeds } from '../../../tools/lib/balance/seeds.ts';
 import { DEFAULT_EPOCH, netTone, simulate, type LandLog, type SimResult } from '../../../tools/lib/balance/sim.ts';
 
@@ -31,47 +31,65 @@ describe('parseSeeds (`--seeds 1…12`)', () => {
 });
 
 describe('netTone: the longest тоня that is back before the next session', () => {
-  const step1 = 0;
+  const HOUR_S = 3600;
+  const longest = (step: number) =>
+    NETS.tones.filter((t) => t.fromStep <= step).reduce((a, t) => (t.durationSec > a.durationSec ? t : a));
   const step2 = NETS.steps[1].fromCatch;
-  const hours = (h: number): number => h * 3600_000;
-  it('step 1 knows 1 h and 2 h; step 2 opens 4 h', () => {
-    expect(netTone(step1, hours(12))).toBe('h2');
-    expect(netTone(step2, hours(12))).toBe('h4');
+  const hours = (sec: number): number => (sec / HOUR_S) * 3600_000;
+  it('each step sets the longest тоня its step opens', () => {
+    expect(netTone(0, hours(24 * HOUR_S))).toBe(longest(1).id);
+    expect(netTone(step2, hours(24 * HOUR_S))).toBe(longest(2).id);
   });
-  it('a tоня that would not be back before the session is not set', () => {
-    expect(netTone(step2, hours(3))).toBe('h2');
-    expect(netTone(step2, hours(1.5))).toBe('h1');
-    expect(netTone(step2, hours(0.5))).toBeNull();
+  it('a тоня that would not be back before the session is not set', () => {
+    const open = NETS.tones.filter((t) => t.fromStep <= 2).sort((x, y) => x.durationSec - y.durationSec);
+    const [short, next] = open;
+    if (!short || !next) throw new Error('need two open тоні');
+    // Room for the shorter only: the shorter one; room for none: nothing.
+    expect(netTone(step2, hours(next.durationSec) - 1)).not.toBe(next.id);
+    expect(netTone(step2, hours(short.durationSec))).toBe(short.id);
+    expect(netTone(step2, hours(short.durationSec) - 1)).toBeNull();
   });
 });
 
 describe('legacyChoice: the best payback in days', () => {
-  const land2 = LANDS[1];
-  it('with too few regalia it buys nothing', () => {
-    if (!land2) throw new Error('no land 2');
-    const s = {
-      ...createInitialState({ seed: 1, now: DEFAULT_EPOCH }),
-      currencies: { ...createInitialState({ seed: 1, now: DEFAULT_EPOCH }).currencies, regalia: 1 },
-    };
-    const ctx = { landDays: 5, firstDayDucats: 1e4, offlineShare: 0.9, gapSec: 12 * 3600 };
-    expect(legacyChoice(s, ctx)).toBeNull();
+  const ctx = { landDays: 5, firstDayDucats: 1e4, offlineShare: 0.9, gapSec: 12 * 3600 };
+  const withRegalia = (regalia: number) => {
+    const s0 = createInitialState({ seed: 1, now: DEFAULT_EPOCH });
+    return { ...s0, currencies: { ...s0.currencies, regalia } };
+  };
+  const firstPrices = LEGACY_NODES.map((n) => legacyPrice(n, 0));
+  it('with fewer regalia than the cheapest rank it buys nothing', () => {
+    expect(legacyChoice(withRegalia(Math.min(...firstPrices) - 1), ctx)).toBeNull();
   });
   it('picks an affordable rank, never one it cannot pay', () => {
-    const s0 = createInitialState({ seed: 1, now: DEFAULT_EPOCH });
-    const s = { ...s0, currencies: { ...s0.currencies, regalia: 30 } };
-    const ctx = { landDays: 5, firstDayDucats: 1e4, offlineShare: 0.9, gapSec: 12 * 3600 };
-    const pick = legacyChoice(s, ctx);
+    const regalia = Math.min(...firstPrices) + 1;
+    const pick = legacyChoice(withRegalia(regalia), ctx);
     expect(pick).not.toBeNull();
     const node = LEGACY_NODES.find((n) => n.id === pick?.id);
-    expect(node && legacyPrice(node, 0)).toBeLessThanOrEqual(30);
+    expect(node && legacyPrice(node, 0)).toBeLessThanOrEqual(regalia);
+  });
+  it('values the purse of «Скриня» as the core pays it, by what the first day earns', () => {
+    const rich = withRegalia(1e6);
+    const chestOnly = { ...ctx, firstDayDucats: 1 };
+    // A first day that earns almost nothing makes any purse worth the whole land: «Скриня» is the best payback.
+    expect(legacyChoice(rich, chestOnly)?.id).toBe('chest');
   });
 });
 
 describe('two lands in one run (seed 1)', () => {
   let r: SimResult;
+  let none: SimResult;
+  let fixed: SimResult;
+  let steward: SimResult;
+  let waited: SimResult;
+  const fixedPlan = ['chest', 'chest'] as const;
   beforeAll(() => {
     r = simulate({ seed: 1, days: 16, resettle: true });
-  }, 60_000);
+    none = simulate({ seed: 1, days: 8, resettle: true, legacy: 'none' });
+    fixed = simulate({ seed: 1, days: 8, resettle: true, legacy: fixedPlan });
+    steward = simulate({ seed: 1, days: 10, resettle: true, legacy: ['steward'] });
+    waited = simulate({ seed: 1, days: 9, resettle: true, resettleDelaySessions: PACING.sessionsPerDay });
+  }, 240_000);
 
   it('moves to land 2 in the session that has the Bloom, with the regalia of the formula', () => {
     const [one, two] = r.lands;
@@ -92,26 +110,60 @@ describe('two lands in one run (seed 1)', () => {
     expect(Object.values(r.final.legacyTree).reduce((a, n) => a + n, 0)).toBe(r.legacy.length);
   });
 
+  it('`--legacy none` buys nothing and a fixed list buys exactly that list (the policy changes the choice)', () => {
+    expect(none.legacy).toHaveLength(0);
+    expect(fixed.legacy.map((l) => l.id)).toEqual([...fixedPlan]);
+    expect(fixed.legacy.map((l) => l.id)).not.toEqual(r.legacy.map((l) => l.id));
+  });
+
   it('sets and hauls nets in land 2, apart from the economy actions', () => {
     expect(r.final.stats.netsSet).toBeGreaterThan(0);
     expect(r.final.stats.netsHauled).toBeGreaterThan(0);
     const second = r.sessions.filter((s) => s.index > (r.lands[1]?.enteredSession ?? Infinity));
     expect(second.some((s) => s.nets.sets > 0)).toBe(true);
-    expect(second.every((s) => s.actions <= 40)).toBe(true);
+    expect(second.every((s) => s.actions <= PACING.sessionActions.max)).toBe(true);
   });
 
-  it('logs the new novelties once each: resettle, landEntered, legacyNode, mechanicStep, netsFirst', () => {
+  it('claims the tribute of the lands of the kin when a session opens', () => {
+    const entered = r.lands[1]?.enteredSession ?? Infinity;
+    expect(r.tribute.length).toBeGreaterThan(0);
+    expect(r.tribute.every((t) => t.session > entered && t.glory > 0)).toBe(true);
+  });
+
+  it('«Господар» buys while a session is open, counted apart from the economy actions', () => {
+    const autos = steward.sessions.reduce((a, s) => a + s.auto, 0);
+    expect(autos).toBeGreaterThan(0);
+    // Off: the same run buys none; the default run (no «Господар» rank bought) buys none either.
+    expect(r.sessions.reduce((a, s) => a + s.auto, 0)).toBe(0);
+    const off = simulate({ seed: 1, days: 7, resettle: true, legacy: ['steward'], autoBuy: false });
+    expect(off.sessions.reduce((a, s) => a + s.auto, 0)).toBe(0);
+  });
+
+  it('«якби чекав день»: the move comes a day (two sessions) after the Bloom, with more regalia', () => {
+    const bloom = r.lands[0]?.bloomSession ?? Infinity;
+    expect(waited.resettles[0]?.session).toBe(bloom + PACING.sessionsPerDay);
+    expect(waited.resettles[0]?.regalia ?? 0).toBeGreaterThan(r.resettles[0]?.regalia ?? Infinity);
+  });
+
+  it('logs the new novelties once each: resettle, landEntered, legacyNode, mechanicStep (steps 2 and 3), netsFirst', () => {
     const kinds = new Set(r.novelties.map((n) => n.kind));
-    for (const k of ['resettle', 'landEntered', 'legacyNode', 'netsFirst'] as const) expect(kinds.has(k)).toBe(true);
+    for (const k of ['resettle', 'landEntered', 'legacyNode', 'mechanicStep', 'netsFirst'] as const)
+      expect(kinds.has(k)).toBe(true);
     const steps = r.novelties.filter((n) => n.kind === 'mechanicStep').map((n) => n.ref);
     expect(new Set(steps).size).toBe(steps.length);
+    for (const step of NETS.steps) expect(steps).toContain(`step${String(step.step)}`);
     expect(r.novelties.filter((n) => n.kind === 'netsFirst')).toHaveLength(1);
   });
 
-  it('reaches land 2 Bloom within the run and the report shows both lands and the regalia', () => {
+  it('reaches land 2 Bloom within the run and the report shows the days to Bloom of each land, and the regalia', () => {
     expect(r.lands[1]?.bloomSec).not.toBeNull();
+    const [d1, d2] = landDays(r);
+    const n = (x: number | null | undefined): string => String(Number((x ?? NaN).toFixed(2)));
     const text = renderReport([r], evaluate([r]));
-    expect(text).toContain('Lands');
+    const row = text.split('\n').find((l) => l.startsWith(`| ${String(r.seed)} | ${n(d1)} |`));
+    expect(row).toBeDefined();
+    expect(row).toContain(`| ${n(d2)} |`);
+    expect(row).toContain(`| ${String(r.resettles[0]?.regalia)} |`);
     expect(text).toContain('regalia');
   });
 
@@ -121,9 +173,11 @@ describe('two lands in one run (seed 1)', () => {
     expect(JSON.stringify(again.legacy)).toBe(JSON.stringify(r.legacy));
   });
 
-  it('every land-2 calendar entry is looked up (none «never» for the kinds the bot does)', () => {
-    const seen = calendarSessions(r, CALENDAR_LAND2);
-    expect(seen).toHaveLength(CALENDAR_LAND2.length);
+  it('every land-2 calendar entry is seen, inside its window (the gated «calendar» rows)', () => {
+    const rows = evaluate([r]).filter((c) => CALENDAR_LAND2.some((e) => c.id === `calendar ${e.id}`));
+    expect(rows).toHaveLength(CALENDAR_LAND2.length);
+    for (const row of rows) expect(row, row.id).toMatchObject({ ok: true, gate: true });
+    expect(calendarSessions(r, CALENDAR_LAND2).every((x) => x !== null)).toBe(true);
   });
 });
 
@@ -194,5 +248,80 @@ describe('--check: the land-2 gates', () => {
       lands: [land('khortytsia', 1, 10, 5), { ...land('velykyi-luh', 10, null, 0) }],
     };
     expect(slow(r)).toMatchObject({ ok: false, gate: true });
+  });
+});
+
+describe('land-2 calendar rows with a handmade run (windows counted from the entry session)', () => {
+  const entered = 10;
+  const sessions = Array.from({ length: 30 }, (_, i) => ({
+    index: i + 1,
+    start: i * 43_200,
+    actions: 8,
+    culture: 0,
+    heroPresses: {},
+    noticeable: 3,
+    noticeableAtOpen: 3,
+    claims: { chain: 0, chore: 0 },
+    choreRewards: 0,
+    raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
+    nets: { sets: 0, hauls: 0 },
+    auto: 0,
+  }));
+  const at = (session: number, ref: string) => ({
+    session,
+    t: session,
+    kind: 'storyBeat' as const,
+    ref,
+  });
+  const run: SimResult = {
+    seed: 5,
+    days: 30,
+    firstPurchaseSec: 0,
+    firstRaidSec: 0,
+    bloomSec: 5 * DAY_SEC,
+    bloomSession: entered,
+    sessions,
+    novelties: [at(entered, 'in-entry-session'), at(entered + 4, 'five-in'), at(entered + 1, 'second-session')],
+    milestones: {},
+    offlineShare: 0.5,
+    raidClaims: [],
+    dayLog: [],
+    lands: [
+      { id: 'khortytsia', enteredSec: 0, enteredSession: 1, bloomSec: 5 * DAY_SEC, bloomSession: entered },
+      { id: 'velykyi-luh', enteredSec: 5 * DAY_SEC, enteredSession: entered, bloomSec: 12 * DAY_SEC, bloomSession: 24 },
+    ],
+    resettles: [],
+    legacy: [],
+    tribute: [],
+    final: createInitialState({ seed: 5, now: DEFAULT_EPOCH }),
+  };
+  const entry = (id: string, ref: string, min: number, max: number): CalendarEntry => ({
+    id,
+    kind: 'storyBeat',
+    ref,
+    sessions: { min, max },
+    fromEntry: true,
+  });
+  const rows = evaluate(
+    [run],
+    PACING,
+    [],
+    [
+      entry('a', 'in-entry-session', 1, 1),
+      entry('b', 'five-in', 1, 2),
+      entry('c', 'five-in-ok', 1, 2),
+      entry('d', 'second-session', 2, 2),
+    ],
+  ).filter((c) => c.id.startsWith('calendar '));
+  const row = (id: string) => rows.find((c) => c.id === `calendar ${id}`);
+
+  it('a beat in the entry session counts as session 1 (at − entered + 1)', () => {
+    expect(row('a')).toMatchObject({ actual: 'S1', ok: true, gate: true });
+    expect(row('d')).toMatchObject({ actual: 'S2', ok: true });
+  });
+
+  it('an entry outside its window fails the gate; one never seen is «never»', () => {
+    expect(row('b')).toMatchObject({ actual: 'S5', ok: false, gate: true });
+    expect(row('c')).toMatchObject({ actual: 'never', ok: false, gate: true });
   });
 });

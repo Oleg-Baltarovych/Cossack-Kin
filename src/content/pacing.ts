@@ -133,10 +133,12 @@ export const CALENDAR_LAND1: readonly CalendarEntry[] = [
  */
 export const CALENDAR_LAND2: readonly CalendarEntry[] = [
   { id: 'resettle', kind: 'resettle', ref: '', sessions: { min: 8, max: 12 } },
-  { id: 'land-entered', kind: 'landEntered', ref: 'velykyi-luh', sessions: { min: 11, max: 14 } },
-  { id: 'beat-island', kind: 'storyBeat', ref: 'velykyi-luh.island', sessions: { min: 1, max: 1 }, fromEntry: true },
+  // Q18: the move is on the Bloom step, so the entry shares the Bloom / move window (S8–S12, SPEC §2.4 rows S9–S10).
+  { id: 'land-entered', kind: 'landEntered', ref: 'velykyi-luh', sessions: { min: 8, max: 12 } },
+  // S11–S14 · Д6–7 (SPEC §2.4): the land's first novelties — «Острів серед плавнів» and the first net.
+  { id: 'beat-island', kind: 'storyBeat', ref: 'velykyi-luh.island', sessions: { min: 11, max: 14 } },
   { id: 'legacy-node', kind: 'legacyNode', ref: '', sessions: { min: 1, max: 1 }, fromEntry: true },
-  { id: 'nets-first', kind: 'netsFirst', ref: '', sessions: { min: 1, max: 1 }, fromEntry: true },
+  { id: 'nets-first', kind: 'netsFirst', ref: '', sessions: { min: 11, max: 14 } },
   {
     id: 'beat-fishermen',
     kind: 'storyBeat',
