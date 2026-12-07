@@ -1,4 +1,4 @@
-// `pnpm sprites:land` (plan M5-11): a review board of land 2's world pieces before render wiring (M5-14) — one
+// `pnpm sprites:land [<building>…]` (plans M5-11, M5-12): a review board of land 2's world pieces before render wiring (M5-14) — one
 // 384×216 logical panel per water level (rows: low, mid, high, flood) and time of day (columns: 13:00, 19:30,
 // 23:00), ×2, written to reports/sprites/velykyi-luh-world.png. Each panel: the sky (paintSkyBase) with land 2's far
 // and mid planes (LUH_FAR_PLANES, the landscape painter), a river band mirroring the sky over a level-dependent
@@ -38,11 +38,26 @@ type Level = (typeof LEVELS)[number];
 allowJsonImports();
 const { buildLut, lutLookup, paletteColors } = await import('../assets-src/luts/gen.ts');
 const { LUH_FAR_PLANES } = await import('../src/content/villages/velykyi-luh.far.ts');
-const { FOG, GRADE_LOOKS, HAZE_DEPTH_K, HAZE_LEVELS } = await import('../src/render/atmosphere/config.ts');
+const { EMISSIVE_LEVELS, FOG, GRADE_LOOKS, HAZE_DEPTH_K, HAZE_LEVELS } =
+  await import('../src/render/atmosphere/config.ts');
 const { dayCycle } = await import('../src/render/atmosphere/dayCycle.ts');
 const { keyLevel } = await import('../src/render/atmosphere/emissive.ts');
 const { paintPlane, planeProfile } = await import('../src/render/atmosphere/landscapePaint.ts');
 const { paintSkyBase } = await import('../src/render/atmosphere/skyPaint.ts');
+const { LUH_BUILDING_IDS, VELYKYI_LUH } = await import('../src/content/villages/velykyi-luh.ts');
+
+/** The buildings board (plan M5-12): every land-2 building by tier, day and night. */
+const BUILDING_TIMES: readonly (readonly [string, number])[] = [
+  ['1300', 13 * 60],
+  ['2300', 23 * 60],
+];
+const CELL_W = 168;
+const CELL_H = 104;
+/** Rows of sky over each cell's ground; the building's pivot row. */
+const CELL_SKY = 16;
+const CELL_PIVOT = 94;
+/** Tiers per board row: a building takes two rows (I–III, IV–VI). */
+const PER_ROW = 3;
 
 function main(): void {
   const palettes = loadSpritePalettes();
@@ -82,6 +97,23 @@ function main(): void {
     const file = join(OUT, `${ATLAS}-world.png`);
     writeFileSync(file, encodePng({ ...board, data }));
     console.log(`${file}  (rows ${LEVELS.join(', ')} × columns ${TIMES.map(([t]) => t).join(', ')})`);
+    // Boards per zone (farm, suburb); `pnpm sprites:land <id>…` only those buildings, a file named after them.
+    const only = process.argv.slice(2);
+    const zone = (z: string): string[] => VELYKYI_LUH.buildings.filter((b) => b.zone === z).map((b) => b.id);
+    const groups: readonly (readonly [string, readonly string[]])[] =
+      only.length > 0
+        ? [[only.join('-'), LUH_BUILDING_IDS.filter((id) => only.includes(id))]]
+        : [
+            ['farm', zone('farm')],
+            ['suburb', zone('suburb')],
+          ];
+    for (const [name, ids] of groups) {
+      for (const [label, minutes] of BUILDING_TIMES) {
+        const out = join(OUT, `${ATLAS}-buildings-${name}-${label}.png`);
+        writeFileSync(out, encodePng(buildingsBoard(minutes, ids, frames, lutPalette)));
+        console.log(`${out}  (${ids.join(', ')}: tiers I–III over IV–VI)`);
+      }
+    }
   });
 }
 
@@ -183,6 +215,90 @@ function paintPanel(
     out.set([r, g, b, 255], i);
   }
   return out;
+}
+
+/** Blits a frame's opaque px with its anchor at (x, y) into a `w`-wide RGBA canvas. */
+function blitInto(out: Uint8Array, w: number, h: number, f: FrameImage, x: number, y: number): void {
+  const ax = Math.round(f.anchor.x * f.image.width);
+  const ay = Math.round(f.anchor.y * f.image.height);
+  for (let sy = 0; sy < f.image.height; sy++) {
+    for (let sx = 0; sx < f.image.width; sx++) {
+      const i = (sy * f.image.width + sx) * 4;
+      if ((f.image.data[i + 3] ?? 0) === 0) continue;
+      const px = x - ax + sx;
+      const py = y - ay + sy;
+      if (px < 0 || py < 0 || px >= w || py >= h) continue;
+      out.set(f.image.data.subarray(i, i + 4), (py * w + px) * 4);
+    }
+  }
+}
+
+/**
+ * Two rows per land-2 building (tiers I–III, IV–VI), ×2: the key's sky over a strip of meadow, the tier's
+ * `@shadow` and base graded by the key's LUT, the `@emissive` mask over it post-grade at the key's emissive level (as
+ * the game draws windows) — the buildings in context before M5-14 places them.
+ */
+function buildingsBoard(
+  minutes: number,
+  ids: readonly string[],
+  frames: ReadonlyMap<string, FrameImage>,
+  lutPalette: PaletteColors,
+): RgbaImage {
+  const cycle = dayCycle(minutes);
+  const key = cycle.t < 0.5 ? cycle.keyA : cycle.keyB;
+  const lut = buildLut(GRADE_LOOKS[key], lutPalette);
+  const glow = keyLevel(EMISSIVE_LEVELS, cycle);
+  const tiers = [1, 2, 3, 4, 5, 6];
+  const bw = (GAP + PER_ROW * (CELL_W + GAP)) * SCALE;
+  const bh = (GAP + ((ids.length * tiers.length) / PER_ROW) * (CELL_H + GAP)) * SCALE;
+  const data = new Uint8Array(bw * bh * 4).fill(0x1b);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  const sky = new Uint8Array(CELL_W * CELL_SKY * 4);
+  paintSkyBase(sky, new Float32Array(CELL_W * CELL_SKY), CELL_W, CELL_SKY, cycle);
+  ids.forEach((id, b) => {
+    tiers.forEach((t, k) => {
+      const r = b * (tiers.length / PER_ROW) + Math.floor(k / PER_ROW);
+      const c = k % PER_ROW;
+      const cell = new Uint8Array(CELL_W * CELL_H * 4);
+      const ground = new Uint8Array(CELL_W * CELL_H * 4);
+      for (let col = 0; col * 64 < CELL_W; col++) {
+        for (let row = 0; CELL_SKY + row * 32 < CELL_H; row++) {
+          const tile = frames.get(`luh-ground.${row === 0 ? 'meadow' : 'luh'}/idle/00`);
+          if (tile) blitInto(ground, CELL_W, CELL_H, tile, col * 64, CELL_SKY + row * 32);
+        }
+      }
+      for (const layer of ['@shadow', '']) {
+        const f = frames.get(`${id}.t${String(t)}${layer}/idle/00`);
+        if (f) blitInto(ground, CELL_W, CELL_H, f, CELL_W / 2, CELL_PIVOT);
+      }
+      cell.set(sky, 0);
+      for (let i = 0; i < ground.length; i += 4) {
+        if ((ground[i + 3] ?? 0) === 0) continue;
+        const [cr, cg, cb] = lutLookup(lut, [ground[i] ?? 0, ground[i + 1] ?? 0, ground[i + 2] ?? 0]);
+        cell.set([cr, cg, cb, 255], i);
+      }
+      const em = frames.get(`${id}.t${String(t)}@emissive/idle/00`);
+      if (em && glow > 0) {
+        const lit = new Uint8Array(CELL_W * CELL_H * 4);
+        blitInto(lit, CELL_W, CELL_H, em, CELL_W / 2, CELL_PIVOT);
+        for (let i = 0; i < lit.length; i += 4) {
+          if ((lit[i + 3] ?? 0) === 0) continue;
+          for (let k = 0; k < 3; k++) {
+            cell[i + k] = Math.round((cell[i + k] ?? 0) * (1 - glow) + (lit[i + k] ?? 0) * glow);
+          }
+        }
+      }
+      const ox = (GAP + c * (CELL_W + GAP)) * SCALE;
+      const oy = (GAP + r * (CELL_H + GAP)) * SCALE;
+      for (let y = 0; y < CELL_H * SCALE; y++) {
+        for (let x = 0; x < CELL_W * SCALE; x++) {
+          const i = (Math.floor(y / SCALE) * CELL_W + Math.floor(x / SCALE)) * 4;
+          data.set(cell.subarray(i, i + 4), ((oy + y) * bw + ox + x) * 4);
+        }
+      }
+    });
+  });
+  return { width: bw, height: bh, data };
 }
 
 main();

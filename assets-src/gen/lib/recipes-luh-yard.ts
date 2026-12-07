@@ -1,0 +1,400 @@
+// Pixel recipes, set 9: the yards of Великий Луг — land 2's buildings (plan M5-12, SPEC §3.7 «Будівлі (Q1)»,
+// ART-BIBLE §5–6). A whitewashed house under a reed roof in the khata's 3/4 view (the land-1 tavern's build, shared
+// by the zymivnyk, the smokehouse, the boatyard, the ferry inn and the fish store), a silt pryzba (мул instead of the
+// land-1 earth band: the floodplain's clay), and the props of the floodplain trades: hay, cut reed, drying racks with
+// fish, boats on trestles, a lantern. Every builder plots exact ramp steps per px (light baked top-left), so parts
+// are composed with the light and AO passes off. Randomness only from position hashes (`hashAt`); no trig.
+// Land ramps (palettes/velykyi-luh.json) work only in the `velykyi-luh` atlas: reed 0–2, silt 0–2.
+import { hashAt } from './recipes-luh.ts';
+import { Plot } from './plot.ts';
+import { eaveAO, rushnyk, sideWall, thatchRoof, whitewashWall, WINDOW, windowRecipe, type Rect } from './recipes.ts';
+import { daubChimney, plankDoor, softenThatch } from './recipes-suburb.ts';
+
+// ── house ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Side wall under the right hip (as the land-1 khata and tavern). */
+export const HOUSE_SIDE = 9;
+export const DOOR = { w: 7, h: 13 } as const;
+
+export interface HouseSpec {
+  readonly seed: string;
+  /** Wall span: first column and exclusive end (the side wall is the last HOUSE_SIDE columns). */
+  readonly x0: number;
+  readonly x1: number;
+  /** Ground row (the wall's last row). */
+  readonly ground: number;
+  readonly wallH: number;
+  /** Roof height above the eave lip. */
+  readonly rise: number;
+  readonly windows: number;
+  /** Door centre as a share of the front face (default 0.62); `null` = no door. */
+  readonly door?: number | null;
+  /** Chimney height through the ridge (from III). */
+  readonly chimney?: number;
+  /** A рушник over the first window (from III). */
+  readonly rushnyk?: boolean;
+  /** Plank porch (ґанок) over the door on two posts; `carved` adds crimson notches (from IV). */
+  readonly porch?: boolean;
+  readonly carved?: boolean;
+  /** Петриківка berries under the eaves (VI). */
+  readonly painted?: boolean;
+}
+
+export interface House {
+  readonly body: Plot;
+  readonly glow: Plot;
+  readonly roof: Plot;
+  readonly flue: Plot;
+  readonly porch: Plot;
+  readonly door: Rect | null;
+  readonly windows: readonly Rect[];
+  readonly wallTop: number;
+  readonly lip: number;
+  /** Ridge ends (first row of the roof). */
+  readonly ridgeX0: number;
+  readonly ridgeX1: number;
+  /** The chimney's mouth (its middle column, top row), when it has one. */
+  readonly vent: { readonly x: number; readonly y: number } | null;
+}
+
+/**
+ * A whitewashed house under a hipped reed roof (the land-1 tavern's recipe): lit front face, shaded side wall under
+ * the right hip, windows with an `@emissive` glass mask, a plank door, a silt pryzba along the front (the floodplain's
+ * clay); III a рушник and the chimney, IV a porch with carved posts, VI a painted band. The whitewash keeps the
+ * tavern's night-safe remap (no plaster 6 on the wall), the roof the suburb's soft thatch (≤ 4).
+ */
+export function house(spec: HouseSpec): House {
+  const { seed, x0, x1, ground: g } = spec;
+  const frontW = x1 - x0 - HOUSE_SIDE;
+  const wallTop = g - spec.wallH + 1;
+  const lip = wallTop - 3;
+  const doorShare = spec.door === undefined ? 0.62 : spec.door;
+  const door: Rect | null =
+    doorShare === null
+      ? null
+      : { x: x0 + Math.round(frontW * doorShare) - Math.floor(DOOR.w / 2), y: g - DOOR.h + 1, w: DOOR.w, h: DOOR.h };
+  const winY = wallTop + 4;
+  const slots = Array.from(
+    { length: spec.windows + 1 },
+    (_, i) => x0 + Math.round(((i + 0.5) * frontW) / (spec.windows + 1)),
+  );
+  const windows: Rect[] = slots
+    .map((sx) => sx - Math.floor(WINDOW.w / 2))
+    .filter((wx) => wx >= x0 + 2 && wx + WINDOW.w <= x0 + frontW - 2)
+    .filter((wx) => door === null || wx + WINDOW.w + 2 <= door.x || wx >= door.x + door.w + 2)
+    .slice(0, spec.windows)
+    .map((wx) => ({ x: wx, y: winY, w: WINDOW.w, h: WINDOW.h + 1 }));
+
+  const body = new Plot();
+  const glow = new Plot();
+  whitewashWall(body, {
+    seed,
+    x: x0,
+    y: wallTop,
+    w: frontW,
+    h: g - wallTop + 1,
+    avoid: door ? [...windows, door] : windows,
+    aoRows: 2,
+    clay: false,
+    shadeEdge: false,
+  });
+  eaveAO(body, x0, x0 + frontW, wallTop);
+  sideWall(body, { x: x0 + frontW, y: wallTop, w: HOUSE_SIDE, h: g - wallTop + 1 });
+  for (const win of windows) windowRecipe(body, glow, win.x, win.y);
+  if (door) plankDoor(body, door.x, door.y, door.w, door.h);
+  const first = windows[0];
+  if (spec.rushnyk === true && first) rushnyk(body, first);
+  if (spec.painted === true) {
+    for (let x = x0 + 2; x < x0 + frontW - 2; x += 4) {
+      body.set(x, wallTop + 2, 'crimson', 3);
+      body.set(x + 1, wallTop + 2, 'crimson', 2);
+      body.set(x + 2, wallTop + 3, 'wood', 1);
+    }
+  }
+  // Whitewash night remap (the tavern's, art-director M2-08/M2-29): no plaster 6, no plaster 0.
+  const REMAP = [1, 1, 2, 3, 4, 5, 5] as const;
+  for (const [key, px] of body.px) {
+    if (px.ramp === 'plaster') body.px.set(key, { ...px, shade: REMAP[px.shade] ?? px.shade });
+  }
+  // Silt pryzba along the front and the side: a lit top row, the clay body, the door left clear.
+  for (let x = x0 - 1; x < x1; x++) {
+    if (door && x >= door.x && x < door.x + door.w) continue;
+    const side = x >= x0 + frontW;
+    body.set(x, g - 2, 'silt', side ? 1 : 2);
+    body.set(x, g - 1, 'silt', side ? 0 : 1);
+    body.set(x, g, 'silt', side || hashAt(x, g, `${seed}:pryzba`) < 0.3 ? 0 : 1);
+  }
+
+  const roof = new Plot();
+  const info = thatchRoof(roof, {
+    seed,
+    x: x0 - 3,
+    w: x1 - x0 + 6,
+    top: lip - spec.rise,
+    lip,
+    hipFoot: { left: 0.45, right: 0.9 },
+  });
+  softenThatch(roof);
+  const flue = new Plot();
+  let vent: House['vent'] = null;
+  if (spec.chimney !== undefined) {
+    const cx = info.ridgeX1 - 10;
+    const top = lip - spec.rise - spec.chimney + 7;
+    daubChimney(flue, cx, top, spec.chimney);
+    vent = { x: cx + 1, y: top };
+  }
+
+  const porch = new Plot();
+  if (spec.porch === true && door) {
+    const p0 = door.x - 3;
+    const p1 = door.x + door.w + 2;
+    for (const px of [p0, p1 - 1]) {
+      for (let y = door.y - 3; y <= g; y++) {
+        const notch = spec.carved === true && (y - door.y) % 3 === 1;
+        porch.set(px, y, notch ? 'crimson' : 'wood', notch ? 3 : px === p0 ? 4 : 2);
+      }
+    }
+    const half = Math.ceil((p1 - p0) / 2);
+    for (let k = 0; k <= half + 1; k++) {
+      const y = door.y - 4 - Math.max(0, half - k);
+      porch.set(p0 - 1 + k, y, 'wood', 4);
+      porch.set(p1 - k, y, 'wood', 2);
+      porch.set(p0 - 1 + k, y + 1, 'wood', 1);
+      porch.set(p1 - k, y + 1, 'wood', 1);
+    }
+  }
+  return {
+    body,
+    glow,
+    roof,
+    flue,
+    porch,
+    door,
+    windows,
+    wallTop,
+    lip,
+    ridgeX0: info.ridgeX0,
+    ridgeX1: info.ridgeX1,
+    vent,
+  };
+}
+
+// ── reed and hay ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A lean-to or shed roof of reed bundles from (`x0`, `yTop`) down to (`x1`, `yTop + drop`): 3 rows — thatch 3/4
+ * strands on top, thatch 2, a thatch 1 hem — and a dark (ink 1) shadow row under it.
+ */
+export function reedLeanTo(plot: Plot, x0: number, x1: number, yTop: number, drop: number): void {
+  for (let x = x0; x <= x1; x++) {
+    const y = yTop + Math.floor(((x - x0) * drop) / Math.max(1, x1 - x0));
+    plot.set(x, y, 'thatch', (x - x0) % 5 === 0 ? 3 : 4);
+    plot.set(x, y + 1, 'thatch', 2);
+    plot.set(x, y + 2, 'thatch', 1);
+    plot.set(x, y + 3, 'ink', 1);
+  }
+}
+
+/** Half-width share at height share `t`: a cock bulges low and rounds over; a tall stack swells to a third, then tapers. */
+function haySpan(t: number, tall: boolean): number {
+  if (!tall) return t < 0.45 ? 1 : 1 - ((t - 0.45) / 0.55) * ((t - 0.45) / 0.55) * 0.85;
+  if (t < 0.3) return 0.86 + t * 0.46;
+  const u = (t - 0.3) / 0.7;
+  return 1 - u * u * 0.9;
+}
+
+/**
+ * Копиця сіна: a rounded haycock `w` wide, `h` tall — fresh hay thatch 4 lit left / 3 / 2 shaded right, a few green
+ * strands (reed 2) of the meadow in it, a dark foot (thatch 1), a twist on top.
+ */
+export function haycock(plot: Plot, cx: number, ground: number, w: number, h: number, key: string): void {
+  const tall = h > w;
+  for (let k = 0; k < h; k++) {
+    const t = k / h;
+    const half = Math.max(1, Math.round((w / 2) * haySpan(t, tall)));
+    for (let dx = -half; dx <= half; dx++) {
+      const u = (dx + half) / (2 * half);
+      let shade = u < 0.35 ? 4 : u < 0.7 ? 3 : 2;
+      if (k === 0) shade = u < 0.5 ? 2 : 1;
+      const strand = hashAt(cx + dx, ground - k, key);
+      if (k > 0 && strand < 0.08) plot.set(cx + dx, ground - k, 'reed', 2);
+      else plot.set(cx + dx, ground - k, 'thatch', strand > 0.9 && shade > 2 ? shade - 1 : shade);
+    }
+  }
+  plot.set(cx, ground - h, 'thatch', 3);
+  plot.set(cx - 1, ground - h - 1, 'thatch', 4);
+}
+
+/**
+ * Стіг: a tall haystack on a pole (стожар) — a haycock `w` × `h` with the pole sticking out 4 px, two weight poles
+ * (wood) crossing over its top.
+ */
+export function haystack(plot: Plot, cx: number, ground: number, w: number, h: number, key: string): void {
+  haycock(plot, cx, ground, w, h, key);
+  for (let k = 0; k < 5; k++) plot.set(cx, ground - h - k, 'wood', k === 4 ? 4 : 3);
+  for (let k = 0; k < 6; k++) {
+    plot.set(cx - 1 - k, ground - h + 2 + k, 'wood', 3);
+    plot.set(cx + 1 + k, ground - h + 2 + k, 'wood', 1);
+  }
+}
+
+/**
+ * A sheaf of cut reed (сніп очерету) `h` tall leaning `lean` px at the top: 3 px of stalks, reed 1 / reed 0 shaded
+ * side, the cut butts at the foot (silt 2 / reed 2), a straw tie (thatch 3) at a third, plumes (thatch 2) on top.
+ */
+export function reedSheaf(plot: Plot, x: number, ground: number, h: number, lean: number, lit: boolean): void {
+  for (let k = 0; k < h; k++) {
+    const ox = Math.round((lean * k) / h);
+    for (let c = 0; c < 3; c++) {
+      let ramp: 'reed' | 'thatch' | 'silt' = 'reed';
+      let shade = c === 0 ? (lit ? 2 : 1) : c === 1 ? 1 : 0;
+      if (k === 0) [ramp, shade] = ['silt', c === 0 ? 2 : 1];
+      else if (k === Math.round(h / 3)) [ramp, shade] = ['thatch', c === 2 ? 2 : 3];
+      else if (k >= h - 3) [ramp, shade] = ['thatch', c === 0 ? 3 : 2];
+      plot.set(x + c + ox, ground - k, ramp, shade);
+    }
+  }
+}
+
+/** A cone (копа) of reed sheaves `h` tall around `cx`: sheaves leaning in from both sides, the front ones lit. */
+export function reedCone(plot: Plot, cx: number, ground: number, h: number): void {
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const off = (i - (n - 1) / 2) * 3;
+    const x = cx + Math.round(off) - 1;
+    reedSheaf(plot, x, ground, h - Math.round(Math.abs(off) * 0.6), -Math.round(off * 0.8), off <= 0);
+  }
+}
+
+// ── fish and racks ───────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A fish hung by the head, `len` px: fresh (silver: plaster 4 lit / stone 3 belly-shade, a dark eye) or smoked
+ * (gold-brown: thatch 3 / earth 3); the tail fans at the bottom.
+ */
+export function hungFish(plot: Plot, x: number, top: number, len: number, smoked: boolean): void {
+  const [lit, dark] = smoked ? (['thatch', 'earth'] as const) : (['plaster', 'stone'] as const);
+  const litShade = smoked ? 3 : 4;
+  const darkShade = 3;
+  for (let k = 0; k < len - 1; k++) {
+    plot.set(x, top + k, lit, k === 0 ? litShade - 1 : litShade);
+    if (k > 0 && k < len - 2) plot.set(x + 1, top + k, dark, darkShade);
+  }
+  plot.set(x - 1, top + len - 1, dark, darkShade);
+  plot.set(x + 1, top + len - 1, dark, darkShade);
+}
+
+/**
+ * A drying rack (в'ялка): two forked posts `h` tall `w` apart with a pole across, fish hung every 2 px (`smoked`:
+ * the smokehouse's gold, else the fresh catch's silver).
+ */
+export function fishRack(plot: Plot, x: number, ground: number, w: number, h: number, smoked: boolean): void {
+  const top = ground - h;
+  for (const px of [x, x + w - 1]) {
+    for (let y = top; y <= ground; y++) plot.set(px, y, 'wood', px === x ? 4 : 2);
+    plot.set(px - 1, top - 1, 'wood', 3);
+    plot.set(px + 1, top - 1, 'wood', 2);
+  }
+  for (let c = x - 1; c <= x + w; c++) plot.set(c, top, 'wood', 3);
+  for (let c = x + 2; c < x + w - 2; c += 2) {
+    const len = 5 + Math.floor(hashAt(c, top, 'fish') * 3);
+    hungFish(plot, c, top + 1, len, smoked);
+  }
+}
+
+/** Верша: a wicker fish trap lying on its side, `w` long — a cone of wood 4/2 rings with a dark mouth. */
+export function versha(plot: Plot, x: number, ground: number, w: number): void {
+  for (let c = 0; c < w; c++) {
+    const r = Math.max(1, Math.round(3 - (c * 2) / w));
+    for (let k = -r; k <= r; k++) {
+      const ring = c % 3 === 0;
+      plot.set(x + c, ground - r + k, 'wood', ring ? 4 : k < 0 ? 3 : 2);
+    }
+  }
+  plot.set(x, ground - 3, 'ink', 1);
+  plot.set(x, ground - 2, 'ink', 1);
+}
+
+// ── boats ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A plank boat (байдак-дуб) seen side-on, `len` × `h`: tarred bottom strakes (ink 2 / ink 1), the plank sides wood
+ * 4/3 with dark seams, a lit gunwale (wood 5), raised bow (left) and stern; `ribs` shows the bare frame of a hull
+ * under construction (only the keel and the ribs every 3 px, no planks above the second strake).
+ */
+export function boatHull(plot: Plot, x: number, bottom: number, len: number, h: number, ribs = false): void {
+  for (let c = 0; c < len; c++) {
+    const end = Math.min(c, len - 1 - c);
+    const sheer = end < 4 ? 4 - end : 0; // bow and stern rise
+    const keelLift = end < 6 ? Math.floor((6 - end) / 2) : 0; // the bottom curves up at the ends
+    const y0 = bottom - h + 1 - sheer;
+    const y1 = bottom - keelLift;
+    for (let y = y0; y <= y1; y++) {
+      const row = y1 - y;
+      const planked = !ribs || row < 2 || y === y0;
+      if (!planked && c % 3 !== 0) continue;
+      let ramp: 'ink' | 'wood' = 'wood';
+      let shade = (y - y0) % 3 === 2 ? 2 : c < len / 3 ? 4 : 3;
+      if (y === y0) shade = 5;
+      if (row < 2) [ramp, shade] = ['ink', row === 0 ? 1 : 2];
+      plot.set(x + c, y, ramp, shade);
+    }
+  }
+}
+
+/** Козли: a trestle `h` tall — two splayed legs and a cross beam (wood). */
+export function trestle(plot: Plot, cx: number, ground: number, h: number): void {
+  for (let k = 0; k < h; k++) {
+    const s = Math.floor(k / 2);
+    plot.set(cx - s - 1, ground - h + 1 + k + 0, 'wood', 3);
+    plot.set(cx + s + 1, ground - h + 1 + k + 0, 'wood', 2);
+  }
+  for (let c = -2; c <= 2; c++) plot.set(cx + c, ground - h + 1, 'wood', 4);
+}
+
+// ── light ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A lantern (ліхтар) hung from a post's arm: a 3×4 box, wood 2 frame and cap, horn panes ink 1 by day and gold 4 on
+ * the `glow` plot (its `@emissive` mask) — the night focal point of a yard without a window.
+ */
+export function lantern(plot: Plot, glow: Plot, x: number, top: number): void {
+  plot.set(x + 1, top, 'wood', 1);
+  for (let c = 0; c < 3; c++) plot.set(x + c, top + 1, 'wood', 2);
+  for (let r = 2; r < 5; r++) {
+    plot.set(x, r + top, 'wood', 2);
+    plot.set(x + 2, r + top, 'wood', 1);
+    plot.set(x + 1, r + top, 'ink', 1);
+    glow.set(x + 1, r + top, 'gold', r === 2 ? 5 : 4);
+  }
+  for (let c = 0; c < 3; c++) plot.set(x + c, top + 5, 'wood', 1);
+}
+
+/** A post `h` tall (wood 4 / 2) with an arm to the right at its top: a lantern hangs from the arm's end. */
+export function lanternPost(plot: Plot, glow: Plot, x: number, ground: number, h: number): void {
+  for (let y = ground - h; y <= ground; y++) {
+    plot.set(x, y, 'wood', 4);
+    plot.set(x + 1, y, 'wood', 2);
+  }
+  for (let c = 2; c <= 5; c++) plot.set(x + c, ground - h + 1, 'wood', 3);
+  plot.set(x + 2, ground - h + 2, 'wood', 2);
+  lantern(plot, glow, x + 4, ground - h + 2);
+}
+
+/** A tar fire under a cauldron (смолярня): a stone ring, the pot (ink), the flames on `glow` (gold 4/5). */
+export function tarFire(plot: Plot, glow: Plot, cx: number, ground: number): void {
+  for (let c = -5; c <= 5; c++) plot.set(cx + c, ground, 'stone', c < 0 ? 4 : 2);
+  for (let c = -4; c <= 4; c++) {
+    for (let r = 1; r <= 2; r++) {
+      plot.set(cx + c, ground - r, 'ink', 1);
+      if (Math.abs(c) < 4) glow.set(cx + c, ground - r, 'gold', (c + r) % 3 === 0 ? 5 : 4);
+    }
+  }
+  // The cauldron: a squat pot over the flames, a lit rim, tar on top.
+  for (let r = 3; r <= 7; r++) {
+    const half = r === 3 || r === 7 ? 3 : 4;
+    for (let c = -half; c <= half; c++) plot.set(cx + c, ground - r, 'ink', c < -1 ? 3 : 2);
+  }
+  for (let c = -4; c <= 4; c++) plot.set(cx + c, ground - 8, 'stone', c < 0 ? 4 : 3);
+  for (let c = -3; c <= 3; c++) plot.set(cx + c, ground - 7, 'ink', 1);
+}
