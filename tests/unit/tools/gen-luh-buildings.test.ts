@@ -145,6 +145,9 @@ describe('land-2 add-ons', () => {
       const [x, y] = [p.x + v.dx, p.y - v.lift];
       expect(alphaAt(f.image, x, y), `${t} vent`).toBeGreaterThan(0);
       expect(alphaAt(f.image, x, y - 2), `${t} above the vent`).toBe(0);
+      // The firebox glows straight under the smoke-hole (art-director M5-12): the fire, the hole and the smoke align.
+      const lit = frame(all, `smokehouse.${t}@emissive/idle/00`);
+      expect(alphaAt(lit.image, x, p.y - 2), `${t} firebox under the vent`).toBeGreaterThan(0);
     }
   });
 

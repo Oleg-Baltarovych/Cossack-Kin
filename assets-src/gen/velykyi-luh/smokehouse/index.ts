@@ -1,10 +1,10 @@
 // Коптильня, tiers I–VI (plan M5-12, SPEC §3.7 «Будівлі (Q1)», ART-BIBLE §6): where the floodplain's catch is smoked
-// and dried for the Sich — a low daub hut under reed with a firebox mouth (паланиця) glowing at the foot of its side, and drying
+// and dried for the Sich — a low soot-stained daub hut under reed with a firebox mouth glowing on its front, and drying
 // racks (в'ялки) of golden smoked fish beside it. I the hut alone (no window) and one rack; II a second rack and a log
-// stack; III the hut longer with a window, a рушник and the chimney; IV a carved porch, barrels of salted fish; V
+// stack; III the hut longer with a window, a рушник; IV a carved porch, barrels of salted fish; V
 // larger, a third rack and a komora lean-to; VI a painted band; the gilt fish on the ridge is the `luh-gilt.fish`
-// add-on. The firebox and windows are `@emissive`: the yard's focal point at night from tier I. Its smoke is the
-// `luh-smoke` add-on at `smokehouseVent` (from the ridge at I–II, the chimney from III). Ramps: plaster, thatch,
+// add-on. The firebox and windows are `@emissive`: the yard's focal point at night from tier I. No chimney: the smoke
+// seeps through a hole in the reed straight over the firebox — the `luh-smoke` add-on at `smokehouseVent`. Ramps: plaster, thatch,
 // wood, ink, silt, crimson. 136×76, pivot at the hut's base.
 import { castShadow } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
@@ -25,7 +25,6 @@ interface Tier {
   /** Racks: left offset from the pivot, width. */
   readonly racks: readonly (readonly [number, number])[];
   readonly logs?: number;
-  readonly chimney?: number;
   readonly porch?: boolean;
   readonly barrels?: readonly number[];
   readonly komora?: number;
@@ -55,7 +54,6 @@ export const SMOKEHOUSE_TIERS: Readonly<Record<string, Tier>> = {
       [42, 20],
     ],
     logs: -40,
-    chimney: 8,
   },
   t4: {
     wall: [-24, 16],
@@ -67,7 +65,6 @@ export const SMOKEHOUSE_TIERS: Readonly<Record<string, Tier>> = {
       [44, 22],
     ],
     logs: -44,
-    chimney: 8,
     porch: true,
     barrels: [-30, 70],
   },
@@ -82,7 +79,6 @@ export const SMOKEHOUSE_TIERS: Readonly<Record<string, Tier>> = {
       [66, 12],
     ],
     logs: -52,
-    chimney: 9,
     porch: true,
     barrels: [-48, 76],
     komora: -44,
@@ -98,7 +94,6 @@ export const SMOKEHOUSE_TIERS: Readonly<Record<string, Tier>> = {
       [68, 12],
     ],
     logs: -54,
-    chimney: 10,
     porch: true,
     barrels: [-50, 78],
     komora: -46,
@@ -120,8 +115,7 @@ function build(variant: string): ReturnType<typeof house> {
     rise: t.rise,
     windows: t.windows,
     door: 0.66,
-    ...(t.chimney !== undefined ? { chimney: t.chimney } : {}),
-    rushnyk: t.chimney !== undefined,
+    rushnyk: t.windows > 0,
     porch: t.porch === true,
     carved: t.porch === true,
     painted: t.painted === true,
@@ -129,13 +123,35 @@ function build(variant: string): ReturnType<typeof house> {
 }
 
 /**
+ * The smoke-hole's column: the front-face x nearest the ridge's middle whose firebox (7 px) and soot clear the door
+ * and windows by a px — the fire, the hole in the reed and the smoke stand on one line (art-director M5-12).
+ */
+function ventX(h: ReturnType<typeof house>): number {
+  const mid = Math.round((h.ridgeX0 + h.ridgeX1) / 2);
+  const blocked = [...h.windows, ...(h.door ? [h.door] : [])];
+  const clear = (x: number): boolean => blocked.every((r) => x + 4 < r.x || x - 4 >= r.x + r.w);
+  for (let d = 0; d <= h.ridgeX1 - h.ridgeX0; d++) {
+    for (const x of [mid - d, mid + d]) if (x > h.ridgeX0 + 2 && x < h.ridgeX1 - 2 && clear(x)) return x;
+  }
+  return mid;
+}
+
+/** Top row of the roof at column `x` (the ridge or the thatch slope there). */
+function roofTop(h: ReturnType<typeof house>, x: number): number {
+  let y = 0;
+  while (y < SMOKEHOUSE_GROUND && !h.roof.has(x, y)) y++;
+  return y;
+}
+
+/**
  * Where the `luh-smoke` add-on rises (offset of its pivot from the building's pivot, rows above the ground): the
- * chimney's mouth from III, the middle of the ridge (smoke seeping through the reed) before.
+ * smoke-hole cut in the reed roof (no chimney: a smoking hut lets its smoke seep out under a hood), straight over
+ * the firebox.
  */
 export function smokehouseVent(variant: string): { readonly dx: number; readonly lift: number } {
   const h = build(variant);
-  const at = h.vent ?? { x: Math.round((h.ridgeX0 + h.ridgeX1) / 2), y: h.lip - tierOf(variant).rise };
-  return { dx: at.x - SMOKEHOUSE_PIVOT_X, lift: SMOKEHOUSE_GROUND + 1 - at.y };
+  const x = ventX(h);
+  return { dx: x - SMOKEHOUSE_PIVOT_X, lift: SMOKEHOUSE_GROUND + 1 - roofTop(h, x) };
 }
 
 const smokehouse: SpriteGenerator = {
@@ -153,14 +169,34 @@ const smokehouse: SpriteGenerator = {
     const g = SMOKEHOUSE_GROUND;
     const h = build(v);
     const x0 = cx + t.wall[0];
-    // The firebox at the foot of the side wall (the front keeps its door and windows).
-    const fireX = cx + t.wall[1] - 5;
+    // The firebox on the front under the smoke-hole: a clay (silt) surround, a 2–3 px dithered soot smudge above it.
+    const fireX = ventX(h);
     const glow = new Plot();
     firebox(h.body, glow, fireX, g);
-    // Soot over the firebox: a smudge of plaster 1/2 up the whitewash.
-    for (let k = 6; k <= 9; k++) {
-      for (let c = -2 + Math.floor(k / 4); c <= 2 - Math.floor(k / 4); c++)
-        h.body.set(fireX + c, g - k, 'plaster', k < 8 ? 1 : 2);
+    for (let k = 6; k <= 8; k++) {
+      for (let c = -3 + (k - 6); c <= 3 - (k - 6); c++) {
+        if (k > 6 && (c + k) % 2 !== 0) continue;
+        h.body.set(fireX + c, g - k, 'plaster', k === 6 ? 1 : 2);
+      }
+    }
+    // Soot staining under the eave: the whitewash greys in a sparse checker along the front's top rows.
+    for (let x = x0; x <= cx + t.wall[1]; x++) {
+      for (let r = 0; r < 3; r++) {
+        const y = h.wallTop + r;
+        const px = h.body.get(x, y);
+        if (px?.ramp !== 'plaster' || px.shade < 4 || (x + y) % (r + 2) !== 0) continue;
+        h.body.set(x, y, 'plaster', r === 0 ? 2 : 3);
+      }
+    }
+    // The smoke-hole: a dark gap in the reed under a lifted hood, soot-stained thatch around it.
+    const top = roofTop(h, fireX);
+    for (let c = -1; c <= 1; c++) {
+      h.roof.set(fireX + c, top, 'ink', 1);
+      h.roof.set(fireX + c, top + 1, 'ink', c === 0 ? 1 : 2);
+    }
+    for (let c = -3; c <= 3; c++) {
+      if (Math.abs(c) >= 2) h.roof.set(fireX + c, top, 'thatch', c < 0 ? 3 : 1);
+      if ((c + top) % 2 === 0) h.roof.set(fireX + c, top + 2, 'thatch', 1);
     }
 
     const back = new Plot();
