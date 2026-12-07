@@ -20,7 +20,7 @@ No backend in v1.
 - `pnpm typecheck && pnpm test && pnpm lint` — must be green before reporting a task done (typecheck covers app, tools and tests projects)
 - `pnpm format` / `pnpm format:check` — Prettier (code only; markdown/docs are not reformatted)
 - `pnpm sprites:strip <id…>` — ×8 animation strips (one row per variant/anim, with shadow, on grass) → `reports/sprites/<id>-anim.png`
-- `pnpm sprites:land` — land-2 composition board (water levels × 13:00/19:30/23:00, far planes, graded ground) → `reports/sprites/velykyi-luh-world.png`
+- `pnpm sprites:land [<building>…]` — land-2 composition board (water levels × 13:00/19:30/23:00, far planes, graded ground) → `reports/sprites/velykyi-luh-world.png`, and the buildings by tier at 13:00/23:00 (emissive post-grade) → `velykyi-luh-buildings-{farm,suburb}-{1300,2300}.png` (with ids: only those, `-<ids>-`)
 - `pnpm sprites` — run every generator in `assets-src/gen/**/index.ts` → `public/atlases/<atlas>.png|json` (Pixi Spritesheet; palette/alpha/size checks; prints SHA-256 per file, two runs must match). `pnpm dev` and `pnpm build` run it first
 - `pnpm build` — production build into `dist/` (strict CSP meta injected); then `pnpm check:dist` — fails if debug code (`freeze` param, `window.__CK__`, overlay), `eval(`/`new Function(` or source maps leaked into `dist/`, or `dist/index.html` lacks the exact strict CSP
 - `pnpm security` — `pnpm audit --prod --audit-level high` + `pnpm check:dist` (run after `pnpm build`)
