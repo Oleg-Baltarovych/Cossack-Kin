@@ -203,6 +203,8 @@ export function koshovyiOf(mat: SichMaterial): SpriteGenerator {
       });
 
       mat.thatch(porch);
+      mat.soil(body);
+      mat.soil(flue);
       compose(
         buffer,
         [body.part(2, 2, glow), roof.part(1, 1), flue.part(5, 5), porch.part(4, 4), pole.part(6, 6)],

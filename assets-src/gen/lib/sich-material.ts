@@ -19,7 +19,7 @@ export interface SichMaterial {
   readonly thatch: (plot: Plot) => void;
   /** Draws a tent roof (шатро) from the apex (cx, top) to the eave row `bottom`, `w` wide at the eave. */
   readonly tent: (plot: Plot, cx: number, top: number, bottom: number, w: number) => void;
-  /** Re-grounds bare earth and stone specks to the land's soil; a no-op in land 1. */
+  /** Re-grounds bare earth, stone and ink to the land's soil and dark (land 2: silt); a no-op in land 1. */
   readonly soil: (plot: Plot) => void;
 }
 
@@ -138,12 +138,16 @@ export function wattleSection(plot: Plot, ground: number, base: number, rng: () 
   }
 }
 
-/** Bare earth → silt (the floodplain's clay), stone specks → silt 0. */
+/**
+ * Bare earth → silt (the floodplain's clay), stone specks and ink (openings, eave shadow) → silt 0 — the dark of the
+ * island's buildings, so a land-2 Sich base keeps land 1's ramp budget (reed and silt replace thatch and ink).
+ */
 function siltSoil(plot: Plot): void {
   for (const [key, px] of plot.px) {
     if (px.ramp === 'earth')
       plot.px.set(key, { ...px, ramp: 'silt', shade: px.shade <= 1 ? 0 : px.shade <= 3 ? 1 : 2 });
     else if (px.ramp === 'stone') plot.px.set(key, { ...px, ramp: 'silt', shade: px.shade <= 2 ? 0 : 1 });
+    else if (px.ramp === 'ink') plot.px.set(key, { ...px, ramp: 'silt', shade: 0 });
   }
 }
 

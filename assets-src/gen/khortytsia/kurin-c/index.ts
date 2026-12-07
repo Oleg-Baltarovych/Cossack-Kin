@@ -107,6 +107,8 @@ export function kurinCOf(mat: SichMaterial): SpriteGenerator {
       for (let x = POSTS[0] - 1; x <= POSTS[1] + 3; x++) porch.set(x, g, 'wood', x < CX ? 4 : 3);
 
       mat.thatch(porch);
+      mat.soil(body);
+      mat.soil(flue);
       compose(buffer, [body.part(2, 2, glow), roof.part(1, 1), flue.part(5, 5), porch.part(4, 4)], rampSize, {
         light: false,
         occlusion: false,

@@ -89,6 +89,7 @@ export function kurinBOf(mat: SichMaterial): SpriteGenerator {
       softenThatch(roof);
       mat.thatch(roof);
 
+      mat.soil(body);
       compose(buffer, [body.part(2, 2, glow), roof.part(1, 1)], rampSize, {
         light: false,
         occlusion: false,
