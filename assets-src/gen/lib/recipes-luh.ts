@@ -131,7 +131,15 @@ export function waterBody(plot: Plot, spec: WaterSpec): void {
  */
 export function floodWater(
   plot: Plot,
-  spec: { x0: number; x1: number; top: number; bottom: number; frame: number; seed: string; inside?: (x: number, y: number) => boolean },
+  spec: {
+    x0: number;
+    x1: number;
+    top: number;
+    bottom: number;
+    frame: number;
+    seed: string;
+    inside?: (x: number, y: number) => boolean;
+  },
 ): void {
   const { x0, x1, top, bottom, frame, seed } = spec;
   const inside = spec.inside ?? (() => true);

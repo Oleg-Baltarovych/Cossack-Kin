@@ -75,6 +75,9 @@ function crestClusters(x0: number, x1: number, seed: number): { cx: number; r: n
   return crowns;
 }
 
+/** An isle's flanks rise 1 px per this many px (≤ 1:5 — a low floodplain mound, never a peak). */
+const ISLE_SLOPE = 5;
+
 /** Crowns at each end of a grove that taper into the line (lower, rounder). */
 const GROVE_TAPER = 3;
 
@@ -126,11 +129,11 @@ export function planeProfile(plane: FarPlane, w: number): Profile {
       }
     } else if (plane.kind === 'isle') {
       for (const [x0, x1, top] of plane.hills) {
-        // A dome: √(1 − d²) shoulders (steep at the waterline, as the isle rises out of the water), a little
-        // asymmetric — the sunlit left flank steeper — with a soft ±1 px wobble of the crest.
-        const mid = x0 + (x1 - x0) * 0.45;
-        const d = x < mid ? (x - mid) / (mid - x0) : (x - mid) / (x1 - mid);
-        if (d * d < 1) r = Math.max(r, top * Math.sqrt(1 - d * d) + 2 * noise1(x, 9, plane.seed) - 1);
+        // A low, flat-topped mound (art-director M5-11: a peak doubled by its reflection read as a kite): flanks
+        // rising 1 px per ISLE_SLOPE px from the water, a flat top with a ±½ px wobble; the crest woods ride on it.
+        if (x <= x0 || x >= x1) continue;
+        const flank = Math.min(x - x0, x1 - x) / ISLE_SLOPE;
+        r = Math.max(r, Math.min(top + noise1(x, 9, plane.seed) - 0.5, flank));
       }
     } else if (plane.kind === 'reeds') {
       for (const [x0, x1] of plane.beds) {

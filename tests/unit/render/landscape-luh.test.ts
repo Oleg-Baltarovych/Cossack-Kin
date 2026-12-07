@@ -13,7 +13,7 @@ const master = JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8'
 };
 const PALETTE = new Set(Object.values(master.ramps).flatMap((r) => r.map((h) => Number.parseInt(h.slice(1), 16))));
 
-const isle: FarPlane = { kind: 'isle', layer: 'far', depth: 1.2, seed: 5, hills: [[40, 90, 30]] };
+const isle: FarPlane = { kind: 'isle', layer: 'far', depth: 1.2, seed: 5, hills: [[20, 120, 8]] };
 const reeds: FarPlane = {
   kind: 'reeds',
   layer: 'mid',
@@ -28,15 +28,18 @@ const reeds: FarPlane = {
 const W = 140;
 
 describe('planeProfile — land 2 kinds (M5-11)', () => {
-  it('isle: one dome over its span, highest near the middle, falling to the water on both sides, wooded crest', () => {
+  it('isle: a low flat-topped mound — flanks no steeper than 1:5, a flat top, water on both sides, wooded crest', () => {
     const p = planeProfile(isle, W);
-    const at = (x: number): number => p.height[x] ?? 0;
-    expect(Math.max(...Array.from(p.height))).toBeGreaterThanOrEqual(30);
-    expect(at(65)).toBeGreaterThan(at(45));
-    expect(at(65)).toBeGreaterThan(at(85));
-    expect(at(10)).toBe(0);
-    expect(at(130)).toBe(0);
-    expect(Array.from(p.height).some((h, x) => h > (p.rock[x] ?? 0))).toBe(true);
+    const rock = (x: number): number => p.rock[x] ?? 0;
+    expect(rock(10)).toBe(0);
+    expect(rock(130)).toBe(0);
+    // Flat top: the middle (60–80) within 1 px of the given height.
+    for (let x = 60; x <= 80; x++) expect(Math.abs(rock(x) - 8)).toBeLessThanOrEqual(1);
+    // Flanks: never more than 1 px of rise over 5 px of run (rounding adds at most 1).
+    for (let x = 20; x + 5 <= 120; x++) expect(Math.abs(rock(x + 5) - rock(x))).toBeLessThanOrEqual(2);
+    expect(rock(30)).toBeLessThanOrEqual(3);
+    expect(Math.max(...Array.from(p.rock))).toBeLessThanOrEqual(9);
+    expect(Array.from(p.height).some((h, x) => h > rock(x))).toBe(true);
   });
 
   it('reeds: a low ragged band over each bed, open water in the gaps, a willow crown standing above it', () => {
