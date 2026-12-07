@@ -200,7 +200,8 @@ function paintIslandEdge(plot: Plot): void {
     for (let x = 0; x < W; x++) {
       const src = x < seam(y) ? meadow : isle;
       const px = src.get(x, y);
-      if (px) plot.set(x, y, px.ramp, px.shade);
+      // The isle's pebbles drop to loam here: the seam tile keeps the 4-ramp tile budget (ART-BIBLE §4).
+      if (px) plot.set(x, y, px.ramp === 'plaster' ? 'earth' : px.ramp, px.ramp === 'plaster' ? 3 : px.shade);
     }
   }
   // Grass blobs on the loam side, loam bays on the grass side.
