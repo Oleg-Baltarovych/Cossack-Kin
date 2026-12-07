@@ -122,18 +122,23 @@ function reedWall(p: Plot, x: number, top: number, w: number, ground: number, ke
   }
 }
 
-/** Скирта: a long stack of bundles laid butt-out — rows of butt ends (thatch 2/3 cut faces, reed rims), a thatch cap. */
+/**
+ * Скирта: a long stack of bundles laid butt-out (art-director M5-12). Each bundle is 5 px of cut stem ends — a
+ * checker of light ends (thatch 3, thatch 4 on the top row) with dark centres (thatch 1) — split by a 1-px tie line
+ * (wood 1) across its middle; reed 0 gaps between bundles; a thatch cap.
+ */
 function stack(p: Plot, x: number, ground: number, len: number): void {
   const rows = 5;
   for (let r = 0; r < rows; r++) {
     const y = ground - r * 3;
     const inset = r === rows - 1 ? 2 : 0;
     for (let c = inset; c < len - inset; c++) {
-      const cell = (c + (r % 2) * 2) % 4;
+      const cell = (c + (r % 2) * 3) % 6;
       for (let k = 0; k < 3; k++) {
-        const face = cell === 1 || cell === 2;
-        // Butt faces straw-tan (thatch 3 lit top, thatch 2), the bundle sides reed 1, the gaps reed 0.
-        p.set(x + c, y - k, face ? 'thatch' : 'reed', face ? (k === 2 ? 3 : 2) : cell === 0 ? 1 : 0);
+        if (cell === 0) p.set(x + c, y - k, 'reed', 0);
+        else if (cell === 3) p.set(x + c, y - k, 'wood', 1);
+        else if ((c + k) % 2 === 0) p.set(x + c, y - k, 'thatch', k === 2 ? 4 : 3);
+        else p.set(x + c, y - k, 'thatch', 1);
       }
     }
   }

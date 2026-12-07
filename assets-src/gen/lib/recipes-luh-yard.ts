@@ -334,14 +334,44 @@ export function reedSheaf(plot: Plot, x: number, ground: number, h: number, lean
   }
 }
 
-/** A cone (копа) of reed sheaves `h` tall around `cx`: sheaves leaning in from both sides, the front ones lit. */
+/**
+ * A cone (копа) of reed sheaves `h` tall around `cx` (art-director M5-12): the body in light straw tans (thatch 4 lit
+ * edge, thatch 3 with thatch 2 stalk streaks), grey-green reed only on the right shadow third and the base rows; a
+ * 1-px ink tie band a third down from the apex; the base splays 1 px each side; a 2–3 px brown-grey plume (silt) of
+ * the reed tops above the tie instead of a gold cap.
+ */
 export function reedCone(plot: Plot, cx: number, ground: number, h: number): void {
-  const n = 5;
-  for (let i = 0; i < n; i++) {
-    const off = (i - (n - 1) / 2) * 3;
-    const x = cx + Math.round(off * 1.3) - 1;
-    reedSheaf(plot, x, ground, h - Math.round(Math.abs(off) * 0.5), -Math.round(off * 1.2), off <= 0);
+  const half = 5;
+  const tie = ground - h + Math.round(h / 3);
+  const apex = ground - h + 3;
+  for (let y = apex; y <= ground; y++) {
+    const k = ground - y;
+    const body = y - apex;
+    const span = ground - apex;
+    const w = Math.max(1, Math.round((half * (body + 2)) / (span + 2))) + (k === 0 ? 1 : 0);
+    for (let x = cx - w; x <= cx + w; x++) {
+      const rel = x - cx;
+      let ramp: 'thatch' | 'reed' | 'silt' | 'ink' = 'thatch';
+      let shade = (x + Math.round(y / 4)) % 3 === 0 ? 2 : 3;
+      if (rel === -w) shade = 4;
+      if (rel * 3 > w) [ramp, shade] = ['reed', rel === w ? 0 : 1];
+      if (k <= 1) [ramp, shade] = rel * 3 > -w ? ['reed', k === 0 ? 0 : 1] : ['silt', 2];
+      if (y === tie) [ramp, shade] = ['ink', rel < 0 ? 2 : 1];
+      plot.set(x, y, ramp, shade);
+    }
   }
+  // The plume: the reed tops fan out above the cone (silt 1/2, the lit side lighter), 3 rows.
+  const plume: readonly (readonly [number, number])[] = [
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+    [-2, 2],
+    [0, 2],
+    [2, 2],
+    [-1, 3],
+    [1, 3],
+  ];
+  for (const [dx, dy] of plume) plot.set(cx + dx, apex - dy, 'silt', dx < 0 ? 2 : 1);
 }
 
 // ── fish and racks ───────────────────────────────────────────────────────────────────────────────────────────
