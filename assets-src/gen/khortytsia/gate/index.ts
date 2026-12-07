@@ -5,7 +5,8 @@
 // 80×112 (larger than the towers: the accent of the zone), pivot at the base.
 import { castShadow, compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
-import { banner, logWall, opening, tentRoof } from '../../lib/recipes-sich.ts';
+import { banner, logWall, opening } from '../../lib/recipes-sich.ts';
+import { KHORTYTSIA_SICH, type SichMaterial } from '../../lib/sich-material.ts';
 import type { GeneratorParams, SpriteGenerator } from '../../lib/types.ts';
 
 export const GATE_W = 80;
@@ -66,7 +67,11 @@ const ICON: readonly (readonly [number, number, 'gold' | 'crimson', number])[] =
 ];
 
 /** Paints the gate in `look` (the M1 `gate` frame with GATE_M1; `brama` t2/t4 with the later looks). */
-export function paintGate({ buffer, layers, rampSize }: GeneratorParams, look: GateLook): void {
+export function paintGate(
+  { buffer, layers, rampSize }: GeneratorParams,
+  look: GateLook,
+  mat: SichMaterial = KHORTYTSIA_SICH,
+): void {
   const body = new Plot();
   const glow = new Plot();
   const pylonH = GATE_GROUND + 1 - STOREY.bottom;
@@ -141,7 +146,7 @@ export function paintGate({ buffer, layers, rampSize }: GeneratorParams, look: G
   }
   const roof = new Plot();
   const cx = STOREY.x + STOREY.w / 2;
-  tentRoof(roof, cx, 14, STOREY.top, STOREY.w + 8);
+  mat.tent(roof, cx, 14, STOREY.top, STOREY.w + 8);
   // The корогва on a tall pole beside the roof: crimson against the sky, the zone's accent.
   const flag = new Plot();
   if (look.cloth) banner(flag, POLE.x, POLE.top, POLE.h, 11, 10);
@@ -177,6 +182,7 @@ export function paintGate({ buffer, layers, rampSize }: GeneratorParams, look: G
     }
     for (const [dx, dy, ramp, shade] of ICON) body.set(ix + dx, iy + dy, ramp, shade);
   }
+  mat.soil(body);
   compose(buffer, [body.part(1, 1, glow), roof.part(2, 2), flag.part(3, 3)], rampSize, {
     light: false,
     occlusion: false,
@@ -187,16 +193,19 @@ export function paintGate({ buffer, layers, rampSize }: GeneratorParams, look: G
   if (layers.shadow) castShadow(layers.shadow, { x0: 38, x1: PYLON.right + 1, groundY: GATE_GROUND });
 }
 
-const gate: SpriteGenerator = {
-  atlas: 'khortytsia',
-  id: 'gate',
-  size: { w: W, h: H },
-  frames: { idle: 1 },
-  layers: ['emissive', 'shadow'],
-  anchor: GATE_ANCHOR,
-  generate(_rng, params) {
-    paintGate(params, GATE_M1);
-  },
-};
+/** The gate in `mat` (land 1: as drawn since M1/M2; land 2: `luh-gate`, M5-13). */
+export function gateOf(mat: SichMaterial): SpriteGenerator {
+  return {
+    atlas: mat.atlas,
+    id: `${mat.prefix}gate`,
+    size: { w: W, h: H },
+    frames: { idle: 1 },
+    layers: ['emissive', 'shadow'],
+    anchor: GATE_ANCHOR,
+    generate(_rng, params) {
+      paintGate(params, GATE_M1, mat);
+    },
+  };
+}
 
-export default gate;
+export default gateOf(KHORTYTSIA_SICH);
