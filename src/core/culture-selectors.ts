@@ -79,8 +79,8 @@ const KIND_UNIT: Readonly<Record<EffectKind, ShareUnit>> = {
 };
 
 /** The absolute number a card shows next to the percent (П4), by the quantity it names. */
-type BigMetric = 'ducatsPerSec' | 'offlineDucatsPerSec' | 'gloryPerSec';
-type NumberMetric = 'power' | 'offlineCapSec' | 'gloryCapSec' | 'raidSec';
+export type BigMetric = 'ducatsPerSec' | 'offlineDucatsPerSec' | 'gloryPerSec';
+export type NumberMetric = 'power' | 'offlineCapSec' | 'gloryCapSec' | 'raidSec';
 
 /**
  * Which quantity each kind moves: income per second (food buildings too), offline income per second, glory per second,
@@ -187,14 +187,14 @@ function shown(unit: ShareUnit, share: number): number {
 }
 
 /** The absolute numbers of one state, each measured at most once (a view builds many previews of one state). */
-interface Meter {
+export interface Meter {
   /** The tier `raidSec` measures. */
   readonly tier: RaidTierId;
   big(metric: BigMetric): Big;
   num(metric: NumberMetric): number;
 }
 
-function meter(state: GameState, tier: RaidTierId): Meter {
+export function meter(state: GameState, tier: RaidTierId): Meter {
   // Folded only when a metric is read (a card of relative-only effects reads none).
   let folded: Modifiers | undefined;
   const mods = (): Modifiers => (folded ??= collectModifiers(state, state.time.lastSeen));

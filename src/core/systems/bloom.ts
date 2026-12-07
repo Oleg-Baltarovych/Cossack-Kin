@@ -2,7 +2,7 @@
 // M5): every farm building ≥ BLOOM.farmLevel, every Sich building that is open in this land ≥ BLOOM.sichLevel, and the
 // land's own goal (Khortytsia: storms weathered with the windmill ≥ 25, counted by `advance`).
 import { BLOOM } from '../../content/economy.ts';
-import { SICH_BUILDINGS } from '../../content/sich.ts';
+import { SICH_BUILDINGS, type SichBuilding } from '../../content/sich.ts';
 import { landOf, type LandDef } from '../../content/lands.ts';
 import { levelOf } from '../levels.ts';
 import { sichUnlocked } from '../modifiers.ts';
@@ -29,11 +29,16 @@ function goalMet(village: BloomFacts['village'], goal: LandDef['bloomGoal']): bo
   }
 }
 
+/** The Sich buildings the Bloom asks for in `land`: those open in this land at all (the cannon foundry is land 5's). */
+export function bloomSichBuildings(land: Pick<LandDef, 'number'>): readonly SichBuilding[] {
+  return SICH_BUILDINGS.filter((b) => b.unlock.kind !== 'land' || land.number >= b.unlock.land);
+}
+
 export function bloomStatus(state: BloomFacts): BloomStatus {
   const village = landOf(state.village.id);
   const farm = village.buildings.every((b) => levelOf(state.village, b.id) >= BLOOM.farmLevel);
   // «Відкриті» = open in this land at all (the cannon foundry of land 5 is not); the church opens at farm 25.
-  const sich = SICH_BUILDINGS.filter((b) => b.unlock.kind !== 'land' || village.number >= b.unlock.land).every(
+  const sich = bloomSichBuildings(village).every(
     (b) => sichUnlocked(b, state) && state.village.sichLevels[b.id] >= BLOOM.sichLevel,
   );
   const goal = goalMet(state.village, village.bloomGoal);

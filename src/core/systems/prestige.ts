@@ -5,7 +5,7 @@
 // table, the summary lines and the action cannot drift apart. `Resettled` / `LegacyBought` / `TributeClaimed` come
 // only from these actions; the tribute pool is a pure function of time (no `advance` breakpoint).
 // A lazy action group (ADR 020): `applyPrestige` is the reducer; nothing in the start chunk imports this module.
-import { LANDS, landOf, type LandDef, type VillageId } from '../../content/lands.ts';
+import { landOf, nextLand, type LandDef, type VillageId } from '../../content/lands.ts';
 import { LEGACY_NODES, legacyPrice, type LegacyNodeId } from '../../content/legacy-tree.ts';
 import {
   PRESTIGE,
@@ -88,11 +88,6 @@ export function regaliaNextAt(state: GameState): Big | null {
   return next > PRESTIGE.regaliaMax ? null : regaliaAt(next, landOf(state.village.id));
 }
 
-/** The land after `land` on the road, if the build has it (Q9: none after land 2 in the MVP). */
-export function nextLand(land: LandDef): LandDef | null {
-  return LANDS.find((l) => l.number === land.number + 1) ?? null;
-}
-
 /** Glory the lands of the kin have piled up by `lastSeen` (Q7): capped at `tributeCapSec`, nothing for a clock behind. */
 export function tributeGlory(state: GameState): Big {
   const lands = state.completedVillages.length;
@@ -122,12 +117,12 @@ export function claimTribute(s: GameState): Result | RejectReason {
   return r.events.length === 0 ? 'notReady' : r;
 }
 
-/** «Скриня предків»: ducats a new land begins with on top of its own start, per unit of its scale. */
-function chestPerScale(s: GameState): number {
-  let sum = 0;
+/** The purse land `to` begins with after a move from `s`: its own start + «Скриня предків» (per unit of its scale). */
+export function startPurse(s: GameState, to: LandDef): Big {
+  let perScale = 0;
   for (const n of LEGACY_NODES)
-    if (n.effect.kind === 'startDucats') sum += n.effect.perRank * (s.legacyTree[n.id] ?? 0);
-  return sum;
+    if (n.effect.kind === 'startDucats') perScale += n.effect.perRank * (s.legacyTree[n.id] ?? 0);
+  return Big.from(to.start.ducats + perScale * to.scale);
 }
 
 /** What a `reset` row begins from: a new game's state, in the new land, its chain counted from the kin's own stats. */
@@ -138,7 +133,7 @@ function freshStart(to: LandDef, s: GameState): GameState {
   const quests = newQuests({ village, stats: s.stats }, s.seed, at, s.settings.tzOffsetMin);
   return {
     ...fresh,
-    currencies: { ...fresh.currencies, ducats: Big.from(to.start.ducats + chestPerScale(s) * to.scale) },
+    currencies: { ...fresh.currencies, ducats: startPurse(s, to) },
     village,
     quests: { ...fresh.quests, chain: quests.chain },
   };
