@@ -2,7 +2,7 @@
 // tree by payback, the nets, the new novelties and the land-2 gates of `--check`. The bot plays the real core (no copy of a
 // formula): the assertions read what the core did.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { LANDS } from '../../../src/content/lands.ts';
+import { landOf, LANDS } from '../../../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { CALENDAR_LAND2, PACING } from '../../../src/content/pacing.ts';
 import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
@@ -31,12 +31,8 @@ describe('parseSeeds (`--seeds 1…12`)', () => {
 });
 
 describe('netTone: the longest тоня that is back before the next session', () => {
-  const state = (catchTotal: number) => {
-    const s = createInitialState({ seed: 1, now: DEFAULT_EPOCH });
-    return { catchTotal, s };
-  };
-  const step1 = state(0).catchTotal;
-  const step2 = NETS.steps[1]?.fromCatch ?? Infinity;
+  const step1 = 0;
+  const step2 = NETS.steps[1].fromCatch;
   const hours = (h: number): number => h * 3600_000;
   it('step 1 knows 1 h and 2 h; step 2 opens 4 h', () => {
     expect(netTone(step1, hours(12))).toBe('h2');
@@ -85,7 +81,7 @@ describe('two lands in one run (seed 1)', () => {
     expect(two?.enteredSession).toBe(one?.bloomSession);
     const move = r.resettles[0];
     expect(move?.regalia).toBeGreaterThan(0);
-    expect(move?.regalia).toBe(regaliaFor(Big.from(move?.lifetime ?? 0), LANDS[0] ?? LANDS[0]!));
+    expect(move?.regalia).toBe(regaliaFor(Big.from(move?.lifetime ?? 0), landOf('khortytsia')));
     expect(r.final.completedVillages.map((c) => c.id)).toEqual(['khortytsia']);
   });
 
@@ -93,7 +89,7 @@ describe('two lands in one run (seed 1)', () => {
     const bought = r.legacy.reduce((a, l) => a + l.price, 0);
     expect(r.legacy.length).toBeGreaterThan(0);
     expect(bought).toBeLessThanOrEqual(r.resettles[0]?.regalia ?? 0);
-    expect(Object.values(r.final.legacyTree).reduce((a, n) => a + (n ?? 0), 0)).toBe(r.legacy.length);
+    expect(Object.values(r.final.legacyTree).reduce((a, n) => a + n, 0)).toBe(r.legacy.length);
   });
 
   it('sets and hauls nets in land 2, apart from the economy actions', () => {
