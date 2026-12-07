@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import swatch from '../../../assets-src/gen/debug/swatch/index.ts';
 import { createIndexBuffer, PIXEL_DEFAULTS, quantize } from '../../../assets-src/gen/lib/buffer.ts';
-import { loadPalette, nearestColor, type Palette } from '../../../assets-src/gen/lib/palette.ts';
+import { extendPalette, loadPalette, nearestColor, type Palette } from '../../../assets-src/gen/lib/palette.ts';
 import { hashString, seededRng } from '../../../assets-src/gen/lib/rng.ts';
-import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
+import type { RampName, SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
 import { decodePng, type RgbaImage } from '../../../tools/lib/png.ts';
 import {
   atlasIndex,
@@ -22,6 +22,7 @@ import {
 import { checkFrame } from '../../../tools/lib/sprites/check.ts';
 import { WORLD_ATLASES } from '../../../src/render/atlases.ts';
 import { packShelves, type PackRect } from '../../../tools/lib/sprites/pack.ts';
+import { loadSpritePalettes } from '../../../tools/lib/sprites/load.ts';
 
 const palette: Palette = loadPalette(JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')));
 const hex = (rgb: number): string => `#${rgb.toString(16).padStart(6, '0')}`;
@@ -312,6 +313,51 @@ describe('composeAtlas', () => {
     const soft = solid(2, 2, ((GRASS_3 << 8) | 0x40) >>> 0);
     expect(() => composeAtlas('debug', [frame('glow/idle/00', soft)], palette)).toThrow(SpriteBuildError);
     expect(composeAtlas('fx', [frame('glow/idle/00', soft)], palette).json.frames['glow/idle/00']).toBeDefined();
+  });
+});
+
+describe('land palettes (plan M5 Q13: a land atlas adds its own ramps)', () => {
+  const land = { atlas: 'land-x', ramps: { mud: ['#40302a', '#706050'] } };
+
+  it('appends the land ramps after the master ramps, which keep their indices', () => {
+    const { atlas, palette: ext } = extendPalette(palette, land);
+    expect(atlas).toBe('land-x');
+    expect(ext.rampNames.slice(0, palette.rampNames.length)).toEqual(palette.rampNames);
+    expect(ext.rampNames.at(-1)).toBe('mud');
+    expect(ext.colors.get(0x706050)).toEqual({ ramp: 'mud', index: 1 });
+    expect(palette.colors.has(0x706050)).toBe(false);
+  });
+
+  it('rejects a ramp name or a colour the master already has, and a file without an atlas', () => {
+    expect(() => extendPalette(palette, { atlas: 'land-x', ramps: { grass: ['#40302a'] } })).toThrow('"grass"');
+    expect(() => extendPalette(palette, { atlas: 'land-x', ramps: { mud: [hex(GRASS_3)] } })).toThrow(hex(GRASS_3));
+    expect(() => extendPalette(palette, { ramps: land.ramps })).toThrow('atlas');
+  });
+
+  it('only the land atlas may use its ramps', () => {
+    const mud = (atlas: string): SpriteGenerator => ({
+      atlas,
+      id: `mud-${atlas}`,
+      size: { w: 2, h: 1 },
+      frames: { idle: 1 },
+      generate(_rng, { buffer }) {
+        // 'mud' is no RampName of the real palettes: the test palette alone has it.
+        buffer.set(0, 0, { ramp: 'mud' as RampName, shade: 1 });
+      },
+    });
+    const lands = new Map([[land.atlas, extendPalette(palette, land).palette]]);
+    const [atlas] = buildAtlases([mud('land-x')], palette, lands);
+    const png = decodePng(atlas?.png ?? Buffer.alloc(0));
+    expect([...png.data.slice(0, 4)]).toEqual([0x70, 0x60, 0x50, 0xff]);
+    expect(() => buildAtlases([mud('khortytsia')], palette, lands)).toThrow('unknown ramp "mud"');
+  });
+
+  it('the shipped land palettes load beside the master and change none of its ramps', () => {
+    const palettes = loadSpritePalettes();
+    expect(palettes.master.rampNames).toEqual(palette.rampNames);
+    const luh = palettes.forAtlas('velykyi-luh');
+    expect(luh.rampNames).toEqual([...palette.rampNames, 'reed', 'silt']);
+    expect(palettes.forAtlas('khortytsia')).toBe(palettes.master);
   });
 });
 

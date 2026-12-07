@@ -5,7 +5,10 @@
 import type { RgbaImage } from '../../../tools/lib/png.ts';
 import type { Palette } from './palette.ts';
 
-export type RampName = keyof (typeof import('../../palettes/master.json'))['ramps'];
+/** Master ramps, plus the land ramps that only their land's atlas may use (`extendPalette`, plan M5 Q13). */
+export type RampName =
+  | keyof (typeof import('../../palettes/master.json'))['ramps']
+  | keyof (typeof import('../../palettes/velykyi-luh.json'))['ramps'];
 
 /** Unit-ish surface normal, each component −127..127 (x right, y down, z toward the viewer). */
 export type Normal = readonly [number, number, number];

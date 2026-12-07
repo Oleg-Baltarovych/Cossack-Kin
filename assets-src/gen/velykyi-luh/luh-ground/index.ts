@@ -1,0 +1,265 @@
+// Ground tiles of Великий Луг (plan M5-11, SPEC §3.7 «плавні, очерет, протоки, острів-гора»; ART-BIBLE §5 «Трава»).
+// One 64×32 opaque tile per variant, laid in a land-2 zone's depth rows like the Khortytsia `ground` tiles (render
+// wiring: M5-14). Every variant repeats over 64 px in x (tiles meet edge to edge); no outline, no light pass (the
+// recipes place every shade; the day/night LUT grades them like land 1's ground).
+// - `meadow`        the far wet meadow near the horizon: the farm's grass one step lighter (aerial perspective) with
+//                   sparse sedge strokes, dithered back into the near shades over its 2 bottom rows;
+// - `luh`, `-b, -c` the near floodplain meadow: lush grass with sedge tufts (reed ramp — the land's сизий green) and
+//                   a wet hollow or two (grass 1 with a silt-dark centre) instead of land 1's ochre flecks;
+// - `sedge`         the floor of the плавні: dense sedge over a dark wet sward, for the rows at the reed beds' feet;
+// - `silt`, `silt-b` bare silt (мул) the falling water leaves: drying plates with cracks, wet hollows, a heron's
+//                   tracks (a 3-toed «Ψ», ≤ 2 per tile) — what the bank shows at low water;
+// - `island`, `island-b` the island's drier ground (the Sich's isle, «острів-гора»): sandy loam (earth 4/5) with
+//                   sparse tufts, pebbles and bald patches — lighter and warmer than the meadow;
+// - `island-edge`   the meadow (left) giving way to the isle's loam (right) over a wandering seam with grass blobs;
+// - `path`          the floodplain track: the farm path's packed earth, its ruts holding water (water 2/3, a lit
+//                   px at a puddle's far edge) and silt smeared along the rut lips.
+import { compose } from '../../lib/passes.ts';
+import { Plot } from '../../lib/plot.ts';
+import { grassField, pathField, pebbles } from '../../lib/recipes.ts';
+import { hashAt, sedgeTuft, siltField, TILE_W, wrapNoise, wrapTile } from '../../lib/recipes-luh.ts';
+import { seedOf, valueNoise } from '../../lib/noise.ts';
+import { seededRng } from '../../lib/rng.ts';
+import type { SpriteGenerator } from '../../lib/types.ts';
+
+export const LUH_TILE = { w: TILE_W, h: 32 } as const;
+const { w: W, h: H } = LUH_TILE;
+const HALF = W / 2;
+const KEY = 4096; // Plot's row stride
+
+export const LUH_GROUND_VARIANTS = [
+  'meadow',
+  'luh',
+  'luh-b',
+  'luh-c',
+  'sedge',
+  'silt',
+  'silt-b',
+  'island',
+  'island-b',
+  'island-edge',
+  'path',
+] as const;
+type Variant = (typeof LUH_GROUND_VARIANTS)[number];
+
+/** Rows kept free of blades under a tile's top edge. */
+const TOP_CLEAR = 4;
+
+/** Bayer 2×2 rank 0..3 of (x, y). */
+const bayer2 = (x: number, y: number): number => [0, 2, 3, 1][(y % 2) * 2 + (x % 2)] ?? 0;
+
+/** Shifts every px `steps` ramp steps; the `fade` bottom rows only on a thinning Bayer share (a dithered seam). */
+function shift(plot: Plot, steps: number, fade: number): void {
+  for (const [key, px] of [...plot.px.entries()].sort((a, b) => a[0] - b[0])) {
+    const x = key % KEY;
+    const y = Math.floor(key / KEY);
+    const fromBottom = H - 1 - y;
+    if (fromBottom < fade && bayer2(x, y) >= (fromBottom + 1) * (4 / (fade + 1)) - 1) continue;
+    plot.px.set(key, { ...px, shade: Math.max(0, px.shade + steps) });
+  }
+}
+
+/** Sedge tufts on a jittered grid of `cols` × `rows` cells (one tuft per cell, some skipped by `keep`). */
+function sedgeGrid(plot: Plot, seed: string, cols: number, rows: number, height: number, keep: number): void {
+  const cw = W / cols;
+  const ch = H / rows;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      if (hashAt(i, j, `${seed}:keep`) >= keep) continue;
+      const cx = Math.round(i * cw + hashAt(i, j, `${seed}:x`) * cw);
+      const gy = Math.round(j * ch + ch - 1 - hashAt(i, j, `${seed}:y`) * (ch / 2));
+      const h = height - 1 + Math.floor(hashAt(i, j, `${seed}:h`) * 3);
+      // Every blade stays ≥ TOP_CLEAR px under the tile's top edge (a blade cut by the edge reads as a flat cut under
+      // the tile above, art-director M5-11 review); across the left/right edge tufts wrap (`wrapTile`).
+      const foot = Math.min(H - 1, Math.max(gy, h + TOP_CLEAR));
+      sedgeTuft(plot, cx, foot, h, `${seed}:${String(i)}:${String(j)}`, 2);
+    }
+  }
+  wrapTile(plot);
+}
+
+/** A wet hollow: a 6–9 × 2–3 lens of dark sward (grass 1) with a silt-dark core and a lit lower lip (grass 3). */
+function hollow(plot: Plot, cx: number, cy: number, rx: number): void {
+  for (let dy = -1; dy <= 1; dy++) {
+    const half = dy === 0 ? rx : rx - 2;
+    for (let dx = -half; dx <= half; dx++) {
+      const core = dy === 0 && Math.abs(dx) < rx - 2;
+      plot.set(cx + dx, cy + dy, core ? 'silt' : 'grass', core ? 0 : 1);
+    }
+  }
+  for (let dx = -rx + 2; dx <= rx - 2; dx++) plot.set(cx + dx, cy + 2, 'grass', 3);
+}
+
+function paintLuh(plot: Plot, seed: string): void {
+  grassField(plot, { x: 0, y: 0, w: HALF, h: H }, `${seed}:a`, { tufts: 5, flecks: 0 });
+  grassField(plot, { x: HALF, y: 0, w: HALF, h: H }, `${seed}:b`, { tufts: 4, flecks: 0 });
+  const rng = seededRng(`${seed}:hollows`);
+  const count = 1 + Math.floor(rng() * 2);
+  for (let k = 0; k < count; k++) {
+    hollow(plot, 8 + k * 30 + Math.floor(rng() * 16), 5 + Math.floor(rng() * 20), 3 + Math.floor(rng() * 2));
+  }
+  sedgeGrid(plot, seed, 4, 2, 5, 0.6);
+}
+
+function paintMeadow(plot: Plot): void {
+  const seed = 'luh-ground.meadow';
+  grassField(plot, { x: 0, y: 0, w: HALF, h: H }, `${seed}:a`, { tufts: 3, flecks: 0 });
+  grassField(plot, { x: HALF, y: 0, w: HALF, h: H }, `${seed}:b`, { tufts: 2, flecks: 0 });
+  // Sparse sedge strokes: 1-px pairs (reed 1 / reed 2), a hint of the reed beds' colour in the distance.
+  for (let k = 0; k < 10; k++) {
+    const x = Math.floor(hashAt(k, 0, `${seed}:sx`) * W);
+    const y = 2 + Math.floor(hashAt(k, 1, `${seed}:sy`) * (H - 6));
+    plot.set(x, y, 'reed', 2);
+    plot.set(x, y + 1, 'reed', 1);
+  }
+  shift(plot, 1, 2);
+}
+
+function paintSedge(plot: Plot): void {
+  const seed = 'luh-ground.sedge';
+  const s = seedOf(seed);
+  // A dark wet sward (grass 1) with lighter patches (grass 2, cells 16 × 4).
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) plot.set(x, y, 'grass', wrapNoise(x, y, 16, 4, s) > 0.6 ? 2 : 1);
+  }
+  // Wet silt showing through in short runs, 6–14 px, each drifting 1–2 rows once along its length (art-director
+  // M5-11 review: full-width dark rows read as stripes when the tile repeats); x wraps the tile.
+  for (let k = 0; k < 12; k++) {
+    const x0 = Math.floor(hashAt(k, 0, `${seed}:run`) * W);
+    const y0 = 2 + Math.floor(hashAt(k, 1, `${seed}:run`) * (H - 5));
+    const len = 6 + Math.floor(hashAt(k, 2, `${seed}:run`) * 9);
+    const bend = Math.floor(hashAt(k, 3, `${seed}:run`) * len);
+    const drift = (hashAt(k, 4, `${seed}:run`) < 0.5 ? -1 : 1) * (1 + Math.floor(hashAt(k, 5, `${seed}:run`) * 2));
+    for (let i = 0; i < len; i++) plot.set((x0 + i) % W, y0 + (i >= bend ? drift : 0), 'silt', 0);
+  }
+  sedgeGrid(plot, seed, 10, 4, 7, 0.6);
+}
+
+function paintSilt(plot: Plot, variant: 'silt' | 'silt-b'): void {
+  const seed = `luh-ground.${variant}`;
+  siltField(plot, { x: 0, y: 0, w: W, h: H }, seed, variant === 'silt' ? 0.25 : 0.45);
+  // A heron's tracks: a short walk of 3-toed prints (silt 0) up-right across the tile.
+  const rng = seededRng(`${seed}:tracks`);
+  let x = 6 + Math.floor(rng() * 20);
+  let y = 22 + Math.floor(rng() * 6);
+  for (let k = 0; k < 4 && x < W - 3 && y > 2; k++) {
+    for (const [dx, dy] of [
+      [0, 0],
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+    ] as const) {
+      plot.set(x + dx, y + dy, 'silt', 0);
+    }
+    x += 5 + Math.floor(rng() * 2);
+    y -= 3 + (k % 2);
+  }
+}
+
+function paintIsland(plot: Plot, variant: 'island' | 'island-b'): void {
+  const seed = `luh-ground.${variant}`;
+  const s = seedOf(seed);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const n = wrapNoise(x, y, 16, 8, s) * 0.7 + wrapNoise(x, y, 4, 2, s + 3) * 0.3;
+      // Sandy loam with grass patches where the noise is low (the sward holds in the hollows).
+      if (n < 0.36) plot.set(x, y, 'grass', n < 0.2 ? 1 : 2);
+      else plot.set(x, y, 'earth', n > 0.72 ? 5 : n > 0.5 ? 4 : 3);
+    }
+  }
+  // Sparse tufts only on the sward patches, lit tips (grass 4/5).
+  const rng = seededRng(`${seed}:tufts`);
+  for (let k = 0; k < 6; k++) {
+    const cx = 3 + Math.floor(rng() * (W - 6));
+    const by = 4 + Math.floor(rng() * (H - 5));
+    if (plot.get(cx, by)?.ramp !== 'grass') continue;
+    for (let o = -1; o <= 1; o++) {
+      const tall = 3 - Math.abs(o);
+      for (let k2 = 0; k2 < tall; k2++) plot.set(cx + o, by - k2, 'grass', k2 === tall - 1 ? (o <= 0 ? 5 : 3) : 3);
+    }
+  }
+  // Pebbles (the farm's recipe) on the bare loam only: the isle is granite under its soil.
+  pebbles(plot, { x: 2, y: 2, w: W - 4, h: H - 4 }, seed, 4, (px, py) => plot.get(px, py)?.ramp === 'earth');
+}
+
+/**
+ * Where the isle's loam meets the meadow (art-director M5-11 review, like the steppe seam ART-BIBLE §5): the `luh`
+ * meadow on the left, the `island` loam on the right, the seam wandering ±6 px around x 32 down the tile, grass blobs
+ * (3–6 px, a lit top px) out on the loam and bays of loam into the grass. Its edges are the two tiles' own px, so it
+ * sits between a `luh` run and an `island` run.
+ */
+function paintIslandEdge(plot: Plot): void {
+  const seed = 'luh-ground.island-edge';
+  const meadow = new Plot();
+  paintLuh(meadow, 'luh-ground.luh');
+  const isle = new Plot();
+  paintIsland(isle, 'island');
+  const s = seedOf(seed);
+  const seam = (y: number): number => 32 + Math.round((valueNoise(0, y, 1, 8, s) - 0.5) * 12);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const src = x < seam(y) ? meadow : isle;
+      const px = src.get(x, y);
+      // The isle's pebbles drop to loam here: the seam tile keeps the 4-ramp tile budget (ART-BIBLE §4).
+      if (px) plot.set(x, y, px.ramp === 'plaster' ? 'earth' : px.ramp, px.ramp === 'plaster' ? 3 : px.shade);
+    }
+  }
+  // Grass blobs on the loam side, loam bays on the grass side.
+  for (let k = 0; k < 7; k++) {
+    const onLoam = k % 2 === 0;
+    const cy = 2 + Math.floor(hashAt(k, 0, `${seed}:blob`) * (H - 4));
+    const cx = seam(cy) + (onLoam ? 3 : -4) + Math.floor(hashAt(k, 1, `${seed}:blob`) * 8) * (onLoam ? 1 : -1);
+    const rx = 2 + Math.floor(hashAt(k, 2, `${seed}:blob`) * 2);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -rx + Math.abs(dy); dx <= rx - Math.abs(dy); dx++) {
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x < 1 || x > W - 2 || y < 0 || y >= H) continue;
+        if (onLoam) plot.set(x, y, 'grass', dy === -1 ? 3 : 2);
+        else plot.set(x, y, 'earth', dy === -1 ? 3 : 4);
+      }
+    }
+  }
+}
+
+function paintPath(plot: Plot): void {
+  const seed = 'luh-ground.path';
+  pathField(plot, { seed, x: 0, y: 0, w: W, h: H, ruts: [11, 21], grass: { top: 3, bottom: 3 } });
+  // Puddles in the ruts (water 3 on the far px, water 2 under it) and silt smears on the rut lips.
+  const s = seedOf(`${seed}:puddles`);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const px = plot.get(x, y);
+      if (px?.ramp !== 'earth' || px.shade !== 2) continue;
+      if (wrapNoise(x, 0, 16, 1, s) > 0.55) {
+        const above = plot.get(x, y - 1);
+        // Rut water in the mid tones (water 2, its far px water 3) — not the bright ones (art-director M5-11 review).
+        plot.set(x, y, 'water', above?.ramp === 'water' ? 2 : 3);
+        if (above?.ramp === 'earth') plot.set(x, y - 1, 'silt', 1);
+      }
+    }
+  }
+}
+
+const luhGround: SpriteGenerator = {
+  atlas: 'velykyi-luh',
+  id: 'luh-ground',
+  size: LUH_TILE,
+  frames: { idle: 1 },
+  variants: LUH_GROUND_VARIANTS,
+  anchor: { x: 0, y: 0 },
+  generate(_rng, { variant, buffer, rampSize }) {
+    const plot = new Plot();
+    const v = variant as Variant;
+    if (v === 'meadow') paintMeadow(plot);
+    else if (v === 'luh' || v === 'luh-b' || v === 'luh-c') paintLuh(plot, `luh-ground.${v}`);
+    else if (v === 'sedge') paintSedge(plot);
+    else if (v === 'silt' || v === 'silt-b') paintSilt(plot, v);
+    else if (v === 'island' || v === 'island-b') paintIsland(plot, v);
+    else if (v === 'island-edge') paintIslandEdge(plot);
+    else paintPath(plot);
+    compose(buffer, [plot.part(1, 1)], rampSize, { light: false, occlusion: false });
+  },
+};
+
+export default luhGround;

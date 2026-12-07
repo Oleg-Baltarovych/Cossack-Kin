@@ -367,6 +367,26 @@ export type FarPlane =
       readonly seed: number;
       /** Grove spans: start x, end x, crown height. */
       readonly groves: readonly (readonly [number, number, number])[];
+    }
+  | {
+      /** Land 2 (M5-11): an isle-hill rising out of the floodplain (Томаківка, «острів-гора»), wooded on its crest. */
+      readonly kind: 'isle';
+      readonly layer: 'far';
+      readonly depth: number;
+      readonly seed: number;
+      /** Hills: start x, end x (the waterline), height. */
+      readonly hills: readonly (readonly [number, number, number])[];
+    }
+  | {
+      /** Land 2 (M5-11): the плавні's reed horizon — low ragged beds, open water between them, lone willows. */
+      readonly kind: 'reeds';
+      readonly layer: 'far' | 'mid';
+      readonly depth: number;
+      readonly seed: number;
+      /** Reed beds: start x, end x (the gaps between them are channels' open water). */
+      readonly beds: readonly (readonly [number, number])[];
+      /** Willow crowns standing over the beds: centre x. */
+      readonly willows: readonly number[];
     };
 
 /** Settlement zones along the world, left to right (SPEC §3.0). */

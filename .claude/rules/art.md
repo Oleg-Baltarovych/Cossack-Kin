@@ -36,6 +36,10 @@ paths:
 - Light (white/grey) hair goes on the head, never around it: a pale lock along the crown and down the nape reads as a halo (M4-11). Heroes carry no glow ramps (gold/sky) and no `@emissive` — tested.
 - Sky: dither fractions in quarters only; the lightest chain colour is reserved for the sun/moon disc; night ground constraints are unit-tested (`luts.test.ts`).
 
+- Land colours live in `assets-src/palettes/<land>.json` (`{ atlas, ramps }`), never in `master.json`: a master change moves the LUT snap, the DOM theme and the start bundle. A land ramp works only in its own atlas (`extendPalette`; elsewhere it is an unknown ramp).
+- Far planes are CPU-painted in the sky colours (`landscapePaint`, a new `FarPlane` kind), never sprites: a sprite plane goes through the LUT and loses the aerial perspective.
+- A tile laid in a ground row keeps stalks and tufts below its top row: a blade cut by the edge shows as a flat cut under the tile above (`gen-luh.test.ts`).
+
 ## Checks
 - `pnpm sprites:sheet <id>` / `pnpm sprites:strip <id>` to look; `pnpm sprites` prints SHA-256 per file — two runs must match.
 - Before merging any art task run the whole `@screens` matrix (or dispatch it in CI), not only the new task's shots: sprites have broken older checks on main.

@@ -1,12 +1,15 @@
 // Generator discovery shared by `pnpm sprites` and `pnpm sprites:sheet`: every assets-src/gen/<atlas>/<entity>/index.ts
 // (assets-src/gen/lib/ is the shared library, not a generator), imported in sorted path order.
-import { globSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { extendPalette, loadPalette, type Palette } from '../../../assets-src/gen/lib/palette.ts';
 import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
 
 const GENERATORS = 'assets-src/gen/**/index.ts';
 const LIBRARY = 'assets-src/gen/lib/';
+const MASTER = 'assets-src/palettes/master.json';
+const LAND_PALETTES = 'assets-src/palettes/*.json';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -53,4 +56,30 @@ export async function loadGenerators(): Promise<SpriteGenerator[]> {
   }
   assertUniqueIds(generators);
   return generators;
+}
+
+export interface SpritePalettes {
+  /** The master palette (every atlas without its own). */
+  readonly master: Palette;
+  /** Land atlas → master + the land's ramps (`extendPalette`, plan M5 Q13). */
+  readonly lands: ReadonlyMap<string, Palette>;
+  /** The palette atlas `atlas` is built and checked with. */
+  readonly forAtlas: (atlas: string) => Palette;
+}
+
+/** The master palette and every land palette file beside it (sorted paths: output never depends on listing order). */
+export function loadSpritePalettes(): SpritePalettes {
+  const read = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));
+  const master = loadPalette(read(MASTER));
+  const lands = new Map<string, Palette>();
+  const files = globSync(LAND_PALETTES)
+    .map((f) => f.replaceAll('\\', '/'))
+    .filter((f) => f !== MASTER)
+    .sort();
+  for (const file of files) {
+    const { atlas, palette } = extendPalette(master, read(file));
+    if (lands.has(atlas)) throw new Error(`${file}: atlas ${atlas} already has a land palette`);
+    lands.set(atlas, palette);
+  }
+  return { master, lands, forAtlas: (atlas) => lands.get(atlas) ?? master };
 }
