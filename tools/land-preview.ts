@@ -267,9 +267,14 @@ function buildingsBoard(
           if (tile) blitInto(ground, CELL_W, CELL_H, tile, col * 64, CELL_SKY + row * 32);
         }
       }
+      // The frame centred in the cell (the pivot sits where the frame's middle column lands on the cell's).
+      const base = frames.get(`${id}.t${String(t)}/idle/00`);
+      const px = base
+        ? CELL_W / 2 - Math.floor(base.image.width / 2) + Math.round(base.anchor.x * base.image.width)
+        : 0;
       for (const layer of ['@shadow', '']) {
         const f = frames.get(`${id}.t${String(t)}${layer}/idle/00`);
-        if (f) blitInto(ground, CELL_W, CELL_H, f, CELL_W / 2, CELL_PIVOT);
+        if (f) blitInto(ground, CELL_W, CELL_H, f, px, CELL_PIVOT);
       }
       cell.set(sky, 0);
       for (let i = 0; i < ground.length; i += 4) {
@@ -280,7 +285,7 @@ function buildingsBoard(
       const em = frames.get(`${id}.t${String(t)}@emissive/idle/00`);
       if (em && glow > 0) {
         const lit = new Uint8Array(CELL_W * CELL_H * 4);
-        blitInto(lit, CELL_W, CELL_H, em, CELL_W / 2, CELL_PIVOT);
+        blitInto(lit, CELL_W, CELL_H, em, px, CELL_PIVOT);
         for (let i = 0; i < lit.length; i += 4) {
           if ((lit[i + 3] ?? 0) === 0) continue;
           for (let k = 0; k < 3; k++) {
