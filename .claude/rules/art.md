@@ -38,6 +38,7 @@ paths:
 
 - Land colours live in `assets-src/palettes/<land>.json` (`{ atlas, ramps }`), never in `master.json`: a master change moves the LUT snap, the DOM theme and the start bundle. A land ramp works only in its own atlas (`extendPalette`; elsewhere it is an unknown ramp).
 - Far planes are CPU-painted in the sky colours (`landscapePaint`, a new `FarPlane` kind), never sprites: a sprite plane goes through the LUT and loses the aerial perspective.
+- Land-2 yards compose through `composeYard` (≤ 6 ramps: plaster, thatch, wood, ink, silt, crimson): no stone or earth in a yard prop (fish are plaster/thatch+wood), cloth goes in `bare` (an outline adds 2 dark crimsons → over 24 colours); `gen-luh-buildings.test.ts` holds the budget.
 - A tile laid in a ground row keeps stalks and tufts below its top row: a blade cut by the edge shows as a flat cut under the tile above (`gen-luh.test.ts`).
 
 ## Checks
