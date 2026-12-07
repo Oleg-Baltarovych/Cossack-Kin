@@ -12,18 +12,33 @@
 // counted apart from the economy's (owner 2026-11-24: the 5–15 corridor is purchases and hires; raids have their own cap).
 // Culture and heroes (M4-09): after the raids and before the Sich it buys the rank / level of the best payback in
 // «glory minutes» (culture-policy.ts) — an economy action, counted in the 5–15 (SPEC §12.3).
+// Lands 1–2 (M5-10, plan Q18; `resettle: true`): on the first step with the Bloom it moves to the next land
+// (`applyPrestige`), spends the regalia on the legacy tree by payback in days (legacy-policy.ts) and plays on; in land 2
+// it hauls the ready nets and sets the longest тоня that is back before the next session (`netTone`), and «Господар»
+// (once learned) buys on its store cadence while a session is open — a store step, not a player action (counted apart).
+// Net sets/hauls are counted apart from the economy actions, like the raids'. Land 1's numbers do not depend on it.
 // It logs actions, «відчутні» purchases and novelties (SPEC §2.4: story beats, chain steps, plan Q6; the first raid,
 // each relic, each raid tier), milestone times, bloom and the raid ledger. Deterministic: the same options give the
 // same result, byte for byte.
 import { CULTURE_BRANCHES, CULTURE_NODES } from '../../../src/content/culture.ts';
 import { HEROES, type HeroId } from '../../../src/content/heroes.ts';
 import { FARM, SICH } from '../../../src/content/economy.ts';
-import { landOf } from '../../../src/content/lands.ts';
+import { landOf, nextLand, type VillageId } from '../../../src/content/lands.ts';
+import { LEGACY_NODES, legacyPrice, type LegacyNodeId } from '../../../src/content/legacy-tree.ts';
+import { NETS, type ToneId } from '../../../src/content/villages/velykyi-luh.ts';
 import { PACING, type NoveltyKind } from '../../../src/content/pacing.ts';
 import { RAID_TIER_IDS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
 import type { RelicId } from '../../../src/content/relics.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { autoBuyEveryMs, autoBuyStep } from '../../../src/core/auto-buy.ts';
+import {
+  applyAction,
+  type Action,
+  type ActionResult,
+  type CoreAction,
+  type NetsAction,
+  type PrestigeAction,
+} from '../../../src/core/actions.ts';
 import type { Big } from '../../../src/core/big.ts';
 import { bulkCost, cost, tier, type Priced } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -35,6 +50,7 @@ import {
   type ScalarField,
 } from '../../../src/core/modifiers.ts';
 import { cultureAsked, cultureChoice, expectedLoot } from './culture-policy.ts';
+import { legacyChoice, type LegacyContext } from './legacy-policy.ts';
 import { bestOffer } from '../../../src/core/hint-selectors.ts';
 import { tick } from '../../../src/core/offline.ts';
 import { visibleSichIds } from '../../../src/core/selectors.ts';
@@ -43,7 +59,10 @@ import { canHire } from '../../../src/core/systems/army.ts';
 import { bloomStatus } from '../../../src/core/systems/bloom.ts';
 import { chainQuest, choreQuest, questRef } from '../../../src/core/systems/quests.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
+import { applyPrestige, regaliaLifetime } from '../../../src/core/systems/prestige.ts';
 import { canStart, previewRaid } from '../../../src/core/systems/raids.ts';
+import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
+import { isNetsVillage, netsStepAt } from '../../../src/core/systems/village-mechanics/nets.ts';
 import { isWindLand, stormStarts } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 
@@ -67,8 +86,19 @@ export interface SimOptions {
   readonly taps?: boolean;
   /** Start from this state at its `lastSeen` (tests); default: a new game at the first session. */
   readonly initial?: GameState;
-  /** Stop at the end of the session in which bloom is reached. */
+  /** Stop at the end of the session in which the last land's bloom is reached (the first land's without `resettle`). */
   readonly stopAtBloom?: boolean;
+  /** Move to the next land on the first session with the Bloom (M5-10, plan Q18); default false (land 1 only). */
+  readonly resettle?: boolean;
+  /**
+   * Sessions the bot waits after the Bloom before it moves (default 0: the move at the step the Bloom is reached;
+   * 2 = «якби чекав день»: the regalia of a longer land 1 against a day lost).
+   */
+  readonly resettleDelaySessions?: number;
+  /** The legacy tree: by payback in days (default), none, or a fixed order of nodes (a measurement lever). */
+  readonly legacy?: 'best' | 'none' | readonly LegacyNodeId[];
+  /** «Господар» buys while a session is open (default true; false = a measurement lever). */
+  readonly autoBuy?: boolean;
 }
 
 export interface Novelty {
@@ -109,6 +139,49 @@ export interface SessionLog {
     readonly again: number;
     readonly claimAll: number;
   };
+  /** Nets set and hauled in land 2 (apart from `actions`, like the raids). */
+  readonly nets: { readonly sets: number; readonly hauls: number };
+  /** Purchases of «Господар» (a store step while the session is open; not in `actions`). */
+  readonly auto: number;
+}
+
+/** A land the run lived in. */
+export interface LandLog {
+  readonly id: VillageId;
+  /** Seconds since the start of the run the land was entered (0: land 1). */
+  readonly enteredSec: number;
+  /** The session (1-based) it was entered in. */
+  readonly enteredSession: number;
+  readonly bloomSec: number | null;
+  readonly bloomSession: number | null;
+}
+
+/** One move between lands. */
+export interface ResettleLog {
+  readonly session: number;
+  readonly sec: number;
+  readonly from: VillageId;
+  readonly to: VillageId;
+  /** The regalia the move gave. */
+  readonly regalia: number;
+  /** The lifetime ducats of the land left (with the waiting return report). */
+  readonly lifetime: number;
+}
+
+/** One legacy rank bought. */
+export interface LegacyLog {
+  readonly session: number;
+  readonly sec: number;
+  readonly id: LegacyNodeId;
+  readonly to: number;
+  readonly price: number;
+}
+
+/** One claim of the tribute glory of the lands of the kin (M5-10; the bot claims it when a session opens). */
+export interface TributeLog {
+  readonly session: number;
+  readonly sec: number;
+  readonly glory: number;
 }
 
 /** One raid claimed by the bot. */
@@ -159,6 +232,11 @@ export interface SimResult {
   /** Every raid the bot claimed, in order. */
   readonly raidClaims: readonly RaidClaimLog[];
   readonly dayLog: readonly DayLog[];
+  /** The lands lived in, in order (one without `resettle`). */
+  readonly lands: readonly LandLog[];
+  readonly resettles: readonly ResettleLog[];
+  readonly legacy: readonly LegacyLog[];
+  readonly tribute: readonly TributeLog[];
   /** The game at the end of the run (save fixtures are captured from it: tools/capture-save.ts). */
   readonly final: GameState;
 }
@@ -237,8 +315,12 @@ function priceCmp(a: NextPrice, b: NextPrice): number {
  */
 function hireCount(s: GameState, now: number): number {
   const q = chainQuest(s);
-  const first = s.army.infantry === 0 && q !== null && !q.done && q.goal.kind === 'count' && q.goal.stat === 'hires';
-  const asked = first ? 1 : 0;
+  const asks = q !== null && !q.done && q.goal.kind === 'count' && q.goal.stat === 'hires';
+  const first = s.army.infantry === 0 && asks;
+  // Past land 1 the Cossacks carried over make every hire dear (price × the land's scale): a step that asks for hires is
+  // followed as soon as they are paid for, not held back by the budget share (the guided player), or it stalls the chain.
+  const left = asks && landOf(s.village.id).number > 1 ? q.target - q.progress : 0;
+  const asked = first ? 1 : left;
   const budget = s.currencies.ducats.mul(HIRE_SHARE);
   let n = 0;
   for (;;) {
@@ -274,6 +356,19 @@ export function bestRaid(s: GameState, slot: number): RaidTierId | null {
     }
   }
   return best;
+}
+
+/**
+ * The тоня the bot sets (null: none fits): the longest one open at the mechanic's step (`catchTotal`) that is back before
+ * the next session, `untilNextMs` away — a net is hauled once per session, so a longer тоня is a bigger haul (plan M5-10).
+ */
+export function netTone(catchTotal: number, untilNextMs: number): ToneId | null {
+  const step = netsStepAt(NETS, catchTotal).step;
+  let best: { id: ToneId; durationSec: number } | null = null;
+  for (const t of NETS.tones)
+    if (t.fromStep <= step && t.durationSec * MS <= untilNextMs && (!best || t.durationSec > best.durationSec))
+      best = t;
+  return best?.id ?? null;
 }
 
 /** The scalar fields of `mods` (all but the per-building multipliers). */
@@ -342,6 +437,8 @@ export function simulate(options: SimOptions): SimResult {
   let state = options.initial ?? createInitialState({ seed: options.seed, now: t0 });
   const church = SICH_BUILDINGS.find((b) => b.id === 'church');
   const sec = (t: number): number => Math.round((t - t0) / MS);
+  const delaySessions = options.resettleDelaySessions ?? 0;
+  const gapSec = DAY_MS / PACING.sessionsPerDay / MS;
 
   const novelties: Novelty[] = [];
   const prices: PriceCache = new Map();
@@ -356,9 +453,33 @@ export function simulate(options: SimOptions): SimResult {
   const spent = { culture: 0, heroes: 0, sich: 0 };
   let bloom: number | null = null;
   let bloomSession: number | null = null;
-  const bloomed = (): boolean => bloom !== null;
+  interface MutableLand {
+    id: VillageId;
+    enteredSec: number;
+    enteredSession: number;
+    bloomSec: number | null;
+    bloomSession: number | null;
+  }
+  const lands: MutableLand[] = [
+    { id: state.village.id, enteredSec: 0, enteredSession: 1, bloomSec: null, bloomSession: null },
+  ];
+  const resettles: ResettleLog[] = [];
+  const legacy: LegacyLog[] = [];
+  const tribute: TributeLog[] = [];
+  const here = (): MutableLand => {
+    const l = lands.at(-1);
+    if (!l) throw new Error('sim: no land');
+    return l;
+  };
+  /** The run is over for `stopAtBloom`: the last land's Bloom (the first's without `resettle`). */
+  const finished = (): boolean =>
+    options.resettle === true
+      ? here().bloomSec !== null && nextLand(landOf(state.village.id)) === null
+      : bloom !== null;
   let offlineDucats = 0;
-  const startLifetime = state.village.lifetimeDucats.toNumber();
+  // Ducats earned in the lands left behind, and the lifetime the land at hand began with (the move resets it).
+  let earnedPrior = 0;
+  let landBase = state.village.lifetimeDucats.toNumber();
 
   const note = (t: number, kind: NoveltyKind, ref = ''): void => {
     const key = `${kind}:${ref}`;
@@ -411,6 +532,17 @@ export function simulate(options: SimOptions): SimResult {
         case 'CultureBought':
           if (e.from === 0) note(t, 'cultureNode', e.id);
           break;
+        case 'LegacyBought':
+          if (e.from === 0) note(t, 'legacyNode', e.id);
+          break;
+        case 'NetsSet':
+          note(t, 'netsFirst');
+          break;
+        case 'NetsHauled': {
+          const v = state.village;
+          if (isNetsVillage(v)) note(t, 'mechanicStep', `step${String(netsStepAt(NETS, v.mechanic.catchTotal).step)}`);
+          break;
+        }
         default:
       }
     }
@@ -420,10 +552,15 @@ export function simulate(options: SimOptions): SimResult {
   const afterStep = (t: number): void => {
     if (church && sichUnlocked(church, state)) note(t, 'churchOpen');
     for (const b of CULTURE_BRANCHES) if (cultureBranchOpen(b, state)) note(t, 'cultureBranch', b.id);
-    if (bloom === null && bloomStatus(state).reached) {
-      bloom = sec(t);
-      bloomSession = sessionOf(t, starts);
-      note(t, 'bloom');
+    const land = here();
+    if (land.bloomSec === null && bloomStatus(state).reached) {
+      land.bloomSec = sec(t);
+      land.bloomSession = sessionOf(t, starts);
+      if (lands.length === 1) {
+        bloom = land.bloomSec;
+        bloomSession = land.bloomSession;
+      }
+      note(t, 'bloom', lands.length === 1 ? '' : land.id);
     }
   };
 
@@ -458,8 +595,23 @@ export function simulate(options: SimOptions): SimResult {
     }
   };
 
-  const act = (action: CoreAction, t: number): { ok: boolean; noticeable: number } => {
-    const r = applyAction(state, action, t);
+  /** Routes an action to the reducer of its group (ADR 020). */
+  const reduce = (action: Action, t: number): ActionResult => {
+    switch (action.type) {
+      case 'resettle':
+      case 'buyLegacy':
+      case 'claimTribute':
+        return applyPrestige(state, action satisfies PrestigeAction, t);
+      case 'setNets':
+      case 'haulNets':
+        return applyNets(state, action satisfies NetsAction, t);
+      default:
+        return applyAction(state, action, t);
+    }
+  };
+
+  const act = (action: Action, t: number): { ok: boolean; noticeable: number } => {
+    const r = reduce(action, t);
     if (r.events.some((e) => e.type === 'ActionRejected')) return { ok: false, noticeable: 0 };
     logSpent(state, r.events);
     state = r.state;
@@ -530,6 +682,104 @@ export function simulate(options: SimOptions): SimResult {
       if (state.raids.slots[slot]?.kind === 'idle') sendRaid(slot, t, counts);
   };
 
+  interface NetCounts {
+    sets: number;
+    hauls: number;
+  }
+  /**
+   * Land 2: hauls every ready net, then sets each open idle slot with the longest тоня that is back before the next
+   * session (`nextAt`). Sets and hauls are counted apart from the economy actions.
+   */
+  const tendNets = (t: number, nextAt: number, counts: NetCounts): void => {
+    const v = state.village;
+    if (!isNetsVillage(v)) return;
+    v.mechanic.slots.forEach((x, slot) => {
+      if (x.kind === 'ready' && act({ type: 'haulNets', slot }, t).ok) counts.hauls += 1;
+    });
+    for (let slot = 0; slot < NETS.maxNets; slot += 1) {
+      const cur = state.village;
+      if (!isNetsVillage(cur)) return;
+      const tone = netTone(cur.mechanic.catchTotal, nextAt - t);
+      if (cur.mechanic.slots[slot]?.kind === 'idle' && tone !== null && act({ type: 'setNets', slot, tone }, t).ok)
+        counts.sets += 1;
+    }
+  };
+
+  /** The legacy rank bought next with the regalia at hand, by the options' policy (null: none). */
+  const legacyPick = (ctx: LegacyContext): LegacyNodeId | null => {
+    const policy = options.legacy ?? 'best';
+    if (policy === 'none') return null;
+    if (policy === 'best') return legacyChoice(state, ctx)?.id ?? null;
+    // A fixed order: the first node of the list not yet bought up to its count in the list, if it is affordable.
+    const want = new Map<LegacyNodeId, number>();
+    for (const id of policy) {
+      const n = (want.get(id) ?? 0) + 1;
+      want.set(id, n);
+      const rank = state.legacyTree[id] ?? 0;
+      if (rank >= n) continue;
+      const node = LEGACY_NODES.find((x) => x.id === id);
+      return node && rank < node.maxRank && legacyPrice(node, rank) <= state.currencies.regalia ? id : null;
+    }
+    return null;
+  };
+
+  /** The move to the next land at `t` and the regalia spent on the tree (plan Q18). */
+  const move = (t: number): void => {
+    const lifetime = regaliaLifetime(state).toNumber();
+    const left = landOf(state.village.id);
+    const days1 = (lands[0]?.bloomSec ?? 0) / (DAY_MS / MS);
+    const earnedLeft = state.village.lifetimeDucats.toNumber() - landBase;
+    const offlineShareLeft = earnedPrior + earnedLeft > 0 ? offlineDucats / (earnedPrior + earnedLeft) : 0;
+    const firstDay = dayLog[0]?.earnedDucats ?? 0;
+    const r = reduce({ type: 'resettle' }, t);
+    const moved = r.events.find((e) => e.type === 'Resettled');
+    if (!moved) return;
+    earnedPrior += earnedLeft;
+    state = r.state;
+    landBase = state.village.lifetimeDucats.toNumber();
+    day.lifetime = landBase;
+    record(r.events, t);
+    const to = landOf(moved.to);
+    lands.push({
+      id: moved.to,
+      enteredSec: sec(t),
+      enteredSession: sessionOf(t, starts),
+      bloomSec: null,
+      bloomSession: null,
+    });
+    resettles.push({
+      session: sessionOf(t, starts),
+      sec: sec(t),
+      from: moved.from,
+      to: moved.to,
+      regalia: moved.regalia,
+      lifetime,
+    });
+    note(t, 'resettle');
+    note(t, 'landEntered', moved.to);
+    note(t, 'mechanicStep', 'step1');
+    const nominal = (PACING.nextLandSlowdown.min + PACING.nextLandSlowdown.max) / 2;
+    const ctx: LegacyContext = {
+      landDays: days1 * nominal,
+      firstDayDucats: (firstDay / left.scale) * to.scale,
+      offlineShare: offlineShareLeft,
+      gapSec,
+    };
+    for (;;) {
+      const id = legacyPick(ctx);
+      if (id === null) break;
+      const before = state.currencies.regalia;
+      if (!act({ type: 'buyLegacy', id }, t).ok) break;
+      legacy.push({
+        session: sessionOf(t, starts),
+        sec: sec(t),
+        id,
+        to: state.legacyTree[id] ?? 0,
+        price: before - state.currencies.regalia,
+      });
+    }
+  };
+
   /** Claims every finished quest now (a claimed chain step can start one already met: claimed in turn). */
   const claimAll = (t: number, claims: { chain: number; chore: number; choreRewards: number }): void => {
     for (;;) {
@@ -565,6 +815,10 @@ export function simulate(options: SimOptions): SimResult {
     let atOpen = 0;
     const claims = { chain: 0, chore: 0, choreRewards: 0 };
     const raids: RaidCounts = { starts: 0, claims: 0, again: 0, claimAll: 0 };
+    const netCounts: NetCounts = { sets: 0, hauls: 0 };
+    let autoBuys = 0;
+    let lastAuto = start;
+    const nextAt = starts[i + 1] ?? start + DAY_MS / PACING.sessionsPerDay;
     for (let t = start; t < start + sessionMs; t += stepMs) {
       let stepNoticeable = advanceTo(t);
       const report = state.returnReport;
@@ -572,8 +826,16 @@ export function simulate(options: SimOptions): SimResult {
         offlineDucats += report.ducats.toNumber();
         act({ type: 'claimReturn' }, t);
       }
+      // «Забрати» the tribute of the lands of the kin as the session opens: free glory, the bot never leaves it (not an
+      // economy action: a claim of the «Край» tab, like a raid claim or a quest claim).
+      if (t === start && state.completedVillages.length > 0) {
+        const before = state.currencies.glory;
+        if (act({ type: 'claimTribute' }, t).ok)
+          tribute.push({ session: i + 1, sec: sec(t), glory: state.currencies.glory.sub(before).toNumber() });
+      }
       if (taps) act({ type: 'tap' }, t);
       claimRaids(t, raids);
+      tendNets(t, nextAt, netCounts);
       claimAll(t, claims);
       for (let p = 0; p < MAX_PRESSES_PER_STEP; p += 1) {
         const a = nextAction(state, t, prices, t === start || cultureAsked(state), heroesPressed);
@@ -592,7 +854,27 @@ export function simulate(options: SimOptions): SimResult {
       // A start can finish the chain step `raid1` or a raid chore: claimed at once, like the rest.
       sendRaids(t, raids);
       claimAll(t, claims);
+      // «Господар»: a store step on its cadence while the session is open (never offline), not a player action.
+      const every = options.autoBuy === false ? null : autoBuyEveryMs(state);
+      if (every !== null && t - lastAuto >= every) {
+        lastAuto = t;
+        const auto = autoBuyStep(state, t);
+        if (auto) {
+          state = auto.state;
+          stepNoticeable += record(auto.events, t);
+          autoBuys += 1;
+          claimAll(t, claims);
+        }
+      }
       afterStep(t);
+      // The move: the step the Bloom is reached (or, after a delay, the first step of a later session).
+      if (
+        options.resettle === true &&
+        here().bloomSession !== null &&
+        nextLand(landOf(state.village.id)) !== null &&
+        (delaySessions === 0 || (t === start && i + 1 >= (here().bloomSession ?? Infinity) + delaySessions))
+      )
+        move(t);
       noticeable += stepNoticeable;
       if (t === start) atOpen = stepNoticeable;
     }
@@ -607,10 +889,12 @@ export function simulate(options: SimOptions): SimResult {
       claims: { chain: claims.chain, chore: claims.chore },
       choreRewards: claims.choreRewards,
       raids,
+      nets: netCounts,
+      auto: autoBuys,
     });
     // The day closes at its last session, at the last session of the run, or at the bloom stop (a partial day).
     // bloom is set inside afterStep (a closure): read it through a function so TS does not narrow it to null here.
-    const stopping = options.stopAtBloom === true && bloomed();
+    const stopping = options.stopAtBloom === true && finished();
     if ((i + 1) % PACING.sessionsPerDay === 0 || i === starts.length - 1 || stopping) {
       const lifetime = state.village.lifetimeDucats.toNumber();
       const mods = steadyModifiers(state);
@@ -632,7 +916,7 @@ export function simulate(options: SimOptions): SimResult {
     if (stopping) break;
   }
 
-  const earned = state.village.lifetimeDucats.toNumber() - startLifetime;
+  const earned = earnedPrior + state.village.lifetimeDucats.toNumber() - landBase;
   return {
     seed: options.seed,
     days: options.days,
@@ -646,6 +930,10 @@ export function simulate(options: SimOptions): SimResult {
     offlineShare: earned > 0 ? offlineDucats / earned : 0,
     raidClaims,
     dayLog,
+    lands,
+    resettles,
+    legacy,
+    tribute,
     final: state,
   };
 }

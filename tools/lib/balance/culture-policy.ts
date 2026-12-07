@@ -12,7 +12,7 @@
 // The sim reviews culture at a session's first step — where the offline glory lands, ~all of it — and while a quest
 // asks (`cultureAsked`), not on every 2-s step: a player opens the culture tab when there is glory to spend, and the
 // review measures a day of play per candidate (two `applyOffline`s), too dear for every press.
-import { CULTURE_NODES } from '../../../src/content/culture.ts';
+import { CULTURE_NODES, maxRankByLand } from '../../../src/content/culture.ts';
 import { BUY_MODES } from '../../../src/content/economy.ts';
 import { HEROES, type HeroId } from '../../../src/content/heroes.ts';
 import { landOf } from '../../../src/content/lands.ts';
@@ -101,7 +101,7 @@ function priceOf(s: GameState, a: CoreAction): Big | null {
   if (a.type === 'buyCulture') {
     const node = CULTURE_NODES.find((n) => n.id === a.id);
     const rank = s.culture[a.id] ?? 0;
-    return node && rank < node.maxRank
+    return node && rank < maxRankByLand(node, s.village.id)
       ? culturePrice(node, rank, gloryScaleOf(s), steadyModifiers(s).cultureCostMult)
       : null;
   }
@@ -141,7 +141,7 @@ export function cultureCandidates(s: GameState, pressed: ReadonlySet<HeroId> = N
   const gloryScale = gloryScaleOf(s);
   for (const n of CULTURE_NODES) {
     const rank = s.culture[n.id] ?? 0;
-    if (rank >= n.maxRank || !cultureNodeOpen(n, s) || !culturePrereqMet(n, s)) continue;
+    if (rank >= maxRankByLand(n, s.village.id) || !cultureNodeOpen(n, s) || !culturePrereqMet(n, s)) continue;
     if (glory.gte(culturePrice(n, rank, gloryScale, cultureCostMult))) out.push({ type: 'buyCulture', id: n.id });
   }
   for (const h of HEROES) {

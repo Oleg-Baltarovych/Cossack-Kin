@@ -60,7 +60,17 @@ export type NoveltyKind =
   /** A culture branch opened (ref: the branch id). */
   | 'cultureBranch'
   /** The first rank of a culture node (ref: the node id). */
-  | 'cultureNode';
+  | 'cultureNode'
+  /** The move to the next land (M5-10, SPEC §2.4). */
+  | 'resettle'
+  /** A land entered (ref: the land id). */
+  | 'landEntered'
+  /** The first rank of a legacy-tree node (ref: the node id). */
+  | 'legacyNode'
+  /** A step of the land's mechanic opened (ref: `step<n>`; step 1 is the land's entry). */
+  | 'mechanicStep'
+  /** The first net set in land 2. */
+  | 'netsFirst';
 
 /** One entry of the discovery calendar (SPEC §2.4) the M1 simulator can measure: first seen within [min, max] sessions. */
 export interface CalendarEntry {
@@ -71,7 +81,12 @@ export interface CalendarEntry {
    * otherwise empty. An empty ref matches the first novelty of the kind, whatever its ref (`firstRelic`: any relic).
    */
   readonly ref: string;
+  /**
+   * The window in sessions: absolute (S1 = the first session of the run), or — with `fromEntry` — counted from the
+   * session the land was entered in (1 = that session), for the entries of a land after the first.
+   */
   readonly sessions: { readonly min: number; readonly max: number };
+  readonly fromEntry?: true;
 }
 
 /** Land 1, week 1: the bold (M1-measurable) rows of SPEC §2.4 and the story beats of M2 (Q7; a beat's window is the
@@ -110,4 +125,40 @@ export const CALENDAR_LAND1: readonly CalendarEntry[] = [
   { id: 'hero-kobzar', kind: 'heroJoined', ref: 'kobzar', sessions: { min: 5, max: 8 } },
   { id: 'branch-customs', kind: 'cultureBranch', ref: 'customs', sessions: { min: 6, max: 9 } },
   { id: 'hero-kharakternyk', kind: 'heroJoined', ref: 'kharakternyk', sessions: { min: 8, max: 12 } },
+];
+
+/**
+ * Land 2 (Великий Луг; M5-10, SPEC §2.4 «Край 2 у M5», §2.5): the move and the entry in the windows of land 1's Bloom row,
+ * every other entry counted from the session the land was entered in (`fromEntry`). Windows are targets, not a script.
+ */
+export const CALENDAR_LAND2: readonly CalendarEntry[] = [
+  { id: 'resettle', kind: 'resettle', ref: '', sessions: { min: 8, max: 12 } },
+  // Q18: the move is on the Bloom step, so the entry shares the Bloom / move window (S8–S12, SPEC §2.4 rows S9–S10).
+  { id: 'land-entered', kind: 'landEntered', ref: 'velykyi-luh', sessions: { min: 8, max: 12 } },
+  // S11–S14 · Д6–7 (SPEC §2.4): the land's first novelties — «Острів серед плавнів» and the first net.
+  { id: 'beat-island', kind: 'storyBeat', ref: 'velykyi-luh.island', sessions: { min: 11, max: 14 } },
+  { id: 'legacy-node', kind: 'legacyNode', ref: '', sessions: { min: 1, max: 1 }, fromEntry: true },
+  { id: 'nets-first', kind: 'netsFirst', ref: '', sessions: { min: 11, max: 14 } },
+  {
+    id: 'beat-fishermen',
+    kind: 'storyBeat',
+    ref: 'velykyi-luh.fishermen',
+    sessions: { min: 1, max: 2 },
+    fromEntry: true,
+  },
+  // «Вечорниці» = the fishing camps (Sich special) at 10: the glory carried from land 1 brings them early.
+  {
+    id: 'beat-vechornytsi',
+    kind: 'storyBeat',
+    ref: 'velykyi-luh.vechornytsi',
+    sessions: { min: 2, max: 8 },
+    fromEntry: true,
+  },
+  // The steps (SPEC §2.4: on entry — in the middle — before the Bloom): the catch of 30 and 60 of the nets' own pace.
+  { id: 'step-2', kind: 'mechanicStep', ref: 'step2', sessions: { min: 6, max: 10 }, fromEntry: true },
+  { id: 'step-3', kind: 'mechanicStep', ref: 'step3', sessions: { min: 9, max: 13 }, fromEntry: true },
+  { id: 'beat-flood', kind: 'storyBeat', ref: 'velykyi-luh.flood', sessions: { min: 9, max: 13 }, fromEntry: true },
+  // The Bloom: 1.3–1.5 × land 1's 8–12 sessions (§2.3).
+  { id: 'bloom-2', kind: 'bloom', ref: 'velykyi-luh', sessions: { min: 12, max: 17 }, fromEntry: true },
+  { id: 'beat-sea', kind: 'storyBeat', ref: 'velykyi-luh.bloom', sessions: { min: 12, max: 17 }, fromEntry: true },
 ];

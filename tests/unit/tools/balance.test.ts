@@ -97,6 +97,8 @@ describe('sessions and novelty (M1-14, SPEC §2.3–2.4)', () => {
       claims: { chain: 0, chore: 0 },
       choreRewards: 0,
       raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
+      nets: { sets: 0, hauls: 0 },
+      auto: 0,
     }));
     const run = (empty: readonly number[]): SimResult => ({
       seed: 9,
@@ -113,6 +115,10 @@ describe('sessions and novelty (M1-14, SPEC §2.3–2.4)', () => {
       offlineShare: 0.5,
       raidClaims: [],
       dayLog: [],
+      lands: [],
+      resettles: [],
+      legacy: [],
+      tribute: [],
       final: createInitialState({ seed: 9, now: DEFAULT_EPOCH }),
     });
     const gate = (r: SimResult) => evaluate([r]).find((x) => x.id.startsWith('maxSessionsWithoutNovelty'));
@@ -244,6 +250,8 @@ describe('report-only pacing lines (M2-27)', () => {
     claims: { chain: 0, chore: 0 },
     choreRewards: 0,
     raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
+    nets: { sets: 0, hauls: 0 },
+    auto: 0,
   }));
   // S5 has only a chain step: new for the gate (Q6), empty without chain steps.
   const fake: SimResult = {
@@ -263,6 +271,10 @@ describe('report-only pacing lines (M2-27)', () => {
     offlineShare: 0.5,
     raidClaims: [],
     dayLog: [],
+    lands: [],
+    resettles: [],
+    legacy: [],
+    tribute: [],
     final: createInitialState({ seed: 9, now: DEFAULT_EPOCH }),
   };
   const checks = evaluate([fake]);
@@ -312,12 +324,18 @@ describe('S1 is onboarding (owner 2026-11-22, SPEC §2.3): the 5–15 corridor c
         claims: { chain: 0, chore: 0 },
         choreRewards: 0,
         raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
+        nets: { sets: 0, hauls: 0 },
+        auto: 0,
       })),
       novelties: [],
       milestones: {},
       offlineShare: 0.5,
       raidClaims: [],
       dayLog: [],
+      lands: [],
+      resettles: [],
+      legacy: [],
+      tribute: [],
       final: createInitialState({ seed: 9, now: DEFAULT_EPOCH }),
     };
     const checks = evaluate([r]);
