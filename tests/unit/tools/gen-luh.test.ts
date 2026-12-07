@@ -48,9 +48,10 @@ describe('velykyi-luh atlas (M5-11)', () => {
     expect(over).toEqual([]);
   });
 
-  it('banks and channels have one variant per water level of the content (low / mid / high / flood)', () => {
+  it('banks and channels have one variant per water level of the content (low / mid / high / flood); the bank also the isle shore', () => {
     const levels = WATER.levels.map((l) => l.id);
-    for (const gen of [luhBank, protoka, protokaEnd]) expect(gen.variants).toEqual(levels);
+    for (const gen of [protoka, protokaEnd]) expect(gen.variants).toEqual(levels);
+    expect(luhBank.variants).toEqual([...levels, 'island']);
   });
 
   it('ground tiles and channel tiles are opaque; a channel tile meets the meadow with sward on its top and bottom rows', () => {
