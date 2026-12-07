@@ -2,21 +2,22 @@
 // and writes reports/sprites/<id>.png — ×6 with a px grid, a clean ×3 preview, color/ramp counts per frame.
 // `--group <prefix>` puts every generator of the atlases `<prefix>-*` on one sheet `<prefix>-sheet.png` (ui-frame).
 // Same generators and seeds as `pnpm sprites`, so the sheet shows exactly what goes into the atlas.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Palette } from '../assets-src/gen/lib/palette.ts';
 import { join } from 'node:path';
-import { loadPalette } from '../assets-src/gen/lib/palette.ts';
 import { encodePng } from './lib/png.ts';
 import { renderGenerator, SpriteBuildError } from './lib/sprites/atlas.ts';
 import { colorStats, contactSheet } from './lib/sprites/contact-sheet.ts';
-import { loadGenerators } from './lib/sprites/load.ts';
+import { loadGenerators, loadSpritePalettes } from './lib/sprites/load.ts';
 
-const PALETTE = 'assets-src/palettes/master.json';
 const OUT = 'reports/sprites';
 
 /** `--group <prefix>`: every generator of the atlases `<prefix>-*` on one sheet `<prefix>-sheet.png` (UI-06 ui-frame). */
 async function group(prefix: string): Promise<void> {
-  const palette = loadPalette(JSON.parse(readFileSync(PALETTE, 'utf8')));
+  const palettes = loadSpritePalettes();
   const generators = (await loadGenerators()).filter((g) => g.atlas.startsWith(`${prefix}-`));
+  // One sheet over several atlases: the master palette (a land palette is one atlas's own).
+  const palette = palettes.master;
   if (generators.length === 0) throw new Error(`sprites:sheet: no atlas ${prefix}-*`);
   const problems: string[] = [];
   const frames = generators.flatMap((g) => renderGenerator(g, palette, problems));
@@ -28,7 +29,7 @@ async function group(prefix: string): Promise<void> {
   report(frames, palette);
 }
 
-function report(frames: ReturnType<typeof renderGenerator>, palette: ReturnType<typeof loadPalette>): void {
+function report(frames: ReturnType<typeof renderGenerator>, palette: Palette): void {
   for (const f of frames) {
     const s = colorStats(f.image, palette);
     const flag = s.colors > 16 || s.ramps.length > 4 ? '  ← over ART-BIBLE §4 budget' : '';
@@ -44,7 +45,7 @@ async function main(): Promise<void> {
     await group(args[1] ?? '');
     return;
   }
-  const palette = loadPalette(JSON.parse(readFileSync(PALETTE, 'utf8')));
+  const palettes = loadSpritePalettes();
   const wanted = args;
   const generators = (await loadGenerators()).filter((g) => wanted.length === 0 || wanted.includes(g.id));
   const missing = wanted.filter((id) => !generators.some((g) => g.id === id));
@@ -52,6 +53,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   for (const gen of generators) {
     const problems: string[] = [];
+    const palette = palettes.forAtlas(gen.atlas);
     const frames = renderGenerator(gen, palette, problems);
     if (problems.length > 0) throw new SpriteBuildError(problems);
     const file = join(OUT, `${gen.id}.png`);

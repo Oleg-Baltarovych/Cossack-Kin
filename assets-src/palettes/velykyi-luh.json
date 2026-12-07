@@ -1,0 +1,9 @@
+{
+  "$comment": "Land 2 (Великий Луг) ramps: appended to master.json for the `velykyi-luh` atlas only (pnpm sprites). Not in the LUTs, the DOM theme or render/palette.ts, so land 1 and the start bundle stay byte-identical. ART-BIBLE §4: a land adds 4–6 colours; plan M5 Q13: at most 2 ramps (reed, silt). Dark -> light, hue-shifted (cooler shadows, warmer lights).",
+  "version": 1,
+  "atlas": "velykyi-luh",
+  "ramps": {
+    "reed": ["#33433d", "#5a6d54", "#909c6d"],
+    "silt": ["#3a3438", "#5f5a4a", "#8c8569"]
+  }
+}
