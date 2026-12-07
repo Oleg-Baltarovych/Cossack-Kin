@@ -17,7 +17,7 @@ import { relicHint, relicsView } from '../../../src/core/raid-selectors.ts';
 import { modifierSources } from '../../../src/core/modifiers.ts';
 import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
-import { previewRaid, rollRaid } from '../../../src/core/systems/raids.ts';
+import { claimedPity, previewRaid, rollRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
 import { moved } from './prestige-states.ts';
 
 const T0 = 1_763_400_000_000;
@@ -73,11 +73,13 @@ describe('land 1 never finds a land-2 relic', () => {
 
   it('a sure find (the pity) gives a land-1 relic, never a land-2 one', () => {
     for (const tier of PITY_TIERS) {
-      for (let seed = 1; seed <= 60; seed++) {
-        const s = land1({ rngSeed: seed, pity: pityThreshold(0) - 1 });
-        const got = rollRaid(s, tier, T0).roll.loot.relic;
-        if (got !== null) expect(LAND1, `${tier} seed ${String(seed)}`).toContain(got);
-      }
+      const won = Array.from(
+        { length: 60 },
+        (_, i) => rollRaid(land1({ rngSeed: i + 1, pity: pityThreshold(0) - 1 }), tier, T0).roll,
+      ).filter((r) => r.success);
+      expect(won.length, tier).toBeGreaterThan(0);
+      // The pity makes every success give a relic: none is null, each of land 1.
+      for (const r of won) expect(LAND1, tier).toContain(r.loot.relic);
     }
   });
 
@@ -159,5 +161,61 @@ describe('the save gate: a slot’s relic belongs to the land of its region', ()
     expect(validateState(json(LUH, slot(r1, two))).ok).toBe(true);
     const bad = validateState(json(LUH, slot(r1, one)));
     expect(bad.ok ? 'ok' : bad.error.path).toBe('raids.slots.0.raid.loot.relic');
+  });
+});
+
+describe('the pity counts per land (M5-13 review)', () => {
+  const first = RELICS.pityAt[0];
+
+  it('arriving in land 2 with land 1’s relics all found, the first land-2 relic is sure by pityAt[0]', () => {
+    // `pityAt[0] − 1` qualifying successes without a relic: the next one is sure (land 2's own count is 0).
+    const s = land2({ relics: LAND1, pity: first - 1 });
+    expect(previewRaid(s, 'm30').relicSure).toBe(true);
+    const got = rollRaid(s, 'm30', T0).roll;
+    expect(got.success ? got.loot.relic : 'failed').not.toBeNull();
+    expect(previewRaid(land2({ relics: LAND1, pity: first - 2 }), 'm30').relicSure).toBe(false);
+  });
+
+  it('the gate accepts a pity carried from land 1 above land 2’s own threshold (land 1 left with 2 relics)', () => {
+    const carried = pityThreshold(2) - 1;
+    expect(carried).toBeGreaterThanOrEqual(pityThreshold(0));
+    // The moved game as saved (its own army and counters), with two land-1 relics and the pity it carried.
+    const won = Math.max(2, LUH.stats.raidsWon);
+    const stats = {
+      ...LUH.stats,
+      raidsWon: won,
+      raidsDone: Math.max(won, LUH.stats.raidsDone),
+      raidsSent: Math.max(won, LUH.stats.raidsSent),
+    };
+    const saved = {
+      ...LUH,
+      stats,
+      relics: ['pernach', 'porokhivnytsia'] as const,
+      raids: { ...LUH.raids, slots: LUH.raids.slots.map(() => ({ kind: 'idle' as const })), pity: carried },
+    };
+    const j: unknown = JSON.parse(JSON.stringify(saved));
+    const r = validateState(j);
+    expect(r.ok ? 'ok' : `${r.error.reason} at ${r.error.path}`).toBe('ok');
+  });
+
+  it('claimedPity on a land-2 raid: + 1 on a success while a land-2 relic is left, 0 on a find', () => {
+    const region = REGIONS['velykyi-luh'][0].id;
+    const raid = (relic: RelicId | null): RaidRoll => {
+      const base = rollRaid(land2(), 'm30', T0).roll;
+      return { ...base, region, success: true, loot: { ...base.loot, relic } };
+    };
+    const s = land2({ relics: LAND1, pity: 1 });
+    expect(claimedPity(s, raid(null))).toBe(2);
+    expect(claimedPity(s, raid(LAND2[0] ?? fail('relic')))).toBe(0);
+    // Capped below land 2's own threshold (land 1's three found do not raise it).
+    expect(claimedPity(land2({ relics: LAND1, pity: first - 1 }), raid(null))).toBe(first - 1);
+  });
+
+  it('relicsView in land 2: Тулумбас from 30 min, Печатка Війська from 1 h', () => {
+    const v = relicsView(land2());
+    expect(v.map((r) => [r.id, r.fromTier])).toEqual([
+      ['tulumbas', 'm30'],
+      ['pechatka', 'h1'],
+    ]);
   });
 });

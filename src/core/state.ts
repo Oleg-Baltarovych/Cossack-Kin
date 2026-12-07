@@ -14,7 +14,15 @@ import { TONE_IDS } from '../content/villages/velykyi-luh.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
 import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, regionLand, tierRank, type RegionId } from '../content/raids.ts';
-import { RELIC_DEFS, RELIC_IDS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../content/relics.ts';
+import {
+  RELIC_DEFS,
+  RELIC_IDS,
+  RELICS,
+  heldOfLand,
+  pityThreshold,
+  relicOnTier,
+  type RelicId,
+} from '../content/relics.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
 import { LANDS, landOf, type BuildingId, type BuildingIdOf, type LandDef, type VillageId } from '../content/lands.ts';
@@ -616,7 +624,9 @@ function parseRaids(
     slots,
     rumorDay,
     // Below the threshold of the relics held — found and rolled into a slot, the count the roll uses (M3-03).
-    pity: int(o['pity'], `${p}.pity`, 0, pityThreshold(held.size) - 1),
+    // M5-13 review: the pity counts per land; a pity carried from a land left behind (its own count higher) is still
+    // the game's own, so the bound is the largest threshold of the lands lived in (pityAt only grows).
+    pity: int(o['pity'], `${p}.pity`, 0, Math.max(...lands.map((l) => pityThreshold(heldOfLand(held, l)))) - 1),
   };
 }
 

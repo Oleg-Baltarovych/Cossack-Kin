@@ -62,6 +62,16 @@ export const RELIC_DEFS: readonly RelicDef[] = [
   relic('pechatka', 'h1', { kind: 'loot', share: 0.1 }, 'velykyi-luh'),
 ];
 
+/**
+ * How many of `held` are relics of `land` (M5-13 review: the pity counts per land — land 2's first relic is sure after
+ * `pityAt[0]` like land 1's, whatever was found in a land left behind).
+ */
+export function heldOfLand(held: Iterable<RelicId>, land: VillageId): number {
+  let n = 0;
+  for (const id of held) if (RELIC_DEFS.some((r) => r.id === id && r.village === land)) n++;
+  return n;
+}
+
 /** The relics a land's raids find (`village`), in content order (the order is part of every pick). */
 export function relicsOfLand(land: VillageId): readonly RelicDef[] {
   return RELIC_DEFS.filter((r) => r.village === land);

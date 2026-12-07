@@ -31,7 +31,7 @@ import {
   type RumorEffect,
   type RumorId,
 } from '../../content/raids.ts';
-import { RELIC_DEFS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../../content/relics.ts';
+import { RELIC_DEFS, RELICS, heldOfLand, pityThreshold, relicOnTier, type RelicId } from '../../content/relics.ts';
 import { landOf, type VillageId } from '../../content/lands.ts';
 import { Big } from '../big.ts';
 import type { GameEvent } from '../events.ts';
@@ -257,7 +257,8 @@ function oddsOf(state: GameState, tier: RaidTierId, rumor: RumorId | null): Odds
     return { relic: 0, pysanky: Math.min(1, t.pysankyChance + relic), relicSure: false, pityCounts: false };
   }
   const counts = pityCounts(tier);
-  const relicSure = counts && state.raids.pity >= pityThreshold(held.length) - 1;
+  // The threshold counts the current land's relics only (M5-13 review: per land).
+  const relicSure = counts && state.raids.pity >= pityThreshold(heldOfLand(held, state.village.id)) - 1;
   return {
     relic: relicSure ? 1 : Math.min(1, relic),
     pysanky: Math.min(1, t.pysankyChance),
@@ -458,7 +459,7 @@ export function claimedPity(state: GameState, raid: RaidRoll): number {
   const held = heldRelics(state);
   if (!raid.success || !pityCounts(raid.tier) || unfound(held, raid.tier, regionLand(raid.region)).length === 0)
     return pity;
-  return Math.min(pity + 1, pityThreshold(held.length) - 1);
+  return Math.min(pity + 1, pityThreshold(heldOfLand(held, state.village.id)) - 1);
 }
 
 /** Grants the returned `raid` of `slot`: its loot exactly as rolled (shown = granted), its relic; the slot is free. */
