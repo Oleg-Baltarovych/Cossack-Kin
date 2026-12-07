@@ -36,8 +36,8 @@ export const KHORTYTSIA_SICH: SichMaterial = {
 
 /**
  * Weathered reed (art-director M5-12: «на тон теплішою — сіро-тань, не мох»): a straw plot's shades mapped onto
- * reed and silt alternately, so the grey-green reed is warmed by the silt's grey-tans — thatch 0 → reed 0, 1 → silt 1,
- * 2 → reed 1, 3 → silt 2, 4+ → reed 2. Two land ramps replace one master ramp.
+ * reed and silt: the straw's body goes to the silt's grey-tan and the grey-green reed stays only in the dark
+ * streaks — thatch 0 → reed 0, 1 → silt 1, 2 → reed 1, 3+ → silt 2. Two land ramps replace one master ramp.
  */
 export function weatheredReed(plot: Plot): void {
   const MAP: readonly (readonly ['reed' | 'silt', number])[] = [
@@ -45,7 +45,6 @@ export function weatheredReed(plot: Plot): void {
     ['silt', 1],
     ['reed', 1],
     ['silt', 2],
-    ['reed', 2],
   ];
   for (const [key, px] of plot.px) {
     if (px.ramp !== 'thatch') continue;
@@ -56,7 +55,7 @@ export function weatheredReed(plot: Plot): void {
 
 /**
  * A reed tent roof (land 2's шатро): reed bundles running from the eave up to the apex — the lit left face in the
- * light grey-tans (reed 2 / silt 2 every third stroke), the shaded right face in reed 1 / silt 1, a ragged 1-px eave
+ * grey-tan (silt 2, a reed 2 stroke every third), the shaded right face in silt 1 with reed 1 strokes, a ragged 1-px eave
  * of cut butts (silt 1, reed 0 on the right) — and the bundle's tops tied off above the apex in a short fan (silt 2 /
  * reed 1) instead of a finial.
  */
@@ -72,11 +71,11 @@ export function reedTent(plot: Plot, cx: number, top: number, bottom: number, w:
       const stroke = u % 3 === 0;
       let px: readonly ['reed' | 'silt', number] = left
         ? stroke
-          ? ['silt', 2]
-          : ['reed', 2]
+          ? ['reed', 2]
+          : ['silt', 2]
         : stroke
-          ? ['silt', 1]
-          : ['reed', 1];
+          ? ['reed', 1]
+          : ['silt', 1];
       if (c === cx - half) px = ['silt', 2];
       if (c === cx + half - 1) px = ['reed', 0];
       if (y === bottom - 1) px = left ? ['silt', 1] : ['reed', 0];
@@ -107,41 +106,35 @@ export function wattleSection(plot: Plot, ground: number, base: number, rng: () 
   const W = 16;
   const top = ground - base;
   const wattleTop = ground - Math.round(base * 0.55);
-  // The reed crest: vertical stalks from the wattle up to a ragged top, lit columns lighter, every third a shade
-  // darker; tops of 1–2 px in the light tans fan out a px left or right.
+  // The reed crest: stalks from the wattle up to a ragged top — light tans with a grey-green stalk here and there
+  // (picked per column, never a stripe pattern), the right edge of each clump in shade; 1-px tops fan left or right.
   for (let x = 0; x < W; x++) {
     const t = top + Math.floor(rng() * 4);
-    for (let y = t; y < wattleTop; y++) {
-      const col = x % 3;
-      const px: readonly ['reed' | 'silt', number] =
-        y === t ? ['silt', 2] : col === 0 ? ['reed', 2] : col === 1 ? ['silt', 2] : ['reed', 1];
-      plot.set(x, y, px[0], px[1]);
-    }
-    if (rng() < 0.35) plot.set(x + (x % 2 === 0 ? -1 : 1), t - 1, 'reed', 2);
+    const u = rng();
+    const body: readonly ['reed' | 'silt', number] = u < 0.45 ? ['silt', 2] : u < 0.75 ? ['reed', 2] : ['reed', 1];
+    for (let y = t; y < wattleTop; y++) plot.set(x, y, ...(y === t ? (['silt', 2] as const) : body));
+    if (rng() < 0.35) plot.set(x + (x % 2 === 0 ? -1 : 1), t - 1, 'silt', 2);
   }
-  // The binding rod across the reed, a third down the crest (1 px dark, a lit px where it crosses a stake).
+  // The binding rod across the reed, a third down the crest (1 px dark).
   const bind = top + Math.round((wattleTop - top) * 0.45);
   for (let x = 0; x < W; x++) plot.set(x, bind, 'wood', 1);
-  // The wattle: 2-row rods passing in front of and behind the stakes (over-under: the front run lit, the run behind a
-  // stake in shade), a dark gap row under every course.
-  const stakes = [2, 7, 12];
+  // The wattle: thin willow rods, one lit row and one dark row each, woven over-under: a rod comes forward (lit
+  // wood 4 → 3) in one bay and goes behind (wood 2 → 1) in the next, alternating course by course.
+  const stakes = [3, 11];
   for (let y = wattleTop; y <= ground; y++) {
-    const course = Math.floor((y - wattleTop) / 3);
-    const row = (y - wattleTop) % 3;
+    const course = Math.floor((y - wattleTop) / 2);
+    const row = (y - wattleTop) % 2;
     for (let x = 0; x < W; x++) {
-      const bay = stakes.filter((s) => s <= x).length;
+      const bay = Math.floor((x + 1) / 4);
       const front = (bay + course) % 2 === 0;
-      const shade = row === 2 ? 0 : front ? (row === 0 ? 4 : 3) : row === 0 ? 2 : 1;
+      const shade = row === 1 ? (front ? 2 : 0) : front ? 4 : 2;
       plot.set(x, y, 'wood', ground - y < 2 ? Math.max(0, shade - 1) : shade);
     }
   }
-  // The willow stakes: 2 px (lit left, shaded right), standing 2–3 px over the wattle into the reed.
+  // The willow stakes: 1 px dark through the weave, standing 2–3 px over it into the reed with a lit tip.
   for (const sx of stakes) {
     const st = wattleTop - 2 - Math.floor(rng() * 2);
-    for (let y = st; y <= ground; y++) {
-      plot.set(sx, y, 'wood', y === st ? 4 : 3);
-      plot.set(sx + 1, y, 'wood', y === st ? 2 : 1);
-    }
+    for (let y = st; y <= ground; y++) plot.set(sx, y, 'wood', y === st ? 3 : 1);
   }
 }
 
