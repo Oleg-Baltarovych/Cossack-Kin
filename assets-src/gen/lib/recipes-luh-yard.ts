@@ -216,7 +216,7 @@ export function composeYard(
       h.flue.part(5, 5),
       h.porch.part(4, 4),
       front.part(7, 7, glow),
-      (plots.bare ?? new Plot()).part(8, 8),
+      (plots.bare ?? new Plot()).part(8, 8, glow),
     ],
     rampSize,
     {
@@ -233,6 +233,17 @@ function mergeGlow(a: Plot, b: Plot): Plot {
   const out = new Plot();
   for (const plot of [a, b]) for (const [key, px] of plot.px) out.px.set(key, px);
   return out;
+}
+
+/**
+ * Re-thatches a plot's straw in fresh grey-green reed (art-director M5-12: the boatyard's and the market's roofs, so
+ * the suburb's shells differ): thatch 0–2 → reed 0, 3 → reed 1, 4+ → reed 2. The ramp count stays the same (the
+ * yard drops thatch for reed).
+ */
+export function toReed(plot: Plot): void {
+  for (const [key, px] of plot.px) {
+    if (px.ramp === 'thatch') plot.px.set(key, { ramp: 'reed', shade: px.shade <= 2 ? 0 : px.shade === 3 ? 1 : 2 });
+  }
 }
 
 // ── reed and hay ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -385,36 +396,74 @@ export function versha(plot: Plot, x: number, ground: number, w: number): void {
 // ── boats ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * A plank boat (байдак-дуб) seen side-on, `len` × `h`: tarred bottom strakes (ink 2 / ink 1), the plank sides wood
- * 4/3 with dark seams, a lit gunwale (wood 5), raised bow (left) and stern; `ribs` shows the bare frame of a hull
- * under construction (only the keel and the ribs every 3 px, no planks above the second strake).
+ * A plank boat (байдак-дуб, the chaika's lines) seen side-on, `len` × `h` (art-director M5-12): the outside planked in
+ * two-tone horizontal strakes (wood 4 / wood 3, a wood 2 seam every third row), the tarred bottom (ink 1/2), a lit
+ * gunwale (wood 5); stem (left) and stern rise and curve 2–3 px past the gunwale; over the gunwale the dark interior
+ * (ink 2) with the far gunwale (wood 3) behind it and the ribs (wood 4) standing up inside every 4 px.
  */
-export function boatHull(plot: Plot, x: number, bottom: number, len: number, h: number, ribs = false): void {
+export function boatHull(plot: Plot, x: number, bottom: number, len: number, h: number): void {
   for (let c = 0; c < len; c++) {
     const end = Math.min(c, len - 1 - c);
-    const sheer = end < 4 ? 4 - end : 0; // bow and stern rise
-    const keelLift = end < 6 ? Math.floor((6 - end) / 2) : 0; // the bottom curves up at the ends
+    const sheer = end < 4 ? 4 - end : 0;
+    const keelLift = end < 6 ? Math.floor((6 - end) / 2) : 0;
     const y0 = bottom - h + 1 - sheer;
     const y1 = bottom - keelLift;
     for (let y = y0; y <= y1; y++) {
       const row = y1 - y;
-      const planked = !ribs || row < 2 || y === y0;
-      if (!planked && c % 3 !== 0) continue;
       let ramp: 'ink' | 'wood' = 'wood';
-      let shade = (y - y0) % 3 === 2 ? 2 : c < len / 3 ? 4 : 3;
+      let shade = (y - y0) % 3 === 2 ? 2 : (y - y0) % 2 === 0 ? 4 : 3;
       if (y === y0) shade = 5;
       if (row < 2) [ramp, shade] = ['ink', row === 0 ? 1 : 2];
       plot.set(x + c, y, ramp, shade);
     }
+    if (end >= 3) {
+      // The interior over the near gunwale: dark, the far gunwale behind, ribs standing up.
+      plot.set(x + c, y0 - 1, 'ink', 2);
+      plot.set(x + c, y0 - 2, 'wood', 3);
+      if (c % 4 === 1) {
+        plot.set(x + c, y0 - 1, 'wood', 4);
+        plot.set(x + c, y0 - 2, 'wood', 4);
+      }
+    }
+  }
+  // Stem and stern posts: 3 px past the gunwale, curving in.
+  for (const [cx, dir] of [
+    [x, 1],
+    [x + len - 1, -1],
+  ] as const) {
+    const y0 = bottom - h + 1 - 4;
+    plot.set(cx, y0 - 1, 'wood', dir > 0 ? 4 : 2);
+    plot.set(cx, y0 - 2, 'wood', dir > 0 ? 4 : 2);
+    plot.set(cx + dir, y0 - 3, 'wood', dir > 0 ? 5 : 3);
   }
 }
 
-/** Козли: a trestle `h` tall — two splayed legs and a cross beam (wood). */
+/**
+ * A boat upside down on the ground (art-director M5-12): tar-black (ink 1, ink 2 lit left), a 1-px light keel line
+ * (wood 4) along the top, the ends curving down to touch the ground, a dark gap (ink 1) under the gunwale between them.
+ */
+export function upturnedBoat(plot: Plot, x: number, ground: number, len: number, h: number): void {
+  for (let c = 0; c < len; c++) {
+    const end = Math.min(c, len - 1 - c);
+    const drop = end < 4 ? 4 - end : 0;
+    const top = ground - h + 1 + drop;
+    const foot = end < 3 ? ground : ground - 3;
+    for (let y = top; y <= foot; y++) plot.set(x + c, y, 'ink', c < len / 3 ? 2 : 1);
+    plot.set(x + c, top, drop === 0 ? 'wood' : 'ink', drop === 0 ? 4 : 3);
+    // The gunwale's edge one row lighter than the hull, then the dark gap to the ground.
+    if (end >= 3) {
+      plot.set(x + c, foot, 'wood', 1);
+      for (let y = foot + 1; y <= ground; y++) plot.set(x + c, y, 'ink', 1);
+    }
+  }
+}
+
+/** Козли: a trestle `h` tall — X-crossed legs (wood 3 / wood 2) under a short beam (wood 4). */
 export function trestle(plot: Plot, cx: number, ground: number, h: number): void {
   for (let k = 0; k < h; k++) {
-    const s = Math.floor(k / 2);
-    plot.set(cx - s - 1, ground - h + 1 + k + 0, 'wood', 3);
-    plot.set(cx + s + 1, ground - h + 1 + k + 0, 'wood', 2);
+    const s = Math.round(((h - 1 - k) * 3) / Math.max(1, h - 1)) - 1;
+    plot.set(cx - s, ground - k, 'wood', 3);
+    plot.set(cx + s, ground - k, 'wood', 2);
   }
   for (let c = -2; c <= 2; c++) plot.set(cx + c, ground - h + 1, 'wood', 4);
 }
@@ -441,26 +490,41 @@ export function lantern(plot: Plot, glow: Plot, x: number, top: number): void {
   for (let c = 0; c < 4; c++) plot.set(x + c, top + 5, 'wood', 1);
 }
 
-/** A tar fire under a cauldron (смолярня): a ring of silt clods, the pot (ink), the flames on `glow` (gold 4/5). */
+/**
+ * A tar fire under a cauldron (смолярня; art-director M5-12): a ring of silt clods; the flames — 2 px of orange under
+ * the pot in the day frame too (crimson 4, crimson 5 tips) and three tongues of uneven height licking up its sides
+ * and front — on `glow` an orange base (gold 2), a bright core (gold 5) and gold 4 tongues; the squat pot (ink 2/3)
+ * with a 1-px light rim (plaster 3) and tar on top with one glint.
+ */
 export function tarFire(plot: Plot, glow: Plot, cx: number, ground: number): void {
   for (let c = -5; c <= 5; c++) plot.set(cx + c, ground, 'silt', c < 0 ? 2 : 1);
-  // Flames: 3 rows under the pot, licking up its sides a row further (tongues at the ends).
-  for (let r = 1; r <= 4; r++) {
-    const half = 4;
-    for (let c = -half; c <= half; c++) {
-      if (r === 4 && Math.abs(c) < 4) continue;
-      plot.set(cx + c, ground - r, 'ink', 1);
-      glow.set(cx + c, ground - r, 'gold', (c + r) % 3 === 0 || r === 1 ? 5 : 4);
+  // Base flames: two rows under the pot.
+  for (let r = 1; r <= 2; r++) {
+    for (let c = -3; c <= 3; c++) {
+      const core = r === 1 && Math.abs(c) <= 1;
+      plot.set(cx + c, ground - r, 'crimson', r === 1 ? 4 : 5);
+      glow.set(cx + c, ground - r, 'gold', core ? 5 : r === 1 ? 2 : 4);
     }
   }
-  // The cauldron: a squat pot over the flames, its lit rim, tar on top with one glint.
-  for (let r = 4; r <= 7; r++) {
-    const half = r === 4 ? 2 : 3;
+  // Tongues: left 4 tall, right 3, a short one at the front-left; uneven, not a crown.
+  for (const [dx, tall] of [
+    [-4, 5],
+    [4, 4],
+    [-2, 3],
+  ] as const) {
+    for (let k = 1; k <= tall; k++) {
+      const x = cx + dx + (k === tall ? (dx < 0 ? -1 : 1) : 0);
+      plot.set(x, ground - k, 'crimson', k < 2 ? 4 : 5);
+      glow.set(x, ground - k, 'gold', k < 2 ? 2 : k === 2 ? 5 : 4);
+    }
+  }
+  for (let r = 3; r <= 6; r++) {
+    const half = r === 3 ? 2 : 3;
     for (let c = -half; c <= half; c++) plot.set(cx + c, ground - r, 'ink', c < -1 ? 3 : 2);
   }
-  for (let c = -3; c <= 3; c++) plot.set(cx + c, ground - 8, 'ink', c < 0 ? 3 : 2);
-  for (let c = -2; c <= 2; c++) plot.set(cx + c, ground - 8, 'ink', 1);
-  plot.set(cx - 1, ground - 8, 'wood', 4);
+  for (let c = -3; c <= 3; c++) plot.set(cx + c, ground - 7, 'plaster', c < 0 ? 3 : 2);
+  for (let c = -2; c <= 2; c++) plot.set(cx + c, ground - 7, 'ink', 1);
+  plot.set(cx - 1, ground - 7, 'wood', 4);
 }
 
 /**

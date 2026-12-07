@@ -1,15 +1,26 @@
 // Човнярня, tiers I–VI (plan M5-12, SPEC §3.7 «Будівлі (Q1)», ART-BIBLE §6): the boatwrights' yard of the ferry
-// suburb, where the Host's boats are built — the land's `army` building. I a hull in frames (ribs on a keel) on two
-// trestles (козли) and a tar fire under a cauldron (смолярня) beside it; II a reed canopy on posts over the hull, a
-// stack of planks; III the hull planked, the wrights' house on the left with a window, a рушник and the chimney; IV a
-// carved porch, a finished boat tarred upside down on the trestles beside; V the canopy longer with a plank back
-// wall, a big boat (байдак), a pole with a crimson pennant; VI a painted band; the gilt boat vane over the
-// canopy is the `luh-gilt.boat` add-on (`boatyardVane`). The tar fire and the windows are `@emissive`. No silt pryzba:
-// the yard's floor is its silt — ramps plaster, thatch, wood, ink, silt, crimson. 176×80, pivot at the yard's centre.
+// suburb, where the Host's boats are built — the land's `army` building. I a planked hull with a chaika's rising stem
+// and stern on two X-legged trestles (козли), and a tar fire under a cauldron (смолярня) beside it; II a reed canopy
+// on posts over the hull, a stack of planks; III a longer hull, the wrights' house on the left with a window, a
+// рушник and the chimney; IV a carved porch, a finished boat tarred and upturned on the ground; V the canopy longer
+// with a dark plank back wall (the hull reads in front of it), a big boat (байдак), a pole with a crimson pennant; VI
+// a painted band; the gilt boat vane over the canopy is the `luh-gilt.boat` add-on (`boatyardVane`). The tar fire and
+// the windows are `@emissive`. No silt pryzba — ramps plaster, thatch, wood, ink, silt, crimson. 176×80, pivot at the
+// yard's centre.
 import { castShadow } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { timberPost } from '../../lib/recipes-suburb.ts';
-import { boatHull, composeYard, house, noHouse, reedLeanTo, tarFire, trestle } from '../../lib/recipes-luh-yard.ts';
+import {
+  boatHull,
+  composeYard,
+  house,
+  noHouse,
+  reedLeanTo,
+  tarFire,
+  toReed,
+  trestle,
+  upturnedBoat,
+} from '../../lib/recipes-luh-yard.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = 176;
@@ -18,9 +29,8 @@ export const BOATYARD_GROUND = 76;
 export const BOATYARD_PIVOT_X = 88;
 
 interface Tier {
-  /** The hull on the trestles: left offset, length, height; `ribs` while it is in frames. */
+  /** The hull on the trestles: left offset, length, height. */
   readonly hull: readonly [number, number, number];
-  readonly ribs: boolean;
   readonly fire: number;
   /** Canopy over the hull: span (offsets), `walled` with a plank back wall. */
   readonly canopy?: readonly [number, number];
@@ -35,11 +45,10 @@ interface Tier {
 }
 
 export const BOATYARD_TIERS: Readonly<Record<string, Tier>> = {
-  t1: { hull: [-16, 34, 9], ribs: true, fire: -28 },
-  t2: { hull: [-16, 34, 9], ribs: true, fire: -34, canopy: [-22, 24], planks: 30 },
+  t1: { hull: [-16, 34, 9], fire: -28 },
+  t2: { hull: [-16, 34, 9], fire: -34, canopy: [-22, 24], planks: 30 },
   t3: {
     hull: [-14, 38, 10],
-    ribs: false,
     fire: -26,
     canopy: [-20, 30],
     planks: 36,
@@ -47,7 +56,6 @@ export const BOATYARD_TIERS: Readonly<Record<string, Tier>> = {
   },
   t4: {
     hull: [-14, 38, 10],
-    ribs: false,
     fire: -26,
     canopy: [-20, 30],
     planks: 62,
@@ -57,7 +65,6 @@ export const BOATYARD_TIERS: Readonly<Record<string, Tier>> = {
   },
   t5: {
     hull: [-16, 52, 12],
-    ribs: false,
     fire: -28,
     canopy: [-22, 42],
     walled: true,
@@ -69,7 +76,6 @@ export const BOATYARD_TIERS: Readonly<Record<string, Tier>> = {
   },
   t6: {
     hull: [-16, 52, 12],
-    ribs: false,
     fire: -28,
     canopy: [-22, 42],
     walled: true,
@@ -82,7 +88,7 @@ export const BOATYARD_TIERS: Readonly<Record<string, Tier>> = {
   },
 };
 
-const fallback: Tier = { hull: [-16, 34, 9], ribs: true, fire: -28 };
+const fallback: Tier = { hull: [-16, 34, 9], fire: -28 };
 
 /** The canopy's ridge middle (offset, rows above the ground): the `luh-gilt.boat` vane stands there (V–VI). */
 export function boatyardVane(variant: string): { readonly dx: number; readonly lift: number } {
@@ -143,7 +149,7 @@ const boatyard: SpriteGenerator = {
       const top = g - 30;
       if (t.walled === true) {
         for (let y = top + 6; y <= g - 4; y++) {
-          for (let x = cx + c0; x <= cx + c1; x++) back.set(x, y, 'wood', (x - c0) % 3 === 2 ? 1 : 2);
+          for (let x = cx + c0; x <= cx + c1; x++) back.set(x, y, 'wood', (x - c0) % 3 === 2 ? 0 : 1);
         }
       }
       for (let x = cx + c0; x <= cx + c1 + 1; x += Math.max(12, Math.floor((c1 - c0) / 3))) {
@@ -160,7 +166,7 @@ const boatyard: SpriteGenerator = {
     const [hx, hl, hh] = t.hull;
     const keel = g - 6;
     for (const tx of [hx + 7, hx + hl - 8]) trestle(front, cx + tx, g, 6);
-    boatHull(front, cx + hx, keel, hl, hh, t.ribs);
+    boatHull(front, cx + hx, keel, hl, hh);
     if (t.mast === true && t.canopy) {
       // A pole by the canopy's right end, over its roof, with a crimson pennant (the boats are the Host's).
       const mx = cx + t.canopy[1] + 6;
@@ -172,21 +178,12 @@ const boatyard: SpriteGenerator = {
         for (let c = 0; c < 8 - r * 2; c++) bare.set(mx + 2 + c, g - 41 + r, 'crimson', r < 2 ? 3 : 2);
       }
     }
-    if (t.upturned) {
-      const [ux, ul] = t.upturned;
-      trestle(front, cx + ux + 5, g, 5);
-      trestle(front, cx + ux + ul - 6, g, 5);
-      // Upside down: a hull drawn below and flipped, the tarred bottom on top, the gunwale on the trestles.
-      const hull = new Plot();
-      boatHull(hull, 0, 10, ul, 6);
-      for (const [key, px] of hull.px) {
-        const x = key % 4096;
-        const y = Math.floor(key / 4096);
-        front.set(cx + ux + x, g - y, px.ramp, px.shade);
-      }
-    }
+    if (t.upturned) upturnedBoat(front, cx + t.upturned[0], g, t.upturned[1], 8);
     if (t.planks !== undefined) planks(front, cx + t.planks, g, 14);
-    tarFire(front, glow, cx + t.fire, g);
+    tarFire(bare, glow, cx + t.fire, g);
+    // Fresh reed on the house and the canopy (the market's look too): the suburb's shells differ from land 1's.
+    toReed(h.roof);
+    toReed(back);
 
     composeYard(buffer, rampSize, layers.emissive, h, { back, front, glow, bare });
     if (layers.shadow) {
