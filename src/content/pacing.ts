@@ -144,14 +144,19 @@ export const CALENDAR_LAND2: readonly CalendarEntry[] = [
     sessions: { min: 1, max: 2 },
     fromEntry: true,
   },
-  { id: 'step-2', kind: 'mechanicStep', ref: 'step2', sessions: { min: 4, max: 9 }, fromEntry: true },
+  // «Вечорниці» = the fishing camps (Sich special) at 10: the glory carried from land 1 brings them early.
   {
     id: 'beat-vechornytsi',
     kind: 'storyBeat',
     ref: 'velykyi-luh.vechornytsi',
-    sessions: { min: 4, max: 12 },
+    sessions: { min: 2, max: 8 },
     fromEntry: true,
   },
-  { id: 'step-3', kind: 'mechanicStep', ref: 'step3', sessions: { min: 8, max: 14 }, fromEntry: true },
-  { id: 'beat-flood', kind: 'storyBeat', ref: 'velykyi-luh.flood', sessions: { min: 8, max: 14 }, fromEntry: true },
+  // The steps (SPEC §2.4: on entry — in the middle — before the Bloom): the catch of 30 and 60 of the nets' own pace.
+  { id: 'step-2', kind: 'mechanicStep', ref: 'step2', sessions: { min: 6, max: 10 }, fromEntry: true },
+  { id: 'step-3', kind: 'mechanicStep', ref: 'step3', sessions: { min: 9, max: 13 }, fromEntry: true },
+  { id: 'beat-flood', kind: 'storyBeat', ref: 'velykyi-luh.flood', sessions: { min: 9, max: 13 }, fromEntry: true },
+  // The Bloom: 1.3–1.5 × land 1's 8–12 sessions (§2.3).
+  { id: 'bloom-2', kind: 'bloom', ref: 'velykyi-luh', sessions: { min: 12, max: 17 }, fromEntry: true },
+  { id: 'beat-sea', kind: 'storyBeat', ref: 'velykyi-luh.bloom', sessions: { min: 12, max: 17 }, fromEntry: true },
 ];

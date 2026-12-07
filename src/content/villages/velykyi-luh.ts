@@ -127,8 +127,10 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
   number: 2,
   nameKey: 'village.velykyi-luh.name',
   scale: 1000,
-  // Q12: the glory carried from land 1 must not buy the new Sich at once — гіпотеза.
-  gloryScale: 5,
+  // Q12: the glory carried from land 1 must not buy the new Sich at once. M5-10: the Sich's glory is what binds this
+  // land's days (the farm is done sooner; economy-only days at gloryScale 5 / 10 / 14 / 20 ≈ 4.0 / 5.4 / 6.4 / 8.5), so
+  // this is the lever that makes land 2 ≈ 1.3–1.5 × land 1 (SPEC §2.3), on top of the nets' own pace (≈ 6 days).
+  gloryScale: 17,
   buildingIds: LUH_BUILDING_IDS,
   buildings: [
     {
@@ -137,7 +139,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       base: 10,
       growth: 1.16,
       baseProd: 0.3,
-      kharchPerLevel: 1,
+      kharchPerLevel: 2,
       ...keys('hayfield'),
     },
     {
@@ -146,7 +148,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       base: 110,
       growth: 1.21,
       baseProd: 2.4,
-      kharchPerLevel: 2,
+      kharchPerLevel: 4,
       ...keys('cattle'),
     },
     {
@@ -155,7 +157,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       base: 1.2e3,
       growth: 1.21,
       baseProd: 18,
-      kharchPerLevel: 3,
+      kharchPerLevel: 6,
       ...keys('bort'),
     },
     {
@@ -164,7 +166,7 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
       base: 13e3,
       growth: 1.21,
       baseProd: 120,
-      kharchPerLevel: 5,
+      kharchPerLevel: 10,
       ...keys('smokehouse'),
     },
     {

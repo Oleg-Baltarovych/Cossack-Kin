@@ -315,8 +315,12 @@ function priceCmp(a: NextPrice, b: NextPrice): number {
  */
 function hireCount(s: GameState, now: number): number {
   const q = chainQuest(s);
-  const first = s.army.infantry === 0 && q !== null && !q.done && q.goal.kind === 'count' && q.goal.stat === 'hires';
-  const asked = first ? 1 : 0;
+  const asks = q !== null && !q.done && q.goal.kind === 'count' && q.goal.stat === 'hires';
+  const first = s.army.infantry === 0 && asks;
+  // Past land 1 the Cossacks carried over make every hire dear (price × the land's scale): a step that asks for hires is
+  // followed as soon as they are paid for, not held back by the budget share (the guided player), or it stalls the chain.
+  const left = asks && landOf(s.village.id).number > 1 ? q.target - q.progress : 0;
+  const asked = first ? 1 : left;
   const budget = s.currencies.ducats.mul(HIRE_SHARE);
   let n = 0;
   for (;;) {
