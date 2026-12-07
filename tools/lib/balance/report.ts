@@ -1,7 +1,8 @@
 // Balance report and corridor check (SPEC §2.3, §12.3; plan M1-14). Pure: simulation results in, checks and text out
 // (byte-stable — no clock, no locale formatting).
-import { CALENDAR_LAND1, PACING, type CalendarEntry } from '../../../src/content/pacing.ts';
+import { CALENDAR_LAND1, CALENDAR_LAND2, PACING, type CalendarEntry } from '../../../src/content/pacing.ts';
 import type { DayLog, SimResult } from './sim.ts';
+import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 
 const DAY_SEC = 86_400;
 const SESSIONS_PER_DAY = PACING.sessionsPerDay;
@@ -16,6 +17,8 @@ interface Range {
 export interface Corridor {
   readonly firstPurchaseMaxSec: number;
   readonly bloomDays: Range;
+  /** Land 2's days (from the move to its Bloom) over land 1's days (SPEC §2.3: each next land +30–50 %). */
+  readonly nextLandSlowdown: Range;
   readonly sessionActions: Range;
   readonly offline8hNoticeable: Range;
   readonly s1MaxActions: number;
@@ -74,9 +77,23 @@ export function noveltiesPerSession(
 
 /** Session in which each calendar entry first happened (null = never); an empty ref takes any ref of the kind. */
 export function calendarSessions(r: SimResult, calendar: readonly CalendarEntry[]): (number | null)[] {
-  return calendar.map(
-    (c) => r.novelties.find((n) => n.kind === c.kind && (c.ref === '' || n.ref === c.ref))?.session ?? null,
-  );
+  return calendar.map((c) => {
+    const at = r.novelties.find((n) => n.kind === c.kind && (c.ref === '' || n.ref === c.ref))?.session ?? null;
+    // `fromEntry`: counted from the session the last land was entered in (1 = that session).
+    const entered = r.lands.at(-1)?.enteredSession ?? 1;
+    return at === null || c.fromEntry !== true ? at : at - entered + 1;
+  });
+}
+
+/** The days of each land: land 1 from the start of the run, a later land from its entry (null: no Bloom yet). */
+export function landDays(r: SimResult): readonly (number | null)[] {
+  return r.lands.map((l) => (l.bloomSec === null ? null : (l.bloomSec - l.enteredSec) / DAY_SEC));
+}
+
+/** Land 2's days over land 1's (null: the run did not move, or a land did not bloom). */
+export function nextLandRatio(r: SimResult): number | null {
+  const [one, two] = landDays(r);
+  return one != null && two != null && one > 0 ? two / one : null;
 }
 
 /**
@@ -99,6 +116,7 @@ export function evaluate(
   results: readonly SimResult[],
   pacing: Corridor = PACING,
   calendar: readonly CalendarEntry[] = CALENDAR_LAND1,
+  calendar2: readonly CalendarEntry[] = CALENDAR_LAND2,
 ): Check[] {
   const checks: Check[] = [];
   for (const r of results) {
@@ -162,7 +180,10 @@ export function evaluate(
       false,
     );
     // Up to bloom only: after bloom the move to the next land is the novelty (M5).
-    const week1Len = Math.min(pacing.novelty.week1Sessions, r.bloomSession ?? pacing.novelty.week1Sessions);
+    // Through both lands when the run moved on: the move and the new land fill the sessions after land 1's Bloom (M5-10).
+    const moved = r.lands.length > 1;
+    const lastBloom = moved ? (r.lands.at(-1)?.bloomSession ?? null) : r.bloomSession;
+    const week1Len = Math.min(pacing.novelty.week1Sessions, lastBloom ?? pacing.novelty.week1Sessions);
     const emptyRun = longestZeroRun(noveltiesPerSession(r, week1Len));
     add(
       'maxSessionsWithoutNovelty (week 1)',
@@ -182,7 +203,9 @@ export function evaluate(
     );
     // Days 8+: report only (M1 content runs out after the 75/100 tiers, SPEC §12.3).
     const firstLater = pacing.novelty.week1Sessions + 1;
-    const later = noveltiesPerSession(r, r.sessions.length).slice(firstLater - 1);
+    // After a move the days of the kin's two lands are gated (up to the last Bloom: nothing follows land 2 in the MVP).
+    const laterEnd = moved ? (lastBloom ?? r.sessions.length) : r.sessions.length;
+    const later = noveltiesPerSession(r, laterEnd).slice(firstLater - 1);
     const perDay: number[] = [];
     for (let i = 0; i < later.length; i += SESSIONS_PER_DAY)
       perDay.push(later.slice(i, i + SESSIONS_PER_DAY).reduce((a, b) => a + b, 0));
@@ -192,8 +215,31 @@ export function evaluate(
       `≤ ${String(pacing.novelty.maxDaysWithoutNovelty)}`,
       String(emptyDays),
       emptyDays <= pacing.novelty.maxDaysWithoutNovelty,
-      false,
+      moved,
     );
+    if (moved) {
+      const ratio = nextLandRatio(r);
+      add(
+        'nextLandSlowdown',
+        `${String(pacing.nextLandSlowdown.min)}–${String(pacing.nextLandSlowdown.max)}`,
+        ratio === null ? 'no Bloom' : fmt(ratio),
+        ratio !== null && ratio >= pacing.nextLandSlowdown.min && ratio <= pacing.nextLandSlowdown.max,
+      );
+      const two = r.lands.at(-1);
+      const live2 = r.sessions.filter(
+        (s) => s.index > (two?.enteredSession ?? 0) && s.index <= (two?.bloomSession ?? r.sessions.length),
+      );
+      const acts2 = median(live2.map((s) => s.actions));
+      add(
+        'sessionActions land 2 (median, after the entry session)',
+        `${String(pacing.sessionActions.min)}–${String(pacing.sessionActions.max)}`,
+        fmt(acts2),
+        acts2 !== null && acts2 >= pacing.sessionActions.min && acts2 <= pacing.sessionActions.max,
+        false,
+      );
+      const netActs = Math.max(0, ...live2.map((s) => s.nets.sets + s.nets.hauls));
+      add('netActions (max per session, land 2)', 'report', String(netActs), true, false);
+    }
     calendarSessions(r, calendar).forEach((s, i) => {
       const c = calendar[i];
       if (!c) return;
@@ -204,18 +250,35 @@ export function evaluate(
         s !== null && s >= c.sessions.min && s <= c.sessions.max,
       );
     });
+    if (moved)
+      calendarSessions(r, calendar2).forEach((s, i) => {
+        const c = calendar2[i];
+        if (!c) return;
+        add(
+          `calendar ${c.id}`,
+          `${c.fromEntry === true ? 'entry+' : 'S'}${String(c.sessions.min)}–${String(c.sessions.max)}`,
+          s === null ? 'never' : `S${String(s)}`,
+          s !== null && s >= c.sessions.min && s <= c.sessions.max,
+        );
+      });
   }
   return checks;
 }
 
-/** The markdown report (SPEC §12.3). */
+/**
+ * The markdown report (SPEC §12.3). `waited` — the same seeds played with the move a day late («якби чекав день»), by seed.
+ */
 export function renderReport(
   results: readonly SimResult[],
   checks: readonly Check[],
   calendar: readonly CalendarEntry[] = CALENDAR_LAND1,
+  waited: ReadonlyMap<number, SimResult> = new Map(),
+  calendar2: readonly CalendarEntry[] = CALENDAR_LAND2,
 ): string {
   const lines: string[] = [
-    '# Balance — land 1 (Хортиця)',
+    results.some((r) => r.lands.length > 1)
+      ? '# Balance — lands 1–2 (Хортиця, Великий Луг)'
+      : '# Balance — land 1 (Хортиця)',
     '',
     `Bot: greedy MAX (plan Q10), ${String(PACING.sessionsPerDay)} sessions/day × ${String(PACING.sessionSec / 60)} min, tap every ${String(PACING.tapEverySec)} s, claims every finished quest (not an action), buys the culture rank / hero level of the best payback in glory minutes within a day (asked ones at once; M4-09), claims returned raids and sends the best expected loot into each free slot (raid actions, counted apart from the economy actions; M3-08), free profile.`,
     '',
@@ -225,6 +288,7 @@ export function renderReport(
     `**Corridor: ${failed === 0 ? '✅ all gated checks pass' : `❌ ${String(failed)} gated check(s) out of the corridor`}**`,
     '',
   );
+  if (results.some((r) => r.lands.length > 1)) lines.push(...renderLands(results, waited));
   lines.push('| seed | metric | target | actual | |', '|---|---|---|---|---|');
   for (const c of checks)
     lines.push(
@@ -256,6 +320,16 @@ export function renderReport(
           `| ${c.id} | S${String(c.sessions.min)}–S${String(c.sessions.max)} | ${s === null ? 'never' : `S${String(s)}`} |`,
         );
     });
+    if (r.lands.length > 1) {
+      lines.push('', '### Calendar, land 2', '', '| entry | window | seen |', '|---|---|---|');
+      calendarSessions(r, calendar2).forEach((s, i) => {
+        const c = calendar2[i];
+        if (c)
+          lines.push(
+            `| ${c.id} | ${c.fromEntry === true ? 'entry+' : 'S'}${String(c.sessions.min)}–${String(c.sessions.max)} | ${s === null ? 'never' : `S${String(s)}`} |`,
+          );
+      });
+    }
     lines.push('', '### Raids', '');
     const relics = r.raidClaims.filter((c) => c.relic !== null);
     lines.push(
@@ -306,6 +380,40 @@ export function renderReport(
       lines.push(`| ${k} | ${fmt(v / DAY_SEC)} |`);
   }
   return `${lines.join('\n')}\n`;
+}
+
+const nodeName = (id: string): string => LEGACY_NODES.find((n) => n.id === id)?.id ?? id;
+
+/** «Lands» (M5-10): the days of each land, the regalia, the tree, the nets and «якби чекав день», per seed. */
+function renderLands(results: readonly SimResult[], waited: ReadonlyMap<number, SimResult>): string[] {
+  const lines = [
+    '## Lands',
+    '',
+    'Land 2 days run from the move to its Bloom; ratio = land 2 days / land 1 days (target ' +
+      `${String(PACING.nextLandSlowdown.min)}–${String(PACING.nextLandSlowdown.max)}). «Waited»: the move a day (2 sessions) after the Bloom — the regalia of a longer land 1 against the day lost.`,
+    '',
+    '| seed | land 1 days | move at | regalia | tree (ranks bought) | land 2 days | ratio | land 2 actions (median) | net acts/session (max) | steward buys | waited: regalia | waited: land 2 days | waited: total days to Bloom 2 |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+  ];
+  for (const r of results) {
+    if (r.lands.length < 2) continue;
+    const [d1, d2] = landDays(r);
+    const move = r.resettles[0];
+    const two = r.lands[1];
+    const live2 = r.sessions.filter(
+      (s) => s.index > (two?.enteredSession ?? 0) && s.index <= (two?.bloomSession ?? r.sessions.length),
+    );
+    const tree = r.legacy.map((l) => `${nodeName(l.id)}${String(l.to)}`).join(' ') || '—';
+    const w = waited.get(r.seed);
+    const wl = w ? landDays(w) : [];
+    const wMove = w?.resettles[0];
+    const wTotal = w?.lands[1]?.bloomSec != null ? w.lands[1].bloomSec / DAY_SEC : null;
+    lines.push(
+      `| ${String(r.seed)} | ${fmt(d1 ?? null)} | S${String(move?.session ?? '—')} | ${String(move?.regalia ?? '—')} | ${tree} | ${fmt(d2 ?? null)} | ${fmt(nextLandRatio(r))} | ${fmt(median(live2.map((s) => s.actions)))} | ${String(Math.max(0, ...live2.map((s) => s.nets.sets + s.nets.hauls)))} | ${String(live2.reduce((a, s) => a + s.auto, 0))} | ${w ? String(wMove?.regalia ?? '—') : '—'} | ${w ? fmt(wl[1] ?? null) : '—'} | ${w ? fmt(wTotal) : '—'} |`,
+    );
+  }
+  lines.push('');
+  return lines;
 }
 
 /** One CSV row per seed × session (for spreadsheets). */
