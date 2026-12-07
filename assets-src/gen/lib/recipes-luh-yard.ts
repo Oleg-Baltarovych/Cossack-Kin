@@ -377,13 +377,13 @@ export function reedCone(plot: Plot, cx: number, ground: number, h: number): voi
 // ── fish and racks ───────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * A fish hung by the head, `len` px: fresh (silver: plaster 4 lit / plaster 2 shade) or smoked (gold-brown: thatch 3 /
+ * A fish hung by the head, `len` px: fresh (silver: plaster 4 lit / plaster 2 shade) or smoked (amber-brown: wood 4 /
  * wood 2); the tail fans at the bottom. No stone or earth: the yards keep to ≤ 6 ramps.
  */
 export function hungFish(plot: Plot, x: number, top: number, len: number, smoked: boolean): void {
-  const [lit, dark] = smoked ? (['thatch', 'wood'] as const) : (['plaster', 'plaster'] as const);
-  const litShade = smoked ? 3 : 4;
-  const darkShade = smoked ? 2 : 2;
+  const [lit, dark] = smoked ? (['wood', 'wood'] as const) : (['plaster', 'plaster'] as const);
+  const litShade = 4;
+  const darkShade = 2;
   for (let k = 0; k < len - 1; k++) {
     plot.set(x, top + k, lit, k === 0 ? litShade - 1 : litShade);
     if (k > 0 && k < len - 2) plot.set(x + 1, top + k, dark, darkShade);

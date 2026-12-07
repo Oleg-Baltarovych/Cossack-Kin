@@ -12,6 +12,7 @@ import { Plot } from '../../lib/plot.ts';
 import { barrel } from '../../lib/recipes-suburb.ts';
 import {
   composeYard,
+  toReed,
   fishRack,
   fishStall,
   house,
@@ -139,7 +140,10 @@ const fishmarket: SpriteGenerator = {
         })
       : noHouse();
 
+    // The store and the row roofs are thatched with reed (grey-green), unlike the yards' straw.
+    toReed(h.roof);
     const back = new Plot();
+    const side = new Plot();
     const glow = new Plot();
     const front = new Plot();
     if (t.rack) fishRack(back, cx + t.rack[0], g - 1, t.rack[1], 15, false);
@@ -155,7 +159,7 @@ const fishmarket: SpriteGenerator = {
           back.set(x + 1, y, 'wood', 2);
         }
       }
-      reedLeanTo(back, cx + r0 - 7, cx + r1 + 8, g - 27, 3, 6);
+      reedLeanTo(side, cx + r0 - 7, cx + r1 + 8, g - 27, 3, 6);
       t.stalls.forEach(([dx, w], i) => {
         if (i === 1) fishRack(back, cx + dx + 2, g - 1, w - 4, 14, true);
         else if (i === 2) {
@@ -174,14 +178,16 @@ const fishmarket: SpriteGenerator = {
     // Lanterns last (their halo lands on what is already drawn): hung at the first stall's (row's) front-left post,
     // from IV a second one at the far end.
     const solid = (x: number, y: number): boolean =>
-      front.has(x, y) || back.has(x, y) || h.body.has(x, y) || h.roof.has(x, y);
+      front.has(x, y) || back.has(x, y) || side.has(x, y) || h.body.has(x, y) || h.roof.has(x, y);
     const lampTop = t.row ? g - 20 : g - 15;
     if (first) stallLantern(front, glow, cx + (t.row ? t.row[0] : first[0]) - 3, lampTop, solid);
     if (t.lantern2 === true && last) {
       stallLantern(front, glow, cx + (t.row ? t.row[1] : last[0] + last[1]) - 3, lampTop, solid);
     }
 
-    composeYard(buffer, rampSize, layers.emissive, h, { back, front, glow });
+    // Reed, not straw, everywhere in the market: roofs, awnings and baskets (the ramp count stays: reed for thatch).
+    for (const plot of [back, side, front]) toReed(plot);
+    composeYard(buffer, rampSize, layers.emissive, h, { back, side, front, glow });
     if (layers.shadow) {
       const right = Math.max(...t.stalls.map(([dx, w]) => dx + w), t.row?.[1] ?? 0);
       castShadow(layers.shadow, { x0: cx, x1: cx + right + 1, groundY: g, reach: 10, depth: 4 });
