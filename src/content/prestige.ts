@@ -27,6 +27,8 @@ export const PRESTIGE = {
    * scale-free, like the rewards of §3.10 (a fixed amount would shrink with each land's `gloryScale`).
    */
   tributeGloryMinPerHour: 5,
+  /** The «Край» tab's red dot lights once the tribute has piled up this long (SPEC §6.1 «Край у M5»: ≥ 1 h). */
+  tributeMarkSec: 3600,
 } as const;
 
 /**

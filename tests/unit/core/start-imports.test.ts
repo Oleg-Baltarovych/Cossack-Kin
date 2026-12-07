@@ -8,7 +8,12 @@ import { dirname, join, normalize, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ENTRY = 'src/main.tsx';
-const LAZY_REDUCERS = ['src/core/systems/prestige.ts', 'src/core/systems/village-mechanics/nets-actions.ts'];
+const LAZY_REDUCERS = [
+  'src/core/systems/prestige.ts',
+  'src/core/systems/village-mechanics/nets-actions.ts',
+  // The «Край» tab's views import both reducer modules (M5-09).
+  'src/core/kray-selectors.ts',
+];
 /** Start-side modules named by ADR 020: they must be in the derived graph, or the scan has lost its way. */
 const START_ROOTS = [
   'src/core/actions.ts',
