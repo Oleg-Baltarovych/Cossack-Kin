@@ -1,0 +1,109 @@
+// Великий Луг's world (plan M5-14): every frame the land-2 layout draws exists in the atlases the land loads, the
+// graph and agents are valid, the plots map onto land-2 and Sich buildings, the nets stand on the water.
+import { describe, expect, it } from 'vitest';
+import { AGENT_BUDGET } from '../../../src/content/agents.ts';
+import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
+import { VELYKYI_LUH } from '../../../src/content/villages/velykyi-luh.ts';
+import {
+  GROUND_TILE,
+  KHORTYTSIA_WORLD,
+  tierRuns,
+  type GroundTile,
+  type Prop,
+  type TierPart,
+} from '../../../src/content/villages/khortytsia.layout.ts';
+import {
+  LUH_FARM,
+  LUH_NETS,
+  LUH_RIVER_ROWS,
+  LUH_SICH,
+  LUH_SUBURB,
+  LUH_WORLD,
+} from '../../../src/content/villages/velykyi-luh.layout.ts';
+import { createAgents } from '../../../src/render/agents/sim.ts';
+import { WATERS } from '../../../src/render/settings.ts';
+import { tileFrame } from '../../../src/render/layers/Ground.ts';
+import { LAND_ATLASES } from '../../../src/render/world.ts';
+import { frameNames } from '../../../tools/lib/sprites/atlas.ts';
+import { loadGenerators } from '../../../tools/lib/sprites/load.ts';
+
+const LOADED = new Set<string>(LAND_ATLASES['velykyi-luh']);
+const FRAMES: ReadonlySet<string> = new Set(
+  (await loadGenerators()).filter((g) => LOADED.has(g.atlas)).flatMap(frameNames),
+);
+
+const ownFrames = (p: Pick<TierPart, 'sprite' | 'animate' | 'shadow'>): string[] => {
+  const n = p.animate?.kind === 'cycle' ? p.animate.frames : 1;
+  const own = Array.from({ length: n }, (_, f) => `${p.sprite}/idle/${String(f).padStart(2, '0')}`);
+  return p.shadow === false ? own : [...own, `${p.sprite}@shadow/idle/00`];
+};
+const missing = (names: readonly string[]): string[] => names.filter((n) => !FRAMES.has(n));
+
+describe('velykyi-luh world layout (M5-14)', () => {
+  it('has the land-1 geometry: same zones and the same walkable graph shape', () => {
+    expect(LUH_WORLD.width).toBe(KHORTYTSIA_WORLD.width);
+    expect(LUH_WORLD.zones.map((z) => [z.id, z.x0, z.x1])).toEqual(
+      KHORTYTSIA_WORLD.zones.map((z) => [z.id, z.x0, z.x1]),
+    );
+    expect(LUH_WORLD.paths.nodes.map((n) => n.id)).toEqual(KHORTYTSIA_WORLD.paths.nodes.map((n) => n.id));
+  });
+
+  it('ground rows of every zone are contiguous whole tiles', () => {
+    for (const scene of [LUH_FARM, LUH_SUBURB, LUH_SICH]) {
+      let top = 0;
+      for (const row of scene.rows) {
+        expect(row.top).toBe(top);
+        expect(row.h % GROUND_TILE.h).toBe(0);
+        top += row.h;
+      }
+    }
+  });
+
+  it('every prop, decal and tier part is drawn from a frame the land loads', () => {
+    const props = LUH_WORLD.props.flatMap((p: Prop) => ownFrames(p));
+    expect(missing(props)).toEqual([]);
+    expect(missing(LUH_WORLD.decals.map((d) => `${d.sprite}/idle/00`))).toEqual([]);
+    const parts = LUH_WORLD.tierSprites.flatMap((t) => tierRuns(t).flatMap((r) => r.parts.flatMap(ownFrames)));
+    expect(missing(parts)).toEqual([]);
+  });
+
+  it('every ground tile resolves at every water level', () => {
+    const tiles = new Set(
+      LUH_WORLD.segments.flatMap((s) =>
+        s.rows.flatMap((r) => [r.tile, r.flood, r.head, r.alt].filter((t): t is GroundTile => t !== undefined)),
+      ),
+    );
+    for (const water of WATERS)
+      for (const tile of tiles)
+        for (let col = 0; col < 4; col++)
+          expect(FRAMES.has(tileFrame(tile, col, 0, water)), `${tile} ${water}`).toBe(true);
+  });
+
+  it('plots and graph buildings are land-2 or Sich buildings', () => {
+    const ids = new Set<string>([...VELYKYI_LUH.buildings.map((b) => b.id), ...SICH_BUILDINGS.map((b) => b.id)]);
+    for (const t of LUH_WORLD.tierSprites) expect(ids.has(t.building), t.building).toBe(true);
+    for (const n of LUH_WORLD.paths.nodes) if (n.building) expect(ids.has(n.building), n.id).toBe(true);
+    for (const b of VELYKYI_LUH.buildings)
+      expect(
+        LUH_WORLD.tierSprites.some((t) => t.building === b.id),
+        b.id,
+      ).toBe(true);
+  });
+
+  it('builds its agents on its graph without a broken spawn', () => {
+    const pool = createAgents(LUH_WORLD.paths, LUH_WORLD.agents, AGENT_BUDGET, 1, undefined, LUH_WORLD.raid);
+    expect(pool.agents.length).toBeGreaterThan(0);
+  });
+
+  it('nets stand on the channel, in the farm, apart', () => {
+    const river = LUH_WORLD.river;
+    expect(river).not.toBeNull();
+    const farm = LUH_WORLD.zones[0];
+    for (const n of LUH_NETS) {
+      expect(n.x).toBeGreaterThanOrEqual(farm?.x0 ?? 0);
+      expect(n.x).toBeLessThan(farm?.x1 ?? 0);
+    }
+    expect(LUH_NETS).toHaveLength(2);
+    expect(river?.rows).toBe(LUH_RIVER_ROWS);
+  });
+});

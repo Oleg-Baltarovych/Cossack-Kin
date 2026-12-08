@@ -4,12 +4,12 @@ import { landOf } from '../../../src/content/lands.ts';
 import { levelOf as levelOfBuilding } from '../../../src/core/levels.ts';
 import { describe, expect, it } from 'vitest';
 import { TIER_LEVELS } from '../../../src/content/economy.ts';
-import { QUEST_CHAIN, type QuestGoal } from '../../../src/content/quests.ts';
+import type { QuestGoal } from '../../../src/content/quests.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
 import { maxCossacks, sichUnlocked } from '../../../src/core/modifiers.ts';
 import { validateState, type GameState } from '../../../src/core/state.ts';
-import { questDay } from '../../../src/core/systems/quests.ts';
+import { chainSteps, questDay } from '../../../src/core/systems/quests.ts';
 import { dueBeats, triggerMet } from '../../../src/core/systems/story.ts';
 import { FROZEN_NOW, PRESETS, presetState, type Preset } from '../../../src/ui/debug/gameDebug.ts';
 
@@ -76,8 +76,10 @@ describe.each(CASES)('debug preset %s is a state play can reach (M2-30)', (name,
 
   it('stands on a quest step play can reach: the passed level steps are met, the chores of today', () => {
     const c = s.quests.chain;
-    const passed = c.kind === 'listed' ? c.index : QUEST_CHAIN.length;
-    for (const step of QUEST_CHAIN.slice(0, passed)) {
+    // The chain of the preset's land (M5-14: `state=luh` stands in land 2).
+    const chain = chainSteps(s);
+    const passed = c.kind === 'listed' ? c.index : chain.length;
+    for (const step of chain.slice(0, passed)) {
       if (step.goal.kind !== 'count')
         expect(levelOf(s, step.goal), `${name}: ${step.id}`).toBeGreaterThanOrEqual(step.goal.level);
     }

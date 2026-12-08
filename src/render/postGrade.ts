@@ -68,7 +68,8 @@ export function createPostGrade({ layout, frame, swatch, quality, lessMotion }: 
     const fps = a?.kind === 'cycle' && typeof a.fps === 'number' ? a.fps : 0;
     return [{ prop, sprite, frames: frames.filter((f): f is Texture => f !== null), fps }];
   });
-  const fires = layout.props.filter((p) => p.sprite === 'campfire');
+  // Land 2's island Sich has its own campfire (M5-14): the same sparks.
+  const fires = layout.props.filter((p) => p.sprite === 'campfire' || p.sprite === 'luh-campfire');
   const sparkColor = rampColor(...FIRE.spark);
   const sparkSprites = fires.map(() =>
     Array.from({ length: FIRE.sparks }, () => {

@@ -42,16 +42,21 @@ function parseIndex(json: unknown): AtlasEntry[] {
 }
 
 /**
- * The entries of index.json (untrusted JSON) that Pixi loads: the world's own atlases (`WORLD_ATLASES`) and, in a
+ * The entries of index.json (untrusted JSON) that Pixi loads: the world's own atlases (`world`: land 1's
+ * `WORLD_ATLASES`, or another land's list from render/world.ts) and, in a
  * dev/test build (`debug`), the debug ones. The DOM reads its atlases itself (`ui` icons, the raid `map`:
  * ui/atlasSource.ts); loading them here too cost the start decode and GPU memory for textures no scene draws.
  */
-export function pixiAtlases(json: unknown, debug: boolean): AtlasEntry[] {
-  const world: readonly string[] = WORLD_ATLASES;
+export function pixiAtlases(
+  json: unknown,
+  debug: boolean,
+  world: readonly string[] = WORLD_ATLASES,
+): AtlasEntry[] {
   return parseIndex(json).filter((e) => (e.debug ? debug : world.includes(e.name)));
 }
 
-export async function loadAtlases(): Promise<Atlases> {
+/** Loads the world atlases `world` (a land's list, render/world.ts) and, in dev/test, the debug ones. */
+export async function loadAtlases(world: readonly string[] = WORLD_ATLASES): Promise<Atlases> {
   if (!configured) {
     // CSP (M0-12): Pixi's default image loader runs in a Worker built from a blob: URL, which a strict
     // `script-src 'self'` blocks. Decode on the main thread instead (fetch + createImageBitmap).
@@ -60,7 +65,7 @@ export async function loadAtlases(): Promise<Atlases> {
   }
   const response = await fetch(`${ATLAS_DIR}index.json`);
   if (!response.ok) throw new Error(`atlases/index.json: HTTP ${String(response.status)} — run \`pnpm sprites\``);
-  const entries = pixiAtlases(await response.json(), __CK_DEBUG__);
+  const entries = pixiAtlases(await response.json(), __CK_DEBUG__, world);
 
   const urls = new Map(entries.map((e) => [e.name, `${ATLAS_DIR}${e.json}`]));
   const atlases = await loadSheets(urls, {
@@ -120,7 +125,7 @@ export async function loadSheets<T>(
 }
 
 /**
- * The atlases the world draws from (plan M2-09 split, SPEC §12.4): the land's own (buildings, ground, props), the
+ * The atlases land 1's world draws from (plan M2-09 split, SPEC §12.4): the land's own (buildings, ground, props), the
  * people shared by every land, and the sky (clouds, cloud shadows). Pixi batches several textures per draw call, so
  * mixing them in one Y-sorted container costs no extra draw calls (measured in M2-01 and M2-09).
  */

@@ -2,6 +2,8 @@
 // debug URL params (render/debug/params.ts). Field names are deliberately neutral so the production
 // bundle carries no debug vocabulary (plan M0-05: no `freeze` string in dist/).
 
+import type { VillageId } from '../content/lands.ts';
+import type { WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { ZoneId } from '../content/villages/khortytsia.layout.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
 import type { ZoomLevel } from './viewport.ts';
@@ -11,6 +13,8 @@ export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 /** The world's zones (content `ZoneId`): `?zone=` puts the camera at the zone's anchor (M2-01). */
 export const ZONES: readonly ZoneId[] = ['farm', 'suburb', 'sich'];
 export const QUALITIES = ['low', 'med', 'high'] as const;
+/** Land 2's water levels (content `WaterLevel`, the nets mechanic). */
+export const WATERS: readonly WaterLevel[] = ['low', 'mid', 'high', 'flood'];
 /** The game's wind levels (content `WindLevel`, land-1 mechanic). */
 export const WINDS: readonly WindLevel[] = ['calm', 'breeze', 'storm'];
 
@@ -48,6 +52,10 @@ export interface RenderSettings {
   readonly fixedWind: Wind | null;
   /** Dev/test (`?lightprobe`): two fully lit light-map px at the frame's bottom corners (M4-15a mapping check). */
   readonly lightProbe: boolean;
+  /** Dev/test: land 2's water at this level whatever the game's water is (`?water=`, M5-14); `null` = the game's. */
+  readonly fixedWater: WaterLevel | null;
+  /** The world's land when no game is attached (dev/test `?land=`, M5-14); `null` = land 1. A game's own land wins. */
+  readonly land: VillageId | null;
 }
 
 /** The dev lineups (`?lineup`, `?lineup=raid`). */
@@ -68,4 +76,6 @@ export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
   lineup: false,
   fixedWind: null,
   lightProbe: false,
+  fixedWater: null,
+  land: null,
 };

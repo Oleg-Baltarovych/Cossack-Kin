@@ -19,7 +19,7 @@ describe('parseDebugParams — valid', () => {
 
   it('parses the full screenshot URL', () => {
     const params = parseDebugParams(
-      '?seed=7&freeze&time=19:30&weather=rain&season=autumn&zone=sich&quality=low&overlay&cam=10.5&zoom=1&still&lineup&wind=storm&lightprobe&frames',
+      '?seed=7&freeze&time=19:30&weather=rain&season=autumn&zone=sich&quality=low&overlay&cam=10.5&zoom=1&still&lineup&wind=storm&lightprobe&frames&land=velykyi-luh&water=flood',
       'test',
     );
     expect(params).toEqual({
@@ -38,8 +38,16 @@ describe('parseDebugParams — valid', () => {
       wind: 'storm',
       lightprobe: true,
       frames: true,
+      land: 'velykyi-luh',
+      water: 'flood',
     });
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('land (M5-14): a land id of the registry, anything else → none (with a warning)', () => {
+    expect(parseDebugParams('?land=khortytsia', 'test').land).toBe('khortytsia');
+    expect(parseDebugParams('?land=atlantis', 'test').land).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('lineup: bare flag → the villager set, `raid` → the raid set (M3-13), a false flag → none', () => {

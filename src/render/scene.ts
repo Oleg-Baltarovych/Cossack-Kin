@@ -5,6 +5,7 @@
 import { isVariantPlot } from '../content/variants.ts';
 import type { Plot, PlotBuilding } from '../content/villages/khortytsia.layout.ts';
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
+import type { WaterLevel } from '../content/villages/velykyi-luh.ts';
 import { WIND } from './atmosphere/config.ts';
 import type { HeroesScene, SquadScene } from './agents/sim.ts';
 import type { PlotMark } from './fx/outline.ts';
@@ -41,6 +42,17 @@ export interface SceneState {
    */
   readonly heroes?: HeroesScene;
   /**
+   * Land 2's water now (M5-14, core `waterAt` through `netsView`): the channel, the bank and the flood follow it. Absent
+   * = a land without it, or no game (a middle water).
+   */
+  readonly water?: WaterLevel;
+  /**
+   * Land 2's net slots open at the mechanic's step (M5-14, core `netSlotView`): each one's stakes on the water — empty,
+   * a net set, or a catch to haul. A set net looks the same whatever the water since its start: its catch was fixed
+   * then (M5-07), and the scene never hints at more. Absent = none.
+   */
+  readonly nets?: readonly NetLook[];
+  /**
    * Buildings popping in right now (plan M2-12, Q5): their props are drawn at this scale about their pivots, in whole
    * px. Set by render/fx/build.ts for one frame at a time, never by the bridge.
    */
@@ -51,6 +63,9 @@ export interface SceneState {
    */
   readonly marks?: readonly PlotMark[];
 }
+
+/** A net slot on the scene: no net, a net set, a catch waiting for the haul. */
+export type NetLook = 'idle' | 'set' | 'ready';
 
 /** The game's seed and a reader of its time (ms, `GameState.time.lastSeen`): read-only, for the visitors. */
 export interface VisitorFeed {

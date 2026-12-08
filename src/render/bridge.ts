@@ -22,10 +22,12 @@ import { plotVariants, populationView, visualTiers, type PlotVariants, type Visu
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
 import { windLevelOf } from '../core/systems/village-mechanics/wind.ts';
+import { netSlotView, netsView } from '../core/kray-selectors.ts';
+import { NETS } from '../content/villages/velykyi-luh.ts';
 import type { HeroesScene, HeroScene, SquadScene } from './agents/sim.ts';
 import type { WorldApp, WorldTap } from './App.ts';
 import { WIND_STRENGTH } from './atmosphere/config.ts';
-import type { SceneState, VisitorFeed } from './scene.ts';
+import type { NetLook, SceneState, VisitorFeed } from './scene.ts';
 
 /** The big events that shake the camera (content SHAKE, M2-26); typed here so a renamed event fails to compile. */
 const SHAKING: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(SHAKE.events);
@@ -52,7 +54,9 @@ export function sceneOf(
   heroes: HeroesScene = heroesOf(state, null, []),
 ): SceneState {
   const people = populationView(state);
+  const nets = netsView(state);
   return {
+    ...(nets ? { water: nets.water, nets: netLooks(state, nets.nets) } : {}),
     visitors,
     raids,
     heroes,
@@ -64,6 +68,16 @@ export function sceneOf(
     villagers: people.villagers,
     cartPeriodS: people.cartPeriodS,
   };
+}
+
+/** The open net slots' looks (M5-14): the first `open` slots, each idle, set or ready. */
+export function netLooks(state: GameState, open: number): readonly NetLook[] {
+  const out: NetLook[] = [];
+  for (let slot = 0; slot < Math.min(open, NETS.maxNets); slot++) {
+    const kind = netSlotView(state, slot).kind;
+    if (kind !== 'closed') out.push(kind);
+  }
+  return out;
 }
 
 /**
@@ -117,9 +131,12 @@ function sameRecord<T extends Readonly<Record<string, number>>>(a: T | null, b: 
   return Object.keys(a).every((k) => a[k] === b[k]);
 }
 
+const sameList = <T>(a: readonly T[] | undefined, b: readonly T[] | undefined): boolean =>
+  a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => x === b[i]));
+
 /** Connects `world` to `game`; returns the disconnect function. Call it before UI tap handlers subscribe. */
 export function connectWorld(
-  world: Pick<WorldApp, 'setScene' | 'onTap' | 'spawnCoin' | 'construct' | 'celebrate' | 'bump' | 'shake'>,
+  world: Pick<WorldApp, 'land' | 'setScene' | 'onTap' | 'spawnCoin' | 'construct' | 'celebrate' | 'bump' | 'shake'>,
   game: GameView,
   tiersOf: TiersOf = visualTiers,
   variantsOf: VariantsOf = plotVariants,
@@ -132,7 +149,11 @@ export function connectWorld(
   let heroes = heroesOf(game.getState(), null, []);
   let scene = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
   world.setScene(scene);
+  // M5-14: once the game is in another land (`Resettled`, an import) this world only waits to be replaced by the UI —
+  // it never shows the new land's tiers on its own plots.
+  const moved = (): boolean => game.getState().village.id !== world.land;
   const refresh = (): void => {
+    if (moved()) return;
     const next = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
     // A new object only when something shows differently: the layers compare nothing, they just read it.
     if (
@@ -142,6 +163,8 @@ export function connectWorld(
       next.cartPeriodS === scene.cartPeriodS &&
       next.raids === scene.raids &&
       next.heroes === scene.heroes &&
+      next.water === scene.water &&
+      sameList(next.nets, scene.nets) &&
       sameRecord(next.tiers, scene.tiers) &&
       sameRecord(next.variants, scene.variants)
     )
@@ -157,6 +180,7 @@ export function connectWorld(
     lastTap = tap.building ? null : tap;
   });
   const offEvents = game.onEvent((e) => {
+    if (moved()) return;
     if (SHAKING.has(e.type)) world.shake();
     switch (e.type) {
       case 'Tapped':
@@ -185,6 +209,7 @@ export function connectWorld(
   });
   // After every `onEvent` above: the change's events together say whether a raid slot changed or a hero came live.
   const offBatch = game.onEvents((events) => {
+    if (moved()) return;
     const nextRaids = squadsOf(game.getState(), raids, events);
     const nextHeroes = heroesOf(game.getState(), heroes, events);
     if (nextRaids === raids && nextHeroes === heroes) return;

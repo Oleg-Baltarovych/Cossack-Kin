@@ -4,6 +4,7 @@ import { connectWorld, type GameView, type TiersOf, type VariantsOf, type Visito
 import { installDebugTools } from './debug/index.ts';
 import { parseDebugParams, toRenderSettings } from './debug/params.ts';
 import { DEFAULT_RENDER_SETTINGS } from './settings.ts';
+import { worldOf } from './world.ts';
 
 export type { WorldApp, WorldTap } from './App.ts';
 export type { GameView, TiersOf, VariantsOf, VisitorsOf } from './bridge.ts';
@@ -16,6 +17,8 @@ export type { GameView, TiersOf, VariantsOf, VisitorsOf } from './bridge.ts';
  * override of the plots' tiers (`?state=tiers`), `variantsOf` of their cosmetic variants (`?state=showcase` pins none),
  * `visitorsOf` of the visitors' seed (`?state=showcase`: none); production passes none of them. `lessMotion` is the
  * page's «менше руху» at start (ui/motion.ts, which already folds in `?still`); later flips go to `setLessMotion`.
+ * The world is the game's land's (M5-14, render/world.ts: another land's layout is its own lazy chunk); a move to another
+ * land starts a new world (the UI restarts it when the land changes, ui/App.tsx), never a rebuild in place.
  */
 export async function startWorld(
   host: HTMLElement,
@@ -31,7 +34,8 @@ export async function startWorld(
   const settings = { ...base, lessMotion: base.lessMotion || lessMotion };
   let world: WorldApp;
   try {
-    world = await createWorldApp(host, settings);
+    const land = game ? game.getState().village.id : (settings.land ?? 'khortytsia');
+    world = await createWorldApp(host, settings, await worldOf(land));
   } catch (error) {
     // Fail loudly for screenshots/e2e: `data-ready="error"` instead of a page that never becomes ready.
     document.body.dataset.ready = 'error';

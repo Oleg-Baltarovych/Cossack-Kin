@@ -282,6 +282,7 @@ function fakeWorld() {
   return {
     scenes,
     world: {
+      land: 'khortytsia' as const,
       setScene: (s: SceneState) => scenes.push(s),
       onTap: () => () => undefined,
       spawnCoin: () => undefined,
