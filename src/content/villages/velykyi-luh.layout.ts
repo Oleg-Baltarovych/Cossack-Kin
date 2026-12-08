@@ -166,8 +166,10 @@ export const BOATYARD_VANES: readonly number[] = [0, 1, 5, 5, 10, 10];
 const VANE_LIFT = 30;
 const CATTLE_GATE_LIFT = 16;
 
+/** A tier's index in a six-tier table (tier I = 0). */
+type TierIx = 0 | 1 | 2 | 3 | 4 | 5;
 /** A farm/suburb building's six tier looks, each its own parts. */
-const tiers6 = (look: (i: number) => readonly TierPart[]): TierSprite['tiers'] => [
+const tiers6 = (look: (i: TierIx) => readonly TierPart[]): TierSprite['tiers'] => [
   { parts: look(0) },
   { parts: look(1) },
   { parts: look(2) },
@@ -175,10 +177,8 @@ const tiers6 = (look: (i: number) => readonly TierPart[]): TierSprite['tiers'] =
   { parts: look(4) },
   { parts: look(5) },
 ];
-const tierNo = (i: number): 1 | 2 | 3 | 4 | 5 | 6 => (i + 1) as 1 | 2 | 3 | 4 | 5 | 6;
-const base = (id: LuhBuildingId, i: number): TierPart => ({
-  sprite: `${id}.t${String(tierNo(i))}` as TierPart['sprite'],
-});
+const TIER_STEM = ['t1', 't2', 't3', 't4', 't5', 't6'] as const;
+const base = (id: LuhBuildingId, i: TierIx): TierPart => ({ sprite: `${id}.${TIER_STEM[i]}` });
 
 /** Сінокіс on the field's plot (the scythes at its front edge). */
 const HAYFIELD: TierSprite = { building: 'hayfield', x: 450, ground: 98, tiers: tiers6((i) => [base('hayfield', i)]) };

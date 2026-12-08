@@ -62,7 +62,7 @@ export function sceneOf(
     heroes,
     tiers: tiersOf(state),
     variants: variantsOf(state),
-    // A land without wind (land 2 until its world, M5-14): the steady air of a breeze.
+    // A land without wind (land 2: its mechanic is water, not wind): the steady air of a breeze for sails and sway.
     wind: WIND_STRENGTH[windLevelOf(state) ?? 'breeze'],
     cossacks: people.cossacks,
     villagers: people.villagers,
