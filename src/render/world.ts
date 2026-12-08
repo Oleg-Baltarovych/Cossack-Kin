@@ -33,3 +33,23 @@ export async function worldOf(land: VillageId): Promise<LandWorld> {
     }
   }
 }
+
+/**
+ * Builds the world of `land` with `create` unless `signal` aborts first (M5-14 review): a land change aborts the
+ * start under way, so a fast A → B → A leaves one world, not an orphan app holding atlases. Aborted before the app
+ * exists → `null`; aborted while it was being made → it is destroyed and `null`.
+ */
+export async function buildWorld<W extends { readonly destroy: () => void }>(
+  land: VillageId,
+  create: (world: LandWorld) => Promise<W>,
+  signal?: AbortSignal,
+): Promise<W | null> {
+  const world = await worldOf(land);
+  if (signal?.aborted) return null;
+  const app = await create(world);
+  if (signal?.aborted) {
+    app.destroy();
+    return null;
+  }
+  return app;
+}

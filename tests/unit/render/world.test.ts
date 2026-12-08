@@ -4,13 +4,13 @@ import { LANDS } from '../../../src/content/lands.ts';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
 import { LUH_WORLD } from '../../../src/content/villages/velykyi-luh.layout.ts';
 import { WORLD_ATLASES } from '../../../src/render/atlases.ts';
-import { worldOf } from '../../../src/render/world.ts';
+import { buildWorld, worldOf, type LandWorld } from '../../../src/render/world.ts';
 
 describe('worldOf (M5-14)', () => {
   it('land 1 keeps its layout and exactly its old atlas list (its frames byte for byte)', async () => {
     const w = await worldOf('khortytsia');
     expect(w.layout).toBe(KHORTYTSIA_WORLD);
-    expect(w.atlases).toEqual(WORLD_ATLASES);
+    expect(w.atlases).toEqual(['khortytsia', 'people', 'sky']);
     expect(w.atlases).not.toContain('velykyi-luh');
   });
 
@@ -22,7 +22,53 @@ describe('worldOf (M5-14)', () => {
     for (const a of WORLD_ATLASES) expect(w.atlases).toContain(a);
   });
 
-  it('every land has a world', async () => {
-    for (const land of LANDS) expect((await worldOf(land.id)).layout.width).toBeGreaterThan(0);
+  it('every land has its own world', async () => {
+    for (const land of LANDS) expect((await worldOf(land.id)).land).toBe(land.id);
+  });
+});
+
+describe('buildWorld (M5-14 review: no orphan app on fast land changes)', () => {
+  function fakeApps() {
+    const live = new Set<string>();
+    let n = 0;
+    return {
+      live,
+      create: async (w: LandWorld) => {
+        await Promise.resolve();
+        const id = `${w.land}#${String(++n)}`;
+        live.add(id);
+        return { id, destroy: () => live.delete(id) };
+      },
+    };
+  }
+
+  it('A → B → A in quick succession leaves exactly the last world', async () => {
+    const f = fakeApps();
+    const starts = (['khortytsia', 'velykyi-luh', 'khortytsia'] as const).map((land) => {
+      const abort = new AbortController();
+      return { abort, app: buildWorld(land, f.create, abort.signal) };
+    });
+    // Each land change aborts the start before it (useWorld's cleanup).
+    starts[0]?.abort.abort();
+    starts[1]?.abort.abort();
+    const apps = await Promise.all(starts.map((s) => s.app));
+    expect(apps.map((a) => a?.id ?? null)).toEqual([null, null, 'khortytsia#1']);
+    expect([...f.live]).toEqual(['khortytsia#1']);
+  });
+
+  it('an abort while the app is being made destroys it', async () => {
+    const f = fakeApps();
+    const abort = new AbortController();
+    const app = buildWorld(
+      'velykyi-luh',
+      async (w) => {
+        const a = await f.create(w);
+        abort.abort();
+        return a;
+      },
+      abort.signal,
+    );
+    expect(await app).toBeNull();
+    expect(f.live.size).toBe(0);
   });
 });

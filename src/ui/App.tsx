@@ -109,7 +109,15 @@ export function App({ game }: { game: Game }) {
       chunksLoaded();
       return signal.aborted
         ? null
-        : render.startWorld(host, game.store, game.sceneTiers, game.sceneVariants, game.sceneVisitors, lessMotion());
+        : render.startWorld(
+            host,
+            game.store,
+            game.sceneTiers,
+            game.sceneVariants,
+            game.sceneVisitors,
+            lessMotion(),
+            signal,
+          );
     },
     // `land` only restarts the world: startWorld reads the land from the store.
     [game, land],
