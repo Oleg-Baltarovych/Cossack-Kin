@@ -47,11 +47,7 @@ function parseIndex(json: unknown): AtlasEntry[] {
  * dev/test build (`debug`), the debug ones. The DOM reads its atlases itself (`ui` icons, the raid `map`:
  * ui/atlasSource.ts); loading them here too cost the start decode and GPU memory for textures no scene draws.
  */
-export function pixiAtlases(
-  json: unknown,
-  debug: boolean,
-  world: readonly string[] = WORLD_ATLASES,
-): AtlasEntry[] {
+export function pixiAtlases(json: unknown, debug: boolean, world: readonly string[] = WORLD_ATLASES): AtlasEntry[] {
   return parseIndex(json).filter((e) => (e.debug ? debug : world.includes(e.name)));
 }
 

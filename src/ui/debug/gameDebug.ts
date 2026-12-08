@@ -48,7 +48,18 @@ import { MAX_PARAM_LENGTH, parseDebugParams } from '../../render/debug/params.ts
 
 const OFF_FLAGS: readonly string[] = ['0', 'false'];
 
-export const PRESETS = ['fresh', 'rich', 'mid', 'away', 'showcase', 'tiers', 'raids', 'chests', 'culture', 'luh'] as const;
+export const PRESETS = [
+  'fresh',
+  'rich',
+  'mid',
+  'away',
+  'showcase',
+  'tiers',
+  'raids',
+  'chests',
+  'culture',
+  'luh',
+] as const;
 export type Preset = (typeof PRESETS)[number];
 
 /** `?state=away`: 9 h, over the 8 h offline limit, so the window shows the cap. */
@@ -420,7 +431,8 @@ function withLuh(seed: number, now: number): GameState {
   });
   const set = (slot: number, tone: 'h1' | 'h4', at: number): void => {
     const r = applyNets(s, { type: 'setNets', slot, tone }, at);
-    if (r.events.some((e) => e.type === 'ActionRejected')) throw new Error(`state=luh: setNets ${String(slot)} refused`);
+    if (r.events.some((e) => e.type === 'ActionRejected'))
+      throw new Error(`state=luh: setNets ${String(slot)} refused`);
     s = r.state;
   };
   set(0, 'h1', start);

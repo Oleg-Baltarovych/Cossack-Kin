@@ -166,10 +166,7 @@ export function parseDebugParams(search: string, mode: string): DebugParams {
     water: read('water', oneOf(WATERS)),
     lightprobe: read('lightprobe', parseFlag),
     frames: read('frames', parseFlag),
-    land: read(
-      'land',
-      oneOf(LANDS.map((l) => l.id)),
-    ),
+    land: read('land', oneOf(LANDS.map((l) => l.id))),
   };
 }
 

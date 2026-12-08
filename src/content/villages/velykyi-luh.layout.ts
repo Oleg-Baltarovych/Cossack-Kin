@@ -176,7 +176,9 @@ const tiers6 = (look: (i: number) => readonly TierPart[]): TierSprite['tiers'] =
   { parts: look(5) },
 ];
 const tierNo = (i: number): 1 | 2 | 3 | 4 | 5 | 6 => (i + 1) as 1 | 2 | 3 | 4 | 5 | 6;
-const base = (id: LuhBuildingId, i: number): TierPart => ({ sprite: `${id}.t${String(tierNo(i))}` as TierPart['sprite'] });
+const base = (id: LuhBuildingId, i: number): TierPart => ({
+  sprite: `${id}.t${String(tierNo(i))}` as TierPart['sprite'],
+});
 
 /** Сінокіс on the field's plot (the scythes at its front edge). */
 const HAYFIELD: TierSprite = { building: 'hayfield', x: 450, ground: 98, tiers: tiers6((i) => [base('hayfield', i)]) };
@@ -348,7 +350,10 @@ function islandSprite(sprite: Prop['sprite']): Prop['sprite'] {
   // Every stem above has its `luh-` twin in the land's atlas (the Sich generators, `LUH_SICH`): the frame test holds it.
   return `luh-${s}` as Prop['sprite'];
 }
-const islandPart = <T extends { readonly sprite: Prop['sprite'] }>(p: T): T => ({ ...p, sprite: islandSprite(p.sprite) });
+const islandPart = <T extends { readonly sprite: Prop['sprite'] }>(p: T): T => ({
+  ...p,
+  sprite: islandSprite(p.sprite),
+});
 const islandLook = (look: TierLook): TierLook => ('parts' in look ? { parts: look.parts.map(islandPart) } : look);
 function islandProp(p: SceneProp): SceneProp {
   if (!isTierSprite(p)) return islandPart(p);

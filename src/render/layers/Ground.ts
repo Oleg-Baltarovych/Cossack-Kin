@@ -349,7 +349,8 @@ export function createGroundLayer({
         for (const band of bands) {
           for (let y = 0; y < band.h; y += TILE_H) {
             for (let x = 0; x < segment.x1 - segment.x0 && segment.x0 + x < width; x += TILE_W) {
-              const at = (tile: GroundTile): Texture => frame(tileFrame(tile, x / TILE_W, (band.top + y) / TILE_H, water));
+              const at = (tile: GroundTile): Texture =>
+                frame(tileFrame(tile, x / TILE_W, (band.top + y) / TILE_H, water));
               const kind = flooded && band.flood ? band.flood : x === 0 && band.head ? band.head : band.tile;
               const tile = tileSprite(tileFrame(kind, x / TILE_W, (band.top + y) / TILE_H, water));
               const texture = tile.texture;
