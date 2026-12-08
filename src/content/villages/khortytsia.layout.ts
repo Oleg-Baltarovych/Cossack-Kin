@@ -80,7 +80,23 @@ export type GroundTile =
   | 'flood-sheet-end'
   | 'flood-lip-end'
   | 'sedge-edge'
-  | 'island-shore';
+  | 'island-shore'
+  | 'island-shore-head'
+  | 'sedge-end'
+  | 'sedge-edge-end'
+  | 'flood-cap';
+
+/**
+ * A band's end column (M5-14 review): `tile` (mirrored with `flip` — the channel's silted head turned round); in flood
+ * `dry` under the `flood` overlay (mirrored with `floodFlip`), so the drowned row ends on a rounded shore too.
+ */
+export interface RowCap {
+  readonly tile: GroundTile;
+  readonly flip?: boolean;
+  readonly dry?: GroundTile;
+  readonly flood?: GroundTile;
+  readonly floodFlip?: boolean;
+}
 
 export interface GroundRow {
   readonly tile: GroundTile;
@@ -89,18 +105,12 @@ export interface GroundRow {
   readonly h: number;
   /** Land 2 (M5-14): the flood overlay laid over the band's tile while the water is in flood (its edge, sheet or lip). */
   readonly flood?: GroundTile;
-  /** The band's tile in its segment's first column (land 2's channel: its silted head at the world's left edge). */
-  readonly head?: GroundTile;
   /**
-   * The band's segment's last column (land 2, M5-14 review: where the channel and the flood end at the Sich): `tile`
-   * (mirrored with `flip` — the channel's silted head turned round), and in flood `dry` under the `flood` end overlay.
+   * The band's cap in its segment's first / last column (land 2, M5-14 review): where a channel, a flood or a shore
+   * row ends inside the world it ends on a cap, never on a vertical cut at a zone seam (`luh-layout.test.ts`).
    */
-  readonly end?: {
-    readonly tile: GroundTile;
-    readonly flip?: boolean;
-    readonly dry?: GroundTile;
-    readonly flood?: GroundTile;
-  };
+  readonly head?: RowCap;
+  readonly end?: RowCap;
   /** A band that belongs to a plot (the maidan, the rampart): `alt` (default: the layout's `fill`) while it is empty. */
   readonly plot?: BandPlot;
   readonly alt?: GroundTile;

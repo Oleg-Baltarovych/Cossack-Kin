@@ -115,6 +115,10 @@ const TILE_VARIANTS: Readonly<Record<GroundTile, readonly string[]>> = {
   'flood-lip-end': ['flood.lip-end'],
   'sedge-edge': ['luh-ground.sedge-edge', 'luh-ground.sedge-edge-b'],
   'island-shore': ['luh-ground.island-shore'],
+  'island-shore-head': ['luh-ground.island-shore-head'],
+  'flood-cap': ['flood.cap'],
+  'sedge-end': ['luh-ground.sedge-end'],
+  'sedge-edge-end': ['luh-ground.sedge-edge-end'],
 };
 
 /** Water-level placeholder of a tile stem (`protoka.{water}`). */
@@ -328,6 +332,12 @@ export function createGroundLayer({
     let horizon = 0;
     let shadowsOn: boolean = QUALITY_TIERS[quality ?? 'med'].cloudShadows;
 
+    /** Places a tile at (x, y), mirrored about its own middle with `flip` (cull.ts reads the mirrored span). */
+    const mirror = (tile: Sprite, x: number, y: number, flip: boolean): void => {
+      tile.position.set(x + (flip ? TILE_W : 0), y);
+      if (flip) tile.scale.x = -1;
+    };
+
     const resize = (size: LayerSize): void => {
       lastSize = size;
       for (const child of tiles.removeChildren()) child.destroy();
@@ -359,26 +369,25 @@ export function createGroundLayer({
                 frame(tileFrame(tile, x / TILE_W, (band.top + y) / TILE_H, water));
               const col = x / TILE_W;
               const row = (band.top + y) / TILE_H;
-              // The last column of a band with an `end` (land 2: the channel and the flood end at the Sich).
-              const end = band.end && x + TILE_W >= segment.x1 - segment.x0 ? band.end : undefined;
-              const kind = end
-                ? flooded
-                  ? (end.dry ?? end.tile)
-                  : end.tile
-                : x === 0 && band.head
+              // A band's cap in its first / last column (land 2: the channel, the flood and the shore end on one).
+              const cap =
+                x === 0 && band.head
                   ? band.head
-                  : band.tile;
+                  : band.end && x + TILE_W >= segment.x1 - segment.x0
+                    ? band.end
+                    : undefined;
+              const dry = flooded && cap?.dry !== undefined;
+              const kind = cap ? (dry ? (cap.dry ?? cap.tile) : cap.tile) : band.tile;
               const tile = tileSprite(tileFrame(kind, col, row, water));
               const texture = tile.texture;
-              const flip = end?.flip === true && !(flooded && end.dry);
-              tile.position.set(segment.x0 + x + (flip ? TILE_W : 0), horizon + band.top + y);
-              if (flip) tile.scale.x = -1;
+              const at0 = segment.x0 + x;
+              mirror(tile, at0, horizon + band.top + y, cap?.flip === true && !dry);
               tiles.addChild(tile);
               // The flood lies over the band's own ground (its dry px show that ground, never the clear colour).
-              const over = flooded ? (end ? end.flood : band.flood) : undefined;
+              const over = flooded ? (cap ? cap.flood : band.flood) : undefined;
               if (over) {
                 const sheet = tileSprite(tileFrame(over, col, row, water));
-                sheet.position.set(segment.x0 + x, horizon + band.top + y);
+                mirror(sheet, at0, horizon + band.top + y, cap?.floodFlip === true);
                 tiles.addChild(sheet);
               }
               // A plot band swaps its tiles while the plot is empty (M1-19 art review).

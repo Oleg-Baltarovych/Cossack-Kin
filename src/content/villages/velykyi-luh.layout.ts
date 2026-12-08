@@ -94,13 +94,18 @@ const LUH_ROWS: readonly GroundRow[] = [
 ];
 const LUH_FILL = 'luh';
 /**
- * Where the channel and the flood end, at the suburb's last column by the Sich (M5-14 review): the channel's silted
- * head turned round, the flood's rounded shore over the dry meadow.
+ * Where the suburb's rows end by the Sich (M5-14 review, re-review): the channel's silted head turned round, the
+ * flood's rounded shore over the dry meadow, the sedge rows giving way to the meadow.
  */
 const LUH_ENDS: readonly (GroundRow['end'] | undefined)[] = [
   { tile: 'luh-meadow', flood: 'flood-edge-end' },
   { tile: 'protoka-end', flip: true, dry: 'luh', flood: 'flood-sheet-end' },
   { tile: 'luh', flood: 'flood-lip-end' },
+  undefined,
+  undefined,
+  undefined,
+  { tile: 'sedge-end' },
+  { tile: 'sedge-edge-end' },
 ];
 
 /** Reed beds swaying in the wind (5 baked lean frames, like land 1's trees). */
@@ -278,7 +283,7 @@ const LUH_FOREGROUND = (xs: readonly number[]): ZoneScene['foreground'] =>
 
 export const LUH_FARM: ZoneScene = {
   width: 768,
-  rows: LUH_ROWS.map((r, i) => (i === 1 ? { ...r, head: 'protoka-end' as const } : r)),
+  rows: LUH_ROWS.map((r, i) => (i === 1 ? { ...r, head: { tile: 'protoka-end' as const } } : r)),
   fill: LUH_FILL,
   decals: [{ sprite: 'yard', x: 116, ground: 104 }],
   props: [
@@ -339,6 +344,8 @@ export const LUH_SUBURB: ZoneScene = {
     // A reed bed over the joint where the channel and the flood end by the Sich (M5-14 review).
     plavni('plavni.b', 366, 75, 0.45),
     { sprite: 'luh-flora.sedge', x: 118, ground: 67 },
+    // A sedge tuft over the seam to the Sich's front (re-review): the rows end on caps, the tuft breaks the joint.
+    { sprite: 'luh-flora.sedge', x: 382, ground: 372 },
     { sprite: 'luh-flora.iris', x: 64, ground: 306 },
     { sprite: 'luh-flora.iris', x: 296, ground: 330 },
   ],
@@ -421,8 +428,15 @@ export const LUH_SICH: ZoneScene = {
       .filter((r) => r.top < 320)
       .map((r): GroundRow => (r.alt === undefined ? r : { ...r, alt: ISLAND_ALT[r.alt] ?? r.alt })),
     // The isle's shore and a channel in front (M5-14 review): water lies between the viewer and the Sich.
-    { tile: 'island-shore', top: 320, h: 32 },
-    { tile: 'protoka', top: 352, h: 32, head: 'protoka-end', end: { tile: 'protoka-end', flip: true } },
+    { tile: 'island-shore', top: 320, h: 32, head: { tile: 'island-shore-head' } },
+    {
+      tile: 'protoka',
+      top: 352,
+      h: 32,
+      // Its silted head by the suburb (mirrored at the world's right end); drowned, a half-round end in the flood.
+      head: { tile: 'protoka-end', dry: 'luh', flood: 'flood-cap', floodFlip: true },
+      end: { tile: 'protoka-end', flip: true, dry: 'luh', flood: 'flood-cap' },
+    },
   ],
   fill: LUH_FILL,
   props: [
@@ -431,8 +445,8 @@ export const LUH_SICH: ZoneScene = {
       .flatMap((p) => (isTierSprite(p) && p.building === 'special' ? [] : [islandProp(p)])),
     { sprite: 'luh-wall-tower.t2', x: 62, ground: 37, plot: { building: 'walls', from: 1 } },
     KOSHI,
-    // Reeds at the front channel's corners only (M5-14 review): the water stays open in front of the Sich.
-    plavni('plavni.edge', 18, 374, 0.25),
+    // Reeds at the front channel's far corner only (M5-14 review); its near end by the suburb is the silted head's own
+    // reed clump (a reed bed there stood on the zone seam as a dark post, re-review).
     plavni('plavni.a', 752, 375, 0.65),
   ],
   paths: luhPaths(SICH_PATHS),

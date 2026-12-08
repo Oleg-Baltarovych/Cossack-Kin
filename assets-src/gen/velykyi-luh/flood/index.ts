@@ -11,6 +11,8 @@
 //           row (M5-14 review: the old water-2 edge over a missing ground tile read as a black band);
 // - `edge-end`, `sheet-end`, `lip-end` the same three rows where the flood ends at the Sich's channel (M5-14 review):
 //           water only left of a rounded shore (one curve over the three rows, END_ROW px tall), a wet silt rim on it.
+// - `cap`   a one-row channel drowned in the flood ending (M5-14 re-review: the Sich's front channel): water left of a
+//           half-round shore over the tile's height, the same rim (render mirrors it for a channel's left end).
 // The render lays every flood tile over the row's own ground tile.
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
@@ -26,19 +28,20 @@ const flood: SpriteGenerator = {
   id: 'flood',
   size: FLOOD_TILE,
   frames: { idle: SHIMMER_FRAMES },
-  variants: ['edge', 'sheet', 'lip', 'edge-end', 'sheet-end', 'lip-end'],
+  variants: ['edge', 'sheet', 'lip', 'edge-end', 'sheet-end', 'lip-end', 'cap'],
   anchor: { x: 0, y: 0 },
   generate(_rng, { variant, frame, buffer, rampSize }) {
     const plot = new Plot();
-    const kind = (variant ?? 'sheet').replace(/-end$/, '');
-    const ending = variant?.endsWith('-end') === true;
+    const cap = variant === 'cap';
+    const kind = cap ? 'sheet' : (variant ?? 'sheet').replace(/-end$/, '');
+    const ending = cap || variant?.endsWith('-end') === true;
     const s = seedOf(`flood.${kind}`);
     // Ragged edges from periodic noise: the far waterline 5–9, the near lip 20–24.
     const far = (x: number): number => (kind === 'edge' ? 5 + Math.round(wrapNoise(x, 0, 16, 1, s) * 4) : 0);
     const near = (x: number): number => (kind === 'lip' ? 20 + Math.round(wrapNoise(x, 0, 16, 1, s + 1) * 4) : H);
     // The rounded end: the shore's x on each row of the three-row stack (row 0 = the edge tile's top).
     const top = kind === 'edge' ? 0 : kind === 'sheet' ? H : 2 * H;
-    const shore = (y: number): number => (ending ? endShore(top + y) : W);
+    const shore = (y: number): number => (cap ? capShore(y) : ending ? endShore(top + y) : W);
     const inside = (x: number, y: number): boolean => y >= far(x) && y < near(x) && x < shore(y);
     floodWater(plot, { x0: 0, x1: W, top: 0, bottom: H, frame, seed: 'flood', inside });
     for (let x = 0; x < W; x++) {
@@ -61,6 +64,12 @@ const flood: SpriteGenerator = {
     compose(buffer, [plot.part(1, 1)], rampSize, { light: false, occlusion: false });
   },
 };
+
+/** The one-row cap's shore on row `y`: a half round over the tile's height, 50 px out at its middle. */
+function capShore(y: number): number {
+  const t = (y + 0.5 - H / 2) / (H / 2);
+  return 8 + Math.round(50 * Math.sqrt(Math.max(0, 1 - t * t)));
+}
 
 /** Rows the rounded end spans (edge + sheet + lip) and the shore's x on stack row `y`: full width mid-stack. */
 const END_ROW = 3 * H;

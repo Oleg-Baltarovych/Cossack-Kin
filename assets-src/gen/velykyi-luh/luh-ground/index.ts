@@ -13,6 +13,10 @@
 //                   above, the `luh` sward below, the lip wandering 2–6 px over the tile (never straight);
 // - `island-shore`  the isle's loam running down to the water (M5-14 review): loam, a sandy beach (earth 4/5), a damp
 //                   band (silt 1) and a wet line (silt 0) on the tile's last rows, over the channel row below;
+// - `sedge-end`, `sedge-edge-end` the sedge rows' right end on the near meadow (M5-14 re-review: they stopped on a
+//                   line at the Sich's seam): the row on the left, the `luh` sward from a ragged seam leaning left;
+// - `island-shore-head` its left end on the meadow (M5-14 re-review): the `luh` sward on the left, the shore from a
+//                   seam that leans 8–12 px over the tile's height and wanders, sand blobs out on the grass;
 // - `island`, `island-b` the island's drier ground (the Sich's isle, «острів-гора»): sandy loam (earth 4/5) with
 //                   sparse tufts, pebbles and bald patches — lighter and warmer than the meadow;
 // - `island-edge`   the meadow (left) giving way to the isle's loam (right) over a wandering seam with grass blobs;
@@ -48,6 +52,9 @@ export const LUH_GROUND_VARIANTS = [
   'sedge-edge',
   'sedge-edge-b',
   'island-shore',
+  'island-shore-head',
+  'sedge-end',
+  'sedge-edge-end',
 ] as const;
 type Variant = (typeof LUH_GROUND_VARIANTS)[number];
 
@@ -292,6 +299,56 @@ function paintSedgeEdge(plot: Plot, variant: 'sedge-edge' | 'sedge-edge-b'): voi
   }
 }
 
+/**
+ * A sedge row's right end (M5-14 re-review): the row (`sedge` or `sedge-edge`) left of a seam that leans from x≈44 at
+ * the top to x≈28 at the foot and wanders ±4 px, the meadow (`luh-c`) right of it, sedge tufts straying past the seam.
+ */
+function paintSedgeEnd(plot: Plot, variant: 'sedge-end' | 'sedge-edge-end'): void {
+  const row = new Plot();
+  if (variant === 'sedge-end') paintSedge(row);
+  else paintSedgeEdge(row, 'sedge-edge');
+  const meadow = new Plot();
+  paintLuh(meadow, 'luh-ground.luh-c');
+  const s = seedOf(`luh-ground.${variant}`);
+  const seam = (y: number): number => 44 - Math.round((y * 16) / H) + Math.round((valueNoise(0, y, 1, 4, s) - 0.5) * 8);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const px = (x < seam(y) ? row : meadow).get(x, y);
+      if (px) plot.set(x, y, px.ramp, px.shade);
+    }
+  }
+  for (let k = 0; k < 3; k++) {
+    const foot = 10 + k * 9;
+    sedgeTuft(plot, Math.min(W - 4, seam(foot) + 3 + k * 2), foot, 5, `luh-ground.${variant}:${String(k)}`, 1);
+  }
+}
+
+/**
+ * The shore's left end (M5-14 re-review: the isle's shore started on a vertical line): the meadow on the left, the
+ * shore from a seam that leans from x≈20 at the top to x≈10 at the water and wanders ±3 px, a few sand blobs (earth 4,
+ * a lit top px) out on the grass — the beach tapering into the meadow.
+ */
+function paintIslandShoreHead(plot: Plot): void {
+  const meadow = new Plot();
+  paintLuh(meadow, 'luh-ground.luh-b');
+  const shore = new Plot();
+  paintIslandShore(shore);
+  const s = seedOf('luh-ground.island-shore-head');
+  const seam = (y: number): number => 20 - Math.round((y * 10) / H) + Math.round((valueNoise(0, y, 1, 6, s) - 0.5) * 6);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const px = (x < seam(y) ? meadow : shore).get(x, y);
+      if (px) plot.set(x, y, px.ramp, px.shade);
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    const cy = 6 + k * 6 + Math.floor(hashAt(k, 0, 'luh-ground.island-shore-head:blob') * 3);
+    const cx = seam(cy) - 3 - Math.floor(hashAt(k, 1, 'luh-ground.island-shore-head:blob') * 4);
+    for (let dx = -1; dx <= 1; dx++) plot.set(cx + dx, cy, 'earth', 4);
+    plot.set(cx, cy - 1, 'earth', 5);
+  }
+}
+
 /** The isle's loam down to the water (M5-14 review): `island` above, a beach, a damp band and a wet line at the foot. */
 function paintIslandShore(plot: Plot): void {
   const isle = new Plot();
@@ -329,6 +386,8 @@ const luhGround: SpriteGenerator = {
     else if (v === 'island-edge') paintIslandEdge(plot);
     else if (v === 'sedge-edge' || v === 'sedge-edge-b') paintSedgeEdge(plot, v);
     else if (v === 'island-shore') paintIslandShore(plot);
+    else if (v === 'island-shore-head') paintIslandShoreHead(plot);
+    else if (v === 'sedge-end' || v === 'sedge-edge-end') paintSedgeEnd(plot, v);
     else paintPath(plot, v);
     compose(buffer, [plot.part(1, 1)], rampSize, { light: false, occlusion: false });
   },
