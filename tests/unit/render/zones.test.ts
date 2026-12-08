@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GroundSegment, River } from '../../../src/content/villages/khortytsia.layout.ts';
 import { hazeCover, riverRowEnd, riverRowsAt, riverSpan, zoneAt } from '../../../src/render/zones.ts';
-import { overlapsX } from '../../../src/render/cull.ts';
+import { Container, Rectangle, Sprite, Texture, TextureSource } from 'pixi.js';
+import { cullByX, overlapsX } from '../../../src/render/cull.ts';
 
 const river: River = { x0: 0, x1: 1000, rows: 26, taper: 50 };
 
@@ -67,6 +68,23 @@ describe('ground haze cover per world column (M2-01)', () => {
 });
 
 describe('cullByX (M2-01)', () => {
+  it('a tile mirrored with scale.x = -1 spans left of its position (M5-14 review: the channel end was culled)', () => {
+    const texture = new Texture({
+      source: new TextureSource({ width: 64, height: 32 }),
+      frame: new Rectangle(0, 0, 64, 32),
+    });
+    const into = new Container();
+    const tile = new Sprite({ texture });
+    tile.position.set(1152, 0);
+    tile.scale.x = -1;
+    into.addChild(tile);
+    // The view [704, 1094) shows the tile's first 6 px (world 1088–1094).
+    cullByX(into, 704, 1094);
+    expect(tile.renderable).toBe(true);
+    cullByX(into, 1160, 1500);
+    expect(tile.renderable).toBe(false);
+  });
+
   it('a box is drawn iff it overlaps the view range', () => {
     expect(overlapsX(0, 64, 64, 400)).toBe(false);
     expect(overlapsX(1, 64, 64, 400)).toBe(true);
