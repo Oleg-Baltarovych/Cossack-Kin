@@ -136,6 +136,18 @@ export function tileFrame(tile: GroundTile, col: number, row: number, water: Wat
   return `${pick.replace(WATER_SLOT, water)}/idle/00`;
 }
 
+/** Land 2's bank strip end (M5-14 re-review): one slice per row, a half round SHORE_CAP px deep. */
+const SHORE_CAP = 8;
+/**
+ * How far row `r` of a strip stops short of its end, the strip's body being rows `top`…`h - 1`: 0 mid-body, `cap` at
+ * its top and bottom rows; the rows over the water above the body take the top row's inset.
+ */
+export function shoreInset(r: number, top: number, h: number, cap: number): number {
+  const half = (h - top) / 2;
+  const t = Math.min(1, Math.abs(Math.max(r, top) + 0.5 - top - half) / half);
+  return Math.round(cap * (1 - Math.sqrt(1 - t * t)));
+}
+
 /** Shimmer frames of land 2's water tiles (channel, bank, flood: 4 frames, only water px move) and their rate. */
 const WATER_TILE = { frames: 4, fps: 2 } as const;
 /** Land 2's shimmering water tiles: the channel and its head, the flood (the bank strip is one still frame). */
@@ -313,6 +325,8 @@ export function createGroundLayer({
     }[] = [];
     /** The last, cut shore tile where the river's nearest row ends (owned: destroyed on resize and dispose). */
     let shoreEnd: Texture | null = null;
+    /** Land 2's rounded end of the bank strip: one cut texture per row (owned, like `shoreEnd`). */
+    const shoreCap: Texture[] = [];
     /**
      * Land 2's water tiles (M5-14): each one's frame stem without the frame number; they shimmer (`WATER_TILE`) and are
      * re-laid when the water level changes (`water`).
@@ -343,6 +357,7 @@ export function createGroundLayer({
       for (const child of tiles.removeChildren()) child.destroy();
       shoreEnd?.destroy(false);
       shoreEnd = null;
+      for (const t of shoreCap.splice(0)) t.destroy(false);
       waterTiles.length = 0;
       const flooded = water === 'flood';
       /** A tile sprite; a water tile (its stem has the level) also joins `waterTiles`. */
@@ -412,6 +427,22 @@ export function createGroundLayer({
         const x1 = Math.min(width, riverRowEnd(river, river.rows - 1));
         for (let x = river.x0; x < x1; x += shore.width) {
           const w = Math.min(shore.width, x1 - x);
+          if (river.shore === 'luh-bank' && x + shore.width >= x1) {
+            // Land 2 (M5-14 re-review): the strip's end is rounded row by row, not a cut rectangle on the water. The
+            // cut textures have no anchor: the slices sit as the anchored full tiles do (body from the waterline row).
+            const f = shore.frame;
+            const top = Math.round((shore.defaultAnchor?.y ?? 0) * f.height);
+            for (let r = 0; r < f.height; r++) {
+              const cw = w - shoreInset(r, top, f.height, Math.min(SHORE_CAP, w));
+              if (cw <= 0) continue;
+              const cut = new Texture({ source: shore.source, frame: new Rectangle(f.x, f.y + r, cw, 1) });
+              shoreCap.push(cut);
+              const slice = new Sprite({ texture: cut, roundPixels: true });
+              slice.position.set(x, horizon + river.rows - top + r);
+              tiles.addChild(slice);
+            }
+            continue;
+          }
           let texture = shore;
           if (w < shore.width) {
             const f = shore.frame;
@@ -456,6 +487,7 @@ export function createGroundLayer({
         figures?.clear();
         shoreEnd?.destroy(false);
         shoreEnd = null;
+        for (const t of shoreCap.splice(0)) t.destroy(false);
         props.filters = [];
         moonRim.destroy();
       },
