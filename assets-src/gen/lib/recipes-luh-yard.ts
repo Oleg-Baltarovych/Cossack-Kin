@@ -608,6 +608,17 @@ export function tarFire(plot: Plot, glow: Plot, cx: number, ground: number): voi
   for (let c = -3; c <= 3; c++) plot.set(cx + c, ground - 7, 'plaster', c < 0 ? 3 : 2);
   for (let c = -2; c <= 2; c++) plot.set(cx + c, ground - 7, 'ink', 1);
   plot.set(cx - 1, ground - 7, 'wood', 4);
+  // Tongues licking over the rim (M5-14 review: at night only the side flames lit, a yellow «U»): 2 px left of the
+  // middle, 1 px right of it — gold on the glow, crimson by day.
+  for (const [dx, tall] of [
+    [-1, 2],
+    [2, 1],
+  ] as const) {
+    for (let k = 1; k <= tall; k++) {
+      plot.set(cx + dx, ground - 7 - k, 'crimson', 5);
+      glow.set(cx + dx, ground - 7 - k, 'gold', k === 1 ? 5 : 4);
+    }
+  }
 }
 
 /**
