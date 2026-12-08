@@ -284,93 +284,88 @@ function kobza(i: Icon): void {
 }
 
 /**
- * Тулумбас: the Sich's war drum (M5-13) — a hemispherical brass kettle seen a little from above, a pale hide head with
- * a dark rim, a zigzag lacing down the bowl, and a wooden drumstick with a round knob laid across it (4 ramps: gold,
- * thatch, wood, ink).
+ * Тулумбас: the Sich's war drum (M5-13; art-director review) — a smooth copper-brass hemisphere seen a little from
+ * above, lit top-left, under a pale hide head (a flat ellipse in a dark rim), three clean V cords running down from the
+ * rim, and one wooden mallet with a round knob lying across the head. Its silhouette: a flat-topped bowl and the
+ * mallet's handle sticking out (4 ramps: gold, thatch, wood, ink).
  */
 function tulumbas(i: Icon): void {
-  // The kettle: the lower half of an ellipse from the head down to its rounded foot.
-  i.fill(
-    (x, y) => {
+  // The kettle: the lower half of an ellipse from the head down to its rounded foot, smooth metal shaded in bands
+  // (lit left, shaded right and under the belly), no texture.
+  for (let y = 7; y < ICON_SIZE; y++)
+    for (let x = 0; x < ICON_SIZE; x++) {
       const dx = (x - 7.5) / 6.6;
       const dy = (y - 7) / 7.4;
-      return y >= 7 && dx * dx + dy * dy <= 1;
-    },
-    'gold',
-    2,
-    { cx: 5, cy: 9, r: 6 },
-  );
-  // The lacing: a zigzag of dark cord from the rim to the belly.
+      const r = dx * dx + dy * dy;
+      if (r > 1) continue;
+      const shade = r > 0.8 && dy > 0.5 ? 1 : dx < -0.35 ? 4 : dx < 0.35 ? 3 : 2;
+      i.set(x, y, 'gold', shade, { flat: true });
+    }
+  // The highlight on the shoulder (top-left), the belly's shade (bottom-right).
   for (const [x, y] of [
     [3, 9],
-    [4, 10],
-    [5, 9],
-    [6, 10],
-    [7, 9],
-    [8, 10],
-    [9, 9],
-    [10, 10],
-    [11, 9],
-    [12, 10],
+    [3, 10],
+    [4, 9],
   ] as const)
-    if (i.has(x, y)) i.set(x, y, 'gold', 0, { flat: true });
-  // The hide head: a flat ellipse over the bowl, lit hide with a dark rim row under it.
-  i.fill(
-    (x, y) => {
+    i.set(x, y, 'gold', 5, { flat: true });
+  // Three V cords from the rim down the bowl (1 px, dark), apart from each other.
+  for (const b of [1, 6, 11])
+    for (const [dx, dy] of [
+      [0, 9],
+      [1, 10],
+      [2, 11],
+      [3, 10],
+      [4, 9],
+    ] as const)
+      if (i.has(b + dx, dy) && !(b > 1 && dx === 0)) i.set(b + dx, dy, 'wood', 1, { flat: true });
+  // The hide head: a flat pale ellipse over the bowl, a darker far edge, a dark rim row under it.
+  for (let y = 4; y <= 8; y++)
+    for (let x = 0; x < ICON_SIZE; x++) {
       const dx = (x - 7.5) / 6.6;
-      const dy = (y - 6.5) / 2;
-      return dx * dx + dy * dy <= 1;
-    },
-    'thatch',
-    5,
-    { cx: 5, cy: 5, r: 4 },
-  );
+      const dy = (y - 6.5) / 1.9;
+      if (dx * dx + dy * dy <= 1) i.set(x, y, 'thatch', y <= 5 ? 4 : x < 6 ? 6 : 5, { flat: true });
+    }
   for (let x = 1; x <= 14; x++) if (i.has(x, 8)) i.set(x, 8, 'gold', 1, { flat: true });
-  // The drumstick across the head, its knob resting near the middle.
-  stroke(i, [14, 1.5], [9.5, 5], 0.6, 'wood', 3);
-  i.disc(8.5, 5.5, 1.2, 'wood', 2);
-  i.set(8, 5, 'wood', 4, { flat: true });
+  // The mallet lying across the head: its handle out past the rim (top right), the knob on the hide.
+  stroke(i, [15, 1], [8.5, 5.5], 0.6, 'wood', 3);
+  i.disc(7.5, 6, 1.3, 'wood', 3);
+  i.set(7, 5, 'wood', 5, { flat: true });
 }
 
 /**
- * Печатка Війська: the Host's seal (M5-13) — a brass matrix with a turned wooden handle standing on its round face, and
- * beside it a crimson wax impression with the seal's mark (a small figure in relief) (4 ramps: gold, wood, crimson,
- * ink).
+ * Печатка Війська: the Host's seal (M5-13; art-director review) — a stamp: a wide, flat round brass matrix seen 3/4
+ * from above, its face engraved (a dark ring and the mark in the middle), and a short turned wooden handle standing on
+ * it — a knob, a bead, a collar. Its silhouette is wider at the foot than anywhere else (4 ramps: gold, wood, crimson,
+ * ink — a crimson tassel on the knob).
  */
 function pechatka(i: Icon): void {
-  // The wax impression, lower left, under the matrix.
-  i.disc(4.5, 11.5, 3.6, 'crimson', 3);
-  for (const [x, y] of [
-    [4, 9],
-    [4, 10],
-    [3, 11],
-    [4, 11],
-    [5, 11],
-    [4, 12],
-    [3, 13],
-    [5, 13],
-  ] as const)
-    if (i.has(x, y)) i.set(x, y, 'crimson', 5, { flat: true });
-  // The matrix: a flared brass foot, a waisted body, the wooden handle with its knob.
-  i.poly(
-    [
-      [7, 15],
-      [15, 15],
-      [14, 13],
-      [12.5, 12],
-      [12, 8],
-      [10, 8],
-      [9.5, 12],
-      [8, 13],
-    ],
-    'gold',
-    3,
-  );
-  for (let x = 7; x <= 14; x++) if (i.has(x, 14)) i.set(x, 14, 'gold', 1, { flat: true });
-  i.rect(10, 4, 11, 7, 'wood', 3);
-  i.disc(10.5, 2.5, 2, 'wood', 4);
-  i.set(9, 7, 'gold', 4, { flat: true });
-  i.set(12, 7, 'gold', 2, { flat: true });
+  const cx = 7.5;
+  // The matrix's rim: the disc's thickness under its face (2 px, lit left, shaded right).
+  const inDisc = (x: number, y: number, cy: number): boolean => ((x - cx) / 7.2) ** 2 + ((y - cy) / 2.2) ** 2 <= 1;
+  for (let y = 12; y < ICON_SIZE; y++)
+    for (let x = 0; x < ICON_SIZE; x++)
+      if (inDisc(x, y, 13) && !inDisc(x, y, 11)) i.set(x, y, 'gold', x < 5 ? 2 : 1, { flat: true });
+  // The face: a flat brass ellipse lit top-left, its engraving — a dark ring a px inside the edge, notches on it.
+  for (let y = 8; y <= 13; y++)
+    for (let x = 0; x < ICON_SIZE; x++) {
+      const r = ((x - cx) / 7.2) ** 2 + ((y - 11) / 2.2) ** 2;
+      if (r > 1) continue;
+      const ring = r > 0.4 && r < 0.68;
+      i.set(x, y, 'gold', ring ? 0 : x < 6 && y < 11 ? 5 : 3, { flat: true });
+    }
+  // The handle: a turned neck (3 px) on a flared collar, a bead, a round knob (lit left), a crimson tassel.
+  for (let y = 6; y <= 10; y++) {
+    i.set(6, y, 'wood', 4, { flat: true });
+    i.set(7, y, 'wood', 3, { flat: true });
+    i.set(8, y, 'wood', 2, { flat: true });
+  }
+  for (const x of [5, 6, 7, 8, 9]) i.set(x, 11, 'wood', x < 7 ? 4 : x < 9 ? 2 : 1, { flat: true });
+  for (const x of [5, 9]) i.set(x, 10, 'wood', x === 5 ? 3 : 1, { flat: true });
+  for (const x of [5, 9]) i.set(x, 7, 'wood', x === 5 ? 4 : 1, { flat: true });
+  i.disc(7, 3.5, 2.4, 'wood', 3);
+  i.set(6, 2, 'wood', 5, { flat: true });
+  i.set(10, 4, 'crimson', 3, { flat: true });
+  i.set(10, 5, 'crimson', 2, { flat: true });
 }
 
 /** Relics not yet found show as their silhouette (the «Скарбниця», §0.1 П5): the shape, none of the colours. */
