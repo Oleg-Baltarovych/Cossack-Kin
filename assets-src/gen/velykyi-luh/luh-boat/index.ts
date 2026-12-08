@@ -71,6 +71,12 @@ const boat: SpriteGenerator = {
       [0, -5, 'crimson', 2],
       [1, -5, 'crimson', 2],
       [0, -4, 'crimson', 2],
+      // Sitting low in the boat: the torso goes down past the far gunwale into the dark hull interior.
+      [-1, -4, 'crimson', 3],
+      [1, -4, 'crimson', 2],
+      [-1, -3, 'crimson', 2],
+      [0, -3, 'crimson', 2],
+      [1, -3, 'crimson', 1],
     ] as const)
       p.set(rx + dx, gun + dy, ramp, shade);
     if (!rowing) {
