@@ -4,7 +4,7 @@
 // fire, the fire with a kettle beside it (never over it, art.md), a net drying on two poles, a boat turned over; II a
 // second шалаш behind and a rack of fresh fish; III a wattle windbreak behind the fire, two верші, a second net high
 // on its poles; IV gilt — a gold fish vane on a pole over the first шалаш. Night: the fire and the шалаш doors on
-// `@emissive` from tier I (the 23:00 focal points of the island). Ramps: reed, silt, wood, plaster, gold (the
+// `@emissive` from tier I (the 23:00 focal points of the island). Ramps: reed, silt, wood, plaster, gold, ink (the boat's tar; the
 // island's one reed material, `lib/sich-material.ts`). 160×56, pivot at the base centre; a cast shadow.
 import { castShadow } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
@@ -128,35 +128,29 @@ function windbreak(plot: Plot, x: number, ground: number, w: number, h: number):
   }
 }
 
-/** The gilt fish vane (IV): a pole with a gold fish turning on its top, a gold 5 glint on the head. */
+/**
+ * The gilt fish vane (IV; art-director M5-13: it must not read as a bird): a pole, a 1-px gold spindle above it, and a
+ * flat gold fish turning on the spindle, side on — a spindle body lit on its back, a dark eye, a forked tail.
+ */
 function fishVane(plot: Plot, x: number, ground: number, h: number): void {
   for (let y = ground - h; y <= ground; y++) {
     plot.set(x, y, 'wood', 3);
     plot.set(x + 1, y, 'wood', 1);
   }
-  const y = ground - h - 3;
+  for (let k = 1; k <= 3; k++) plot.set(x, ground - h - k, 'gold', 2);
+  const y = ground - h - 5;
   const FISH: readonly (readonly [number, number, number])[] = [
-    [-4, 1, 4],
-    [-3, 0, 5],
-    [-3, 1, 4],
-    [-3, 2, 3],
-    [-2, 0, 4],
-    [-2, 1, 4],
-    [-2, 2, 3],
-    [-1, 0, 4],
-    [-1, 1, 3],
-    [-1, 2, 3],
-    [0, 0, 4],
-    [0, 1, 3],
-    [0, 2, 2],
-    [1, 1, 3],
-    [2, 0, 3],
-    [2, 2, 2],
-    [3, -1, 3],
-    [3, 3, 2],
+    // Back (lit), belly (shade), the middle row to the snout; the eye; the forked tail.
+    ...[-2, -1, 0, 1, 2].map((dx) => [dx, -1, dx === 0 ? 5 : 4] as const),
+    ...[-3, -2, -1, 0, 1, 2, 3, 4].map((dx) => [dx, 0, 3] as const),
+    ...[-2, -1, 0, 1, 2].map((dx) => [dx, 1, 2] as const),
+    [-4, -1, 3],
+    [-5, -2, 4],
+    [-4, 1, 2],
+    [-5, 2, 2],
   ];
   for (const [dx, dy, shade] of FISH) plot.set(x + dx, y + dy, 'gold', shade);
-  for (let k = 1; k <= 2; k++) plot.set(x, y + 2 + k, 'gold', 2);
+  plot.set(x + 3, y, 'silt', 0);
 }
 
 const koshi: SpriteGenerator = {
@@ -188,14 +182,14 @@ const koshi: SpriteGenerator = {
     fire(front, glow, AT.fire, g);
     kettle(front, AT.kettle, g);
     dryingNet(front, frontNet, AT.net[0], AT.net[1], g, 18);
-    upturnedBoat(front, AT.boat, g, 20, 7);
     if (n >= 2) fishRack(front, AT.rack, g, 14, 14, false);
     if (n >= 3) {
       versha(front, AT.versha, g, 7);
       versha(front, AT.versha + 2, g - 4, 6);
     }
-    // The island's dark is silt (upturned boat's tar, the верша's mouth): reed and silt replace ink.
+    // The island's dark is silt (the верша's mouth, the doorways): reed and silt replace ink; the boat keeps its tar.
     for (const p of [back, huts, front]) LUH_SICH.soil(p);
+    upturnedBoat(front, AT.boat, g, 20, 8);
     const parts = [
       back.part(1, 1, glow),
       backNet.part(4, 4),

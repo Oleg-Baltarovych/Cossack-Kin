@@ -477,23 +477,40 @@ export function boatHull(plot: Plot, x: number, bottom: number, len: number, h: 
 }
 
 /**
- * A boat upside down on the ground (art-director M5-12): tar-black (ink 1, ink 2 lit left), a 1-px light keel line
- * (wood 4) along the top, the ends curving down to touch the ground, a dark gap (ink 1) under the gunwale between them.
+ * A boat upside down on two chocks (art-director M5-12, M5-13): its ends rise to points clear of the ground (the
+ * gunwale sweeps up to meet the keel), the keel runs along the top as a lit ridge (wood 4); the tar-black planking (ink 1) has 1-px seams a step
+ * lighter (ink 2) every other row and a top-left highlight (ink 3); it rests on two wooden chocks, with a dark gap
+ * (ink 0) under the gunwale between them. `len` × `h`, `x` its left end, `ground` the chocks' foot row.
  */
 export function upturnedBoat(plot: Plot, x: number, ground: number, len: number, h: number): void {
+  const gunwale = ground - 2;
+  const keel = ground - h + 1;
+  const ends = Math.min(6, Math.floor(len / 3));
+  const body = gunwale - keel;
   for (let c = 0; c < len; c++) {
     const end = Math.min(c, len - 1 - c);
-    const drop = end < 4 ? 4 - end : 0;
-    const top = ground - h + 1 + drop;
-    const foot = end < 3 ? ground : ground - 3;
-    for (let y = top; y <= foot; y++) plot.set(x + c, y, 'ink', c < len / 3 ? 2 : 1);
-    plot.set(x + c, top, drop === 0 ? 'wood' : 'ink', drop === 0 ? 4 : 3);
-    // The gunwale's edge one row lighter than the hull, then the dark gap to the ground.
-    if (end >= 3) {
-      plot.set(x + c, foot, 'wood', 1);
-      for (let y = foot + 1; y <= ground; y++) plot.set(x + c, y, 'ink', 1);
+    // Toward each end the keel rounds down a little and the gunwale sweeps up a lot: the stems meet in a point
+    // above the ground, the hull's ends lifted clear of it.
+    const t = end < ends ? ((ends - end) / ends) ** 1.6 : 0;
+    const top = keel + Math.round(t * body * 0.4);
+    const bottom = Math.max(top, gunwale - Math.round(t * body * 0.6));
+    for (let y = top; y <= bottom; y++) {
+      const row = y - keel;
+      const lit = c < len * 0.4 && row >= 1 && row <= 2;
+      const seam = row >= 2 && row % 2 === 0 && y < bottom;
+      plot.set(x + c, y, 'ink', lit ? 3 : seam ? 2 : 1);
     }
+    // The keel ridge along the top, the stems' tips lit too.
+    plot.set(x + c, top, 'wood', end < 2 ? 3 : 4);
+    if (end >= ends) for (let y = gunwale + 1; y <= ground; y++) plot.set(x + c, y, 'ink', 0);
   }
+  // Two chocks under the hull, a quarter in from each end: 3-px blocks, lit left.
+  for (const cx of [x + Math.round(len * 0.25), x + Math.round(len * 0.75) - 1])
+    for (let y = gunwale + 1; y <= ground; y++) {
+      plot.set(cx - 1, y, 'wood', 3);
+      plot.set(cx, y, 'wood', 2);
+      plot.set(cx + 1, y, 'wood', 1);
+    }
 }
 
 /**
