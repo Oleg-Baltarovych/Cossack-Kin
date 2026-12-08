@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { RAID_REVEAL } from '../../../src/content/juice.ts';
-import { RELIC_IDS } from '../../../src/content/relics.ts';
+import { relicsOfLand } from '../../../src/content/relics.ts';
 // Type-only: brings the window.__CK_GAME__ declaration.
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { screensDir } from '../helpers/reports.ts';
@@ -18,6 +18,9 @@ import { gotoReady } from '../helpers/world.ts';
 import { openMorePage } from '../helpers/more.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
+
+/** The treasury of a land-1 game lists land 1's relics (M5-13). */
+const LAND1_RELICS = relicsOfLand('khortytsia').length;
 
 const T0 = new Date('2026-06-01T10:00:00Z');
 const LANGS = ['uk', 'en'] as const;
@@ -201,8 +204,9 @@ test.describe('M3-12 chest, return window, treasury @screens', () => {
       // timer): let it run before a lazy chunk.
       await page.clock.resume();
       const treasury = await openMorePage(page, T[lang].more, T[lang].treasury);
-      // One niche per relic in content (M4-06 added «Кобза діда»): never a literal count.
-      await expect(treasury.getByRole('listitem')).toHaveCount(RELIC_IDS.length);
+      // One niche per relic of the land in content (M4-06 added «Кобза діда»; M5-13: another land's unfound relics are
+      // not listed, and `state=raids` is land 1 with only land-1 relics found): never a literal count.
+      await expect(treasury.getByRole('listitem')).toHaveCount(LAND1_RELICS);
       const section = 'section[data-page="treasury"]';
       expect(await problems(page, section)).toEqual([]);
       // Every relic's words wrap inside its card (the found one carries the longest line: name, bonus, fact).
@@ -233,7 +237,7 @@ test.describe('M3-18 chest and treasury baselines @screens', () => {
   test('«Скарбниця» on the full sheet (uk)', async ({ page }) => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=raids&ui=1&lang=uk&still');
     const treasury = await openMorePage(page, T.uk.more, T.uk.treasury);
-    await expect(treasury.getByRole('listitem')).toHaveCount(RELIC_IDS.length);
+    await expect(treasury.getByRole('listitem')).toHaveCount(LAND1_RELICS);
     await expectBaseline(page, 'm3-treasury');
   });
 });

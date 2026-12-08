@@ -76,7 +76,8 @@ export interface NetsStep {
 }
 
 /**
- * The nets (plan Q2): 1 net and тоні of 1–2 h on entry → 2 nets and the 4-h тоня at a catch of 30 → the flood at 60;
+ * The nets (plan Q2): 1 net and тоні of 1–2 h on entry → 2 nets and the 4-h тоня at a catch of 30 → the flood at 85
+ * (M5-13: was 60; step 3 then fell on the day the land-2 relics came, leaving the next day without a novelty);
  * the Bloom goal is a catch of 100 (`bloomGoal`). Catch per haul at middle water: 2 (1 h) … 8 (4 h). Loot seconds are
  * below the raids' (a net costs no army). `maxNets` is the save's slot count (v6 shape, M5-06).
  */
@@ -90,7 +91,7 @@ export const NETS = {
   steps: [
     { step: 1, fromCatch: 0, nets: 1 },
     { step: 2, fromCatch: 30, nets: 2 },
-    { step: 3, fromCatch: 60, nets: 2 },
+    { step: 3, fromCatch: 85, nets: 2 },
   ],
 } as const satisfies { readonly maxNets: number; readonly tones: readonly Tone[]; readonly steps: readonly NetsStep[] };
 

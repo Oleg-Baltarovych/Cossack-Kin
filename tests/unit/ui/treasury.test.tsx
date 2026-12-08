@@ -6,14 +6,17 @@ import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // A no-break space keeps «+5 %» on one line (M3-12 review).
 import { NBSP } from '../../../src/i18n/index.ts';
-import { pityThreshold, RELIC_DEFS, type RelicId } from '../../../src/content/relics.ts';
+import { pityThreshold, relicsOfLand, type RelicId } from '../../../src/content/relics.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { Panel } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
+import { moved } from '../core/prestige-states.ts';
 
 const T0 = 1_763_400_000_000;
+/** Land 1's relics: these games are in Khortytsia (M5-13: the treasury lists the land's own and the found ones). */
+const RELIC_DEFS = relicsOfLand('khortytsia');
 
 // The atlases never arrive (an icon keeps its box and id while the page loads lazily, UI-11): pictures by id.
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
@@ -74,5 +77,18 @@ describe('Скарбниця (M3-12)', () => {
     expect(en.textContent).toContain('Found 0 of');
     expect(en.textContent).toContain('Unknown relic');
     expect(en.textContent).not.toMatch(/\p{Script=Cyrillic}/u);
+  });
+
+  it('land 2 (M5-13): the found land-1 relic and land 2’s two silhouettes with their own tiers', async () => {
+    const s = moved(8);
+    const box = await mount({ ...s, relics: ['pernach'], settings: { ...s.settings, lang: 'uk' } });
+    const items = within(within(box).getByRole('list', { name: 'Реліквії' })).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[0]?.querySelector('[data-icon="pernach"]')).not.toBeNull();
+    expect(items[1]?.querySelector('[data-icon="tulumbas-unknown"]')).not.toBeNull();
+    expect(items[2]?.querySelector('[data-icon="pechatka-unknown"]')).not.toBeNull();
+    expect(items[1]?.textContent).toContain(`Трапляється в походах — 30${NBSP}хвилин і довше`);
+    expect(items[2]?.textContent).toContain(`Трапляється в походах — 1${NBSP}година і довше`);
+    expect(box.textContent).toContain('Знайдено 1 з 3');
   });
 });

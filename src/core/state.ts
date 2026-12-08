@@ -13,8 +13,16 @@ import { LEGACY_MAX_RANK, LEGACY_NODE_IDS, type LegacyNodeId } from '../content/
 import { TONE_IDS } from '../content/villages/velykyi-luh.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
 import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
-import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, tierRank, type RegionId } from '../content/raids.ts';
-import { RELIC_DEFS, RELIC_IDS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../content/relics.ts';
+import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, regionLand, tierRank, type RegionId } from '../content/raids.ts';
+import {
+  RELIC_DEFS,
+  RELIC_IDS,
+  RELICS,
+  heldOfLand,
+  pityThreshold,
+  relicOnTier,
+  type RelicId,
+} from '../content/relics.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
 import { LANDS, landOf, type BuildingId, type BuildingIdOf, type LandDef, type VillageId } from '../content/lands.ts';
@@ -557,7 +565,10 @@ function parseRoll(
   if (loot.relic !== null) {
     const id = loot.relic;
     // M4-06: a relic only from its own minTier on («Кобза діда» from 1 h), as in rollRaid.
-    const onTier = RELIC_DEFS.some((x) => x.id === id && relicOnTier(x, tier));
+    // M5-13: and only a relic of the land whose region the raid went to (a squad from a land left behind brings that
+    // land's relic).
+    const land = regionLand(region);
+    const onTier = RELIC_DEFS.some((x) => x.id === id && x.village === land && relicOnTier(x, tier));
     if (!success || !canRelic || !onTier || held.has(id)) fail('range', `${path}.loot.relic`);
     held.add(loot.relic);
   }
@@ -602,7 +613,8 @@ function parseRaids(
     if (slot.kind === 'idle' || slot.raid.loot.pysanky === 0) return;
     const { tier } = slot.raid;
     const def = RAID_TIERS.find((t) => t.id === tier);
-    const left = RELIC_DEFS.some((r) => relicOnTier(r, tier) && !held.has(r.id));
+    const land = regionLand(slot.raid.region);
+    const left = RELIC_DEFS.some((r) => r.village === land && relicOnTier(r, tier) && !held.has(r.id));
     if (def?.pysankyChance === 0 && (left || slot.raid.loot.relic !== null))
       fail('range', `${p}.slots.${String(i)}.raid.loot.pysanky`);
   });
@@ -612,7 +624,9 @@ function parseRaids(
     slots,
     rumorDay,
     // Below the threshold of the relics held — found and rolled into a slot, the count the roll uses (M3-03).
-    pity: int(o['pity'], `${p}.pity`, 0, pityThreshold(held.size) - 1),
+    // M5-13 review: the pity counts per land; a pity carried from a land left behind (its own count higher) is still
+    // the game's own, so the bound is the largest threshold of the lands lived in (pityAt only grows).
+    pity: int(o['pity'], `${p}.pity`, 0, Math.max(...lands.map((l) => pityThreshold(heldOfLand(held, l)))) - 1),
   };
 }
 

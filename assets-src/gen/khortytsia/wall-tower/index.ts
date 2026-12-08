@@ -7,7 +7,8 @@
 // night (@emissive). 40×112, pivot at the base centre; cast shadow to the right.
 import { castShadow, compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
-import { logWall, opening, tentRoof } from '../../lib/recipes-sich.ts';
+import { logWall, opening } from '../../lib/recipes-sich.ts';
+import { KHORTYTSIA_SICH, type SichMaterial } from '../../lib/sich-material.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = 40;
@@ -103,69 +104,80 @@ function giltFinial(plot: Plot, cx: number, apex: number): void {
   }
 }
 
-const wallTower: SpriteGenerator = {
-  atlas: 'khortytsia',
-  id: 'wall-tower',
-  size: { w: W, h: H },
-  frames: { idle: 1 },
-  variants: Object.keys(WALL_TOWER_TIERS),
-  layers: ['emissive', 'shadow'],
-  anchor: { x: WALL_TOWER_PIVOT_X / W, y: (WALL_TOWER_GROUND + 1) / H },
-  generate(_rng, { variant, buffer, layers, rampSize }) {
-    const v = variant ?? 't2';
-    const t = WALL_TOWER_TIERS[v] ?? { lower: { x: 9, w: 22, top: 56 }, apex: 28, eave: 30 };
-    const g = WALL_TOWER_GROUND;
-    const cx = WALL_TOWER_PIVOT_X;
-    const { lower, upper } = t;
-    const body = new Plot();
-    const glow = new Plot();
-    logWall(body, { seed: `wall-tower.${v}`, x: lower.x, y: lower.top, w: lower.w, h: g + 1 - lower.top, ends: true });
-    // The gun port sits above the stake points (~32 px), where it clears the palisade.
-    gunPort(body, cx, g - 40);
-    const eaveRow = upper ? upper.top : lower.top;
-    if (upper) {
+/** The wall-tower in `mat` (land 1: as drawn since M1/M2; land 2: `luh-wall-tower`, M5-13). */
+export function wallTowerOf(mat: SichMaterial): SpriteGenerator {
+  return {
+    atlas: mat.atlas,
+    id: `${mat.prefix}wall-tower`,
+    size: { w: W, h: H },
+    frames: { idle: 1 },
+    variants: Object.keys(WALL_TOWER_TIERS),
+    layers: ['emissive', 'shadow'],
+    anchor: { x: WALL_TOWER_PIVOT_X / W, y: (WALL_TOWER_GROUND + 1) / H },
+    generate(_rng, { variant, buffer, layers, rampSize }) {
+      const v = variant ?? 't2';
+      const t = WALL_TOWER_TIERS[v] ?? { lower: { x: 9, w: 22, top: 56 }, apex: 28, eave: 30 };
+      const g = WALL_TOWER_GROUND;
+      const cx = WALL_TOWER_PIVOT_X;
+      const { lower, upper } = t;
+      const body = new Plot();
+      const glow = new Plot();
       logWall(body, {
-        seed: `wall-tower.${v}:upper`,
-        x: upper.x,
-        y: upper.top,
-        w: upper.w,
-        h: lower.top - upper.top,
+        seed: `wall-tower.${v}`,
+        x: lower.x,
+        y: lower.top,
+        w: lower.w,
+        h: g + 1 - lower.top,
         ends: true,
       });
-      // Underside of the облам: a dark soffit row on the projecting ends, AO on the lower storey's top row.
-      for (let x = upper.x; x < upper.x + upper.w; x++) {
-        const out = x < lower.x || x >= lower.x + lower.w;
-        body.set(x, lower.top - 1, 'wood', out ? 0 : 1);
-        if (!out) body.set(x, lower.top, 'ink', 1);
+      // The gun port sits above the stake points (~32 px), where it clears the palisade.
+      gunPort(body, cx, g - 40);
+      const eaveRow = upper ? upper.top : lower.top;
+      if (upper) {
+        logWall(body, {
+          seed: `wall-tower.${v}:upper`,
+          x: upper.x,
+          y: upper.top,
+          w: upper.w,
+          h: lower.top - upper.top,
+          ends: true,
+        });
+        // Underside of the облам: a dark soffit row on the projecting ends, AO on the lower storey's top row.
+        for (let x = upper.x; x < upper.x + upper.w; x++) {
+          const out = x < lower.x || x >= lower.x + lower.w;
+          body.set(x, lower.top - 1, 'wood', out ? 0 : 1);
+          if (!out) body.set(x, lower.top, 'ink', 1);
+        }
+        for (const x of [upper.x - 1, upper.x + upper.w]) body.set(x, lower.top - 1, 'wood', 0);
+        if (t.gilt) band(body, upper.x, upper.x + upper.w, upper.top);
+        opening(body, glow, { x: cx - 8, y: upper.top + 5, w: 3, h: 6 }, 1);
+        opening(body, glow, { x: cx - 1, y: upper.top + 5, w: 3, h: 6 }, 1);
+        opening(body, glow, { x: cx + 6, y: upper.top + 5, w: 3, h: 6 }, 1);
+      } else {
+        opening(body, glow, { x: lower.x + 5, y: lower.top + 3, w: 3, h: 5 }, 1);
+        opening(body, glow, { x: lower.x + 14, y: lower.top + 3, w: 3, h: 5 }, 1);
       }
-      for (const x of [upper.x - 1, upper.x + upper.w]) body.set(x, lower.top - 1, 'wood', 0);
-      if (t.gilt) band(body, upper.x, upper.x + upper.w, upper.top);
-      opening(body, glow, { x: cx - 8, y: upper.top + 5, w: 3, h: 6 }, 1);
-      opening(body, glow, { x: cx - 1, y: upper.top + 5, w: 3, h: 6 }, 1);
-      opening(body, glow, { x: cx + 6, y: upper.top + 5, w: 3, h: 6 }, 1);
-    } else {
-      opening(body, glow, { x: lower.x + 5, y: lower.top + 3, w: 3, h: 5 }, 1);
-      opening(body, glow, { x: lower.x + 14, y: lower.top + 3, w: 3, h: 5 }, 1);
-    }
-    const roof = new Plot();
-    tentRoof(roof, cx, t.apex, eaveRow, t.eave);
-    const finial = new Plot();
-    if (t.gilt) {
-      // Replace the wooden knob with the gilt finial (no outline: it would swell the 1-px pole).
-      for (let y = t.apex - 3; y < t.apex; y++) for (let x = cx - 1; x <= cx; x++) roof.delete(x, y);
-      giltFinial(finial, cx, t.apex);
-    }
-    compose(buffer, [body.part(1, 1, glow), roof.part(2, 2), ...(t.gilt ? [finial.part(3, 3)] : [])], rampSize, {
-      light: false,
-      occlusion: false,
-      outline: { mode: 'outer', parts: [2] },
-      selective: { lit: 'vanish' },
-      ...(layers.emissive ? { emissive: layers.emissive } : {}),
-    });
-    const right = (upper ?? lower).x + (upper ?? lower).w;
-    if (layers.shadow)
-      castShadow(layers.shadow, { x0: cx, x1: lower.x + lower.w + 1, groundY: g, reach: right > 32 ? 14 : 12 });
-  },
-};
+      const roof = new Plot();
+      mat.tent(roof, cx, t.apex, eaveRow, t.eave);
+      const finial = new Plot();
+      if (t.gilt) {
+        // Replace the wooden knob with the gilt finial (no outline: it would swell the 1-px pole).
+        for (let y = t.apex - 3; y < t.apex; y++) for (let x = cx - 1; x <= cx; x++) roof.delete(x, y);
+        giltFinial(finial, cx, t.apex);
+      }
+      mat.soil(body);
+      compose(buffer, [body.part(1, 1, glow), roof.part(2, 2), ...(t.gilt ? [finial.part(3, 3)] : [])], rampSize, {
+        light: false,
+        occlusion: false,
+        outline: { mode: 'outer', parts: [2] },
+        selective: { lit: 'vanish' },
+        ...(layers.emissive ? { emissive: layers.emissive } : {}),
+      });
+      const right = (upper ?? lower).x + (upper ?? lower).w;
+      if (layers.shadow)
+        castShadow(layers.shadow, { x0: cx, x1: lower.x + lower.w + 1, groundY: g, reach: right > 32 ? 14 : 12 });
+    },
+  };
+}
 
-export default wallTower;
+export default wallTowerOf(KHORTYTSIA_SICH);

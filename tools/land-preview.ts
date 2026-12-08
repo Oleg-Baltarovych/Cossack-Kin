@@ -98,7 +98,9 @@ function main(): void {
     writeFileSync(file, encodePng({ ...board, data }));
     console.log(`${file}  (rows ${LEVELS.join(', ')} × columns ${TIMES.map(([t]) => t).join(', ')})`);
     // Boards per zone (farm, suburb); `pnpm sprites:land <id>…` only those buildings, a file named after them.
-    const only = process.argv.slice(2);
+    const args = process.argv.slice(2);
+    // `sich` asks for the Sich board alone (M5-13); building ids ask for those buildings' boards.
+    const only = args.filter((a) => a !== 'sich');
     const zone = (z: string): string[] => VELYKYI_LUH.buildings.filter((b) => b.zone === z).map((b) => b.id);
     const groups: readonly (readonly [string, readonly string[]])[] =
       only.length > 0
@@ -107,11 +109,19 @@ function main(): void {
             ['farm', zone('farm')],
             ['suburb', zone('suburb')],
           ];
-    for (const [name, ids] of groups) {
+    for (const [name, ids] of args.length > 0 && only.length === 0 ? [] : groups) {
       for (const [label, minutes] of BUILDING_TIMES) {
         const out = join(OUT, `${ATLAS}-buildings-${name}-${label}.png`);
         writeFileSync(out, encodePng(buildingsBoard(minutes, ids, frames, lutPalette)));
         console.log(`${out}  (${ids.join(', ')}: tiers I–III over IV–VI)`);
+      }
+    }
+    // M5-13: the island's Sich by tier (columns I–IV), its special «Рибальські коші», the nets and the boat.
+    if (args.length === 0 || args.includes('sich')) {
+      for (const [label, minutes] of BUILDING_TIMES) {
+        const out = join(OUT, `${ATLAS}-sich-${label}.png`);
+        writeFileSync(out, encodePng(sichBoard(minutes, frames, lutPalette)));
+        console.log(`${out}  (rows: ${SICH_ROWS.map(([n]) => n).join(', ')} × tiers I–IV)`);
       }
     }
   });
@@ -298,6 +308,140 @@ function buildingsBoard(
       for (let y = 0; y < CELL_H * SCALE; y++) {
         for (let x = 0; x < CELL_W * SCALE; x++) {
           const i = (Math.floor(y / SCALE) * CELL_W + Math.floor(x / SCALE)) * 4;
+          data.set(cell.subarray(i, i + 4), ((oy + y) * bw + ox + x) * 4);
+        }
+      }
+    });
+  });
+  return { width: bw, height: bh, data };
+}
+
+/** One part of a Sich cell: a frame name without `/idle/00` and its pivot offset from the cell's ground centre. */
+type SichPart = readonly [name: string, dx: number, dy?: number];
+const palisade = (x0: number, x1: number, dy = -40): SichPart[] =>
+  Array.from({ length: Math.ceil((x1 - x0) / 16) }, (_, i) => [
+    `luh-palisade.h${String(i % 4)}`,
+    x0 + i * 16 - Math.round((16 * 0) / 2) + 8,
+    dy,
+  ]);
+/** Rows of the Sich board (land-1 tier structure, `KHORTYTSIA_SICH` in khortytsia.layout.ts), 4 tier cells each. */
+const SICH_ROWS: readonly (readonly [string, readonly (readonly SichPart[])[]])[] = [
+  [
+    'walls',
+    [
+      [...palisade(-88, -40), ['luh-gate', 0], ...palisade(40, 88)],
+      [...palisade(-88, -40), ['luh-wall-tower.t2', 64, -42], ['luh-brama.t2', 0]],
+      [...palisade(-88, -40), ['luh-wall-tower.t3', 64, -42], ['luh-wall-tower.t3', -64, -42], ['luh-brama.t2', 0]],
+      [...palisade(-88, -40), ['luh-wall-tower.t4', 64, -42], ['luh-wall-tower.t4', -64, -42], ['luh-brama.t4', 0]],
+    ],
+  ],
+  ['kurins', [[['luh-kurin', 0]], [['luh-kurin-b', 0]], [['luh-kurin-c', 0]], [['luh-koshovyi', 0]]]],
+  [
+    'church',
+    [
+      [['luh-church', 0]],
+      [
+        ['luh-belfry', 60, -9],
+        ['luh-pokrova.t2', -10],
+      ],
+      [
+        ['luh-belfry', 60, -9],
+        ['luh-pokrova.t3', -10],
+      ],
+      [
+        ['luh-belfry', 60, -9],
+        ['luh-pokrova.t4', -10],
+      ],
+    ],
+  ],
+  [
+    'maidan, treasury',
+    [
+      [
+        ['luh-cannon', -40],
+        ['luh-treasury.t1', 30],
+      ],
+      [
+        ['luh-cannon', -60],
+        ['luh-cannon', -24, 6],
+        ['luh-treasury.t2', 40],
+      ],
+      [
+        ['luh-flagpole', -50, -20],
+        ['luh-banner', -49, -79],
+        ['luh-cannon', -24, 6],
+        ['luh-treasury.t3', 40],
+      ],
+      [
+        ['luh-campfire', -50],
+        ['luh-kazan', -36, 1],
+        ['luh-cannon', -10, 6],
+        ['luh-treasury.t4', 44],
+      ],
+    ],
+  ],
+  ['koshi', [[['koshi.t1', 0]], [['koshi.t2', 0]], [['koshi.t3', 0]], [['koshi.t4', 0]]]],
+  ['nets, boat', [[['luh-net.empty', -20]], [['luh-net.set', -20]], [['luh-net.catch', -20]], [['luh-boat', 0]]]],
+];
+const SICH_CELL = { w: 200, h: 184, pivot: 172, sky: 24 } as const;
+
+/**
+ * The island's Sich board (M5-13): a row per Sich building (and the nets/boat), tiers I–IV left to right, on the
+ * island's ground under the key's sky, graded by the key's LUT, `@emissive` over it at the key's emissive level.
+ */
+function sichBoard(minutes: number, frames: ReadonlyMap<string, FrameImage>, lutPalette: PaletteColors): RgbaImage {
+  const { w: cw, h: ch, pivot, sky: skyRows } = SICH_CELL;
+  const cycle = dayCycle(minutes);
+  const key = cycle.t < 0.5 ? cycle.keyA : cycle.keyB;
+  const lut = buildLut(GRADE_LOOKS[key], lutPalette);
+  const glow = keyLevel(EMISSIVE_LEVELS, cycle);
+  const bw = (GAP + 4 * (cw + GAP)) * SCALE;
+  const bh = (GAP + SICH_ROWS.length * (ch + GAP)) * SCALE;
+  const data = new Uint8Array(bw * bh * 4).fill(0x1b);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  const sky = new Uint8Array(cw * skyRows * 4);
+  paintSkyBase(sky, new Float32Array(cw * skyRows), cw, skyRows, cycle);
+  const frameOf = (name: string, layer: string): FrameImage | undefined =>
+    frames.get(`${name}${layer}/idle/00`) ?? frames.get(`${name}${layer}/row/00`);
+  SICH_ROWS.forEach(([, cells], r) => {
+    cells.forEach((parts, c) => {
+      const cell = new Uint8Array(cw * ch * 4);
+      const ground = new Uint8Array(cw * ch * 4);
+      for (let col = 0; col * 64 < cw; col++) {
+        for (let row = 0; skyRows + row * 32 < ch; row++) {
+          const tile = frames.get(`luh-ground.${row === 0 ? 'island-edge' : 'island'}/idle/00`);
+          if (tile) blitInto(ground, cw, ch, tile, col * 64, skyRows + row * 32);
+        }
+      }
+      for (const layer of ['@shadow', '']) {
+        for (const [name, dx, dy] of parts) {
+          const f = frameOf(name, layer);
+          if (f) blitInto(ground, cw, ch, f, cw / 2 + dx, pivot + (dy ?? 0));
+        }
+      }
+      cell.set(sky, 0);
+      for (let i = 0; i < ground.length; i += 4) {
+        if ((ground[i + 3] ?? 0) === 0) continue;
+        const [cr, cg, cb] = lutLookup(lut, [ground[i] ?? 0, ground[i + 1] ?? 0, ground[i + 2] ?? 0]);
+        cell.set([cr, cg, cb, 255], i);
+      }
+      if (glow > 0) {
+        const lit = new Uint8Array(cw * ch * 4);
+        for (const [name, dx, dy] of parts) {
+          const em = frameOf(name, '@emissive');
+          if (em) blitInto(lit, cw, ch, em, cw / 2 + dx, pivot + (dy ?? 0));
+        }
+        for (let i = 0; i < lit.length; i += 4) {
+          if ((lit[i + 3] ?? 0) === 0) continue;
+          for (let k = 0; k < 3; k++)
+            cell[i + k] = Math.round((cell[i + k] ?? 0) * (1 - glow) + (lit[i + k] ?? 0) * glow);
+        }
+      }
+      const ox = (GAP + c * (cw + GAP)) * SCALE;
+      const oy = (GAP + r * (ch + GAP)) * SCALE;
+      for (let y = 0; y < ch * SCALE; y++) {
+        for (let x = 0; x < cw * SCALE; x++) {
+          const i = (Math.floor(y / SCALE) * cw + Math.floor(x / SCALE)) * 4;
           data.set(cell.subarray(i, i + 4), ((oy + y) * bw + ox + x) * 4);
         }
       }

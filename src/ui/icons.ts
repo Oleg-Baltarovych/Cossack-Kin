@@ -35,6 +35,11 @@ export const LOOT_ICON_IDS = [
   'porokhivnytsia-unknown',
   'kobza',
   'kobza-unknown',
+  // M5-13, appended: land 2's relics.
+  'tulumbas',
+  'tulumbas-unknown',
+  'pechatka',
+  'pechatka-unknown',
 ] as const;
 /**
  * The `culture` atlas (plan M4-10; assets-src/gen/culture/icon): a node's icon is its id with `-` for `.` (frame-name

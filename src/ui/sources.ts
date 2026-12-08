@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react';
 import type { BreakdownSource, ModifierBreakdown } from '../core/culture-selectors.ts';
 import type { ModSourceRef } from '../core/modifiers.ts';
 import type { Text } from './hooks/useText.ts';
+import { relicName } from './raidText.ts';
 
 /** The numbers a tap opens the breakdown of: HUD income, glory, the army's power, the offline limit. */
 export const SOURCE_FIELDS = ['incomeMult', 'gloryMult', 'powerMult', 'offlineCapSec'] as const;
@@ -33,7 +34,8 @@ export function sourceName(text: Text, ref: ModSourceRef): string {
     case 'sich':
       return text.t(`sich.${ref.id}.name`);
     case 'relic':
-      return text.t(`relic.${ref.id}.name`);
+      // By the content's key (a land-2 relic's name lives in its land's table, loaded with the land; M5-13).
+      return relicName(text, ref.id);
     case 'culture':
       return text.t(`culture.${ref.id}.name`);
     case 'hero':

@@ -8,6 +8,7 @@
 import type { IndexBuffer } from './buffer.ts';
 import { compose, type RampSize } from './passes.ts';
 import { hashAt } from './recipes-luh.ts';
+import { weatheredReed } from './sich-material.ts';
 import { Plot } from './plot.ts';
 import { eaveAO, rushnyk, sideWall, thatchRoof, whitewashWall, WINDOW, windowRecipe, type Rect } from './recipes.ts';
 import { daubChimney, plankDoor, softenThatch } from './recipes-suburb.ts';
@@ -236,14 +237,12 @@ function mergeGlow(a: Plot, b: Plot): Plot {
 }
 
 /**
- * Re-thatches a plot's straw in fresh grey-green reed (art-director M5-12: the boatyard's and the market's roofs, so
- * the suburb's shells differ): thatch 0–2 → reed 0, 3 → reed 1, 4+ → reed 2. The ramp count stays the same (the
- * yard drops thatch for reed).
+ * Re-thatches a plot's straw in weathered reed (art-director M5-12: the boatyard's and the market's roofs, so the
+ * suburb's shells differ; M5-13: a step warmer, grey-tan not moss — the island's one reed material, the same as the
+ * Sich's roofs, `weatheredReed`). The yard drops thatch for reed (silt it has already).
  */
 export function toReed(plot: Plot): void {
-  for (const [key, px] of plot.px) {
-    if (px.ramp === 'thatch') plot.px.set(key, { ramp: 'reed', shade: px.shade <= 2 ? 0 : px.shade === 3 ? 1 : 2 });
-  }
+  weatheredReed(plot);
 }
 
 // ── reed and hay ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -335,43 +334,52 @@ export function reedSheaf(plot: Plot, x: number, ground: number, h: number, lean
 }
 
 /**
- * A cone (копа) of reed sheaves `h` tall around `cx` (art-director M5-12): the body in light straw tans (thatch 4 lit
- * edge, thatch 3 with thatch 2 stalk streaks), grey-green reed only on the right shadow third and the base rows; a
- * 1-px ink tie band a third down from the apex; the base splays 1 px each side; a 2–3 px brown-grey plume (silt) of
- * the reed tops above the tie instead of a gold cap.
+ * A cone (копа) of reed sheaves `h` tall around `cx` (art-director M5-12, M5-13): the body in light straw tans
+ * (thatch 4 lit edge, thatch 3 with thatch 2 stalk streaks), grey-green reed only on the right shadow third and the base
+ * rows; the base splays 1 px each side; a 1-px dark tie (2–3 px wide) a third down; above it the reed tops fan out —
+ * 4 rows of light tan stalks leaning outward (thatch 4 lit, thatch 3) — and 2 brown panicles (silt 1) on top. The fan
+ * goes into `tops` when given: a plot composed without an outline (an outline closes the 1-px stalks into a blob).
  */
-export function reedCone(plot: Plot, cx: number, ground: number, h: number): void {
+export function reedCone(plot: Plot, cx: number, ground: number, h: number, tops: Plot = plot): void {
   const half = 5;
   const tie = ground - h + Math.round(h / 3);
   const apex = ground - h + 3;
-  for (let y = apex; y <= ground; y++) {
+  for (let y = tie + 1; y <= ground; y++) {
     const k = ground - y;
     const body = y - apex;
     const span = ground - apex;
     const w = Math.max(1, Math.round((half * (body + 2)) / (span + 2))) + (k === 0 ? 1 : 0);
     for (let x = cx - w; x <= cx + w; x++) {
       const rel = x - cx;
-      let ramp: 'thatch' | 'reed' | 'silt' | 'ink' = 'thatch';
+      let ramp: 'thatch' | 'reed' | 'silt' = 'thatch';
       let shade = (x + Math.round(y / 4)) % 3 === 0 ? 2 : 3;
       if (rel === -w) shade = 4;
       if (rel * 3 > w) [ramp, shade] = ['reed', rel === w ? 0 : 1];
       if (k <= 1) [ramp, shade] = rel * 3 > -w ? ['reed', k === 0 ? 0 : 1] : ['silt', 2];
-      if (y === tie) [ramp, shade] = ['ink', rel < 0 ? 2 : 1];
       plot.set(x, y, ramp, shade);
     }
   }
-  // The plume: the reed tops fan out above the cone (silt 1/2, the lit side lighter), 3 rows.
-  const plume: readonly (readonly [number, number])[] = [
-    [-1, 1],
-    [0, 1],
+  // The tie: 1 px, as wide as the sheaves' waist.
+  for (let x = cx - 1; x <= cx + 1; x++) plot.set(x, tie, 'ink', x < cx ? 2 : 1);
+  // The fan of tops: stalks [dx at the tie, outward lean per 2 rows], lit on the left, shaded on the right.
+  const STALKS: readonly (readonly [number, number])[] = [
+    [-1, -1],
+    [0, 0],
     [1, 1],
-    [-2, 2],
-    [0, 2],
-    [2, 2],
-    [-1, 3],
-    [1, 3],
+    [-1, -2],
+    [1, 2],
   ];
-  for (const [dx, dy] of plume) plot.set(cx + dx, apex - dy, 'silt', dx < 0 ? 2 : 1);
+  const rows = Math.min(4, tie - (ground - h) + 1);
+  for (const [dx, lean] of STALKS) {
+    const len = Math.abs(lean) === 2 ? rows - 1 : rows;
+    for (let r = 1; r <= len; r++) {
+      const x = cx + dx + Math.trunc((lean * r) / 2);
+      tops.set(x, tie - r, 'thatch', x <= cx ? 4 : 3);
+    }
+  }
+  // Two brown panicles on the tallest stalks.
+  tops.set(cx + Math.trunc((-1 * rows) / 2) - 1, tie - rows - 1, 'silt', 1);
+  tops.set(cx + Math.trunc(rows / 2) + 1, tie - rows - 1, 'silt', 1);
 }
 
 // ── fish and racks ───────────────────────────────────────────────────────────────────────────────────────────
@@ -469,21 +477,66 @@ export function boatHull(plot: Plot, x: number, bottom: number, len: number, h: 
 }
 
 /**
- * A boat upside down on the ground (art-director M5-12): tar-black (ink 1, ink 2 lit left), a 1-px light keel line
- * (wood 4) along the top, the ends curving down to touch the ground, a dark gap (ink 1) under the gunwale between them.
+ * A boat upside down on two chocks (art-director M5-12, M5-13 re-review: the sheer inverted): the keel along the top
+ * almost straight, a 1-px wood-light ridge from the top left; the gunwale (the bottom edge) arcs down toward both ends,
+ * so the pointed stem and stern sit low, near the ground, and the hull is highest in the middle, over a dark gap
+ * (ink 0) where the chocks hold it. Tar-black planking (ink 1) with 1-px seams a step lighter (ink 2) every other row
+ * and a top-left highlight (ink 3). `len` × `h`, `x` its left end, `ground` the chocks' foot row.
  */
 export function upturnedBoat(plot: Plot, x: number, ground: number, len: number, h: number): void {
+  const keel = ground - h + 1;
+  const gap = Math.max(1, Math.round(h / 4));
+  const ends = Math.min(5, Math.floor(len / 4));
+  const bottomAt = (c: number): number => {
+    const u = (2 * (c + 0.5)) / len - 1;
+    return ground - 1 - Math.round(gap * (1 - u * u));
+  };
   for (let c = 0; c < len; c++) {
     const end = Math.min(c, len - 1 - c);
-    const drop = end < 4 ? 4 - end : 0;
-    const top = ground - h + 1 + drop;
-    const foot = end < 3 ? ground : ground - 3;
-    for (let y = top; y <= foot; y++) plot.set(x + c, y, 'ink', c < len / 3 ? 2 : 1);
-    plot.set(x + c, top, drop === 0 ? 'wood' : 'ink', drop === 0 ? 4 : 3);
-    // The gunwale's edge one row lighter than the hull, then the dark gap to the ground.
-    if (end >= 3) {
-      plot.set(x + c, foot, 'wood', 1);
-      for (let y = foot + 1; y <= ground; y++) plot.set(x + c, y, 'ink', 1);
+    const bottom = bottomAt(c);
+    // Near the ends the keel bends down to the stem's point, low by the ground.
+    const t = end < ends ? ((ends - end) / ends) ** 1.4 : 0;
+    const top = keel + Math.round(t * (bottom - keel));
+    for (let y = top; y <= bottom; y++) {
+      const row = y - top;
+      const lit = c < len * 0.4 && row === 1;
+      const seam = row >= 2 && row % 2 === 0 && y < bottom;
+      plot.set(x + c, y, 'ink', lit ? 3 : seam ? 2 : 1);
+    }
+    // The keel ridge: lit from the top left, a step darker on the right, the stems darker still.
+    plot.set(x + c, top, 'wood', end < 2 ? 2 : c < len * 0.55 ? 4 : 3);
+    // The dark gap under the raised middle of the gunwale.
+    for (let y = bottom + 1; y <= ground; y++) plot.set(x + c, y, 'ink', 0);
+  }
+  // Two chocks a quarter in from each end, under the gunwale: blocks 3 px wide, lit left.
+  for (const cx of [x + Math.round(len * 0.25), x + Math.round(len * 0.75) - 1])
+    for (let dx = -1; dx <= 1; dx++)
+      for (let y = bottomAt(cx + dx - x) + 1; y <= ground; y++) plot.set(cx + dx, y, 'wood', 3 - (dx + 1));
+}
+
+/**
+ * A net's mesh (art-director M5-13): a diagonal lattice of 1-px lines on a 3-px pitch with the background showing
+ * through the holes — one diagonal linen-grey (plaster 2 #a6a2b0), the crossing one grey-tan (silt 2), never
+ * near-white — hung from a darker top cord (wood 1) at `top(x)` with 1-px cork floats (wood 4) every `floatEvery`
+ * px, down to `bottom(x)`. `float(x)` can sink a float (a heavy catch pulls them under). Put it on a plot that is
+ * not outlined, or the outline fills the holes.
+ */
+export function netMesh(
+  plot: Plot,
+  x0: number,
+  x1: number,
+  top: (x: number) => number,
+  bottom: (x: number) => number,
+  float: (x: number) => boolean = () => true,
+  floatEvery = 5,
+): void {
+  for (let x = x0; x <= x1; x++) {
+    const y0 = top(x);
+    plot.set(x, y0, 'wood', 1);
+    if ((x - x0) % floatEvery === 2 && float(x)) plot.set(x, y0 - 1, 'wood', 4);
+    for (let y = y0 + 1; y <= bottom(x); y++) {
+      if ((x + y) % 3 === 0) plot.set(x, y, 'plaster', 2);
+      else if ((x - y + 3000) % 3 === 0) plot.set(x, y, 'silt', 2);
     }
   }
 }

@@ -8,6 +8,7 @@ import { Plot } from '../../lib/plot.ts';
 import { eaveAO, sideWall, thatchRoof, whitewashWall, WINDOW, windowRecipe, type Rect } from '../../lib/recipes.ts';
 import { kurinSign } from '../../lib/recipes-sich.ts';
 import { plankDoor, softenThatch } from '../../lib/recipes-suburb.ts';
+import { KHORTYTSIA_SICH, type SichMaterial } from '../../lib/sich-material.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = 112;
@@ -43,57 +44,62 @@ const SABRES: readonly (readonly [number, number, number?])[] = [
 ];
 const WINDOW_XS = [15, 30, 64, 79] as const;
 
-const kurinB: SpriteGenerator = {
-  atlas: 'khortytsia',
-  id: 'kurin-b',
-  size: { w: W, h: H },
-  frames: { idle: 1 },
-  layers: ['emissive', 'shadow'],
-  anchor: { x: KURIN_B_PIVOT_X / W, y: (KURIN_B_GROUND + 1) / H },
-  generate(_rng, { buffer, layers, rampSize }) {
-    const seed = 'kurin-b';
-    const g = KURIN_B_GROUND;
-    const winY = WALL_TOP + 5;
-    const windows: Rect[] = WINDOW_XS.map((x) => ({ x, y: winY, w: WINDOW.w, h: WINDOW.h + 1 }));
+/** The kurin-b in `mat` (land 1: as drawn since M1/M2; land 2: `luh-kurin-b`, M5-13). */
+export function kurinBOf(mat: SichMaterial): SpriteGenerator {
+  return {
+    atlas: mat.atlas,
+    id: `${mat.prefix}kurin-b`,
+    size: { w: W, h: H },
+    frames: { idle: 1 },
+    layers: ['emissive', 'shadow'],
+    anchor: { x: KURIN_B_PIVOT_X / W, y: (KURIN_B_GROUND + 1) / H },
+    generate(_rng, { buffer, layers, rampSize }) {
+      const seed = 'kurin-b';
+      const g = KURIN_B_GROUND;
+      const winY = WALL_TOP + 5;
+      const windows: Rect[] = WINDOW_XS.map((x) => ({ x, y: winY, w: WINDOW.w, h: WINDOW.h + 1 }));
 
-    const body = new Plot();
-    const glow = new Plot();
-    whitewashWall(body, {
-      seed,
-      x: WALL.x,
-      y: WALL_TOP,
-      w: FRONT_W,
-      h: g - WALL_TOP + 1,
-      avoid: [...windows, DOOR, SIGN],
-      aoRows: 2,
-      clay: false,
-      shadeEdge: false,
-    });
-    eaveAO(body, WALL.x, WALL.x + FRONT_W, WALL_TOP);
-    sideWall(body, { x: WALL.x + FRONT_W, y: WALL_TOP, w: SIDE, h: g - WALL_TOP + 1 });
-    for (const win of windows) windowRecipe(body, glow, win.x, win.y);
-    plankDoor(body, DOOR.x, DOOR.y, DOOR.w, DOOR.h);
-    kurinSign(body, SIGN.x, SIGN.y, SIGN.w, SIGN.h, SABRES);
+      const body = new Plot();
+      const glow = new Plot();
+      whitewashWall(body, {
+        seed,
+        x: WALL.x,
+        y: WALL_TOP,
+        w: FRONT_W,
+        h: g - WALL_TOP + 1,
+        avoid: [...windows, DOOR, SIGN],
+        aoRows: 2,
+        clay: false,
+        shadeEdge: false,
+      });
+      eaveAO(body, WALL.x, WALL.x + FRONT_W, WALL_TOP);
+      sideWall(body, { x: WALL.x + FRONT_W, y: WALL_TOP, w: SIDE, h: g - WALL_TOP + 1 });
+      for (const win of windows) windowRecipe(body, glow, win.x, win.y);
+      plankDoor(body, DOOR.x, DOOR.y, DOOR.w, DOOR.h);
+      kurinSign(body, SIGN.x, SIGN.y, SIGN.w, SIGN.h, SABRES);
 
-    // Whitewash two steps down (tavern, art-director M2-08): the lit front plaster 4, the corner 3, the side wall 2.
-    const REMAP = [1, 1, 1, 2, 3, 4, 4] as const;
-    for (const [key, px] of body.px) {
-      if (px.ramp === 'plaster') body.px.set(key, { ...px, shade: REMAP[px.shade] ?? px.shade });
-    }
+      // Whitewash two steps down (tavern, art-director M2-08): the lit front plaster 4, the corner 3, the side wall 2.
+      const REMAP = [1, 1, 1, 2, 3, 4, 4] as const;
+      for (const [key, px] of body.px) {
+        if (px.ramp === 'plaster') body.px.set(key, { ...px, shade: REMAP[px.shade] ?? px.shade });
+      }
 
-    const roof = new Plot();
-    thatchRoof(roof, { seed, ...ROOF, hipFoot: { left: 0.45, right: 0.9 } });
-    softenThatch(roof);
+      const roof = new Plot();
+      thatchRoof(roof, { seed, ...ROOF, hipFoot: { left: 0.45, right: 0.9 } });
+      softenThatch(roof);
+      mat.thatch(roof);
 
-    compose(buffer, [body.part(2, 2, glow), roof.part(1, 1)], rampSize, {
-      light: false,
-      occlusion: false,
-      outline: { mode: 'outer', parts: [1] },
-      selective: { lit: 'vanish' },
-      ...(layers.emissive ? { emissive: layers.emissive } : {}),
-    });
-    if (layers.shadow) castShadow(layers.shadow, { x0: KURIN_B_PIVOT_X, x1: WALL.x + WALL.w + 1, groundY: g });
-  },
-};
+      mat.soil(body);
+      compose(buffer, [body.part(2, 2, glow), roof.part(1, 1)], rampSize, {
+        light: false,
+        occlusion: false,
+        outline: { mode: 'outer', parts: [1] },
+        selective: { lit: 'vanish' },
+        ...(layers.emissive ? { emissive: layers.emissive } : {}),
+      });
+      if (layers.shadow) castShadow(layers.shadow, { x0: KURIN_B_PIVOT_X, x1: WALL.x + WALL.w + 1, groundY: g });
+    },
+  };
+}
 
-export default kurinB;
+export default kurinBOf(KHORTYTSIA_SICH);

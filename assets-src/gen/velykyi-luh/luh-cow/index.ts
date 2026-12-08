@@ -1,7 +1,7 @@
 // Сірий український віл — the grey steppe ox of the zymivnyk's yard (plan M5-12, add-on of `cattle`; ART-BIBLE §6):
 // the old Ukrainian grey breed the chumaks drove — a long, deep body in ash-grey (stone 5 lit back, stone 4, stone 3
 // flank shade, stone 2 belly and far legs), a darker head and dewlap, a dark muzzle (ink 2), and the breed's long
-// lyre horns, 1 px wide, grey-tan with light tips (out sideways, up, a px in; grazing: up and back). Seen side-on facing left. `a` grazes (head down, the jaw
+// lyre horns, 1 px wide, grey-tan with light tips (out sideways, up, the tips a px out; grazing: up and back). Seen side-on facing left. `a` grazes (head down, the jaw
 // chewing), `b` stands with its head up (an ear flick); in both the tail swishes. 4 frames @ 4 fps; no outline on the
 // 1-px tail and horn tips (the sprite's own darkest steps rim it). 32×24, pivot at the feet; a contact shadow.
 import { compose, contactShadow } from '../../lib/passes.ts';
@@ -74,19 +74,22 @@ function head(p: Plot, down: boolean, chew: number, flick: number): void {
   p.set(7, 6 - flick, 'stone', 2);
   p.set(6, 10, 'stone', 2);
   p.set(6, 11, 'stone', 2);
-  // Lyre horns: out sideways, up, and a px in at the top.
+  // Lyre horns: out sideways, up, and the tips a px out.
   lyre(p, 4, 5, LYRE_NEAR, LYRE_FAR);
 }
 
 type Horn = readonly (readonly [number, number])[];
-/** Head up: the near horn sweeps forward (out), up, and a px back in; the far one mirrors it behind the poll. */
+/**
+ * Head up: the near horn sweeps forward (out) and up, its tip turned a px out again (a lyre, not a ring: art-director
+ * M5-12); the far one mirrors it behind the poll.
+ */
 const LYRE_NEAR: Horn = [
   [-1, 0],
   [-2, -1],
   [-3, -2],
   [-3, -3],
   [-3, -4],
-  [-2, -5],
+  [-4, -5],
 ];
 const LYRE_FAR: Horn = [
   [1, 0],
@@ -94,9 +97,9 @@ const LYRE_FAR: Horn = [
   [3, -2],
   [3, -3],
   [3, -4],
-  [2, -5],
+  [4, -5],
 ];
-/** Grazing: from the lowered poll the horns rise clear of the neck and turn back (right) at the top. */
+/** Grazing: from the lowered poll the horns rise clear of the neck, their tips flicking apart (a lyre, art-director M5-13). */
 const GRAZE_NEAR: Horn = [
   [0, -1],
   [0, -2],
@@ -109,7 +112,7 @@ const GRAZE_FAR: Horn = [
   [-1, -2],
   [-1, -3],
   [-1, -4],
-  [0, -5],
+  [-2, -5],
 ];
 
 /**

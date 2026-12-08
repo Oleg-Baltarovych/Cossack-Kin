@@ -38,8 +38,13 @@ const opaque = (f: FrameImage): boolean => f.image.data.every((v, i) => i % 4 !=
 describe('velykyi-luh atlas (M5-11)', () => {
   it('every world piece and add-on keeps the prop/tile budget: ≤ 16 colours from ≤ 4 ramps (buildings: gen-luh-buildings)', async () => {
     const over: string[] = [];
-    const buildings: readonly string[] = LUH_BUILDING_IDS;
-    for (const gen of (await loadGenerators()).filter((g) => g.atlas === 'velykyi-luh' && !buildings.includes(g.id))) {
+    const all = await loadGenerators();
+    // Buildings and the island's Sich (land-1 Sich generators in land 2's material, M5-13) keep the building budget:
+    // gen-luh-buildings, gen-luh-sich.
+    const land1 = new Set(all.filter((g) => g.atlas === 'khortytsia').map((g) => g.id));
+    const buildings: readonly string[] = [...LUH_BUILDING_IDS, 'koshi'];
+    const sich = (id: string): boolean => id.startsWith('luh-') && land1.has(id.slice(4));
+    for (const gen of all.filter((g) => g.atlas === 'velykyi-luh' && !buildings.includes(g.id) && !sich(g.id))) {
       for (const f of frames(gen).values()) {
         if (f.name.includes('@')) continue;
         const s = colorStats(f.image, palette);

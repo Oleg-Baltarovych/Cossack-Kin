@@ -206,6 +206,14 @@ export const REGIONS = {
   ],
 } as const satisfies Readonly<Record<VillageId, readonly Region[]>>;
 
+/** The land whose board lists `region` (a squad from a land left behind is still that land's raid; M5-13). */
+export function regionLand(region: RegionId): VillageId {
+  for (const [land, list] of Object.entries(REGIONS) as [VillageId, readonly Region[]][])
+    if (list.some((r) => r.id === region)) return land;
+  // Every RegionId is listed under one land (the REGIONS literal is built from REGION_IDS; content test M5-04).
+  throw new Error(`raids: no land lists region ${region}`);
+}
+
 /**
  * Recommended power P of each land's raids: `RAID_TIERS` P × this (SPEC §3.4 «other lands scale it with their army»).
  * Land 2 starts with the army carried from land 1 (SPEC §3.6) and its own kharch: ×2 is a first pass, read by the

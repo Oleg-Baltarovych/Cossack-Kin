@@ -2,7 +2,14 @@
 // count, the relics, the render's slot states and the notification hook. Pure reads; the UI never does economy.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { RAID_TIER_IDS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
-import { pityThreshold, RELIC_DEFS, RELICS, relicOnTier, type RelicId } from '../../../src/content/relics.ts';
+import {
+  pityThreshold,
+  RELIC_DEFS,
+  RELICS,
+  relicOnTier,
+  relicsOfLand,
+  type RelicId,
+} from '../../../src/content/relics.ts';
 import { Big } from '../../../src/core/big.ts';
 import {
   raidAlerts,
@@ -258,7 +265,7 @@ describe('raidAlerts (§0.1 П6, Q18)', () => {
 describe('relicsView and raidSceneView', () => {
   it('every relic of the collection, found or a silhouette, its bonus as {value} = share × 100', () => {
     const v = relicsView(st({ relics: ['porokhivnytsia'] }));
-    expect(v.map((r) => r.id)).toEqual(RELIC_DEFS.map((r) => r.id));
+    expect(v.map((r) => r.id)).toEqual(relicsOfLand('khortytsia').map((r) => r.id));
     for (const r of v) {
       const def = RELIC_DEFS.find((d) => d.id === r.id);
       expect(r.found, r.id).toBe(r.id === 'porokhivnytsia');
@@ -302,7 +309,7 @@ describe('relicsView and raidSceneView', () => {
     expect(relicHint(near(riding, 0))).toEqual({ fromTier: 'h1', near: false });
     expect(relicHint(near({ ...riding, relics: ['pernach', 'kobza'] }, 0))).toEqual({ fromTier: first, near: false });
     // Every relic found: no hint at all.
-    expect(relicHint(st({ relics: RELIC_DEFS.map((r) => r.id) }))).toBeNull();
+    expect(relicHint(st({ relics: relicsOfLand('khortytsia').map((r) => r.id) }))).toBeNull();
   });
 
   it('no leak (v6, Q15; M3-12 had accepted one): «реліквія близько» ignores raids on the road until they are claimed', () => {

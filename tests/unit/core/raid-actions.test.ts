@@ -4,7 +4,10 @@ import { LAND1_BEAT_IDS } from './land1.ts';
 // the state as it is and say why; the start time is the effective time (never a raw clock behind the game's time).
 import { describe, expect, it } from 'vitest';
 
-import { RELIC_IDS } from '../../../src/content/relics.ts';
+import { relicsOfLand } from '../../../src/content/relics.ts';
+
+/** Land 1's relics: these games are in Khortytsia (M5-13: a land's raids find only its own). */
+const RELIC_IDS = relicsOfLand('khortytsia').map((r) => r.id);
 import type { RaidTierId } from '../../../src/content/raids.ts';
 import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';

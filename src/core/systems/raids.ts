@@ -24,13 +24,14 @@ import {
   RAID_TIERS,
   RAIDS,
   REGIONS,
+  regionLand,
   type RaidTier,
   type RaidTierId,
   type RegionId,
   type RumorEffect,
   type RumorId,
 } from '../../content/raids.ts';
-import { RELIC_DEFS, RELICS, pityThreshold, relicOnTier, type RelicId } from '../../content/relics.ts';
+import { RELIC_DEFS, RELICS, heldOfLand, pityThreshold, relicOnTier, type RelicId } from '../../content/relics.ts';
 import { landOf, type VillageId } from '../../content/lands.ts';
 import { Big } from '../big.ts';
 import type { GameEvent } from '../events.ts';
@@ -216,17 +217,20 @@ export function heldRelics(state: GameState): readonly RelicId[] {
 }
 
 /**
- * The relics a raid of `tier` can still find: not held and found on that tier, in content order (the order is part of
- * every pick: RELIC_DEFS is append only). Empty = the collection is complete as far as this tier goes.
+ * The relics a raid of `tier` in `land` can still find: of that land (M5-13: each land's raids find only its own),
+ * not held and found on that tier, in content order (the order is part of every pick: RELIC_DEFS is append only).
+ * Empty = the collection is complete as far as this tier goes.
  */
-function unfound(held: readonly RelicId[], tier: RaidTierId): readonly RelicId[] {
-  // M5: filter by `village` (the land of the raid) once land 2 has relics; every relic is land 1's until then.
-  return RELIC_DEFS.filter((r) => !held.includes(r.id) && relicOnTier(r, tier)).map((r) => r.id);
+function unfound(held: readonly RelicId[], tier: RaidTierId, land: VillageId): readonly RelicId[] {
+  return RELIC_DEFS.filter((r) => r.village === land && !held.includes(r.id) && relicOnTier(r, tier)).map((r) => r.id);
 }
 
-/** A relic of `tier` among those not `held` by `u` ∈ [0, 1); null when none is left for it (no duplicates, Q5). */
-export function pickRelic(held: readonly RelicId[], tier: RaidTierId, u: number): RelicId | null {
-  const left = unfound(held, tier);
+/**
+ * A relic of `tier` in `land` among those not `held` by `u` ∈ [0, 1); null when none is left for it (no duplicates,
+ * Q5).
+ */
+export function pickRelic(held: readonly RelicId[], tier: RaidTierId, u: number, land: VillageId): RelicId | null {
+  const left = unfound(held, tier, land);
   return left[Math.min(left.length - 1, Math.floor(u * left.length))] ?? null;
 }
 
@@ -249,11 +253,12 @@ function oddsOf(state: GameState, tier: RaidTierId, rumor: RumorId | null): Odds
   const t = raidTier(tier);
   const held = heldRelics(state);
   const relic = t.relicChance * (steadyModifiers(state).relicChanceMult + rumorShare(rumor, 'relic'));
-  if (unfound(held, tier).length === 0) {
+  if (unfound(held, tier, state.village.id).length === 0) {
     return { relic: 0, pysanky: Math.min(1, t.pysankyChance + relic), relicSure: false, pityCounts: false };
   }
   const counts = pityCounts(tier);
-  const relicSure = counts && state.raids.pity >= pityThreshold(held.length) - 1;
+  // The threshold counts the current land's relics only (M5-13 review: per land).
+  const relicSure = counts && state.raids.pity >= pityThreshold(heldOfLand(held, state.village.id)) - 1;
   return {
     relic: relicSure ? 1 : Math.min(1, relic),
     pysanky: Math.min(1, t.pysankyChance),
@@ -358,7 +363,8 @@ export function rollRaid(
   const success = uSuccess < pre.chance;
   const { min, max } = RAIDS.pysanky;
   const pysanky = success && uPysanky < pre.pysankyChance ? min + Math.floor(uCount * (max - min + 1)) : 0;
-  const relic = success && uRelic < pre.relicChance ? pickRelic(heldRelics(state), tier, uWhich) : null;
+  const relic =
+    success && uRelic < pre.relicChance ? pickRelic(heldRelics(state), tier, uWhich, state.village.id) : null;
   const amounts = success ? pre.success : pre.failure;
   return {
     roll: {
@@ -451,8 +457,9 @@ export function claimedPity(state: GameState, raid: RaidRoll): number {
   const { pity } = state.raids;
   if (raid.loot.relic !== null) return 0;
   const held = heldRelics(state);
-  if (!raid.success || !pityCounts(raid.tier) || unfound(held, raid.tier).length === 0) return pity;
-  return Math.min(pity + 1, pityThreshold(held.length) - 1);
+  if (!raid.success || !pityCounts(raid.tier) || unfound(held, raid.tier, regionLand(raid.region)).length === 0)
+    return pity;
+  return Math.min(pity + 1, pityThreshold(heldOfLand(held, state.village.id)) - 1);
 }
 
 /** Grants the returned `raid` of `slot`: its loot exactly as rolled (shown = granted), its relic; the slot is free. */

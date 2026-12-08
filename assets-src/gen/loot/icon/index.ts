@@ -17,6 +17,11 @@ export const LOOT_ICONS = [
   // M4-06, appended (frames keep their atlas places): «Кобза діда» and its silhouette.
   'kobza',
   'kobza-unknown',
+  // M5-13, appended: land 2's relics, «Тулумбас» and «Печатка Війська», and their silhouettes.
+  'tulumbas',
+  'tulumbas-unknown',
+  'pechatka',
+  'pechatka-unknown',
 ] as const;
 export type LootIconId = (typeof LOOT_ICONS)[number];
 
@@ -278,11 +283,104 @@ function kobza(i: Icon): void {
   i.set(7, 6, 'wood', 2, { flat: true });
 }
 
+/**
+ * Тулумбас: the Sich's war drum (M5-13; art-director review) — a smooth copper-brass hemisphere seen a little from
+ * above, lit top-left, under a pale hide head (a flat ellipse in a dark rim), three clean V cords running down from the
+ * rim, and one wooden mallet with a round knob lying across the head. Its silhouette: a flat-topped bowl and the
+ * mallet's handle sticking out (4 ramps: gold, thatch, wood, ink).
+ */
+function tulumbas(i: Icon): void {
+  // The kettle: the lower half of an ellipse from the head down to its rounded foot, smooth metal shaded in bands
+  // (lit left, shaded right and under the belly), no texture.
+  for (let y = 7; y < ICON_SIZE; y++)
+    for (let x = 0; x < ICON_SIZE; x++) {
+      const dx = (x - 7.5) / 6.6;
+      const dy = (y - 7) / 7.4;
+      const r = dx * dx + dy * dy;
+      if (r > 1) continue;
+      const shade = r > 0.8 && dy > 0.5 ? 1 : dx < -0.35 ? 4 : dx < 0.35 ? 3 : 2;
+      i.set(x, y, 'gold', shade, { flat: true });
+    }
+  // The highlight on the shoulder (top-left), the belly's shade (bottom-right).
+  for (const [x, y] of [
+    [3, 9],
+    [3, 10],
+    [4, 9],
+  ] as const)
+    i.set(x, y, 'gold', 5, { flat: true });
+  // Three V cords from the rim down the bowl (1 px, dark), apart from each other.
+  for (const b of [1, 6, 11])
+    for (const [dx, dy] of [
+      [0, 9],
+      [1, 10],
+      [2, 11],
+      [3, 10],
+      [4, 9],
+    ] as const)
+      if (i.has(b + dx, dy) && !(b > 1 && dx === 0)) i.set(b + dx, dy, 'wood', 1, { flat: true });
+  // The hide head: a flat pale ellipse over the bowl, a darker far edge, a dark rim row under it.
+  for (let y = 4; y <= 8; y++)
+    for (let x = 0; x < ICON_SIZE; x++) {
+      const dx = (x - 7.5) / 6.6;
+      const dy = (y - 6.5) / 1.9;
+      if (dx * dx + dy * dy <= 1) i.set(x, y, 'thatch', y <= 5 ? 4 : x < 6 ? 6 : 5, { flat: true });
+    }
+  for (let x = 1; x <= 14; x++) if (i.has(x, 8)) i.set(x, 8, 'gold', 1, { flat: true });
+  // The mallet lying across the head: its handle out past the rim (top right), the knob on the hide.
+  stroke(i, [15, 1], [8.5, 5.5], 0.6, 'wood', 3);
+  i.disc(7.5, 6, 1.3, 'wood', 3);
+  i.set(7, 5, 'wood', 5, { flat: true });
+}
+
+/**
+ * Печатка Війська: the Host's seal (M5-13; art-director review) — a stamp: a wide, flat round brass matrix seen 3/4
+ * from above, its face engraved (a dark ring), a short turned wooden handle standing on it (a knob, a collar), and in
+ * front, lower left, the crimson wax impression with its ring and mark. The silhouette: handle, matrix and disc
+ * (4 ramps: gold, wood, crimson, ink).
+ */
+function pechatka(i: Icon): void {
+  const cx = 9.5;
+  // The matrix's rim: the disc's thickness under its face (2 px, lit left, shaded right).
+  const inDisc = (x: number, y: number, cy: number): boolean => ((x - cx) / 5.8) ** 2 + ((y - cy) / 2.1) ** 2 <= 1;
+  for (let y = 11; y < ICON_SIZE; y++)
+    for (let x = 0; x < ICON_SIZE; x++)
+      if (inDisc(x, y, 12) && !inDisc(x, y, 10)) i.set(x, y, 'gold', x < 8 ? 2 : 1, { flat: true });
+  // The face: a flat brass ellipse lit top-left, its engraving — a dark ring a px inside the edge.
+  for (let y = 7; y <= 12; y++)
+    for (let x = 0; x < ICON_SIZE; x++) {
+      const r = ((x - cx) / 5.8) ** 2 + ((y - 10) / 2.1) ** 2;
+      if (r > 1) continue;
+      const ring = r > 0.4 && r < 0.7;
+      i.set(x, y, 'gold', ring ? 0 : x < 8 && y < 10 ? 5 : 3, { flat: true });
+    }
+  // The handle, short: a turned neck (3 px) on a flared collar, a round knob lit left.
+  for (let y = 6; y <= 8; y++) {
+    i.set(8, y, 'wood', 4, { flat: true });
+    i.set(9, y, 'wood', 3, { flat: true });
+    i.set(10, y, 'wood', 2, { flat: true });
+  }
+  for (const x of [7, 8, 9, 10, 11]) i.set(x, 9, 'wood', x < 9 ? 4 : x < 11 ? 2 : 1, { flat: true });
+  i.disc(9, 3.5, 2.2, 'wood', 3);
+  i.set(8, 2, 'wood', 5, { flat: true });
+  // The wax impression in front, lower left: a flat crimson disc lit top-left, its engraved ring and the mark.
+  for (let y = 10; y < ICON_SIZE; y++)
+    for (let x = 0; x < 7; x++) {
+      const r = ((x - 3) / 3.1) ** 2 + ((y - 12.5) / 2.2) ** 2;
+      if (r > 1) continue;
+      const ring = r > 0.35 && r < 0.72;
+      i.set(x, y, 'crimson', ring ? 1 : x < 3 && y < 12 ? 4 : 3, { flat: true });
+    }
+  i.set(3, 12, 'crimson', 5, { flat: true });
+  i.set(3, 13, 'crimson', 4, { flat: true });
+}
+
 /** Relics not yet found show as their silhouette (the «Скарбниця», §0.1 П5): the shape, none of the colours. */
 const SILHOUETTE: Partial<Readonly<Record<LootIconId, true>>> = {
   'pernach-unknown': true,
   'porokhivnytsia-unknown': true,
   'kobza-unknown': true,
+  'tulumbas-unknown': true,
+  'pechatka-unknown': true,
 };
 
 const DRAW: Readonly<Record<LootIconId, (i: Icon) => void>> = {
@@ -294,6 +392,10 @@ const DRAW: Readonly<Record<LootIconId, (i: Icon) => void>> = {
   'porokhivnytsia-unknown': porokhivnytsia,
   kobza,
   'kobza-unknown': kobza,
+  tulumbas,
+  'tulumbas-unknown': tulumbas,
+  pechatka,
+  'pechatka-unknown': pechatka,
 };
 
 const icon: SpriteGenerator = {

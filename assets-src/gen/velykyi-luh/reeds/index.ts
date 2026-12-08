@@ -195,7 +195,9 @@ const reeds: SpriteGenerator = {
       }
     }
     const front = new Plot();
-    for (const [dx, h] of t.cones) reedCone(front, cx + dx, g, h);
+    // The cones' fanned tops without an outline (M5-13 review of M5-12).
+    const tops = new Plot();
+    for (const [dx, h] of t.cones) reedCone(front, cx + dx, g, h, tops);
     // Stubble of cut reed along the yard's front (its span): short butts (silt 2 / reed 0) every 2–3 px.
     const xs = [
       ...t.cones.flatMap(([dx]) => [dx - 8, dx + 8]),
@@ -212,10 +214,15 @@ const reeds: SpriteGenerator = {
       front.set(x, g, 'reed', 0);
       front.set(x, g - 1, 'silt', 2);
     }
-    composeOutlined(buffer, [back.part(1, 1), shed.part(2, 2), roof.part(3, 3), front.part(4, 4)], rampSize, {
-      drop: 1,
-      outlineParts: [1, 3, 4],
-    });
+    composeOutlined(
+      buffer,
+      [back.part(1, 1), shed.part(2, 2), roof.part(3, 3), front.part(4, 4), tops.part(5, 5)],
+      rampSize,
+      {
+        drop: 1,
+        outlineParts: [1, 3, 4],
+      },
+    );
     if (!layers.shadow) return;
     for (const [dx, h] of t.cones) {
       castShadow(layers.shadow, { x0: cx + dx, x1: cx + dx + 7, groundY: g, reach: Math.round(h / 2), depth: 4 });

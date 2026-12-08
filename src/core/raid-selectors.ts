@@ -257,8 +257,13 @@ function firstTierFor(relic: (typeof RELIC_DEFS)[number]): RaidTierId {
   );
 }
 
+/**
+ * The treasury's list (M5-13): the relics found in any land (each acts for good) and the current land's own, found or
+ * not, in content order — a land's raids find only its relics, so another land's unfound ones are not listed.
+ */
 export function relicsView(state: GameState): readonly RelicView[] {
-  return RELIC_DEFS.map((r) => ({
+  const land = state.village.id;
+  return RELIC_DEFS.filter((r) => r.village === land || state.relics.includes(r.id)).map((r) => ({
     id: r.id,
     found: state.relics.includes(r.id),
     nameKey: r.nameKey,
@@ -281,14 +286,16 @@ export interface RelicHintView {
 }
 
 /**
- * Null once every relic of the collection is found (nothing left to look for). The tier is the shortest that can find
+ * Null once every relic of the current land is found (nothing left to look for). The tier is the shortest that can find
  * one of those left (M4-06: only «Кобза діда» left → from 1 h); «близько» is that tier's `relicSure`.
  */
 export function relicHint(state: GameState): RelicHintView | null {
-  if (RELIC_DEFS.every((r) => state.relics.includes(r.id))) return null;
+  // Only the current land's relics are left to look for (M5-13: its raids find only those).
+  const own = RELIC_DEFS.filter((r) => r.village === state.village.id);
+  if (own.every((r) => state.relics.includes(r.id))) return null;
   // The relics a raid can still bring: not found and not already on its way home in a slot (as the roll counts them).
   const held = heldRelics(state);
-  const left = RELIC_DEFS.filter((r) => !held.includes(r.id));
+  const left = own.filter((r) => !held.includes(r.id));
   // The shortest of the tiers that can bring any relic still left.
   const fromTier =
     left

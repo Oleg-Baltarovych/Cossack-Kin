@@ -80,5 +80,11 @@
   "glossary.plavni.name": "Plavni",
   "glossary.plavni.text": "The Dnipro’s floodplain, cut by channels and overgrown with reed.",
   "glossary.koshi.name": "Koshi",
-  "glossary.koshi.text": "Temporary camps of fishers and hunters on the shore, with huts and fires."
+  "glossary.koshi.text": "Temporary camps of fishers and hunters on the shore, with huts and fires.",
+  "relic.tulumbas.name": "Tulumbas",
+  "relic.tulumbas.text": "When the tulumbas sounds, the Host gathers faster: +{value}% power.",
+  "relic.tulumbas.fact": "Tulumbasy and lytavry were great war drums. At the Sich they called the Cossacks to the council and to the march.",
+  "relic.pechatka.name": "Seal of the Host",
+  "relic.pechatka.text": "Under the Host’s seal the loot is shared fairly: +{value}% loot.",
+  "relic.pechatka.fact": "The seal of the Zaporozhian Host shows a Cossack with a musket, a sabre and a powder flask. The kish sealed its letters with it."
 }
