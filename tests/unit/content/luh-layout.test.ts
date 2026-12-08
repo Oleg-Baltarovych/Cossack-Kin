@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { AGENT_BUDGET } from '../../../src/content/agents.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { VELYKYI_LUH } from '../../../src/content/villages/velykyi-luh.ts';
+import { NETS, VELYKYI_LUH } from '../../../src/content/villages/velykyi-luh.ts';
 import {
   GROUND_TILE,
   KHORTYTSIA_WORLD,
@@ -95,7 +95,7 @@ describe('velykyi-luh world layout (M5-14)', () => {
     expect(pool.agents.length).toBeGreaterThan(0);
   });
 
-  it('nets stand on the channel, in the farm, apart', () => {
+  it('one stake per net, on the channel in the farm', () => {
     const river = LUH_WORLD.river;
     expect(river).not.toBeNull();
     const farm = LUH_WORLD.zones[0];
@@ -103,7 +103,8 @@ describe('velykyi-luh world layout (M5-14)', () => {
       expect(n.x).toBeGreaterThanOrEqual(farm?.x0 ?? 0);
       expect(n.x).toBeLessThan(farm?.x1 ?? 0);
     }
-    expect(LUH_NETS).toHaveLength(2);
+    // One stake per net the land can ever open (a slot past them would have nowhere to be drawn).
+    expect(LUH_NETS).toHaveLength(NETS.maxNets);
     expect(river?.rows).toBe(LUH_RIVER_ROWS);
   });
 });
