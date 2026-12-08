@@ -99,7 +99,7 @@ const LYRE_FAR: Horn = [
   [3, -4],
   [4, -5],
 ];
-/** Grazing: from the lowered poll the horns rise clear of the neck and turn back (right) at the top. */
+/** Grazing: from the lowered poll the horns rise clear of the neck, their tips flicking apart (a lyre, art-director M5-13). */
 const GRAZE_NEAR: Horn = [
   [0, -1],
   [0, -2],
@@ -112,7 +112,7 @@ const GRAZE_FAR: Horn = [
   [-1, -2],
   [-1, -3],
   [-1, -4],
-  [0, -5],
+  [-2, -5],
 ];
 
 /**

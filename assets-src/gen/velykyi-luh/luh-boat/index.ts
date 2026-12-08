@@ -43,10 +43,11 @@ const boat: SpriteGenerator = {
         const r = y - (gun - rise);
         p.set(x0 + c, y, r === 0 ? 'wood' : 'silt', r === 0 ? (c < LEN / 3 ? 4 : 3) : r === 1 ? 1 : 0);
       }
-      // The dark inside over the near gunwale, the far gunwale behind.
+      // The dark inside over the near gunwale (2 rows, so the rower sits in the boat), the far gunwale behind.
       if (end >= 2) {
         p.set(x0 + c, gun - 1, 'silt', 0);
-        p.set(x0 + c, gun - 2, 'wood', 2);
+        p.set(x0 + c, gun - 2, end >= 3 ? 'silt' : 'wood', end >= 3 ? 0 : 2);
+        if (end >= 3) p.set(x0 + c, gun - 3, 'wood', 2);
       }
     }
     const rowing = anim === 'row';
