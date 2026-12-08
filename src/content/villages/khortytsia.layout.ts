@@ -258,6 +258,7 @@ export type LuhSprite =
   | 'luh-kazan'
   | 'luh-campfire'
   | 'luh-willow'
+  | `luh-flora.${'iris' | 'sedge' | 'rack'}`
   | 'luh-boat'
   | 'plavni.a'
   | 'plavni.b'

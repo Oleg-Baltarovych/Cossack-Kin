@@ -300,6 +300,12 @@ export const LUH_FARM: ZoneScene = {
     plavni('plavni.b', 700, 340, 0.2),
     // A fisherman's boat by the nets.
     { sprite: 'luh-boat', x: 640, ground: 60, shadow: false },
+    // Floodplain life (M5-14 review C8): sedge on the channel's bank, irises in the front meadow, a fish rack.
+    { sprite: 'luh-flora.sedge', x: 300, ground: 67 },
+    { sprite: 'luh-flora.sedge', x: 474, ground: 68 },
+    { sprite: 'luh-flora.iris', x: 236, ground: 318 },
+    { sprite: 'luh-flora.iris', x: 520, ground: 326 },
+    { sprite: 'luh-flora.rack', x: 704, ground: 210 },
   ],
   foreground: LUH_FOREGROUND([30, 70, 190, 330, 372, 470, 560, 660, 750]),
   paths: luhPaths(FARM_PATHS),
@@ -332,6 +338,9 @@ export const LUH_SUBURB: ZoneScene = {
     willow(360, 106, 0.7),
     // A reed bed over the joint where the channel and the flood end by the Sich (M5-14 review).
     plavni('plavni.b', 366, 75, 0.45),
+    { sprite: 'luh-flora.sedge', x: 118, ground: 67 },
+    { sprite: 'luh-flora.iris', x: 64, ground: 306 },
+    { sprite: 'luh-flora.iris', x: 296, ground: 330 },
   ],
   foreground: LUH_FOREGROUND([40, 190, 320]),
   paths: luhPaths(SUBURB_PATHS),
