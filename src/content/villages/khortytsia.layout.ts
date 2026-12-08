@@ -74,17 +74,33 @@ export type GroundTile =
   | 'protoka'
   | 'protoka-end'
   | 'flood-edge'
-  | 'flood-lip';
+  | 'flood-lip'
+  | 'flood-sheet'
+  | 'flood-edge-end'
+  | 'flood-sheet-end'
+  | 'flood-lip-end'
+  | 'sedge-edge'
+  | 'island-shore';
 
 export interface GroundRow {
   readonly tile: GroundTile;
   /** Rows below the horizon where this band starts; bands are whole tiles (multiples of 32) tall. */
   readonly top: number;
   readonly h: number;
-  /** Land 2 (M5-14): the band's tile while the water is in flood (the flood's edge and lip over the low ground). */
+  /** Land 2 (M5-14): the flood overlay laid over the band's tile while the water is in flood (its edge, sheet or lip). */
   readonly flood?: GroundTile;
   /** The band's tile in its segment's first column (land 2's channel: its silted head at the world's left edge). */
   readonly head?: GroundTile;
+  /**
+   * The band's segment's last column (land 2, M5-14 review: where the channel and the flood end at the Sich): `tile`
+   * (mirrored with `flip` — the channel's silted head turned round), and in flood `dry` under the `flood` end overlay.
+   */
+  readonly end?: {
+    readonly tile: GroundTile;
+    readonly flip?: boolean;
+    readonly dry?: GroundTile;
+    readonly flood?: GroundTile;
+  };
   /** A band that belongs to a plot (the maidan, the rampart): `alt` (default: the layout's `fill`) while it is empty. */
   readonly plot?: BandPlot;
   readonly alt?: GroundTile;
