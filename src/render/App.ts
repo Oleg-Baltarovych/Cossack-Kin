@@ -194,7 +194,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
   if (atlasesLoad.status === 'rejected') throw atlasesLoad.reason;
   const atlases = atlasesLoad.value;
   if (lutsLoad.status === 'rejected') {
-    unloadAtlases(atlases);
+    void unloadAtlases(atlases);
     throw lutsLoad.reason;
   }
   const luts = lutsLoad.value;
@@ -216,7 +216,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     // The canvas is not in the page yet; a renderer created before the failure still holds a GL context — release it
     // (a retry creates a new one). Pixi types `renderer` as always set, but it is unset when renderer creation threw.
     if ((app as { renderer?: unknown }).renderer) app.destroy({ removeView: true }, { children: true });
-    unloadAtlases(atlases);
+    void unloadAtlases(atlases);
     throw error;
   }
 
@@ -228,7 +228,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
   };
   // The atlases go last, after the app and every sprite that drew from them.
   disposers.push(() => {
-    unloadAtlases(atlases);
+    void unloadAtlases(atlases);
   });
   disposers.push(() => {
     app.destroy({ removeView: true }, { children: true });

@@ -64,14 +64,7 @@ export async function loadAtlases(world: readonly string[] = WORLD_ATLASES): Pro
   const entries = pixiAtlases(await response.json(), __CK_DEBUG__, world);
 
   const urls = new Map(entries.map((e) => [e.name, `${ATLAS_DIR}${e.json}`]));
-  const atlases = await loadSheets(urls, {
-    load: async (url) => {
-      const sheet: unknown = await Assets.load(url);
-      if (!isSpritesheet(sheet)) throw new Error(`atlas "${url}" is not a spritesheet`);
-      return sheet;
-    },
-    unload: (url) => Assets.unload(url),
-  });
+  const atlases = await loadSheets(urls, sheets);
   ATLAS_URLS.set(atlases, [...urls.values()]);
   return atlases;
 }
@@ -80,14 +73,75 @@ export async function loadAtlases(world: readonly string[] = WORLD_ATLASES): Pro
 const ATLAS_URLS = new WeakMap<Atlases, readonly string[]>();
 
 /**
- * Releases a loaded atlas set (its sheets and textures in Pixi's cache): the world app's teardown and the paths where
- * loading succeeded but the start failed afterwards (LUTs, renderer). Fire-and-forget — nothing waits on it.
+ * Releases a loaded atlas set: the world app's teardown and the paths where loading succeeded but the start failed
+ * afterwards (LUTs, renderer). Lands share atlases (M5-14): a sheet is unloaded only when no other world holds it, and
+ * the next load waits for the unload in flight. Resolves once Pixi let go of the sheets (callers need not wait).
  */
-export function unloadAtlases(atlases: Atlases): void {
+export function unloadAtlases(atlases: Atlases): Promise<void> {
   const urls = ATLAS_URLS.get(atlases) ?? [];
   ATLAS_URLS.delete(atlases);
-  if (urls.length > 0) void Assets.unload([...urls]).catch(() => undefined);
+  return sheets.release(urls);
 }
+
+/**
+ * Sheets shared between worlds, counted by URL (M5-14: land 2 loads land 1's atlas too, and a land change can start
+ * the next world while the last one is still being torn down — or, aborted, still loading). A load takes its count
+ * before it waits, so a release elsewhere never unloads a sheet a load is about to return; a release unloads only
+ * sheets nobody holds, and every load waits for the unloads already in flight (Pixi's cache would otherwise hand
+ * back a sheet whose textures are being destroyed).
+ */
+export interface SheetCache<T> extends SheetLoader<T> {
+  readonly release: (urls: readonly string[]) => Promise<void>;
+  /** URLs held now (tests). */
+  readonly held: () => readonly string[];
+}
+
+export function createSheetCache<T>(assets: {
+  readonly load: (url: string) => Promise<T>;
+  readonly unload: (urls: readonly string[]) => Promise<void>;
+}): SheetCache<T> {
+  const refs = new Map<string, number>();
+  let pending: Promise<void> = Promise.resolve();
+  const drop = (urls: readonly string[]): string[] => {
+    const free: string[] = [];
+    for (const url of urls) {
+      const n = (refs.get(url) ?? 0) - 1;
+      if (n > 0) refs.set(url, n);
+      else if (refs.delete(url)) free.push(url);
+    }
+    return free;
+  };
+  const release = (urls: readonly string[]): Promise<void> => {
+    const free = drop(urls);
+    if (free.length === 0) return pending;
+    pending = pending.then(() => assets.unload(free)).catch(() => undefined);
+    return pending;
+  };
+  return {
+    load: async (url) => {
+      refs.set(url, (refs.get(url) ?? 0) + 1);
+      try {
+        await pending;
+        return await assets.load(url);
+      } catch (error) {
+        drop([url]);
+        throw error;
+      }
+    },
+    unload: (url) => release([url]),
+    release,
+    held: () => [...refs.keys()],
+  };
+}
+
+const sheets = createSheetCache<Spritesheet>({
+  load: async (url) => {
+    const sheet: unknown = await Assets.load(url);
+    if (!isSpritesheet(sheet)) throw new Error(`atlas "${url}" is not a spritesheet`);
+    return sheet;
+  },
+  unload: (urls) => Assets.unload([...urls]),
+});
 
 /** How sheets are fetched and released (Pixi `Assets` in the game; a fake in unit tests). */
 export interface SheetLoader<T> {
