@@ -70,7 +70,11 @@ describe('velykyi-luh world layout (M5-14)', () => {
   it('every ground tile resolves at every water level', () => {
     const tiles = new Set(
       LUH_WORLD.segments.flatMap((s) =>
-        s.rows.flatMap((r) => [r.tile, r.flood, r.head, r.alt, r.end?.tile, r.end?.dry, r.end?.flood].filter((t): t is GroundTile => t !== undefined)),
+        s.rows.flatMap((r) =>
+          [r.tile, r.flood, r.head, r.alt, r.end?.tile, r.end?.dry, r.end?.flood].filter(
+            (t): t is GroundTile => t !== undefined,
+          ),
+        ),
       ),
     );
     for (const water of WATERS)
