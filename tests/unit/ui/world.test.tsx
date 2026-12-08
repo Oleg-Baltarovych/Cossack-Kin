@@ -99,6 +99,29 @@ describe('world start (M2-04)', () => {
   });
 });
 
+describe('a new start identity (M5-14: another land) restarts the world', () => {
+  it('destroys the old world and starts the new one in its place', async () => {
+    const destroyed: number[] = [];
+    const startOf =
+      (id: number): StartWorld<FakeWorld> =>
+      () =>
+        Promise.resolve({ id, destroy: () => destroyed.push(id) });
+    const s = createInitialState({ seed: 1, now: T0 });
+    const store = createStore(s);
+    const tree = (start: StartWorld<FakeWorld>) => (
+      <GameProvider store={store} now={() => T0}>
+        <Harness start={start} />
+      </GameProvider>
+    );
+    const view = render(tree(startOf(1)));
+    expect(await screen.findByText('world 1')).toBeTruthy();
+    view.rerender(tree(startOf(2)));
+    expect(await screen.findByText('world 2')).toBeTruthy();
+    expect(destroyed).toEqual([1]);
+    expect(screen.queryByText('world 1')).toBeNull();
+  });
+});
+
 describe('stale deploy reload (M2-04)', () => {
   function env(storage: () => Storage = () => window.sessionStorage) {
     const target = new EventTarget();

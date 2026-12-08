@@ -121,8 +121,12 @@ describe('connectWorld (M1-19)', () => {
     if (!r.ok) throw new Error(r.reason);
     store.replace(r.state);
     store.dispatch({ type: 'buyBuilding', id: 'cattle', mode: 1 }, r.state.time.lastSeen + 1000);
+    store.tick(r.state.time.lastSeen + 60_000);
+    // Only the first scene (land 1's): no land-2 scene, no scaffold, no shake, no coin reaches land 1's world.
     expect(f.scenes).toHaveLength(1);
     expect(f.built).toEqual([]);
+    expect(f.shakes.n).toBe(0);
+    expect(f.coins).toEqual([]);
   });
 
   it('M5-14: a land-2 scene carries the water level and the open nets, each idle, set or ready', () => {
