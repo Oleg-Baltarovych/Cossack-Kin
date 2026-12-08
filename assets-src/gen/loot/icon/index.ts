@@ -334,38 +334,44 @@ function tulumbas(i: Icon): void {
 
 /**
  * Печатка Війська: the Host's seal (M5-13; art-director review) — a stamp: a wide, flat round brass matrix seen 3/4
- * from above, its face engraved (a dark ring and the mark in the middle), and a short turned wooden handle standing on
- * it — a knob, a bead, a collar. Its silhouette is wider at the foot than anywhere else (4 ramps: gold, wood, crimson,
- * ink — a crimson tassel on the knob).
+ * from above, its face engraved (a dark ring), a short turned wooden handle standing on it (a knob, a collar), and in
+ * front, lower left, the crimson wax impression with its ring and mark. The silhouette: handle, matrix and disc
+ * (4 ramps: gold, wood, crimson, ink).
  */
 function pechatka(i: Icon): void {
-  const cx = 7.5;
+  const cx = 9.5;
   // The matrix's rim: the disc's thickness under its face (2 px, lit left, shaded right).
-  const inDisc = (x: number, y: number, cy: number): boolean => ((x - cx) / 7.2) ** 2 + ((y - cy) / 2.2) ** 2 <= 1;
-  for (let y = 12; y < ICON_SIZE; y++)
+  const inDisc = (x: number, y: number, cy: number): boolean => ((x - cx) / 5.8) ** 2 + ((y - cy) / 2.1) ** 2 <= 1;
+  for (let y = 11; y < ICON_SIZE; y++)
     for (let x = 0; x < ICON_SIZE; x++)
-      if (inDisc(x, y, 13) && !inDisc(x, y, 11)) i.set(x, y, 'gold', x < 5 ? 2 : 1, { flat: true });
-  // The face: a flat brass ellipse lit top-left, its engraving — a dark ring a px inside the edge, notches on it.
-  for (let y = 8; y <= 13; y++)
+      if (inDisc(x, y, 12) && !inDisc(x, y, 10)) i.set(x, y, 'gold', x < 8 ? 2 : 1, { flat: true });
+  // The face: a flat brass ellipse lit top-left, its engraving — a dark ring a px inside the edge.
+  for (let y = 7; y <= 12; y++)
     for (let x = 0; x < ICON_SIZE; x++) {
-      const r = ((x - cx) / 7.2) ** 2 + ((y - 11) / 2.2) ** 2;
+      const r = ((x - cx) / 5.8) ** 2 + ((y - 10) / 2.1) ** 2;
       if (r > 1) continue;
-      const ring = r > 0.4 && r < 0.68;
-      i.set(x, y, 'gold', ring ? 0 : x < 6 && y < 11 ? 5 : 3, { flat: true });
+      const ring = r > 0.4 && r < 0.7;
+      i.set(x, y, 'gold', ring ? 0 : x < 8 && y < 10 ? 5 : 3, { flat: true });
     }
-  // The handle: a turned neck (3 px) on a flared collar, a bead, a round knob (lit left), a crimson tassel.
-  for (let y = 6; y <= 10; y++) {
-    i.set(6, y, 'wood', 4, { flat: true });
-    i.set(7, y, 'wood', 3, { flat: true });
-    i.set(8, y, 'wood', 2, { flat: true });
+  // The handle, short: a turned neck (3 px) on a flared collar, a round knob lit left.
+  for (let y = 6; y <= 8; y++) {
+    i.set(8, y, 'wood', 4, { flat: true });
+    i.set(9, y, 'wood', 3, { flat: true });
+    i.set(10, y, 'wood', 2, { flat: true });
   }
-  for (const x of [5, 6, 7, 8, 9]) i.set(x, 11, 'wood', x < 7 ? 4 : x < 9 ? 2 : 1, { flat: true });
-  for (const x of [5, 9]) i.set(x, 10, 'wood', x === 5 ? 3 : 1, { flat: true });
-  for (const x of [5, 9]) i.set(x, 7, 'wood', x === 5 ? 4 : 1, { flat: true });
-  i.disc(7, 3.5, 2.4, 'wood', 3);
-  i.set(6, 2, 'wood', 5, { flat: true });
-  i.set(10, 4, 'crimson', 3, { flat: true });
-  i.set(10, 5, 'crimson', 2, { flat: true });
+  for (const x of [7, 8, 9, 10, 11]) i.set(x, 9, 'wood', x < 9 ? 4 : x < 11 ? 2 : 1, { flat: true });
+  i.disc(9, 3.5, 2.2, 'wood', 3);
+  i.set(8, 2, 'wood', 5, { flat: true });
+  // The wax impression in front, lower left: a flat crimson disc lit top-left, its engraved ring and the mark.
+  for (let y = 10; y < ICON_SIZE; y++)
+    for (let x = 0; x < 7; x++) {
+      const r = ((x - 3) / 3.1) ** 2 + ((y - 12.5) / 2.2) ** 2;
+      if (r > 1) continue;
+      const ring = r > 0.35 && r < 0.72;
+      i.set(x, y, 'crimson', ring ? 1 : x < 3 && y < 12 ? 4 : 3, { flat: true });
+    }
+  i.set(3, 12, 'crimson', 5, { flat: true });
+  i.set(3, 13, 'crimson', 4, { flat: true });
 }
 
 /** Relics not yet found show as their silhouette (the «Скарбниця», §0.1 П5): the shape, none of the colours. */
