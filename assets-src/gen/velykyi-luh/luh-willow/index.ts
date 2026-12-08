@@ -3,7 +3,8 @@
 // swollen, knobby head (the pollard's «голова»), and out of the head a fan — a broom — of straight osier shoots: 1-px
 // stems (reed 0 in shade, reed 1 lit) with narrow leaf clusters along their upper half, narrow at the head and
 // widest at the top. Glaucous green from the land's reed ramp: reed 0 shade, reed 1, reed 2 on the lit top-left (the
-// leaves' silvery backs), a few 2-px plaster 2 flicks on the lit rim only; shoot tips wood 3 or reed 2. 2 rows of dark
+// leaves' silvery backs); since the M5-14 review the lit leaves are grass 4 (a greener, denser crown), three lit shoots
+// over the head, the trunk a wood tone darker; shoot tips wood 3 or reed 2. 2 rows of dark
 // AO (ink 2) at the trunk's foot. 56×64, pivot at the foot; five sway frames (trunk and head still, the fan leaning
 // more toward its top); cast shadow lower right.
 import { castShadow, compose } from '../../lib/passes.ts';
@@ -33,7 +34,8 @@ function trunkAndHead(p: Plot): void {
     const x0 = CX - 4 + leanAt(y) - (w === 10 ? 1 : 0);
     for (let c = 0; c < w; c++) {
       const furrow = hashAt(c, y >> 1, 'luh-willow:bark') < 0.2;
-      const shade = c === 0 ? 3 : c >= w - 1 ? 0 : furrow ? 0 : c < w / 2 ? 2 : 1;
+      // One wood tone darker than the head (M5-14 review: a bright trunk read as a pot under a shrub).
+      const shade = c === 0 ? 2 : c >= w - 1 ? 0 : furrow ? 0 : c < w / 2 ? 1 : 0;
       if (y >= LUH_WILLOW_GROUND - 1 && c > 0) p.set(x0 + c, y, 'ink', 2);
       else p.set(x0 + c, y, 'wood', shade);
     }
@@ -84,14 +86,16 @@ function crownPlot(p: Plot): void {
       const x = x0 + Math.round(((x1 - x0) * k) / len);
       const y = y0 - k;
       stems.set(x, y, 'reed', light(x, y) > 0 ? 1 : 0);
-      // Leaf clusters on the upper half, every 4 rows: a narrow 3×2 (or 2×2) clump hugging the stem (bare stems between).
-      if (k > len / 2 && (k + i) % 4 === 0) {
-        const w = hashAt(i, k, 'luh-willow:leaf') < 0.5 ? 2 : 3;
+      // Leaf clusters on the upper two thirds, every 3 rows (M5-14 review: a denser, greener crown): a 3×2 (or 2×2)
+      // clump hugging the stem: the lit leaves fresh green (grass 4) over the land's сизий reed 1/2, bare stems between.
+      if (k > len / 3 && (k + i) % 3 === 0) {
+        const w = hashAt(i, k, 'luh-willow:leaf') < 0.35 ? 2 : 3;
         for (let dy = 0; dy < 2; dy++) {
           for (let dx = 0; dx < w; dx++) {
             const lx = x - 1 + dx;
             const l = light(lx, y + dy);
-            leaves.set(lx, y + dy, 'reed', l > 0.35 ? 2 : l > -0.35 ? 1 : 0);
+            if (l > 0.35) leaves.set(lx, y + dy, 'grass', 4);
+            else leaves.set(lx, y + dy, 'reed', l > -0.35 ? 2 : 1);
           }
         }
       }
@@ -105,15 +109,15 @@ function crownPlot(p: Plot): void {
       p.set(key % 4096, Math.floor(key / 4096), px.ramp, px.shade);
     }
   }
-  // Silver flicks: at most 3 two-px horizontal plaster 2 strokes on the lit top-left rim of the fan.
-  let flicks = 0;
-  for (let i = 1; i < SHOOTS / 2 && flicks < 3; i += 3) {
-    const { x1, y1 } = shoot(i);
-    const y = y1 + 3;
-    if (!p.has(x1, y) || !p.has(x1 + 1, y)) continue;
-    p.set(x1, y, 'plaster', 2);
-    p.set(x1 + 1, y, 'plaster', 2);
-    flicks += 1;
+  // Lit shoots (M5-14 review): the three fan shoots left of the middle catch the light along their length over the
+  // head (reed 2 on the bare stem px), so the broom reads as shoots, not as a ball.
+  for (const i of [4, 6, 7]) {
+    const { x0, y0, x1, y1 } = shoot(i);
+    const len = y0 - y1;
+    for (let k = 3; k <= len; k++) {
+      const x = x0 + Math.round(((x1 - x0) * k) / len);
+      if (p.get(x, y0 - k)?.ramp === 'reed') p.set(x, y0 - k, 'reed', 2);
+    }
   }
 }
 
