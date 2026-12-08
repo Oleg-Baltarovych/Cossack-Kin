@@ -9,7 +9,7 @@
 import { castShadow } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { composeOutlined } from '../../lib/recipes-farm.ts';
-import { fishRack, upturnedBoat, versha } from '../../lib/recipes-luh-yard.ts';
+import { fishRack, netMesh, upturnedBoat, versha } from '../../lib/recipes-luh-yard.ts';
 import { LUH_SICH, reedTent } from '../../lib/sich-material.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
@@ -97,11 +97,10 @@ function kettle(plot: Plot, cx: number, ground: number): void {
 }
 
 /**
- * A net drying on two poles `x0`…`x1`: forked poles `h` tall, the net hung from a rope between them — a lattice of
- * 1-px linen-grey lines (plaster 3 lit, plaster 2) with open holes, sagging toward the middle, a few cork floats (wood 4)
- * along its top.
+ * A net drying on two poles `x0`…`x1`: forked poles `h` tall on `plot`, the net on `mesh` (not outlined, so its holes
+ * stay open) — a dark cord sagging 2 px between the poles with cork floats, the 3-px diagonal lattice (`netMesh`).
  */
-function dryingNet(plot: Plot, x0: number, x1: number, ground: number, h: number): void {
+function dryingNet(plot: Plot, mesh: Plot, x0: number, x1: number, ground: number, h: number): void {
   const top = ground - h;
   for (const px of [x0, x1]) {
     for (let y = top - 1; y <= ground; y++) plot.set(px, y, 'wood', px === x0 ? 3 : 2);
@@ -109,18 +108,8 @@ function dryingNet(plot: Plot, x0: number, x1: number, ground: number, h: number
     plot.set(px + 1, top - 2, 'wood', 2);
   }
   const depth = Math.round(h * 0.55);
-  for (let x = x0 + 1; x < x1; x++) {
-    const mid = Math.min(x - x0, x1 - x);
-    const sag = Math.min(2, Math.floor(mid / 4));
-    const y0 = top + sag;
-    plot.set(x, y0, 'wood', 2);
-    if ((x - x0) % 5 === 2) plot.set(x, y0 - 1, 'wood', 4);
-    for (let y = y0 + 1; y <= y0 + depth; y++) {
-      const d = y - y0;
-      const mesh = (x + d) % 4 === 0 || (x - d + 40) % 4 === 0;
-      if (mesh) plot.set(x, y, 'plaster', x < (x0 + x1) / 2 ? 3 : 2);
-    }
-  }
+  const cord = (x: number): number => top + Math.min(2, Math.floor(Math.min(x - x0, x1 - x) / 4));
+  netMesh(mesh, x0 + 1, x1 - 1, cord, (x) => cord(x) + depth);
 }
 
 /** A wattle windbreak (плетінь) `w` × `h` behind the fire: woven rods between stakes, lit rows over dark gaps. */
@@ -186,17 +175,19 @@ const koshi: SpriteGenerator = {
     const huts = new Plot();
     const front = new Plot();
     const glow = new Plot();
+    const backNet = new Plot();
+    const frontNet = new Plot();
     if (n >= 3) {
       // III: the second net high on its poles at the back, the wattle windbreak behind the fire.
-      dryingNet(back, AT.netHigh[0], AT.netHigh[1], g - 2, 26);
+      dryingNet(back, backNet, AT.netHigh[0], AT.netHigh[1], g - 2, 26);
       windbreak(back, AT.fire - 16, g - 1, 12, 6);
     }
-    if (n >= 2) shalash(back, glow, AT.hutB, g - 2, 20, 18);
+    if (n >= 2) shalash(huts, glow, AT.hutB, g - 2, 20, 18);
     shalash(huts, glow, AT.hutA, g, 26, 24);
     if (n >= 4) fishVane(huts, AT.vane - 10, g - 1, 30);
     fire(front, glow, AT.fire, g);
     kettle(front, AT.kettle, g);
-    dryingNet(front, AT.net[0], AT.net[1], g, 18);
+    dryingNet(front, frontNet, AT.net[0], AT.net[1], g, 18);
     upturnedBoat(front, AT.boat, g, 20, 7);
     if (n >= 2) fishRack(front, AT.rack, g, 14, 14, false);
     if (n >= 3) {
@@ -205,7 +196,14 @@ const koshi: SpriteGenerator = {
     }
     // The island's dark is silt (upturned boat's tar, the верша's mouth): reed and silt replace ink.
     for (const p of [back, huts, front]) LUH_SICH.soil(p);
-    composeOutlined(buffer, [back.part(1, 1, glow), huts.part(2, 2, glow), front.part(3, 3, glow)], rampSize, {
+    const parts = [
+      back.part(1, 1, glow),
+      backNet.part(4, 4),
+      huts.part(2, 2, glow),
+      front.part(3, 3, glow),
+      frontNet.part(5, 5),
+    ];
+    composeOutlined(buffer, parts, rampSize, {
       drop: 1,
       outlineParts: [1, 2, 3],
       ...(layers.emissive ? { emissive: layers.emissive } : {}),

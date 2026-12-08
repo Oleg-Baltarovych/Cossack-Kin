@@ -496,6 +496,33 @@ export function upturnedBoat(plot: Plot, x: number, ground: number, len: number,
   }
 }
 
+/**
+ * A net's mesh (art-director M5-13): a diagonal lattice of 1-px lines on a 3-px pitch with the background showing
+ * through the holes — one diagonal linen-grey (plaster 2 #a6a2b0), the crossing one grey-tan (silt 2), never
+ * near-white — hung from a darker top cord (wood 1) at `top(x)` with 1-px cork floats (wood 4) every `floatEvery`
+ * px, down to `bottom(x)`. `float(x)` can sink a float (a heavy catch pulls them under). Put it on a plot that is
+ * not outlined, or the outline fills the holes.
+ */
+export function netMesh(
+  plot: Plot,
+  x0: number,
+  x1: number,
+  top: (x: number) => number,
+  bottom: (x: number) => number,
+  float: (x: number) => boolean = () => true,
+  floatEvery = 5,
+): void {
+  for (let x = x0; x <= x1; x++) {
+    const y0 = top(x);
+    plot.set(x, y0, 'wood', 1);
+    if ((x - x0) % floatEvery === 2 && float(x)) plot.set(x, y0 - 1, 'wood', 4);
+    for (let y = y0 + 1; y <= bottom(x); y++) {
+      if ((x + y) % 3 === 0) plot.set(x, y, 'plaster', 2);
+      else if ((x - y + 3000) % 3 === 0) plot.set(x, y, 'silt', 2);
+    }
+  }
+}
+
 /** Козли: a trestle `h` tall — X-crossed legs (wood 3 / wood 2) under a short beam (wood 4). */
 export function trestle(plot: Plot, cx: number, ground: number, h: number): void {
   for (let k = 0; k < h; k++) {

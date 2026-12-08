@@ -1,11 +1,12 @@
 // Сіті на кілках — a net slot on the water of land 2 (plan M5-13 for M5-14; core `netsView`/`netSlotsView`: a slot is
 // `idle`, `set` or `ready`): three willow stakes driven into the protoka, and by the slot's state — `empty` the stakes
-// alone (a free slot), `set` the net strung between them under a rope with cork floats, its mesh going down into the
-// water, `catch` (ready to haul) the floats pulled under in the middle, the mesh bulging with silver fish caught in it.
+// alone (a free slot), `set` the net strung between them under a dark cord with cork floats, a 3-px diagonal mesh (`netMesh`) going
+// down into the water, `catch` (ready to haul) the floats pulled under in the middle and 2–3 silver glints of fish.
 // Seen from the bank a little from above; the water under the waterline is the render's (M5-14), so only what stands
 // above it is drawn. 40×20, pivot = the waterline row's bottom-left. Ramps: wood, plaster, silt (≤ 4, a prop).
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
+import { netMesh } from '../../lib/recipes-luh-yard.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = 40;
@@ -41,34 +42,27 @@ const net: SpriteGenerator = {
       return wl - 10 + sag;
     };
     if (state !== 'empty') {
-      for (let x = (STAKES[0]?.[0] ?? 2) + 2; x < (STAKES[2]?.[0] ?? 36); x++) {
-        const top = ropeAt(x);
-        if (STAKES.some(([sx]) => x === sx || x === sx + 1)) continue;
-        p.set(x, top, 'wood', 2);
-        // Cork floats every 5 px; in the catch the middle ones are under (no float drawn).
-        if (x % 5 === 0 && !(state === 'catch' && top > wl - 9)) p.set(x, top - 1, 'wood', 4);
-        // The mesh: two crossing diagonals every 5 px, linen-grey, wet and darker near the water.
-        for (let y = top + 1; y < wl; y++) {
-          const d = y - top;
-          if ((x + d) % 5 === 0 || (x - d + 40) % 5 === 0) p.set(x, y, 'plaster', y > wl - 3 ? 2 : 3);
-        }
-      }
+      const x0 = (STAKES[0]?.[0] ?? 2) + 2;
+      const x1 = (STAKES[2]?.[0] ?? 36) - 1;
+      // The mesh between the stakes (the stakes are drawn over it), its floats under in the middle when it is full.
+      netMesh(
+        p,
+        x0,
+        x1,
+        ropeAt,
+        () => wl - 1,
+        (x) => !(state === 'catch' && ropeAt(x) > wl - 9),
+      );
       if (state === 'catch') {
-        // Silver fish caught in the mesh, bellies lit, a dark back px; one tail flicking out of the water.
+        // Two or three silver glints of fish caught in the mesh (plaster 4, a plaster 3 body px), no more.
         for (const [fx, fy] of [
-          [10, wl - 4],
-          [15, wl - 2],
-          [23, wl - 3],
-          [28, wl - 5],
-          [32, wl - 2],
+          [11, wl - 3],
+          [24, wl - 4],
+          [31, wl - 2],
         ] as const) {
-          p.set(fx, fy, 'plaster', 5);
-          p.set(fx + 1, fy, 'plaster', 4);
-          p.set(fx + 2, fy, 'silt', 1);
-          p.set(fx + 1, fy - 1, 'silt', 2);
+          p.set(fx, fy, 'plaster', 4);
+          p.set(fx + 1, fy, 'plaster', 3);
         }
-        p.set(21, wl - 1, 'plaster', 5);
-        p.set(22, wl - 2, 'plaster', 4);
       }
     }
     // The stakes: willow poles 2 px (lit left, shaded right), a cut top, darker and wet at the waterline.
