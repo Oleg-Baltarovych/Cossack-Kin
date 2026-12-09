@@ -223,13 +223,15 @@ const LINES: readonly Lines[] = RESETTLE_LINES.flatMap((l) => {
 const STAYS = LINES.filter((l) => l.side !== 'resets');
 const RESETS = LINES.filter((l) => l.side === 'resets');
 
+const CREDITED = LINES.filter((l) => l.side === 'credited');
+
 /**
- * The window's summary (U1): what starts anew first — the loss the player confirms — then what stays, each a flow of
- * names joined by dots (skin `dotList`: a wrapped line never starts or ends with a dot), short enough that «Почнеться
- * заново» stands above the buttons at 360 larger text.
+ * «Почнеться заново / Залишиться» (П2), on the card and in the window alike (art-director M5-15): what starts anew first
+ * — the loss the player confirms — then what stays, each a flow of names joined by dots (skin `dotList`: a wrapped line
+ * never starts or ends with a dot); the rows paid out before the move («credited») in one quiet line under them.
  */
-function Flow() {
-  const { t } = useText();
+function Summary() {
+  const { t, lang } = useText();
   const group = (title: string, side: string, lines: readonly Lines[]) => (
     <div className={styles.group}>
       <h3 className={styles.sub}>{title}</h3>
@@ -238,42 +240,20 @@ function Flow() {
           {lines.map((l, i) => (
             <span key={l.key} className={[skin.dotItem, styles.item].join(' ')}>
               {i > 0 && <span className={skin.dotSep}> · </span>}
-              {l.side === 'credited' ? t('kray.move.credited', { name: t(l.key) }) : t(l.key)}
+              {t(l.key)}
             </span>
           ))}
         </span>
       </p>
     </div>
   );
+  const credited = new Intl.ListFormat(lang, { type: 'conjunction' }).format(CREDITED.map((l) => t(l.key)));
   return (
     <div className={styles.summary}>
       {group(t('kray.move.resets'), 'resets', RESETS)}
       {group(t('kray.move.stays'), 'stays', STAYS)}
-    </div>
-  );
-}
-
-/** «Залишиться / Почнеться заново» (П2): every named `RESETTLE` row; a credited one stays, paid out first. */
-function Summary() {
-  const { t } = useText();
-  return (
-    <div className={styles.summary}>
-      <div>
-        <h3 className={styles.sub}>{t('kray.move.stays')}</h3>
-        <ul className={styles.lines} data-side="stays">
-          {STAYS.map((l) => (
-            <li key={l.key}>{l.side === 'credited' ? t('kray.move.credited', { name: t(l.key) }) : t(l.key)}</li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <h3 className={styles.sub}>{t('kray.move.resets')}</h3>
-        <ul className={styles.lines} data-side="resets">
-          {RESETS.map((l) => (
-            <li key={l.key}>{t(l.key)}</li>
-          ))}
-        </ul>
-      </div>
+      {/* `desc`, not `meta`: the window's panel (wood 1) fails AA for `meta` (ui.md). */}
+      {CREDITED.length > 0 && <p className={styles.desc}>{t('kray.move.creditedNote', { names: credited })}</p>}
     </div>
   );
 }
@@ -350,7 +330,7 @@ function Resettle() {
         >
           <p className={styles.gain}>{t('kray.confirm.regalia', { count: v.regalia })}</p>
           {chest !== '' && <p>{chest}</p>}
-          <Flow />
+          <Summary />
         </ConfirmWindow>
       )}
     </section>

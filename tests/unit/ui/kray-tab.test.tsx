@@ -130,6 +130,15 @@ describe('resettling from «Край» (П1, П2; ADR 018)', () => {
       else expect(resets, field).not.toContain(t('uk', key));
     }
     expect(shown).toContain(t('uk', 'kray.confirm.regalia', { count: preview.regalia }));
+    // The rows paid out before the move: named once, in the quiet line under the summary, not in either flow.
+    const credited = Object.entries(RESETTLE).filter(([, r]) => r.rule === 'credit');
+    expect(credited.length).toBeGreaterThan(0);
+    const stays = dialog.querySelector('[data-side="stays"]')?.textContent ?? '';
+    for (const [field] of credited) {
+      const key = RESETTLE_ROW_KEYS[field as keyof typeof RESETTLE];
+      expect(stays, field).toContain(t('uk', key));
+    }
+    expect(shown).toContain('Спершу буде виплачено:');
     const confirm = within(dialog).getByRole('button', { name: 'Переселитися' });
     act(() => {
       fireEvent.click(confirm);

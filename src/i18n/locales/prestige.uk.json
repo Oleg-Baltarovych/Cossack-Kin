@@ -65,7 +65,7 @@
   "kray.move.noNextLand": "Шлях до моря відкриється в оновленні",
   "kray.move.stays": "Залишиться",
   "kray.move.resets": "Почнеться заново",
-  "kray.move.credited": "{name} — виплатиться першим",
+  "kray.move.creditedNote": "Спершу буде виплачено: {names}.",
   "kray.move.button": "Переселитися",
   "kray.confirm.title": "Переселитися?",
   "kray.confirm.text": "Рід покине край «{from}» і почне край «{land}» з початку. Повернутися не можна.",

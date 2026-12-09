@@ -121,27 +121,6 @@
   white-space: normal;
 }
 
-.lines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: calc(2 * var(--px));
-}
-
-/* A hanging dot: a wrapped line starts under the words, not under the dot. */
-.lines li {
-  position: relative;
-  padding-left: calc(10 * var(--px));
-}
-
-.lines li::before {
-  content: '·';
-  position: absolute;
-  left: calc(3 * var(--px));
-  color: var(--ui-meta);
-}
-
 .gain {
   color: var(--ui-gain);
 }

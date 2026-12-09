@@ -61,7 +61,7 @@
   "kray.move.noNextLand": "The road to the sea opens in an update",
   "kray.move.stays": "Stays",
   "kray.move.resets": "Starts anew",
-  "kray.move.credited": "{name} — paid out first",
+  "kray.move.creditedNote": "Paid out first: {names}.",
   "kray.move.button": "Resettle",
   "kray.confirm.title": "Resettle?",
   "kray.confirm.text": "The kin leaves {from} and starts {land} from scratch. There is no way back.",
