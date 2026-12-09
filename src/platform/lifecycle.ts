@@ -48,10 +48,13 @@ export function driveGame(store: GameStore, options: DriveOptions = {}): () => v
   };
 }
 
-/** One vibration per batch of events the player's action made (SPEC §6.7 Q10); returns the stop function. */
+/**
+ * One vibration per batch of events the player's action made (SPEC §6.7 Q10): never a tick's — «Господар» buys there
+ * (M5-18) — nor a return's or a replaced state's. Returns the stop function.
+ */
 export function startHaptics(store: Pick<GameStore, 'onEvents'>, haptics: Haptics): () => void {
-  return store.onEvents((events) => {
-    const kind = hapticOf(events);
+  return store.onEvents((events, byPlayer) => {
+    const kind = byPlayer ? hapticOf(events) : null;
     if (kind) haptics.pulse(kind);
   });
 }

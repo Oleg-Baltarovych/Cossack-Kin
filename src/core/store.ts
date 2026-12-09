@@ -32,22 +32,24 @@ export interface GameStore {
   onEvent(listener: (event: GameEvent) => void): () => void;
   /**
    * Called once per change that has events, with all of them, after every `onEvent` listener saw them (one action's
-   * claims open one window — M3-12); returns the unsubscribe function.
+   * claims open one window — M3-12); returns the unsubscribe function. `byPlayer` (M5-18): the batch is a player's
+   * action (`dispatch`/`run`) — not a tick (time, «Господар»), a return (`resume`) or a replaced state; feedback meant
+   * for the player's own actions (vibration, SPEC §6.7) reads it.
    */
-  onEvents(listener: (events: readonly GameEvent[]) => void): () => void;
+  onEvents(listener: (events: readonly GameEvent[], byPlayer: boolean) => void): () => void;
 }
 
 export function createStore(initial: GameState): GameStore {
   let state = initial;
   const listeners = new Set<() => void>();
   const eventListeners = new Set<(event: GameEvent) => void>();
-  const batchListeners = new Set<(events: readonly GameEvent[]) => void>();
+  const batchListeners = new Set<(events: readonly GameEvent[], byPlayer: boolean) => void>();
 
-  const commit = (next: GameState, events: readonly GameEvent[]): readonly GameEvent[] => {
+  const commit = (next: GameState, events: readonly GameEvent[], byPlayer = false): readonly GameEvent[] => {
     const changed = next !== state;
     state = next;
     for (const e of events) for (const l of [...eventListeners]) l(e);
-    if (events.length > 0) for (const l of [...batchListeners]) l(events);
+    if (events.length > 0) for (const l of [...batchListeners]) l(events, byPlayer);
     if (changed) for (const l of [...listeners]) l();
     return events;
   };
@@ -77,7 +79,7 @@ export function createStore(initial: GameState): GameStore {
   const run = (apply: (s: GameState, now: number) => ActionResult, now: number): readonly GameEvent[] => {
     const moved = tickCore(state, now);
     const r = apply(moved.state, now);
-    return commit(r.state, [...moved.events, ...r.events]);
+    return commit(r.state, [...moved.events, ...r.events], true);
   };
 
   return {

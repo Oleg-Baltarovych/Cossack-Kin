@@ -9,16 +9,21 @@ import type { Saver } from '../../../src/platform/saves.ts';
 const NOW = 1_780_315_800_000;
 
 function fakeStore(state: GameState) {
-  const listeners = new Set<(events: readonly GameEvent[]) => void>();
+  type Listener = (events: readonly GameEvent[], byPlayer: boolean) => void;
+  const listeners = new Set<Listener>();
   return {
     getState: () => state,
-    onEvents(l: (events: readonly GameEvent[]) => void) {
+    onEvents(l: Listener) {
       listeners.add(l);
       return () => listeners.delete(l);
     },
     /** One commit: all its events in one batch, as the store delivers them. */
     emit: (...events: GameEvent[]) => {
-      for (const l of listeners) l(events);
+      for (const l of listeners) l(events, true);
+    },
+    /** A commit that is not the player's (a tick, a return). */
+    emitByTime: (...events: GameEvent[]) => {
+      for (const l of listeners) l(events, false);
     },
   };
 }
@@ -93,6 +98,18 @@ describe('autosave (SPEC §9.5)', () => {
       store.emit(e);
       expect(saver.saved, e.type).toEqual([state]);
     }
+  });
+
+  it('an important step from a tick (a «Господар» buy reaching a tier, M5-18) saves at once like an action', () => {
+    const state = createInitialState({ seed: 1, now: NOW });
+    const store = fakeStore(state);
+    const saver = spySaver();
+    startAutosave(store, saver);
+    store.emitByTime(
+      { type: 'BuildingUpgraded', id: 'field', from: 9, to: 10 },
+      { type: 'TierReached', zone: 'farm', id: 'field', tier: 1 },
+    );
+    expect(saver.saved).toEqual([state]);
   });
 
   it('a raid that only comes back (time, not the player) waits for the interval', () => {

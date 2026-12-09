@@ -95,6 +95,46 @@ describe('createStore (M1-12)', () => {
     expect(batches).toHaveLength(2);
   });
 
+  it('onEvents: each batch says whether the player made it — not a tick, a resume or a replaced state (M5-18)', () => {
+    const store = createStore(game(1e9));
+    const batches: string[] = [];
+    store.onEvents((es, byPlayer) => batches.push(`${String(byPlayer)}:${es.map((e) => e.type).join()}`));
+    store.dispatch({ type: 'tap' }, T0 + 1000);
+    store.run((s, now) => ({ state: s, events: [{ type: 'Tapped', amount: Big.from(now - now) }] }), T0 + 1100);
+    store.resume(T0 + 2 * 3600_000);
+    store.replace(game(5));
+    expect(batches).toEqual(['true:Tapped', 'true:Tapped', 'false:OfflineApplied', 'false:StateReplaced']);
+    // A tick's own events (here a raid squad coming home) are the tick's, never an action's.
+    const s = game(1e9);
+    const raid = createStore({
+      ...s,
+      army: { infantry: 5 },
+      raids: {
+        ...s.raids,
+        slots: s.raids.slots.map((slot, i) =>
+          i === 0
+            ? {
+                kind: 'running' as const,
+                raid: {
+                  region: 'porohy' as const,
+                  tier: 'm30' as const,
+                  startedAt: T0,
+                  returnAt: T0 + 500,
+                  success: true,
+                  rumor: false,
+                  loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic: null },
+                },
+              }
+            : slot,
+        ),
+      },
+    });
+    const ticks: string[] = [];
+    raid.onEvents((es, byPlayer) => ticks.push(`${String(byPlayer)}:${es.map((e) => e.type).join()}`));
+    raid.tick(T0 + 600);
+    expect(ticks).toEqual(['false:RaidReturned']);
+  });
+
   it('onEvents: replace() delivers [StateReplaced]; listeners added or removed during a delivery act from the next one', () => {
     const store = createStore(game(1e9));
     const calls: string[] = [];

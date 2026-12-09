@@ -392,6 +392,8 @@
     "one": "Its chest waits at the Sich",
     "other": "Their chests wait at the Sich"
   },
+  "ui.nets.notify.title": "Net {n} is full",
+  "ui.nets.notify.body": "Time to haul it in",
   "ui.raids.claimable": "A raid is back",
   "ui.raids.listSep": ", ",
   "ui.percent": "{value}%",

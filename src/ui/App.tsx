@@ -8,8 +8,9 @@ import { startAutosave } from '../platform/autosave.ts';
 import { chunksLoaded } from '../platform/chunkReload.ts';
 import { webHaptics } from '../platform/haptics.ts';
 import { driveGame, startHaptics } from '../platform/lifecycle.ts';
-import { startRaidNotifications } from '../platform/notifications.ts';
+import { startNotifications } from '../platform/notifications.ts';
 import type { WorldApp } from '../render/index.ts';
+import { ALERTS } from './alerts.ts';
 import { connectAppBack } from './backStack.ts';
 import { BootNotice } from './components/BootNotice.tsx';
 import { CoinFlight, type BuildingAt } from './components/CoinFlight.tsx';
@@ -38,7 +39,6 @@ import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pa
 import { appPrefs } from './prefs.ts';
 import { preloadRaidUi, RAID_CHEST } from './raidChunks.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
-import { raidAlertText } from './raidText.ts';
 import { SourcesContext, type HudTopic } from './sources.ts';
 import { EMPTY_QUEUE, shownBeat, storyQueue, type StoryLead } from './storyQueue.ts';
 import { TransferHostContext, type TransferHost } from './transferHost.ts';
@@ -67,18 +67,18 @@ export function App({ game }: { game: Game }) {
   }, [game]);
 
   useEffect(() => {
-    const raids = startRaidNotifications(game.store, game.notifications, raidAlertText, game.now);
-    if (!game.live) return raids.stop;
+    const alerts = startNotifications(game.store, game.notifications, ALERTS, game.now);
+    if (!game.live) return alerts.stop;
     const save = (): void => {
       game.saver.save(game.store.getState());
     };
-    const stopLoop = driveGame(game.store, { now: game.now, onPause: save, onResume: raids.replan });
+    const stopLoop = driveGame(game.store, { now: game.now, onPause: save, onResume: alerts.replan });
     const stopAutosave = startAutosave(game.store, game.saver);
     return () => {
       stopAutosave();
       stopLoop();
       save();
-      raids.stop();
+      alerts.stop();
     };
   }, [game]);
 
