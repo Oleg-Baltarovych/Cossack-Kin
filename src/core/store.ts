@@ -10,6 +10,12 @@ import type { GameEvent } from './events.ts';
 import { resume as resumeCore, tick as tickCore } from './offline.ts';
 import type { GameState } from './state.ts';
 
+/**
+ * Where a batch of events came from (M5-18): a player's action (`dispatch`/`run`), the loop's tick (incl. «Господар»),
+ * a return (`resume`) or a replaced state. Feedback meant for the player's own actions (vibration, SPEC §6.7) reads it.
+ */
+export type EventOrigin = 'action' | 'tick' | 'resume' | 'replace';
+
 export interface GameStore {
   /** The current state; the same object until something changes. */
   getState(): GameState;
@@ -34,20 +40,20 @@ export interface GameStore {
    * Called once per change that has events, with all of them, after every `onEvent` listener saw them (one action's
    * claims open one window — M3-12); returns the unsubscribe function.
    */
-  onEvents(listener: (events: readonly GameEvent[]) => void): () => void;
+  onEvents(listener: (events: readonly GameEvent[], origin: EventOrigin) => void): () => void;
 }
 
 export function createStore(initial: GameState): GameStore {
   let state = initial;
   const listeners = new Set<() => void>();
   const eventListeners = new Set<(event: GameEvent) => void>();
-  const batchListeners = new Set<(events: readonly GameEvent[]) => void>();
+  const batchListeners = new Set<(events: readonly GameEvent[], origin: EventOrigin) => void>();
 
-  const commit = (next: GameState, events: readonly GameEvent[]): readonly GameEvent[] => {
+  const commit = (next: GameState, events: readonly GameEvent[], origin: EventOrigin): readonly GameEvent[] => {
     const changed = next !== state;
     state = next;
     for (const e of events) for (const l of [...eventListeners]) l(e);
-    if (events.length > 0) for (const l of [...batchListeners]) l(events);
+    if (events.length > 0) for (const l of [...batchListeners]) l(events, origin);
     if (changed) for (const l of [...listeners]) l();
     return events;
   };
@@ -62,14 +68,14 @@ export function createStore(initial: GameState): GameStore {
     else if (now - autoFrom >= every) {
       autoFrom = now;
       const r = autoBuyStep(state, now);
-      if (r) return commit(r.state, r.events);
+      if (r) return commit(r.state, r.events, 'tick');
     }
     return [];
   };
 
   const tick = (now: number): readonly GameEvent[] => {
     const r = tickCore(state, now);
-    const events = commit(r.state, r.events);
+    const events = commit(r.state, r.events, 'tick');
     const auto = autoBuy(now);
     return auto.length === 0 ? events : [...events, ...auto];
   };
@@ -77,7 +83,7 @@ export function createStore(initial: GameState): GameStore {
   const run = (apply: (s: GameState, now: number) => ActionResult, now: number): readonly GameEvent[] => {
     const moved = tickCore(state, now);
     const r = apply(moved.state, now);
-    return commit(r.state, [...moved.events, ...r.events]);
+    return commit(r.state, [...moved.events, ...r.events], 'action');
   };
 
   return {
@@ -87,14 +93,14 @@ export function createStore(initial: GameState): GameStore {
       const r = resumeCore(state, now);
       // Back from an absence: the cadence starts again now (nothing bought for the gap).
       autoFrom = now;
-      return commit(r.state, r.events);
+      return commit(r.state, r.events, 'resume');
     },
     run,
     dispatch: (action, now) => run((s, n) => applyAction(s, action, n), now),
     replace(next) {
       // A load or a reset: «Господар» starts its cadence again from the next tick.
       autoFrom = null;
-      commit(next, [{ type: 'StateReplaced' }]);
+      commit(next, [{ type: 'StateReplaced' }], 'replace');
     },
     subscribe(listener) {
       listeners.add(listener);

@@ -3,22 +3,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import type { EventOrigin } from '../../../src/core/store.ts';
 import { SAVE_EVERY_MS, startAutosave } from '../../../src/platform/autosave.ts';
 import type { Saver } from '../../../src/platform/saves.ts';
 
 const NOW = 1_780_315_800_000;
 
 function fakeStore(state: GameState) {
-  const listeners = new Set<(events: readonly GameEvent[]) => void>();
+  type Listener = (events: readonly GameEvent[], origin: EventOrigin) => void;
+  const listeners = new Set<Listener>();
   return {
     getState: () => state,
-    onEvents(l: (events: readonly GameEvent[]) => void) {
+    onEvents(l: Listener) {
       listeners.add(l);
       return () => listeners.delete(l);
     },
     /** One commit: all its events in one batch, as the store delivers them. */
     emit: (...events: GameEvent[]) => {
-      for (const l of listeners) l(events);
+      for (const l of listeners) l(events, 'action');
+    },
+    /** A commit that is not the player's (a tick, a return). */
+    emitFrom: (origin: EventOrigin, ...events: GameEvent[]) => {
+      for (const l of listeners) l(events, origin);
     },
   };
 }
@@ -93,6 +99,19 @@ describe('autosave (SPEC §9.5)', () => {
       store.emit(e);
       expect(saver.saved, e.type).toEqual([state]);
     }
+  });
+
+  it('an important step from a tick (a «Господар» buy reaching a tier, M5-18) saves at once like an action', () => {
+    const state = createInitialState({ seed: 1, now: NOW });
+    const store = fakeStore(state);
+    const saver = spySaver();
+    startAutosave(store, saver);
+    store.emitFrom(
+      'tick',
+      { type: 'BuildingUpgraded', id: 'field', from: 9, to: 10 },
+      { type: 'TierReached', zone: 'farm', id: 'field', tier: 1 },
+    );
+    expect(saver.saved).toEqual([state]);
   });
 
   it('a raid that only comes back (time, not the player) waits for the interval', () => {

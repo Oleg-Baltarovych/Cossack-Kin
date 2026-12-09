@@ -3,6 +3,7 @@
 // `prefs.vibration`; web `navigator.vibrate` where there is one, a no-op elsewhere.
 import { describe, expect, it } from 'vitest';
 import { HAPTICS } from '../../../src/content/juice.ts';
+import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -17,6 +18,7 @@ import {
   type VibrateNavigator,
 } from '../../../src/platform/haptics.ts';
 import { startHaptics } from '../../../src/platform/lifecycle.ts';
+import { moved } from '../core/prestige-states.ts';
 
 const NOW = 1_780_315_800_000;
 
@@ -136,5 +138,29 @@ describe('startHaptics', () => {
     stop();
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, NOW + 3_600_300);
     expect(h.kinds).toEqual(['claim', 'buy']);
+  });
+
+  it('«Господар» buys on ticks without a pulse; a purchase of the player still pulses (SPEC §6.7, M5-18)', () => {
+    const steward = LEGACY_NODES.find((n) => n.effect.kind === 'autoBuy');
+    if (!steward) throw new Error('content: no autoBuy node');
+    const s = moved(7);
+    const store = createStore({
+      ...s,
+      legacyTree: { [steward.id]: 1 },
+      stats: { ...s.stats, legacyRanks: 1 },
+      currencies: { ...s.currencies, ducats: Big.from(1e12) },
+      settings: { ...s.settings, autoBuy: true },
+    });
+    const h = recorder();
+    startHaptics(store, h);
+    const bought: string[] = [];
+    store.onEvents((es) => bought.push(...es.filter((e) => e.type === 'BuildingUpgraded').map((e) => e.type)));
+    const t0 = s.time.lastSeen;
+    let t = t0;
+    while (bought.length < 2 && t < t0 + 3_600_000) store.tick((t += 100));
+    expect(bought).toHaveLength(2);
+    expect(h.kinds).toEqual([]);
+    store.dispatch({ type: 'buyBuilding', id: 'hayfield', mode: 1 }, t + 100);
+    expect(h.kinds).toEqual(['buy']);
   });
 });
