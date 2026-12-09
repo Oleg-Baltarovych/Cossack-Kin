@@ -35,7 +35,7 @@ const problems = (page: Page, selector: string) =>
     const out: string[] = [];
     for (const b of root.querySelectorAll<HTMLElement>('button')) {
       const r = b.getBoundingClientRect();
-      if (r.height < tap - tol || r.width < tap - tol) out.push(`small ${b.textContent ?? ''}: ${String(r.height)}`);
+      if (r.height < tap - tol || r.width < tap - tol) out.push(`small ${b.textContent}: ${String(r.height)}`);
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
