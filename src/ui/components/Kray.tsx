@@ -285,7 +285,8 @@ function Resettle() {
         {t('kray.move.title')}
       </SectionHeading>
       {v.to !== null && <p className={styles.meta}>{t('kray.move.to', { land: landName(text, v.to) })}</p>}
-      <p className={styles.regalia}>
+      {/* Zero is not a gain: muted, not the reward green (art-director M5-15). */}
+      <p className={styles.regalia} data-zero={v.regalia === 0 ? '' : undefined}>
         {t(v.to === null ? 'kray.move.waiting' : 'kray.move.regalia', { count: v.regalia })}
       </p>
       <NextRegalia />

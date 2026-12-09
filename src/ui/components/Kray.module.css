@@ -94,6 +94,10 @@
   color: var(--ui-gain);
 }
 
+.regalia[data-zero] {
+  color: var(--ui-meta);
+}
+
 .sub {
   margin: 0;
   font-size: inherit;
