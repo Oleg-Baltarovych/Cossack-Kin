@@ -2,7 +2,7 @@
 // whether a claim pays, and whether anything waits to be claimed — the UI computes none of it.
 import { describe, expect, it } from 'vitest';
 import { CHORES, QUEST_CHAIN } from '../../../src/content/quests.ts';
-import { STORY_BEATS } from '../../../src/content/story.ts';
+import { STORY_BEATS, storyKeys } from '../../../src/content/story.ts';
 import { applyAction } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import {
@@ -183,7 +183,7 @@ describe('the one-line strip in the sheet (M2-25 review, SPEC §10.3)', () => {
 describe('story beat view (M2-25)', () => {
   it('every beat: its title, text and portrait from content', () => {
     for (const b of STORY_BEATS)
-      expect(storyBeatView(b.id)).toMatchObject({ titleKey: b.titleKey, textKey: b.textKey, portrait: b.portrait });
+      expect(storyBeatView(b.id)).toMatchObject({ ...storyKeys(b.id), portrait: b.portrait });
   });
 
   it('a beat that brings a hero names him (its «До героя», M4-16); any other beat names none', () => {

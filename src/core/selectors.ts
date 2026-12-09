@@ -33,7 +33,7 @@ import { pickStable } from './rng.ts';
 import { AGENT_BUDGET, CART_PERIOD, VILLAGER_GROWTH } from '../content/agents.ts';
 import type { QuestGoal } from '../content/quests.ts';
 import type { Reward } from '../content/rewards.ts';
-import { STORY_BEATS, type PortraitId, type StoryBeatId } from '../content/story.ts';
+import { STORY_BEATS, storyKeys, type PortraitId, type StoryBeatId } from '../content/story.ts';
 import {
   chainQuest,
   choreQuest,
@@ -492,7 +492,7 @@ export function storyBeatView(id: StoryBeatId): StoryBeatView | null {
   const b = STORY_BEATS.find((x) => x.id === id);
   if (!b) return null;
   const hero = b.reward?.kind === 'unlock' ? b.reward.hero : null;
-  return { titleKey: b.titleKey, textKey: b.textKey, portrait: b.portrait, hero, kray: b.trigger.kind === 'bloom' };
+  return { ...storyKeys(b.id), portrait: b.portrait, hero, kray: b.trigger.kind === 'bloom' };
 }
 
 /**

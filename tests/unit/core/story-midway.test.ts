@@ -27,8 +27,6 @@ vi.mock('../../../src/content/story.ts', async (importOriginal) => {
     trigger: { kind: 'storms', count: STORMS_BEFORE + 1 },
     portrait: 'kobzar',
     reward: { kind: 'incomeMinutes', minutes: 10 },
-    titleKey: 'story.test.title',
-    textKey: 'story.test.text',
   };
   return { ...real, STORY_BEATS: [...real.STORY_BEATS, storm] };
 });

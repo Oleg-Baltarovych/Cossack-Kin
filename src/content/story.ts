@@ -68,9 +68,10 @@ export interface StoryBeat {
   readonly trigger: StoryTrigger;
   readonly portrait: PortraitId;
   readonly reward: StoryReward | null;
-  readonly titleKey: string;
-  readonly textKey: string;
 }
+
+/** A beat's title and text keys: `story.<land>.<beat>.title|text` (derived, not stored: each literal pair is start bytes). */
+export const storyKeys = (id: StoryBeatId) => ({ titleKey: `story.${id}.title`, textKey: `story.${id}.text` }) as const;
 
 /** In the order of the discovery calendar (SPEC §2.4); several beats due at once fire in this order. */
 export const STORY_BEATS: readonly StoryBeat[] = [
@@ -80,8 +81,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'start' },
     portrait: 'kobzar',
     reward: null,
-    titleKey: 'story.khortytsia.shore.title',
-    textKey: 'story.khortytsia.shore.text',
   },
   {
     id: 'khortytsia.messenger',
@@ -89,8 +88,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'hired', count: 3 },
     portrait: 'messenger',
     reward: { kind: 'gloryMinutes', minutes: 5 },
-    titleKey: 'story.khortytsia.messenger.title',
-    textKey: 'story.khortytsia.messenger.text',
   },
   {
     id: 'khortytsia.council',
@@ -99,8 +96,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     portrait: 'otaman',
     // Q16 (plan M4): the otaman himself is the reward (the 2 min of glory before M4-04 are gone).
     reward: { kind: 'unlock', hero: 'otaman' },
-    titleKey: 'story.khortytsia.council.title',
-    textKey: 'story.khortytsia.council.text',
   },
   {
     id: 'khortytsia.pokrova',
@@ -109,8 +104,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'sich', id: 'church', level: 1 },
     portrait: 'kobzar',
     reward: { kind: 'gloryMinutes', minutes: 3 },
-    titleKey: 'story.khortytsia.pokrova.title',
-    textKey: 'story.khortytsia.pokrova.text',
   },
   {
     id: 'khortytsia.kobzar',
@@ -119,8 +112,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'building', id: 'tavern', level: 10 },
     portrait: 'kobzar',
     reward: { kind: 'unlock', hero: 'kobzar' },
-    titleKey: 'story.khortytsia.kobzar.title',
-    textKey: 'story.khortytsia.kobzar.text',
   },
   {
     id: 'khortytsia.kharakternyk',
@@ -129,8 +120,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'raidsWon', count: 15 },
     portrait: 'kharakternyk',
     reward: { kind: 'unlock', hero: 'kharakternyk' },
-    titleKey: 'story.khortytsia.kharakternyk.title',
-    textKey: 'story.khortytsia.kharakternyk.text',
   },
   // Land 2 (M5-04, SPEC §2.5). Rewards: гіпотеза (M5-10) — «Вечорниці» 10 min of glory as Q11 says.
   {
@@ -139,8 +128,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'start' },
     portrait: 'otaman',
     reward: null,
-    titleKey: 'story.velykyi-luh.island.title',
-    textKey: 'story.velykyi-luh.island.text',
   },
   {
     id: 'velykyi-luh.fishermen',
@@ -149,8 +136,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'catch', count: 1 },
     portrait: 'messenger',
     reward: { kind: 'incomeMinutes', minutes: 10 },
-    titleKey: 'story.velykyi-luh.fishermen.title',
-    textKey: 'story.velykyi-luh.fishermen.text',
   },
   {
     id: 'velykyi-luh.vechornytsi',
@@ -159,8 +144,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'sich', id: 'special', level: 10 },
     portrait: 'kobzar',
     reward: { kind: 'gloryMinutes', minutes: 10 },
-    titleKey: 'story.velykyi-luh.vechornytsi.title',
-    textKey: 'story.velykyi-luh.vechornytsi.text',
   },
   {
     id: 'velykyi-luh.flood',
@@ -169,8 +152,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'mechanicStep', step: 3 },
     portrait: 'otaman',
     reward: { kind: 'pysanky', n: 3 },
-    titleKey: 'story.velykyi-luh.flood.title',
-    textKey: 'story.velykyi-luh.flood.text',
   },
   {
     id: 'velykyi-luh.bloom',
@@ -179,8 +160,6 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'bloom' },
     portrait: 'kobzar',
     reward: null,
-    titleKey: 'story.velykyi-luh.bloom.title',
-    textKey: 'story.velykyi-luh.bloom.text',
   },
   {
     id: 'khortytsia.bloom',
@@ -189,7 +168,5 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     trigger: { kind: 'bloom' },
     portrait: 'otaman',
     reward: null,
-    titleKey: 'story.khortytsia.bloom.title',
-    textKey: 'story.khortytsia.bloom.text',
   },
 ];
