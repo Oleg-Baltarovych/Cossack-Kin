@@ -9,10 +9,9 @@ import { stripDebugAtlasesPlugin } from './tools/lib/vite-atlases.ts';
 // would get a chunk of its own that startup.spec holds back; in production it is the settings page's lazy chunk. The lazy
 // action groups' reducers (ADR 020: `systems/prestige`, `village-mechanics/nets-actions`) likewise — the hook's
 // `dispatch` routes every action; in production they go with the «Край»/«Сіті» chunks.
-// `platform/analytics` (M5-18): the mock analytics, wired by App.tsx behind `__CK_DEBUG__` only.
 const DEBUG_CHUNK = {
   name: '__debug',
-  test: /\/src\/(ui\/debug\/gameDebug|platform\/(transfer|analytics)|render\/(settings|debug\/(params|modes))|core\/systems\/(prestige|village-mechanics\/nets-actions))\.ts$/,
+  test: /\/src\/(ui\/debug\/gameDebug|platform\/transfer|render\/(settings|debug\/(params|modes))|core\/systems\/(prestige|village-mechanics\/nets-actions))\.ts$/,
   // Only these modules: with their dependencies the group would swallow core into a start-preloaded chunk.
   includeDependenciesRecursively: false,
 };

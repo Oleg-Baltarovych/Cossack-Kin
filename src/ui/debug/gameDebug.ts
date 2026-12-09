@@ -221,7 +221,20 @@ export function installGameDebug(
     },
   };
   window.__CK_GAME__ = handle;
+  // Mock analytics (SPEC §13, M5-18): a lazy chunk of its own, so the test build's start scripts do not grow; events
+  // before it arrives are not logged (a dev mock). Production has none of it (this module is debug-only).
+  let stopAnalytics: (() => void) | null = null;
+  let gone = false;
+  import('../../platform/analytics.ts')
+    .then((a) => {
+      if (!gone) stopAnalytics = a.startAnalytics(store, a.devAnalytics());
+    })
+    .catch((error: unknown) => {
+      console.warn('analytics: the mock did not load', error);
+    });
   return () => {
+    gone = true;
+    stopAnalytics?.();
     if (window.__CK_GAME__ === handle) delete window.__CK_GAME__;
   };
 }

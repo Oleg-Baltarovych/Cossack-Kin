@@ -1,5 +1,6 @@
 // Analytics (SPEC §13; plan M5 Q17, M5-18). Until M9 a mock: `devAnalytics` only logs in dev/test and keeps what it
-// tracked; ui/App.tsx wires it behind `__CK_DEBUG__`, so production has none of this module (`check:dist`: no logs).
+// tracked; the debug hook (`ui/debug/gameDebug.ts` `installGameDebug`, behind `__CK_DEBUG__`) loads it as a lazy
+// chunk, so production has none of this module (`check:dist`: no logs).
 // M5 tracks only the §13 events of the prestige loop, read from the store's events: `village_bloom` (land),
 // `village_move` (from, to, regalia), `legacy_buy` (node, rank), `tribute_claim` (lands). No personal data and no
 // currency amounts (§13). The real SDK (consent first, ADR 006) and the other §13 events come in M9.

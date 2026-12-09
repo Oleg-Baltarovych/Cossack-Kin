@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
-import { devAnalytics, startAnalytics } from '../platform/analytics.ts';
 import { startAutosave } from '../platform/autosave.ts';
 import { chunksLoaded } from '../platform/chunkReload.ts';
 import { webHaptics } from '../platform/haptics.ts';
@@ -83,24 +82,21 @@ export function App({ game }: { game: Game }) {
     };
   }, [game]);
 
-  // Dev/test only (production drops both): the game debug hook and the mock analytics (SPEC §13 events logged, M5-18).
-  useEffect(() => {
-    if (!__CK_DEBUG__) return undefined;
-    const stopDebug = debugModules()?.game.installGameDebug(
-      game.store,
-      game.now,
-      game.notifications,
-      appPrefs(),
-      game.saver,
-      loadSavedLang,
-      loadLandStrings,
-    );
-    const stopAnalytics = startAnalytics(game.store, devAnalytics());
-    return () => {
-      stopDebug?.();
-      stopAnalytics();
-    };
-  }, [game]);
+  useEffect(
+    () =>
+      __CK_DEBUG__
+        ? debugModules()?.game.installGameDebug(
+            game.store,
+            game.now,
+            game.notifications,
+            appPrefs(),
+            game.saver,
+            loadSavedLang,
+            loadLandStrings,
+          )
+        : undefined,
+    [game],
+  );
 
   // The world reads the game through the bridge (render/bridge.ts): events and selectors only. Pixi and the scene are a
   // lazy chunk (M2-04): the HUD and the panel paint first, the world joins when its code and atlases arrive.
