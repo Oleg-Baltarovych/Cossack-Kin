@@ -109,3 +109,14 @@ describe('«До Краю» (M5-15): a land’s Bloom beat leads to «Край»
     expect(shownBeat(q, false)).toMatchObject({ id: 'khortytsia.pokrova', lead: { kind: 'kray' } });
   });
 });
+
+describe('«До сітей» (M5-17): land 2’s start beat leads to the «Сіті» block', () => {
+  it('on its own window; with the fishermen behind it, on the last window', () => {
+    let q = storyQueue(EMPTY_QUEUE, reached('velykyi-luh.island'));
+    expect(shownBeat(q, false)?.lead).toEqual({ kind: 'nets' });
+    q = storyQueue(q, reached('velykyi-luh.fishermen'));
+    expect(shownBeat(q, false)?.lead).toBeNull();
+    q = storyQueue(q, close(q));
+    expect(shownBeat(q, false)).toMatchObject({ id: 'velykyi-luh.fishermen', lead: { kind: 'nets' } });
+  });
+});
