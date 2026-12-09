@@ -236,7 +236,7 @@ function Flow() {
       <p className={[styles.flow, skin.dotList].join(' ')} data-side={side}>
         <span className={skin.dotRow}>
           {lines.map((l, i) => (
-            <span key={l.key} className={skin.dotItem}>
+            <span key={l.key} className={[skin.dotItem, styles.item].join(' ')}>
               {i > 0 && <span className={skin.dotSep}> · </span>}
               {l.side === 'credited' ? t('kray.move.credited', { name: t(l.key) }) : t(l.key)}
             </span>

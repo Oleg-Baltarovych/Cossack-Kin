@@ -114,6 +114,13 @@
   margin: 0;
 }
 
+/* A long name («Здобуте за відсутності — виплатиться першим») wraps inside its token rather than widen the window's
+   body past the screen (a nowrap token set the body's min-content width at 360 larger text). */
+.flow .item {
+  min-width: 0;
+  white-space: normal;
+}
+
 .lines {
   margin: 0;
   padding: 0;
