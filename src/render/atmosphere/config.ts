@@ -759,8 +759,12 @@ export interface FireLight {
  * the watchtower's beacon (M2-09) and the smithy's forge (M2-08) — smaller, in front of the open bay. Every other prop with an `@emissive` frame gets
  * a flat `WINDOW_POOL`.
  */
-export const FIRE_LIGHTS: Readonly<Record<'campfire' | 'forge' | 'watchtower.t3' | 'watchtower.t4', FireLight>> = {
+export const FIRE_LIGHTS: Readonly<
+  Record<'campfire' | 'luh-campfire' | 'forge' | 'watchtower.t3' | 'watchtower.t4', FireLight>
+> = {
   campfire: { rx: 46, ry: 20, alpha: 0.6, color: ['gold', 2], below: -4 },
+  // Land 2's island Sich (M5-14): the same fire in the island's material.
+  'luh-campfire': { rx: 46, ry: 20, alpha: 0.6, color: ['gold', 2], below: -4 },
   forge: { rx: 30, ry: 12, alpha: 0.5, color: ['gold', 2], below: -2 },
   // The watchtower's beacon (M2-09): a small warm halo round the basket high on the tower (generator
   // `watchtowerBeacon`, unit-tested); it replaces the slits' window pool.

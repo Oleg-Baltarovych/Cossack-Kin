@@ -42,16 +42,17 @@ function parseIndex(json: unknown): AtlasEntry[] {
 }
 
 /**
- * The entries of index.json (untrusted JSON) that Pixi loads: the world's own atlases (`WORLD_ATLASES`) and, in a
+ * The entries of index.json (untrusted JSON) that Pixi loads: the world's own atlases (`world`: land 1's
+ * `WORLD_ATLASES`, or another land's list from render/world.ts) and, in a
  * dev/test build (`debug`), the debug ones. The DOM reads its atlases itself (`ui` icons, the raid `map`:
  * ui/atlasSource.ts); loading them here too cost the start decode and GPU memory for textures no scene draws.
  */
-export function pixiAtlases(json: unknown, debug: boolean): AtlasEntry[] {
-  const world: readonly string[] = WORLD_ATLASES;
+export function pixiAtlases(json: unknown, debug: boolean, world: readonly string[] = WORLD_ATLASES): AtlasEntry[] {
   return parseIndex(json).filter((e) => (e.debug ? debug : world.includes(e.name)));
 }
 
-export async function loadAtlases(): Promise<Atlases> {
+/** Loads the world atlases `world` (a land's list, render/world.ts) and, in dev/test, the debug ones. */
+export async function loadAtlases(world: readonly string[] = WORLD_ATLASES): Promise<Atlases> {
   if (!configured) {
     // CSP (M0-12): Pixi's default image loader runs in a Worker built from a blob: URL, which a strict
     // `script-src 'self'` blocks. Decode on the main thread instead (fetch + createImageBitmap).
@@ -60,17 +61,10 @@ export async function loadAtlases(): Promise<Atlases> {
   }
   const response = await fetch(`${ATLAS_DIR}index.json`);
   if (!response.ok) throw new Error(`atlases/index.json: HTTP ${String(response.status)} — run \`pnpm sprites\``);
-  const entries = pixiAtlases(await response.json(), __CK_DEBUG__);
+  const entries = pixiAtlases(await response.json(), __CK_DEBUG__, world);
 
   const urls = new Map(entries.map((e) => [e.name, `${ATLAS_DIR}${e.json}`]));
-  const atlases = await loadSheets(urls, {
-    load: async (url) => {
-      const sheet: unknown = await Assets.load(url);
-      if (!isSpritesheet(sheet)) throw new Error(`atlas "${url}" is not a spritesheet`);
-      return sheet;
-    },
-    unload: (url) => Assets.unload(url),
-  });
+  const atlases = await loadSheets(urls, sheets);
   ATLAS_URLS.set(atlases, [...urls.values()]);
   return atlases;
 }
@@ -79,14 +73,75 @@ export async function loadAtlases(): Promise<Atlases> {
 const ATLAS_URLS = new WeakMap<Atlases, readonly string[]>();
 
 /**
- * Releases a loaded atlas set (its sheets and textures in Pixi's cache): the world app's teardown and the paths where
- * loading succeeded but the start failed afterwards (LUTs, renderer). Fire-and-forget — nothing waits on it.
+ * Releases a loaded atlas set: the world app's teardown and the paths where loading succeeded but the start failed
+ * afterwards (LUTs, renderer). Lands share atlases (M5-14): a sheet is unloaded only when no other world holds it, and
+ * the next load waits for the unload in flight. Resolves once Pixi let go of the sheets (callers need not wait).
  */
-export function unloadAtlases(atlases: Atlases): void {
+export function unloadAtlases(atlases: Atlases): Promise<void> {
   const urls = ATLAS_URLS.get(atlases) ?? [];
   ATLAS_URLS.delete(atlases);
-  if (urls.length > 0) void Assets.unload([...urls]).catch(() => undefined);
+  return sheets.release(urls);
 }
+
+/**
+ * Sheets shared between worlds, counted by URL (M5-14: land 2 loads land 1's atlas too, and a land change can start
+ * the next world while the last one is still being torn down — or, aborted, still loading). A load takes its count
+ * before it waits, so a release elsewhere never unloads a sheet a load is about to return; a release unloads only
+ * sheets nobody holds, and every load waits for the unloads already in flight (Pixi's cache would otherwise hand
+ * back a sheet whose textures are being destroyed).
+ */
+export interface SheetCache<T> extends SheetLoader<T> {
+  readonly release: (urls: readonly string[]) => Promise<void>;
+  /** URLs held now (tests). */
+  readonly held: () => readonly string[];
+}
+
+export function createSheetCache<T>(assets: {
+  readonly load: (url: string) => Promise<T>;
+  readonly unload: (urls: readonly string[]) => Promise<void>;
+}): SheetCache<T> {
+  const refs = new Map<string, number>();
+  let pending: Promise<void> = Promise.resolve();
+  const drop = (urls: readonly string[]): string[] => {
+    const free: string[] = [];
+    for (const url of urls) {
+      const n = (refs.get(url) ?? 0) - 1;
+      if (n > 0) refs.set(url, n);
+      else if (refs.delete(url)) free.push(url);
+    }
+    return free;
+  };
+  const release = (urls: readonly string[]): Promise<void> => {
+    const free = drop(urls);
+    if (free.length === 0) return pending;
+    pending = pending.then(() => assets.unload(free)).catch(() => undefined);
+    return pending;
+  };
+  return {
+    load: async (url) => {
+      refs.set(url, (refs.get(url) ?? 0) + 1);
+      try {
+        await pending;
+        return await assets.load(url);
+      } catch (error) {
+        drop([url]);
+        throw error;
+      }
+    },
+    unload: (url) => release([url]),
+    release,
+    held: () => [...refs.keys()],
+  };
+}
+
+const sheets = createSheetCache<Spritesheet>({
+  load: async (url) => {
+    const sheet: unknown = await Assets.load(url);
+    if (!isSpritesheet(sheet)) throw new Error(`atlas "${url}" is not a spritesheet`);
+    return sheet;
+  },
+  unload: (urls) => Assets.unload([...urls]),
+});
 
 /** How sheets are fetched and released (Pixi `Assets` in the game; a fake in unit tests). */
 export interface SheetLoader<T> {
@@ -120,7 +175,7 @@ export async function loadSheets<T>(
 }
 
 /**
- * The atlases the world draws from (plan M2-09 split, SPEC §12.4): the land's own (buildings, ground, props), the
+ * The atlases land 1's world draws from (plan M2-09 split, SPEC §12.4): the land's own (buildings, ground, props), the
  * people shared by every land, and the sky (clouds, cloud shadows). Pixi batches several textures per draw call, so
  * mixing them in one Y-sorted container costs no extra draw calls (measured in M2-01 and M2-09).
  */

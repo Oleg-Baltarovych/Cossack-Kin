@@ -2,11 +2,14 @@
 // behind `__CK_DEBUG__`, so it is tree-shaken out of production. Any mode outside DEBUG_MODES still
 // returns defaults as a second line of defence. URL values are untrusted (security.md): length-capped,
 // strictly parsed, finite, and only known keys are read.
+import { LANDS, type VillageId } from '../../content/lands.ts';
+import type { WaterLevel } from '../../content/villages/velykyi-luh.ts';
 import { isDebugMode } from './modes.ts';
 import {
   QUALITIES,
   SEASONS,
   WEATHERS,
+  WATERS,
   WINDS,
   ZONES,
   type LineupSet,
@@ -42,10 +45,17 @@ export interface DebugParams {
   readonly lineup: false | LineupSet;
   /** Wind level for shots of calm / storm (M2-29 B3); `null` = the game's wind. */
   readonly wind: Wind | null;
+  /** Land 2's water level for shots of the flood (M5-14); `null` = the game's water. */
+  readonly water: WaterLevel | null;
   /** Fully lit light-map px at the bottom corners of the frame (M4-15a: the grade ↔ light-map mapping, e2e). */
   readonly lightprobe: boolean;
   /** The ui-frame nine-slice page instead of the game (UI-06, ui/debug/FramesPage.tsx). */
   readonly frames: boolean;
+  /**
+   * `?land=<id>` (M5-14): the land of a debug game preset (`state=fresh|rich|showcase|tiers`), and the world's land
+   * when no game is attached; `null` = land 1 (or the game's).
+   */
+  readonly land: VillageId | null;
 }
 
 export const DEBUG_DEFAULTS: DebugParams = {
@@ -62,8 +72,10 @@ export const DEBUG_DEFAULTS: DebugParams = {
   still: false,
   lineup: false,
   wind: null,
+  water: null,
   lightprobe: false,
   frames: false,
+  land: null,
 };
 
 type Parser<T> = (raw: string) => T | undefined;
@@ -151,8 +163,10 @@ export function parseDebugParams(search: string, mode: string): DebugParams {
     still: read('still', parseFlag),
     lineup: read('lineup', parseLineup),
     wind: read('wind', oneOf(WINDS)),
+    water: read('water', oneOf(WATERS)),
     lightprobe: read('lightprobe', parseFlag),
     frames: read('frames', parseFlag),
+    land: read('land', oneOf(LANDS.map((l) => l.id))),
   };
 }
 
@@ -177,6 +191,8 @@ export function toRenderSettings(params: DebugParams): RenderSettings {
     lessMotion: params.still,
     lineup: params.lineup,
     fixedWind: params.wind,
+    fixedWater: params.water,
     lightProbe: params.lightprobe,
+    land: params.land,
   };
 }

@@ -3,6 +3,7 @@
 import { UPDATE_PRIORITY } from 'pixi.js';
 import type { WorldApp } from '../App.ts';
 import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
+import type { VillageId } from '../../content/lands.ts';
 import type { AgentCounts, SquadPhase } from '../agents/sim.ts';
 import { particles } from '../fx/registry.ts';
 import type { RenderSettings } from '../settings.ts';
@@ -49,6 +50,8 @@ export interface DebugStats {
 export interface DebugHandle {
   readonly stats: DebugStats;
   readonly settings: RenderSettings;
+  /** The land whose world this is (M5-14: a move to another land replaces the world and this handle). */
+  readonly land: VillageId;
   /** The building a tap at this client (CSS px) point would hit (M2-13; e2e finds a building to tap with it). */
   readonly plotAt: (clientX: number, clientY: number) => PlotBuilding | null;
   /** Where the player sees a building, or null when it is hidden (M2-29 D, `WorldApp.buildingOnScreen`). */
@@ -94,6 +97,7 @@ export function installDebugTools(world: WorldApp, settings: RenderSettings): ()
   window.__CK__ = {
     stats,
     settings,
+    land: world.land,
     plotAt: (x, y) => world.plotAtClient(x, y),
     buildingAt: (b) => world.buildingOnScreen(b),
   };

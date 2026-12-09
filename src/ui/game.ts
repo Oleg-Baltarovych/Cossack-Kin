@@ -77,7 +77,9 @@ async function loadGame(): Promise<Game> {
     if (d.preset || d.frozen) {
       const seed = d.seed ?? newSeed();
       const now = d.frozen ? () => FROZEN_NOW : Date.now;
-      const base = d.preset ? presetState(d.preset, seed, now(), d.tier) : createInitialState({ seed, now: now() });
+      const base = d.preset
+        ? presetState(d.preset, seed, now(), d.tier, d.land)
+        : createInitialState({ seed, now: now() });
       const state = d.lang ? { ...base, settings: { ...base.settings, lang: d.lang } } : base;
       const saver = createSaver(memoryStorage(), null);
       const sceneTiers =

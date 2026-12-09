@@ -11,6 +11,9 @@
 //                     through their beats (15 raids won by real actions), a few nodes learned and the otaman levelled
 //   ?state=tiers&tier=N — every building at visual tier N (0 = empty plots … 6; the Sich tops out at IV, plan M2-05),
 //                     locked ones too (the church at I–II: the scene ignores unlock conditions); invalid N: the top tier
+//   ?state=luh        — land 2 (M5-14): a floodplain mid game moved from a bloomed Khortytsia — buildings and the Sich
+//                     part built, the nets at step 2 with one net ready and one set (real `setNets`)
+//   ?land=<id>        — the land of `fresh`, `rich` and `tiers` (M5-14: `state=tiers&land=velykyi-luh`); others ignore it
 //   ?freeze           — the game clock stands still (no loop) at FROZEN_NOW, so numbers and the wind are fixed
 //   ?seed=<n>         — the game seed (the same param seeds the cosmetic RNG)
 //   ?lang=uk|en       — the starting language
@@ -21,10 +24,11 @@ import { applyPrestige } from '../../core/systems/prestige.ts';
 import { applyNets } from '../../core/systems/village-mechanics/nets-actions.ts';
 import { advance } from '../../core/advance.ts';
 import { SICH_BUILDINGS } from '../../content/sich.ts';
-import { landOf } from '../../content/lands.ts';
+import { landOf, type VillageId } from '../../content/lands.ts';
+import { SICH_BUILDING_IDS } from '../../content/sich.ts';
 import { Big } from '../../core/big.ts';
 import { withLevels } from '../../core/levels.ts';
-import { createInitialState, LANGS, type GameState, type Lang } from '../../core/state.ts';
+import { createInitialState, freshVillage, LANGS, type GameState, type Lang } from '../../core/state.ts';
 import { newQuests } from '../../core/systems/quests.ts';
 import { dueBeats } from '../../core/systems/story.ts';
 import type { GameStore } from '../../core/store.ts';
@@ -44,7 +48,18 @@ import { MAX_PARAM_LENGTH, parseDebugParams } from '../../render/debug/params.ts
 
 const OFF_FLAGS: readonly string[] = ['0', 'false'];
 
-export const PRESETS = ['fresh', 'rich', 'mid', 'away', 'showcase', 'tiers', 'raids', 'chests', 'culture'] as const;
+export const PRESETS = [
+  'fresh',
+  'rich',
+  'mid',
+  'away',
+  'showcase',
+  'tiers',
+  'raids',
+  'chests',
+  'culture',
+  'luh',
+] as const;
 export type Preset = (typeof PRESETS)[number];
 
 /** `?state=away`: 9 h, over the 8 h offline limit, so the window shows the cap. */
@@ -66,10 +81,20 @@ export interface GameDebug {
   readonly lang: Lang | null;
   /** `?tier=N` for `state=tiers`: 0 … the farm's top tier (TIER_LEVELS.farm.length). */
   readonly tier: number;
+  /** `?land=<id>` (M5-14): the land of `fresh`, `rich` and `tiers`. */
+  readonly land: VillageId;
 }
 
 const TOP_TIER = TIER_LEVELS.farm.length;
-const NO_DEBUG: GameDebug = { preset: null, frozen: false, seed: null, ui: true, lang: null, tier: TOP_TIER };
+const NO_DEBUG: GameDebug = {
+  preset: null,
+  frozen: false,
+  seed: null,
+  ui: true,
+  lang: null,
+  tier: TOP_TIER,
+  land: 'khortytsia',
+};
 
 export function parseGameDebug(search: string, mode: string): GameDebug {
   // Second line of defence (the caller is already behind __CK_DEBUG__): a release mode reads nothing.
@@ -86,7 +111,15 @@ export function parseGameDebug(search: string, mode: string): GameDebug {
   const tier = Array.from({ length: TOP_TIER + 1 }, (_, n) => n).find((n) => String(n) === rawTier);
   if (preset === 'tiers' && tier === undefined)
     console.warn('debug param tier=%o is invalid; using the top tier', rawTier);
-  return { preset, frozen: render.freeze !== false, seed: render.seed, ui, lang, tier: tier ?? TOP_TIER };
+  return {
+    preset,
+    frozen: render.freeze !== false,
+    seed: render.seed,
+    ui,
+    lang,
+    tier: tier ?? TOP_TIER,
+    land: render.land ?? 'khortytsia',
+  };
 }
 
 /** Window onto the game for e2e (dev/test builds only; `pnpm check:dist` fails if it reaches dist/). */
@@ -341,13 +374,87 @@ function withCulture(seed: number, now: number): GameState {
   return s;
 }
 
-/** The state of `preset` at `now` with `seed` (`tier`: the visual tier of `state=tiers`). */
-export function presetState(preset: Preset, seed: number, now: number, tier = TOP_TIER): GameState {
+/** Land 2's mid game (`?state=luh`): levels of the floodplain and the island Sich, the catch at step 2. */
+export const LUH_PRESET = {
+  levels: { hayfield: 32, cattle: 26, bort: 14, smokehouse: 10, reeds: 3, boatyard: 2 },
+  sich: { kurins: 3, walls: 2, maidan: 1, special: 1 },
+  catchTotal: 40,
+  /** The ready net went out this long before `now` (an hour's тоня), the set one this long (four hours'). */
+  readyAgoMin: 75,
+  setAgoMin: 20,
+} as const;
+
+/**
+ * `s` moved to `land` for a debug preset (M5-14): the land's fresh village and purse, its chain from the first step,
+ * and — past land 1 — Khortytsia among the lands of the kin (bloomed at the move, every building at 50, the Sich at 25).
+ */
+export function inLand(s: GameState, land: VillageId): GameState {
+  if (land === s.village.id) return s;
+  const from = landOf(s.village.id);
+  const village = freshVillage(land);
+  const at = s.time.lastSeen;
+  return {
+    ...s,
+    currencies: { ...s.currencies, ducats: Big.from(landOf(land).start.ducats) },
+    village,
+    completedVillages: [
+      {
+        id: from.id,
+        levels: from.buildingIds.map(() => 50),
+        sichLevels: SICH_BUILDING_IDS.map(() => 25),
+        bloomedAt: at,
+      },
+    ],
+    stats: { ...s.stats, resettles: 1 },
+    quests: { ...s.quests, chain: newQuests({ village, stats: s.stats }, s.seed, at, s.settings.tzOffsetMin).chain },
+  };
+}
+
+/** `?state=luh`: land 2's mid game with both nets out — one ready to haul, one set (real `setNets` actions). */
+function withLuh(seed: number, now: number): GameState {
+  const start = now - LUH_PRESET.readyAgoMin * MIN_MS;
+  const s0 = inLand(createInitialState({ seed, now: start }), 'velykyi-luh');
+  const v = s0.village;
+  if (v.id !== 'velykyi-luh') throw new Error('state=luh: not in land 2');
+  let s = played({
+    ...s0,
+    currencies: { ...s0.currencies, ducats: Big.from(2e6), glory: Big.from(900) },
+    village: withLevels(
+      {
+        ...v,
+        sichLevels: { ...v.sichLevels, ...LUH_PRESET.sich },
+        mechanic: { ...v.mechanic, catchTotal: LUH_PRESET.catchTotal },
+      },
+      LUH_PRESET.levels,
+    ),
+    army: { infantry: 8 },
+  });
+  const set = (slot: number, tone: 'h1' | 'h4', at: number): void => {
+    const r = applyNets(s, { type: 'setNets', slot, tone }, at);
+    if (r.events.some((e) => e.type === 'ActionRejected'))
+      throw new Error(`state=luh: setNets ${String(slot)} refused`);
+    s = r.state;
+  };
+  set(0, 'h1', start);
+  set(1, 'h4', now - LUH_PRESET.setAgoMin * MIN_MS);
+  return advance(s, now).state;
+}
+
+/** The state of `preset` at `now` with `seed` (`tier`: the visual tier of `state=tiers`; `land`: see `GameDebug`). */
+export function presetState(
+  preset: Preset,
+  seed: number,
+  now: number,
+  tier = TOP_TIER,
+  land: VillageId = 'khortytsia',
+): GameState {
   if (preset === 'raids') return withRaids(seed, now);
   if (preset === 'chests') return withChests(seed, now);
   if (preset === 'culture') return withCulture(seed, now);
+  if (preset === 'luh') return withLuh(seed, now);
   if (preset === 'away') return applyOffline(presetState('mid', seed, now - AWAY_MS), now).state;
-  const s = createInitialState({ seed, now });
+  const any = createInitialState({ seed, now });
+  const s = preset === 'fresh' || preset === 'rich' || preset === 'tiers' ? inLand(any, land) : any;
   if (preset === 'fresh') return s;
   // Nothing built yet, but a purse for the first buildings (e2e: a purchase puts a building on its empty plot). The
   // welcome beat («Берег Дніпра») counts as seen: its modal (M2-25) would cover the first purchase of every rich shot.

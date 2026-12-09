@@ -9,10 +9,18 @@
 // - `sedge`         the floor of the плавні: dense sedge over a dark wet sward, for the rows at the reed beds' feet;
 // - `silt`, `silt-b` bare silt (мул) the falling water leaves: drying plates with cracks, wet hollows, a heron's
 //                   tracks (a 3-toed «Ψ», ≤ 2 per tile) — what the bank shows at low water;
+// - `sedge-edge`, `-b` the sedge floor giving way to the near meadow (M5-14 review, like land 1's `steppe-edge`): sedge
+//                   above, the `luh` sward below, the lip wandering 2–6 px over the tile (never straight);
+// - `island-shore`  the isle's loam running down to the water (M5-14 review): loam, a sandy beach (earth 4/5), a damp
+//                   band (silt 1) and a wet line (silt 0) on the tile's last rows, over the channel row below;
+// - `sedge-end`, `sedge-edge-end` the sedge rows' right end on the near meadow (M5-14 re-review: they stopped on a
+//                   line at the Sich's seam): the row on the left, the `luh` sward from a ragged seam leaning left;
+// - `island-shore-head` its left end on the meadow (M5-14 re-review): the `luh` sward on the left, the shore from a
+//                   seam that leans 8–12 px over the tile's height and wanders, sand blobs out on the grass;
 // - `island`, `island-b` the island's drier ground (the Sich's isle, «острів-гора»): sandy loam (earth 4/5) with
 //                   sparse tufts, pebbles and bald patches — lighter and warmer than the meadow;
 // - `island-edge`   the meadow (left) giving way to the isle's loam (right) over a wandering seam with grass blobs;
-// - `path`          the floodplain track: the farm path's packed earth, its ruts holding water (water 2/3, a lit
+// - `path`, `-b, -c` the floodplain track: the farm path's packed earth, its ruts holding water (water 2/3, a lit
 //                   px at a puddle's far edge) and silt smeared along the rut lips.
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
@@ -39,6 +47,14 @@ export const LUH_GROUND_VARIANTS = [
   'island-b',
   'island-edge',
   'path',
+  'path-b',
+  'path-c',
+  'sedge-edge',
+  'sedge-edge-b',
+  'island-shore',
+  'island-shore-head',
+  'sedge-end',
+  'sedge-edge-end',
 ] as const;
 type Variant = (typeof LUH_GROUND_VARIANTS)[number];
 
@@ -157,6 +173,14 @@ function paintSilt(plot: Plot, variant: 'silt' | 'silt-b'): void {
 }
 
 function paintIsland(plot: Plot, variant: 'island' | 'island-b'): void {
+  if (variant === 'island-b') {
+    // The same loam half a tile over (M5-14 review: two seeds gave two average values — a hard seam where the
+    // variants met); the shift keeps every value, only the placement of patches, tufts and pebbles moves.
+    const base = new Plot();
+    paintIsland(base, 'island');
+    for (const [key, px] of base.px) plot.set(((key % KEY) + HALF) % W, Math.floor(key / KEY), px.ramp, px.shade);
+    return;
+  }
   const seed = `luh-ground.${variant}`;
   const s = seedOf(seed);
   for (let y = 0; y < H; y++) {
@@ -222,21 +246,124 @@ function paintIslandEdge(plot: Plot): void {
   }
 }
 
-function paintPath(plot: Plot): void {
-  const seed = 'luh-ground.path';
-  pathField(plot, { seed, x: 0, y: 0, w: W, h: H, ruts: [11, 21], grass: { top: 3, bottom: 3 } });
-  // Puddles in the ruts (water 3 on the far px, water 2 under it) and silt smears on the rut lips.
-  const s = seedOf(`${seed}:puddles`);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const px = plot.get(x, y);
-      if (px?.ramp !== 'earth' || px.shade !== 2) continue;
-      if (wrapNoise(x, 0, 16, 1, s) > 0.55) {
+/** Puddles per path variant: some tiles none, none more than two. */
+const PUDDLES = { path: 1, 'path-b': 2, 'path-c': 0 } as const;
+
+function paintPath(plot: Plot, variant: 'path' | 'path-b' | 'path-c'): void {
+  // The track's bed is one (its seams meet); only the puddles differ by variant.
+  pathField(plot, { seed: 'luh-ground.path', x: 0, y: 0, w: W, h: H, ruts: [11, 21], grass: { top: 3, bottom: 3 } });
+  const seed = `luh-ground.${variant}`;
+  // Puddles in the ruts (M5-14 review: runs on both ruts read as lane markings): 0–2 per tile, 3–7 px long at a random
+  // x, one rut each and never over the other's x; water 3 on the far px, water 2 under it, silt on the rut lip.
+  const rng = seededRng(`${seed}:puddles`);
+  const count = PUDDLES[variant];
+  const taken: [number, number][] = [];
+  for (let k = 0; k < count; k++) {
+    const len = 3 + Math.floor(rng() * 5);
+    const x0 = Math.floor(rng() * W);
+    if (taken.some(([a, b]) => x0 < b + 4 && x0 + len > a - 4)) continue;
+    taken.push([x0, x0 + len]);
+    const rut = k % 2 === 0 ? 11 : 21;
+    for (let i = 0; i < len; i++) {
+      const x = (x0 + i) % W;
+      for (let y = rut - 2; y <= rut + 2; y++) {
+        const px = plot.get(x, y);
+        if (px?.ramp !== 'earth' || px.shade !== 2) continue;
         const above = plot.get(x, y - 1);
-        // Rut water in the mid tones (water 2, its far px water 3) — not the bright ones (art-director M5-11 review).
         plot.set(x, y, 'water', above?.ramp === 'water' ? 2 : 3);
         if (above?.ramp === 'earth') plot.set(x, y - 1, 'silt', 1);
       }
+    }
+  }
+}
+
+/**
+ * The sedge floor over the near meadow (M5-14 review): `sedge` above a lip wandering between rows 8 and 22 (2–6 px
+ * swings, two noise scales, wrapping over the tile), the `luh` sward below; the lip row itself is the meadow's dark
+ * shade under its first blades.
+ */
+function paintSedgeEdge(plot: Plot, variant: 'sedge-edge' | 'sedge-edge-b'): void {
+  const sedge = new Plot();
+  paintSedge(sedge);
+  const meadow = new Plot();
+  paintLuh(meadow, variant === 'sedge-edge' ? 'luh-ground.luh' : 'luh-ground.luh-b');
+  const s = seedOf(`luh-ground.${variant}`);
+  const lip = (x: number): number =>
+    15 + Math.round((wrapNoise(x, 0, 16, 1, s) - 0.5) * 8 + (wrapNoise(x, 1, 4, 1, s + 1) - 0.5) * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const src = y < lip(x) ? sedge : meadow;
+      const px = src.get(x, y);
+      if (px) plot.set(x, y, px.ramp, y === lip(x) ? 1 : px.shade);
+    }
+  }
+}
+
+/**
+ * A sedge row's right end (M5-14 re-review): the row (`sedge` or `sedge-edge`) left of a seam that leans from x≈44 at
+ * the top to x≈28 at the foot and wanders ±4 px, the meadow (`luh-c`) right of it, sedge tufts straying past the seam.
+ */
+function paintSedgeEnd(plot: Plot, variant: 'sedge-end' | 'sedge-edge-end'): void {
+  const row = new Plot();
+  if (variant === 'sedge-end') paintSedge(row);
+  else paintSedgeEdge(row, 'sedge-edge');
+  const meadow = new Plot();
+  paintLuh(meadow, 'luh-ground.luh-c');
+  const s = seedOf(`luh-ground.${variant}`);
+  const seam = (y: number): number => 44 - Math.round((y * 16) / H) + Math.round((valueNoise(0, y, 1, 4, s) - 0.5) * 8);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const px = (x < seam(y) ? row : meadow).get(x, y);
+      if (px) plot.set(x, y, px.ramp, px.shade);
+    }
+  }
+  for (let k = 0; k < 3; k++) {
+    const foot = 10 + k * 9;
+    sedgeTuft(plot, Math.min(W - 4, seam(foot) + 3 + k * 2), foot, 5, `luh-ground.${variant}:${String(k)}`, 1);
+  }
+}
+
+/**
+ * The shore's left end (M5-14 re-review: the isle's shore started on a vertical line): the meadow on the left, the
+ * shore from a seam that leans from x≈20 at the top to x≈10 at the water and wanders ±3 px, a few sand blobs (earth 4,
+ * a lit top px) out on the grass — the beach tapering into the meadow.
+ */
+function paintIslandShoreHead(plot: Plot): void {
+  const meadow = new Plot();
+  paintLuh(meadow, 'luh-ground.luh-b');
+  const shore = new Plot();
+  paintIslandShore(shore);
+  const s = seedOf('luh-ground.island-shore-head');
+  const seam = (y: number): number => 20 - Math.round((y * 10) / H) + Math.round((valueNoise(0, y, 1, 6, s) - 0.5) * 6);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const px = (x < seam(y) ? meadow : shore).get(x, y);
+      if (px) plot.set(x, y, px.ramp, px.shade);
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    const cy = 6 + k * 6 + Math.floor(hashAt(k, 0, 'luh-ground.island-shore-head:blob') * 3);
+    const cx = seam(cy) - 3 - Math.floor(hashAt(k, 1, 'luh-ground.island-shore-head:blob') * 4);
+    for (let dx = -1; dx <= 1; dx++) plot.set(cx + dx, cy, 'earth', 4);
+    plot.set(cx, cy - 1, 'earth', 5);
+  }
+}
+
+/** The isle's loam down to the water (M5-14 review): `island` above, a beach, a damp band and a wet line at the foot. */
+function paintIslandShore(plot: Plot): void {
+  const isle = new Plot();
+  paintIsland(isle, 'island');
+  const s = seedOf('luh-ground.island-shore');
+  const beach = (x: number): number => 14 + Math.round(wrapNoise(x, 0, 16, 1, s) * 5);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const b = beach(x);
+      const px = isle.get(x, y);
+      if (y < b) {
+        if (px) plot.set(x, y, px.ramp, px.shade);
+      } else if (y < H - 4) plot.set(x, y, 'earth', wrapNoise(x, y, 4, 2, s + 1) > 0.55 ? 5 : 4);
+      else if (y < H - 1) plot.set(x, y, 'silt', y === H - 4 && wrapNoise(x, 2, 8, 1, s + 2) > 0.5 ? 2 : 1);
+      else plot.set(x, y, 'silt', 0);
     }
   }
 }
@@ -257,7 +384,11 @@ const luhGround: SpriteGenerator = {
     else if (v === 'silt' || v === 'silt-b') paintSilt(plot, v);
     else if (v === 'island' || v === 'island-b') paintIsland(plot, v);
     else if (v === 'island-edge') paintIslandEdge(plot);
-    else paintPath(plot);
+    else if (v === 'sedge-edge' || v === 'sedge-edge-b') paintSedgeEdge(plot, v);
+    else if (v === 'island-shore') paintIslandShore(plot);
+    else if (v === 'island-shore-head') paintIslandShoreHead(plot);
+    else if (v === 'sedge-end' || v === 'sedge-edge-end') paintSedgeEnd(plot, v);
+    else paintPath(plot, v);
     compose(buffer, [plot.part(1, 1)], rampSize, { light: false, occlusion: false });
   },
 };

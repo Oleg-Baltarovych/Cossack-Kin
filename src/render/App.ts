@@ -19,12 +19,14 @@ import {
   UPDATE_PRIORITY,
   type Texture,
 } from 'pixi.js';
-import { KHORTYTSIA_WORLD, type ZoneId } from '../content/villages/khortytsia.layout.ts';
+import type { ZoneId } from '../content/villages/khortytsia.layout.ts';
+import type { VillageId } from '../content/lands.ts';
 import { dayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel } from './atmosphere/emissive.ts';
 import { createGrading, gradeCycle, loadLuts } from './atmosphere/grading.ts';
 import { createLightMap } from './lightMap.ts';
-import { frame, frameLookup, loadAtlases, unloadAtlases, WORLD_ATLASES, type Atlases } from './atlases.ts';
+import { frame, frameLookup, loadAtlases, unloadAtlases, type Atlases } from './atlases.ts';
+import type { LandWorld } from './world.ts';
 import { framedY, layerOffset, levelView, revealY, skyShift, split } from './camera.ts';
 import { skyPixel } from './atmosphere/skyPaint.ts';
 import {
@@ -73,8 +75,6 @@ import { shakeOffset } from './fx/shake.ts';
 import type { PlotBuilding } from '../content/villages/khortytsia.layout.ts';
 import { computeViewport, worldTargetSize, type Viewport, type ZoomLevel } from './viewport.ts';
 
-/** The continuous world of land 1 (plan M2-01): farm → suburb → Sich; `?zone=` only places the camera. */
-const WORLD = KHORTYTSIA_WORLD;
 /** SPEC §9.2: 30 fps idle / 60 interactive — fixed at 60 until the interaction-driven switch (M2). */
 export const TARGET_FPS = 60;
 
@@ -128,6 +128,8 @@ export interface WorldApp {
   litFigures(): number;
   /** The seed of the cosmetic RNG and the agents (`?seed`, else random per session). */
   readonly seed: number;
+  /** The land whose world this is (M5-14: another land = another world app). */
+  readonly land: VillageId;
   /**
    * Calls `listener` with the zone under the view's centre now and whenever the camera settles in another one
    * (with hysteresis, M2-02: the panel tab follows the camera); returns the unsubscribe function.
@@ -178,17 +180,21 @@ export interface WorldApp {
 /** Which app currently owns `body[data-ready]` (StrictMode can run two apps back to back). */
 let readyOwner: object | null = null;
 
-export async function createWorldApp(host: HTMLElement, settings: RenderSettings): Promise<WorldApp> {
+/**
+ * The world of one land (`land`: its layout and atlases, render/world.ts) — farm → suburb → Sich, one continuous world
+ * (plan M2-01); `?zone=` only places the camera. A move to another land (M5-14) destroys this app and builds the next.
+ */
+export async function createWorldApp(host: HTMLElement, settings: RenderSettings, land: LandWorld): Promise<WorldApp> {
   TextureSource.defaultOptions.scaleMode = 'nearest';
   host.style.background = rampCss('ink', 0);
 
   // Atlases and LUTs first, so the first frame already has everything. A failed load releases what did load (a partial
   // atlas set inside loadAtlases; the whole set when the LUTs fail).
-  const [atlasesLoad, lutsLoad] = await Promise.allSettled([loadAtlases(), loadLuts(settings.weather)]);
+  const [atlasesLoad, lutsLoad] = await Promise.allSettled([loadAtlases(land.atlases), loadLuts(settings.weather)]);
   if (atlasesLoad.status === 'rejected') throw atlasesLoad.reason;
   const atlases = atlasesLoad.value;
   if (lutsLoad.status === 'rejected') {
-    unloadAtlases(atlases);
+    void unloadAtlases(atlases);
     throw lutsLoad.reason;
   }
   const luts = lutsLoad.value;
@@ -210,7 +216,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     // The canvas is not in the page yet; a renderer created before the failure still holds a GL context — release it
     // (a retry creates a new one). Pixi types `renderer` as always set, but it is unset when renderer creation threw.
     if ((app as { renderer?: unknown }).renderer) app.destroy({ removeView: true }, { children: true });
-    unloadAtlases(atlases);
+    void unloadAtlases(atlases);
     throw error;
   }
 
@@ -222,7 +228,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
   };
   // The atlases go last, after the app and every sprite that drew from them.
   disposers.push(() => {
-    unloadAtlases(atlases);
+    void unloadAtlases(atlases);
   });
   disposers.push(() => {
     app.destroy({ removeView: true }, { children: true });
@@ -265,7 +271,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       graded.filters = [];
       graded.destroy();
     });
-    const layout = WORLD;
+    const layout = land.layout;
     // One seed for the cosmetic RNG and the agents (`?seed` in dev/test, else random): frozen frames repeat.
     const seed = settings.seed ?? Math.floor(Math.random() * 2 ** 32);
     /**
@@ -278,7 +284,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     // People on the path graph (M2-16, M2-18): a pure pool stepped in whole ticks on the animation clock, never game
     // state; made on the first frame, so villagers start where that hour and the buildings standing put them. Made
     // once per world: a resize (`applyViewport`) only re-lays the layers and never touches the driver, so nobody
-    // jumps; there is one land today — switching lands (M5) must tear the world down and build a new one.
+    // jumps; a move to another land (M5-14) tears the whole app down and builds the next land's.
     const agents = createAgentDriver(
       (ctx) => createAgents(layout.paths, layout.agents, AGENT_BUDGET, seed, ctx, layout.raid),
       stepCap(settings.frozenAt !== null),
@@ -298,7 +304,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     };
     // The visitors' timetable (M2-21): the core's, on the game's seed and time, read through the scene's feed.
     const visits = createVisitClock(settings.frozenAt !== null);
-    const worldFrames = frameLookup(atlases, WORLD_ATLASES);
+    const worldFrames = frameLookup(atlases, land.atlases);
     const findFrame = (name: string): Texture | null => worldFrames.get(name) ?? null;
     const sceneFrame = (name: string): Texture => {
       const texture = worldFrames.get(name);
@@ -413,7 +419,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     const upscale = new Sprite({ texture: worldRT, label: 'upscale', roundPixels: true });
     app.stage.addChild(upscale);
 
-    const anchorX = (zone: ZoneId): number => WORLD.zones.find((z) => z.id === zone)?.anchorX ?? 0;
+    const anchorX = (zone: ZoneId): number => layout.zones.find((z) => z.id === zone)?.anchorX ?? 0;
     // Camera (M2-02): drag, inertia, glides — pure motion state (camera/motion.ts), stepped once per frame.
     let motion = createMotion(settings.camX ?? anchorX(settings.zone));
     /** `?lineup` stands from the start camera's left edge (dev/test). */
@@ -423,9 +429,11 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     const zoneListeners = new Set<(zone: ZoneId) => void>();
     let zone: ZoneId | null = null;
     let settled = true;
-    /** `?wind=` (dev/test) pins the wind strength over whatever the game's wind is. */
-    const withWind = (next: SceneState): SceneState =>
-      settings.fixedWind === null ? next : { ...next, wind: WIND_STRENGTH[settings.fixedWind] };
+    /** `?wind=` (dev/test) pins the wind strength over whatever the game's wind is; `?water=` land 2's water (M5-14). */
+    const withWind = (next: SceneState): SceneState => {
+      const windy = settings.fixedWind === null ? next : { ...next, wind: WIND_STRENGTH[settings.fixedWind] };
+      return settings.fixedWater === null ? windy : { ...windy, water: settings.fixedWater };
+    };
     let scene: SceneState = withWind(DEFAULT_SCENE);
     // The scene drawn in the last frame (a building under scaffolding is still empty there): what a tap hits.
     let drawn: SceneState = DEFAULT_SCENE;
@@ -464,7 +472,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       canvas.style.height = `${String(vp.deviceH / dpr)}px`;
       worldRT.resize(target.width, target.height, 1);
       lightMap.resize(target.width, target.height, horizonY(target.height));
-      const size = { viewW: target.width, viewH: target.height, worldW: WORLD.width };
+      const size = { viewW: target.width, viewH: target.height, worldW: layout.width };
       for (const layer of layers) layer.resize(size);
       post.resize(size);
       water.resize(target.width, target.height, horizonY(target.height));
@@ -479,7 +487,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     // out for the normal level; the closer level only shows a window of worldRT at scale + 1 (upscale sprite), so
     // culling, water, light shafts and the draw-call count are those of the normal level.
     const cameraView = (): CameraView => ({
-      levels: [levelView(vp, 0, WORLD.width), levelView(vp, 1, WORLD.width)],
+      levels: [levelView(vp, 0, layout.width), levelView(vp, 1, layout.width)],
       lessMotion,
     });
     if (settings.zoom === 1) {
@@ -493,7 +501,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       const s = vp.scale + motion.level;
       lastCam = { ...split(motion.x, s), scale: s, y: Math.round(motion.y), level: motion.level };
     }
-    zone = zoneAt(WORLD.zones, motion.x + cameraView().levels[motion.level].viewW / 2, null, CAMERA.zoneHysteresisPx);
+    zone = zoneAt(layout.zones, motion.x + cameraView().levels[motion.level].viewW / 2, null, CAMERA.zoneHysteresisPx);
 
     // Runs at NORMAL priority, i.e. before Application's own stage render (LOW).
     const renderWorld = (): void => {
@@ -507,7 +515,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       // The tab follows the camera once it has settled (not during a drag, coast, glide or pinch).
       const nowSettled = isSettled(motion);
       if (nowSettled && !settled) {
-        const next = zoneAt(WORLD.zones, motion.x + lv.viewW / 2, zone, CAMERA.zoneHysteresisPx);
+        const next = zoneAt(layout.zones, motion.x + lv.viewW / 2, zone, CAMERA.zoneHysteresisPx);
         if (next && next !== zone) {
           zone = next;
           for (const l of [...zoneListeners]) l(next);
@@ -831,6 +839,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       litFigures: () => lightMap.lit(),
       lastGlint: () => (lastGlint ? { x: lastGlint.x, ageMs: performance.now() - lastGlint.bornMs } : null),
       seed,
+      land: land.land,
       onZoneChange: (listener) => {
         zoneListeners.add(listener);
         if (zone) listener(zone);

@@ -3,8 +3,9 @@
 // vent. Art-director M5-12: one soft column, no outline and no dark px inside (land 1's `smoke` has none) — 2–3 px
 // wide at the vent, widening upward; it rolls in lobes of 6 rows that bulge alternately left and right and drift
 // right with the air, the lobes climbing 2 px a frame (12 frames, a seamless loop). Tones: plaster 3 at the vent, the
-// brightest (plaster 4, a plaster 5 lit left edge) mid-column, cooling into stone 4/3 at the top; the top 7 rows thin
-// out in a growing checker dither (binary alpha: the puffs live in the graded world, art.md). 20×28, pivot at the vent
+// brightest (plaster 5 in the column's middle, plaster 4 around it) mid-column, cooling into stone 4/3 at the top; the top
+// 7 rows thin out irregularly (a px hash, no checker — M5-14 review; binary alpha: the puffs live in the graded world,
+// art.md). 20×28, pivot at the vent
 // (bottom centre); 12 frames @ 6 fps.
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
@@ -20,6 +21,12 @@ const TALL = 26;
 const LOBE = 6;
 /** A lobe's bulge by row within it (whole px). */
 const BULGE = [0, 1, 2, 2, 1, 0] as const;
+/** A stable 0..1 hash of a px (no RNG: frames must loop). */
+const hash = (x: number, y: number): number => {
+  let n = Math.imul(x + 101, 374761393) ^ Math.imul(y + 977, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+};
 
 const luhSmoke: SpriteGenerator = {
   atlas: 'velykyi-luh',
@@ -42,20 +49,23 @@ const luhSmoke: SpriteGenerator = {
       const x1 = Math.round(CX + drift + half + (side > 0 ? bulge : 0));
       const t = k / TALL;
       const top = TALL - k <= 7;
+      const mid = (x0 + x1) / 2;
+      const halfW = Math.max(1, (x1 - x0) / 2);
       for (let x = x0; x <= x1; x++) {
         if (top) {
-          // Top: a checker that grows sparser toward the tip.
-          const keep = TALL - k > 4 ? (x + y) % 2 === 0 : (x + y) % 4 === 0;
-          if (!keep) continue;
+          // Top (M5-14 review: a checker read as regular hatching): px thin out irregularly toward the tip, by a hash
+          // of the px in the smoke's own rows (it climbs with the lobes, so the pattern rolls with them).
+          const keepShare = (TALL - k) / 9;
+          if (hash(x - drift, s % (LUH_SMOKE_FRAMES * 2)) > keepShare) continue;
         }
-        const edgeLit = x === x0;
+        // The lightest tone in the middle of the column (M5-14 review), cooler toward both edges.
+        const core = Math.abs(x - mid) / halfW < 0.45;
         const edgeShade = x === x1 && x1 - x0 >= 3;
-        // Band edges dithered over 3 rows (checker), so the tones blend instead of stepping.
-        const tt = t + ((x + y) % 2 === 0 ? 0.06 : -0.06);
+        const tt = t + (hash(x - drift, (s % (LUH_SMOKE_FRAMES * 2)) + 7) - 0.5) * 0.12;
         let ramp: 'plaster' | 'stone' = 'plaster';
         let shade = edgeShade ? 2 : 3;
-        if (tt > 0.2 && tt < 0.6) shade = edgeLit ? 5 : edgeShade ? 3 : 4;
-        else if (tt >= 0.6) [ramp, shade] = ['stone', edgeLit ? 5 : edgeShade ? 3 : 4];
+        if (tt > 0.2 && tt < 0.6) shade = core ? 5 : edgeShade ? 3 : 4;
+        else if (tt >= 0.6) [ramp, shade] = ['stone', core ? 5 : edgeShade ? 3 : 4];
         p.set(x, y, ramp, shade);
       }
     }

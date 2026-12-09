@@ -15,7 +15,9 @@ export function cullByX(into: Container, x0: number, x1: number): void {
     const w = child.texture.orig.width;
     // An anchored sprite (or a mirrored walker) reaches up to a full width either side of its pivot.
     const anchored = child.anchor.x > 0;
-    const left = into.x + child.x - (anchored ? w : 0);
+    // A tile mirrored by `scale.x = -1` (land 2's channel ends, M5-14) is placed at its right edge and spans to its left.
+    const mirrored = child.scale.x < 0;
+    const left = into.x + child.x - (anchored || mirrored ? w : 0);
     const on = overlapsX(left, anchored ? 2 * w : w, x0, x1);
     if (child.renderable !== on) child.renderable = on;
   }

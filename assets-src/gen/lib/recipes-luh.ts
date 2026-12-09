@@ -114,7 +114,9 @@ export function waterBody(plot: Plot, spec: WaterSpec): void {
       for (let i = 0; i < len; i++) {
         const x = x0 + mod(start - x0 + i, x1 - x0);
         if (!inside(x, y)) continue;
-        plot.set(x, y, 'water', state === 1 && len >= 5 && i === 1 ? 6 : lit);
+        // A water-6 px in every dash's lit phases (M5-14 review: the night grade sank the channel into the meadow;
+        // the brightest px keep a few moonlit glints).
+        plot.set(x, y, 'water', state !== 2 && i === 1 ? 6 : lit);
       }
       const tx = x0 + mod(start - x0 + len, x1 - x0);
       if (state !== 0 && inside(tx, y + 1)) plot.set(tx, y + 1, 'water', 2);

@@ -1,6 +1,6 @@
 // Root DOM UI: the Pixi world canvas with the HUD and the bottom panel over it (SPEC §6.1). The game was loaded before
 // React started (ui/game.ts, main.tsx); here it runs: the loop while the page is visible, autosave, the world.
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
 import type { HeroId } from '../content/heroes.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
@@ -99,15 +99,28 @@ export function App({ game }: { game: Game }) {
 
   // The world reads the game through the bridge (render/bridge.ts): events and selectors only. Pixi and the scene are a
   // lazy chunk (M2-04): the HUD and the panel paint first, the world joins when its code and atlases arrive.
+  // One world per land (M5-14): a move to another land (`Resettled`, or an imported save of another land) tears the
+  // world down — its atlases released — and starts the new land's, which comes up quiet (no `StateReplaced` parade).
+  const subscribe = useCallback((listener: () => void) => game.store.subscribe(listener), [game]);
+  const land = useSyncExternalStore(subscribe, () => game.store.getState().village.id);
   const startWorld = useCallback<StartWorld<WorldApp>>(
     async (host, signal) => {
       const render = await import('../render/index.ts');
       chunksLoaded();
       return signal.aborted
         ? null
-        : render.startWorld(host, game.store, game.sceneTiers, game.sceneVariants, game.sceneVisitors, lessMotion());
+        : render.startWorld(
+            host,
+            game.store,
+            game.sceneTiers,
+            game.sceneVariants,
+            game.sceneVisitors,
+            lessMotion(),
+            signal,
+          );
     },
-    [game],
+    // `land` only restarts the world: startWorld reads the land from the store.
+    [game, land],
   );
   const { world, failed, retry } = useWorld(hostRef, startWorld);
   // «Менше руху» live (UI-03): the world follows every flip of the page's answer (prefs ⊕ system ⊕ `?still`).

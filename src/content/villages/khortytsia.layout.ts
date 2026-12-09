@@ -62,13 +62,55 @@ export type GroundTile =
   | 'rampart'
   | 'ditch'
   | 'steppe'
-  | 'steppe-edge';
+  | 'steppe-edge'
+  // Land 2 (atlas `velykyi-luh`, M5-11; M5-14): the floodplain's tiles, and the channel whose look follows the water.
+  | 'luh-meadow'
+  | 'luh'
+  | 'luh-path'
+  | 'sedge'
+  | 'silt'
+  | 'island'
+  | 'island-edge'
+  | 'protoka'
+  | 'protoka-end'
+  | 'flood-edge'
+  | 'flood-lip'
+  | 'flood-sheet'
+  | 'flood-edge-end'
+  | 'flood-sheet-end'
+  | 'flood-lip-end'
+  | 'sedge-edge'
+  | 'island-shore'
+  | 'island-shore-head'
+  | 'sedge-end'
+  | 'sedge-edge-end'
+  | 'flood-cap';
+
+/**
+ * A band's end column (M5-14 review): `tile` (mirrored with `flip` — the channel's silted head turned round); in flood
+ * `dry` under the `flood` overlay (mirrored with `floodFlip`), so the drowned row ends on a rounded shore too.
+ */
+export interface RowCap {
+  readonly tile: GroundTile;
+  readonly flip?: boolean;
+  readonly dry?: GroundTile;
+  readonly flood?: GroundTile;
+  readonly floodFlip?: boolean;
+}
 
 export interface GroundRow {
   readonly tile: GroundTile;
   /** Rows below the horizon where this band starts; bands are whole tiles (multiples of 32) tall. */
   readonly top: number;
   readonly h: number;
+  /** Land 2 (M5-14): the flood overlay laid over the band's tile while the water is in flood (its edge, sheet or lip). */
+  readonly flood?: GroundTile;
+  /**
+   * The band's cap in its segment's first / last column (land 2, M5-14 review): where a channel, a flood or a shore
+   * row ends inside the world it ends on a cap, never on a vertical cut at a zone seam (`luh-layout.test.ts`).
+   */
+  readonly head?: RowCap;
+  readonly end?: RowCap;
   /** A band that belongs to a plot (the maidan, the rampart): `alt` (default: the layout's `fill`) while it is empty. */
   readonly plot?: BandPlot;
   readonly alt?: GroundTile;
@@ -160,7 +202,8 @@ export interface Prop {
     | 'kovyla.b'
     | 'sorrel.a'
     | 'sorrel.b'
-    | 'kurgan';
+    | 'kurgan'
+    | LuhSprite;
   /** Pivot (bottom-centre of the ground row the prop stands on), world x. */
   readonly x: number;
   /** Pivot y below the horizon; also the Y-sort key. */
@@ -197,6 +240,45 @@ export interface SmokeVent {
 
 /** Tier numbers of the farm generators' variants (`field.t1` … `field.t6`). */
 type TierNo = 1 | 2 | 3 | 4 | 5 | 6;
+type SichTierNo = 1 | 2 | 3 | 4;
+
+/**
+ * Land 2's sprites (atlas `velykyi-luh`, M5-11…13; placed by velykyi-luh.layout.ts, M5-14): its buildings by tier, the
+ * island Sich (`luh-` + land 1's Sich stems: the same generators, another material), the floodplain's plants, the boat
+ * and the buildings' add-ons.
+ */
+export type LuhSprite =
+  | `${'hayfield' | 'cattle' | 'bort' | 'smokehouse' | 'reeds' | 'boatyard' | 'ferry' | 'fishmarket'}.t${TierNo}`
+  | `koshi.t${SichTierNo}`
+  | `luh-palisade.h${0 | 1 | 2 | 3}`
+  | `luh-wall-tower.t${2 | 3 | 4}`
+  | `luh-brama.t${2 | 4}`
+  | `luh-pokrova.t${2 | 3 | 4}`
+  | `luh-treasury.t${SichTierNo}`
+  | 'luh-gate'
+  | 'luh-church'
+  | 'luh-belfry'
+  | 'luh-kurin'
+  | 'luh-kurin-b'
+  | 'luh-kurin-c'
+  | 'luh-koshovyi'
+  | 'luh-cannon'
+  | 'luh-flagpole'
+  | 'luh-banner'
+  | 'luh-kazan'
+  | 'luh-campfire'
+  | 'luh-willow'
+  | `luh-flora.${'iris' | 'sedge' | 'rack'}`
+  | 'luh-boat'
+  | 'plavni.a'
+  | 'plavni.b'
+  | 'plavni.edge'
+  | 'luh-cow.a'
+  | 'luh-cow.b'
+  | 'luh-smoke'
+  | 'bort-bees'
+  | 'ferry-sign'
+  | `luh-gilt.${'bell' | 'fish' | 'scales' | 'boat' | 'jug'}`;
 
 export type Animate =
   | {
@@ -489,6 +571,17 @@ export interface River {
   readonly bank?: readonly number[];
   /** Rows where a boulder stands on the waterline at the river's end (the `bank` decal draws it, water foams at it). */
   readonly rocks?: readonly number[];
+  /**
+   * The frame stem of the near bank strip under the last water row (default `shore`); land 2's `luh-bank` takes the
+   * water level (`luh-bank.<level>`, M5-14).
+   */
+  readonly shore?: 'shore' | 'luh-bank';
+}
+
+/** A net slot on the water (land 2, M5-14): where slot i's stakes stand; its look follows the slot (render). */
+export interface NetSpot {
+  readonly x: number;
+  readonly ground: number;
 }
 
 /** The whole settlement as one continuous world (plan M2-01, §0 «Неперервний світ»): world x everywhere. */
@@ -517,6 +610,8 @@ export interface WorldLayout {
   readonly boats: readonly Boat[];
   /** Back to front; x in each plane's layer space (parallax 0.2 / 0.5), covering the whole world's pan. */
   readonly farPlanes: readonly FarPlane[];
+  /** The net slots' stakes on the water, by slot (land 2, M5-14); absent = a land without nets. */
+  readonly nets?: readonly NetSpot[];
 }
 
 /** Bees over the hives: 4 frames @ 8 fps (SPEC §6.5 idle animation), in front of the hives, by day only. */
@@ -1379,7 +1474,7 @@ export const KHORTYTSIA_SICH: ZoneScene = {
 
 /** Places zones edge to edge from x = 0: zone-local x → world x (foreground x by the foreground's parallax). */
 export function composeWorld(
-  base: Pick<WorldLayout, 'river' | 'farPlanes' | 'agents' | 'raid'> & {
+  base: Pick<WorldLayout, 'river' | 'farPlanes' | 'agents' | 'raid' | 'nets'> & {
     /** Path edges between zones (node ids are world-wide). */
     readonly links: PathGraph['edges'];
   },

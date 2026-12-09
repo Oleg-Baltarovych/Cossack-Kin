@@ -28,6 +28,7 @@ import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import { popSize } from '../fx/construction.ts';
 import { plotShown } from '../scene.ts';
 import type { VisualTiers } from '../../core/selectors.ts';
+import type { WaterLevel } from '../../content/villages/velykyi-luh.ts';
 import { cloudShadowLevel, emissiveLevel, keyLevel } from '../atmosphere/emissive.ts';
 import type { Quality, Weather } from '../settings.ts';
 import { cycleFrame, swayFrame } from '../sway.ts';
@@ -78,32 +79,81 @@ export function propFrames(sprite: string): { base: string; shadow: string; emis
   return { base: `${sprite}/idle/00`, shadow: stem('shadow'), emissive: stem('emissive') };
 }
 
-/** Seeded variants per tile kind (the ground generator's `variants`); one is picked per tile position. */
+/**
+ * Seeded variants per tile kind (the ground generator's `variants`, frame stems); one is picked per tile position.
+ * `{water}` in a stem is the water level (land 2's channel, M5-14).
+ */
 const TILE_VARIANTS: Readonly<Record<GroundTile, readonly string[]>> = {
-  meadow: ['meadow'],
-  grass: ['grass', 'grass-b', 'grass-c'],
-  path: ['path'],
-  earth: ['earth', 'earth-b', 'earth-c'],
-  val: ['val'],
-  maidan: ['maidan', 'maidan-b', 'maidan-c'],
-  'maidan-end': ['maidan-end'],
-  road: ['road'],
-  trodden: ['trodden', 'trodden-b', 'trodden-c'],
-  moat: ['moat'],
-  rampart: ['rampart'],
-  ditch: ['ditch'],
-  steppe: ['steppe', 'steppe-b', 'steppe-c'],
-  'steppe-edge': ['steppe-edge', 'steppe-edge-b', 'steppe-edge-c'],
+  meadow: ['ground.meadow'],
+  grass: ['ground.grass', 'ground.grass-b', 'ground.grass-c'],
+  path: ['ground.path'],
+  earth: ['ground.earth', 'ground.earth-b', 'ground.earth-c'],
+  val: ['ground.val'],
+  maidan: ['ground.maidan', 'ground.maidan-b', 'ground.maidan-c'],
+  'maidan-end': ['ground.maidan-end'],
+  road: ['ground.road'],
+  trodden: ['ground.trodden', 'ground.trodden-b', 'ground.trodden-c'],
+  moat: ['ground.moat'],
+  rampart: ['ground.rampart'],
+  ditch: ['ground.ditch'],
+  steppe: ['ground.steppe', 'ground.steppe-b', 'ground.steppe-c'],
+  'steppe-edge': ['ground.steppe-edge', 'ground.steppe-edge-b', 'ground.steppe-edge-c'],
+  'luh-meadow': ['luh-ground.meadow'],
+  luh: ['luh-ground.luh', 'luh-ground.luh-b', 'luh-ground.luh-c'],
+  'luh-path': ['luh-ground.path', 'luh-ground.path-b', 'luh-ground.path-c'],
+  sedge: ['luh-ground.sedge'],
+  silt: ['luh-ground.silt', 'luh-ground.silt-b'],
+  island: ['luh-ground.island', 'luh-ground.island-b'],
+  'island-edge': ['luh-ground.island-edge'],
+  protoka: ['protoka.{water}'],
+  'protoka-end': ['protoka-end.{water}'],
+  'flood-edge': ['flood.edge'],
+  'flood-lip': ['flood.lip'],
+  'flood-sheet': ['flood.sheet'],
+  'flood-edge-end': ['flood.edge-end'],
+  'flood-sheet-end': ['flood.sheet-end'],
+  'flood-lip-end': ['flood.lip-end'],
+  'sedge-edge': ['luh-ground.sedge-edge', 'luh-ground.sedge-edge-b'],
+  'island-shore': ['luh-ground.island-shore'],
+  'island-shore-head': ['luh-ground.island-shore-head'],
+  'flood-cap': ['flood.cap'],
+  'sedge-end': ['luh-ground.sedge-end'],
+  'sedge-edge-end': ['luh-ground.sedge-edge-end'],
 };
 
-/** Deterministic variant pick for the tile at column `col`, world row `row` (no RNG: same scene, same tiles). */
-export function tileFrame(tile: GroundTile, col: number, row: number): string {
+/** Water-level placeholder of a tile stem (`protoka.{water}`). */
+const WATER_SLOT = '{water}';
+
+/**
+ * Deterministic variant pick for the tile at column `col`, world row `row` (no RNG: same scene, same tiles); `water`
+ * fills a channel tile's level (land 2).
+ */
+export function tileFrame(tile: GroundTile, col: number, row: number, water: WaterLevel = 'mid'): string {
   const variants = TILE_VARIANTS[tile];
   let n = Math.imul(col + 1, 374761393) ^ Math.imul(row + 1, 668265263);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   const pick = variants[((n ^ (n >>> 16)) >>> 0) % variants.length] ?? tile;
-  return `ground.${pick}/idle/00`;
+  return `${pick.replace(WATER_SLOT, water)}/idle/00`;
 }
+
+/** Land 2's bank strip end (M5-14 re-review): one slice per row, a half round SHORE_CAP px deep. */
+const SHORE_CAP = 8;
+/**
+ * How far row `r` of a strip stops short of its end, the strip's body being rows `top`…`h - 1`: 0 mid-body, `cap` at
+ * its top and bottom rows; the rows over the water above the body take the top row's inset.
+ */
+export function shoreInset(r: number, top: number, h: number, cap: number): number {
+  const half = (h - top) / 2;
+  const t = Math.min(1, Math.abs(Math.max(r, top) + 0.5 - top - half) / half);
+  return Math.round(cap * (1 - Math.sqrt(1 - t * t)));
+}
+
+/** Shimmer frames of land 2's water tiles (channel, bank, flood: 4 frames, only water px move) and their rate. */
+const WATER_TILE = { frames: 4, fps: 2 } as const;
+/** Land 2's shimmering water tiles: the channel and its head, the flood (the bank strip is one still frame). */
+const TILE_SHIMMERS = /^(protoka(-end)?|flood)\./;
+/** A net slot's look on the water (render: `luh-net.<look>`). */
+const NET_LOOK = { idle: 'empty', set: 'set', ready: 'catch' } as const;
 
 /**
  * A plot band's tile for the game's tiers: `off` while its plot is empty, else the last upgrade the building's tier
@@ -275,14 +325,47 @@ export function createGroundLayer({
     }[] = [];
     /** The last, cut shore tile where the river's nearest row ends (owned: destroyed on resize and dispose). */
     let shoreEnd: Texture | null = null;
+    /** Land 2's rounded end of the bank strip: one cut texture per row (owned, like `shoreEnd`). */
+    const shoreCap: Texture[] = [];
+    /**
+     * Land 2's water tiles (M5-14): each one's frame stem without the frame number; they shimmer (`WATER_TILE`) and are
+     * re-laid when the water level changes (`water`).
+     */
+    const waterTiles: { sprite: Sprite; stem: string }[] = [];
+    let water: WaterLevel = 'mid';
+    let lastSize: LayerSize | null = null;
+    /** The net slots' stakes on the water (land 2): one sprite each, its look from the scene's slot. */
+    const nets = (layout.nets ?? []).map((spot) => {
+      const sprite = new Sprite({ texture: frame('luh-net.empty/idle/00'), roundPixels: true });
+      sprite.anchor.copyFrom(sprite.texture.defaultAnchor ?? { x: 0, y: 1 });
+      sprite.visible = false;
+      props.addChild(sprite);
+      return { spot, sprite };
+    });
     let viewW = 0;
     let horizon = 0;
     let shadowsOn: boolean = QUALITY_TIERS[quality ?? 'med'].cloudShadows;
 
+    /** Places a tile at (x, y), mirrored about its own middle with `flip` (cull.ts reads the mirrored span). */
+    const mirror = (tile: Sprite, x: number, y: number, flip: boolean): void => {
+      tile.position.set(x + (flip ? TILE_W : 0), y);
+      if (flip) tile.scale.x = -1;
+    };
+
     const resize = (size: LayerSize): void => {
+      lastSize = size;
       for (const child of tiles.removeChildren()) child.destroy();
       shoreEnd?.destroy(false);
       shoreEnd = null;
+      for (const t of shoreCap.splice(0)) t.destroy(false);
+      waterTiles.length = 0;
+      const flooded = water === 'flood';
+      /** A tile sprite; a water tile (its stem has the level) also joins `waterTiles`. */
+      const tileSprite = (name: string): Sprite => {
+        const tile = new Sprite({ texture: frame(name), roundPixels: true });
+        if (TILE_SHIMMERS.test(name)) waterTiles.push({ sprite: tile, stem: name.replace(/\/\d+$/, '') });
+        return tile;
+      };
       const width = contentWidth(PARALLAX, size);
       horizon = horizonY(size.viewH);
       viewW = size.viewW;
@@ -297,11 +380,31 @@ export function createGroundLayer({
         for (const band of bands) {
           for (let y = 0; y < band.h; y += TILE_H) {
             for (let x = 0; x < segment.x1 - segment.x0 && segment.x0 + x < width; x += TILE_W) {
-              const at = (tile: GroundTile): Texture => frame(tileFrame(tile, x / TILE_W, (band.top + y) / TILE_H));
-              const texture = at(band.tile);
-              const tile = new Sprite({ texture, roundPixels: true });
-              tile.position.set(segment.x0 + x, horizon + band.top + y);
+              const at = (tile: GroundTile): Texture =>
+                frame(tileFrame(tile, x / TILE_W, (band.top + y) / TILE_H, water));
+              const col = x / TILE_W;
+              const row = (band.top + y) / TILE_H;
+              // A band's cap in its first / last column (land 2: the channel, the flood and the shore end on one).
+              const cap =
+                x === 0 && band.head
+                  ? band.head
+                  : band.end && x + TILE_W >= segment.x1 - segment.x0
+                    ? band.end
+                    : undefined;
+              const dry = flooded && cap?.dry !== undefined;
+              const kind = cap ? (dry ? (cap.dry ?? cap.tile) : cap.tile) : band.tile;
+              const tile = tileSprite(tileFrame(kind, col, row, water));
+              const texture = tile.texture;
+              const at0 = segment.x0 + x;
+              mirror(tile, at0, horizon + band.top + y, cap?.flip === true && !dry);
               tiles.addChild(tile);
+              // The flood lies over the band's own ground (its dry px show that ground, never the clear colour).
+              const over = flooded ? (cap ? cap.flood : band.flood) : undefined;
+              if (over) {
+                const sheet = tileSprite(tileFrame(over, col, row, water));
+                mirror(sheet, at0, horizon + band.top + y, cap?.floodFlip === true);
+                tiles.addChild(sheet);
+              }
               // A plot band swaps its tiles while the plot is empty (M1-19 art review).
               if (band.plot)
                 plotTiles.push({
@@ -319,10 +422,27 @@ export function createGroundLayer({
       // row runs (the taper beyond it has no straight bank line).
       const river = layout.river;
       if (river && river.rows > 0) {
-        const shore = frame('shore/idle/00');
+        const shoreName = river.shore === 'luh-bank' ? `luh-bank.${water}/idle/00` : 'shore/idle/00';
+        const shore = frame(shoreName);
         const x1 = Math.min(width, riverRowEnd(river, river.rows - 1));
         for (let x = river.x0; x < x1; x += shore.width) {
           const w = Math.min(shore.width, x1 - x);
+          if (river.shore === 'luh-bank' && x + shore.width >= x1) {
+            // Land 2 (M5-14 re-review): the strip's end is rounded row by row, not a cut rectangle on the water. The
+            // cut textures have no anchor: the slices sit as the anchored full tiles do (body from the waterline row).
+            const f = shore.frame;
+            const top = Math.round((shore.defaultAnchor?.y ?? 0) * f.height);
+            for (let r = 0; r < f.height; r++) {
+              const cw = w - shoreInset(r, top, f.height, Math.min(SHORE_CAP, w));
+              if (cw <= 0) continue;
+              const cut = new Texture({ source: shore.source, frame: new Rectangle(f.x, f.y + r, cw, 1) });
+              shoreCap.push(cut);
+              const slice = new Sprite({ texture: cut, roundPixels: true });
+              slice.position.set(x, horizon + river.rows - top + r);
+              tiles.addChild(slice);
+            }
+            continue;
+          }
           let texture = shore;
           if (w < shore.width) {
             const f = shore.frame;
@@ -341,6 +461,10 @@ export function createGroundLayer({
         sprite.position.set(prop.x, y - (prop.lift ?? 0));
         shadow?.position.set(prop.x, y);
         sprite.zIndex = y + (prop.lift ? 0.5 : 0);
+      }
+      for (const { spot, sprite } of nets) {
+        sprite.position.set(spot.x, horizon + spot.ground);
+        sprite.zIndex = horizon + spot.ground;
       }
       // Cloud shadows: whole tiles, one spare column for the scroll; the far strip right under the horizon.
       const lay = (into: Container, texture: Texture, top: number, bottom: number): void => {
@@ -363,6 +487,7 @@ export function createGroundLayer({
         figures?.clear();
         shoreEnd?.destroy(false);
         shoreEnd = null;
+        for (const t of shoreCap.splice(0)) t.destroy(false);
         props.filters = [];
         moonRim.destroy();
       },
@@ -370,6 +495,26 @@ export function createGroundLayer({
         shadowsOn = QUALITY_TIERS[q].cloudShadows;
       },
       update: ({ agents, ambient, cycle, scene, camX }) => {
+        // Land 2's water (M5-14): a new level re-lays the channel, the bank and the flood's tiles; the water shimmers.
+        const level = scene.water ?? 'mid';
+        if (level !== water) {
+          water = level;
+          if (lastSize) resize(lastSize);
+        }
+        if (waterTiles.length > 0) {
+          const k = lessMotion() ? 0 : Math.floor(ambient * WATER_TILE.fps) % WATER_TILE.frames;
+          const suffix = `/${String(k).padStart(2, '0')}`;
+          for (const t of waterTiles) {
+            const texture = frame(t.stem + suffix);
+            if (t.sprite.texture !== texture) t.sprite.texture = texture;
+          }
+        }
+        // The nets (land 2): an open slot shows its stakes — empty, set, or with the catch; a closed one nothing.
+        nets.forEach(({ sprite }, i) => {
+          const slot = scene.nets?.[i];
+          sprite.visible = slot !== undefined;
+          if (slot) sprite.texture = frame(`luh-net.${NET_LOOK[slot]}/idle/00`);
+        });
         // Plots follow the game (M1-19): a building's props stand while its visual tier is in their range.
         for (const { decal, sprite } of placedDecals)
           sprite.visible = plotShown(decal.plot, scene.tiers, scene.variants);
@@ -397,9 +542,9 @@ export function createGroundLayer({
           const texture = anim[index];
           if (texture) sprite.texture = texture;
         }
-        const level = cloudShadowLevel(cycle);
-        cloudShadows.visible = shadowsOn && level > 0.01 && weather === 'clear';
-        cloudShadows.alpha = CLOUD_SHADOW.alpha * level;
+        const shade = cloudShadowLevel(cycle);
+        cloudShadows.visible = shadowsOn && shade > 0.01 && weather === 'clear';
+        cloudShadows.alpha = CLOUD_SHADOW.alpha * shade;
         const scroll = (speed: number, w: number): number => Math.round((((ambient * speed) % w) + w) % w);
         nearShadows.x = scroll(CLOUD_SHADOW.speed, nearTexture.width);
         farShadows.x = scroll(CLOUD_SHADOW.speed * CLOUD_SHADOW.farSpeed, farTexture.width);

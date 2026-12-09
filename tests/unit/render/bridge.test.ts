@@ -7,7 +7,8 @@ import { createStore } from '../../../src/core/store.ts';
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import type { WorldTap } from '../../../src/render/App.ts';
 import { WIND_STRENGTH } from '../../../src/render/atmosphere/config.ts';
-import { connectWorld, sceneOf, type GameView } from '../../../src/render/bridge.ts';
+import { connectWorld, netLooks, sceneOf, type GameView } from '../../../src/render/bridge.ts';
+import { netsView } from '../../../src/core/kray-selectors.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { AGENT_BUDGET } from '../../../src/content/agents.ts';
 import { SHAKE } from '../../../src/content/juice.ts';
@@ -22,6 +23,8 @@ import {
   tiersIgnoringUnlocks,
 } from '../../../src/ui/debug/gameDebug.ts';
 import { levelOf } from '../../../src/core/levels.ts';
+import { readFileSync } from 'node:fs';
+import { decodeSave } from '../../../src/core/save/serialize.ts';
 import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
@@ -44,6 +47,7 @@ function fakeWorld() {
     tapAt: (x: number, y: number, building: WorldTap['building'] = null) =>
       tap?.({ clientX: 0, clientY: 0, x, y, building }),
     world: {
+      land: 'khortytsia' as const,
       setScene: (s: SceneState) => scenes.push(s),
       onTap: (l: (t: WorldTap) => void) => {
         tap = l;
@@ -107,6 +111,37 @@ describe('connectWorld (M1-19)', () => {
     off();
     store.dispatch({ type: 'buyBuilding', id: 'garden', mode: 1 }, T0 + 400);
     expect(f.scenes).toHaveLength(3);
+  });
+
+  it('M5-14: once the game is in another land the world stands still until the UI replaces it', () => {
+    const store = createStore(rich());
+    const f = fakeWorld();
+    connectWorld(f.world, store);
+    const r = decodeSave(readFileSync('tests/fixtures/saves/v6-land2.json', 'utf8').trim());
+    if (!r.ok) throw new Error(r.reason);
+    store.replace(r.state);
+    store.dispatch({ type: 'buyBuilding', id: 'cattle', mode: 1 }, r.state.time.lastSeen + 1000);
+    store.tick(r.state.time.lastSeen + 60_000);
+    // Only the first scene (land 1's): no land-2 scene, no scaffold, no shake, no coin reaches land 1's world.
+    expect(f.scenes).toHaveLength(1);
+    expect(f.built).toEqual([]);
+    expect(f.shakes.n).toBe(0);
+    expect(f.coins).toEqual([]);
+  });
+
+  it('M5-14: a land-2 scene carries the water level and the open nets, each idle, set or ready', () => {
+    const state = presetState('luh', 1, FROZEN_NOW);
+    const nets = netsView(state);
+    if (!nets) throw new Error('land 2 has nets');
+    const scene = sceneOf(state);
+    expect(scene.water).toBe(nets.water);
+    // The preset sets net 0 long enough ago to be ready and net 1 twenty minutes ago (still out).
+    expect(netLooks(state, nets.nets).slice(0, 2)).toEqual(['ready', 'set']);
+    expect(scene.nets).toEqual(netLooks(state, nets.nets));
+    expect(scene.nets).toHaveLength(nets.nets);
+    // Land 1 has no water and no nets in its scene.
+    expect(sceneOf(rich()).water).toBeUndefined();
+    expect(sceneOf(rich()).nets).toBeUndefined();
   });
 
   it('a coin pops where the world was tapped — only when the core accepted the tap', () => {
