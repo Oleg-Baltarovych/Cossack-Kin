@@ -12,6 +12,7 @@ import type { GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { mockNotifications } from '../../../src/platform/notifications.ts';
 import type { Saver } from '../../../src/platform/saves.ts';
+import { NBSP } from '../../../src/i18n/index.ts';
 import { App } from '../../../src/ui/App.tsx';
 import { bloomed, HOUR, moved } from '../core/prestige-states.ts';
 
@@ -122,7 +123,15 @@ describe('the view of a land of the kin (M5-19)', () => {
     const back = screen.getByRole('button', { name: 'Повернутися' });
     expect(document.activeElement).toBe(back);
     const board = screen.getByRole('region', { name: 'Хортиця · Край 1' });
-    expect(within(board).getByText(/день Розквіту/u)).toBeDefined();
+    // The one-letter «в» glued to its word (Testing Library folds the NBSP, so read the node).
+    expect(within(board).getByText(/день Розквіту/u).textContent).toContain(`в${NBSP}день`);
+    // Read on entry: the button names the land and the note (M5-19 review).
+    expect(
+      back
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent),
+    ).toEqual(['Хортиця · Край 1', expect.stringMatching(/^Земля роду/u)]);
     expect(viewing()).toBe(true);
     expect(opener.closest('[inert]')).not.toBeNull();
     expect(back.closest('[inert]')).toBeNull();
