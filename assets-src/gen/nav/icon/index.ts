@@ -167,32 +167,36 @@ function culture(i: Icon): void {
 }
 
 /**
- * Край: the steppe — a full-width ground band, a low rounded kurgan right of centre (a long lit slope to the left, a
- * short shaded one to the right) and an earth road winding in from the front (2 px, its upper-left edge lit, then 1 px). No stone baba: at 16 px she read as a
- * pole (art-director UI-07).
+ * Край: a kurhan (steppe burial mound) under a stone cross — a landmark at the box's full height (art-director M5-15:
+ * the low mound alone read as a hat on its side). The mound rises from the ground band (a long lit slope to the left, a
+ * short shaded one to the right), the cross is pale stone (lit left column, shaded right) so it stays light when dimmed,
+ * and an earth road winds in from the front (2 px, its upper-left edge lit). A cross, not a stone baba: at 16 px she
+ * read as a pole (art-director UI-07).
  */
 function kray(i: Icon): void {
   paint(
     i,
     [
       '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '.........TTVm...',
-      '........TVVVmd..',
-      '.......TVVVVmdd.',
-      '.......TVVVVmdd.',
-      '......TVVVVVmdd.',
+      '.......Aa.......',
+      '.....AAAaaa.....',
+      '.......Aa.......',
+      '.......Aa.......',
+      '......TVVm......',
+      '.....TVVVVm.....',
+      '....TVVVVVmd....',
+      '...TVVVVVVVmd...',
+      '..TVVVVVVVVVmd..',
+      '.TVVVVVVVVVVVmd.',
       'GGGGGLGGGGGGGGGG',
       'gggLRggggggggggg',
       'ggLRgggggggggggg',
       'eLReeeeeeeeeeeee',
+      '................',
     ],
     {
+      A: ['plaster', 6],
+      a: ['plaster', 4],
       T: ['grass', 6],
       V: ['grass', 5],
       m: ['grass', 3],
