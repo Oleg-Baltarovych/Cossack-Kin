@@ -13,6 +13,9 @@ const LAZY_REDUCERS = [
   'src/core/systems/village-mechanics/nets-actions.ts',
   // The «Край» tab's views import both reducer modules (M5-09).
   'src/core/kray-selectors.ts',
+  // The land of the kin on view (M5-19): only its lazy chunk (components/LandView.tsx) reads it.
+  'src/core/land-view.ts',
+  'src/ui/landViewGame.ts',
 ];
 /** Start-side modules named by ADR 020: they must be in the derived graph, or the scan has lost its way. */
 const START_ROOTS = [
