@@ -54,7 +54,6 @@ import { useBackClose } from '../backStack.ts';
 import { QuestStrip } from './QuestStrip.tsx';
 // The «Походи» block is a lazy chunk (M5-02); its sheet stays here, in the start CSS order (ui/raidChunks.ts).
 import './Raids.module.css';
-import './Nets.module.css';
 import type { MoreMenuProps, MorePage } from './MoreMenu.tsx';
 import { FarmRow, HireRow, ListFloor, SichRow } from './Rows.tsx';
 import { FrameArt } from './FrameArt.tsx';

@@ -1,6 +1,8 @@
 /* The «Сіті» block over the farm list of land 2 (plan M5-17): the «Походи» block's board, cards and buttons
    (Raids.module.css) plus what only the nets have — the catch, the water line, the next step, and a free net's тоні.
-   Panel imports this sheet (the lazy chunk's host, ui.md: it loads before the skin). Sizes in whole logical px. */
+   This sheet loads with the lazy chunk (after the skin, like Kray.module.css): every rule here is the block's own or
+   outranks the skin by specificity (`.water .ahead` over `dotItem`), never by order; the shared board, cards and
+   buttons come from Raids.module.css, which Panel keeps in the start sheet. Sizes in whole logical px. */
 
 .total {
   color: var(--ui-body);

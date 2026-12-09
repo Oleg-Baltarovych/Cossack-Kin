@@ -409,12 +409,9 @@ export type QuestTarget =
   | { readonly kind: 'tap' }
   | { readonly kind: 'none' };
 
-/** The open slot a raid quest leads to: the first card of the first slot kind in `order` (else slot 0). */
-function raidSlotIn(slots: readonly RaidSlotView[], order: readonly RaidSlotView['kind'][]): number {
-  for (const kind of order) {
-    const hit = slots.find((x) => x.kind === kind);
-    if (hit) return hit.slot;
-  }
+/** The open slot a raid or nets quest leads to: the first slot of the first kind in `order` (else slot 0). */
+function slotIn<K>(kinds: readonly K[], order: readonly K[]): number {
+  for (const kind of order) if (kinds.includes(kind)) return kinds.indexOf(kind);
   return 0;
 }
 
@@ -426,11 +423,13 @@ function netsTarget(state: GameState, order: readonly NetSlot['kind'][]): QuestT
   const v = state.village;
   if (!isNetsVillage(v)) return { kind: 'none' };
   const open = v.mechanic.slots.slice(0, stepOf(v.mechanic).nets);
-  for (const kind of order) {
-    const slot = open.findIndex((x) => x.kind === kind);
-    if (slot >= 0) return { kind: 'nets', slot };
-  }
-  return { kind: 'nets', slot: 0 };
+  return {
+    kind: 'nets',
+    slot: slotIn(
+      open.map((x) => x.kind),
+      order,
+    ),
+  };
 }
 
 /**
@@ -467,7 +466,13 @@ function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {
           const slots = raidSlotsView(state, state.time.lastSeen);
           const order: readonly RaidSlotView['kind'][] =
             goal.stat === 'raidsSent' ? ['idle', 'returned', 'running'] : ['returned', 'running', 'idle'];
-          return { kind: 'raid', slot: raidSlotIn(slots, order) };
+          return {
+            kind: 'raid',
+            slot: slotIn(
+              slots.map((x) => x.kind),
+              order,
+            ),
+          };
         }
         case 'taps':
         case 'tapIncomeSec':

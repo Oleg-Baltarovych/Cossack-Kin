@@ -17,14 +17,14 @@ import { isNetsVillage, type NetsState } from '../../../src/core/systems/village
 import { formatBig, formatPrice, NBSP } from '../../../src/i18n/index.ts';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
-import { preloadNetsUi } from '../../../src/ui/raidChunks.ts';
+import { NETS_BLOCK } from '../../../src/ui/raidChunks.ts';
 import { bloomed, moved } from '../core/prestige-states.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
 vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
 afterEach(cleanup);
-beforeAll(preloadNetsUi);
+beforeAll(NETS_BLOCK.preload);
 
 const SEC = 1000;
 const LUH_BEATS = STORY_BEATS.filter((b) => b.land === 'velykyi-luh').map((b) => b.id);
