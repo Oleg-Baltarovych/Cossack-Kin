@@ -167,8 +167,9 @@ describe('legacyView: each node’s rank, price and «now → after», the same 
         expect(s.currencies.regalia - res.state.currencies.regalia).toBe(row.price);
         const next = legacyRowView(res.state, node.id);
         if (row.unit === 'ducatsPerSec' || row.unit === 'startDucats') {
-          if (next.unit !== row.unit || row.after === null) throw new Error('unit changed');
-          expect(next.now.eq(row.after)).toBe(true);
+          if (next.unit !== row.unit) throw new Error('unit changed');
+          if (row.after === null) expect(next.now).toBeNull();
+          else expect(next.now?.eq(row.after)).toBe(true);
         } else {
           expect(next.now).toBe(row.after);
         }
@@ -183,10 +184,21 @@ describe('legacyView: each node’s rank, price and «now → after», the same 
     }
   });
 
+  it('«Слава роду» with no income (a land just entered): no absolute numbers, only the share', () => {
+    // The move leaves every building of the new land at 0: no income yet.
+    const s = { ...moved(1, { chest: 0 }), legacyTree: {} };
+    expect(Object.values(s.village.levels).every((l) => l === 0)).toBe(true);
+    const glory = legacyRowView(s, 'glory');
+    expect(glory).toMatchObject({ unit: 'ducatsPerSec', now: null, after: null, percentNow: 0 });
+    if (glory.unit !== 'ducatsPerSec') throw new Error('glory');
+    expect(glory.percentAfter).toBeGreaterThan(0);
+  });
+
   it('«Слава роду» moves the income; «Скриня» counts for the next land’s scale; the view lists every node in order', () => {
     const s = withRegalia({ ...bloomed(2), legacyTree: {} }, 1e4);
     const glory = legacyRowView(s, 'glory');
-    if (glory.unit !== 'ducatsPerSec' || glory.after === null) throw new Error('glory: income expected');
+    if (glory.unit !== 'ducatsPerSec' || glory.after === null || glory.now === null)
+      throw new Error('glory: income expected');
     expect(glory.after.gt(glory.now)).toBe(true);
     const share = LEGACY_NODES.find((n) => n.id === 'glory')?.effect;
     if (share?.kind !== 'income') throw new Error('content: glory');

@@ -31,6 +31,7 @@ import {
   resettlePreview,
   startPurse,
   tributeGlory,
+  tributePool,
 } from './systems/prestige.ts';
 import { netPreview, type NetPreview } from './systems/village-mechanics/nets-actions.ts';
 import { isNetsVillage, stepOf, toneOf, waterAt, waterChanges } from './systems/village-mechanics/nets.ts';
@@ -210,12 +211,15 @@ export type LegacyBlock = 'max' | 'regalia' | null;
 
 /** A node's absolute «now → after» (`after` null at the max), by what its effect moves. */
 export type LegacyAmount =
-  /** «Слава роду»: its share of the income and the income per second (`meter`). */
+  /**
+   * «Слава роду»: its share of the income and the income per second (`meter`); both numbers null while the land earns
+   * nothing (a land just entered): «0/с → 0/с» says nothing (M5-16 review). Flat: the row stays tick-stable.
+   */
   | {
       readonly unit: 'ducatsPerSec';
       readonly percentNow: number;
       readonly percentAfter: number | null;
-      readonly now: Big;
+      readonly now: Big | null;
       readonly after: Big | null;
     }
   /** «Тиха пристань»: the offline cap in seconds (`meter`). */
@@ -256,15 +260,17 @@ export function legacyRowView(state: GameState, id: LegacyNodeId): LegacyRowView
     to === null ? null : meter({ ...state, legacyTree: { ...state.legacyTree, [id]: to } }, tier);
   const e = node.effect;
   switch (e.kind) {
-    case 'income':
+    case 'income': {
+      const now = meter(state, tier).big('ducatsPerSec');
+      const after = afterMeter()?.big('ducatsPerSec') ?? null;
       return {
         ...base,
         unit: 'ducatsPerSec',
         percentNow: effectPercent(e.perRank * rank),
         percentAfter: to === null ? null : effectPercent(e.perRank * to),
-        now: meter(state, tier).big('ducatsPerSec'),
-        after: afterMeter()?.big('ducatsPerSec') ?? null,
+        ...(now.isZero() && (after === null || after.isZero()) ? { now: null, after: null } : { now, after }),
       };
+    }
     case 'offlineCapSec':
       return {
         ...base,
@@ -287,6 +293,14 @@ export function legacyRowView(state: GameState, id: LegacyNodeId): LegacyRowView
         after: to === null ? null : (e.everySec[to - 1] ?? null),
       };
   }
+}
+
+/** A legacy rank the regalia buy now (cheap: ranks and prices only) — the regalia line's gain tone (M5-16 review). */
+export function legacyAffordable(state: GameState): boolean {
+  return LEGACY_NODES.some((n) => {
+    const rank = state.legacyTree[n.id] ?? 0;
+    return rank < n.maxRank && legacyPrice(n, rank) <= state.currencies.regalia;
+  });
 }
 
 export interface LegacyView {
@@ -354,9 +368,8 @@ export function tributeView(state: GameState): TributeView {
   const capMs = PRESTIGE.tributeCapSec * MS_PER_SEC;
   const waitedMs = Math.max(0, state.time.lastSeen - state.tribute.claimedAt);
   return {
-    tribute: tributeGlory(state),
+    ...tributePool(state),
     toCapSec: state.completedVillages.length === 0 ? null : Math.max(0, capMs - waitedMs) / MS_PER_SEC,
-    atCap: tributeGlory({ ...state, tribute: { claimedAt: state.time.lastSeen - capMs } }),
   };
 }
 

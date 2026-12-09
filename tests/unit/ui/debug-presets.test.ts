@@ -37,7 +37,10 @@ describe.each(CASES)('debug preset %s is a state play can reach (M2-30)', (name,
   });
 
   it('keeps the army within the food: infantry ≤ maxCossacks, every Cossack hired', () => {
-    expect(s.army.infantry).toBeLessThanOrEqual(maxCossacks(s));
+    // A move carries the army (`RESETTLE.army` carry): past one it may outnumber the new land's food (M5-10) — but
+    // never by more than the army the move carried (`state=moved`: the Bloom preset's own army).
+    const carried = name === 'moved' ? presetState('bloom', 1, FROZEN_NOW).army.infantry : 0;
+    expect(s.army.infantry).toBeLessThanOrEqual(Math.max(maxCossacks(s), carried));
     expect(s.stats.hires).toBeGreaterThanOrEqual(s.army.infantry);
   });
 
@@ -60,7 +63,10 @@ describe.each(CASES)('debug preset %s is a state play can reach (M2-30)', (name,
   it('has fired every beat it reached and none it did not', () => {
     // A new game is the one state whose opening beat is still to fire (its first check fires it).
     if (name !== 'fresh') expect(dueBeats(s, s.story.seen).map((b) => b.id)).toEqual([]);
-    for (const id of s.story.seen) {
+    // A beat fires only in its own land (`dueBeats`): one seen in a land before the move is history, its trigger
+    // measured there (M5-16: `state=moved`).
+    const here = new Set(STORY_BEATS.filter((b) => b.land === s.village.id).map((b) => b.id));
+    for (const id of s.story.seen.filter((b) => here.has(b))) {
       const beat = STORY_BEATS.find((b) => b.id === id);
       expect(beat && triggerMet(s, beat.trigger), `${name}: ${id}`).toBe(true);
     }

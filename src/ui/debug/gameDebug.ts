@@ -15,6 +15,8 @@
 //                     part built, the nets at step 2 with one net ready and one set (real `setNets`)
 //   ?state=bloom      — the «Край» tab at the Bloom (M5-15): land 1 with every building at the Bloom's levels, the
 //                     storms weathered, ≈ 1.2e13 ducats earned (≈ 55 regalia on a move); its beats seen
+//   ?state=moved      — the legacy tree with regalia to spend (M5-16): `bloom` moved on by the real `resettle` — land 2
+//                     fresh, ≈ 55 regalia, Khortytsia a land of the kin; land 2's first beat seen
 //   ?land=<id>        — the land of `fresh`, `rich` and `tiers` (M5-14: `state=tiers&land=velykyi-luh`); others ignore it
 //   ?freeze           — the game clock stands still (no loop) at FROZEN_NOW, so numbers and the wind are fixed
 //   ?seed=<n>         — the game seed (the same param seeds the cosmetic RNG)
@@ -62,6 +64,7 @@ export const PRESETS = [
   'culture',
   'luh',
   'bloom',
+  'moved',
 ] as const;
 export type Preset = (typeof PRESETS)[number];
 
@@ -407,6 +410,15 @@ function withBloom(s: GameState): GameState {
   );
 }
 
+/** `?state=moved` (M5-16): the Bloom's game after the real move — what a player holds on entering land 2. */
+function withMoved(s: GameState, now: number): GameState {
+  const r = applyPrestige(s, { type: 'resettle' }, now);
+  if (r.events.some((e) => e.type === 'ActionRejected')) throw new Error('state=moved: resettle refused');
+  const m = r.state;
+  // The new land's greeting counts as seen: its window would cover the tab the preset is for.
+  return { ...m, story: { seen: [...m.story.seen, ...dueBeats(m, m.story.seen).map((b) => b.id)] } };
+}
+
 /** Land 2's mid game (`?state=luh`): levels of the floodplain and the island Sich, the catch at step 2. */
 export const LUH_PRESET = {
   levels: { hayfield: 32, cattle: 26, bort: 14, smokehouse: 10, reeds: 3, boatyard: 2 },
@@ -499,6 +511,7 @@ export function presetState(
     });
   if (preset === 'showcase') return played(showcase(s));
   if (preset === 'bloom') return withBloom(s);
+  if (preset === 'moved') return withMoved(withBloom(s), now);
   if (preset === 'tiers') return played(atTier(s, tier));
   return played({
     ...s,
