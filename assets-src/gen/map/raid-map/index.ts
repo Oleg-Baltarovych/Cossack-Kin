@@ -13,6 +13,7 @@ import { RAID_MAP } from '../../../../src/content/raids.ts';
 import type { RampName } from '../../lib/buffer.ts';
 import { fbm, q8, rand2, seedOf, valueNoise } from '../../lib/noise.ts';
 import { Plot } from '../../lib/plot.ts';
+import { HOME_SIZE } from '../raid-home/index.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = RAID_MAP.w;
@@ -281,10 +282,25 @@ function luh(p: Plot): void {
       const oy = gy + Math.floor(rand2(gy, gx, SEED.grove) * 3);
       if (q8(valueNoise(ox, oy, 8, 8, SEED.grove)) < 0.38) continue;
       if (![0, 1, 2].every((dy) => [0, 1, 2].every((dx) => dry(p, ox + dx, oy + dy)))) continue;
+      if (nearHome(ox, oy)) continue;
       tree(p, ox, oy);
     }
   }
 }
+
+/** Room kept around a Sich's mark (`RAID_MAP.home`): no oak within a map px of it, so it reads (art-director M5-17). */
+const HOME_ROOM = 1;
+const TREE_SIZE = 3;
+
+/** Whether an oak at (x, y) would come within `HOME_ROOM` of a land's home mark. */
+const nearHome = (x: number, y: number): boolean =>
+  Object.values(RAID_MAP.home).some(
+    (h) =>
+      x + TREE_SIZE - 1 >= h.x - HOME_ROOM &&
+      x <= h.x + HOME_SIZE - 1 + HOME_ROOM &&
+      y + TREE_SIZE - 1 >= h.y - HOME_ROOM &&
+      y <= h.y + HOME_SIZE - 1 + HOME_ROOM,
+  );
 
 /** A px of the Luh's (or the island's) wash: green, not water — room for a tree. */
 const dry = (p: Plot, x: number, y: number): boolean => {
