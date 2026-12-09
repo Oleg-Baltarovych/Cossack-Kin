@@ -59,6 +59,7 @@ import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 
 import type { CultureTabProps, OpenNode } from './Culture.tsx';
+import type { KrayTabProps } from './Kray.tsx';
 import type { QuestsPageProps } from './QuestsPage.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 import { RAIDS_BLOCK } from '../raidChunks.ts';
@@ -83,11 +84,10 @@ const TABS = ['farm', 'sich', 'culture', 'kray', 'more'] as const;
 type Tab = (typeof TABS)[number];
 /** The world zone a tab shows (`culture`, `kray` and `more` have none). */
 export type TabZone = Exclude<Tab, 'culture' | 'kray' | 'more'>;
-/**
- * «Край» (UI-08, UI-09, Q15): on the bar with its lock, never chosen before M5 — a tap or Enter says why
- * («Відкриється з Розквітом краю», `aria-disabled`); the arrows still reach it.
- */
-const isLocked = (tab: Tab): boolean => tab === 'kray';
+// «Край» (M5-15, Q10): a lazy chunk of its own, like «Культура». Its lock (land 1 before the church) and its dot stay
+// here (core `tabMarks`): locked, a tap or Enter says why («Відкриється з церквою», `aria-disabled`); the arrows still
+// reach it.
+const KRAY_TAB = retryable<KrayTabProps>(() => import('./Kray.tsx').then((m) => ({ default: m.KrayTab })));
 /** A tab of no zone: the camera neither follows it nor takes the sheet off it. */
 const zoneOf = (tab: Tab): TabZone | null => (tab === 'farm' || tab === 'sich' ? tab : null);
 /** The tab of a world zone: the suburb's buildings are in the farm list. */
@@ -127,8 +127,11 @@ export type Lead =
   | { readonly kind: 'firstBuy' }
   /** The HUD's gear (UI-08, UI-11): «Ще» › the Settings page (full height), its region focused. */
   | { readonly kind: 'settings' }
-  /** A HUD explanation's way on (UI-09 review): the tab as a press on it would choose it (camera included). */
-  | { readonly kind: 'tab'; readonly tab: TabZone };
+  /**
+   * A HUD explanation's way on (UI-09 review), a Bloom's «До Краю» (M5-15): the tab as a press on it would choose it
+   * (camera included).
+   */
+  | { readonly kind: 'tab'; readonly tab: TabZone | 'kray' };
 
 export interface Reveal {
   readonly building: PlotBuilding;
@@ -472,6 +475,7 @@ export function Panel({
   // the branch's condition, and is still chosen (Q15: the whole tree is information).
   const collapsed = sheet === 'collapsed';
   const tabState = useGame(collapsed ? marksDown : marksUp, sameView);
+  const isLocked = (id: Tab): boolean => id === 'kray' && tabState.krayLock;
   const select = (next: Tab): void => {
     if (isLocked(next)) {
       // Never a silent dead tap: why it is shut, read out and over the world.
@@ -635,8 +639,8 @@ export function Panel({
     setNews((p) => ({ id: (p?.id ?? 0) + 1, text, hint }));
   }, []);
   const readGame = useGameReader();
-  const onGo = (kind: QuestKind): void => {
-    const target = questTarget(readGame(), kind);
+  // A quest's target, or the «Край» Bloom progress's lowest building (M5-15, П3): its row, or a hint.
+  const goTo = (target: QuestTarget): void => {
     const next = aimOf(target);
     if (next) {
       setAim(next);
@@ -651,6 +655,9 @@ export function Panel({
       dispatch({ type: 'escape' });
     }
     say(t(target.kind === 'tap' ? 'ui.quest.hint.tap' : 'ui.quest.hint.none'), true);
+  };
+  const onGo = (kind: QuestKind): void => {
+    goTo(questTarget(readGame(), kind));
   };
   // A hint stays a few seconds; the read-out of a shown target is never on screen (the lit row says it).
   useEffect(() => {
@@ -849,18 +856,33 @@ export function Panel({
     () => (currentNode === null || shown === null ? null : { id: currentNode }),
     [currentNode, shown],
   );
+  // «Край»'s dot (M5-15, M5-09 input (a)): a reason the player already saw on the open tab this session stays quiet;
+  // only a new one lights it again. Memory only — a reason that went out and comes back is new. The held bits catch up
+  // one render late (an effect); that is never seen because `tabState.kray` is false while the sheet is up, and on
+  // «Край» with the sheet up is the only time `onKray` adds bits.
+  const [krayHeld, setKrayHeld] = useState(0);
+  const krayWhy = tabState.krayWhy;
+  const onKray = tab === 'kray' && !collapsed;
+  useEffect(() => {
+    setKrayHeld((h) => (onKray ? krayWhy : h & krayWhy));
+  }, [onKray, krayWhy]);
+  // A game replaced under the open tab (an import, a reset) may lock it again: back to «Хутір».
+  const krayShut = tab === 'kray' && tabState.krayLock;
+  useEffect(() => {
+    if (krayShut) setTab('farm');
+  }, [krayShut]);
   const dots: Readonly<Record<Tab, string | null>> = {
     farm: null,
     sich: tabState.sich ? 'ui.raids.claimable' : null,
     culture: tabState.culture ? 'ui.culture.claimable' : null,
-    kray: null,
+    kray: tabState.kray && (krayWhy & ~krayHeld) !== 0 ? 'ui.kray.claimable' : null,
     more: tabState.more ? 'ui.quest.claimable' : null,
   };
   const lockOf: Readonly<Record<Tab, string | null>> = {
     farm: null,
     sich: null,
     culture: tabState.cultureLock === null ? null : `culture.${tabState.cultureLock}.unlock`,
-    kray: 'ui.kray.soon',
+    kray: tabState.krayLock ? 'ui.kray.soon' : null,
     more: null,
   };
   const described = (id: Tab): string | undefined =>
@@ -986,12 +1008,12 @@ export function Panel({
       >
         {/* The sheet's head (UI-10): the quest strip, its line ending in the buy-amount chip — «Забрати» and the chip are
             one action group that drops under the text whole (UI-15). On «Культура» the chip drives only the heroes: it
-            stands in their block (M4-13 review). */}
+            stands in their block (M4-13 review); «Край» buys nothing by it (M5-15). */}
         {tab !== 'more' && (
           <div className={styles.head}>
             <QuestStrip
               onGo={onGo}
-              picker={tab !== 'culture' ? <ModeChip mode={mode} onChange={setMode} /> : undefined}
+              picker={zoneOf(tab) !== null ? <ModeChip mode={mode} onChange={setMode} /> : undefined}
             />
           </div>
         )}
@@ -1047,6 +1069,7 @@ export function Panel({
               }}
             />
           )}
+          {tab === 'kray' && <LazySlot of={KRAY_TAB} props={{ onTarget: goTo }} />}
           {tab === 'more' &&
             (page === null ? (
               <LazySlot of={MORE_MENU} props={{ onOpen: openPage, from }} />

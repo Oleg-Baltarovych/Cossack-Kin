@@ -9,7 +9,7 @@ import { BUILDING_IDS, LANDS, landOf } from '../../../src/content/lands.ts';
 import { CHAIN_STEP_IDS, QUEST_CHAINS } from '../../../src/content/quests.ts';
 import { RAID_POWER_SCALE, RAID_TIER_IDS, REGION_IDS, REGIONS } from '../../../src/content/raids.ts';
 import { SICH_BUILDING_IDS, SICH_SPECIAL_EFFECTS } from '../../../src/content/sich.ts';
-import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
+import { STORY_BEAT_IDS, STORY_BEATS, storyKeys } from '../../../src/content/story.ts';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { LUH_BUILDING_IDS, NETS, TONE_IDS, VELYKYI_LUH, WATER } from '../../../src/content/villages/velykyi-luh.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
@@ -156,8 +156,9 @@ describe('beats of land 2 (SPEC §2.5)', () => {
     // «Повінь» comes with the step that lets the flood in.
     const flood = beats.find((b) => b.id === 'velykyi-luh.flood')?.trigger;
     expect(flood?.kind === 'mechanicStep' && flood.step).toBe(WATER.levels.find((w) => w.id === 'flood')?.fromStep);
+    // Appended as one block (M5-15's «Вниз за пороги» of land 1 comes after it: ids are only ever appended).
     const firstLand2 = STORY_BEAT_IDS.findIndex((id) => id.startsWith('velykyi-luh.'));
-    expect(STORY_BEAT_IDS.slice(firstLand2).every((id) => id.startsWith('velykyi-luh.'))).toBe(true);
+    expect(STORY_BEAT_IDS.slice(firstLand2, firstLand2 + beats.length)).toEqual(beats.map((b) => b.id));
   });
 });
 
@@ -215,7 +216,7 @@ describe('strings of land 2: the lazy table land.velykyi-luh (ADR 019)', () => {
     ...LAND.buildings.map((b) => b.descKey),
     LAND.sichSpecial.nameKey,
     LAND.sichSpecial.descKey,
-    ...STORY_BEATS.filter((b) => b.land === 'velykyi-luh').flatMap((b) => [b.titleKey, b.textKey]),
+    ...STORY_BEATS.filter((b) => b.land === 'velykyi-luh').flatMap((b) => Object.values(storyKeys(b.id))),
     ...QUEST_CHAINS['velykyi-luh'].map((s) => s.titleKey),
     ...REGIONS['velykyi-luh'].flatMap((r) => [r.nameKey, r.textKey]),
     ...WATER.levels.map((w) => w.nameKey),

@@ -1,0 +1,252 @@
+/* «Край» (plan M5-15): the land card, the Bloom's conditions and the resettle card — sunken cards in an ink rim, as
+   «Культура»'s heroes (ADR 014); progress bars as the raid road's; gold only on «Переселитися» once it can be pressed. */
+.tab {
+  display: grid;
+  gap: calc(4 * var(--px));
+  padding: calc(5 * var(--px)) calc(6 * var(--px));
+}
+
+.tab p,
+.tab h3,
+.tab ul,
+.tab dl,
+.tab dd {
+  margin: 0;
+}
+
+.card {
+  display: grid;
+  gap: calc(4 * var(--px));
+  padding: calc(4 * var(--px));
+  line-height: 1.5;
+  color: var(--ui-body);
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+.heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: normal;
+}
+
+.meta {
+  color: var(--ui-meta);
+}
+
+.desc {
+  color: var(--ui-desc);
+}
+
+.facts {
+  display: grid;
+  gap: calc(3 * var(--px));
+}
+
+/* A breath above each subhead, as «Культура» above «Гілки культури» (art-director A4). */
+.facts dt {
+  padding-top: calc(4 * var(--px));
+  color: var(--ui-heading);
+}
+
+.conditions {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: calc(6 * var(--px));
+}
+
+.condition {
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+
+.label {
+  color: var(--ui-name);
+}
+
+/* The bar: the share behind, cut to whole logical px (as the raid road, Raids.module.css). */
+.bar {
+  height: calc(4 * var(--px));
+  background: var(--ui-edge);
+  border: var(--px) solid var(--ui-edge);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--p, 0) * 100%);
+  width: round(down, calc(var(--p, 0) * 100%), var(--px));
+  background: var(--ui-progress);
+}
+
+/* Met: the icon and the word, never the colour alone. */
+.done {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  color: var(--ui-gain);
+}
+
+.regalia {
+  font-size: var(--font-m);
+  color: var(--ui-gain);
+}
+
+.regalia[data-zero] {
+  color: var(--ui-meta);
+}
+
+.sub {
+  margin: 0;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--ui-heading);
+}
+
+.summary {
+  display: grid;
+  gap: calc(4 * var(--px));
+}
+
+/* The window's flow (U1): a heading and its names, close together; the window's body grid spaces the groups. */
+.group {
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+
+.flow {
+  margin: 0;
+  /* The separator's box (skin `dotSep`, « · » = three cells less two half-cell word spacings) is 2em by default — the
+     Windows width: Linux Chromium sets each glyph on whole css px (10.667 → 11), so the text came out 22.34 in a 21.33
+     box and read as cut (CI). Room for that rounding on every glyph (≤ 1 css px each; ui.md «Linux Chromium»). */
+  --dot-w: calc(2em + 4 * var(--px));
+}
+
+/* A long name («Здобуте за відсутності — виплатиться першим») wraps inside its token rather than widen the window's
+   body past the screen (a nowrap token set the body's min-content width at 360 larger text). */
+.flow .item {
+  min-width: 0;
+  white-space: normal;
+}
+
+/* The window's gain (art-director A6): parchment with its ink (ADR 014 `parch-*`, AA in theme.test), the regalia the
+   largest text in the window. */
+.inset {
+  display: grid;
+  gap: calc(4 * var(--px));
+  padding: calc(6 * var(--px)) calc(8 * var(--px));
+  color: var(--ui-parch-ink);
+  background: var(--ui-parchment);
+  border: var(--px) solid var(--ui-edge);
+}
+
+.inset p {
+  margin: 0;
+}
+
+.gainBig {
+  font-size: var(--font-m);
+  color: var(--ui-parch-gain);
+}
+
+/* The reason on the left, the button on the right (≥ 44 pt); narrow, the button drops under the reason. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(4 * var(--px)) calc(6 * var(--px));
+}
+
+.note {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(3 * var(--px));
+  color: var(--ui-meta);
+}
+
+.note > span {
+  min-width: 0;
+}
+
+.lead,
+.move {
+  flex: none;
+  max-width: 100%;
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  font: inherit;
+  font-variant-ligatures: inherit;
+  word-spacing: inherit;
+  line-height: 1.4;
+  border: var(--px) solid var(--ui-edge);
+  cursor: pointer;
+}
+
+/* A lead (to the lowest building) is a raised wood control, never gold (ADR 014). */
+.lead {
+  justify-self: start;
+  color: var(--ui-body);
+  background: var(--ui-control);
+  box-shadow: var(--ui-raised);
+}
+
+.move {
+  min-width: calc(112 * var(--px));
+  color: var(--ui-buy-text);
+  background: var(--ui-buy);
+  box-shadow:
+    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 var(--px) 0 var(--ui-buy-hi);
+}
+
+.lead:active,
+.move:active:not(:disabled) {
+  transform: translateY(var(--press-y));
+}
+
+/* Turned pressable: the buy buttons' one hop (Rows.module.css), whole logical px; `translate`, so a press still adds. */
+.move[data-hop] {
+  animation: hop var(--hop-ms) both;
+}
+
+@keyframes hop {
+  0% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  20% {
+    translate: 0 calc(-1 * var(--hop-y));
+    animation-timing-function: steps(1, end);
+  }
+  60% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  85%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+:global([data-motion='reduced']) .move[data-hop] {
+  animation: none;
+}
+
+.move:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+  cursor: default;
+}
+
+.lead:focus-visible,
+.move:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}

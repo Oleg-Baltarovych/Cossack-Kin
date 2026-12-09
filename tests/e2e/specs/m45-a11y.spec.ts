@@ -26,12 +26,13 @@ test.describe('UI-16 tab bar (AC 6)', () => {
     en: ['Farm', 'Sich', 'Culture', 'Land', 'More'],
   } as const;
   /** The condition «Край» is described by (`ui.kray.soon`). */
-  const KRAY_WHY = { uk: 'Відкриється з Розквітом краю', en: "Opens with the land's Bloom" } as const;
+  const KRAY_WHY = { uk: 'Відкриється з церквою', en: 'Opens with the church' } as const;
   for (const lang of ['uk', 'en'] as const)
     test(`one tablist of five tabs; «Край» (${NAMES[lang][3]}) is aria-disabled with its condition (${lang})`, async ({
       page,
     }) => {
-      await gotoReady(page, `${PRESET}&lang=${lang}`);
+      // `rich`: no church yet, so «Край» is still shut (M5-15: `showcase` has it open).
+      await gotoReady(page, `/?time=13:00&freeze&seed=1&state=rich&ui=1&lang=${lang}`);
       const bar = page.getByRole('tablist');
       await expect(bar).toHaveCount(1);
       const tabs = bar.getByRole('tab');

@@ -222,11 +222,11 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     mount();
     const kray = screen.getByRole('tab', { name: 'Край' });
     expect(document.getElementById(kray.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Відкриється з Розквітом краю',
+      'Відкриється з церквою',
     );
     fireEvent.click(kray);
     expect(kray.getAttribute('aria-selected')).toBe('false');
-    expect(screen.getAllByText('Відкриється з Розквітом краю').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Відкриється з церквою').length).toBeGreaterThanOrEqual(2);
   });
 
   it('«Культура» before «Музика» opens (UI-09, Q15): a lock and the condition, yet the tab is chosen', () => {

@@ -1,5 +1,5 @@
 // Vibration (SPEC §6.7 Q10, §9.4; plan M4.5 UI-04): on by default, only on the player's actions — a short pulse on a
-// purchase, a slightly longer one on «Забрати», one per batch of events (one action), never from an absence or a
+// purchase, a slightly longer one on «Забрати» (and «Переселитися», M5-15), one per batch of events (one action), never from an absence or a
 // replaced state. Gated by the device pref `vibration` (ADR 016). Web: `navigator.vibrate` where it exists (not on
 // iOS web — the settings page says «недоступно»); Capacitor Haptics in M9. The batch → kind rule is pure (`hapticOf`);
 // lifecycle.ts subscribes it to the store.
@@ -21,7 +21,7 @@ const BUY: ReadonlySet<GameEvent['type']> = new Set([
   'CultureBought',
   'HeroLevelled',
 ]);
-const CLAIM: ReadonlySet<GameEvent['type']> = new Set(['QuestClaimed', 'RaidClaimed', 'ReturnClaimed']);
+const CLAIM: ReadonlySet<GameEvent['type']> = new Set(['QuestClaimed', 'RaidClaimed', 'ReturnClaimed', 'Resettled']);
 const NEVER: ReadonlySet<GameEvent['type']> = new Set(['OfflineApplied', 'StateReplaced']);
 
 /** The one pulse a batch of events earns: a claim beats a purchase; nothing with an absence or a replaced state. */

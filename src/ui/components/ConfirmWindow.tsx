@@ -1,5 +1,5 @@
 // A confirmation window of the settings page (UI-12, SPEC §9.5 / §10.5, Q13): the import's summary, the reset's two
-// steps. Opened by a press, so it focuses a control of its own — «Скасувати», first and never the dangerous one: Enter
+// steps; «Край»'s resettling (M5-15) with its summary. Opened by a press, so it focuses a control of its own — «Скасувати», first and never the dangerous one: Enter
 // or a stray tap on the focused button must not import or reset. The dangerous button stands last, a little apart
 // (art review: filled crimson on the final step, a softer wood one on a step that only leads on). Rendered out of the
 // sheet into GameUi's window host (ui/pageWindow.ts: the HUD and the sheet go inert, the focus returns to the opener
@@ -17,6 +17,8 @@ import modal from './ReturnModal.module.css';
 import styles from './SettingsPage.module.css';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 
+const TONE = { final: styles.danger, step: styles.dangerSoft, claim: styles.gold } as const;
+
 export interface ConfirmWindowProps {
   readonly title: string;
   /** What the action does (the warning): the window's accessible description. */
@@ -25,8 +27,11 @@ export interface ConfirmWindowProps {
   readonly children?: ReactNode;
   /** The action's own name («Так, імпортувати»): the window names what it does. */
   readonly confirm: string;
-  /** `final`: the step that destroys the game (filled crimson); `step`: one that leads to it (softer). */
-  readonly danger: 'final' | 'step';
+  /**
+   * `final`: the step that destroys the game (filled crimson); `step`: one that leads to it (softer); `claim`: an
+   * irreversible step that gains (resettling, M5-15) — gold, the one thing the window lets the player take now.
+   */
+  readonly tone: 'final' | 'step' | 'claim';
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
   /** The action is running: both buttons wait (the transfer would refuse a second one as `busy`). */
@@ -38,7 +43,7 @@ export function ConfirmWindow({
   description,
   children,
   confirm,
-  danger,
+  tone,
   onConfirm,
   onCancel,
   pending = false,
@@ -87,7 +92,7 @@ export function ConfirmWindow({
           </button>
           <button
             type="button"
-            className={[styles.action, danger === 'final' ? styles.danger : styles.dangerSoft].join(' ')}
+            className={[styles.action, TONE[tone]].join(' ')}
             disabled={pending}
             onClick={onConfirm}
           >

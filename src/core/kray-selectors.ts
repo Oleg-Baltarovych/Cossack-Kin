@@ -50,11 +50,14 @@ export interface KrayView {
   readonly farmMet: boolean;
   /** The farm building at the least level (the first in order on a tie). */
   readonly farmLowest: BuildingId;
+  readonly farmLowestNameKey: string;
   readonly farmLowestLevel: number;
   readonly farmNeed: number;
   readonly sichMet: boolean;
   /** The Sich building of this land at the least level (a locked one counts its level, 0). */
   readonly sichLowest: SichBuildingId;
+  /** Its name (the special is the land's own: `sichSpecial`). */
+  readonly sichLowestNameKey: string;
   readonly sichLowestLevel: number;
   readonly sichNeed: number;
   /** The land's own goal (the content's own object) and how far it is. */
@@ -95,10 +98,13 @@ export function krayView(state: GameState): KrayView {
     mechanic: land.mechanic.kind,
     farmMet: st.farm,
     farmLowest: farm.id,
+    farmLowestNameKey: land.buildings.find((b) => b.id === farm.id)?.nameKey ?? '',
     farmLowestLevel: farm.level,
     farmNeed: BLOOM.farmLevel,
     sichMet: st.sich,
     sichLowest: sich.id,
+    sichLowestNameKey:
+      sich.id === 'special' ? land.sichSpecial.nameKey : (SICH_BUILDINGS.find((b) => b.id === sich.id)?.nameKey ?? ''),
     sichLowestLevel: sich.level,
     sichNeed: BLOOM.sichLevel,
     goal: land.bloomGoal,

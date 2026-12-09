@@ -33,6 +33,10 @@ describe('hapticOf', () => {
     expect(hapticOf([bought, returned])).toBe('claim');
   });
 
+  it('resettling is a claim (M5-15: the move pays the regalia out), as «Забрати» is', () => {
+    expect(hapticOf([{ type: 'Resettled', from: 'khortytsia', to: 'velykyi-luh', regalia: 54 }])).toBe('claim');
+  });
+
   it('nothing for events no player bought or claimed', () => {
     expect(hapticOf([tapped])).toBeNull();
     expect(hapticOf([{ type: 'StateReplaced' }])).toBeNull();

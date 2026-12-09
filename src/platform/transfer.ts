@@ -14,6 +14,7 @@
 // - One at a time: while an import or a reset awaits (language table, erase), another is refused (`busy`) — a double
 //   tap or an import racing a reset never interleaves. The clock is read after the awaits (`now()`), so `resume` and
 //   the new game's `created` are never behind the store's own ticks meanwhile.
+import type { VillageId } from '../content/lands.ts';
 import type { Big } from '../core/big.ts';
 import { resume } from '../core/offline.ts';
 import { exportSave, importSave, type DecodeFailure } from '../core/save/serialize.ts';
@@ -47,6 +48,8 @@ export interface TransferDeps {
   readonly saver: Saver;
   /** Loads a language's table (i18n `loadLang`); a failure does not stop the import — the UI shows uk meanwhile. */
   readonly loadLang: (lang: Lang) => Promise<void>;
+  /** Loads a land's strings (i18n `loadLandStrings`), so the imported land never shows raw keys; a failure is logged. */
+  readonly loadLand: (id: VillageId) => Promise<void>;
   /** A new game's seed (platform CSPRNG, `loop.ts` `newSeed`). */
   readonly newSeed: () => number;
   /** The game's clock (ms; `Game.now`), read after the awaits. */
@@ -75,7 +78,7 @@ const summaryOf = (s: GameState): ImportSummary => ({
   lastSeen: s.time.lastSeen,
 });
 
-export function createTransfer({ store, saver, loadLang, newSeed, now }: TransferDeps): Transfer {
+export function createTransfer({ store, saver, loadLang, loadLand, newSeed, now }: TransferDeps): Transfer {
   let busy = false;
   /** Runs `job` unless another import or reset is still under way. */
   const once = async (job: () => Promise<TransferResult>): Promise<TransferResult> => {
@@ -108,11 +111,11 @@ export function createTransfer({ store, saver, loadLang, newSeed, now }: Transfe
         const r = decode(text);
         if (!r.ok) return r;
         // An import can change the language: its table first, so the first frame after is never uk text in an en game.
-        try {
-          await loadLang(r.state.settings.lang);
-        } catch (error) {
-          console.error('language %s failed to load for the import; showing uk', r.state.settings.lang, error);
-        }
+        // Its land's strings too (M5-15): the world's start retries a failed one.
+        const [lang, land] = await Promise.allSettled([loadLang(r.state.settings.lang), loadLand(r.state.village.id)]);
+        if (lang.status === 'rejected')
+          console.error('language %s failed to load for the import; showing uk', r.state.settings.lang, lang.reason);
+        if (land.status === 'rejected') console.error('land strings failed to load for the import', land.reason);
         return replaceAndWrite(resume(r.state, now()).state);
       }),
     resetGame: () =>

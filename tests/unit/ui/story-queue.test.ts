@@ -79,18 +79,33 @@ describe('the hero a queue brought (M4-16 review: «До героя» on its las
   it('a hero beat followed by another: the last window carries the hero; the first carries none', () => {
     let q = storyQueue(EMPTY_QUEUE, reached('khortytsia.council'));
     q = storyQueue(q, reached('khortytsia.pokrova', glory));
-    expect(shownBeat(q, false)).toMatchObject({ id: 'khortytsia.council', hero: null });
+    expect(shownBeat(q, false)).toMatchObject({ id: 'khortytsia.council', lead: null });
     q = storyQueue(q, close(q));
-    expect(shownBeat(q, false)).toMatchObject({ id: 'khortytsia.pokrova', more: 0, hero: 'otaman' });
+    expect(shownBeat(q, false)).toMatchObject({
+      id: 'khortytsia.pokrova',
+      more: 0,
+      lead: { kind: 'hero', id: 'otaman' },
+    });
   });
 
   it('the last window’s own hero; none for a queue without one; forgotten once the queue empties', () => {
     let q = storyQueue(EMPTY_QUEUE, reached('khortytsia.messenger', glory));
     q = storyQueue(q, reached('khortytsia.kobzar'));
     q = storyQueue(q, close(q));
-    expect(shownBeat(q, false)?.hero).toBe('kobzar');
+    expect(shownBeat(q, false)?.lead).toEqual({ kind: 'hero', id: 'kobzar' });
     q = storyQueue(q, close(q));
     q = storyQueue(q, reached('khortytsia.pokrova', glory));
-    expect(shownBeat(q, false)?.hero).toBeNull();
+    expect(shownBeat(q, false)?.lead).toBeNull();
+  });
+});
+
+describe('«До Краю» (M5-15): a land’s Bloom beat leads to «Край» like a hero beat to its hero', () => {
+  it('on its own window; with a beat behind it, on the last window', () => {
+    let q = storyQueue(EMPTY_QUEUE, reached('khortytsia.bloom'));
+    expect(shownBeat(q, false)?.lead).toEqual({ kind: 'kray' });
+    q = storyQueue(q, reached('khortytsia.pokrova', glory));
+    expect(shownBeat(q, false)?.lead).toBeNull();
+    q = storyQueue(q, close(q));
+    expect(shownBeat(q, false)).toMatchObject({ id: 'khortytsia.pokrova', lead: { kind: 'kray' } });
   });
 });

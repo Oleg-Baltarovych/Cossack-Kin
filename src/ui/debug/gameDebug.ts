@@ -13,12 +13,14 @@
 //                     locked ones too (the church at I–II: the scene ignores unlock conditions); invalid N: the top tier
 //   ?state=luh        — land 2 (M5-14): a floodplain mid game moved from a bloomed Khortytsia — buildings and the Sich
 //                     part built, the nets at step 2 with one net ready and one set (real `setNets`)
+//   ?state=bloom      — the «Край» tab at the Bloom (M5-15): land 1 with every building at the Bloom's levels, the
+//                     storms weathered, ≈ 1.2e13 ducats earned (≈ 55 regalia on a move); its beats seen
 //   ?land=<id>        — the land of `fresh`, `rich` and `tiers` (M5-14: `state=tiers&land=velykyi-luh`); others ignore it
 //   ?freeze           — the game clock stands still (no loop) at FROZEN_NOW, so numbers and the wind are fixed
 //   ?seed=<n>         — the game seed (the same param seeds the cosmetic RNG)
 //   ?lang=uk|en       — the starting language
 //   ?ui=0             — no DOM UI: world-only screenshots (the e2e helper adds it unless a test asks for ui=1)
-import { TIER_LEVELS } from '../../content/economy.ts';
+import { BLOOM, TIER_LEVELS } from '../../content/economy.ts';
 import { applyAction, type Action, type ActionResult, type CoreAction } from '../../core/actions.ts';
 import { applyPrestige } from '../../core/systems/prestige.ts';
 import { applyNets } from '../../core/systems/village-mechanics/nets-actions.ts';
@@ -59,6 +61,7 @@ export const PRESETS = [
   'chests',
   'culture',
   'luh',
+  'bloom',
 ] as const;
 export type Preset = (typeof PRESETS)[number];
 
@@ -189,8 +192,10 @@ export function installGameDebug(
   saver: Saver,
   /** The app's language loader (`ui/game.ts` `loadSavedLang`): passed in, so this module never imports `i18n/`. */
   loadLang: (lang: Lang) => Promise<void>,
+  /** The land strings' loader (`i18n/lands.ts`), passed in for the same reason. */
+  loadLand: (id: VillageId) => Promise<void>,
 ): () => void {
-  const transfer = createTransfer({ store, saver, loadLang, newSeed, now });
+  const transfer = createTransfer({ store, saver, loadLang, loadLand, newSeed, now });
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.run((s, n) => applyAny(s, action, n), now()).map((e) => e.type),
@@ -374,6 +379,34 @@ function withCulture(seed: number, now: number): GameState {
   return s;
 }
 
+/** `?state=bloom` (M5-15): land 1 at its Bloom (the Bloom's own levels, the land's storm goal), the lifetime it earned. */
+export const BLOOM_PRESET = { lifetimeDucats: 1.2e13, ducats: 4e9, glory: 6e4 } as const;
+
+function withBloom(s: GameState): GameState {
+  const v = s.village;
+  if (v.id !== 'khortytsia') throw new Error('state=bloom: land 1 expected');
+  const goal = landOf(v.id).bloomGoal;
+  const farm = Object.fromEntries(Object.keys(v.levels).map((id) => [id, BLOOM.farmLevel]));
+  const sich = Object.fromEntries(
+    SICH_BUILDINGS.map((b) => [b.id, sichUnlocked(b, { village: withLevels(v, farm) }) ? BLOOM.sichLevel : 0]),
+  );
+  return played(
+    fedHost({
+      ...s,
+      currencies: { ...s.currencies, ducats: Big.from(BLOOM_PRESET.ducats), glory: Big.from(BLOOM_PRESET.glory) },
+      village: withLevels(
+        {
+          ...v,
+          sichLevels: { ...v.sichLevels, ...sich },
+          lifetimeDucats: Big.from(BLOOM_PRESET.lifetimeDucats),
+          mechanic: { ...v.mechanic, stormsSurvived: goal.storms },
+        },
+        farm,
+      ),
+    }),
+  );
+}
+
 /** Land 2's mid game (`?state=luh`): levels of the floodplain and the island Sich, the catch at step 2. */
 export const LUH_PRESET = {
   levels: { hayfield: 32, cattle: 26, bort: 14, smokehouse: 10, reeds: 3, boatyard: 2 },
@@ -465,6 +498,7 @@ export function presetState(
       story: { seen: dueBeats(s, s.story.seen).map((b) => b.id) },
     });
   if (preset === 'showcase') return played(showcase(s));
+  if (preset === 'bloom') return withBloom(s);
   if (preset === 'tiers') return played(atTier(s, tier));
   return played({
     ...s,

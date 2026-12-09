@@ -6,7 +6,6 @@ import { BLOOM } from '../../../src/content/economy.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { PRESTIGE, RESETTLE } from '../../../src/content/prestige.ts';
-import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { NETS, TONE_IDS } from '../../../src/content/villages/velykyi-luh.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { timeToAfford } from '../../../src/core/hint-selectors.ts';
@@ -29,7 +28,7 @@ import {
 import { steadyModifiers } from '../../../src/core/modifiers.ts';
 import { effectPercent } from '../../../src/core/percent.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
-import { levelOf, withLevels } from '../../../src/core/levels.ts';
+import { levelOf } from '../../../src/core/levels.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { bloomStatus } from '../../../src/core/systems/bloom.ts';
@@ -44,7 +43,7 @@ import { applyNets } from '../../../src/core/systems/village-mechanics/nets-acti
 import { isNetsVillage, waterAt, waterChanges } from '../../../src/core/systems/village-mechanics/nets.ts';
 import { tabMarks } from '../../../src/core/tab-selectors.ts';
 import { sameView } from '../../../src/ui/hooks/useGame.ts';
-import { bloomed, HOUR, moved, SEC, T0 } from './prestige-states.ts';
+import { bloomed, bloomedLand2, HOUR, moved, SEC, T0 } from './prestige-states.ts';
 import { withOwnLevels } from './land1.ts';
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -67,18 +66,6 @@ const waited = (s: GameState, sec: number): GameState => ({
   ...s,
   tribute: { claimedAt: s.time.lastSeen - sec * SEC },
 });
-/** Land 2 at its Bloom: every building at the Bloom's levels and the catch goal hauled. */
-function bloomedLand2(seed: number): GameState {
-  const s = moved(seed);
-  const v = s.village;
-  if (!isNetsVillage(v)) throw new Error('test setup: land 2 expected');
-  const sichLevels = { ...v.sichLevels };
-  for (const id of SICH_BUILDING_IDS) sichLevels[id] = BLOOM.sichLevel;
-  const levels = Object.fromEntries(LAND2.buildingIds.map((id) => [id, BLOOM.farmLevel]));
-  const village = withLevels({ ...v, sichLevels, mechanic: { ...v.mechanic, catchTotal: LAND2.bloomGoal.n } }, levels);
-  return { ...s, village };
-}
-
 describe('resettleView (П1): «+N зараз · наступний за X · ≈ час», preview = grant', () => {
   it('resettling at the shown moment gives exactly the regalia, the land and the start purse the card shows', () => {
     for (const seed of SEEDS)

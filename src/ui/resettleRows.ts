@@ -1,5 +1,6 @@
 // The «Залишиться / Почнеться заново» lines of resettling (SPEC §3.6; plan §0.1 П2, M5-15): the i18n key (area
-// `prestige`, lazy) of each `RESETTLE` row, or none for bookkeeping the player never sees. Kept out of content so the
+// `prestige`, lazy) of each `RESETTLE` row, or `INTERNAL` — declared bookkeeping the player never sees (never a row
+// that silently drops out of the list). Kept out of content so the
 // labels stay out of the start scripts (the core reads `RESETTLE` there; M5-08 review) — only the lazy «Край» tab
 // imports this. A new row must say here whether it has a line (`Record` over every field); every `reset` and `credit`
 // row has one (test: nothing is lost or paid out unnamed).
@@ -8,11 +9,14 @@ import '../i18n/areas/prestige.ts';
 
 const row = <K extends string>(k: K): `resettle.row.${K}` => `resettle.row.${k}`;
 
-export const RESETTLE_ROW_KEYS: Readonly<Record<ResettleField, string | undefined>> = {
-  version: undefined,
-  seed: undefined,
-  rng: undefined,
-  time: undefined,
+/** A field the summary does not name (the save's version, clocks, counters, settings). */
+export const INTERNAL = 'internal';
+
+export const RESETTLE_ROW_KEYS: Readonly<Record<ResettleField, `resettle.row.${string}` | typeof INTERNAL>> = {
+  version: INTERNAL,
+  seed: INTERNAL,
+  rng: INTERNAL,
+  time: INTERNAL,
   'currencies.ducats': row('ducats'),
   'currencies.glory': row('glory'),
   'currencies.regalia': row('regalia'),
@@ -20,16 +24,16 @@ export const RESETTLE_ROW_KEYS: Readonly<Record<ResettleField, string | undefine
   village: row('village'),
   army: row('army'),
   returnReport: row('returnReport'),
-  stats: undefined,
-  story: undefined,
+  stats: INTERNAL,
+  story: INTERNAL,
   'quests.chain': row('chain'),
-  'quests.chores': undefined,
+  'quests.chores': INTERNAL,
   raids: row('raids'),
   relics: row('relics'),
   culture: row('culture'),
   heroes: row('heroes'),
-  tapWindow: undefined,
-  settings: undefined,
+  tapWindow: INTERNAL,
+  settings: INTERNAL,
   legacyTree: row('legacyTree'),
   completedVillages: row('lands'),
   tribute: row('tribute'),

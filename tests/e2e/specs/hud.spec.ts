@@ -269,7 +269,8 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
   });
 
   test('the gear opens «Ще» › the Settings page; «Край» stays unchosen', async ({ page }) => {
-    await gotoReady(page, '/?time=13:00&freeze&seed=1&state=showcase&ui=1');
+    // `rich`: no church yet, so «Край» is still shut (M5-15: `showcase` has it open).
+    await gotoReady(page, '/?time=13:00&freeze&seed=1&state=rich&ui=1');
     // aria-disabled: Playwright would wait for it to be enabled; the player's tap lands all the same.
     await page.getByRole('tab', { name: 'Край' }).click({ force: true });
     await expect(page.getByRole('tab', { name: 'Хутір' })).toHaveAttribute('aria-selected', 'true');

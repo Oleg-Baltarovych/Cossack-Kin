@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FARM, SICH } from '../../../src/content/economy.ts';
 import { HERO_IDS } from '../../../src/content/heroes.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
+import { STORY_BEAT_IDS, STORY_BEATS, storyKeys } from '../../../src/content/story.ts';
 import { landOf } from '../../../src/content/lands.ts';
 
 /** Land 1's beats (land 2's: land2.test.ts, their strings in the lazy land table). */
@@ -19,7 +19,7 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     for (const b of STORY_BEATS) expect(b.id.startsWith(`${b.land}.`), b.id).toBe(true);
   });
 
-  it('land 1: the four Q7 beats, then the M4 heroes (the tavern, raids won); bloom (resettling) waits for M5', () => {
+  it('land 1: the four Q7 beats, then the M4 heroes (the tavern, raids won); then the Bloom («Вниз за пороги», M5-15)', () => {
     // Ids, kinds and buildings only: levels and counts are balance numbers (checked for range below).
     const target = (t: (typeof STORY_BEATS)[number]['trigger']): string =>
       t.kind === 'building' || t.kind === 'sich' ? `${t.kind}:${t.id}` : t.kind;
@@ -31,6 +31,8 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
       // M4-08 (Q4, Q5): appended — ids are only ever appended, like chores.
       ['khortytsia.kobzar', 'building:tavern'],
       ['khortytsia.kharakternyk', 'raidsWon'],
+      // M5-15: appended after land 2's.
+      ['khortytsia.bloom', 'bloom'],
     ]);
   });
 
@@ -73,15 +75,11 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     for (const b of heroBeats) expect(ACTION_MET.has(b.trigger.kind), b.id).toBe(true);
   });
 
-  it('title and text keys are story.<land>.<beat>.title|text and exist in uk and en', () => {
+  it('every land-1 beat’s title and text keys exist in uk and en', () => {
     const uk = locale('uk');
     const en = locale('en');
-    for (const b of STORY_BEATS) {
-      expect(b.titleKey).toBe(`story.${b.id}.title`);
-      expect(b.textKey).toBe(`story.${b.id}.text`);
-    }
     for (const b of LAND1_BEATS) {
-      for (const key of [b.titleKey, b.textKey]) {
+      for (const key of Object.values(storyKeys(b.id))) {
         expect(typeof uk[key], `uk: ${key}`).toBe('string');
         expect(typeof en[key], `en: ${key}`).toBe('string');
       }
