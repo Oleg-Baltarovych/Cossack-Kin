@@ -17,6 +17,7 @@ import { grantReward, rewardAmount, rewardRates, type Granted } from '../../../s
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { withOwnLevels } from './land1.ts';
 import { land1, type Land1Village } from './land1.ts';
+import { bloomed } from './prestige-states.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -38,6 +39,8 @@ function wealthy(seed = 5): GameState {
 /** Raids won that bring the Характерник (content; M4-08). */
 /** The beats of land 1, where every game here plays (another land's never fire in it, M5-04). */
 const LAND1_BEATS = STORY_BEATS.filter((b) => b.land === 'khortytsia');
+/** The beats a mid game can reach (the Bloom's «Вниз за пороги» needs the whole land: its own test below). */
+const MID_BEATS = LAND1_BEATS.filter((b) => b.trigger.kind !== 'bloom');
 const WINS = LAND1_BEATS.reduce((n, b) => (b.trigger.kind === 'raidsWon' ? Math.max(n, b.trigger.count) : n), 0);
 
 /** A mid game whose beats (all but the start) are due but not fired: what an online or offline step must fire. */
@@ -97,7 +100,7 @@ describe('story beats fire once (M2-22, SPEC §2.5)', () => {
     all.push(...tick(s, now).events);
 
     // Every beat but «Характерник на Січі»: raids won come from raid claims (hero-beats.test.ts plays those).
-    const played = LAND1_BEATS.filter((b) => b.trigger.kind !== 'raidsWon');
+    const played = MID_BEATS.filter((b) => b.trigger.kind !== 'raidsWon');
     const counts = new Map<string, number>();
     for (const e of reached(all)) counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
     expect(Object.fromEntries(counts)).toEqual(Object.fromEntries(played.map((b) => [b.id, 1])));
@@ -123,6 +126,19 @@ describe('story beats fire once (M2-22, SPEC §2.5)', () => {
   });
 });
 
+describe('«Вниз за пороги» (M5-15, SPEC §2.5): the Bloom of land 1', () => {
+  it('fires once on the first step at the Bloom, with no reward (access, not a bonus)', () => {
+    const s0 = bloomed(5);
+    const s: GameState = { ...s0, story: { seen: s0.story.seen.filter((id) => id !== 'khortytsia.bloom') } };
+    const at = s.time.lastSeen + SEC;
+    const r = advance(s, at);
+    expect(summary(r.events).filter((e) => (e as { id: string }).id === 'khortytsia.bloom')).toEqual([
+      { id: 'khortytsia.bloom', granted: null },
+    ]);
+    expect(reached(advance(r.state, at + HOUR).events)).toEqual([]);
+  });
+});
+
 describe('online step by step = offline in one step (M2-22 AC)', () => {
   const end = T0 + 8 * HOUR;
 
@@ -136,7 +152,7 @@ describe('online step by step = offline in one step (M2-22 AC)', () => {
       events.push(...r.events);
       online = r.state;
     }
-    expect(summary(offline.events).length).toBe(LAND1_BEATS.length);
+    expect(summary(offline.events).length).toBe(MID_BEATS.length);
     expect(summary(events)).toEqual(summary(offline.events));
     expect(online.story.seen).toEqual(offline.state.story.seen);
     expect(online.time.lastSeen).toBe(offline.state.time.lastSeen);
@@ -159,7 +175,7 @@ describe('online step by step = offline in one step (M2-22 AC)', () => {
     const offline = advance(s, end);
     let online = s;
     for (let t = T0 + 5 * SEC; t <= end; t += 5 * SEC) online = advance(online, t).state;
-    expect(summary(offline.events).length).toBe(LAND1_BEATS.length - s.story.seen.length);
+    expect(summary(offline.events).length).toBe(MID_BEATS.length - s.story.seen.length);
     expect(rel(online.currencies.ducats, offline.state.currencies.ducats)).toBeLessThan(TOL);
     expect(rel(online.currencies.glory, offline.state.currencies.glory)).toBeLessThan(TOL);
     expect(rel(online.village.lifetimeDucats, offline.state.village.lifetimeDucats)).toBeLessThan(TOL);

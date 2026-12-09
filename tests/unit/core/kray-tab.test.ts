@@ -1,0 +1,71 @@
+// The «Край» tab's lock and the reasons of its red dot (plan M5-15; SPEC §6.1 «Край у M5», Q10): in land 1 the tab
+// opens with the church, from land 2 on always; `krayWhy` names each reason apart (the UI hides the dot for reasons the
+// player already saw on the tab and lights it again only for a new one — M5-09 input (a)).
+import { describe, expect, it } from 'vitest';
+import { LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
+import { KRAY_OPENS, PRESTIGE } from '../../../src/content/prestige.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { applyPrestige } from '../../../src/core/systems/prestige.ts';
+import { tabMarks } from '../../../src/core/tab-selectors.ts';
+import { bloomed, moved, SEC, T0 } from './prestige-states.ts';
+
+const withChurch = (s: GameState, level: number): GameState => ({
+  ...s,
+  village: { ...s.village, sichLevels: { ...s.village.sichLevels, [KRAY_OPENS.id]: level } },
+});
+const withRegalia = (s: GameState, regalia: number): GameState => ({ ...s, currencies: { ...s.currencies, regalia } });
+const waited = (s: GameState, sec: number): GameState => ({ ...s, tribute: { claimedAt: s.time.lastSeen - sec * SEC } });
+const allBought = (s: GameState): GameState => ({
+  ...s,
+  legacyTree: Object.fromEntries(LEGACY_NODES.map((n) => [n.id, Math.max(1, s.legacyTree[n.id] ?? 0)])),
+});
+
+describe('tabMarks.krayLock (Q10): land 1 opens «Край» with the church, land 2 always', () => {
+  it('a fresh land 1 is locked; the church at its level opens it', () => {
+    const s = createInitialState({ seed: 1, now: T0 });
+    expect(tabMarks(s, true).krayLock).toBe(true);
+    expect(tabMarks(withChurch(s, KRAY_OPENS.level - 1), false).krayLock).toBe(true);
+    expect(tabMarks(withChurch(s, KRAY_OPENS.level), false).krayLock).toBe(false);
+  });
+
+  it('land 2 is open from the move on, its own church never built', () => {
+    const s = withChurch(moved(3), 0);
+    expect(tabMarks(s, true).krayLock).toBe(false);
+  });
+});
+
+describe('tabMarks.krayWhy: each reason of the dot apart, whatever the sheet', () => {
+  it('none: 0; the sheet’s state never changes it (the dot is the sheet’s, the reasons are the game’s)', () => {
+    const s = allBought(moved(2));
+    expect(tabMarks(s, true).krayWhy).toBe(0);
+    const due = waited(s, PRESTIGE.tributeMarkSec);
+    expect(tabMarks(due, true).krayWhy).not.toBe(0);
+    expect(tabMarks(due, false).krayWhy).toBe(tabMarks(due, true).krayWhy);
+  });
+
+  it('the Bloom, the tribute and each legacy node are different reasons (bits that never overlap)', () => {
+    const bloom = tabMarks(allBought(bloomed(3)), true).krayWhy;
+    const base = { ...allBought(moved(4)), legacyTree: {} };
+    const tribute = tabMarks(waited(allBought(moved(4)), PRESTIGE.tributeMarkSec), true).krayWhy;
+    const nodes = LEGACY_NODES.map((n) => {
+      const others = Object.fromEntries(LEGACY_NODES.filter((o) => o.id !== n.id).map((o) => [o.id, 1]));
+      return tabMarks(withRegalia({ ...base, legacyTree: others }, legacyPrice(n, 0)), true).krayWhy;
+    });
+    const all = [bloom, tribute, ...nodes];
+    for (const w of all) expect(w).not.toBe(0);
+    for (let i = 0; i < all.length; i += 1)
+      for (let j = i + 1; j < all.length; j += 1) expect((all[i] ?? 0) & (all[j] ?? 0), `${i} vs ${j}`).toBe(0);
+  });
+
+  it('a reason goes out with its action: «Забрати» clears the tribute bit and leaves the others', () => {
+    const s = waited({ ...moved(4), legacyTree: {} }, PRESTIGE.tributeMarkSec);
+    const cheapest = LEGACY_NODES.reduce((a, b) => (legacyPrice(b, 0) < legacyPrice(a, 0) ? b : a));
+    const rich = withRegalia(s, legacyPrice(cheapest, 0));
+    const before = tabMarks(rich, true).krayWhy;
+    const r = applyPrestige(rich, { type: 'claimTribute' }, rich.time.lastSeen);
+    const after = tabMarks(r.state, true).krayWhy;
+    expect(after).not.toBe(0);
+    expect(after & before).toBe(after);
+    expect(after).not.toBe(before);
+  });
+});

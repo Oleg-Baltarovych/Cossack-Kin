@@ -192,4 +192,12 @@ describe('story beat view (M2-25)', () => {
     for (const b of STORY_BEATS)
       expect(storyBeatView(b.id)?.hero).toBe(b.reward?.kind === 'unlock' ? b.reward.hero : null);
   });
+
+  it('every land’s Bloom beat leads to «Край» (M5-15: «Вниз за пороги», «Шлях до моря»); no other beat does', () => {
+    for (const land of ['khortytsia', 'velykyi-luh'] as const)
+      expect(STORY_BEATS.filter((b) => b.land === land && b.trigger.kind === 'bloom').map((b) => b.id)).toEqual([
+        `${land}.bloom`,
+      ]);
+    for (const b of STORY_BEATS) expect(storyBeatView(b.id)?.kray, b.id).toBe(b.trigger.kind === 'bloom');
+  });
 });

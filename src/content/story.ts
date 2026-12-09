@@ -2,7 +2,7 @@
 // 1–3 sentences and a portrait from the sprites the game already has — that fires once, when its monotone trigger
 // first holds (checked by the core after every `advance` and action, so offline too). Land 1 has the beats whose
 // triggers exist in this build: «Рада на майдані» brings the otaman (M4-04, save v5), «Кобзар біля шинку» and
-// «Характерник на Січі» their heroes (M4-08), «Вниз за пороги» (bloom → resettling) comes with M5. Texts: i18n `story.<land>.<beat>.title|text`, sources in
+// «Характерник на Січі» their heroes (M4-08), «Вниз за пороги» the Bloom (M5-15; its window leads to «Край»). Texts: i18n `story.<land>.<beat>.title|text`, sources in
 // docs/content-sources.md. Reward sizes: гіпотеза, kept small — 10/15/30 min pushed Майдан 10 to S2 and the session
 // actions over 15 (pnpm balance, M2-22); kept in M2-27 (the retune slowed the economy instead, plan R4).
 import type { HeroId } from './heroes.ts';
@@ -24,6 +24,8 @@ export const STORY_BEAT_IDS = [
   'velykyi-luh.vechornytsi',
   'velykyi-luh.flood',
   'velykyi-luh.bloom',
+  // M5-15: land 1's Bloom («Вниз за пороги», SPEC §2.5), appended.
+  'khortytsia.bloom',
 ] as const;
 export type StoryBeatId = (typeof STORY_BEAT_IDS)[number];
 
@@ -179,5 +181,15 @@ export const STORY_BEATS: readonly StoryBeat[] = [
     reward: null,
     titleKey: 'story.velykyi-luh.bloom.title',
     textKey: 'story.velykyi-luh.bloom.text',
+  },
+  {
+    id: 'khortytsia.bloom',
+    land: 'khortytsia',
+    // «Вниз за пороги» (SPEC §2.5): the Bloom — access, not a bonus; its call to action leads to «Край».
+    trigger: { kind: 'bloom' },
+    portrait: 'otaman',
+    reward: null,
+    titleKey: 'story.khortytsia.bloom.title',
+    textKey: 'story.khortytsia.bloom.text',
   },
 ];

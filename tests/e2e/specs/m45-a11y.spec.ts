@@ -26,7 +26,7 @@ test.describe('UI-16 tab bar (AC 6)', () => {
     en: ['Farm', 'Sich', 'Culture', 'Land', 'More'],
   } as const;
   /** The condition «Край» is described by (`ui.kray.soon`). */
-  const KRAY_WHY = { uk: 'Відкриється з Розквітом краю', en: "Opens with the land's Bloom" } as const;
+  const KRAY_WHY = { uk: 'Відкриється з церквою', en: "Opens with the church" } as const;
   for (const lang of ['uk', 'en'] as const)
     test(`one tablist of five tabs; «Край» (${NAMES[lang][3]}) is aria-disabled with its condition (${lang})`, async ({
       page,
