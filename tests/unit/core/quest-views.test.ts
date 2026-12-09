@@ -200,4 +200,9 @@ describe('story beat view (M2-25)', () => {
       ]);
     for (const b of STORY_BEATS) expect(storyBeatView(b.id)?.kray, b.id).toBe(b.trigger.kind === 'bloom');
   });
+
+  it('the start beat of a land of the nets leads to the nets block (M5-17: «Острів серед плавнів»); no other does', () => {
+    const leading = STORY_BEATS.filter((b) => storyBeatView(b.id)?.nets === true).map((b) => b.id);
+    expect(leading).toEqual(['velykyi-luh.island']);
+  });
 });
