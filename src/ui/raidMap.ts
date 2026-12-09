@@ -21,6 +21,8 @@ export interface RaidMapAtlas {
   readonly map: MapSprite | null;
   readonly markers: ReadonlyMap<RaidTierId, MapSprite>;
   readonly rumor: MapSprite | null;
+  /** The Sich's mark (M5-17): set at the player's land's `RAID_MAP.home`. */
+  readonly home: MapSprite | null;
   /** The squad's march frames in order (empty when the sheet has none). */
   readonly squad: readonly MapSprite[];
 }
@@ -29,6 +31,7 @@ export const MAP_FRAMES = {
   map: 'raid-map.khortytsia/idle/00',
   marker: (tier: RaidTierId) => `raid-marker.${tier}/idle/00`,
   rumor: 'raid-rumor/idle/00',
+  home: 'raid-home/idle/00',
   squad: (i: number) => `raid-squad/march/${String(i).padStart(2, '0')}`,
 } as const;
 const SQUAD_FRAMES = 4;
@@ -75,7 +78,14 @@ export function parseRaidMap(json: unknown, dir = ATLAS_DIR): RaidMapAtlas {
     if (!s) break;
     squad.push(s);
   }
-  return { url: `${dir}${image}`, map: sprite(MAP_FRAMES.map), markers, rumor: sprite(MAP_FRAMES.rumor), squad };
+  return {
+    url: `${dir}${image}`,
+    map: sprite(MAP_FRAMES.map),
+    markers,
+    rumor: sprite(MAP_FRAMES.rumor),
+    home: sprite(MAP_FRAMES.home),
+    squad,
+  };
 }
 
 /**

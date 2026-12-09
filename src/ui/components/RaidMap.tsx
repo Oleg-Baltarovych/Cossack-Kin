@@ -43,6 +43,7 @@ import {
   type RaidOfferView,
 } from '../../core/raid-selectors.ts';
 import { wholePercent } from '../../core/percent.ts';
+import type { VillageId } from '../../content/lands.ts';
 import type { GameState } from '../../core/state.ts';
 import { raidTier } from '../../core/systems/raids.ts';
 import { formatReturnAt } from '../../i18n/index.ts';
@@ -215,6 +216,8 @@ function Sprite({
   return <span className={[styles.sprite, className].filter(Boolean).join(' ')} style={style} aria-hidden="true" />;
 }
 
+const selectLand = (s: GameState): VillageId => s.village.id;
+
 // --- the offer card -----------------------------------------------------------------------------------------------
 
 const REFUSED: Partial<Record<RejectReason, string>> = {
@@ -361,6 +364,8 @@ export function RaidMap({ slot, onClose }: RaidMapProps) {
   const markerRefs = useRef(new Map<RaidTierId, HTMLButtonElement>());
   const atlas = useRaidMapAtlas();
   const board = useGame(raidBoardView, sameBoard);
+  // Its Sich's mark stands where the player's land has it (M5-17): Khortytsia, or the island in the Luh.
+  const land = useGame(selectLand);
   const away = useGame(selectAway, sameAway);
   // Read once, on opening: the step it lights is done by the start that closes the map.
   const read = useGameReader();
@@ -524,6 +529,9 @@ export function RaidMap({ slot, onClose }: RaidMapProps) {
             data-map={atlas === 'loading' ? 'loading' : ready ? 'ready' : 'failed'}
           >
             {ready?.map && <Sprite atlas={ready} s={ready.map} x={0} y={0} />}
+            {ready?.map && ready.home && (
+              <Sprite atlas={ready} s={ready.home} x={L.home[land].x} y={L.home[land].y} />
+            )}
             {atlas === 'loading' && <p className={styles.mapNote}>{text.t('ui.map.loading')}</p>}
             {atlas === 'failed' && <p className={styles.mapNote}>{text.t('ui.map.failed')}</p>}
             {ready &&

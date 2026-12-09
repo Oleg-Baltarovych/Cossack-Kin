@@ -396,30 +396,11 @@ function khortytsia(p: Plot): void {
       else put(p, x, y, 'grass', (x + y) % 2 === 0 ? 6 : 7);
     }
   }
-  // Oaks on the island's south half; the Sich's mark on its north half: a church dome (lit top-left) over a palisade.
+  // Oaks on the island's south half. The Sich's mark on its north half is its own sprite (`raid-home`, M5-17): the
+  // DOM sets it at the player's land's Sich (`RAID_MAP.home`).
   tree(p, 77, 81);
   tree(p, 80, 83);
   tree(p, 78, 85);
-  const sx = 77;
-  const sy = 73;
-  for (const [dx, dy, ramp, shade] of [
-    [2, 0, 'earth', 1],
-    [1, 1, 'thatch', 4],
-    [2, 1, 'earth', 2],
-    [3, 1, 'earth', 1],
-    [1, 2, 'earth', 2],
-    [2, 2, 'earth', 2],
-    [3, 2, 'earth', 1],
-    [0, 3, 'earth', 1],
-    [2, 3, 'earth', 1],
-    [4, 3, 'earth', 1],
-    [0, 4, 'earth', 1],
-    [1, 4, 'earth', 1],
-    [2, 4, 'earth', 1],
-    [3, 4, 'earth', 1],
-    [4, 4, 'earth', 1],
-  ] as const)
-    put(p, sx + dx, sy + dy, ramp, shade);
 }
 
 function dotted(p: Plot, pts: readonly (readonly [number, number])[], every: number): void {
