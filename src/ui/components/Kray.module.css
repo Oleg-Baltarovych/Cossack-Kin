@@ -408,14 +408,13 @@
   outline-offset: var(--px);
 }
 
-/* The tribute (M5-16 review): the amount and its cap or reason on the left, «Забрати» beside them; narrow, the button
-   drops under the text, right-aligned. */
+/* The tribute (M5-16 review): the amount and its cap or reason on the left (wrapping in their column), «Забрати» beside
+   them in the same row — the quest bar's shape. */
 .claimRow {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: flex-end;
-  gap: calc(4 * var(--px)) calc(6 * var(--px));
+  gap: calc(6 * var(--px));
 }
 
 .claimText {
