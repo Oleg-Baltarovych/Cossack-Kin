@@ -62,7 +62,7 @@ describe('«Край» lock (Q10)', () => {
     expect(krayTab().getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(krayTab());
     expect(krayTab().getAttribute('aria-selected')).toBe('true');
-    expect(await screen.findByRole('heading', { name: 'Хортиця' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: /^Хортиця · Край 1$/u })).toBeDefined();
     const bars = screen.getAllByRole('progressbar');
     expect(bars).toHaveLength(3);
     for (const b of bars) {
@@ -81,7 +81,7 @@ describe('«Край» lock (Q10)', () => {
     const hint = t('uk', 'kray.bloom.hint.storms', { level: goal.windmillLevel });
     const store = mount(s);
     fireEvent.click(krayTab());
-    await screen.findByRole('heading', { name: 'Хортиця' });
+    await screen.findByRole('heading', { name: /^Хортиця · Край 1$/u });
     expect(screen.getByText(hint)).toBeDefined();
     const v = store.getState().village;
     if (v.id !== 'khortytsia') throw new Error('test setup: land 1 expected');
@@ -185,7 +185,7 @@ describe('the «Край» dot (M5-09 input (a)): quiet for a reason already see
   /** Opens «Край» (the reasons are seen) and puts the sheet down again. */
   const look = async (): Promise<void> => {
     fireEvent.click(krayTab());
-    await screen.findByRole('heading', { name: 'Великий Луг' });
+    await screen.findByRole('heading', { name: /^Великий Луг · Край 2$/u });
     fireEvent.click(screen.getByRole('button', { name: 'Шторка' }));
     fireEvent.click(screen.getByRole('button', { name: 'Шторка' }));
     expect(screen.getByRole('button', { name: 'Шторка' }).getAttribute('aria-expanded')).toBe('false');
@@ -244,7 +244,7 @@ describe('«Вниз за пороги» leads to «Край» (M5-15)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'До Краю' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('tab', { name: /Край/ }).getAttribute('aria-selected')).toBe('true');
-    expect(await screen.findByRole('heading', { name: 'Хортиця' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: /^Хортиця · Край 1$/u })).toBeDefined();
   });
 });
 

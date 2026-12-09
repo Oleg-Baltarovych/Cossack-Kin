@@ -44,7 +44,9 @@
   gap: calc(3 * var(--px));
 }
 
+/* A breath above each subhead, as «Культура» above «Гілки культури» (art-director A4). */
 .facts dt {
+  padding-top: calc(4 * var(--px));
   color: var(--ui-heading);
 }
 

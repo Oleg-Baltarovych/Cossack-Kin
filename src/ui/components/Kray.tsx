@@ -49,12 +49,11 @@ function LandCard({ v }: { readonly v: KrayView }) {
       ? t('kray.land.passive.buildingMult', { building: t(`building.${p.building}.name`), mult: text.num(p.mult) })
       : t('kray.land.passive.offline', { mult: text.num(p.offlineMult), time: text.dur(p.offlineCapSec) });
   return (
+    // Last and compact (art-director A3/A5): the name and the number on one line, the two facts, the era's prose.
     <section className={styles.card} aria-labelledby="kray-land">
-      <SectionHeading as="h2" id="kray-land" className={styles.heading} first>
-        {t(v.nameKey)}
+      <SectionHeading id="kray-land" className={styles.heading}>
+        {t('kray.land.heading', { name: t(v.nameKey), n: v.number })}
       </SectionHeading>
-      <p className={styles.meta}>{t('kray.land.number', { n: v.number })}</p>
-      <p className={styles.desc}>{t(`kray.land.era.${v.land}`)}</p>
       <dl className={styles.facts}>
         <div>
           <dt>{t('kray.land.passive')}</dt>
@@ -65,6 +64,7 @@ function LandCard({ v }: { readonly v: KrayView }) {
           <dd>{t(`kray.land.mechanic.${v.mechanic}`)}</dd>
         </div>
       </dl>
+      <p className={styles.desc}>{t(`kray.land.era.${v.land}`)}</p>
     </section>
   );
 }
@@ -130,7 +130,7 @@ function Bloom({ v, onTarget }: { readonly v: KrayView; readonly onTarget: KrayT
     t('kray.bloom.lowest', { name: t(nameKey), level, need });
   return (
     <section className={styles.card} aria-labelledby="kray-bloom">
-      <SectionHeading id="kray-bloom" className={styles.heading}>
+      <SectionHeading as="h2" id="kray-bloom" className={styles.heading} first>
         {t('kray.bloom.title')}
       </SectionHeading>
       <p className={styles.desc}>{t(v.reached ? 'kray.bloom.reached' : 'kray.bloom.intro')}</p>
@@ -346,9 +346,10 @@ export function KrayTab({ onTarget }: KrayTabProps) {
   return (
     // `data-kray`: the tab's chunk has come.
     <div className={styles.tab} data-kray="">
-      <LandCard v={v} />
+      {/* What to do first (art-director A3): the Bloom and the move above the fold of a half sheet, the land's lore last. */}
       <Bloom v={v} onTarget={onTarget} />
       <Resettle />
+      <LandCard v={v} />
     </div>
   );
 }
