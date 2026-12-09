@@ -417,12 +417,13 @@ function slotIn<K>(kinds: readonly K[], order: readonly K[]): number {
 
 /**
  * The open net slot a nets quest leads to: the first of the first slot kind in `order` (else slot 0); `none` outside a
- * land of the nets. A slot past the step's nets is never one (its card is closed).
+ * land of the nets or with no open slot. A slot past the step's nets is never one (its card is closed).
  */
 function netsTarget(state: GameState, order: readonly NetSlot['kind'][]): QuestTarget {
   const v = state.village;
   if (!isNetsVillage(v)) return { kind: 'none' };
   const open = v.mechanic.slots.slice(0, stepOf(v.mechanic).nets);
+  if (open.length === 0) return { kind: 'none' };
   return {
     kind: 'nets',
     slot: slotIn(

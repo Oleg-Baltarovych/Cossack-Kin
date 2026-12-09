@@ -240,4 +240,8 @@ describe('questTarget: the nets of land 2 (M5-17)', () => {
     const s = luhStep(moved(3), 'velykyi-luh.nets1');
     expect(questTarget(withNetSlots(s, [SET, FREE]), 'chain')).toEqual({ kind: 'nets', slot: 0 });
   });
+  it('no open net slot at all (a save whose slots are missing): no target, never a closed card', () => {
+    expect(questTarget(withNetSlots(luhStep(moved(4), 'velykyi-luh.nets1'), []), 'chain')).toEqual({ kind: 'none' });
+    expect(questTarget(withNetSlots(luhStep(moved(5), 'velykyi-luh.hauls5'), []), 'chain')).toEqual({ kind: 'none' });
+  });
 });
