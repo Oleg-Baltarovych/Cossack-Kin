@@ -52,6 +52,8 @@ export interface RenderSettings {
   readonly fixedWind: Wind | null;
   /** Dev/test (`?lightprobe`): two fully lit light-map px at the frame's bottom corners (M4-15a mapping check). */
   readonly lightProbe: boolean;
+  /** Dev/test (`?noswatch`): the debug palette swatch left out (review shots of a view with no sheet, M5-19). */
+  readonly noSwatch: boolean;
   /** Dev/test: land 2's water at this level whatever the game's water is (`?water=`, M5-14); `null` = the game's. */
   readonly fixedWater: WaterLevel | null;
   /** The world's land when no game is attached (dev/test `?land=`, M5-14); `null` = land 1. A game's own land wins. */
@@ -76,6 +78,7 @@ export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
   lineup: false,
   fixedWind: null,
   lightProbe: false,
+  noSwatch: false,
   fixedWater: null,
   land: null,
 };
