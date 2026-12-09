@@ -338,3 +338,99 @@
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: calc(-2 * var(--px));
 }
+
+/* A node's title and its rank on one line; the title wraps, the rank never drops under it (M5-16 review). */
+.nodeHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(4 * var(--px));
+}
+
+.nodeName {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nodeHead > :last-child {
+  flex: none;
+}
+
+/* The regalia line breathes above the first node. */
+.regaliaLine {
+  padding-bottom: calc(4 * var(--px));
+}
+
+/* «Вивчити» (M5-16 review, the gold rule for a tree): a compact right-hand control as «Забрати»; affordable — a raised
+   wood control in a 1-px gold rim with light words (several nodes may be bought at once; solid gold stays for the
+   one claim of a view); off — flat, the reason on its left. */
+.learn {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  min-width: calc(112 * var(--px));
+  max-width: 100%;
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  font: inherit;
+  font-variant-ligatures: inherit;
+  word-spacing: inherit;
+  line-height: 1.4;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-buy);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.learn:active:not(:disabled) {
+  transform: translateY(var(--press-y));
+}
+
+.learn[data-hop] {
+  animation: hop var(--hop-ms) both;
+}
+
+:global([data-motion='reduced']) .learn[data-hop] {
+  animation: none;
+}
+
+.learn:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+  cursor: default;
+}
+
+.learn:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}
+
+/* The tribute (M5-16 review): the amount and its cap or reason on the left, «Забрати» beside them; narrow, the button
+   drops under the text, right-aligned. */
+.claimRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(4 * var(--px)) calc(6 * var(--px));
+}
+
+.claimText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+
+.claimText > .gain {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--px));
+}
+
+.status {
+  composes: srOnly from '../a11y.module.css';
+}

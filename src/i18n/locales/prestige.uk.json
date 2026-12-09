@@ -113,5 +113,8 @@
   "kray.lands.notReady": "Данина ще набігає",
   "kray.legacy.amount.offlineCap": "Офлайн-ліміт: {value}",
   "kray.legacy.amount.offlineCap.change": "Офлайн-ліміт: {now} → {after}",
-  "kray.legacy.buy": "Вивчити «{name}», ранг {rank}, {price}"
+  "kray.legacy.buy": "Вивчити «{name}», ранг {rank}, {price}",
+  "kray.lands.gloryZero": "{value} слави",
+  "kray.lands.claimed": "Данину забрано: +{value} слави",
+  "kray.legacy.switchNoteOff": "Увімкни, і господар знову купуватиме найдешевшу будівлю, поки гра відкрита."
 }

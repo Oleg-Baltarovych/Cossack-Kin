@@ -90,11 +90,29 @@ export function regaliaNextAt(state: GameState): Big | null {
 
 /** Glory the lands of the kin have piled up by `lastSeen` (Q7): capped at `tributeCapSec`, nothing for a clock behind. */
 export function tributeGlory(state: GameState): Big {
+  return tributeOver(state, gloryRate(state, steadyModifiers(state)), tributeSec(state));
+}
+
+/** The pool now and at its cap, the glory rate measured once (the «Край» tab reads both every tick, M5-16 review). */
+export function tributePool(state: GameState): { readonly tribute: Big; readonly atCap: Big } {
+  const rate = gloryRate(state, steadyModifiers(state));
+  return {
+    tribute: tributeOver(state, rate, tributeSec(state)),
+    atCap: tributeOver(state, rate, PRESTIGE.tributeCapSec),
+  };
+}
+
+/** Seconds the pool has grown, capped. */
+function tributeSec(state: GameState): number {
+  return Math.min(Math.max(0, state.time.lastSeen - state.tribute.claimedAt) / MS_PER_SEC, PRESTIGE.tributeCapSec);
+}
+
+/** The pool after `sec` of waiting at the glory `rate` (one expression for the claim and the view). */
+function tributeOver(state: GameState, rate: Big, sec: number): Big {
   const lands = state.completedVillages.length;
   if (lands === 0) return Big.ZERO;
-  const sec = Math.min(Math.max(0, state.time.lastSeen - state.tribute.claimedAt) / MS_PER_SEC, PRESTIGE.tributeCapSec);
   const perSec = (lands * PRESTIGE.tributeGloryMinPerHour * SEC_PER_MIN) / SEC_PER_HOUR;
-  return gloryRate(state, steadyModifiers(state)).mul(sec * perSec);
+  return rate.mul(sec * perSec);
 }
 
 /** The tribute paid in, the pool started again at `lastSeen`. */

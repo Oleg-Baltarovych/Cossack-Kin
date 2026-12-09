@@ -45,6 +45,8 @@ function LandCard({ v }: { readonly v: KrayView }) {
   const text = useText();
   const { t } = text;
   const p = v.passive;
+  // No land of the kin yet: what one is, under the heading — no card of its own (M5-16 review).
+  const noLands = useGame((s) => s.completedVillages.length === 0);
   const passive =
     p.kind === 'buildingMult'
       ? t('kray.land.passive.buildingMult', { building: t(`building.${p.building}.name`), mult: text.num(p.mult) })
@@ -55,6 +57,7 @@ function LandCard({ v }: { readonly v: KrayView }) {
       <SectionHeading id="kray-land" className={styles.heading}>
         {t('kray.land.heading', { name: t(v.nameKey), n: v.number })}
       </SectionHeading>
+      {noLands && <p className={styles.desc}>{t('kray.lands.empty')}</p>}
       <dl className={styles.facts}>
         <div>
           <dt>{t('kray.land.passive')}</dt>

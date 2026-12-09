@@ -84,9 +84,9 @@
   "kray.legacy.block.regalia": "Not enough regalia",
   "kray.legacy.amount.startDucats": "{land} starts with {value}",
   "kray.legacy.amount.startDucats.change": "{land} starts with {now} → {after}",
-  "kray.legacy.amount.autoBuy": "Between purchases: {value}",
-  "kray.legacy.amount.autoBuy.change": "Between purchases: {now} → {after}",
-  "kray.legacy.autoBuy.never": "no purchases",
+  "kray.legacy.amount.autoBuy": "Buys every: {value}",
+  "kray.legacy.amount.autoBuy.change": "Buys every: {now} → {after}",
+  "kray.legacy.autoBuy.never": "never",
   "kray.legacy.switch": "The steward buys",
   "kray.legacy.on": "On",
   "kray.legacy.off": "Off",
@@ -103,5 +103,8 @@
   "kray.lands.notReady": "The tribute is still gathering",
   "kray.legacy.amount.offlineCap": "Offline limit: {value}",
   "kray.legacy.amount.offlineCap.change": "Offline limit: {now} → {after}",
-  "kray.legacy.buy": "Learn {name}, rank {rank}, {price}"
+  "kray.legacy.buy": "Learn {name}, rank {rank}, {price}",
+  "kray.lands.gloryZero": "{value} glory",
+  "kray.lands.claimed": "Tribute claimed: +{value} glory",
+  "kray.legacy.switchNoteOff": "Turn it on, and the steward buys the cheapest building again while the game is open."
 }
