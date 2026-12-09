@@ -407,7 +407,7 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
           ? text.t('ui.nets.waterNext', {
               level: waterName(text, view.water),
               time: formatCountdown(text.lang, waterIn),
-              next: waterName(text, view.waterNext),
+              next: text.t(`water.next.${view.waterNext}`),
             })
           : text.t('ui.nets.waterHolds', { level: waterName(text, view.water), time: text.dur(NETS_HORIZON_SEC) })}
       </p>

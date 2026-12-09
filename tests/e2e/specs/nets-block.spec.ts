@@ -15,7 +15,7 @@ const T = {
     set: /^Поставити сіть 1: Тоня на 1 год/u,
     haul: /^Витягти сіть 1/u,
   },
-  en: { nets: 'Nets', choose: 'Net 1: pick a haul', set: /^Set net 1: 1-h haul/u, haul: /^Haul net 1/u },
+  en: { nets: 'Nets', choose: 'Net 1: choose a haul', set: /^Set net 1: 1-h haul/u, haul: /^Haul net 1/u },
 } as const;
 type Lang = keyof typeof T;
 
