@@ -5,6 +5,7 @@ import type { WorldApp } from '../App.ts';
 import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import type { VillageId } from '../../content/lands.ts';
 import type { AgentCounts, SquadPhase } from '../agents/sim.ts';
+import { heldSheets } from '../atlases.ts';
 import { particles } from '../fx/registry.ts';
 import type { RenderSettings } from '../settings.ts';
 import { installDrawCounter } from './drawCounter.ts';
@@ -56,6 +57,8 @@ export interface DebugHandle {
   readonly plotAt: (clientX: number, clientY: number) => PlotBuilding | null;
   /** Where the player sees a building, or null when it is hidden (M2-29 D, `WorldApp.buildingOnScreen`). */
   readonly buildingAt: (building: PlotBuilding) => { readonly x: number; readonly y: number } | null;
+  /** The atlas sheets held now by every world, by URL (M5-19: a land change or a view and back must leave none behind). */
+  readonly atlases: () => readonly string[];
 }
 
 declare global {
@@ -100,6 +103,7 @@ export function installDebugTools(world: WorldApp, settings: RenderSettings): ()
     land: world.land,
     plotAt: (x, y) => world.plotAtClient(x, y),
     buildingAt: (b) => world.buildingOnScreen(b),
+    atlases: heldSheets,
   };
 
   let frameStart = 0;
