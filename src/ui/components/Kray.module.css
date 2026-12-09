@@ -118,6 +118,10 @@
 
 .flow {
   margin: 0;
+  /* The separator's box (skin `dotSep`, « · » = three cells less two half-cell word spacings) is 2em by default — the
+     Windows width: Linux Chromium sets each glyph on whole css px (10.667 → 11), so the text came out 22.34 in a 21.33
+     box and read as cut (CI). Room for that rounding on every glyph (≤ 1 css px each; ui.md «Linux Chromium»). */
+  --dot-w: calc(2em + 4 * var(--px));
 }
 
 /* A long name («Здобуте за відсутності — виплатиться першим») wraps inside its token rather than widen the window's
