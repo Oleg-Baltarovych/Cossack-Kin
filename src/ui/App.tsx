@@ -28,6 +28,7 @@ import { TapFeedback } from './components/TapFeedback.tsx';
 import { TierBanner } from './components/TierBanner.tsx';
 import { WorldError } from './components/WorldError.tsx';
 import { debugModules } from './debug/loader.ts';
+import { loadLandStrings } from '../i18n/lands.ts';
 import { loadSavedLang, type Game } from './game.ts';
 import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useGame.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
@@ -91,6 +92,7 @@ export function App({ game }: { game: Game }) {
             appPrefs(),
             game.saver,
             loadSavedLang,
+            loadLandStrings,
           )
         : undefined,
     [game],
@@ -104,7 +106,12 @@ export function App({ game }: { game: Game }) {
   const land = useSyncExternalStore(subscribe, () => game.store.getState().village.id);
   const startWorld = useCallback<StartWorld<WorldApp>>(
     async (host, signal) => {
-      const render = await import('../render/index.ts');
+      // The land's strings before its first frame (M5-15): `data-ready` never comes over raw keys; a failure is the
+      // world's, with its retry.
+      const [render] = await Promise.all([
+        import('../render/index.ts'),
+        loadLandStrings(game.store.getState().village.id),
+      ]);
       chunksLoaded();
       return signal.aborted
         ? null

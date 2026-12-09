@@ -9,6 +9,7 @@ import { mockNotifications, type MockNotifications } from '../platform/notificat
 import { bootGame, createSaver, type BootNotice, type Saver } from '../platform/saves.ts';
 import { memoryStorage, webStorage } from '../platform/storage.ts';
 import { loadLang } from '../i18n/index.ts';
+import { loadLandStrings } from '../i18n/lands.ts';
 import { debugModules } from './debug/loader.ts';
 
 export interface Game {
@@ -31,10 +32,19 @@ export interface Game {
   readonly sceneVisitors?: (state: GameState) => number | null;
 }
 
-/** The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game. */
+/**
+ * The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game.
+ * Its land's table too (M5-15): a failed one is logged here, and the world's start waits for it again (App).
+ */
 export async function initGame(): Promise<Game> {
   const game = await loadGame();
-  await loadSavedLang(game.store.getState().settings.lang);
+  const s = game.store.getState();
+  await Promise.all([
+    loadSavedLang(s.settings.lang),
+    loadLandStrings(s.village.id).catch((error: unknown) => {
+      console.error('land strings failed to load', error);
+    }),
+  ]);
   return game;
 }
 

@@ -4,6 +4,8 @@
 // world rebuilt, the tab on the new land).
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
+import { openMorePage } from '../helpers/more.ts';
+import { closeBeat } from '../helpers/story.ts';
 import { gotoReady, waitReady } from '../helpers/world.ts';
 
 test.use({ timezoneId: 'UTC' });
@@ -74,5 +76,33 @@ test.describe('M5-15 «Край» tab', () => {
     await waitReady(page);
     await expect.poll(() => page.evaluate(() => window.__CK__?.land)).toBe('velykyi-luh');
     await expect(page.locator('[data-kray]').getByRole('heading', { name: T.uk.land2 })).toBeVisible();
+    // Land 2's own strings came with the move (M5-15): no raw key in the strip, the rows or «Скарбниця».
+    expect(await landKeys(page)).toEqual([]);
+    // Land 2's first beat greets the move — by its title, which is land 2's own string.
+    await closeBeat(page, 'Острів серед плавнів');
+    await page.getByRole('tab', { name: 'Хутір', exact: true }).click();
+    expect(await landKeys(page)).toEqual([]);
+    await openMorePage(page, 'Ще', 'Скарбниця');
+    expect(await landKeys(page)).toEqual([]);
+  });
+
+  test('a game saved in land 2 boots with its strings: the strip, the rows and «Скарбниця» read as text', async ({
+    page,
+  }) => {
+    await gotoReady(page, '/?time=13:00&freeze&still&seed=1&state=luh&ui=1');
+    await expect(page.getByRole('region', { name: 'Завдання', exact: true })).toBeVisible();
+    expect(await landKeys(page)).toEqual([]);
+    await openMorePage(page, 'Ще', 'Скарбниця');
+    expect(await landKeys(page)).toEqual([]);
   });
 });
+
+/** A land's own key on screen or in a name (`t` shows a missing key as itself): land 2's table did not come. */
+async function landKeys(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const key =
+      /(?:building|quest|story|region|relic|sich|water|nets|glossary)\.velykyi-luh\.[\w.]+|relic\.(?:tulumbas|pechatka)\.[\w.]+/gu;
+    const names = [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label') ?? '');
+    return [document.body.innerText, ...names].flatMap((t) => t.match(key) ?? []);
+  });
+}

@@ -10,6 +10,7 @@ import { useCallback, useId, useMemo, useRef, useState, type ChangeEvent } from 
 import { IMPORT_MAX_CHARS } from '../../core/save/serialize.ts';
 import type { GameState } from '../../core/state.ts';
 import { loadLang } from '../../i18n/index.ts';
+import { loadLandStrings } from '../../i18n/lands.ts';
 import { newSeed } from '../../platform/loop.ts';
 import type { Saver } from '../../platform/saves.ts';
 import {
@@ -179,7 +180,7 @@ export function SaveTransfer() {
     if (!host) return null;
     let made = transfers.get(host.saver);
     if (!made) {
-      made = createTransfer({ store, saver: host.saver, loadLang, newSeed, now });
+      made = createTransfer({ store, saver: host.saver, loadLang, loadLand: loadLandStrings, newSeed, now });
       transfers.set(host.saver, made);
     }
     return made;

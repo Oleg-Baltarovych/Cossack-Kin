@@ -57,3 +57,36 @@ describe('the lazy areas on screen read as text, never as keys (M5-02)', () => {
     expect(rawKeys(document.body)).toEqual([]);
   });
 });
+
+/** A land's own keys (ADR 019): its buildings, quests, beats, regions, relics, Sich special, water and nets. */
+const LAND_KEY =
+  /(?:building|quest|story|region|relic|sich|water|nets|glossary)\.velykyi-luh\.[\w.]+|relic\.(?:tulumbas|pechatka)\.[\w.]+/u;
+
+describe('land 2 on screen reads as text once its table is loaded (M5-15)', () => {
+  it('the quest strip, the rows, «Січ» and «Скарбниця» with both of its relics found', async () => {
+    const { loadLandStrings } = await import('../../../src/i18n/lands.ts');
+    const luh = presetState('luh', 1, FROZEN_NOW);
+    const store = createStore({ ...luh, relics: ['tulumbas', 'pechatka'] });
+    const ui = (
+      <GameProvider store={store} now={() => store.getState().time.lastSeen}>
+        <GameUi world={null} notice="none" />
+      </GameProvider>
+    );
+    // Without the table the strip shows its key — the check below can see one.
+    render(ui);
+    expect(document.body.textContent).toMatch(LAND_KEY);
+    cleanup();
+    await loadLandStrings('velykyi-luh');
+    render(ui);
+    const landKeys = (): string[] => {
+      const found = document.body.textContent.match(LAND_KEY);
+      return [...(found ?? []), ...rawKeys(document.body)];
+    };
+    expect(landKeys()).toEqual([]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Січ/ }));
+    expect(landKeys()).toEqual([]);
+    await openMorePage('Скарбниця');
+    expect(screen.getByText('Тулумбас')).toBeTruthy();
+    expect(landKeys()).toEqual([]);
+  });
+});

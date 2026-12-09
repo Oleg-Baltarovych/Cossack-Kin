@@ -6,7 +6,7 @@
 // number is a core view's (`core/kray-selectors.ts`, lazy); the move is the lazy group's own reducer (ADR 020). The
 // legacy tree and the lands of the kin are M5-16.
 import '../../i18n/areas/prestige.ts';
-import { useCallback, useId, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useState, type CSSProperties } from 'react';
 import {
   krayTarget,
   krayView,
@@ -22,6 +22,7 @@ import type { QuestTarget } from '../../core/selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { applyPrestige } from '../../core/systems/prestige.ts';
 import { formatShortDuration } from '../../i18n/index.ts';
+import { loadLandStrings } from '../../i18n/lands.ts';
 import { sameView, useDispatchWith, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { INTERNAL, RESETTLE_ROW_KEYS } from '../resettleRows.ts';
@@ -248,6 +249,11 @@ function Resettle() {
     setOpen(false);
   }, []);
   const can = v.blocked === null;
+  const to = v.to;
+  // The next land's strings from the Bloom on (M5-15): the move then shows its land at once, never raw keys.
+  useEffect(() => {
+    if (can && to !== null) loadLandStrings(to).catch(logLandStrings);
+  }, [can, to]);
   return (
     <section className={styles.card} aria-labelledby="kray-move">
       <SectionHeading id="kray-move" className={styles.heading}>
@@ -281,15 +287,18 @@ function Resettle() {
           {t('kray.move.button')}
         </button>
       </div>
-      {open && can && v.to !== null && (
+      {open && can && to !== null && (
         <ConfirmWindow
           title={t('kray.confirm.title')}
-          description={t('kray.confirm.text', { from: landName(text, here), land: landName(text, v.to) })}
+          description={t('kray.confirm.text', { from: landName(text, here), land: landName(text, to) })}
           confirm={t('kray.move.button')}
           tone="claim"
           onCancel={close}
           onConfirm={() => {
-            send((s, now) => applyPrestige(s, { type: 'resettle' }, now));
+            // Shared with the Bloom's fetch (one request); a failure still moves: the world's start retries it.
+            void loadLandStrings(to)
+              .catch(logLandStrings)
+              .finally(() => send((s, now) => applyPrestige(s, { type: 'resettle' }, now)));
             close();
           }}
         >
@@ -301,6 +310,10 @@ function Resettle() {
     </section>
   );
 }
+
+const logLandStrings = (error: unknown): void => {
+  console.error('land strings failed to load', error);
+};
 
 export function KrayTab({ onTarget }: KrayTabProps) {
   const v = useGame(krayView, sameView);

@@ -192,8 +192,10 @@ export function installGameDebug(
   saver: Saver,
   /** The app's language loader (`ui/game.ts` `loadSavedLang`): passed in, so this module never imports `i18n/`. */
   loadLang: (lang: Lang) => Promise<void>,
+  /** The land strings' loader (`i18n/lands.ts`), passed in for the same reason. */
+  loadLand: (id: VillageId) => Promise<void>,
 ): () => void {
-  const transfer = createTransfer({ store, saver, loadLang, newSeed, now });
+  const transfer = createTransfer({ store, saver, loadLang, loadLand, newSeed, now });
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.run((s, n) => applyAny(s, action, n), now()).map((e) => e.type),

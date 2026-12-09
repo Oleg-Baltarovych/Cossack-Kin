@@ -20,6 +20,7 @@ import { bootGame } from '../../../src/platform/saves.ts';
 import { webStorage } from '../../../src/platform/storage.ts';
 import { createTransfer, exportText, type TransferRefusal } from '../../../src/platform/transfer.ts';
 import { levelOf } from '../../../src/core/levels.ts';
+import type { VillageId } from '../../../src/content/lands.ts';
 import { withOwnLevels } from '../core/land1.ts';
 
 const T0 = 1_800_000_000_000;
@@ -63,7 +64,12 @@ const b64 = (text: string): string => {
 /** A running game on `kv`: the current game saved once to slot a, the boot, the store, autosave and the transfer. */
 async function setup(
   current: GameState,
-  opts: { kv?: ReturnType<typeof keyValue>; loadLang?: (lang: Lang) => Promise<void>; seed?: number } = {},
+  opts: {
+    kv?: ReturnType<typeof keyValue>;
+    loadLang?: (lang: Lang) => Promise<void>;
+    loadLand?: (id: VillageId) => Promise<void>;
+    seed?: number;
+  } = {},
 ) {
   const kv = opts.kv ?? keyValue({ [PREFS_KEY]: PREFS_TEXT, 'ck.save_a': encodeSave(current, 1), other: 'keep' });
   const storage = webStorage(() => kv);
@@ -75,11 +81,13 @@ async function setup(
   webPrefs(() => kv).load();
   const stopAutosave = startAutosave(store, boot.saver);
   const loadLang = vi.fn(opts.loadLang ?? (() => Promise.resolve()));
+  const loadLand = vi.fn(opts.loadLand ?? (() => Promise.resolve()));
   const clock = { t: T0 };
   const real = createTransfer({
     store,
     saver: boot.saver,
     loadLang,
+    loadLand,
     newSeed: () => opts.seed ?? 77,
     now: () => clock.t,
   });
@@ -96,7 +104,7 @@ async function setup(
     },
   };
   kv.writes.length = 0;
-  return { kv, boot, store, events, transfer, real, clock, loadLang, stopAutosave };
+  return { kv, boot, store, events, transfer, real, clock, loadLang, loadLand, stopAutosave };
 }
 
 const replaced = (events: GameEvent[][]): number =>
@@ -223,6 +231,31 @@ describe('importGame (UI-05)', () => {
     release();
     expect(await pending).toEqual({ ok: true, saved: true });
     expect(g.store.getState().settings.lang).toBe('en');
+  });
+
+  it('a save in land 2: its land strings are loaded before the state is replaced (M5-15)', async () => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const g = await setup(played(2), { loadLand: () => gate });
+    stops.push(g.stopAutosave);
+    const raw = readFileSync(join(DIR, 'v6-land2.json'), 'utf8').trim();
+    const pending = g.transfer.importGame(b64(raw), T0 + 1_000);
+    await Promise.resolve();
+    expect(g.loadLand).toHaveBeenCalledWith('velykyi-luh');
+    expect(replaced(g.events)).toBe(0);
+    release();
+    expect(await pending).toEqual({ ok: true, saved: true });
+    expect(g.store.getState().village.id).toBe('velykyi-luh');
+  });
+
+  it('land strings that fail to load do not block the import (the world start retries them)', async () => {
+    const g = await setup(played(2), { loadLand: () => Promise.reject(new Error('offline')) });
+    stops.push(g.stopAutosave);
+    const raw = readFileSync(join(DIR, 'v6-land2.json'), 'utf8').trim();
+    expect(await g.transfer.importGame(b64(raw), T0 + 1_000)).toEqual({ ok: true, saved: true });
+    expect(g.store.getState().village.id).toBe('velykyi-luh');
   });
 
   it('a language table that fails to load does not block the import (the UI shows uk meanwhile)', async () => {

@@ -6,6 +6,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KRAY_OPENS, PRESTIGE, RESETTLE } from '../../../src/content/prestige.ts';
+import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { resettleView } from '../../../src/core/kray-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
@@ -111,8 +112,11 @@ describe('resettling from «Край» (П1, П2; ADR 018)', () => {
       fireEvent.click(confirm);
     });
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    // The move waits for the next land's strings (M5-15; fetched at the Bloom, so at once in play).
+    await waitFor(() => {
+      expect(store.getState().village.id).toBe(preview.to);
+    });
     const after = store.getState();
-    expect(after.village.id).toBe(preview.to);
     expect(after.currencies.regalia - s.currencies.regalia).toBe(preview.regalia);
   });
 
@@ -136,31 +140,56 @@ describe('resettling from «Край» (П1, П2; ADR 018)', () => {
 });
 
 describe('the «Край» dot (M5-09 input (a)): quiet for a reason already seen, lit again for a new one', () => {
-  it('seen on the tab, the reason stays quiet; a new reason lights it again', async () => {
-    // Land 2 with the tribute piled up (a reason) and every legacy node bought (no other).
+  /** Land 2 with the tribute piled up (a reason) and every legacy node bought (no other). */
+  const tributeOnly = (): GameState => {
     const base = moved(4);
-    const bought = { ...base, legacyTree: { glory: 1, chest: 1, harbor: 1, steward: 1 } };
-    const s: GameState = {
-      ...bought,
-      tribute: { claimedAt: bought.time.lastSeen - PRESTIGE.tributeMarkSec * 1000 },
+    return {
+      ...base,
+      legacyTree: Object.fromEntries(LEGACY_NODE_IDS.map((id) => [id, 1])),
+      tribute: { claimedAt: base.time.lastSeen - PRESTIGE.tributeMarkSec * 1000 },
     };
-    const store = mount(s, 'collapsed');
-    const dot = () => krayTab().querySelector('[data-dot]');
-    expect(dot()).not.toBeNull();
-    expect(description(krayTab())).toContain('Нове в краї');
+  };
+  const dot = () => krayTab().querySelector('[data-dot]');
+  /** Opens «Край» (the reasons are seen) and puts the sheet down again. */
+  const look = async (): Promise<void> => {
     fireEvent.click(krayTab());
     await screen.findByRole('heading', { name: 'Великий Луг' });
     fireEvent.click(screen.getByRole('button', { name: 'Шторка' }));
     fireEvent.click(screen.getByRole('button', { name: 'Шторка' }));
     expect(screen.getByRole('button', { name: 'Шторка' }).getAttribute('aria-expanded')).toBe('false');
+  };
+
+  it('seen on the tab, the reason stays quiet; a new reason lights it again', async () => {
+    const store = mount(tributeOnly(), 'collapsed');
+    expect(dot()).not.toBeNull();
+    expect(description(krayTab())).toContain('Нове в краї');
+    await look();
     expect(dot()).toBeNull();
-    // A new reason: regalia for a node never bought.
+    // A new reason: the regalia for a node never bought.
+    const node = LEGACY_NODES.at(-1);
+    if (!node) throw new Error('test setup: a legacy node expected');
     act(() => {
+      const now = store.getState();
       store.replace({
-        ...store.getState(),
-        legacyTree: { glory: 1, chest: 1, harbor: 1 },
-        currencies: { ...store.getState().currencies, regalia: 1e6 },
+        ...now,
+        legacyTree: { ...now.legacyTree, [node.id]: 0 },
+        currencies: { ...now.currencies, regalia: legacyPrice(node, 0) },
       });
+    });
+    expect(dot()).not.toBeNull();
+  });
+
+  it('a seen reason that went out and came back is new again: the dot lights', async () => {
+    const store = mount(tributeOnly(), 'collapsed');
+    await look();
+    expect(dot()).toBeNull();
+    const piled = store.getState().tribute;
+    act(() => {
+      store.replace({ ...store.getState(), tribute: { claimedAt: store.getState().time.lastSeen } });
+    });
+    expect(dot()).toBeNull();
+    act(() => {
+      store.replace({ ...store.getState(), tribute: piled });
     });
     expect(dot()).not.toBeNull();
   });
