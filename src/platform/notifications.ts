@@ -1,4 +1,4 @@
-// Local notifications (SPEC §9.4, §3.9; plan M3 §0.1 П6, M3-16; M5-18). Only the hook so far: after a raid starts, a
+// Local notifications (SPEC §9.4, §3.9; plan M3 §0.1 П6, M3-16; M5-18). The planner: after a raid starts, a
 // claim, a net set or hauled, a replaced state (a load, an import), a resume of the page and a language change
 // the platform replans every alert source — a list «timers → text» (ui/alerts.ts): «загін повернувся» from the pure
 // `raidAlerts(state)` (returns within `RAIDS.alertMergeSec` merged into one), «сіть повна» from `netAlerts(state)` (one
