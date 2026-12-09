@@ -7,6 +7,9 @@ import { KRAY_OPENS, PRESTIGE } from '../../../src/content/prestige.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
 import { tabMarks } from '../../../src/core/tab-selectors.ts';
+import { krayView } from '../../../src/core/kray-selectors.ts';
+import { landOf } from '../../../src/content/lands.ts';
+import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { bloomed, moved, SEC, T0 } from './prestige-states.ts';
 
 const withChurch = (s: GameState, level: number): GameState => ({
@@ -14,7 +17,10 @@ const withChurch = (s: GameState, level: number): GameState => ({
   village: { ...s.village, sichLevels: { ...s.village.sichLevels, [KRAY_OPENS.id]: level } },
 });
 const withRegalia = (s: GameState, regalia: number): GameState => ({ ...s, currencies: { ...s.currencies, regalia } });
-const waited = (s: GameState, sec: number): GameState => ({ ...s, tribute: { claimedAt: s.time.lastSeen - sec * SEC } });
+const waited = (s: GameState, sec: number): GameState => ({
+  ...s,
+  tribute: { claimedAt: s.time.lastSeen - sec * SEC },
+});
 const allBought = (s: GameState): GameState => ({
   ...s,
   legacyTree: Object.fromEntries(LEGACY_NODES.map((n) => [n.id, Math.max(1, s.legacyTree[n.id] ?? 0)])),
@@ -54,7 +60,8 @@ describe('tabMarks.krayWhy: each reason of the dot apart, whatever the sheet', (
     const all = [bloom, tribute, ...nodes];
     for (const w of all) expect(w).not.toBe(0);
     for (let i = 0; i < all.length; i += 1)
-      for (let j = i + 1; j < all.length; j += 1) expect((all[i] ?? 0) & (all[j] ?? 0), `${i} vs ${j}`).toBe(0);
+      for (let j = i + 1; j < all.length; j += 1)
+        expect((all[i] ?? 0) & (all[j] ?? 0), `${String(i)} vs ${String(j)}`).toBe(0);
   });
 
   it('a reason goes out with its action: «Забрати» clears the tribute bit and leaves the others', () => {
@@ -67,5 +74,25 @@ describe('tabMarks.krayWhy: each reason of the dot apart, whatever the sheet', (
     expect(after).not.toBe(0);
     expect(after & before).toBe(after);
     expect(after).not.toBe(before);
+  });
+});
+
+describe('krayView names its lowest buildings (the Bloom rows, M5-15)', () => {
+  it('the farm row’s name is the land’s building; the Sich row’s the Sich building, its land’s own special', () => {
+    for (const s of [createInitialState({ seed: 2, now: T0 }), moved(2)]) {
+      const v = krayView(s);
+      const land = landOf(s.village.id);
+      expect(v.farmLowestNameKey).toBe(land.buildings.find((b) => b.id === v.farmLowest)?.nameKey);
+      const sich = SICH_BUILDINGS.find((b) => b.id === v.sichLowest);
+      expect(v.sichLowestNameKey).toBe(v.sichLowest === 'special' ? land.sichSpecial.nameKey : sich?.nameKey);
+    }
+    // The special itself (land 2's «Рибальські коші»): every other Sich building above it.
+    const s = moved(2);
+    const sichLevels = Object.fromEntries(
+      Object.keys(s.village.sichLevels).map((id) => [id, id === 'special' ? 0 : 30]),
+    );
+    const v = krayView({ ...s, village: { ...s.village, sichLevels: { ...s.village.sichLevels, ...sichLevels } } });
+    expect(v.sichLowest).toBe('special');
+    expect(v.sichLowestNameKey).toBe(landOf('velykyi-luh').sichSpecial.nameKey);
   });
 });

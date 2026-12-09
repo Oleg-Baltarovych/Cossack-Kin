@@ -118,6 +118,7 @@
   "ui.tab.culture": "Culture",
   "ui.tab.kray": "Land",
   "ui.kray.soon": "Opens with the church",
+  "ui.kray.claimable": "New in the Land",
   "ui.culture.claimable": "New in culture",
   "ui.culture.branches": "Culture branches",
   "ui.culture.learned": "{count} of {total} learned",

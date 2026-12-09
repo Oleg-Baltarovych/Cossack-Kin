@@ -4,8 +4,8 @@
 // the focus moves to its button and stays inside (Tab cycles), Esc closes it like the button does (the beat is already
 // paid, nothing is lost), and GameUi returns the focus once the last one closes (useDialogFocus).
 // A beat that brings a hero (M4-16, П7) — or any beat of the queue before it — offers «До героя» on the queue's last
-// window (`beat.hero`, ui/storyQueue.ts): it closes the window and GameUi has the sheet open «Культура» on his card, lit,
-// with the focus on it.
+// window (`beat.lead`, ui/storyQueue.ts): it closes the window and GameUi has the sheet open «Культура» on his card, lit,
+// with the focus on it. A land's Bloom offers «До Краю» the same way (M5-15): the sheet opens on «Край».
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { storyBeatView } from '../../core/selectors.ts';
 import { useBackClose } from '../backStack.ts';
@@ -13,8 +13,7 @@ import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useText } from '../hooks/useText.ts';
 import { grantedText } from '../rewards.ts';
 import { useCoinLaunch } from './CoinFlight.tsx';
-import type { HeroId } from '../../content/heroes.ts';
-import type { ShownBeat } from '../storyQueue.ts';
+import type { ShownBeat, StoryLead } from '../storyQueue.ts';
 import { Portrait } from './Portrait.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './StoryModal.module.css';
@@ -22,11 +21,11 @@ import styles from './StoryModal.module.css';
 export interface StoryModalProps {
   readonly beat: ShownBeat;
   readonly onClose: () => void;
-  /** «До героя»: after the window closed, show this hero's card (absent: no such button). */
-  readonly onHero?: ((id: HeroId) => void) | undefined;
+  /** «До героя» / «До Краю»: after the window closed, lead the sheet there (absent: no such button). */
+  readonly onLead?: ((lead: StoryLead) => void) | undefined;
 }
 
-export function StoryModal({ beat, onClose, onHero }: StoryModalProps) {
+export function StoryModal({ beat, onClose, onLead }: StoryModalProps) {
   const text = useText();
   const { t } = text;
   const titleId = useId();
@@ -58,8 +57,8 @@ export function StoryModal({ beat, onClose, onHero }: StoryModalProps) {
   }, [view]);
   if (!view) return null;
   const g = beat.granted;
-  // Only the last window of the queue carries a hero: another beat would open over the card at once.
-  const hero = onHero ? beat.hero : null;
+  // Only the last window of the queue leads on: another beat would open over the card at once.
+  const lead = onLead ? beat.lead : null;
   return (
     <div className={styles.backdrop}>
       <section
@@ -91,16 +90,16 @@ export function StoryModal({ beat, onClose, onHero }: StoryModalProps) {
           )}
         </div>
         <div className={styles.actions}>
-          {hero !== null && (
+          {lead !== null && (
             <button
               type="button"
               className={styles.lead}
               onClick={() => {
                 close();
-                onHero?.(hero);
+                onLead?.(lead);
               }}
             >
-              {t('story.toHero')}
+              {t(lead.kind === 'hero' ? 'story.toHero' : 'story.toKray')}
             </button>
           )}
           {/* Gold only when the beat granted something (its claim); a plain «Гаразд» is a raised control (ADR 014). */}

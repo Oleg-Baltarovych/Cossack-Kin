@@ -364,7 +364,7 @@ export function SaveTransfer() {
           title={t('ui.import.title')}
           description={t('ui.import.body')}
           confirm={t('ui.import.confirm')}
-          danger="final"
+          tone="final"
           pending={pending}
           onCancel={close}
           onConfirm={() => {
@@ -379,7 +379,7 @@ export function SaveTransfer() {
           title={t('ui.reset.title')}
           description={t('ui.reset.body')}
           confirm={t('ui.reset.next')}
-          danger="step"
+          tone="step"
           onCancel={close}
           onConfirm={() => {
             setStep({ kind: 'reset2' });
@@ -399,7 +399,7 @@ export function SaveTransfer() {
           title={t('ui.reset2.title')}
           description={t('ui.reset2.body')}
           confirm={t('ui.reset2.confirm')}
-          danger="final"
+          tone="final"
           pending={pending}
           onCancel={close}
           onConfirm={runReset}

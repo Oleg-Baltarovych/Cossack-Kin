@@ -1,0 +1,311 @@
+// The «Край» tab (plan M5-15; SPEC §6.1 «Край у M5», §3.6; plan §0.1 П1–П3): a lazy chunk, like «Культура». Top
+// down: the land card (name, era, passive, mechanic), the Bloom's three conditions as progress bars (the lowest
+// building and a way to its row — no dead wall, П3), the resettle card — «+N клейнодів зараз · наступний за X · ≈ час»
+// (П1), the formula in words, the start purse («Скриня предків»), «Залишиться / Почнеться заново» from `RESETTLE` (П2)
+// and «Переселитися», gold only when it can be pressed — and one confirmation window with the same summary. Every
+// number is a core view's (`core/kray-selectors.ts`, lazy); the move is the lazy group's own reducer (ADR 020). The
+// legacy tree and the lands of the kin are M5-16.
+import '../../i18n/areas/prestige.ts';
+import { useCallback, useId, useState, type CSSProperties } from 'react';
+import {
+  krayTarget,
+  krayView,
+  legacyRowView,
+  resettleNext,
+  resettleView,
+  RESETTLE_LINES,
+  type KrayView,
+  type ResettleSide,
+} from '../../core/kray-selectors.ts';
+import type { QuestTarget } from '../../core/selectors.ts';
+import type { GameState } from '../../core/state.ts';
+import { applyPrestige } from '../../core/systems/prestige.ts';
+import { formatShortDuration } from '../../i18n/index.ts';
+import { sameView, useDispatchWith, useGame, useGameReader } from '../hooks/useGame.ts';
+import { useText, type Text } from '../hooks/useText.ts';
+import { INTERNAL, RESETTLE_ROW_KEYS } from '../resettleRows.ts';
+import { ConfirmWindow } from './ConfirmWindow.tsx';
+import { Icon } from './Icon.tsx';
+import { SectionHeading } from './Rushnyk.tsx';
+import styles from './Kray.module.css';
+
+export interface KrayTabProps {
+  /** The Bloom's way to its lowest building: the sheet lights its row (Panel, as a quest's target). */
+  readonly onTarget: (target: QuestTarget) => void;
+}
+
+const landName = (text: Text, id: string): string => text.t(`village.${id}.name`);
+
+function LandCard({ v }: { readonly v: KrayView }) {
+  const text = useText();
+  const { t } = text;
+  const p = v.passive;
+  const passive =
+    p.kind === 'buildingMult'
+      ? t('kray.land.passive.buildingMult', { building: t(`building.${p.building}.name`), mult: text.num(p.mult) })
+      : t('kray.land.passive.offline', { mult: text.num(p.offlineMult), time: text.dur(p.offlineCapSec) });
+  return (
+    <section className={styles.card} aria-labelledby="kray-land">
+      <SectionHeading as="h2" id="kray-land" className={styles.heading} first>
+        {t(v.nameKey)}
+      </SectionHeading>
+      <p className={styles.meta}>{t('kray.land.number', { n: v.number })}</p>
+      <p className={styles.desc}>{t(`kray.land.era.${v.land}`)}</p>
+      <dl className={styles.facts}>
+        <div>
+          <dt>{t('kray.land.passive')}</dt>
+          <dd>{passive}</dd>
+        </div>
+        <div>
+          <dt>{t('kray.land.mechanic')}</dt>
+          <dd>{t(`kray.land.mechanic.${v.mechanic}`)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+/** One Bloom condition: its words, a bar (`role=progressbar`, the numbers as its value) and what is still short. */
+function Condition({
+  label,
+  have,
+  need,
+  met,
+  detail,
+}: {
+  readonly label: string;
+  readonly have: number;
+  readonly need: number;
+  readonly met: boolean;
+  /** The lowest building and its level, or the count (null once met). */
+  readonly detail: string;
+}) {
+  const { t } = useText();
+  const now = Math.min(have, need);
+  return (
+    <li className={styles.condition} data-met={met || undefined}>
+      <p className={styles.label}>{label}</p>
+      <div
+        className={styles.bar}
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={need}
+        aria-valuenow={now}
+        aria-valuetext={met ? t('kray.bloom.done') : detail}
+        style={{ '--p': String(need > 0 ? now / need : 1) } as CSSProperties}
+      >
+        <span className={styles.fill} />
+      </div>
+      {met ? (
+        <p className={styles.done}>
+          <Icon id="milestone" />
+          <span>{t('kray.bloom.done')}</span>
+        </p>
+      ) : (
+        <p className={styles.meta}>{detail}</p>
+      )}
+    </li>
+  );
+}
+
+function Bloom({ v, onTarget }: { readonly v: KrayView; readonly onTarget: KrayTabProps['onTarget'] }) {
+  const { t } = useText();
+  const read = useGameReader();
+  const g = v.goal;
+  const goalHave = Math.floor(v.goalHave);
+  const goalNeed = g.kind === 'storms' ? g.storms : g.n;
+  const lowest = (nameKey: string, level: number, need: number): string =>
+    t('kray.bloom.lowest', { name: t(nameKey), level, need });
+  return (
+    <section className={styles.card} aria-labelledby="kray-bloom">
+      <SectionHeading id="kray-bloom" className={styles.heading}>
+        {t('kray.bloom.title')}
+      </SectionHeading>
+      <p className={styles.desc}>{t(v.reached ? 'kray.bloom.reached' : 'kray.bloom.intro')}</p>
+      <ul className={styles.conditions}>
+        <Condition
+          label={t('kray.bloom.farm', { need: v.farmNeed })}
+          have={v.farmLowestLevel}
+          need={v.farmNeed}
+          met={v.farmMet}
+          detail={lowest(v.farmLowestNameKey, v.farmLowestLevel, v.farmNeed)}
+        />
+        <Condition
+          label={t('kray.bloom.sich', { need: v.sichNeed })}
+          have={v.sichLowestLevel}
+          need={v.sichNeed}
+          met={v.sichMet}
+          detail={lowest(v.sichLowestNameKey, v.sichLowestLevel, v.sichNeed)}
+        />
+        <Condition
+          label={g.kind === 'storms' ? t('kray.bloom.storms', { level: g.windmillLevel }) : t('kray.bloom.catch')}
+          have={goalHave}
+          need={goalNeed}
+          met={v.goalMet}
+          detail={t('kray.bloom.of', { have: goalHave, need: goalNeed })}
+        />
+      </ul>
+      {!(v.farmMet && v.sichMet) && (
+        <button
+          type="button"
+          className={styles.lead}
+          onClick={() => {
+            const target = krayTarget(read());
+            if (target) onTarget(target);
+          }}
+        >
+          {t('kray.bloom.go')}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** «Наступний клейнод — ще за X · ≈ час» (П1): per tick, so it subscribes alone and the card stays tick-stable. */
+function NextRegalia() {
+  const text = useText();
+  const { t, short, lang } = text;
+  const select = useCallback(
+    (s: GameState): string | null => {
+      const n = resettleNext(s);
+      if (n.nextShort === null) return null;
+      const value = t('ui.price.ducats', { value: short(n.nextShort) });
+      return n.nextInSec === null
+        ? t('kray.move.next', { value })
+        : t('kray.move.nextIn', {
+            value,
+            time: t('ui.hint.affordApprox', { duration: formatShortDuration(lang, n.nextInSec) }),
+          });
+    },
+    [t, short, lang],
+  );
+  const line = useGame(select);
+  return line === null ? null : <p className={styles.meta}>{line}</p>;
+}
+
+/** The start purse a move gives (the «Скриня предків» line; with no next land, this land's — M5-09 input (c)). */
+function chestLine(text: Text, s: GameState): string {
+  const row = legacyRowView(s, 'chest');
+  if (row.unit !== 'startDucats') return '';
+  const value = text.t('ui.price.ducats', { value: text.short(row.now) });
+  const here = row.land === s.village.id;
+  return text.t(here ? 'legacy.chest.here' : 'legacy.chest.next', { land: landName(text, row.land), value });
+}
+
+interface Lines {
+  readonly side: ResettleSide;
+  readonly key: string;
+}
+
+const LINES: readonly Lines[] = RESETTLE_LINES.flatMap((l) => {
+  const key = RESETTLE_ROW_KEYS[l.field];
+  return key === INTERNAL ? [] : [{ side: l.side, key }];
+});
+
+/** «Залишиться / Почнеться заново» (П2): every named `RESETTLE` row; a credited one stays, paid out first. */
+function Summary() {
+  const { t } = useText();
+  const stays = LINES.filter((l) => l.side !== 'resets');
+  const resets = LINES.filter((l) => l.side === 'resets');
+  return (
+    <div className={styles.summary}>
+      <div>
+        <h3 className={styles.sub}>{t('kray.move.stays')}</h3>
+        <ul className={styles.lines} data-side="stays">
+          {stays.map((l) => (
+            <li key={l.key}>{l.side === 'credited' ? t('kray.move.credited', { name: t(l.key) }) : t(l.key)}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h3 className={styles.sub}>{t('kray.move.resets')}</h3>
+        <ul className={styles.lines} data-side="resets">
+          {resets.map((l) => (
+            <li key={l.key}>{t(l.key)}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function Resettle() {
+  const text = useText();
+  const { t } = text;
+  const v = useGame(resettleView, sameView);
+  const here = useGame((s) => s.village.id);
+  const chestSelect = useCallback((s: GameState) => chestLine(text, s), [text]);
+  const chest = useGame(chestSelect);
+  const send = useDispatchWith();
+  const [open, setOpen] = useState(false);
+  const noteId = useId();
+  const close = useCallback(() => {
+    setOpen(false);
+  }, []);
+  const can = v.blocked === null;
+  return (
+    <section className={styles.card} aria-labelledby="kray-move">
+      <SectionHeading id="kray-move" className={styles.heading}>
+        {t('kray.move.title')}
+      </SectionHeading>
+      {v.to !== null && <p className={styles.meta}>{t('kray.move.to', { land: landName(text, v.to) })}</p>}
+      <p className={styles.regalia}>
+        {t(v.to === null ? 'kray.move.waiting' : 'kray.move.regalia', { count: v.regalia })}
+      </p>
+      <NextRegalia />
+      <p className={styles.desc}>{t('kray.move.formula')}</p>
+      {chest !== '' && <p className={styles.desc}>{chest}</p>}
+      <Summary />
+      <div className={styles.foot}>
+        {!can && (
+          <p id={noteId} className={styles.note}>
+            <Icon id="lock" />
+            {/* No next land in the build (Q9): said before the Bloom too — the Bloom would not open the road. */}
+            <span>{t(v.to === null ? 'kray.move.noNextLand' : 'kray.move.notBloomed')}</span>
+          </p>
+        )}
+        <button
+          type="button"
+          className={styles.move}
+          disabled={!can}
+          aria-describedby={can ? undefined : noteId}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          {t('kray.move.button')}
+        </button>
+      </div>
+      {open && can && v.to !== null && (
+        <ConfirmWindow
+          title={t('kray.confirm.title')}
+          description={t('kray.confirm.text', { from: landName(text, here), land: landName(text, v.to) })}
+          confirm={t('kray.move.button')}
+          tone="claim"
+          onCancel={close}
+          onConfirm={() => {
+            send((s, now) => applyPrestige(s, { type: 'resettle' }, now));
+            close();
+          }}
+        >
+          <p className={styles.gain}>{t('kray.confirm.regalia', { count: v.regalia })}</p>
+          {chest !== '' && <p>{chest}</p>}
+          <Summary />
+        </ConfirmWindow>
+      )}
+    </section>
+  );
+}
+
+export function KrayTab({ onTarget }: KrayTabProps) {
+  const v = useGame(krayView, sameView);
+  return (
+    // `data-kray`: the tab's chunk has come.
+    <div className={styles.tab} data-kray="">
+      <LandCard v={v} />
+      <Bloom v={v} onTarget={onTarget} />
+      <Resettle />
+    </div>
+  );
+}

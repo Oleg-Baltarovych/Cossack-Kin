@@ -111,6 +111,8 @@ export const CALENDAR_LAND1: readonly CalendarEntry[] = [
   { id: 'church', kind: 'churchOpen', ref: '', sessions: { min: 6, max: 9 } },
   { id: 'beat-pokrova', kind: 'storyBeat', ref: 'khortytsia.pokrova', sessions: { min: 6, max: 9 } },
   { id: 'bloom', kind: 'bloom', ref: '', sessions: { min: 8, max: 12 } },
+  // M5-15: «Вниз за пороги» fires with the Bloom.
+  { id: 'beat-down', kind: 'storyBeat', ref: 'khortytsia.bloom', sessions: { min: 8, max: 12 } },
   // M3 (SPEC §2.4, plan M3-08): the scouting in S1 (≤ firstRaidMaxSec), the first relic S2–S5 (the pity, Q5), 4 h S6–S10.
   { id: 'first-raid', kind: 'firstRaid', ref: '', sessions: { min: 1, max: 1 } },
   { id: 'first-relic', kind: 'firstRelic', ref: '', sessions: { min: 2, max: 5 } },

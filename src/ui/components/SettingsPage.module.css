@@ -287,6 +287,16 @@
   background: var(--ui-card);
 }
 
+/* An irreversible step that gains (resettling, M5-15): the gold face of buy and claim (ADR 014). */
+.gold {
+  color: var(--ui-buy-text);
+  background: var(--ui-buy);
+  border-color: var(--ui-edge);
+  box-shadow:
+    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 var(--px) 0 var(--ui-buy-hi);
+}
+
 /* The reset's «export first» part: apart from the window's choices by a rule and a gap. */
 .exportFirst {
   display: grid;

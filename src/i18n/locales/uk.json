@@ -126,6 +126,7 @@
   "ui.tab.culture": "Культура",
   "ui.tab.kray": "Край",
   "ui.kray.soon": "Відкриється з церквою",
+  "ui.kray.claimable": "Нове в краї",
   "ui.culture.claimable": "Нове в культурі",
   "ui.culture.branches": "Гілки культури",
   "ui.culture.learned": "Вивчено {count} з {total}",

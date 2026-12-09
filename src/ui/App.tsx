@@ -2,7 +2,6 @@
 // React started (ui/game.ts, main.tsx); here it runs: the loop while the page is visible, autosave, the world.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
-import type { HeroId } from '../content/heroes.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import { startAutosave } from '../platform/autosave.ts';
@@ -40,7 +39,7 @@ import { preloadRaidUi, RAID_CHEST } from './raidChunks.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
 import { SourcesContext, type HudTopic } from './sources.ts';
-import { EMPTY_QUEUE, shownBeat, storyQueue } from './storyQueue.ts';
+import { EMPTY_QUEUE, shownBeat, storyQueue, type StoryLead } from './storyQueue.ts';
 import { TransferHostContext, type TransferHost } from './transferHost.ts';
 import styles from './App.module.css';
 
@@ -162,7 +161,8 @@ export function App({ game }: { game: Game }) {
  * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
  * wait for it, the save notice and the return window close it. The HUD's «Харч» and «Оборона» open the same window
  * with a short explanation (UI-09).
- * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card; a fresh game lights
+ * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card (a Bloom's «До Краю»
+ * to «Край», M5-15); a fresh game lights
  * its first purchase's row once, when no window is open (after the welcome scene).
  */
 export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game['notice'] }) {
@@ -244,8 +244,9 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   );
   // What the sheet is led to from here (M4-16): a new object per request.
   const [lead, setLead] = useState<Lead | null>(null);
-  const toHero = useCallback((id: HeroId) => {
-    setLead({ kind: 'hero', id });
+  // A story window's way on: «До героя» (M4-16) or a Bloom's «До Краю» (M5-15) — chosen as a press on the tab would.
+  const toStoryLead = useCallback((l: StoryLead) => {
+    setLead(l.kind === 'hero' ? l : { kind: 'tab', tab: 'kray' });
   }, []);
   // The HUD's gear (UI-08): «Ще» › its settings (the «Ще» pages and the settings page come in UI-11/UI-12).
   const toSettings = useCallback(() => {
@@ -327,7 +328,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
             onClose={() => {
               toQueue({ type: 'close', key: beat.key });
             }}
-            onHero={toHero}
+            onLead={toStoryLead}
           />
         )}
       </CoinFlight>
