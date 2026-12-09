@@ -31,7 +31,8 @@ test.describe('UI-16 tab bar (AC 6)', () => {
     test(`one tablist of five tabs; «Край» (${NAMES[lang][3]}) is aria-disabled with its condition (${lang})`, async ({
       page,
     }) => {
-      await gotoReady(page, `${PRESET}&lang=${lang}`);
+      // `rich`: no church yet, so «Край» is still shut (M5-15: `showcase` has it open).
+      await gotoReady(page, `/?time=13:00&freeze&seed=1&state=rich&ui=1&lang=${lang}`);
       const bar = page.getByRole('tablist');
       await expect(bar).toHaveCount(1);
       const tabs = bar.getByRole('tab');
