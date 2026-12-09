@@ -11,6 +11,7 @@ import raidSquad from '../../../assets-src/gen/map/raid-squad/index.ts';
 import { loadPalette } from '../../../assets-src/gen/lib/palette.ts';
 import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
 import { RAID_MAP, RAID_TIER_IDS, REGIONS, type RegionId } from '../../../src/content/raids.ts';
+import { uiScale } from '../../../src/ui/theme.ts';
 import { renderGenerator, type FrameImage } from '../../../tools/lib/sprites/atlas.ts';
 import { colorStats } from '../../../tools/lib/sprites/contact-sheet.ts';
 
@@ -185,6 +186,32 @@ describe('raid map (M3-10)', () => {
     let x = r.x;
     while (x < RAID_MAP.w && rampAt(map, x, r.y) !== 'water') x++;
     expect(x - r.x, 'water east of the crossing').toBeLessThanOrEqual(6);
+  });
+
+  it('stands Rohachyk up its stream on open sand, its flag well clear of Bilozerka’s tap box (M5-17 review)', () => {
+    const [map] = frames(raidMap);
+    if (!map) throw new Error('no map');
+    const at = (id: RegionId) => {
+      const r = REGIONS['velykyi-luh'].find((g) => g.id === id);
+      if (!r) throw new Error(id);
+      return r;
+    };
+    const roh = at('rohachyk');
+    for (let y = roh.y - 1; y <= roh.y + 1; y++)
+      for (let x = roh.x - 1; x <= roh.x + 1; x++)
+        expect(['thatch', 'earth'], `${String(x)},${String(y)}`).toContain(rampAt(map, x, y));
+    expect(roh.tag).toBe('right');
+    // A flag's --tap box (map px at ×2 on the 390 phone), centred on its cloth.
+    const { px, tap } = uiScale(390, 844, 3);
+    const half = tap / (RAID_MAP.scale * px) / 2;
+    const tapBox = (r: { x: number; y: number }) => {
+      const cx = r.x + RAID_MAP.flagCentre.dx;
+      const cy = r.y + RAID_MAP.flagCentre.dy;
+      return { x0: cx - half, y0: cy - half, x1: cx + half, y1: cy + half };
+    };
+    const a = tapBox(roh);
+    const b = tapBox(at('bilozerka'));
+    expect(Math.max(b.x0 - a.x1, a.x0 - b.x1, b.y0 - a.y1, a.y0 - b.y1)).toBeGreaterThanOrEqual(8);
   });
 
   it('the Sich’s mark is its own sprite, set at each land’s home on dry land (M5-17): land 2’s in the Luh', () => {
