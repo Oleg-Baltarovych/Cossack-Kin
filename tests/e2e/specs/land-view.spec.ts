@@ -35,14 +35,26 @@ async function openGround(page: Page): Promise<{ x: number; y: number }> {
   return point;
 }
 
-async function openView(page: Page): Promise<void> {
+/** Opens the view by a click, or from the keyboard (focus «Подивитися», Enter). */
+async function openView(page: Page, by: 'click' | 'key'): Promise<void> {
   await page.getByRole('tab', { name: 'Край', exact: true }).click();
   await expect(page.locator('[data-kray]')).toBeVisible();
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   const view = page.getByRole('button', { name: VIEW });
   await view.scrollIntoViewIfNeeded();
-  await view.click();
-  await expect(page.getByRole('button', { name: 'Повернутися' })).toBeFocused();
+  if (by === 'click') await view.click();
+  else {
+    await view.focus();
+    await page.keyboard.press('Enter');
+  }
+  const back = page.getByRole('button', { name: 'Повернутися' });
+  await expect(back).toBeFocused();
+  // From the keyboard the focus ring shows on «Повернутися» (M5-19 review); after a tap it does not (ADR 014 windows).
+  const ring = await back.evaluate((b) => ({
+    visible: b.matches(':focus-visible'),
+    outline: getComputedStyle(b).outlineStyle,
+  }));
+  expect(ring).toEqual(by === 'key' ? { visible: true, outline: 'solid' } : { visible: false, outline: 'none' });
   await expect.poll(() => land(page), { timeout: 20_000 }).toBe('khortytsia');
   await waitReady(page);
 }
@@ -63,7 +75,7 @@ test.describe('M5-19 land view', () => {
     await expect.poll(() => state(page)).not.toBe(played);
 
     for (const close of ['button', 'Escape'] as const) {
-      await openView(page);
+      await openView(page, close === 'button' ? 'click' : 'key');
       // The board names the land; the HUD is muted, the sheet out of sight and inert.
       await expect(page.getByRole('region', { name: 'Хортиця · Край 1' })).toBeVisible();
       const layer = page.locator('[data-view]');
