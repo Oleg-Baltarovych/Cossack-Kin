@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { landOf } from '../../../src/content/lands.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { landViewState } from '../../../src/core/land-view.ts';
+import { landPart, landViewState } from '../../../src/core/land-view.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import { raidSceneView } from '../../../src/core/raid-selectors.ts';
 import { visualTiers } from '../../../src/core/selectors.ts';
@@ -21,8 +21,11 @@ describe('landViewState', () => {
     expect(view.village.id).toBe('khortytsia');
     for (const id of LAND1.buildingIds) expect(levelOf(view.village, id)).toBe(levelOf(before.village, id));
     for (const id of SICH_BUILDING_IDS) expect(view.village.sichLevels[id]).toBe(before.village.sichLevels[id]);
-    // What render reads: the tiers of the land as it stood.
-    expect(visualTiers(view)).toEqual(visualTiers({ ...before, village: view.village }));
+    // What render reads: the tiers of the bloomed game itself, a field among them above the first.
+    expect(visualTiers(view)).toEqual(visualTiers(before));
+    expect(visualTiers(view).field).toBeGreaterThan(1);
+    // Its mechanic at rest: no storm counted.
+    expect(view.village.mechanic).toEqual({ kind: 'wind', stormsSurvived: 0 });
   });
 
   it('is the land as it was: no land after it, no squad on its road, no report waiting, the clock of the game', () => {
@@ -45,5 +48,15 @@ describe('landViewState', () => {
     const s = moved(1);
     expect(landViewState(s, 'velykyi-luh')).toBeNull();
     expect(landViewState(bloomed(1), 'khortytsia')).toBeNull();
+  });
+});
+
+describe('landPart (M5-19 review: built once per view, spread per tick)', () => {
+  it('is what landViewState lays over the game; null for a land not left behind', () => {
+    const s = moved(1);
+    const part = landPart(s, 'khortytsia');
+    expect(part).not.toBeNull();
+    expect({ ...s, ...part }).toEqual(landViewState(s, 'khortytsia'));
+    expect(landPart(s, 'velykyi-luh')).toBeNull();
   });
 });

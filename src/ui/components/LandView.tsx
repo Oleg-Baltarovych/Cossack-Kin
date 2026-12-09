@@ -7,6 +7,7 @@ import '../../i18n/areas/prestige.ts';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { landOf } from '../../content/lands.ts';
 import { useBackClose } from '../backStack.ts';
+import { useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import type { ViewedLand } from '../landView.ts';
 import windows from './ReturnModal.module.css';
@@ -34,19 +35,26 @@ const NOTE: CSSProperties = {
 const BAR: CSSProperties = { gap: 'calc(4 * var(--px))' };
 
 export interface LandViewProps extends ViewedLand {
+  /** A window opened on its own (a return, a beat): the view ends, the player is wanted in his land. */
+  readonly ended: boolean;
   readonly onClose: () => void;
 }
 
-export function LandView({ land, opener, onClose }: LandViewProps) {
+export function LandView({ land, opener, ended, onClose }: LandViewProps) {
   const { t } = useText();
   const back = useRef<HTMLButtonElement>(null);
   useBackClose(onClose);
+  // The land is still a land of the kin (M5-19 review): a move or an import without it ends the view, as for good.
+  const kin = useGame((s) => s.completedVillages.some((c) => c.id === land));
+  useEffect(() => {
+    if (ended || !kin) onClose();
+  }, [ended, kin, onClose]);
   useEffect(() => {
     back.current?.focus();
-    // Unmounted when the view ends: the focus goes back to the button that opened it (a window that ended the view
-    // keeps its own — the layer under it is inert, so this does nothing then).
+    // Unmounted when the view ends: the focus goes back to the button that opened it — unless a window ended the view
+    // (the layer under it stays inert): the window keeps its own.
     return () => {
-      if (opener.isConnected) opener.focus();
+      if (opener.isConnected && !opener.closest('[inert]')) opener.focus();
     };
   }, [opener]);
   const def = landOf(land);

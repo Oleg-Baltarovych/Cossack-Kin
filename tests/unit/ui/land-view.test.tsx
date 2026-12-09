@@ -172,6 +172,39 @@ describe('the view of a land of the kin (M5-19)', () => {
     });
   });
 
+  it('an import of another land ends it for good: importing the first land back shows no view (M5-19 review)', async () => {
+    const store = mount(moved(2));
+    const own = store.getState();
+    await openView();
+    act(() => {
+      store.replace(bloomed(2));
+    });
+    act(() => {
+      store.replace(own);
+    });
+    expect(viewing()).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Повернутися' })).toBeNull();
+    await waitFor(() => {
+      expect(shown()?.game.getState()).toBe(store.getState());
+    });
+  });
+
+  it('a same-land import without the viewed land ends the view; the played world comes back (M5-19 review)', async () => {
+    const store = mount(moved(1));
+    await openView();
+    act(() => {
+      store.replace({ ...store.getState(), completedVillages: [] });
+    });
+    await waitFor(() => {
+      expect(viewing()).toBe(false);
+    });
+    expect(screen.queryByRole('button', { name: 'Повернутися' })).toBeNull();
+    await waitFor(() => {
+      expect(shown()?.game.getState()).toBe(store.getState());
+    });
+    expect(worlds.filter((w) => !w.destroyed)).toHaveLength(1);
+  });
+
   it('a move to another land (an imported save) ends it', async () => {
     const store = mount(moved(2));
     await openView();

@@ -2,28 +2,31 @@
 // levels at its Bloom), through the same bridge as a played land — and no events at all, so nothing of the running game
 // (a purchase of «Господар», a coin, a tier) ever plays in it. A lazy chunk: only a view loads it.
 import type { VillageId } from '../content/lands.ts';
-import { landViewState } from '../core/land-view.ts';
+import { landPart } from '../core/land-view.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
 import type { GameView } from '../render/index.ts';
 
 const quiet = (): (() => void) => () => undefined;
 
-/** The view of `land` over `store`; null when it is not a land of the kin. Follows the game's clock (the visitors). */
+/**
+ * The view of `land` over `store`; null when it is not a land of the kin. The land part is built once (M5-19 review);
+ * each new state of the game is laid under it by a spread, so the view follows the game's clock (the visitors).
+ * Whether the land is still a land of the kin is the board's to watch (LandView.tsx ends the view when it is not).
+ */
 export function viewGame(store: Pick<GameStore, 'getState'>, land: VillageId): GameView | null {
   let seen = store.getState();
-  let shown: GameState | null = landViewState(seen, land);
-  if (!shown) return null;
-  let last: GameState = shown;
+  const part = landPart(seen, land);
+  if (!part) return null;
+  let shown: GameState = { ...seen, ...part };
   return {
     getState: () => {
       const s = store.getState();
       if (s !== seen) {
         seen = s;
-        shown = landViewState(s, land);
-        if (shown) last = shown;
+        shown = { ...s, ...part };
       }
-      return last;
+      return shown;
     },
     onEvent: quiet,
     onEvents: quiet,

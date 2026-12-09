@@ -10,7 +10,6 @@
 import '../../i18n/areas/culture.ts';
 import '../../i18n/areas/prestige.ts';
 import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
-import type { VillageId } from '../../content/lands.ts';
 import { LEGACY_NODE_IDS, type LegacyNodeId } from '../../content/legacy-tree.ts';
 import {
   landRowView,
@@ -239,15 +238,12 @@ export function LegacyTree() {
   );
 }
 
-const selectLand = (s: GameState): VillageId => s.village.id;
-
 const sameLand = (a: LandRowView | null, b: LandRowView | null): boolean =>
   a === null || b === null ? a === b : sameView(a, b);
 
 function LandRow({ index }: { readonly index: number }) {
   const { t } = useText();
   const view = useContext(LandViewContext);
-  const from = useGame(selectLand);
   const select = useCallback((s: GameState) => landRowView(s, index), [index]);
   const r = useGame(select, sameLand);
   if (r === null) return null;
@@ -261,7 +257,7 @@ function LandRow({ index }: { readonly index: number }) {
         className={styles.lead}
         aria-label={t('kray.lands.viewLabel', { name })}
         onClick={(e) => {
-          view?.({ land: r.id, opener: e.currentTarget, from });
+          view?.({ land: r.id, opener: e.currentTarget });
         }}
       >
         {t('kray.lands.view')}

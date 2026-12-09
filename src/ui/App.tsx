@@ -120,29 +120,21 @@ export function App({ game }: { game: Game }) {
   const subscribe = useCallback((listener: () => void) => game.store.subscribe(listener), [game]);
   const land = useSyncExternalStore(subscribe, () => game.store.getState().village.id);
   // A land of the kin on view (M5-19): the same teardown and start as a move, over a view of the game that only reads
-  // (ui/landViewGame.ts); a move or an import to another land ends it.
-  const [asked, setView] = useState<ViewedLand | null>(null);
-  const view = asked?.from === land ? asked : null;
+  // (ui/landViewGame.ts). The board (LandView.tsx) ends it once the land is no land of the kin (a move, an import).
+  const [view, setView] = useState<ViewedLand | null>(null);
   const startWorld = useCallback<StartWorld<WorldApp>>(
     async (host, signal) => {
       // The land's strings before its first frame (M5-15): `data-ready` never comes over raw keys; a failure is the
       // world's, with its retry.
       const strings = loadLandStrings(view?.land ?? game.store.getState().village.id);
       const render = await import('../render/index.ts');
-      const seen = view && (await landView()).viewGame(game.store, view.land);
+      // A view of a land that is no longer the kin's draws nothing (null): the board is about to end the view.
+      const seen = view ? (await landView()).viewGame(game.store, view.land) : game.store;
       await strings;
       chunksLoaded();
-      return signal.aborted
+      return signal.aborted || !seen
         ? null
-        : render.startWorld(
-            host,
-            seen ?? game.store,
-            game.sceneTiers,
-            game.sceneVariants,
-            game.sceneVisitors,
-            lessMotion(),
-            signal,
-          );
+        : render.startWorld(host, seen, game.sceneTiers, game.sceneVariants, game.sceneVisitors, lessMotion(), signal);
     },
     // `land` and `view` only restart the world: startWorld reads the land from the store (M5-19: or the view).
     [game, land, view],
@@ -258,10 +250,6 @@ export function GameUi({
   const endView = (): void => {
     setView?.(null);
   };
-  // A window that opens on its own (a return, a beat) ends the view: the game wants the player in his land.
-  useEffect(() => {
-    if (view && windowOpen) setView?.(null);
-  }, [view, windowOpen, setView]);
   // The raid UI's chunks (M5-02): fetched once the world is ready, so they never compete with its code and atlases;
   // without a world (it failed or is slow) after `RAID_UI_PRELOAD.fallbackMs`. A tap before then shows the slot's
   // loading line, then the block.
@@ -351,9 +339,10 @@ export function GameUi({
         </div>
         <div ref={setPageHost} className={styles.pageWindows} />
         {!view && <TierBanner />}
-        {view && !windowOpen && (
+        {/* A window that opens on its own (a return, a beat) ends the view (`ended`): the player is wanted home. */}
+        {view && (
           <div className={styles.viewSlot}>
-            <LazySlot of={LAND_VIEW} props={{ ...view, onClose: endView }} onClose={endView} />
+            <LazySlot of={LAND_VIEW} props={{ ...view, ended: windowOpen, onClose: endView }} onClose={endView} />
           </div>
         )}
         {sourcesOpen && <SourcesWindow topic={sources} onClose={closeSources} onTab={toTab} />}
