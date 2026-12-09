@@ -4,12 +4,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raidMap, { MAP_FRAME, nearRiver, RIVERS, RAPIDS } from '../../../assets-src/gen/map/raid-map/index.ts';
+import raidHome, { HOME_MARK, HOME_SIZE } from '../../../assets-src/gen/map/raid-home/index.ts';
 import raidMarker from '../../../assets-src/gen/map/raid-marker/index.ts';
 import raidRumor from '../../../assets-src/gen/map/raid-rumor/index.ts';
 import raidSquad from '../../../assets-src/gen/map/raid-squad/index.ts';
 import { loadPalette } from '../../../assets-src/gen/lib/palette.ts';
 import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
 import { RAID_MAP, RAID_TIER_IDS, REGIONS, type RegionId } from '../../../src/content/raids.ts';
+import { uiScale } from '../../../src/ui/theme.ts';
 import { renderGenerator, type FrameImage } from '../../../tools/lib/sprites/atlas.ts';
 import { colorStats } from '../../../tools/lib/sprites/contact-sheet.ts';
 
@@ -21,6 +23,17 @@ function frames(gen: SpriteGenerator): FrameImage[] {
   expect(problems).toEqual([]);
   return out;
 }
+
+const ALL_REGIONS = Object.values(REGIONS).flat();
+
+/** The palette ramp of a frame's px (undefined off palette or transparent). */
+function rampOf(f: FrameImage, x: number, y: number): string | undefined {
+  const i = (y * f.image.width + x) * 4;
+  const d = f.image.data;
+  if ((d[i + 3] ?? 0) === 0) return undefined;
+  return palette.colors.get(((d[i] ?? 0) << 16) | ((d[i + 1] ?? 0) << 8) | (d[i + 2] ?? 0))?.ramp;
+}
+const rampAt = rampOf;
 
 const opaque = (f: FrameImage, x: number, y: number): boolean =>
   (f.image.data[(y * f.image.width + x) * 4 + 3] ?? 0) !== 0;
@@ -86,7 +99,7 @@ describe('raid map (M3-10)', () => {
       ...frames(raidMarker).map((f) => ({ name: f.name, b: box(f) })),
       ...frames(raidSquad).map((f) => ({ name: f.name, b: shift(box(f)) })),
     ];
-    for (const r of REGIONS.khortytsia)
+    for (const r of ALL_REGIONS)
       for (const { name, b } of boxes) {
         const where = `${name} at ${r.id}`;
         expect(r.x + b.x0, where).toBeGreaterThanOrEqual(inside);
@@ -142,7 +155,7 @@ describe('raid map (M3-10)', () => {
       }),
     ];
     const inside = MAP_FRAME.inner + 1;
-    for (const r of REGIONS.khortytsia) {
+    for (const r of ALL_REGIONS) {
       const cx = r.x + r.glint.dx;
       const cy = r.y + r.glint.dy;
       // The glint's opaque box inside the inner rule…
@@ -160,6 +173,66 @@ describe('raid map (M3-10)', () => {
         const apart = x1 < r.x + o.x0 || r.x + o.x1 < x0 || y1 < r.y + o.y0 || r.y + o.y1 < y0;
         expect(apart, r.id).toBe(true);
       }
+    }
+  });
+
+  it('stands Mykytyn Rih on the right bank, not in the Dnipro’s bed (M5-17, art-director M5-13)', () => {
+    const [map] = frames(raidMap);
+    if (!map) throw new Error('no map');
+    const r = REGIONS['velykyi-luh'].find((g) => g.id === 'mykytynRih');
+    if (!r) throw new Error('no mykytynRih');
+    expect(rampAt(map, r.x, r.y)).not.toBe('water');
+    // A crossing on the right (west) bank: the Dnipro's water a few px east of it at its row.
+    let x = r.x;
+    while (x < RAID_MAP.w && rampAt(map, x, r.y) !== 'water') x++;
+    expect(x - r.x, 'water east of the crossing').toBeLessThanOrEqual(6);
+  });
+
+  it('stands Rohachyk up its stream on open sand, its flag well clear of Bilozerka’s tap box (M5-17 review)', () => {
+    const [map] = frames(raidMap);
+    if (!map) throw new Error('no map');
+    const at = (id: RegionId) => {
+      const r = REGIONS['velykyi-luh'].find((g) => g.id === id);
+      if (!r) throw new Error(id);
+      return r;
+    };
+    const roh = at('rohachyk');
+    for (let y = roh.y - 1; y <= roh.y + 1; y++)
+      for (let x = roh.x - 1; x <= roh.x + 1; x++)
+        expect(['thatch', 'earth'], `${String(x)},${String(y)}`).toContain(rampAt(map, x, y));
+    expect(roh.tag).toBe('right');
+    // A flag's --tap box (map px at ×2 on the 390 phone), centred on its cloth.
+    const { px, tap } = uiScale(390, 844, 3);
+    const half = tap / (RAID_MAP.scale * px) / 2;
+    const tapBox = (r: { x: number; y: number }) => {
+      const cx = r.x + RAID_MAP.flagCentre.dx;
+      const cy = r.y + RAID_MAP.flagCentre.dy;
+      return { x0: cx - half, y0: cy - half, x1: cx + half, y1: cy + half };
+    };
+    const a = tapBox(roh);
+    const b = tapBox(at('bilozerka'));
+    expect(Math.max(b.x0 - a.x1, a.x0 - b.x1, b.y0 - a.y1, a.y0 - b.y1)).toBeGreaterThanOrEqual(8);
+  });
+
+  it('the Sich’s mark is its own sprite, set at each land’s home on dry land (M5-17): land 2’s in the Luh', () => {
+    const [map] = frames(raidMap);
+    const [home] = frames(raidHome);
+    if (!map || !home) throw new Error('no frame');
+    expect(home.name).toBe('raid-home/idle/00');
+    expect(raidHome.atlas).toBe('map');
+    expect(home.anchor).toEqual({ x: 0, y: 0 });
+    for (const [land, at] of Object.entries(RAID_MAP.home)) {
+      for (let y = 0; y < HOME_SIZE; y++)
+        for (let x = 0; x < HOME_SIZE; x++)
+          expect(rampAt(map, at.x + x, at.y + y), `${land} at ${String(x)},${String(y)}`).not.toBe('water');
+    }
+    // Land 2's Sich is not on Khortytsia: its mark lies south of the island, in the Luh's wash.
+    expect(RAID_MAP.home['velykyi-luh'].y).toBeGreaterThan(RAID_MAP.home.khortytsia.y + 15);
+    // Land 1 is drawn as before: the mark's px over the base map are the M3-10 mark's.
+    for (const [dx, dy, ramp] of HOME_MARK) {
+      const i = (dy * home.image.width + dx) * 4;
+      expect(home.image.data[i + 3]).toBe(255);
+      expect(rampOf(home, dx, dy)).toBe(ramp);
     }
   });
 

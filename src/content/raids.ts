@@ -126,6 +126,15 @@ export const RAIDS = {
  * the cloth); its tier tag stands with its top `tag.dy` above the foot, `tag.right` px right of the pole (its left edge)
  * or `tag.left` px left of it (its right edge) — both clear of the --tap box at ×2 (M3-11 review).
  */
+/**
+ * Where the player's Sich stands on the raid map (the `raid-home` mark's top-left, map px; M5-17, art-director M5-13):
+ * Khortytsia's north end in land 1, the island in the Luh (Tomakivka) in land 2 — never Khortytsia there.
+ */
+const RAID_HOME: Readonly<Record<VillageId, { readonly x: number; readonly y: number }>> = {
+  khortytsia: { x: 77, y: 73 },
+  'velykyi-luh': { x: 76, y: 95 },
+};
+
 export const RAID_MAP = {
   w: 180,
   h: 150,
@@ -134,6 +143,7 @@ export const RAID_MAP = {
   scale: 2,
   flagCentre: { dx: 5, dy: -10 },
   tag: { right: 17, left: 7, dy: -19 },
+  home: RAID_HOME,
 } as const;
 
 export const REGION_IDS = [
@@ -194,13 +204,13 @@ export const REGIONS = {
     region('tavan', 44, 128, [9, 9], 'right'), // the Tavan crossing, down the Dnipro to the south-west
     region('dykePole', 142, 130, [0, 8], 'left'), // the open steppe, south-east
   ],
-  // Land 2 (M5-04, Q14): the floodplain below Khortytsia and its shores. Marker, glint and tag places are a first pass:
-  // the map tests and art-director check them when the board of land 2 is drawn (M5-17).
+  // Land 2 (M5-04, Q14): the floodplain below Khortytsia and its shores. M5-17 (art-director M5-13): Mykytyn Rih off
+  // the Dnipro's bed onto the right bank; every glint on dry land, clear of the flags and the squad (gen-map test).
   'velykyi-luh': [
-    luh('mykytynRih', 62, 104, [9, 8], 'right'), // the Mykytyn Rih crossing on the right bank, down the Dnipro
-    luh('solona', 30, 92, [9, 8], 'right'), // the Solona, a right tributary in the west
-    luh('kamianka', 38, 114, [9, 8], 'right'), // the Kamianka mouth, right bank, south-west
-    luh('rohachyk', 94, 110, [-6, 8], 'left'), // the Rohachyk, left bank, across the Luh
+    luh('mykytynRih', 51, 106, [-13, 6], 'right'), // the Mykytyn Rih crossing on the right bank, down the Dnipro (M5-17: off the stream)
+    luh('solona', 29, 92, [9, 8], 'right'), // the Solona, a right tributary in the west (M5-17 review: x 30 → 29, a --tap off Mykytyn Rih)
+    luh('kamianka', 34, 128, [-12, 5], 'right'), // the Kamianka mouth, right bank, south-west (M5-17 review: down to its mouth, a --tap off Mykytyn Rih)
+    luh('rohachyk', 119, 92, [12, 12], 'right'), // the Rohachyk, left bank: up its stream, on the north shore (M5-17 review: off Bilozerka's flag)
     luh('bilozerka', 106, 126, [0, 8], 'right'), // the Bilozerka lake and river, left bank, south
     luh('molochniVody', 164, 112, [-6, 8], 'left'), // the Molochna, far east toward the sea of Azov
   ],

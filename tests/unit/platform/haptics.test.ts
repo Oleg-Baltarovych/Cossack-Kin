@@ -42,6 +42,13 @@ describe('hapticOf', () => {
     expect(hapticOf([{ type: 'TributeClaimed', glory: Big.from(12) }])).toBe('claim');
   });
 
+  it('hauling a net is a claim (M5-17), as «Забрати» is; setting one and a net coming back full are not', () => {
+    const ducats = Big.from(40);
+    expect(hapticOf([{ type: 'NetsHauled', slot: 0, tone: 'h1', catch: 2, ducats }])).toBe('claim');
+    expect(hapticOf([{ type: 'NetsSet', slot: 0, tone: 'h1', until: 1, catch: 2, ducats }])).toBeNull();
+    expect(hapticOf([{ type: 'NetsReady', slot: 0 }])).toBeNull();
+  });
+
   it('nothing for events no player bought or claimed', () => {
     expect(hapticOf([tapped])).toBeNull();
     expect(hapticOf([{ type: 'StateReplaced' }])).toBeNull();

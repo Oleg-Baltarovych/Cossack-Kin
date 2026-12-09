@@ -14,6 +14,7 @@ function sheet(extra: Record<string, unknown> = {}) {
   const frames: Record<string, unknown> = {
     [MAP_FRAMES.map]: frame(0, 0, 180, 150),
     [MAP_FRAMES.rumor]: frame(76, 151, 11, 11, 5 / 11, 5 / 11),
+    [MAP_FRAMES.home]: frame(88, 151, 5, 5),
     ...Object.fromEntries(
       RAID_TIER_IDS.map((t, i) => [MAP_FRAMES.marker(t), frame(181 + i * 15, 0, 14, 20, 2 / 14, 1)]),
     ),
@@ -31,6 +32,7 @@ describe('parseRaidMap', () => {
     expect([...a.markers.keys()]).toEqual([...RAID_TIER_IDS]);
     expect(a.markers.get('m5')).toMatchObject({ w: 14, h: 20, px: 2, py: 20 });
     expect(a.rumor).toMatchObject({ px: 5, py: 5 });
+    expect(a.home).toEqual({ x: 88, y: 151, w: 5, h: 5, px: 0, py: 0 });
     expect(a.squad.map((f) => f.x)).toEqual([0, 19, 38, 57]);
   });
 

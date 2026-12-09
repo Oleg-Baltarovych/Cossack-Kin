@@ -250,9 +250,9 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   );
   // What the sheet is led to from here (M4-16): a new object per request.
   const [lead, setLead] = useState<Lead | null>(null);
-  // A story window's way on: «До героя» (M4-16) or a Bloom's «До Краю» (M5-15) — chosen as a press on the tab would.
+  // A story window's way on: «До героя» (M4-16), «До сітей» (M5-17), or a Bloom's «До Краю» (M5-15) — as a tab press.
   const toStoryLead = useCallback((l: StoryLead) => {
-    setLead(l.kind === 'hero' ? l : { kind: 'tab', tab: 'kray' });
+    setLead(l.kind === 'kray' ? { kind: 'tab', tab: 'kray' } : l);
   }, []);
   // The HUD's gear (UI-08): «Ще» › its settings (the «Ще» pages and the settings page come in UI-11/UI-12).
   const toSettings = useCallback(() => {

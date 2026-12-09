@@ -437,5 +437,6 @@
   "ui.back": "Back",
   "ui.back.label": "Back to the «More» menu",
   "ui.more.quests.claim": "Reward waiting",
-  "ui.quest.chainDone": "All the Koshovyi's orders are done."
+  "ui.quest.chainDone": "All the Koshovyi's orders are done.",
+  "story.toNets": "To the nets"
 }

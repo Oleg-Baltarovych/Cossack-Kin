@@ -13,6 +13,7 @@ import { RAID_MAP } from '../../../../src/content/raids.ts';
 import type { RampName } from '../../lib/buffer.ts';
 import { fbm, q8, rand2, seedOf, valueNoise } from '../../lib/noise.ts';
 import { Plot } from '../../lib/plot.ts';
+import { HOME_SIZE } from '../raid-home/index.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = RAID_MAP.w;
@@ -281,10 +282,25 @@ function luh(p: Plot): void {
       const oy = gy + Math.floor(rand2(gy, gx, SEED.grove) * 3);
       if (q8(valueNoise(ox, oy, 8, 8, SEED.grove)) < 0.38) continue;
       if (![0, 1, 2].every((dy) => [0, 1, 2].every((dx) => dry(p, ox + dx, oy + dy)))) continue;
+      if (nearHome(ox, oy)) continue;
       tree(p, ox, oy);
     }
   }
 }
+
+/** Room kept around a Sich's mark (`RAID_MAP.home`): no oak within a map px of it, so it reads (art-director M5-17). */
+const HOME_ROOM = 1;
+const TREE_SIZE = 3;
+
+/** Whether an oak at (x, y) would come within `HOME_ROOM` of a land's home mark. */
+const nearHome = (x: number, y: number): boolean =>
+  Object.values(RAID_MAP.home).some(
+    (h) =>
+      x + TREE_SIZE - 1 >= h.x - HOME_ROOM &&
+      x <= h.x + HOME_SIZE - 1 + HOME_ROOM &&
+      y + TREE_SIZE - 1 >= h.y - HOME_ROOM &&
+      y <= h.y + HOME_SIZE - 1 + HOME_ROOM,
+  );
 
 /** A px of the Luh's (or the island's) wash: green, not water — room for a tree. */
 const dry = (p: Plot, x: number, y: number): boolean => {
@@ -396,30 +412,11 @@ function khortytsia(p: Plot): void {
       else put(p, x, y, 'grass', (x + y) % 2 === 0 ? 6 : 7);
     }
   }
-  // Oaks on the island's south half; the Sich's mark on its north half: a church dome (lit top-left) over a palisade.
+  // Oaks on the island's south half. The Sich's mark on its north half is its own sprite (`raid-home`, M5-17): the
+  // DOM sets it at the player's land's Sich (`RAID_MAP.home`).
   tree(p, 77, 81);
   tree(p, 80, 83);
   tree(p, 78, 85);
-  const sx = 77;
-  const sy = 73;
-  for (const [dx, dy, ramp, shade] of [
-    [2, 0, 'earth', 1],
-    [1, 1, 'thatch', 4],
-    [2, 1, 'earth', 2],
-    [3, 1, 'earth', 1],
-    [1, 2, 'earth', 2],
-    [2, 2, 'earth', 2],
-    [3, 2, 'earth', 1],
-    [0, 3, 'earth', 1],
-    [2, 3, 'earth', 1],
-    [4, 3, 'earth', 1],
-    [0, 4, 'earth', 1],
-    [1, 4, 'earth', 1],
-    [2, 4, 'earth', 1],
-    [3, 4, 'earth', 1],
-    [4, 4, 'earth', 1],
-  ] as const)
-    put(p, sx + dx, sy + dy, ramp, shade);
 }
 
 function dotted(p: Plot, pts: readonly (readonly [number, number])[], every: number): void {

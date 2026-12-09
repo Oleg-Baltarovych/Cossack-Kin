@@ -493,5 +493,6 @@
   "ui.back": "Назад",
   "ui.back.label": "Назад до меню «Ще»",
   "ui.more.quests.claim": "Нагорода чекає",
-  "ui.quest.chainDone": "Усі накази кошового виконано."
+  "ui.quest.chainDone": "Усі накази кошового виконано.",
+  "story.toNets": "До сітей"
 }

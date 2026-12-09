@@ -25,8 +25,9 @@ export interface StoryQueue {
   readonly lead: StoryLead | null;
 }
 
-/** Where a beat's window leads: a hero's card, or the «Край» tab (a land's Bloom). */
-export type StoryLead = { readonly kind: 'hero'; readonly id: HeroId } | { readonly kind: 'kray' };
+/** Where a beat's window leads: a hero's card, the «Край» tab (a land's Bloom), or the «Сіті» block (land 2's start). */
+export type StoryLead =
+  { readonly kind: 'hero'; readonly id: HeroId } | { readonly kind: 'kray' } | { readonly kind: 'nets' };
 
 export type StoryQueueAction =
   | { readonly type: 'StoryBeatReached'; readonly id: StoryBeatId; readonly granted: Granted | null }
@@ -40,7 +41,8 @@ export const EMPTY_QUEUE: StoryQueue = { waiting: [], next: 0, lead: null };
 function leadOf(b: QueuedBeat | undefined): StoryLead | null {
   const v = b && storyBeatView(b.id);
   if (!v) return null;
-  return v.hero !== null ? { kind: 'hero', id: v.hero } : v.kray ? { kind: 'kray' } : null;
+  if (v.hero !== null) return { kind: 'hero', id: v.hero };
+  return v.kray ? { kind: 'kray' } : v.nets ? { kind: 'nets' } : null;
 }
 
 export function storyQueue(q: StoryQueue, a: StoryQueueAction): StoryQueue {

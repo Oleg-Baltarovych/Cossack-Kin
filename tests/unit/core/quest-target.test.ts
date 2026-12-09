@@ -2,7 +2,10 @@
 // shown quest — a building row, the hire row, a raid slot, or a hint for counters with no row — the UI only maps it.
 import { landOf } from '../../../src/content/lands.ts';
 import { describe, expect, it } from 'vitest';
-import { CHORES, QUEST_CHAIN, type QuestGoal } from '../../../src/content/quests.ts';
+import { CHORES, QUEST_CHAIN, QUEST_CHAINS, type QuestGoal } from '../../../src/content/quests.ts';
+import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
+import { isNetsVillage, type NetSlot } from '../../../src/core/systems/village-mechanics/nets.ts';
+import { moved } from './prestige-states.ts';
 import type { SichUnlock } from '../../../src/content/sich.ts';
 import { Big } from '../../../src/core/big.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
@@ -193,5 +196,52 @@ describe('firstBuyTarget: the fresh game’s first purchase (M4-16, UX audit M9)
     const r = applyAction(s, { type: 'buyBuilding', id: target.id, mode: 1 }, T0);
     expect(r.state.stats.purchases).toBe(1);
     expect(firstBuyTarget(r.state)).toBeNull();
+  });
+});
+
+describe('questTarget: the nets of land 2 (M5-17)', () => {
+  const luhStep = (s: GameState, id: string): GameState => {
+    const index = QUEST_CHAINS['velykyi-luh'].findIndex((q) => q.id === id);
+    if (index < 0) throw new Error(id);
+    return onStep(s, index);
+  };
+  const withNetSlots = (s: GameState, slots: readonly NetSlot[]): GameState => {
+    const v = s.village;
+    if (!isNetsVillage(v)) throw new Error('land 2 expected');
+    return { ...s, village: { ...v, mechanic: { ...v.mechanic, slots } } };
+  };
+  const NET = { tone: 'h1', setAt: 0, until: 1, catch: 1, ducats: Big.from(1) } as const;
+  const SET: NetSlot = { kind: 'set', net: NET };
+  const READY: NetSlot = { kind: 'ready', net: NET };
+  const FREE: NetSlot = { kind: 'idle' };
+  // Step 2: both nets open.
+  const two = (s: GameState): GameState => {
+    const v = s.village;
+    if (!isNetsVillage(v)) throw new Error('land 2 expected');
+    return { ...s, village: { ...v, mechanic: { ...v.mechanic, catchTotal: NETS.steps[1].fromCatch } } };
+  };
+
+  it('«set a net» leads to the first free open slot, else a ready one («Витягти» frees it), else the first', () => {
+    const s = two(luhStep(moved(1), 'velykyi-luh.nets1'));
+    expect(questTarget(s, 'chain')).toEqual({ kind: 'nets', slot: 0 });
+    expect(questTarget(withNetSlots(s, [SET, FREE]), 'chain')).toEqual({ kind: 'nets', slot: 1 });
+    expect(questTarget(withNetSlots(s, [SET, READY]), 'chain')).toEqual({ kind: 'nets', slot: 1 });
+    expect(questTarget(withNetSlots(s, [SET, SET]), 'chain')).toEqual({ kind: 'nets', slot: 0 });
+  });
+
+  it('«haul nets» leads to a ready slot first, else one in the water, else a free one', () => {
+    const s = two(luhStep(moved(2), 'velykyi-luh.hauls5'));
+    expect(questTarget(withNetSlots(s, [FREE, READY]), 'chain')).toEqual({ kind: 'nets', slot: 1 });
+    expect(questTarget(withNetSlots(s, [FREE, SET]), 'chain')).toEqual({ kind: 'nets', slot: 1 });
+    expect(questTarget(withNetSlots(s, [FREE, FREE]), 'chain')).toEqual({ kind: 'nets', slot: 0 });
+  });
+
+  it('a slot the step has not opened is never the target (step 1: one net)', () => {
+    const s = luhStep(moved(3), 'velykyi-luh.nets1');
+    expect(questTarget(withNetSlots(s, [SET, FREE]), 'chain')).toEqual({ kind: 'nets', slot: 0 });
+  });
+  it('no open net slot at all (a save whose slots are missing): no target, never a closed card', () => {
+    expect(questTarget(withNetSlots(luhStep(moved(4), 'velykyi-luh.nets1'), []), 'chain')).toEqual({ kind: 'none' });
+    expect(questTarget(withNetSlots(luhStep(moved(5), 'velykyi-luh.hauls5'), []), 'chain')).toEqual({ kind: 'none' });
   });
 });

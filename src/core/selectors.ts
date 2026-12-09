@@ -27,6 +27,7 @@ import type { GameEvent } from './events.ts';
 import type { GameState } from './state.ts';
 import { armyPower, gloryRate, hireLimit, INFANTRY } from './systems/army.ts';
 import { windLevelOf } from './systems/village-mechanics/wind.ts';
+import { isNetsVillage, stepOf, type NetSlot } from './systems/village-mechanics/nets.ts';
 import { PLOT_VARIANTS, VARIANT_SALT, type VariantPlot } from '../content/variants.ts';
 import { effectPercent } from './percent.ts';
 import { pickStable } from './rng.ts';
@@ -395,6 +396,8 @@ export type QuestTarget =
     }
   | { readonly kind: 'hire' }
   | { readonly kind: 'raid'; readonly slot: number }
+  /** A net slot's card in the «Сіті» block on «Хутір» (land 2, M5-17). */
+  | { readonly kind: 'nets'; readonly slot: number }
   | {
       readonly kind: 'culture';
       readonly id: CultureNodeId;
@@ -406,13 +409,28 @@ export type QuestTarget =
   | { readonly kind: 'tap' }
   | { readonly kind: 'none' };
 
-/** The open slot a raid quest leads to: the first card of the first slot kind in `order` (else slot 0). */
-function raidSlotIn(slots: readonly RaidSlotView[], order: readonly RaidSlotView['kind'][]): number {
-  for (const kind of order) {
-    const hit = slots.find((x) => x.kind === kind);
-    if (hit) return hit.slot;
-  }
+/** The open slot a raid or nets quest leads to: the first slot of the first kind in `order` (else slot 0). */
+function slotIn<K>(kinds: readonly K[], order: readonly K[]): number {
+  for (const kind of order) if (kinds.includes(kind)) return kinds.indexOf(kind);
   return 0;
+}
+
+/**
+ * The open net slot a nets quest leads to: the first of the first slot kind in `order` (else slot 0); `none` outside a
+ * land of the nets or with no open slot. A slot past the step's nets is never one (its card is closed).
+ */
+function netsTarget(state: GameState, order: readonly NetSlot['kind'][]): QuestTarget {
+  const v = state.village;
+  if (!isNetsVillage(v)) return { kind: 'none' };
+  const open = v.mechanic.slots.slice(0, stepOf(v.mechanic).nets);
+  if (open.length === 0) return { kind: 'none' };
+  return {
+    kind: 'nets',
+    slot: slotIn(
+      open.map((x) => x.kind),
+      order,
+    ),
+  };
 }
 
 /**
@@ -449,7 +467,13 @@ function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {
           const slots = raidSlotsView(state, state.time.lastSeen);
           const order: readonly RaidSlotView['kind'][] =
             goal.stat === 'raidsSent' ? ['idle', 'returned', 'running'] : ['returned', 'running', 'idle'];
-          return { kind: 'raid', slot: raidSlotIn(slots, order) };
+          return {
+            kind: 'raid',
+            slot: slotIn(
+              slots.map((x) => x.kind),
+              order,
+            ),
+          };
         }
         case 'taps':
         case 'tapIncomeSec':
@@ -461,11 +485,13 @@ function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {
           const hero = levellableHero(state);
           return hero ? { kind: 'hero', id: hero.id } : { kind: 'none' };
         }
+        // A set wants a free net (or «Витягти» on a ready one, which frees it); a haul wants «Витягти» (or the water).
+        case 'netsSet':
+          return netsTarget(state, ['idle', 'ready', 'set']);
+        case 'netsHauled':
+          return netsTarget(state, ['ready', 'set', 'idle']);
         case 'purchases':
         case 'levelsBought':
-        // The nets block on «Хутір» comes with M5-14 (it will be the nets steps' target).
-        case 'netsSet':
-        case 'netsHauled':
           return { kind: 'none' };
       }
   }
@@ -486,13 +512,16 @@ export interface StoryBeatView {
   readonly hero: HeroId | null;
   /** A land's Bloom: its window leads to «Край» (M5-15). */
   readonly kray: boolean;
+  /** The start of a land of the nets: its window leads to the «Сіті» block (M5-17, the land's step 1). */
+  readonly nets: boolean;
 }
 
 export function storyBeatView(id: StoryBeatId): StoryBeatView | null {
   const b = STORY_BEATS.find((x) => x.id === id);
   if (!b) return null;
   const hero = b.reward?.kind === 'unlock' ? b.reward.hero : null;
-  return { ...storyKeys(b.id), portrait: b.portrait, hero, kray: b.trigger.kind === 'bloom' };
+  const nets = b.trigger.kind === 'start' && landOf(b.land).mechanic.kind === 'nets';
+  return { ...storyKeys(b.id), portrait: b.portrait, hero, kray: b.trigger.kind === 'bloom', nets };
 }
 
 /**
