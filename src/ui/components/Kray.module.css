@@ -103,15 +103,29 @@
   gap: calc(4 * var(--px));
 }
 
+/* Also inside the confirmation window, whose body sets its own paragraph margins. */
+.summary h3,
+.summary ul {
+  margin: 0;
+}
+
 .lines {
-  padding: 0 0 0 calc(6 * var(--px));
+  padding: 0;
   list-style: none;
   display: grid;
   gap: calc(2 * var(--px));
 }
 
+/* A hanging dot: a wrapped line starts under the words, not under the dot. */
+.lines li {
+  position: relative;
+  padding-left: calc(10 * var(--px));
+}
+
 .lines li::before {
-  content: '· ';
+  content: '·';
+  position: absolute;
+  left: calc(3 * var(--px));
   color: var(--ui-meta);
 }
 

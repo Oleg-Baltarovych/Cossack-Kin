@@ -17,6 +17,7 @@ import {
   type KrayView,
   type ResettleSide,
 } from '../../core/kray-selectors.ts';
+import { AFFORD } from '../../content/hints.ts';
 import type { QuestTarget } from '../../core/selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { applyPrestige } from '../../core/systems/prestige.ts';
@@ -175,7 +176,10 @@ function NextRegalia() {
         ? t('kray.move.next', { value })
         : t('kray.move.nextIn', {
             value,
-            time: t('ui.hint.affordApprox', { duration: formatShortDuration(lang, n.nextInSec) }),
+            time:
+              n.nextInSec < AFFORD.roundSec
+                ? t('ui.hint.affordUnder')
+                : t('ui.hint.affordApprox', { duration: formatShortDuration(lang, n.nextInSec) }),
           });
     },
     [t, short, lang],
