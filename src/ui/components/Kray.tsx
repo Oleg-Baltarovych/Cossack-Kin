@@ -328,8 +328,11 @@ function Resettle() {
             close();
           }}
         >
-          <p className={styles.gain}>{t('kray.confirm.regalia', { count: v.regalia })}</p>
-          {chest !== '' && <p>{chest}</p>}
+          {/* The gain on a parchment inset, as the return window's account (art-director A6). */}
+          <div className={styles.inset}>
+            <p className={styles.gainBig}>{t('kray.confirm.regalia', { count: v.regalia })}</p>
+            {chest !== '' && <p>{chest}</p>}
+          </div>
           <Summary />
         </ConfirmWindow>
       )}

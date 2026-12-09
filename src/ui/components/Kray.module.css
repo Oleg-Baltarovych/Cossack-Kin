@@ -123,8 +123,24 @@
   white-space: normal;
 }
 
-.gain {
-  color: var(--ui-gain);
+/* The window's gain (art-director A6): parchment with its ink (ADR 014 `parch-*`, AA in theme.test), the regalia the
+   largest text in the window. */
+.inset {
+  display: grid;
+  gap: calc(4 * var(--px));
+  padding: calc(6 * var(--px)) calc(8 * var(--px));
+  color: var(--ui-parch-ink);
+  background: var(--ui-parchment);
+  border: var(--px) solid var(--ui-edge);
+}
+
+.inset p {
+  margin: 0;
+}
+
+.gainBig {
+  font-size: var(--font-m);
+  color: var(--ui-parch-gain);
 }
 
 /* The reason on the left, the button on the right (≥ 44 pt); narrow, the button drops under the reason. */
