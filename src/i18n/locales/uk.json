@@ -445,7 +445,7 @@
     "other": "Скрині чекають на Січі"
   },
   "ui.nets.notify.title": "Сіть {n} повна",
-  "ui.nets.notify.body": "Улов чекає на тоні — час витягати",
+  "ui.nets.notify.body": "Час витягати",
   "ui.raids.claimable": "Похід повернувся",
   "ui.raids.listSep": ", ",
   "ui.percent": "{value} %",

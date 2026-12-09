@@ -393,7 +393,7 @@
     "other": "Their chests wait at the Sich"
   },
   "ui.nets.notify.title": "Net {n} is full",
-  "ui.nets.notify.body": "The catch is waiting — time to haul it in",
+  "ui.nets.notify.body": "Time to haul it in",
   "ui.raids.claimable": "A raid is back",
   "ui.raids.listSep": ", ",
   "ui.percent": "{value}%",

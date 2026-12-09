@@ -164,13 +164,12 @@ export interface NetAlert {
   readonly at: number;
 }
 
-/** The «сіть повна» hook (like `raidAlerts`): one alert per net still in the water, in time order; none elsewhere. */
+/** The «сіть повна» hook (like `raidAlerts`): one alert per net still in the water, in slot order; none elsewhere. */
 export function netAlerts(state: GameState): readonly NetAlert[] {
   const v = state.village;
-  if (!isNetsVillage(v)) return [];
-  return v.mechanic.slots
-    .flatMap((x, slot) => (x.kind === 'set' ? [{ slot, at: x.net.until }] : []))
-    .sort((a, b) => a.at - b.at);
+  return isNetsVillage(v)
+    ? v.mechanic.slots.flatMap((x, slot) => (x.kind === 'set' ? [{ slot, at: x.net.until }] : []))
+    : [];
 }
 
 /** The water changes in (from, to] of a land of the nets (render only); none elsewhere. */

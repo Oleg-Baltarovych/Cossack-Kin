@@ -1,5 +1,5 @@
 // Local notifications (SPEC §9.4, §3.9; plan M3 §0.1 П6, M3-16; M5-18). Only the hook so far: after a raid starts, a
-// claim, a net set or hauled, a move, a replaced state (a load, an import), a resume of the page and a language change
+// claim, a net set or hauled, a replaced state (a load, an import), a resume of the page and a language change
 // the platform replans every alert source — a list «timers → text» (ui/alerts.ts): «загін повернувся» from the pure
 // `raidAlerts(state)` (returns within `RAIDS.alertMergeSec` merged into one), «сіть повна» from `netAlerts(state)` (one
 // per net) — only those still ahead of `now`. The permission request (after the first returned raid, Q18), the §3.9 limits and the Capacitor plugin
@@ -87,7 +87,6 @@ const REPLAN: ReadonlySet<GameEvent['type']> = new Set([
   'RaidClaimed',
   'NetsSet',
   'NetsHauled',
-  'Resettled',
   'StateReplaced',
 ]);
 
@@ -124,8 +123,13 @@ export function startNotifications(
       const unused: string[] = [];
       for (const source of sources) {
         const due = source.alerts(state).filter((a) => a.at > t);
-        due.forEach((a, n) => plan.push({ id: `${source.id}.${String(n)}`, ...a }));
-        for (let n = due.length; n < source.max; n++) unused.push(`${source.id}.${String(n)}`);
+        // Ids `<id>.0…max-1`: the first ones carry the alerts still ahead, the rest are cancelled.
+        for (let n = 0; n < source.max; n++) {
+          const alert = due[n];
+          const id = `${source.id}.${String(n)}`;
+          if (alert) plan.push({ id, ...alert });
+          else unused.push(id);
+        }
       }
       queue = queue
         .then(async () => {

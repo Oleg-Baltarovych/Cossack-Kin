@@ -3,14 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
-import type { EventOrigin } from '../../../src/core/store.ts';
 import { SAVE_EVERY_MS, startAutosave } from '../../../src/platform/autosave.ts';
 import type { Saver } from '../../../src/platform/saves.ts';
 
 const NOW = 1_780_315_800_000;
 
 function fakeStore(state: GameState) {
-  type Listener = (events: readonly GameEvent[], origin: EventOrigin) => void;
+  type Listener = (events: readonly GameEvent[], byPlayer: boolean) => void;
   const listeners = new Set<Listener>();
   return {
     getState: () => state,
@@ -20,11 +19,11 @@ function fakeStore(state: GameState) {
     },
     /** One commit: all its events in one batch, as the store delivers them. */
     emit: (...events: GameEvent[]) => {
-      for (const l of listeners) l(events, 'action');
+      for (const l of listeners) l(events, true);
     },
     /** A commit that is not the player's (a tick, a return). */
-    emitFrom: (origin: EventOrigin, ...events: GameEvent[]) => {
-      for (const l of listeners) l(events, origin);
+    emitByTime: (...events: GameEvent[]) => {
+      for (const l of listeners) l(events, false);
     },
   };
 }
@@ -106,8 +105,7 @@ describe('autosave (SPEC §9.5)', () => {
     const store = fakeStore(state);
     const saver = spySaver();
     startAutosave(store, saver);
-    store.emitFrom(
-      'tick',
+    store.emitByTime(
       { type: 'BuildingUpgraded', id: 'field', from: 9, to: 10 },
       { type: 'TierReached', zone: 'farm', id: 'field', tier: 1 },
     );

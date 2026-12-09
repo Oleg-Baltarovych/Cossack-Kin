@@ -283,8 +283,6 @@ describe('net notifications (M5-18): the same planner, another source', () => {
     expect(netPlan()).toEqual([]);
     store.run((x, n) => applyNets(x, { type: 'setNets', slot: 0, tone: 'h2' }, n), s.time.lastSeen);
     await settle();
-    expect(netPlan()).toEqual([
-      { id: 'net.0', at: netAlerts(store.getState())[0]?.at, title: 'net 0', body: '' },
-    ]);
+    expect(netPlan()).toEqual([{ id: 'net.0', at: netAlerts(store.getState())[0]?.at, title: 'net 0', body: '' }]);
   });
 });

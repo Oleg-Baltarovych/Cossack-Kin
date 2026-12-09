@@ -477,7 +477,7 @@ describe('story, chain, raids and the save (plan M5-07 inputs)', () => {
 });
 
 describe('netAlerts — the «сіть повна» notification hook (M5-18)', () => {
-  it('one alert per standing net, at its `until`, in time order; a net back already and land 1 need none', () => {
+  it('one alert per standing net, at its `until`, in slot order; a net back already and land 1 need none', () => {
     const s0 = luh(1, { catchTotal: STEP2 });
     const a = act(s0, set(0, 'h4'));
     const b = act(a.state, set(1, 'h1'));
@@ -486,8 +486,8 @@ describe('netAlerts — the «сіть повна» notification hook (M5-18)', 
       return x?.kind === 'set' ? x.net.until : NaN;
     };
     expect(netAlerts(b.state)).toEqual([
-      { slot: 1, at: until(1) },
       { slot: 0, at: until(0) },
+      { slot: 1, at: until(1) },
     ]);
     // The short net is back (ready, not hauled yet): only the long one is still ahead.
     const later = advance(b.state, until(1)).state;

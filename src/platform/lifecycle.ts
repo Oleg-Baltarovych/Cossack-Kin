@@ -53,8 +53,8 @@ export function driveGame(store: GameStore, options: DriveOptions = {}): () => v
  * (M5-18) — nor a return's or a replaced state's. Returns the stop function.
  */
 export function startHaptics(store: Pick<GameStore, 'onEvents'>, haptics: Haptics): () => void {
-  return store.onEvents((events, origin) => {
-    const kind = origin === 'action' ? hapticOf(events) : null;
+  return store.onEvents((events, byPlayer) => {
+    const kind = byPlayer ? hapticOf(events) : null;
     if (kind) haptics.pulse(kind);
   });
 }
