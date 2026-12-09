@@ -61,14 +61,6 @@ export function loadLang(lang: Lang): Promise<void> {
   return pending;
 }
 
-let stringsVersion = 0;
-/** Bumps whenever a land's table arrives (i18n/lands.ts): `useText` re-renders, so a late table replaces raw keys. */
-export const stringsShown = (): number => stringsVersion;
-export function stringsArrived(): void {
-  stringsVersion++;
-  for (const listener of [...loadedListeners]) listener();
-}
-
 /**
  * A lazy chunk's own strings (both languages, from its module): read like the language's table, which wins on a shared
  * key (a test keeps the sets apart). They follow the language rules of `t` — an unloaded en reads its uk strings.

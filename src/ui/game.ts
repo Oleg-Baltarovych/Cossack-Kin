@@ -34,17 +34,14 @@ export interface Game {
 
 /**
  * The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game.
- * Its land's table too (M5-15): a failed one is logged here, and the world's start waits for it again (App).
+ * Its land's table too (M5-15), so land 2 never paints a raw key.
  */
 export async function initGame(): Promise<Game> {
   const game = await loadGame();
   const s = game.store.getState();
-  await Promise.all([
-    loadSavedLang(s.settings.lang),
-    loadLandStrings(s.village.id).catch((error: unknown) => {
-      console.error('land strings failed to load', error);
-    }),
-  ]);
+  await loadSavedLang(s.settings.lang);
+  // A failure is the world's to show: its start waits for the table again, with its retry (App).
+  await loadLandStrings(s.village.id).catch(() => undefined);
   return game;
 }
 

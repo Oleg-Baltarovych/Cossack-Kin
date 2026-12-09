@@ -108,10 +108,9 @@ export function App({ game }: { game: Game }) {
     async (host, signal) => {
       // The land's strings before its first frame (M5-15): `data-ready` never comes over raw keys; a failure is the
       // world's, with its retry.
-      const [render] = await Promise.all([
-        import('../render/index.ts'),
-        loadLandStrings(game.store.getState().village.id),
-      ]);
+      const strings = loadLandStrings(game.store.getState().village.id);
+      const render = await import('../render/index.ts');
+      await strings;
       chunksLoaded();
       return signal.aborted
         ? null

@@ -3,16 +3,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { Big } from '../../core/big.ts';
 import type { Lang } from '../../core/state.ts';
-import {
-  formatBig,
-  formatDuration,
-  formatPrice,
-  onLangLoaded,
-  shownLang,
-  stringsShown,
-  t,
-  type Params,
-} from '../../i18n/index.ts';
+import { formatBig, formatDuration, formatPrice, onLangLoaded, shownLang, t, type Params } from '../../i18n/index.ts';
 import { useGame } from './useGame.ts';
 
 export interface Text {
@@ -41,8 +32,6 @@ export function useLang(): Lang {
 export function useText(): Text {
   const lang = useLang();
   const format = useGame((s) => s.settings.numberFormat);
-  // A land's table that came late (a failed fetch retried) re-renders every text: `t` is a new function.
-  const strings = useSyncExternalStore(onLangLoaded, stringsShown);
   return useMemo(
     () => ({
       lang,
@@ -51,6 +40,6 @@ export function useText(): Text {
       short: (value: Big) => formatPrice(value, lang, format),
       dur: (seconds: number) => formatDuration(lang, seconds),
     }),
-    [lang, format, strings],
+    [lang, format],
   );
 }

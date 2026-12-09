@@ -6,7 +6,7 @@ import { LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { KRAY_OPENS, PRESTIGE } from '../../../src/content/prestige.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
-import { KRAY_BLOOM_BIT, KRAY_TRIBUTE_BIT, krayNodeBit, tabMarks } from '../../../src/core/tab-selectors.ts';
+import { KRAY_BLOOM_BIT, KRAY_TRIBUTE_BIT, KRAY_NODE_BIT, tabMarks } from '../../../src/core/tab-selectors.ts';
 import { steadyModifiers } from '../../../src/core/modifiers.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
 import { krayView } from '../../../src/core/kray-selectors.ts';
@@ -94,7 +94,7 @@ describe('tabMarks.krayWhy: each reason of the dot apart, whatever the sheet', (
 
   it('every reason has a bit of its own within a 31-bit int: the two plus one per legacy node', () => {
     expect(LEGACY_NODES.length + 2).toBeLessThanOrEqual(31);
-    const bits = [KRAY_BLOOM_BIT, KRAY_TRIBUTE_BIT, ...LEGACY_NODES.map((_, i) => krayNodeBit(i))];
+    const bits = [KRAY_BLOOM_BIT, KRAY_TRIBUTE_BIT, ...LEGACY_NODES.map((_, i) => KRAY_NODE_BIT << i)];
     expect(bits.reduce((a, b) => a | b, 0)).toBe(2 ** bits.length - 1);
   });
 });

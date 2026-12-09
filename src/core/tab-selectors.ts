@@ -41,8 +41,9 @@ export interface TabMarks {
 /** «Край» dot reasons (`TabMarks.krayWhy`): the Bloom with a land to move on to; the tribute piled up. */
 export const KRAY_BLOOM_BIT = 1;
 export const KRAY_TRIBUTE_BIT = 2;
-/** The legacy node `i` never bought that the regalia buy; one bit each above the two (a test keeps them under 31). */
-export const krayNodeBit = (i: number): number => 4 << i;
+/** The legacy node `i` never bought that the regalia buy: `KRAY_NODE_BIT << i`, one bit each above the two (a test
+ * keeps them under 31). */
+export const KRAY_NODE_BIT = 4;
 
 /**
  * The «Край» dot's reasons from cheap state facts (the tab's views are lazy, ADR 020). Each goes out with its action:
@@ -58,7 +59,7 @@ function krayWhy(s: GameState): number {
   )
     why |= KRAY_TRIBUTE_BIT;
   LEGACY_NODES.forEach((n, i) => {
-    if ((s.legacyTree[n.id] ?? 0) === 0 && legacyPrice(n, 0) <= s.currencies.regalia) why |= krayNodeBit(i);
+    if ((s.legacyTree[n.id] ?? 0) === 0 && legacyPrice(n, 0) <= s.currencies.regalia) why |= KRAY_NODE_BIT << i;
   });
   return why;
 }

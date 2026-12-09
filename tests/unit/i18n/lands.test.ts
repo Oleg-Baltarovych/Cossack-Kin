@@ -26,18 +26,4 @@ describe('loadLandStrings (M5-15)', () => {
     expect(keys.filter((k) => t('uk', k) === k)).toEqual([]);
     expect(keys.filter((k) => t('en', k) === k)).toEqual([]);
   });
-
-  it('a land table on its way re-renders the text: the strings version moves when it arrives', async () => {
-    vi.resetModules();
-    const { onLangLoaded, stringsShown } = await import('../../../src/i18n/index.ts');
-    const { loadLandStrings } = await import('../../../src/i18n/lands.ts');
-    const heard = vi.fn();
-    onLangLoaded(heard);
-    const before = stringsShown();
-    await loadLandStrings('velykyi-luh');
-    expect(stringsShown()).toBe(before + 1);
-    expect(heard).toHaveBeenCalledOnce();
-    await loadLandStrings('velykyi-luh');
-    expect(heard).toHaveBeenCalledOnce();
-  });
 });
