@@ -85,19 +85,36 @@ const NOW_MARK = '\u{E001}';
  * leaves a word of a duration behind. At the max (or a locale whose change line lacks `{now}` before `{after}`) the
  * whole line is `head`.
  */
-export function amountLineParts(text: Text, a: EffectAmount): { readonly head: string; readonly glue: string } {
-  const whole = { head: amountLine(text, a), glue: '' };
-  if (a.after === null) return whole;
+export function amountLineParts(text: Text, a: EffectAmount): ChangeParts {
   const tier = a.unit === 'raidSec' ? { tier: text.t(`raid.tier.${a.tier}.name`) } : {};
-  const line = text.t(`ui.amount.${a.unit}.change`, { ...tier, now: NOW_MARK, after: AFTER_MARK });
+  const after = a.after === null ? null : amountText(text, a, a.after);
+  return changeLineParts(text, `ui.amount.${a.unit}`, tier, amountText(text, a, a.now), after);
+}
+
+/** A «now → after» line cut before its change (`glue`); `head` alone at the max. */
+export interface ChangeParts {
+  readonly head: string;
+  readonly glue: string;
+}
+
+/**
+ * Any «now → after» line split as `amountLineParts` splits it (M5-16: the legacy tree's own amounts): `key` filled with
+ * `{value}` at the max (`after` null), its `.change` form with `{now}`/`{after}` otherwise — the values already shown.
+ */
+export function changeLineParts(
+  text: Text,
+  key: string,
+  vars: Readonly<Record<string, string>>,
+  now: string,
+  after: string | null,
+): ChangeParts {
+  if (after === null) return { head: text.t(key, { ...vars, value: now }), glue: '' };
+  const whole = { head: text.t(`${key}.change`, { ...vars, now, after }), glue: '' };
+  const line = text.t(`${key}.change`, { ...vars, now: NOW_MARK, after: AFTER_MARK });
   const n = line.indexOf(NOW_MARK);
   const at = line.indexOf(AFTER_MARK);
   if (n < 0 || at < n) return whole;
-  const glue =
-    amountText(text, a, a.now) +
-    line.slice(n + NOW_MARK.length, at) +
-    amountText(text, a, a.after) +
-    line.slice(at + AFTER_MARK.length);
+  const glue = now + line.slice(n + NOW_MARK.length, at) + after + line.slice(at + AFTER_MARK.length);
   return { head: line.slice(0, n), glue };
 }
 

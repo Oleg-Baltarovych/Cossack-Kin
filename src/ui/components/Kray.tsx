@@ -3,8 +3,8 @@
 // building and a way to its row — no dead wall, П3), the resettle card — «+N клейнодів зараз · наступний за X · ≈ час»
 // (П1), the formula in words, the start purse («Скриня предків»), «Залишиться / Почнеться заново» from `RESETTLE` (П2)
 // and «Переселитися», gold only when it can be pressed — and one confirmation window with the same summary. Every
-// number is a core view's (`core/kray-selectors.ts`, lazy); the move is the lazy group's own reducer (ADR 020). The
-// legacy tree and the lands of the kin are M5-16.
+// number is a core view's (`core/kray-selectors.ts`, lazy); the move is the lazy group's own reducer (ADR 020). Under
+// the move: the legacy tree and the lands of the kin (M5-16, `KrayLegacy.tsx`).
 import '../../i18n/areas/prestige.ts';
 import { useCallback, useEffect, useId, useState, type CSSProperties } from 'react';
 import {
@@ -30,6 +30,7 @@ import skin from '../skin.module.css';
 import { INTERNAL, RESETTLE_ROW_KEYS } from '../resettleRows.ts';
 import { ConfirmWindow } from './ConfirmWindow.tsx';
 import { Icon } from './Icon.tsx';
+import { LandsOfKin, LegacyTree } from './KrayLegacy.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import styles from './Kray.module.css';
 
@@ -353,6 +354,8 @@ export function KrayTab({ onTarget }: KrayTabProps) {
       {/* What to do first (art-director A3): the Bloom and the move above the fold of a half sheet, the land's lore last. */}
       <Bloom v={v} onTarget={onTarget} />
       <Resettle />
+      <LegacyTree />
+      <LandsOfKin />
       <LandCard v={v} />
     </div>
   );

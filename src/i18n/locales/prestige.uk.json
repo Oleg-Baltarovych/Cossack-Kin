@@ -76,5 +76,42 @@
     "other": "Рід отримає {count} клейнода"
   },
   "legacy.chest.next": "Край «{land}» почнеш з {value}",
-  "legacy.chest.here": "Наступного краю ще нема: край «{land}» почався б з {value}"
+  "legacy.chest.here": "Наступного краю ще нема: край «{land}» почався б з {value}",
+  "kray.legacy.title": "Родове дерево",
+  "kray.legacy.intro": "Клейноди — на вузли дерева: кожен ранг лишається з родом у кожному краї.",
+  "kray.legacy.regalia": {
+    "one": "У роду {count} клейнод",
+    "few": "У роду {count} клейноди",
+    "many": "У роду {count} клейнодів",
+    "other": "У роду {count} клейнода"
+  },
+  "kray.legacy.price": {
+    "one": "{count} клейнод",
+    "few": "{count} клейноди",
+    "many": "{count} клейнодів",
+    "other": "{count} клейнода"
+  },
+  "kray.legacy.block.regalia": "Бракує клейнодів",
+  "kray.legacy.amount.startDucats": "Старт краю «{land}»: {value}",
+  "kray.legacy.amount.startDucats.change": "Старт краю «{land}»: {now} → {after}",
+  "kray.legacy.amount.autoBuy": "Купує: {value}",
+  "kray.legacy.amount.autoBuy.change": "Купує: {now} → {after}",
+  "kray.legacy.autoBuy.every": "раз на {time}",
+  "kray.legacy.autoBuy.never": "ніколи",
+  "kray.legacy.switch": "Господар купує",
+  "kray.legacy.on": "Увімк.",
+  "kray.legacy.off": "Вимк.",
+  "kray.legacy.switchNote": "Вимкни, щоб зібрати дукати на свою покупку.",
+  "kray.lands.title": "Землі роду",
+  "kray.lands.empty": "Розквітлий край, який рід лишив за собою, стає землею роду: дає дохід і данину слави.",
+  "kray.lands.income": "Усі землі роду: +{value} % доходу",
+  "kray.lands.tribute": "Данина слави",
+  "kray.lands.glory": "≈ {value} слави",
+  "kray.lands.toCap": "стеля через {time}",
+  "kray.lands.atCap": "досягла стелі",
+  "kray.lands.claim": "Забрати",
+  "kray.lands.claimLabel": "Забрати данину: {value} слави",
+  "kray.lands.notReady": "Данина ще набігає",
+  "kray.legacy.amount.offlineCap": "Офлайн-ліміт: {value}",
+  "kray.legacy.amount.offlineCap.change": "Офлайн-ліміт: {now} → {after}"
 }

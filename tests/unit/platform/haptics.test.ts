@@ -37,6 +37,11 @@ describe('hapticOf', () => {
     expect(hapticOf([{ type: 'Resettled', from: 'khortytsia', to: 'velykyi-luh', regalia: 54 }])).toBe('claim');
   });
 
+  it('a legacy rank is a purchase, the tribute a claim (M5-16), as a culture rank and «Забрати» are', () => {
+    expect(hapticOf([{ type: 'LegacyBought', id: 'glory', from: 0, to: 1 }])).toBe('buy');
+    expect(hapticOf([{ type: 'TributeClaimed', glory: Big.from(12) }])).toBe('claim');
+  });
+
   it('nothing for events no player bought or claimed', () => {
     expect(hapticOf([tapped])).toBeNull();
     expect(hapticOf([{ type: 'StateReplaced' }])).toBeNull();

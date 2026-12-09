@@ -30,7 +30,7 @@ import {
 } from '../../core/culture-selectors.ts';
 import { isTreeKey, TREE_CELLS, treeStep } from '../cultureTree.ts';
 import { sameBig, sameEffects } from '../effectText.ts';
-import { EffectAmount, EffectLine } from './EffectLine.tsx';
+import { EffectAmount, EffectLine, Reason } from './EffectLine.tsx';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
@@ -260,22 +260,6 @@ function blockText(text: Text, n: CultureNodeView, b: CultureBranchView): string
     case null:
       return '';
   }
-}
-
-/** A reason with its icon glued to the first word, so the icon never stands alone on a line (UI-14 art review). */
-function Reason({ icon, words }: { readonly icon: 'lock' | 'milestone' | null; readonly words: string }) {
-  if (icon === null) return <>{words}</>;
-  const cut = words.indexOf(' ');
-  const first = cut < 0 ? words : words.slice(0, cut);
-  return (
-    <>
-      <span className={styles.nowrap}>
-        <Icon id={icon} />
-        {first}
-      </span>
-      {cut < 0 ? null : words.slice(cut)}
-    </>
-  );
 }
 
 function NodeCard({

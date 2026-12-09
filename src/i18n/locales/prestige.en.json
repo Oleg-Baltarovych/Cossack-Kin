@@ -70,5 +70,38 @@
     "other": "The kin gets {count} regalia"
   },
   "legacy.chest.next": "You start {land} with {value}",
-  "legacy.chest.here": "No next land yet: {land} would start with {value}"
+  "legacy.chest.here": "No next land yet: {land} would start with {value}",
+  "kray.legacy.title": "Legacy tree",
+  "kray.legacy.intro": "Spend regalia on the tree's nodes: every rank stays with the kin in every land.",
+  "kray.legacy.regalia": {
+    "one": "The kin holds {count} regalia",
+    "other": "The kin holds {count} regalia"
+  },
+  "kray.legacy.price": {
+    "one": "{count} regalia",
+    "other": "{count} regalia"
+  },
+  "kray.legacy.block.regalia": "Not enough regalia",
+  "kray.legacy.amount.startDucats": "{land} starts with {value}",
+  "kray.legacy.amount.startDucats.change": "{land} starts with {now} → {after}",
+  "kray.legacy.amount.autoBuy": "Buys {value}",
+  "kray.legacy.amount.autoBuy.change": "Buys {now} → {after}",
+  "kray.legacy.autoBuy.every": "once every {time}",
+  "kray.legacy.autoBuy.never": "never",
+  "kray.legacy.switch": "The steward buys",
+  "kray.legacy.on": "On",
+  "kray.legacy.off": "Off",
+  "kray.legacy.switchNote": "Turn it off to save ducats for a purchase of your own.",
+  "kray.lands.title": "Lands of the kin",
+  "kray.lands.empty": "A land in bloom that the kin leaves behind becomes a land of the kin: it brings income and a tribute of glory.",
+  "kray.lands.income": "All lands of the kin: +{value} % income",
+  "kray.lands.tribute": "Tribute of glory",
+  "kray.lands.glory": "≈ {value} glory",
+  "kray.lands.toCap": "cap in {time}",
+  "kray.lands.atCap": "at its cap",
+  "kray.lands.claim": "Claim",
+  "kray.lands.claimLabel": "Claim the tribute: {value} glory",
+  "kray.lands.notReady": "The tribute is still gathering",
+  "kray.legacy.amount.offlineCap": "Offline limit: {value}",
+  "kray.legacy.amount.offlineCap.change": "Offline limit: {now} → {after}"
 }
