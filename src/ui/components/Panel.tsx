@@ -1074,7 +1074,12 @@ export function Panel({
           {/* A list page: the rows, then floor boards over the rest of the sheet (UI-10 art review). */}
           {tab === 'farm' && (
             <div className={styles.listPage}>
-              {nets && <LazySlot of={NETS_BLOCK} props={{ lit: netSlotOf(lit), current: netSlotOf(current) }} />}
+              {nets && (
+                // About a closed net's card held while the chunk comes: the farm rows are not shoved down as it pops in.
+                <div className={styles.netsSlot}>
+                  <LazySlot of={NETS_BLOCK} props={{ lit: netSlotOf(lit), current: netSlotOf(current) }} />
+                </div>
+              )}
               <FarmList mode={mode} marks={marks} />
               <ListFloor />
             </div>

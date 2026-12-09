@@ -17,7 +17,9 @@ import { isNetsVillage, type NetsState } from '../../../src/core/systems/village
 import { formatBig, formatPrice, NBSP } from '../../../src/i18n/index.ts';
 import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { nextStepNoted } from '../../../src/ui/components/Nets.tsx';
 import { NETS_BLOCK } from '../../../src/ui/raidChunks.ts';
+import { AREA_TABLES } from '../i18n/tables.ts';
 import { bloomed, moved } from '../core/prestige-states.ts';
 
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
@@ -27,6 +29,7 @@ afterEach(cleanup);
 beforeAll(NETS_BLOCK.preload);
 
 const SEC = 1000;
+const LUH = { uk: AREA_TABLES['land.velykyi-luh']?.uk ?? {}, en: AREA_TABLES['land.velykyi-luh']?.en ?? {} };
 const LUH_BEATS = STORY_BEATS.filter((b) => b.land === 'velykyi-luh').map((b) => b.id);
 
 function mount(state: GameState, props: PanelProps = {}): { store: GameStore; events: GameEvent[] } {
@@ -59,17 +62,33 @@ const uk = (v: number): string => formatBig(Big.from(v), 'uk', 'words');
 const ducats = (v: Big): string => `${formatPrice(v, 'uk', 'words')} дук.`;
 
 describe('the «Сіті» block (M5-17)', () => {
-  it('stands on «Хутір» in land 2 only: the catch toward the goal, the water now and the next step', async () => {
+  it('stands on «Хутір» in land 2 only: «Сіті» with the catch toward the goal, then one line of water', async () => {
     mount(moved(1));
     const b = await block();
-    const goal = NETS.steps[1].fromCatch;
-    expect(within(b).getByText(/^Улов 0 з 100$/u)).toBeTruthy();
-    expect(b.querySelector('[data-water]')?.textContent).toMatch(/вода зараз|Повінь зараз/u);
-    expect(within(b).getByText(`З уловом ${String(goal)} — друга сіть і тоня на 4 год`)).toBeTruthy();
+    expect(within(b).getByRole('heading', { name: 'Сіті' }).parentElement?.textContent).toMatch(/Улов 0 з 100$/u);
+    const water = b.querySelector('[data-water]');
+    expect(water?.textContent).toMatch(/^(Низька вода|Середня вода|Висока вода|Повінь)(, за | ще щонайменше )/u);
+    // Step 2 opens the second net: its own card says so, the block does not repeat it.
+    expect(within(b).queryByText(/^З уловом/u)).toBeNull();
     cleanup();
     mount(bloomed(1));
     await screen.findByRole('tab', { name: /Хутір/u });
     expect(document.querySelector('[data-nets]')).toBeNull();
+  });
+
+  it('names over the cards a step that opens no net (the flood), in both languages', async () => {
+    const flood = NETS.steps.find((x, i) => i > 0 && x.nets === NETS.steps[i - 1]?.nets);
+    if (!flood) throw new Error('a step that opens no net expected');
+    mount(withNets(moved(8), { catchTotal: flood.fromCatch - 1 }));
+    expect(
+      within(await block()).queryByText(`З уловом ${String(flood.fromCatch)} — повінь: найбагатша вода`),
+    ).not.toBeNull();
+    for (const step of NETS.steps) {
+      const noted = nextStepNoted(step.step);
+      if (noted === null) continue;
+      const key = `ui.nets.next.${String(noted.step)}`;
+      expect([key, typeof LUH.uk[key], typeof LUH.en[key]]).toEqual([key, 'string', 'string']);
+    }
   });
 
   it('a free net opens its тоні with the preview of a set now («≈»); a closed тоня says when it opens', async () => {
@@ -78,7 +97,7 @@ describe('the «Сіті» block (M5-17)', () => {
     const first = await card(1);
     expect(first.dataset['net']).toBe('idle');
     // Step 1: one net; the second says the catch that opens it.
-    expect(within(await card(2)).getByText(`Відкриється з уловом ${String(NETS.steps[1].fromCatch)}`)).toBeTruthy();
+    expect(within(await card(2)).queryByText(`Відкриється з уловом ${String(NETS.steps[1].fromCatch)}`)).not.toBeNull();
     fireEvent.click(within(first).getByRole('button', { name: 'Сіть 1: обрати тоню' }));
     const tones = within(first).getByRole('list', { name: 'Тоні для сіті 1' });
     const h1 = tonePreview(s, 'h1');
@@ -92,8 +111,9 @@ describe('the «Сіті» block (M5-17)', () => {
     expect(document.getElementById(off.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       `Відкриється з уловом ${String(NETS.steps[1].fromCatch)}`,
     );
-    // Honest: the catch is fixed at the set.
-    expect(within(first).getByText(/Повінь, що прийде посеред тоні, їх не збільшить/u)).toBeTruthy();
+    // First what a тоня is, and honest: the catch is fixed at the set.
+    const choice = tones.parentElement;
+    expect(choice?.firstElementChild?.textContent).toMatch(/^Тоня — .*повінь посеред тоні їх не збільшить\.$/u);
   });
 
   it('«Поставити» sets the net: the card counts down and shows the catch and ducats the preview promised', async () => {
@@ -131,7 +151,7 @@ describe('the «Сіті» block (M5-17)', () => {
     });
     const ready = await card(1);
     expect(ready.dataset['net']).toBe('ready');
-    expect(within(ready).getByText('Сіть повна')).toBeTruthy();
+    expect(within(ready).queryByText('Сіть повна')).not.toBeNull();
     const before = store.getState().currencies.ducats;
     fireEvent.click(within(ready).getByRole('button', { name: /^Витягти сіть 1/u }));
     expect(netsOf(store.getState()).catchTotal).toBe(slot.net.catch);
@@ -169,7 +189,7 @@ describe('the «Сіті» block (M5-17)', () => {
       }),
     );
     const b = await block();
-    expect(within(b).getByText(/^Улов 29 з 100$/u)).toBeTruthy();
+    expect(within(b).queryByText(/^Улов 29 з 100$/u)).not.toBeNull();
     expect((await card(1)).textContent).toContain('Улов 3,5 · +120 дук.');
   });
 

@@ -1,14 +1,18 @@
 // The «Сіті» block over the farm list of land 2 (plan M5-17; SPEC §3.7 «Сіті й вода», §2.4 step 1), in its own lazy
-// chunk. Over the cards: the catch toward the Bloom's goal, the water now and when it turns next (the forecast within
-// the longest тоня), and what the next step of the mechanic brings. Then one card per net, as the raid squads' are:
-//   idle    «Сіть N · Вільна» + «Обрати тоню» (a raised wood control: a choice, nothing set yet); open, the тоні with
-//           their time, the catch and the ducats a net set now would bring — «≈»: the preview is read at the store's
-//           clock and the set is the action's moment a tick later — and a compact «Поставити» in a 1-px gold rim on
-//           each (several can be set at once: never solid gold, ui.md); the honest line under them: the catch and the
-//           ducats are fixed at the set from the water over the whole тоня, a flood that comes mid-тоня adds nothing;
+// chunk, kept short — the farm rows must still show under it at half (M5-17 review). Its heading line: «Сіті» (a
+// section heading, no stamp) and the catch toward the Bloom's goal; then one line of water — now, and when it turns
+// within the longest тоня; then a step that opens no net (the flood: a net's own card says when it opens). Then one
+// card per net, as the raid squads' are:
+//   idle    «Сіть N · Вільна» + «Обрати тоню» (a raised wood control: a choice, nothing set yet); open, first what a
+//           тоня is and the honest line (the catch and the ducats are fixed at the set from the water over the whole
+//           тоня, a flood that comes mid-тоня adds nothing), then the тоні with their time, the catch and the ducats a
+//           net set now would bring — «≈»: the preview is read at the store's clock and the set is the action's moment
+//           a tick later — and a compact «Поставити» on each;
 //   set     the тоня, the time left (two units; seconds in the last minute), the fixed catch and ducats, the bar;
-//   ready   «Сіть повна», the fixed catch and ducats, «Витягти» — gold, as a returned squad's «Забрати» (a claim);
+//   ready   one line as a free net's: «Сіть N · тоня», «Сіть повна», and a compact «Витягти»;
 //   closed  a net the step has not opened: «Відкриється з уловом N».
+// «Поставити» and «Витягти» are the compact wood control in a 1-px gold rim: several can stand beside a quest's
+// «Забрати», so never solid gold (ui.md, the owner's rule of M5-16).
 // The catch is fractional in the core (∫ water over the тоня): the UI rounds it — a net's to a tenth, the total down to
 // whole fish (a step never looks open before it is). Every number comes from the core's views (`netsView`,
 // `netSlotView`, `toneRowView`, `tonePreview`); the actions go through the lazy nets group (`applyNets`, ADR 020).
@@ -16,10 +20,11 @@
 // a net that is full and a haul — never the countdown.
 import '../../i18n/areas/land.velykyi-luh.ts';
 import { memo, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { NETS, TONE_IDS, type ToneId } from '../../content/villages/velykyi-luh.ts';
+import { NETS, TONE_IDS, type NetsStep, type ToneId } from '../../content/villages/velykyi-luh.ts';
 import type { Big } from '../../core/big.ts';
 import type { GameEvent } from '../../core/events.ts';
 import {
+  NETS_HORIZON_SEC,
   netSlotView,
   netsView,
   tonePreview,
@@ -36,14 +41,13 @@ import { useText, type Text } from '../hooks/useText.ts';
 import skin from '../skin.module.css';
 import { scrollerOf, scrollNearest } from '../scrollNearest.ts';
 import { FrameArt } from './FrameArt.tsx';
+import { SectionHeading } from './Rushnyk.tsx';
 import raids from './Raids.module.css';
 import styles from './Nets.module.css';
 
 const PERCENT = 100;
 const MS_PER_SEC = 1000;
 const TENTHS = 10;
-/** The forecast's horizon: the longest тоня (`netsView` looks that far ahead). */
-const LONGEST_TONE_SEC = Math.max(...NETS.tones.map((t) => t.durationSec));
 
 /** A net's catch as shown: to a tenth (the core's catch is ∫ water over the тоня). */
 const shownCatch = (c: number): number => Math.round(c * TENTHS) / TENTHS;
@@ -53,6 +57,16 @@ const shownTotal = (c: number): number => Math.floor(c);
 /** The catch at which the step that opens `nets` nets (or the тоня of `fromStep`) comes; null if none does. */
 const catchForNets = (nets: number): number | null => NETS.steps.find((s) => s.nets >= nets)?.fromCatch ?? null;
 const catchForStep = (step: number): number | null => NETS.steps.find((s) => s.step === step)?.fromCatch ?? null;
+
+/**
+ * The step after `step` when the block names it over the cards (`ui.nets.next.<step>`): only one that opens no net —
+ * a step that does is said by the closed net's own card («Відкриється з уловом N»). Null: none, or the card says it.
+ */
+export function nextStepNoted(step: number): NetsStep | null {
+  const now = NETS.steps.find((s) => s.step === step);
+  const next = NETS.steps.find((s) => s.step === step + 1);
+  return now && next && next.nets === now.nets ? next : null;
+}
 
 const ducatsText = (text: Text, d: Big): string => text.t('ui.price.ducats', { value: text.short(d) });
 const waterName = (text: Text, level: NetsView['water']): string => text.t(`water.${level}`);
@@ -180,7 +194,7 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
   const n = v.slot + 1;
   const title = text.t('ui.nets.slot', { n });
   const fixed =
-    v.catch !== null && v.ducats !== null
+    v.kind === 'set' && v.catch !== null && v.ducats !== null
       ? text.t('ui.nets.fixed', { catch: text.num(shownCatch(v.catch)), ducats: ducatsText(text, v.ducats) })
       : '';
 
@@ -219,12 +233,12 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
         )}
         {v.kind === 'idle' && choosing && (
           <div className={styles.choice}>
+            <p className={styles.honest}>{text.t('ui.nets.honest')}</p>
             <ul id={tonesId} className={styles.tones} aria-label={text.t('ui.nets.tones', { n })}>
               {TONE_IDS.map((id) => (
                 <ToneRow key={id} slot={v.slot} id={id} onOwnPress={onOwnPress} />
               ))}
             </ul>
-            <p className={styles.honest}>{text.t('ui.nets.honest')}</p>
           </div>
         )}
       </>
@@ -246,7 +260,7 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
         {v.tone !== null && <p className={raids.where}>{toneName(text, v.tone)}</p>}
         <p className={raids.quiet}>{fixed}</p>
         <div
-          className={raids.bar}
+          className={[raids.bar, styles.bar].join(' ')}
           role="progressbar"
           aria-label={text.t('ui.nets.water.bar')}
           aria-valuemin={0}
@@ -259,40 +273,45 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
       </div>
     );
   } else {
+    // Full: one line as a free net's, the haul beside it (the fixed catch is in its label and the read-out).
     body = (
       <>
         <div className={raids.text}>
-          <p className={raids.head}>
-            <span id={titleId} className={raids.name}>
-              {title}
+          <p className={[raids.line, skin.dotList].join(' ')}>
+            <span className={skin.dotRow}>
+              <span id={titleId} className={[raids.name, skin.dotItem].join(' ')}>
+                {title}
+              </span>
+              {v.tone !== null && (
+                <span className={[raids.where, skin.dotItem].join(' ')}>
+                  <span className={skin.dotSep}> · </span>
+                  {toneName(text, v.tone)}
+                </span>
+              )}
             </span>
           </p>
-          {v.tone !== null && <p className={raids.where}>{toneName(text, v.tone)}</p>}
           <p className={raids.back}>{text.t('ui.nets.ready')}</p>
-          <p className={raids.quiet}>{fixed}</p>
         </div>
-        <div className={raids.actions}>
-          <button
-            type="button"
-            className={raids.button}
-            aria-label={text.t('ui.nets.haulLabel', {
-              n,
-              catch: text.num(shownCatch(v.catch ?? 0)),
-              ducats: v.ducats === null ? '' : ducatsText(text, v.ducats),
-            })}
-            onClick={(e) => {
-              if (document.activeElement === e.currentTarget) onOwnPress(e.currentTarget);
-              send((s, now) => applyNets(s, { type: 'haulNets', slot: v.slot }, now));
-            }}
-          >
-            {text.t('ui.nets.haul')}
-          </button>
-        </div>
+        <button
+          type="button"
+          className={styles.set}
+          aria-label={text.t('ui.nets.haulLabel', {
+            n,
+            catch: text.num(shownCatch(v.catch ?? 0)),
+            ducats: v.ducats === null ? '' : ducatsText(text, v.ducats),
+          })}
+          onClick={(e) => {
+            if (document.activeElement === e.currentTarget) onOwnPress(e.currentTarget);
+            send((s, now) => applyNets(s, { type: 'haulNets', slot: v.slot }, now));
+          }}
+        >
+          {text.t('ui.nets.haul')}
+        </button>
       </>
     );
   }
-  // The squads' card shapes (Raids.module.css): idle one line, a set net the running card, a full one the returned card.
-  const shape = v.kind === 'set' ? 'running' : v.kind === 'ready' ? 'returned' : 'idle';
+  // The squads' card shapes (Raids.module.css): a set net the running card; a free, closed or full one the idle line.
+  const shape = v.kind === 'set' ? 'running' : 'idle';
   return (
     <li
       ref={cardRef}
@@ -366,7 +385,7 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
 
   // Not a land of the nets (a state replaced under a mounted slot): nothing to show.
   if (view === null) return null;
-  const next = view.nextStepAt;
+  const next = nextStepNoted(view.step);
   return (
     <section
       ref={ref}
@@ -376,31 +395,26 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
       data-nets=""
     >
       <div className={raids.top}>
-        <h2 id={headingId} className={raids.heading}>
+        <SectionHeading as="h2" id={headingId} className={raids.heading}>
           {text.t('ui.nets.title')}
-        </h2>
+        </SectionHeading>
         <span className={styles.total}>
           {text.t('ui.nets.catch', { value: text.num(shownTotal(view.catchTotal)), goal: text.num(view.goal) })}
         </span>
       </div>
-      <p className={[styles.water, skin.dotList].join(' ')} data-water={view.water}>
-        <span className={skin.dotRow}>
-          <span className={[styles.level, skin.dotItem].join(' ')}>
-            {text.t('ui.nets.water', { level: waterName(text, view.water) })}
-          </span>
-          <span className={[styles.ahead, skin.dotItem].join(' ')}>
-            <span className={skin.dotSep}> · </span>
-            {view.waterNext !== null && waterIn !== null
-              ? text.t('ui.nets.waterNext', {
-                  time: formatCountdown(text.lang, waterIn),
-                  level: waterName(text, view.waterNext),
-                })
-              : text.t('ui.nets.waterHolds', { time: text.dur(LONGEST_TONE_SEC) })}
-          </span>
-        </span>
+      <p className={styles.water} data-water={view.water}>
+        {view.waterNext !== null && waterIn !== null
+          ? text.t('ui.nets.waterNext', {
+              level: waterName(text, view.water),
+              time: formatCountdown(text.lang, waterIn),
+              next: waterName(text, view.waterNext),
+            })
+          : text.t('ui.nets.waterHolds', { level: waterName(text, view.water), time: text.dur(NETS_HORIZON_SEC) })}
       </p>
       {next !== null && (
-        <p className={styles.next}>{text.t(`ui.nets.next.${String(view.step + 1)}`, { value: text.num(next) })}</p>
+        <p className={styles.next}>
+          {text.t(`ui.nets.next.${String(next.step)}`, { value: text.num(next.fromCatch) })}
+        </p>
       )}
       <ul className={raids.cards} aria-label={text.t('ui.nets.title')}>
         {cards.map((c) => (

@@ -323,6 +323,11 @@
   flex: 1 1 0;
 }
 
+/* The «Сіті» block's place on «Хутір» of land 2 (M5-17): about one closed net's card while its chunk loads. */
+.netsSlot {
+  min-height: calc(28 * var(--px));
+}
+
 .list {
   margin: 0;
   padding: 0;

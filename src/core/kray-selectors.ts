@@ -392,6 +392,9 @@ export interface NetsView {
   readonly waterNextAt: number | null;
 }
 
+/** How far ahead the water forecast looks: the longest тоня (a net set now stands that long at most). */
+export const NETS_HORIZON_SEC = Math.max(...NETS.tones.map((t) => t.durationSec));
+
 /** The nets block; null outside a land of the nets. Tick-stable within a water slot. */
 export function netsView(state: GameState): NetsView | null {
   const v = state.village;
@@ -399,7 +402,7 @@ export function netsView(state: GameState): NetsView | null {
   const m = v.mechanic;
   const step = stepOf(m);
   const at = state.time.lastSeen;
-  const horizon = Math.max(...NETS.tones.map((t) => t.durationSec)) * MS_PER_SEC;
+  const horizon = NETS_HORIZON_SEC * MS_PER_SEC;
   const change = waterChanges(state.seed, at, at + horizon, step.step)[0];
   const land = landOf(v.id);
   return {

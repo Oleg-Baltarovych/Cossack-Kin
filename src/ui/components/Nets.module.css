@@ -1,7 +1,7 @@
 /* The «Сіті» block over the farm list of land 2 (plan M5-17): the «Походи» block's board, cards and buttons
    (Raids.module.css) plus what only the nets have — the catch, the water line, the next step, and a free net's тоні.
    This sheet loads with the lazy chunk (after the skin, like Kray.module.css): every rule here is the block's own or
-   outranks the skin by specificity (`.water .ahead` over `dotItem`), never by order; the shared board, cards and
+   outranks the shared sheets by specificity (`.card .bar` over Raids' `.bar`), never by order; the shared board, cards and
    buttons come from Raids.module.css, which Panel keeps in the start sheet. Sizes in whole logical px. */
 
 /* Its « · » lists are cut-checked (nets-block.spec): the Linux width of the dot (ui.md, Kray.module.css `.flow`). */
@@ -10,40 +10,47 @@
 }
 
 .total {
+  margin-left: auto;
   color: var(--ui-body);
   white-space: nowrap;
 }
 
-/* The water now · when it turns: the cards' padding, under the heading line. */
+/* The water now and when it turns, then a step to come: one short line each at the cards' padding. */
 .water,
 .next {
   margin: 0;
   padding: 0 calc(6 * var(--px)) calc(3 * var(--px));
-}
-
-.level {
-  color: var(--ui-heading);
-}
-
-/* «за 25 хвилин — Висока вода» / «Тримається щонайменше …» may wrap at larger text; its dot stays with it. Scoped by
-   the line so it outranks the skin's `dotItem`, which loads later. */
-.water .ahead {
-  min-width: 0;
-  white-space: normal;
   color: var(--ui-desc);
 }
 
-.next {
-  color: var(--ui-desc);
-}
-
-/* A closed net is one line with no button: the boards' own padding (an idle squad's card takes its button's height). */
-.card[data-net='closed'] {
+/* The cards' own paddings outrank the squads' idle line at any text size (`.block ul >` over the large-text rule). A
+   closed net is one line with no button: the boards' own padding (an idle squad's card takes its button's height). */
+.block ul > .card[data-net='closed'] {
   padding-block: calc(4 * var(--px));
 }
 
+/* A full net's two short lines beside «Витягти»: 3 px off the board's edges. */
+.block ul > .card[data-net='ready'] {
+  padding-block: calc(3 * var(--px));
+}
+
+/* A full net: an ochre rim on the left, as a returned squad's (not by colour alone: «Сіть повна»). */
+.card[data-net='ready']::after {
+  box-shadow: inset calc(2 * var(--px)) 0 0 var(--ui-heading);
+}
+
+/* A net in the water: the road bar sunk in the card — lit along its bottom, so an empty one is no black divider —
+   and at least a logical px of water from the set on. */
+.card .bar {
+  border-bottom-color: var(--ui-bevel-hi);
+}
+
+.card .bar > span {
+  min-width: var(--px);
+}
+
 /* A free net's choice: its тоні under the card's line, across the card. */
-.card[data-choosing] {
+.block ul > .card[data-choosing] {
   flex-wrap: wrap;
   padding-bottom: calc(4 * var(--px));
 }
@@ -84,8 +91,8 @@
   color: var(--ui-desc);
 }
 
-/* «Поставити» (the gold rule for several buys, ui.md): a compact raised wood control in a 1-px gold rim with light
-   words; off — flat, the reason on its left. */
+/* «Поставити» and «Витягти» (the gold rule for several buys, ui.md): a compact raised wood control in a 1-px gold
+   rim with light words; off — flat, the reason on its left. */
 .set {
   min-width: calc(88 * var(--px));
   min-height: var(--tap, 44px);
