@@ -20,6 +20,7 @@ import { raidBoard, type RaidSlot } from '../../../src/core/systems/raids.ts';
 import { rewardAmount, rewardRates } from '../../../src/core/systems/reward.ts';
 import { questDay } from '../../../src/core/systems/quests.ts';
 import {
+  netAlerts,
   netBaseDucats,
   netsStepAt,
   waterAt,
@@ -472,5 +473,25 @@ describe('story, chain, raids and the save (plan M5-07 inputs)', () => {
     for (const o of board) expect(ids).toContain(o.region);
     expect(raidBoard(5, 20_000, 'khortytsia')).toEqual(board);
     expect(landOf('velykyi-luh').mechanic.kind).toBe('nets');
+  });
+});
+
+describe('netAlerts — the «сіть повна» notification hook (M5-18)', () => {
+  it('one alert per standing net, at its `until`, in time order; a net back already and land 1 need none', () => {
+    const s0 = luh(1, { catchTotal: STEP2 });
+    const a = act(s0, set(0, 'h4'));
+    const b = act(a.state, set(1, 'h1'));
+    const until = (slot: number) => {
+      const x = netsOf(b.state).slots[slot];
+      return x?.kind === 'set' ? x.net.until : NaN;
+    };
+    expect(netAlerts(b.state)).toEqual([
+      { slot: 1, at: until(1) },
+      { slot: 0, at: until(0) },
+    ]);
+    // The short net is back (ready, not hauled yet): only the long one is still ahead.
+    const later = advance(b.state, until(1)).state;
+    expect(netAlerts(later)).toEqual([{ slot: 0, at: until(0) }]);
+    expect(netAlerts(createInitialState({ seed: 1, now: T0 }))).toEqual([]);
   });
 });

@@ -158,6 +158,21 @@ export function readyNets(state: GameState, upTo: number): { state: GameState; r
   return { state: withNets(state, v, { ...v.mechanic, slots }), readies };
 }
 
+/** A standing net's notification (M5-18): its slot and the moment it is full. */
+export interface NetAlert {
+  readonly slot: number;
+  readonly at: number;
+}
+
+/** The «сіть повна» hook (like `raidAlerts`): one alert per net still in the water, in time order; none elsewhere. */
+export function netAlerts(state: GameState): readonly NetAlert[] {
+  const v = state.village;
+  if (!isNetsVillage(v)) return [];
+  return v.mechanic.slots
+    .flatMap((x, slot) => (x.kind === 'set' ? [{ slot, at: x.net.until }] : []))
+    .sort((a, b) => a.at - b.at);
+}
+
 /** The water changes in (from, to] of a land of the nets (render only); none elsewhere. */
 export function netsWaterChanges(state: GameState, to: number): WaterChange[] {
   const v = state.village;
