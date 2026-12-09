@@ -529,9 +529,7 @@ export function RaidMap({ slot, onClose }: RaidMapProps) {
             data-map={atlas === 'loading' ? 'loading' : ready ? 'ready' : 'failed'}
           >
             {ready?.map && <Sprite atlas={ready} s={ready.map} x={0} y={0} />}
-            {ready?.map && ready.home && (
-              <Sprite atlas={ready} s={ready.home} x={L.home[land].x} y={L.home[land].y} />
-            )}
+            {ready?.map && ready.home && <Sprite atlas={ready} s={ready.home} x={L.home[land].x} y={L.home[land].y} />}
             {atlas === 'loading' && <p className={styles.mapNote}>{text.t('ui.map.loading')}</p>}
             {atlas === 'failed' && <p className={styles.mapNote}>{text.t('ui.map.failed')}</p>}
             {ready &&
