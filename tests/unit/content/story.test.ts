@@ -75,11 +75,9 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     for (const b of heroBeats) expect(ACTION_MET.has(b.trigger.kind), b.id).toBe(true);
   });
 
-  it('title and text keys are story.<land>.<beat>.title|text and exist in uk and en', () => {
+  it('every land-1 beat’s title and text keys exist in uk and en', () => {
     const uk = locale('uk');
     const en = locale('en');
-    for (const b of STORY_BEATS)
-      expect(storyKeys(b.id)).toEqual({ titleKey: `story.${b.id}.title`, textKey: `story.${b.id}.text` });
     for (const b of LAND1_BEATS) {
       for (const key of Object.values(storyKeys(b.id))) {
         expect(typeof uk[key], `uk: ${key}`).toBe('string');

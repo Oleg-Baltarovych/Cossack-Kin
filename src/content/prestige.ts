@@ -98,6 +98,6 @@ export type ResettleField = keyof typeof RESETTLE;
 
 /**
  * When the «Край» tab opens in land 1 (SPEC §6.1 «Край у M5», plan Q10): with the church, so the Bloom's progress is seen
- * well before it; from land 2 on the tab is always open.
+ * well before it; in every other land the tab is always open.
  */
-export const KRAY_OPENS = { id: 'church', level: 1 } as const;
+export const KRAY_OPENS = { land: 'khortytsia', id: 'church', level: 1 } as const;

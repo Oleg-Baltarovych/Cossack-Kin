@@ -857,7 +857,9 @@ export function Panel({
     [currentNode, shown],
   );
   // «Край»'s dot (M5-15, M5-09 input (a)): a reason the player already saw on the open tab this session stays quiet;
-  // only a new one lights it again. Memory only — a reason that went out and comes back is new.
+  // only a new one lights it again. Memory only — a reason that went out and comes back is new. The held bits catch up
+  // one render late (an effect); that is never seen because `tabState.kray` is false while the sheet is up, and on
+  // «Край» with the sheet up is the only time `onKray` adds bits.
   const [krayHeld, setKrayHeld] = useState(0);
   const krayWhy = tabState.krayWhy;
   const onKray = tab === 'kray' && !collapsed;

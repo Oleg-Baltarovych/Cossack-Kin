@@ -8,6 +8,11 @@ import { applyAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { landOf } from '../../../src/content/lands.ts';
+import { withLevels } from '../../../src/core/levels.ts';
+import { isNetsVillage } from '../../../src/core/systems/village-mechanics/nets.ts';
+
+const LAND2 = landOf('velykyi-luh');
 import { resettle } from '../../../src/core/systems/prestige.ts';
 import { land1 } from './land1.ts';
 
@@ -78,4 +83,16 @@ export function moved(seed: number, opts: { chest?: number } = {}): GameState {
   const r = resettle(bloomed(seed, opts));
   if (typeof r === 'string') throw new Error(`test setup: resettle refused (${r})`);
   return r.state;
+}
+
+/** Land 2 at its Bloom: every building at the Bloom's levels and the catch goal hauled. */
+export function bloomedLand2(seed: number): GameState {
+  const s = moved(seed);
+  const v = s.village;
+  if (!isNetsVillage(v)) throw new Error('test setup: land 2 expected');
+  const sichLevels = { ...v.sichLevels };
+  for (const id of SICH_BUILDING_IDS) sichLevels[id] = BLOOM.sichLevel;
+  const levels = Object.fromEntries(LAND2.buildingIds.map((id) => [id, BLOOM.farmLevel]));
+  const village = withLevels({ ...v, sichLevels, mechanic: { ...v.mechanic, catchTotal: LAND2.bloomGoal.n } }, levels);
+  return { ...s, village };
 }

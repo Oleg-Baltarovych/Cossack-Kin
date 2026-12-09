@@ -27,7 +27,7 @@ export interface TabMarks {
    * player already saw on the tab and lights it again only for a new one (M5-15, memory only).
    */
   readonly krayWhy: number;
-  /** «Край» is shut (Q10): land 1 before its church; from land 2 on always open. */
+  /** «Край» is shut (Q10): `KRAY_OPENS.land` before its church; every other land always open. */
   readonly krayLock: boolean;
   /** «Ще»: a quest to claim — only while the sheet is down. */
   readonly more: boolean;
@@ -38,22 +38,27 @@ export interface TabMarks {
   readonly cultureLock: CultureBranchId | null;
 }
 
+/** «Край» dot reasons (`TabMarks.krayWhy`): the Bloom with a land to move on to; the tribute piled up. */
+export const KRAY_BLOOM_BIT = 1;
+export const KRAY_TRIBUTE_BIT = 2;
+/** The legacy node `i` never bought that the regalia buy; one bit each above the two (a test keeps them under 31). */
+export const krayNodeBit = (i: number): number => 4 << i;
+
 /**
- * The «Край» dot's reasons from cheap state facts (the tab's views are lazy, ADR 020): bit 0 the Bloom with a land to
- * move on to, bit 1 the tribute piled up, bit 2 + i the legacy node i never bought that the regalia buy. Each goes out
- * with its action: the move (no Bloom in the new land), «Забрати» (the pool starts again), the node's first rank.
+ * The «Край» dot's reasons from cheap state facts (the tab's views are lazy, ADR 020). Each goes out with its action:
+ * the move (no Bloom in the new land), «Забрати» (the pool starts again), the node's first rank.
  */
 function krayWhy(s: GameState): number {
-  let why = nextLand(landOf(s.village.id)) !== null && bloomStatus(s).reached ? 1 : 0;
+  let why = nextLand(landOf(s.village.id)) !== null && bloomStatus(s).reached ? KRAY_BLOOM_BIT : 0;
   // The pool is a share of the glory income: with none (no army) there is nothing to claim.
   if (
     s.completedVillages.length > 0 &&
     s.time.lastSeen - s.tribute.claimedAt >= PRESTIGE.tributeMarkSec * 1000 &&
     gloryRate(s, steadyModifiers(s)).gt(0)
   )
-    why |= 2;
+    why |= KRAY_TRIBUTE_BIT;
   LEGACY_NODES.forEach((n, i) => {
-    if ((s.legacyTree[n.id] ?? 0) === 0 && legacyPrice(n, 0) <= s.currencies.regalia) why |= 4 << i;
+    if ((s.legacyTree[n.id] ?? 0) === 0 && legacyPrice(n, 0) <= s.currencies.regalia) why |= krayNodeBit(i);
   });
   return why;
 }
@@ -64,7 +69,7 @@ export function tabMarks(state: GameState, sheetDown: boolean): TabMarks {
   const anyOpen =
     CULTURE_BRANCHES.some((b) => cultureBranchOpen(b, state)) || Object.values(state.culture).some((r) => r > 0);
   const why = krayWhy(state);
-  const krayLock = landOf(state.village.id).number === 1 && state.village.sichLevels[KRAY_OPENS.id] < KRAY_OPENS.level;
+  const krayLock = state.village.id === KRAY_OPENS.land && state.village.sichLevels[KRAY_OPENS.id] < KRAY_OPENS.level;
   return {
     sich: raidClaimable(state, state.time.lastSeen),
     culture: sheetDown && cultureClaimable(state),

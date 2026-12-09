@@ -6,11 +6,13 @@ import { LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { KRAY_OPENS, PRESTIGE } from '../../../src/content/prestige.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
-import { tabMarks } from '../../../src/core/tab-selectors.ts';
+import { KRAY_BLOOM_BIT, KRAY_TRIBUTE_BIT, krayNodeBit, tabMarks } from '../../../src/core/tab-selectors.ts';
+import { steadyModifiers } from '../../../src/core/modifiers.ts';
+import { gloryRate } from '../../../src/core/systems/army.ts';
 import { krayView } from '../../../src/core/kray-selectors.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { bloomed, moved, SEC, T0 } from './prestige-states.ts';
+import { bloomed, bloomedLand2, moved, SEC, T0 } from './prestige-states.ts';
 
 const withChurch = (s: GameState, level: number): GameState => ({
   ...s,
@@ -71,9 +73,29 @@ describe('tabMarks.krayWhy: each reason of the dot apart, whatever the sheet', (
     const before = tabMarks(rich, true).krayWhy;
     const r = applyPrestige(rich, { type: 'claimTribute' }, rich.time.lastSeen);
     const after = tabMarks(r.state, true).krayWhy;
+    expect(before & KRAY_TRIBUTE_BIT).toBe(KRAY_TRIBUTE_BIT);
     expect(after).not.toBe(0);
-    expect(after & before).toBe(after);
-    expect(after).not.toBe(before);
+    expect(after).toBe(before & ~KRAY_TRIBUTE_BIT);
+  });
+
+  it('land 2 at its Bloom with no next land in the build: no Bloom bit', () => {
+    const s = allBought(bloomedLand2(1));
+    expect(tabMarks(s, true).krayWhy & KRAY_BLOOM_BIT).toBe(0);
+    expect(tabMarks(allBought(bloomed(1)), true).krayWhy & KRAY_BLOOM_BIT).toBe(KRAY_BLOOM_BIT);
+  });
+
+  it('the tribute piled up with no glory income (no army): no tribute bit — «Забрати» would pay nothing', () => {
+    const s = waited({ ...allBought(moved(4)), army: { infantry: 0 } }, PRESTIGE.tributeMarkSec);
+    if (!gloryRate(s, steadyModifiers(s)).isZero()) throw new Error('test setup: glory income expected 0');
+    expect(tabMarks(s, true).krayWhy & KRAY_TRIBUTE_BIT).toBe(0);
+    const paid = waited(allBought(moved(4)), PRESTIGE.tributeMarkSec);
+    expect(tabMarks(paid, true).krayWhy & KRAY_TRIBUTE_BIT).toBe(KRAY_TRIBUTE_BIT);
+  });
+
+  it('every reason has a bit of its own within a 31-bit int: the two plus one per legacy node', () => {
+    expect(LEGACY_NODES.length + 2).toBeLessThanOrEqual(31);
+    const bits = [KRAY_BLOOM_BIT, KRAY_TRIBUTE_BIT, ...LEGACY_NODES.map((_, i) => krayNodeBit(i))];
+    expect(bits.reduce((a, b) => a | b, 0)).toBe(2 ** bits.length - 1);
   });
 });
 
