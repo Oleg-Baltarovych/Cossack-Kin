@@ -78,16 +78,15 @@
     "other": "The kin holds {count} regalia"
   },
   "kray.legacy.price": {
-    "one": "{count} regalia",
-    "other": "{count} regalia"
+    "one": "for {count} regalia",
+    "other": "for {count} regalia"
   },
   "kray.legacy.block.regalia": "Not enough regalia",
   "kray.legacy.amount.startDucats": "{land} starts with {value}",
   "kray.legacy.amount.startDucats.change": "{land} starts with {now} → {after}",
-  "kray.legacy.amount.autoBuy": "Buys {value}",
-  "kray.legacy.amount.autoBuy.change": "Buys {now} → {after}",
-  "kray.legacy.autoBuy.every": "once every {time}",
-  "kray.legacy.autoBuy.never": "never",
+  "kray.legacy.amount.autoBuy": "Between purchases: {value}",
+  "kray.legacy.amount.autoBuy.change": "Between purchases: {now} → {after}",
+  "kray.legacy.autoBuy.never": "no purchases",
   "kray.legacy.switch": "The steward buys",
   "kray.legacy.on": "On",
   "kray.legacy.off": "Off",
@@ -103,5 +102,6 @@
   "kray.lands.claimLabel": "Claim the tribute: {value} glory",
   "kray.lands.notReady": "The tribute is still gathering",
   "kray.legacy.amount.offlineCap": "Offline limit: {value}",
-  "kray.legacy.amount.offlineCap.change": "Offline limit: {now} → {after}"
+  "kray.legacy.amount.offlineCap.change": "Offline limit: {now} → {after}",
+  "kray.legacy.buy": "Learn {name}, rank {rank}, {price}"
 }

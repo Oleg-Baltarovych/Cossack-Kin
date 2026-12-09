@@ -68,6 +68,22 @@ test.describe('M5-15 «Край» tab', () => {
         expect(await problems(page, '[role="alertdialog"]')).toEqual([]);
       });
 
+  // M5-16: the legacy tree with regalia to spend (`moved`, the «Господар» switch learned) and the lands of the kin with
+  // the tribute piled up (`luh`): every control a tap target, nothing cut.
+  for (const lang of LANGS)
+    for (const text of ['normal', 'large'] as const)
+      test(`targets ≥ 44 pt, nothing cut: legacy tree and lands (${lang}, ${text} text)`, async ({ page }) => {
+        await open(page, 'moved', lang, text);
+        const steward = page.locator('[data-legacy="steward"]');
+        await steward.getByRole('button').click();
+        await expect(steward.getByRole('switch')).toBeVisible();
+        expect(await problems(page, '[data-kray]')).toEqual([]);
+        await open(page, 'luh', lang, text);
+        await expect(page.locator('[data-land]')).toHaveCount(1);
+        await expect(page.locator('[data-kray] [data-claim]')).toBeEnabled();
+        expect(await problems(page, '[data-kray]')).toEqual([]);
+      });
+
   test('the move from the window: the world rebuilt in land 2, the tab on the new land', async ({ page }) => {
     await open(page, 'bloom', 'uk', 'normal');
     await page.locator('[data-kray]').getByRole('button', { name: T.uk.move }).click();

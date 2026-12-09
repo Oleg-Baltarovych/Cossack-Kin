@@ -86,18 +86,17 @@
     "other": "У роду {count} клейнода"
   },
   "kray.legacy.price": {
-    "one": "{count} клейнод",
-    "few": "{count} клейноди",
-    "many": "{count} клейнодів",
-    "other": "{count} клейнода"
+    "one": "за {count} клейнод",
+    "few": "за {count} клейноди",
+    "many": "за {count} клейнодів",
+    "other": "за {count} клейнода"
   },
   "kray.legacy.block.regalia": "Бракує клейнодів",
   "kray.legacy.amount.startDucats": "Старт краю «{land}»: {value}",
   "kray.legacy.amount.startDucats.change": "Старт краю «{land}»: {now} → {after}",
-  "kray.legacy.amount.autoBuy": "Купує: {value}",
-  "kray.legacy.amount.autoBuy.change": "Купує: {now} → {after}",
-  "kray.legacy.autoBuy.every": "раз на {time}",
-  "kray.legacy.autoBuy.never": "ніколи",
+  "kray.legacy.amount.autoBuy": "Між купівлями: {value}",
+  "kray.legacy.amount.autoBuy.change": "Між купівлями: {now} → {after}",
+  "kray.legacy.autoBuy.never": "не купує",
   "kray.legacy.switch": "Господар купує",
   "kray.legacy.on": "Увімк.",
   "kray.legacy.off": "Вимк.",
@@ -113,5 +112,6 @@
   "kray.lands.claimLabel": "Забрати данину: {value} слави",
   "kray.lands.notReady": "Данина ще набігає",
   "kray.legacy.amount.offlineCap": "Офлайн-ліміт: {value}",
-  "kray.legacy.amount.offlineCap.change": "Офлайн-ліміт: {now} → {after}"
+  "kray.legacy.amount.offlineCap.change": "Офлайн-ліміт: {now} → {after}",
+  "kray.legacy.buy": "Вивчити «{name}», ранг {rank}, {price}"
 }

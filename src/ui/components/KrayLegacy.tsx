@@ -56,8 +56,7 @@ function ownAmount(text: Text, r: LegacyRowView): ChangeParts | null {
       );
     }
     case 'autoBuySec': {
-      const every = (sec: number | null) =>
-        sec === null ? t('kray.legacy.autoBuy.never') : t('kray.legacy.autoBuy.every', { time: text.dur(sec) });
+      const every = (sec: number | null) => (sec === null ? t('kray.legacy.autoBuy.never') : text.dur(sec));
       return changeLineParts(
         text,
         'kray.legacy.amount.autoBuy',
@@ -162,7 +161,9 @@ function LegacyNode({ id }: { readonly id: LegacyNodeId }) {
         className={[culture.buy, culture.learn].join(' ')}
         disabled={disabled}
         aria-label={
-          top || price === null ? t('ui.node.buyTop', { name }) : t('ui.node.buy', { name, rank: r.rank + 1, price })
+          top || price === null
+            ? t('ui.node.buyTop', { name })
+            : t('kray.legacy.buy', { name, rank: r.rank + 1, price })
         }
         aria-describedby={disabled ? noteId : undefined}
         onClick={() => {
@@ -250,11 +251,11 @@ function Tribute({ blocked }: { readonly blocked: 'notReady' | null }) {
       <h3 className={styles.sub}>{t('kray.lands.tribute')}</h3>
       <p className={[styles.flow, skin.dotList].join(' ')}>
         <span className={skin.dotRow}>
-          <span className={[skin.dotItem, styles.gain].join(' ')}>
+          <span className={[skin.dotItem, styles.item, styles.gain].join(' ')}>
             <Icon id="glory" />
             {t('kray.lands.glory', { value: glory })}
           </span>
-          <span className={[skin.dotItem, styles.meta].join(' ')}>
+          <span className={[skin.dotItem, styles.item, styles.meta].join(' ')}>
             <span className={skin.dotSep}> · </span>
             {cap}
           </span>

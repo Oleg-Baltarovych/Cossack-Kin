@@ -75,7 +75,7 @@ describe('«Родове дерево» (M5-16)', () => {
     expect(card('glory').textContent).toMatch(/\/с → .+\/с/u);
     expect(card('harbor').textContent).toMatch(/Офлайн-ліміт: .+ → .+/u);
     expect(card('chest').textContent).toMatch(/Старт краю «Великий Луг»: .+ → .+/u);
-    expect(card('steward').textContent).toMatch(/Купує: ніколи → раз на 1\sхв/u);
+    expect(card('steward').textContent).toMatch(/Між купівлями: не купує → 1\sхвилина/u);
   });
 
   it('nothing affordable: «Вивчити» off, the reason on it, quiet (no icon)', async () => {
