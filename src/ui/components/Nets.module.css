@@ -4,6 +4,11 @@
    outranks the skin by specificity (`.water .ahead` over `dotItem`), never by order; the shared board, cards and
    buttons come from Raids.module.css, which Panel keeps in the start sheet. Sizes in whole logical px. */
 
+/* Its « · » lists are cut-checked (nets-block.spec): the Linux width of the dot (ui.md, Kray.module.css `.flow`). */
+.block {
+  --dot-w: calc(2em + 4 * var(--px));
+}
+
 .total {
   color: var(--ui-body);
   white-space: nowrap;

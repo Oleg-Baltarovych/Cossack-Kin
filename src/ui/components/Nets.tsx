@@ -366,7 +366,13 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
   if (view === null) return null;
   const next = view.nextStepAt;
   return (
-    <section ref={ref} className={raids.block} aria-labelledby={headingId} tabIndex={-1} data-nets="">
+    <section
+      ref={ref}
+      className={[raids.block, styles.block].join(' ')}
+      aria-labelledby={headingId}
+      tabIndex={-1}
+      data-nets=""
+    >
       <div className={raids.top}>
         <h2 id={headingId} className={raids.heading}>
           {text.t('ui.nets.title')}
