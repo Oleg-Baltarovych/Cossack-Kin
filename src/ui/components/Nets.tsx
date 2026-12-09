@@ -34,6 +34,7 @@ import { countdownShown, formatCountdown } from '../../i18n/index.ts';
 import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import skin from '../skin.module.css';
+import { scrollerOf, scrollNearest } from '../scrollNearest.ts';
 import { FrameArt } from './FrameArt.tsx';
 import raids from './Raids.module.css';
 import styles from './Nets.module.css';
@@ -167,6 +168,13 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
   const titleId = useId();
   const tonesId = useId();
   const [choosing, setChoosing] = useState(false);
+  // The тоні open under the card: the whole card (with them) scrolls into the sheet's list — at half they fall below it.
+  const cardRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const el = cardRef.current;
+    const list = el && scrollerOf(el);
+    if (choosing && el && list) scrollNearest(list, el);
+  }, [choosing]);
   const n = v.slot + 1;
   const title = text.t('ui.nets.slot', { n });
   const fixed =
@@ -285,6 +293,7 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
   const shape = v.kind === 'set' ? 'running' : v.kind === 'ready' ? 'returned' : 'idle';
   return (
     <li
+      ref={cardRef}
       className={[raids.card, styles.card, lit ? raids.lit : ''].join(' ')}
       data-slot={shape}
       data-net={v.kind}

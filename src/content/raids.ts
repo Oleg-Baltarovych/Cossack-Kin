@@ -207,10 +207,10 @@ export const REGIONS = {
   // Land 2 (M5-04, Q14): the floodplain below Khortytsia and its shores. M5-17 (art-director M5-13): Mykytyn Rih off
   // the Dnipro's bed onto the right bank; every glint on dry land, clear of the flags and the squad (gen-map test).
   'velykyi-luh': [
-    luh('mykytynRih', 51, 106, [-13, 6], 'left'), // the Mykytyn Rih crossing on the right bank, down the Dnipro (M5-17: off the stream)
+    luh('mykytynRih', 51, 106, [-13, 6], 'right'), // the Mykytyn Rih crossing on the right bank, down the Dnipro (M5-17: off the stream)
     luh('solona', 30, 92, [9, 8], 'right'), // the Solona, a right tributary in the west
     luh('kamianka', 38, 114, [-8, 8], 'right'), // the Kamianka mouth, right bank, south-west
-    luh('rohachyk', 94, 110, [8, 8], 'left'), // the Rohachyk, left bank, across the Luh
+    luh('rohachyk', 94, 110, [8, 8], 'right'), // the Rohachyk, left bank, across the Luh
     luh('bilozerka', 106, 126, [0, 8], 'right'), // the Bilozerka lake and river, left bank, south
     luh('molochniVody', 164, 112, [-6, 8], 'left'), // the Molochna, far east toward the sea of Azov
   ],

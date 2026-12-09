@@ -32,6 +32,11 @@
   color: var(--ui-desc);
 }
 
+/* A closed net is one line with no button: the boards' own padding (an idle squad's card takes its button's height). */
+.card[data-net='closed'] {
+  padding-block: calc(4 * var(--px));
+}
+
 /* A free net's choice: its тоні under the card's line, across the card. */
 .card[data-choosing] {
   flex-wrap: wrap;
