@@ -24,7 +24,9 @@ import { applyPrestige } from '../../core/systems/prestige.ts';
 import { formatShortDuration } from '../../i18n/index.ts';
 import { loadLandStrings } from '../../i18n/lands.ts';
 import { sameView, useDispatchWith, useGame, useGameReader } from '../hooks/useGame.ts';
+import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
+import skin from '../skin.module.css';
 import { INTERNAL, RESETTLE_ROW_KEYS } from '../resettleRows.ts';
 import { ConfirmWindow } from './ConfirmWindow.tsx';
 import { Icon } from './Icon.tsx';
@@ -74,6 +76,7 @@ function Condition({
   need,
   met,
   detail,
+  hint,
 }: {
   readonly label: string;
   readonly have: number;
@@ -81,6 +84,8 @@ function Condition({
   readonly met: boolean;
   /** The lowest building and its level, or the count (null once met). */
   readonly detail: string;
+  /** How the condition moves, when no lead goes to it (the land's own goal: storms, catch). */
+  readonly hint?: string;
 }) {
   const { t } = useText();
   const now = Math.min(have, need);
@@ -95,6 +100,7 @@ function Condition({
         aria-valuemax={need}
         aria-valuenow={now}
         aria-valuetext={met ? t('kray.bloom.done') : detail}
+        // A custom property: React's style type has no `--*` keys, so the object is cast (the value is a plain string).
         style={{ '--p': String(need > 0 ? now / need : 1) } as CSSProperties}
       >
         <span className={styles.fill} />
@@ -105,7 +111,10 @@ function Condition({
           <span>{t('kray.bloom.done')}</span>
         </p>
       ) : (
-        <p className={styles.meta}>{detail}</p>
+        <>
+          <p className={styles.meta}>{detail}</p>
+          {hint !== undefined && <p className={styles.desc}>{hint}</p>}
+        </>
       )}
     </li>
   );
@@ -146,6 +155,9 @@ function Bloom({ v, onTarget }: { readonly v: KrayView; readonly onTarget: KrayT
           need={goalNeed}
           met={v.goalMet}
           detail={t('kray.bloom.of', { have: goalHave, need: goalNeed })}
+          hint={
+            g.kind === 'storms' ? t('kray.bloom.hint.storms', { level: g.windmillLevel }) : t('kray.bloom.hint.catch')
+          }
         />
       </ul>
       {!(v.farmMet && v.sichMet) && (
@@ -208,17 +220,48 @@ const LINES: readonly Lines[] = RESETTLE_LINES.flatMap((l) => {
   return key === INTERNAL ? [] : [{ side: l.side, key }];
 });
 
+const STAYS = LINES.filter((l) => l.side !== 'resets');
+const RESETS = LINES.filter((l) => l.side === 'resets');
+
+/**
+ * The window's summary (U1): what starts anew first — the loss the player confirms — then what stays, each a flow of
+ * names joined by dots (skin `dotList`: a wrapped line never starts or ends with a dot), short enough that «Почнеться
+ * заново» stands above the buttons at 360 larger text.
+ */
+function Flow() {
+  const { t } = useText();
+  const group = (title: string, side: string, lines: readonly Lines[]) => (
+    <div className={styles.group}>
+      <h3 className={styles.sub}>{title}</h3>
+      <p className={[styles.flow, skin.dotList].join(' ')} data-side={side}>
+        <span className={skin.dotRow}>
+          {lines.map((l, i) => (
+            <span key={l.key} className={skin.dotItem}>
+              {i > 0 && <span className={skin.dotSep}> · </span>}
+              {l.side === 'credited' ? t('kray.move.credited', { name: t(l.key) }) : t(l.key)}
+            </span>
+          ))}
+        </span>
+      </p>
+    </div>
+  );
+  return (
+    <div className={styles.summary}>
+      {group(t('kray.move.resets'), 'resets', RESETS)}
+      {group(t('kray.move.stays'), 'stays', STAYS)}
+    </div>
+  );
+}
+
 /** «Залишиться / Почнеться заново» (П2): every named `RESETTLE` row; a credited one stays, paid out first. */
 function Summary() {
   const { t } = useText();
-  const stays = LINES.filter((l) => l.side !== 'resets');
-  const resets = LINES.filter((l) => l.side === 'resets');
   return (
     <div className={styles.summary}>
       <div>
         <h3 className={styles.sub}>{t('kray.move.stays')}</h3>
         <ul className={styles.lines} data-side="stays">
-          {stays.map((l) => (
+          {STAYS.map((l) => (
             <li key={l.key}>{l.side === 'credited' ? t('kray.move.credited', { name: t(l.key) }) : t(l.key)}</li>
           ))}
         </ul>
@@ -226,7 +269,7 @@ function Summary() {
       <div>
         <h3 className={styles.sub}>{t('kray.move.resets')}</h3>
         <ul className={styles.lines} data-side="resets">
-          {resets.map((l) => (
+          {RESETS.map((l) => (
             <li key={l.key}>{t(l.key)}</li>
           ))}
         </ul>
@@ -250,6 +293,8 @@ function Resettle() {
   }, []);
   const can = v.blocked === null;
   const to = v.to;
+  // Turned pressable (the Bloom came while the tab is open): one hop, as a buy button (SPEC §6.7; none under less motion).
+  const hop = useHop<HTMLButtonElement>(can, null);
   // The next land's strings from the Bloom on (M5-15): the move then shows its land at once, never raw keys.
   useEffect(() => {
     if (can && to !== null) loadLandStrings(to).catch(logLandStrings);
@@ -276,6 +321,7 @@ function Resettle() {
           </p>
         )}
         <button
+          ref={hop}
           type="button"
           className={styles.move}
           disabled={!can}
@@ -304,7 +350,7 @@ function Resettle() {
         >
           <p className={styles.gain}>{t('kray.confirm.regalia', { count: v.regalia })}</p>
           {chest !== '' && <p>{chest}</p>}
-          <Summary />
+          <Flow />
         </ConfirmWindow>
       )}
     </section>

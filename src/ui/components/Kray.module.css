@@ -93,6 +93,7 @@
 }
 
 .sub {
+  margin: 0;
   font-size: inherit;
   font-weight: normal;
   color: var(--ui-heading);
@@ -103,13 +104,18 @@
   gap: calc(4 * var(--px));
 }
 
-/* Also inside the confirmation window, whose body sets its own paragraph margins. */
-.summary h3,
-.summary ul {
+/* The window's flow (U1): a heading and its names, close together; the window's body grid spaces the groups. */
+.group {
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+
+.flow {
   margin: 0;
 }
 
 .lines {
+  margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
@@ -189,6 +195,34 @@
 .lead:active,
 .move:active:not(:disabled) {
   transform: translateY(var(--press-y));
+}
+
+/* Turned pressable: the buy buttons' one hop (Rows.module.css), whole logical px; `translate`, so a press still adds. */
+.move[data-hop] {
+  animation: hop var(--hop-ms) both;
+}
+
+@keyframes hop {
+  0% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  20% {
+    translate: 0 calc(-1 * var(--hop-y));
+    animation-timing-function: steps(1, end);
+  }
+  60% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  85%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+:global([data-motion='reduced']) .move[data-hop] {
+  animation: none;
 }
 
 .move:disabled {

@@ -41,6 +41,8 @@
   "kray.bloom.lowest": "Lowest — {name}: {level} of {need}",
   "kray.bloom.of": "{have} of {need}",
   "kray.bloom.done": "Done",
+  "kray.bloom.hint.storms": "Storms come on their own: keep the windmill at level {level}+ and each one weathered counts.",
+  "kray.bloom.hint.catch": "The nets bring the catch: set them on a fishing ground and haul them when they are ready.",
   "kray.bloom.go": "To the lowest building",
   "kray.move.title": "Resettling",
   "kray.move.to": "Next — {land}",

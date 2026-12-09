@@ -6,7 +6,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KRAY_OPENS, PRESTIGE, RESETTLE } from '../../../src/content/prestige.ts';
+import { landOf, LANDS } from '../../../src/content/lands.ts';
 import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
+import { AREA_TABLES } from '../i18n/tables.ts';
 import { resettleView } from '../../../src/core/kray-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
@@ -73,6 +75,25 @@ describe('«Край» lock (Q10)', () => {
     expect(description(move)).toBe('Спершу — Розквіт краю');
   });
 
+  it('the land’s own goal unmet: a line says how it moves (no lead goes to it); met, the line goes', async () => {
+    const s = withChurch(presetState('showcase', 1, T0));
+    const goal = landOf('khortytsia').bloomGoal;
+    const hint = t('uk', 'kray.bloom.hint.storms', { level: goal.windmillLevel });
+    const store = mount(s);
+    fireEvent.click(krayTab());
+    await screen.findByRole('heading', { name: 'Хортиця' });
+    expect(screen.getByText(hint)).toBeDefined();
+    const v = store.getState().village;
+    if (v.id !== 'khortytsia') throw new Error('test setup: land 1 expected');
+    act(() => {
+      store.replace({
+        ...store.getState(),
+        village: { ...v, mechanic: { ...v.mechanic, stormsSurvived: goal.storms } },
+      });
+    });
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
   it('a tap on «До найнижчої будівлі» leads to that row on «Хутір»', async () => {
     mount(withChurch(presetState('showcase', 1, T0)));
     fireEvent.click(krayTab());
@@ -99,6 +120,8 @@ describe('resettling from «Край» (П1, П2; ADR 018)', () => {
     // M5-09 input (b): every named row stands in the window's summary, on its side.
     const shown = dialog.textContent;
     for (const key of Object.values(RESETTLE_ROW_KEYS)) if (key !== INTERNAL) expect(shown).toContain(t('uk', key));
+    // What starts anew comes first: the loss the player confirms (ui-review U1).
+    expect(dialog.querySelector('[data-side]')?.getAttribute('data-side')).toBe('resets');
     const resets = dialog.querySelector('[data-side="resets"]')?.textContent ?? '';
     for (const [field, rule] of Object.entries(RESETTLE)) {
       const key = RESETTLE_ROW_KEYS[field as keyof typeof RESETTLE];
@@ -213,5 +236,22 @@ describe('«Вниз за пороги» leads to «Край» (M5-15)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('tab', { name: /Край/ }).getAttribute('aria-selected')).toBe('true');
     expect(await screen.findByRole('heading', { name: 'Хортиця' })).toBeDefined();
+  });
+});
+
+describe('«Край» strings per land (review nit)', () => {
+  it('every land has its era, its mechanic, its passive and its Bloom goal hint in uk and en', () => {
+    for (const lang of ['uk', 'en'] as const) {
+      const table = AREA_TABLES.prestige?.[lang] ?? {};
+      for (const land of LANDS) {
+        const keys = [
+          `kray.land.era.${land.id}`,
+          `kray.land.mechanic.${land.mechanic.kind}`,
+          `kray.land.passive.${land.passive.kind}`,
+          `kray.bloom.hint.${land.bloomGoal.kind}`,
+        ];
+        for (const key of keys) expect(typeof table[key], `${lang}: ${key}`).toBe('string');
+      }
+    }
   });
 });
