@@ -319,13 +319,15 @@
   flex: none;
 }
 
-.listPage > :last-child {
-  flex: 1 1 0;
+/* A lazy block over the rows («Сіті» of land 2, «Походи»; M5-17 review) holds about one closed card while its chunk
+   loads, so the rows are not shoved down as it pops in; a list or block taller than that is untouched. CSS only: no
+   wrapper in the start chunk. */
+.listPage > :first-child {
+  min-height: calc(28 * var(--px));
 }
 
-/* The «Сіті» block's place on «Хутір» of land 2 (M5-17): about one closed net's card while its chunk loads. */
-.netsSlot {
-  min-height: calc(28 * var(--px));
+.listPage > :last-child {
+  flex: 1 1 0;
 }
 
 .list {
