@@ -106,5 +106,9 @@
   "kray.legacy.buy": "Learn {name}, rank {rank}, {price}",
   "kray.lands.gloryZero": "{value} glory",
   "kray.lands.claimed": "Tribute claimed: +{value} glory",
-  "kray.legacy.switchNoteOff": "Turn it on, and the steward buys the cheapest building again while the game is open."
+  "kray.legacy.switchNoteOff": "Turn it on, and the steward buys the cheapest building again while the game is open.",
+  "kray.lands.view": "View",
+  "kray.lands.viewLabel": "View the land: {name}",
+  "kray.view.note": "The land of the kin as it stood on its Bloom day. Only to look at.",
+  "kray.view.back": "Go back"
 }

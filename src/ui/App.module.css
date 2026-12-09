@@ -22,6 +22,16 @@
   pointer-events: auto;
 }
 
+/* A land of the kin on view (M5-19): the layer is inert, the HUD (its first child) muted, the sheet out of sight —
+   laid out as under the map, so it stands where it was on «Повернутися». */
+.layer[data-view] > :first-child {
+  filter: brightness(0.6) saturate(0.5);
+}
+
+.layer[data-view] > :not(:first-child) {
+  visibility: hidden;
+}
+
 /* Where the lazy raid chest stands (M5-02): the same box as `.ui`, so the chest's own backdrop lies as before; no
    paint of its own (the backdrop's scrim is translucent). Takes taps for a loading line or a retry. */
 .chestSlot {
@@ -37,6 +47,22 @@
   inset: 0;
   pointer-events: auto;
   background: var(--ui-panel);
+}
+
+/* Where the land view's board stands (M5-19, a lazy chunk): the foot of the screen inside the windows' gutter, over
+   the world it shows; the slot lets every tap through to the world (pan, zoom), only the board takes them. */
+.viewSlot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: end center;
+  padding: calc(env(safe-area-inset-top) + 12 * var(--px)) calc(env(safe-area-inset-right) + 12 * var(--px))
+    calc(env(safe-area-inset-bottom) + 12 * var(--px)) calc(env(safe-area-inset-left) + 12 * var(--px));
+}
+
+.viewSlot > * {
+  pointer-events: auto;
 }
 
 /* Where a «Ще» page's window renders (UI-12, ui/pageWindow.ts): outside the inert layer, laid out like the other
