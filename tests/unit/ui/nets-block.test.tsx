@@ -140,6 +140,25 @@ describe('the «Сіті» block (M5-17)', () => {
     expect(document.querySelector('[data-nets] [role="status"]')?.textContent).toContain('Витягнуто');
   });
 
+  it('a hauled net comes back free with its тоні folded: the choice made before the set does not reopen', async () => {
+    const s0 = moved(7);
+    const { store } = mount({ ...s0, story: { seen: [...s0.story.seen, ...LUH_BEATS] } });
+    fireEvent.click(within(await card(1)).getByRole('button', { name: 'Сіть 1: обрати тоню' }));
+    fireEvent.click(within(await card(1)).getByRole('button', { name: /^Поставити сіть 1: Тоня на 1 год/u }));
+    const slot = netsOf(store.getState()).slots[0];
+    if (slot?.kind !== 'set') throw new Error('net not set');
+    act(() => {
+      store.tick(slot.net.until + SEC);
+    });
+    fireEvent.click(within(await card(1)).getByRole('button', { name: /^Витягти сіть 1/u }));
+    const free = await card(1);
+    expect(free.dataset['net']).toBe('idle');
+    expect(within(free).queryByRole('list', { name: 'Тоні для сіті 1' })).toBeNull();
+    expect(within(free).getByRole('button', { name: 'Сіть 1: обрати тоню' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+  });
+
   it('rounds the catch only on screen: a net’s to a tenth, the total down to whole fish', async () => {
     const s = moved(5);
     const net = { tone: 'h2', setAt: s.time.lastSeen, until: s.time.lastSeen + 2 * 3600 * SEC, catch: 3.46 } as const;

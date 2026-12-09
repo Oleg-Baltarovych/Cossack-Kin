@@ -168,6 +168,8 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
   const titleId = useId();
   const tonesId = useId();
   const [choosing, setChoosing] = useState(false);
+  // The choice belongs to a free net: once it is set, the тоні fold, so a net hauled back free starts closed again.
+  if (choosing && v.kind !== 'idle') setChoosing(false);
   // The тоні open under the card: the whole card (with them) scrolls into the sheet's list — at half they fall below it.
   const cardRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
