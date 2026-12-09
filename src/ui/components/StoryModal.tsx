@@ -18,10 +18,17 @@ import { Portrait } from './Portrait.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './StoryModal.module.css';
 
+/** The lead button's words by where it leads. */
+const LEAD_KEY: Readonly<Record<StoryLead['kind'], string>> = {
+  hero: 'story.toHero',
+  kray: 'story.toKray',
+  nets: 'story.toNets',
+};
+
 export interface StoryModalProps {
   readonly beat: ShownBeat;
   readonly onClose: () => void;
-  /** «До героя» / «До Краю»: after the window closed, lead the sheet there (absent: no such button). */
+  /** «До героя» / «До Краю» / «До сітей»: after the window closed, lead the sheet there (absent: no such button). */
   readonly onLead?: ((lead: StoryLead) => void) | undefined;
 }
 
@@ -99,7 +106,7 @@ export function StoryModal({ beat, onClose, onLead }: StoryModalProps) {
                 onLead?.(lead);
               }}
             >
-              {t(lead.kind === 'hero' ? 'story.toHero' : 'story.toKray')}
+              {t(LEAD_KEY[lead.kind])}
             </button>
           )}
           {/* Gold only when the beat granted something (its claim); a plain «Гаразд» is a raised control (ADR 014). */}

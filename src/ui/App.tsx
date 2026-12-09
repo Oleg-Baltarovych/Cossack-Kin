@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
+import { isNetsVillage } from '../core/systems/village-mechanics/nets.ts';
 import { startAutosave } from '../platform/autosave.ts';
 import { chunksLoaded } from '../platform/chunkReload.ts';
 import { webHaptics } from '../platform/haptics.ts';
@@ -36,7 +37,7 @@ import { useWorld, type StartWorld } from './hooks/useWorld.ts';
 import { lessMotion, onMotionChange } from './motion.ts';
 import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pageWindow.ts';
 import { appPrefs } from './prefs.ts';
-import { preloadRaidUi, RAID_CHEST } from './raidChunks.ts';
+import { preloadNetsUi, preloadRaidUi, RAID_CHEST } from './raidChunks.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { raidAlertText } from './raidText.ts';
 import { SourcesContext, type HudTopic } from './sources.ts';
@@ -51,6 +52,7 @@ const RAID_MAP = retryable<RaidMapProps>(() =>
 );
 
 const selectFirstBuy = (s: GameState): boolean => firstBuyTarget(s) !== null;
+const selectNets = (s: GameState): boolean => isNetsVillage(s.village);
 
 export function App({ game }: { game: Game }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -226,16 +228,21 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   // The raid UI's chunks (M5-02): fetched once the world is ready, so they never compete with its code and atlases;
   // without a world (it failed or is slow) after `RAID_UI_PRELOAD.fallbackMs`. A tap before then shows the slot's
   // loading line, then the block.
+  const inNets = useGame(selectNets);
   useEffect(() => {
-    if (world) {
+    const preload = (): void => {
       void preloadRaidUi();
+      if (inNets) void preloadNetsUi();
+    };
+    if (world) {
+      preload();
       return undefined;
     }
-    const timer = setTimeout(() => void preloadRaidUi(), RAID_UI_PRELOAD.fallbackMs);
+    const timer = setTimeout(preload, RAID_UI_PRELOAD.fallbackMs);
     return () => {
       clearTimeout(timer);
     };
-  }, [world]);
+  }, [world, inNets]);
   // Esc and «Назад» close the top window (the stack the windows register on); the browser's Back is guarded only while
   // one is open (UI-04, Q14).
   useEffect(connectAppBack, []);
@@ -250,9 +257,9 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   );
   // What the sheet is led to from here (M4-16): a new object per request.
   const [lead, setLead] = useState<Lead | null>(null);
-  // A story window's way on: «До героя» (M4-16) or a Bloom's «До Краю» (M5-15) — chosen as a press on the tab would.
+  // A story window's way on: «До героя» (M4-16), «До сітей» (M5-17), or a Bloom's «До Краю» (M5-15) — as a tab press.
   const toStoryLead = useCallback((l: StoryLead) => {
-    setLead(l.kind === 'hero' ? l : { kind: 'tab', tab: 'kray' });
+    setLead(l.kind === 'kray' ? { kind: 'tab', tab: 'kray' } : { ...l });
   }, []);
   // The HUD's gear (UI-08): «Ще» › its settings (the «Ще» pages and the settings page come in UI-11/UI-12).
   const toSettings = useCallback(() => {

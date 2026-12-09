@@ -1,0 +1,110 @@
+/* The «Сіті» block over the farm list of land 2 (plan M5-17): the «Походи» block's board, cards and buttons
+   (Raids.module.css) plus what only the nets have — the catch, the water line, the next step, and a free net's тоні.
+   Panel imports this sheet (the lazy chunk's host, ui.md: it loads before the skin). Sizes in whole logical px. */
+
+.total {
+  color: var(--ui-body);
+  white-space: nowrap;
+}
+
+/* The water now · when it turns: the cards' padding, under the heading line. */
+.water,
+.next {
+  margin: 0;
+  padding: 0 calc(6 * var(--px)) calc(3 * var(--px));
+}
+
+.level {
+  color: var(--ui-heading);
+}
+
+/* «за 25 хвилин — Висока вода» / «Тримається щонайменше …» may wrap at larger text; its dot stays with it. Scoped by
+   the line so it outranks the skin's `dotItem`, which loads later. */
+.water .ahead {
+  min-width: 0;
+  white-space: normal;
+  color: var(--ui-desc);
+}
+
+.next {
+  color: var(--ui-desc);
+}
+
+/* A free net's choice: its тоні under the card's line, across the card. */
+.card[data-choosing] {
+  flex-wrap: wrap;
+  padding-bottom: calc(4 * var(--px));
+}
+
+.choice {
+  flex: 1 1 100%;
+  display: grid;
+  gap: calc(4 * var(--px));
+}
+
+.tones {
+  display: grid;
+  gap: calc(3 * var(--px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A тоня: its name and preview on the left (wrapping in their column), «Поставити» beside them. */
+.tone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(6 * var(--px));
+}
+
+.toneText {
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+
+.toneText > p {
+  margin: 0;
+}
+
+.honest {
+  margin: 0;
+  color: var(--ui-desc);
+}
+
+/* «Поставити» (the gold rule for several buys, ui.md): a compact raised wood control in a 1-px gold rim with light
+   words; off — flat, the reason on its left. */
+.set {
+  min-width: calc(88 * var(--px));
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  font: inherit;
+  font-variant-ligatures: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-buy);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.set:active:not(:disabled) {
+  transform: translateY(var(--press-y));
+}
+
+:global([data-motion='reduced']) .set:active:not(:disabled) {
+  transform: none;
+}
+
+.set:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+  cursor: default;
+}
+
+.set:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}

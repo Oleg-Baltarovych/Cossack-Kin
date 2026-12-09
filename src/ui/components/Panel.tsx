@@ -45,6 +45,7 @@ import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
 import { bestBuy, nearestShort } from '../../core/hint-selectors.ts';
 import { firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
+import { isNetsVillage } from '../../core/systems/village-mechanics/nets.ts';
 import { sameView, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lessMotion } from '../motion.ts';
@@ -53,6 +54,7 @@ import { useBackClose } from '../backStack.ts';
 import { QuestStrip } from './QuestStrip.tsx';
 // The «Походи» block is a lazy chunk (M5-02); its sheet stays here, in the start CSS order (ui/raidChunks.ts).
 import './Raids.module.css';
+import './Nets.module.css';
 import type { MoreMenuProps, MorePage } from './MoreMenu.tsx';
 import { FarmRow, HireRow, ListFloor, SichRow } from './Rows.tsx';
 import { FrameArt } from './FrameArt.tsx';
@@ -62,7 +64,7 @@ import type { CultureTabProps, OpenNode } from './Culture.tsx';
 import type { KrayTabProps } from './Kray.tsx';
 import type { QuestsPageProps } from './QuestsPage.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
-import { RAIDS_BLOCK } from '../raidChunks.ts';
+import { NETS_BLOCK, RAIDS_BLOCK } from '../raidChunks.ts';
 
 // The «Культура» tab is its own chunk (M4-13): the start scripts stay under `check:dist`'s budget (startup.spec), and
 // the tab is never the first thing on screen. Its red dot and lock (core `tabMarks`) stay here, in the start chunk.
@@ -125,6 +127,8 @@ export interface PanelProps {
 export type Lead =
   | { readonly kind: 'hero'; readonly id: HeroId }
   | { readonly kind: 'firstBuy' }
+  /** Land 2's start beat (M5-17): the «Сіті» block's first card, lit and focused. */
+  | { readonly kind: 'nets' }
   /** The HUD's gear (UI-08, UI-11): «Ще» › the Settings page (full height), its region focused. */
   | { readonly kind: 'settings' }
   /**
@@ -194,7 +198,8 @@ function modeText(mode: BuyMode, t: Text['t']): string {
  * What a reveal lights in a list (`data-target`): a building's row, the hire row, a raid slot's card, a hero's card,
  * a culture node.
  */
-type RowKey = PlotBuilding | 'hire' | 'settings' | `raid.${string}` | `hero.${HeroId}` | `node.${CultureNodeId}`;
+type RowKey =
+  PlotBuilding | 'hire' | 'settings' | `raid.${string}` | `net.${string}` | `hero.${HeroId}` | `node.${CultureNodeId}`;
 
 /** Why a quest's target cannot be taken yet (said instead of «lit»): a Sich building's unlock, a culture branch's. */
 type Lock = { readonly kind: 'sich'; readonly unlock: SichUnlock } | { readonly kind: 'branch'; readonly key: string };
@@ -242,6 +247,8 @@ function aimOf(target: QuestTarget): Aim | null {
       return { ...QUEST_AIM, tab: 'sich', key: 'hire', building: null, locked: null };
     case 'raid':
       return { ...QUEST_AIM, tab: 'sich', key: `raid.${String(target.slot)}`, building: null, locked: null };
+    case 'nets':
+      return { ...QUEST_AIM, tab: 'farm', key: `${NET_KEY}${String(target.slot)}`, building: null, locked: null };
     case 'culture': {
       const locked = target.locked && ({ kind: 'branch', key: branchLockKey(target.id) } as const);
       return { ...QUEST_AIM, full: true, tab: 'culture', key: `node.${target.id}`, building: null, locked };
@@ -265,6 +272,9 @@ const SETTINGS_AIM: Aim = {
   full: true,
   focus: true,
 };
+
+/** «До сітей»'s aim (M5-17, land 2's start beat): the first net's card at half, lit and focused. */
+const NETS_AIM: Aim = { ...QUEST_AIM, tab: 'farm', key: 'net.0', building: null, locked: null, focus: true };
 
 /** «До героя»'s aim (M4-16): the hero's card at half, lit and focused. */
 const heroAim = (id: HeroId): Aim => ({
@@ -304,9 +314,21 @@ const isRaidKey = (key: RowKey): key is `raid.${string}` => key.startsWith(RAID_
 /** The raid slot a key lights, or null. */
 const raidSlotOf = (key: RowKey | null): number | null =>
   key !== null && isRaidKey(key) ? Number(key.slice(RAID_KEY.length)) : null;
+const NET_KEY = 'net.';
+const isNetKey = (key: RowKey): key is `net.${string}` => key.startsWith(NET_KEY);
+/** The net slot a key lights, or null. */
+const netSlotOf = (key: RowKey | null): number | null =>
+  key !== null && isNetKey(key) ? Number(key.slice(NET_KEY.length)) : null;
+const selectNets = (s: GameState): boolean => isNetsVillage(s.village);
 /** The building a key is the row of (the world outlines it), or null. */
 const buildingOf = (key: RowKey | null): PlotBuilding | null =>
-  key === null || key === 'hire' || key === 'settings' || isRaidKey(key) || isNodeKey(key) || isHeroKey(key)
+  key === null ||
+  key === 'hire' ||
+  key === 'settings' ||
+  isRaidKey(key) ||
+  isNetKey(key) ||
+  isNodeKey(key) ||
+  isHeroKey(key)
     ? null
     : key;
 
@@ -440,6 +462,8 @@ export function Panel({
   lead = null,
 }: PanelProps) {
   const [tab, setTab] = useState<Tab>('farm');
+  // Land 2's nets (M5-17): the «Сіті» block over the farm list, only in a land of the nets.
+  const nets = useGame(selectNets);
   // The «Ще» page on screen (UI-11, Q4): UI state only, dropped on leaving the tab; `from` = the page just left (its
   // menu entry takes the focus back).
   const [page, setPage] = useState<MorePage | null>(null);
@@ -690,6 +714,7 @@ export function Panel({
       return;
     }
     if (lead.kind === 'hero') setAim(heroAim(lead.id));
+    else if (lead.kind === 'nets') setAim({ ...NETS_AIM });
     // A new object per press: React bails out on the same reference, and a second press must lead again.
     else if (lead.kind === 'settings') setAim({ ...SETTINGS_AIM });
     else setGuide((g) => g ?? 'armed');
@@ -738,8 +763,16 @@ export function Panel({
     // «Культура», the «Ще» pages and the «Походи» block are lazy chunks (M4-13, UI-11, M5-02): their rows may come a
     // moment later — wait for them as for the sheet's height.
     const raid = isRaidKey(shown.key);
-    const waits = shown.tab === 'culture' || shown.page !== null || raid;
-    const marker = shown.page !== null ? `[data-page="${shown.page}"]` : raid ? '[data-raids]' : '[data-culture]';
+    const net = isNetKey(shown.key);
+    const waits = shown.tab === 'culture' || shown.page !== null || raid || net;
+    const marker =
+      shown.page !== null
+        ? `[data-page="${shown.page}"]`
+        : raid
+          ? '[data-raids]'
+          : net
+            ? '[data-nets]'
+            : '[data-culture]';
     let told = false;
     const tell = (row: HTMLElement | null): void => {
       if (told || !shown.half || shown.focus) return;
@@ -1042,6 +1075,7 @@ export function Panel({
           {/* A list page: the rows, then floor boards over the rest of the sheet (UI-10 art review). */}
           {tab === 'farm' && (
             <div className={styles.listPage}>
+              {nets && <LazySlot of={NETS_BLOCK} props={{ lit: netSlotOf(lit), current: netSlotOf(current) }} />}
               <FarmList mode={mode} marks={marks} />
               <ListFloor />
             </div>
