@@ -1,0 +1,22 @@
+{
+  "shop.sink.raidSlot.name": "A third raid squad",
+  "shop.sink.offlineHour.name": "An hour of offline limit",
+  "shop.sink.tailwind.name": "Tailwind",
+  "shop.sink.reroll.name": "Another daily quest",
+  "shop.product.noAds.name": "No ads",
+  "shop.product.starter.name": "Starter pack",
+  "shop.product.basketS.name": "Basket of pysanky",
+  "shop.product.basketM.name": "Large basket of pysanky",
+  "shop.product.basketL.name": "Chest of pysanky",
+  "shop.set.starter.name": "Festive rushnyk and banner",
+  "shop.set.khortytsia.name": "Festive khutir",
+  "shop.set.velykyi-luh.name": "Fishers' feast",
+  "shop.cosmetic.starter.rushnyk.name": "Festive rushnyk on the house",
+  "shop.cosmetic.starter.banner.name": "Crimson banner",
+  "shop.cosmetic.khortytsia.banner.name": "Festive banner of the Sich",
+  "shop.cosmetic.khortytsia.windmill.name": "Wreath on the windmill",
+  "shop.cosmetic.khortytsia.tavern.name": "Rushnyky on the tavern",
+  "shop.cosmetic.velykyi-luh.banner.name": "Fishers' banner",
+  "shop.cosmetic.velykyi-luh.boatyard.name": "Ribbons on the boats",
+  "shop.cosmetic.velykyi-luh.ferry.name": "Wreaths on the ferry"
+}

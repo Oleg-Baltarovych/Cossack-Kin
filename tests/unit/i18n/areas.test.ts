@@ -16,6 +16,8 @@ const AREAS = {
   about: () => import('../../../src/i18n/areas/about.ts'),
   'land.velykyi-luh': () => import('../../../src/i18n/areas/land.velykyi-luh.ts'),
   prestige: () => import('../../../src/i18n/areas/prestige.ts'),
+  daily: () => import('../../../src/i18n/areas/daily.ts'),
+  shop: () => import('../../../src/i18n/areas/shop.ts'),
 } as const;
 type Area = keyof typeof AREAS;
 const AREA_IDS = Object.keys(AREAS) as Area[];

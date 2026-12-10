@@ -144,4 +144,5 @@ export const KHORTYTSIA: LandDef<'khortytsia'> = {
   // A new game (plan M1-04): enough ducats for the first field at once — the first purchase well inside 15 s. Гіпотеза.
   start: { ducats: 10 },
   sichSpecial: { nameKey: 'sich.special.khortytsia.name', descKey: 'sich.special.khortytsia.desc' },
+  fairBuilding: 'fair',
 };

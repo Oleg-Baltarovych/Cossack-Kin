@@ -1,5 +1,7 @@
 // Every string table of the game (M5-02): the start tables (`uk`, `en`) and each lazy area's own (`addStrings` in its
 // chunk: «Налаштування», the raids, «Культура», «Про гру»; a land's, ADR 019). Content tests read a key wherever it lives.
+import enDaily from '../../../src/i18n/locales/daily.en.json';
+import ukDaily from '../../../src/i18n/locales/daily.uk.json';
 import enAbout from '../../../src/i18n/locales/about.en.json';
 import ukAbout from '../../../src/i18n/locales/about.uk.json';
 import enCulture from '../../../src/i18n/locales/culture.en.json';
@@ -11,6 +13,8 @@ import ukPrestige from '../../../src/i18n/locales/prestige.uk.json';
 import enTable from '../../../src/i18n/locales/en.json';
 import enRaids from '../../../src/i18n/locales/raids.en.json';
 import ukRaids from '../../../src/i18n/locales/raids.uk.json';
+import enShop from '../../../src/i18n/locales/shop.en.json';
+import ukShop from '../../../src/i18n/locales/shop.uk.json';
 import enSettings from '../../../src/i18n/locales/settings.en.json';
 import ukSettings from '../../../src/i18n/locales/settings.uk.json';
 import ukTable from '../../../src/i18n/locales/uk.json';
@@ -29,6 +33,9 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   'land.velykyi-luh': { uk: ukLuh, en: enLuh },
   // M5-05 (ADR 018): the legacy tree and the resettle summary rows (the lazy «Край» tab).
   prestige: { uk: ukPrestige, en: enPrestige },
+  // M8-03: daily/weekly quest titles (the lazy «Календар» and quest sections) and the lazy «Крамниця».
+  daily: { uk: ukDaily, en: enDaily },
+  shop: { uk: ukShop, en: enShop },
 };
 
 /** One language's every string: the start table and all area tables. */

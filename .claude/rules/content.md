@@ -13,7 +13,13 @@ paths:
 - Village files (`villages/<id>.ts`) hold: 8 buildings, plots, path graph, palette additions, mechanic config, music/ambience ids, sprite ids. Use `/new-village`.
 - Real-world culture (crafts, songs, sayings, names): public domain or own text only; record the source in `docs/content-sources.md`. No modern state symbols in the world (SPEC §16). No caricatured enemies.
 
+## Monetization (M8)
+- No money price anywhere in `src/` (`no-price-literals.test.ts`): Play's `formattedPrice` only. A product row holds its Play id, type and grants; pysanky prices are plain numbers.
+- Anything sold (sinks, products, cosmetic sets) grants only the kinds `monetization.test.ts` allows; never regalia, glory, levels, legacy, relics, raid chance, land access, Bloom, a permanent ×N (SPEC §4.2). Cosmetics carry no effect.
+- Content in a module the start imports (`quests.ts` pools) stays plain object literals (no helper calls) until start code reads it: unread literals tree-shake out of the start chunk (M8-03: +0 B); a module-level call may be kept. Check `dist/` for an id after a build.
+
 ## Frozen order (append only)
+- Daily/weekly pool ids, ad placements, sinks, products, cosmetic sets and items are append-only (shipped lists in their content tests).
 - Quest chain and chore ids/order are frozen: append only. Any insertion (like `khortytsia.raid1` in v4) needs its own index-shift migration like `003`.
 - New agent spawns go at the END of `KHORTYTSIA_AGENTS` (spawn index seeds the RNG: inserting earlier reshuffles every walk).
 - Never renumber a `PLOT_VARIANTS` key; options may grow, never shrink. A new add-on stays clear of every tier (`gen-variants.test.ts`) and is appended after the zone's other props.

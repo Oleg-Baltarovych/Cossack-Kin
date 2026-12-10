@@ -1,0 +1,22 @@
+{
+  "shop.sink.raidSlot.name": "Третій загін у похід",
+  "shop.sink.offlineHour.name": "Година до офлайн-ліміту",
+  "shop.sink.tailwind.name": "Попутний вітер",
+  "shop.sink.reroll.name": "Інше завдання дня",
+  "shop.product.noAds.name": "Без реклами",
+  "shop.product.starter.name": "Стартовий набір",
+  "shop.product.basketS.name": "Кошик писанок",
+  "shop.product.basketM.name": "Великий кошик писанок",
+  "shop.product.basketL.name": "Скриня писанок",
+  "shop.set.starter.name": "Святковий рушник і корогва",
+  "shop.set.khortytsia.name": "Святковий хутір",
+  "shop.set.velykyi-luh.name": "Рибальське свято",
+  "shop.cosmetic.starter.rushnyk.name": "Святковий рушник на хаті",
+  "shop.cosmetic.starter.banner.name": "Малинова корогва",
+  "shop.cosmetic.khortytsia.banner.name": "Святкова корогва Січі",
+  "shop.cosmetic.khortytsia.windmill.name": "Вінок на вітряку",
+  "shop.cosmetic.khortytsia.tavern.name": "Рушники на шинку",
+  "shop.cosmetic.velykyi-luh.banner.name": "Рибальська корогва",
+  "shop.cosmetic.velykyi-luh.boatyard.name": "Стрічки на човнах",
+  "shop.cosmetic.velykyi-luh.ferry.name": "Вінки на поромі"
+}

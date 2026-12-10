@@ -1,0 +1,94 @@
+{
+  "quest.daily.levels50.title": {
+    "one": "Buy {count} level",
+    "other": "Buy {count} levels"
+  },
+  "quest.daily.levels80.title": {
+    "one": "Buy {count} level",
+    "other": "Buy {count} levels"
+  },
+  "quest.daily.purchases20.title": {
+    "one": "Make {count} purchase",
+    "other": "Make {count} purchases"
+  },
+  "quest.daily.purchases25.title": {
+    "one": "Make {count} purchase",
+    "other": "Make {count} purchases"
+  },
+  "quest.daily.taps100.title": {
+    "one": "Tap {count} time",
+    "other": "Tap {count} times"
+  },
+  "quest.daily.tapIncome120.title": {
+    "one": "Earn {count} second of income by tapping",
+    "other": "Earn {count} seconds of income by tapping"
+  },
+  "quest.daily.hire5.title": {
+    "one": "Hire {count} Cossack",
+    "other": "Hire {count} Cossacks"
+  },
+  "quest.daily.raids2.title": {
+    "one": "Finish {count} raid",
+    "other": "Finish {count} raids"
+  },
+  "quest.daily.raid2.title": {
+    "one": "Send {count} raid",
+    "other": "Send {count} raids"
+  },
+  "quest.daily.culture2.title": {
+    "one": "Learn {count} culture rank",
+    "other": "Learn {count} culture ranks"
+  },
+  "quest.daily.hero1.title": {
+    "one": "Raise heroes by {count} level",
+    "other": "Raise heroes by {count} levels"
+  },
+  "quest.daily.nets3.title": {
+    "one": "Set {count} net",
+    "other": "Set {count} nets"
+  },
+  "quest.daily.hauls3.title": {
+    "one": "Haul in {count} net",
+    "other": "Haul in {count} nets"
+  },
+  "quest.weekly.levels300.title": {
+    "one": "Buy {count} level",
+    "other": "Buy {count} levels"
+  },
+  "quest.weekly.purchases100.title": {
+    "one": "Make {count} purchase",
+    "other": "Make {count} purchases"
+  },
+  "quest.weekly.tiers20.title": {
+    "one": "Reach {count} new building tier",
+    "other": "Reach {count} new building tiers"
+  },
+  "quest.weekly.taps1000.title": {
+    "one": "Tap {count} time",
+    "other": "Tap {count} times"
+  },
+  "quest.weekly.hire25.title": {
+    "one": "Hire {count} Cossack",
+    "other": "Hire {count} Cossacks"
+  },
+  "quest.weekly.raids10.title": {
+    "one": "Finish {count} raid",
+    "other": "Finish {count} raids"
+  },
+  "quest.weekly.culture5.title": {
+    "one": "Learn {count} culture rank",
+    "other": "Learn {count} culture ranks"
+  },
+  "quest.weekly.heroes3.title": {
+    "one": "Raise heroes by {count} level",
+    "other": "Raise heroes by {count} levels"
+  },
+  "quest.weekly.storms5.title": {
+    "one": "Weather {count} storm",
+    "other": "Weather {count} storms"
+  },
+  "quest.weekly.hauls20.title": {
+    "one": "Haul in {count} net",
+    "other": "Haul in {count} nets"
+  }
+}
