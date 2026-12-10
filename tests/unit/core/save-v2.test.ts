@@ -8,7 +8,8 @@ import { advance } from '../../../src/core/advance.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
-import { createInitialState, STATE_VERSION, validateState } from '../../../src/core/state.ts';
+import { createInitialState, STATE_VERSION } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 
 const T0 = 1_763_400_000_000;
 /** The v4 raid counters a current state carries next to the v2 ones (M3-04). */

@@ -11,7 +11,8 @@ import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
-import { createInitialState, STATE_VERSION, V4_RAID_SLOTS, validateState } from '../../../src/core/state.ts';
+import { createInitialState, STATE_VERSION, V4_RAID_SLOTS } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
 
 const T0 = 1_763_400_000_000;

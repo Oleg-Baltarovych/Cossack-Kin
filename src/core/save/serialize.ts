@@ -4,7 +4,8 @@
 // first (whatever else changed in a newer format, it is never mistaken for damage and overwritten) → exact envelope →
 // checksum → migration chain → `validateState`. It never throws.
 import { SAVE } from '../../content/numbers.ts';
-import { STATE_VERSION, validateState, type GameState } from '../state.ts';
+import { STATE_VERSION, type GameState } from '../state.ts';
+import { validateState } from './gate.ts';
 import { fnv1a32 } from './checksum.ts';
 import { migrate } from './migrations/index.ts';
 

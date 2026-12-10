@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { decodeSave, encodeSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
-import { validateState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 
 const DIR = 'tests/fixtures/saves';
 const fixtures = readdirSync(DIR)

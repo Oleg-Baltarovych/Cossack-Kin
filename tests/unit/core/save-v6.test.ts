@@ -19,13 +19,8 @@ import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
-import {
-  createInitialState,
-  freshVillage,
-  STATE_VERSION,
-  V6_NET_SLOTS,
-  validateState,
-} from '../../../src/core/state.ts';
+import { createInitialState, freshVillage, STATE_VERSION, V6_NET_SLOTS } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 
 const T0 = 1_763_400_000_000;
 const MIN = 60_000;

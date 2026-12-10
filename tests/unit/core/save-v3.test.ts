@@ -9,7 +9,8 @@ import { CHORES, QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { decodeSave } from '../../../src/core/save/serialize.ts';
-import { createInitialState, STATE_VERSION, validateState, type GameState } from '../../../src/core/state.ts';
+import { createInitialState, STATE_VERSION, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { chainQuest, dayAt } from '../../../src/core/systems/quests.ts';
 
 const T0 = 1_763_400_000_000;

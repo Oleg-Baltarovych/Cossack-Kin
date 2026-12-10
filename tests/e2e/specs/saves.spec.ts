@@ -2,7 +2,8 @@
 // reload, a damaged save is explained. No debug preset here — presets play in memory — so the page loads the save.
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { validateState, type GameState } from '../../../src/core/state.ts';
+import { type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { closeWelcome } from '../helpers/story.ts';
 import { waitReady } from '../helpers/world.ts';

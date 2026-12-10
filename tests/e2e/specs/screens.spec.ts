@@ -10,7 +10,7 @@ import { dayCycle } from '../../../src/render/atmosphere/dayCycle.ts';
 import { shaftLevel } from '../../../src/render/atmosphere/rays.ts';
 import { framedY, split } from '../../../src/render/camera.ts';
 import { horizonY } from '../../../src/render/layers/Layer.ts';
-import { validateState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { checkPixelGrid } from '../helpers/pixelGrid.ts';
 import { decodePng, encodePng, type RgbaImage } from '../../../tools/lib/png.ts';

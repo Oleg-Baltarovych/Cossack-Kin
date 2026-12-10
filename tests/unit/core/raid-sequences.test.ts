@@ -13,7 +13,8 @@ import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { applyOffline, resume, tick } from '../../../src/core/offline.ts';
 import { createRng, next, type Rng } from '../../../src/core/rng.ts';
-import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;

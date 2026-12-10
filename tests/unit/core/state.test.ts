@@ -6,13 +6,8 @@ import { SAVE_MAX_EXPONENT } from '../../../src/content/numbers.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { Big } from '../../../src/core/big.ts';
-import {
-  createInitialState,
-  MAX_DATE_MS,
-  STATE_VERSION,
-  validateState,
-  type GameState,
-} from '../../../src/core/state.ts';
+import { createInitialState, STATE_VERSION, type GameState } from '../../../src/core/state.ts';
+import { MAX_DATE_MS, validateState } from '../../../src/core/save/gate.ts';
 import { createCosmeticRng } from '../../../src/render/clock.ts';
 
 const NOW = 1_763_400_000_000;

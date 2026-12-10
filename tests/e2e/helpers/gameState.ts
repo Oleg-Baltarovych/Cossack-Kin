@@ -1,7 +1,8 @@
 // The live game's state and the stored slots, for specs that compare them (settings flows, transfers).
 import type { Page } from '@playwright/test';
 import { chooseSave } from '../../../src/core/save/load.ts';
-import { validateState, type GameState } from '../../../src/core/state.ts';
+import { type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 
 /** The page's game state through the dev/test hook, validated as a save would be. */
