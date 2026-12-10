@@ -57,6 +57,8 @@ export interface HudView {
   readonly kharch: number;
   readonly cossacks: number;
   readonly maxCossacks: number;
+  /** More Cossacks than places (an army carried into a new land, SPEC §3.6): the «Харч» chip's shortage mark. */
+  readonly overLimit: boolean;
   /** ArmyPower (SPEC §3.4) with every modifier («Пернач» included). */
   readonly power: number;
   /** Income bonus from defence, in percent (`defenceView`'s total). */
@@ -89,6 +91,7 @@ export function defenceView(state: GameState): DefenceView {
 
 export function hudView(state: GameState): HudView {
   const mods = collectModifiers(state, state.time.lastSeen);
+  const limit = maxCossacks(state);
   return {
     ducats: state.currencies.ducats,
     glory: state.currencies.glory,
@@ -96,7 +99,8 @@ export function hudView(state: GameState): HudView {
     gloryPerSec: gloryRate(state, mods),
     kharch: kharch(state),
     cossacks: state.army.infantry,
-    maxCossacks: maxCossacks(state),
+    maxCossacks: limit,
+    overLimit: state.army.infantry > limit,
     // = the raid board's power (steady mods): the wind moves only the windmill's income, never powerMult.
     power: armyPower(state, mods),
     defencePct: defenceView(state).incomePct,

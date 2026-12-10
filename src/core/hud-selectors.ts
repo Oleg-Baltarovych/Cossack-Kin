@@ -21,6 +21,8 @@ export interface KharchView {
   readonly hireLimit: number;
   /** Cossacks the hire can still take (0 when every place is taken). */
   readonly freePlaces: number;
+  /** More Cossacks than places: an army carried into a new land (SPEC §3.6) — the hire waits for the kharch (M5-21). */
+  readonly overLimit: boolean;
   /** Kharch still missing for one more food place (1…perCossack). */
   readonly toNextPlace: number;
   /** The buildings that give kharch, in content order. */
@@ -54,6 +56,7 @@ export function kharchView(state: GameState): KharchView {
     kurinPlaces: hireLimit - foodPlaces,
     hireLimit,
     freePlaces: Math.max(0, hireLimit - cossacks),
+    overLimit: cossacks > hireLimit,
     toNextPlace: per - (produced % per),
     foodBuildings: foodBuildings(landOf(state.village.id)),
   };

@@ -82,8 +82,15 @@ function Kharch({ onTab }: Pick<HudExplainProps, 'onTab'>) {
       <p className={styles.now} data-row="status">
         {status}
       </p>
-      {/* More food is a way to a place only when every place is taken (otherwise nothing waits on it). */}
-      {v.freePlaces === 0 && (
+      {/* An army carried into a new land (SPEC §3.6) over its places: the hire waits for the kharch (M5-21 #2). */}
+      {v.overLimit && (
+        <p className={styles.now} data-row="over">
+          {t('ui.hud.kharch.carried')}
+        </p>
+      )}
+      {/* More food is a way to a place only when every place is taken (otherwise nothing waits on it) — and not over
+          the limit: the next place goes to a Cossack already here. */}
+      {v.freePlaces === 0 && !v.overLimit && (
         <p className={styles.none} data-row="next">
           {t('ui.hud.kharch.next', { value: num(v.toNextPlace) })}
         </p>

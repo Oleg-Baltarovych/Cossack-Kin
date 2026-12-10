@@ -308,6 +308,14 @@
   box-shadow: var(--ui-raised);
 }
 
+/* A shortage the player must act on (M5-21 #2: an army carried over a limit of 0): `short` crimson passes AA only on
+   wood 0 (theme.ts), so the face sinks to a card — the icon beside it and the button's name say «бракує» too. */
+.face[data-short] {
+  color: var(--ui-short);
+  background: var(--ui-card);
+  box-shadow: var(--ui-sunken);
+}
+
 .statButton:active .face {
   box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
 }
