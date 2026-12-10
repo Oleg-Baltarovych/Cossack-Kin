@@ -314,7 +314,10 @@ function paintSedgeEdge(plot: Plot, variant: 'sedge-edge' | 'sedge-edge-b'): voi
     return Math.max(0, lift);
   };
   const lip = (x: number): number =>
-    Math.max(0, 15 + Math.round((wrapNoise(x, 0, 16, 1, s) - 0.5) * 8 + (wrapNoise(x, 1, 4, 1, s + 1) - 0.5) * 4) - bay(x));
+    Math.max(
+      0,
+      15 + Math.round((wrapNoise(x, 0, 16, 1, s) - 0.5) * 8 + (wrapNoise(x, 1, 4, 1, s + 1) - 0.5) * 4) - bay(x),
+    );
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const src = y < lip(x) ? sedge : meadow;

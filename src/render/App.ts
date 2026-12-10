@@ -499,7 +499,12 @@ export async function createWorldApp(
       canvas.style.height = `${String(vp.deviceH / dpr)}px`;
       worldRT.resize(target.width, target.height, 1);
       lightMap.resize(target.width, target.height, horizonAt(target.height));
-      const size = { viewW: target.width, viewH: target.height, worldW: layout.width, horizon: horizonAt(target.height) };
+      const size = {
+        viewW: target.width,
+        viewH: target.height,
+        worldW: layout.width,
+        horizon: horizonAt(target.height),
+      };
       for (const layer of layers) layer.resize(size);
       post.resize(size);
       water.resize(target.width, target.height, horizonAt(target.height));
