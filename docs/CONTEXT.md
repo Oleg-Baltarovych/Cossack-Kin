@@ -3,24 +3,24 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-10 (M8-03: monetization content, daily/weekly pools, `fairBuilding`).
+> Last updated: 2026-12-11 (M8-04: save v7 on its branch — start budget open).
 
 ## 1. Status
 - **M5 (Краї і престиж) accepted (M5-23, qa-lead 2026-12-10) with one condition:** the owner's manual web check (which also owes M4.5's) and the phone fps/cold-start check. Plan `docs/plans/2026-12-04-m5-lands-prestige.md`: M5-01…M5-21 and batches Б1–Б3 merged, M5-22 docs; deferred items — its «Відкладено після M5» table (17 rows, under M5-22). Built: land registry, land 2 «Великий Луг» (8 buildings I–VI, island Sich + koshi, nets and water with flood), Bloom → resettle → regalia → legacy tree (4 nodes, «Господар» online-only auto-buy) → lands of the kin (+2 % income, glory tribute), save v6, lazy action groups (ADR 020), «Край» tab, «Сіті» block, land view, e2e `m5-flows`/`m5-clock`/`m5-screens`. Owner answers 2026-12-10: «40/0» after a move — a shortage mark + explanation, no start food; flood stays at catch 85 (revisit with M6 seasons); the gear stays inert during a land view. Accepted AC 8 wording deviation: «Вивчити»/«Поставити»/«Витягти» are wood controls with a 1-px gold rim; solid gold only for the one claim of a view (SPEC §6.1).
-- **Budgets:** prod start 478 863 B after M8-03 (478 817 after M8-02; ceiling 491 000, M8 target ≤ 487 000; 482 267 after M5); `pnpm balance --check` green — seeds 1/2/3: land 1 5/5/5 d, land 2 7.0/6.5/6.5 d (ratio 1.4/1.3/1.3), 60 days ≈ 3.4 s CPU. Land-2 days are session-quantized (±0.5 d); bot blind spots in SPEC §12.3.
+- **Budgets:** prod start 493 555 B on the M8-04 branch (over the 491 000 ceiling — open); 478 863 B after M8-03 (478 817 after M8-02; ceiling 491 000, M8 target ≤ 487 000; 482 267 after M5); `pnpm balance --check` green — seeds 1/2/3: land 1 5/5/5 d, land 2 7.0/6.5/6.5 d (ratio 1.4/1.3/1.3), 60 days ≈ 3.4 s CPU. Land-2 days are session-quantized (±0.5 d); bot blind spots in SPEC §12.3.
 - **Earlier:** M0, M-ART, M1, M2a done; M2 accepted with open items (phone fps, cold start — plan M2-29); M3 accepted with open items (M3-20); M4 accepted with open items (M4-19, «Відкладено після M4»); M4.5 accepted 2026-12-04 (ADR 014/016/017).
-- **M8 🚧 (monetization + daily calendar/daily+weekly quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md` approved 2026-12-10 (Q1–Q18 defaults; Android debug shell in M8); M8-01 done (SPEC, ADR 021/022); M8-02 done (raid/culture actions in lazy groups, start −3 450 B); M8-03 done (content: `monetization.ts`, daily/weekly pools, `fairBuilding`; nothing reads it yet). Then M7 and the rest of M6.
+- **M8 🚧 (monetization + daily calendar/daily+weekly quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md` approved 2026-12-10 (Q1–Q18 defaults; Android debug shell in M8); M8-01 done (SPEC, ADR 021/022); M8-02 done (raid/culture actions in lazy groups, start −3 450 B); M8-03 done (content: `monetization.ts`, daily/weekly pools, `fairBuilding`); M8-04 save v7 built on `feat/m8-04-save-v7` but **stopped on the start budget** (prod start 493 555 B > ceiling 491 000; needs an architect decision). Then M7 and the rest of M6.
 - **Order (owner's MVP):** M8, then M7 and the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
 ```
 src/
-  core/      pure logic: big, rng, state (GameState v6 + validateState), levels, economy, modifiers (modifierSources → fold),
+  core/      pure logic: big, rng, state (GameState v7 + validateState), levels, economy, modifiers (modifierSources → fold),
              advance, offline (tick/resume/applyOffline), actions (`applyWith`, `applyAction`), auto-buy («Господар», run by store),
              events, store (`run`, `dispatch`, `onEvents(events, byPlayer)`), selectors + raid/culture/hint/hud/tab/return-selectors,
              lazy kray-selectors + land-view, percent, systems/{army,bloom,culture,prestige,raids,quests,story,reward,visitors,
-             village-mechanics/{wind,nets,nets-actions}, raids-actions, culture-actions}, action-groups (applyAny: bot/debug/tests), save/{checksum,serialize,load,migrations 001–005}
+             village-mechanics/{wind,nets,nets-actions}, raids-actions, culture-actions, daily (3+3 picks, `weekOfDay`)}, action-groups (applyAny: bot/debug/tests), save/{checksum,serialize,load,migrations 001–006}
   content/   all numbers: lands.ts (`LANDS`, `landOf`, `nextLand`, `BuildingIdOf<L>`), economy, pacing, story, quests, rewards, raids,
              relics (per land), culture, heroes, effects, juice, agents, variants, prestige.ts (`PRESTIGE`, `RESETTLE`, `KRAY_OPENS`),
              legacy-tree.ts, monetization.ts (`ADS`, `CALENDAR`, `SINKS`, `PRODUCTS` — no prices, `COSMETICS`; M8); villages/khortytsia.{ts,layout,paths} (land 1), villages/velykyi-luh.{ts,layout,far} (land 2: `NETS`,
@@ -43,7 +43,7 @@ public/      atlases/, luts/ — generated, git-ignored, never edited
 tools/       build-sprites, contact-sheet, anim-strip, land-preview (`sprites:land`), build-luts, check-dist, balance-sim +
              lib/balance/{sim,report,culture-policy,legacy-policy,seeds}, capture-save (`--land2`), linux-e2e/, hello-core
 tests/       unit/{core,content,render,tools,ui,i18n,lint,e2e-helpers} · e2e/specs · e2e/helpers · e2e/__screenshots__ (Linux) ·
-             fixtures/saves/v1–v6.json + v6-land2.json (immutable) · fixtures/golden
+             fixtures/saves/v1–v7.json + v6-land2.json (immutable) · fixtures/golden
 docs/        SPEC.md · SPEC-REVIEW.md · CONTEXT.md · AI-WORKFLOW.md · adr/ · plans/ · art/ (ART-BIBLE, palette, LICENSES)
 .claude/     rules/ · agents/ · skills/ · hooks/ (guard-paths, core-purity, format)
 android/ ios/  Capacitor shells: android/ (debug, internal testing) in M8-07, release in M9; ios/ after Android
@@ -63,7 +63,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | lands & prestige: registry, land 2 (nets, water, flood, island Sich), Bloom, resettle, regalia, legacy tree, lands of the kin, save v6, «Край», «Сіті», land view | M5 | ✅ accepted M5-23 — `content/lands.ts`, `villages/velykyi-luh*`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets{,-actions}.ts`, `auto-buy.ts`, `kray-selectors.ts`, `land-view.ts`, `render/world.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx`, bot `legacy-policy.ts`; SPEC §3.6/§3.7 «Як збудовано в M5» |
 | meta: achievements, stork, real notifications, weather/seasons, news, visitors (daily calendar/quests moved to M8) | M6 | — |
 | audio | M7 | — |
-| daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | 🚧 M8-01…03 done — `content/monetization.ts`, pools in `quests.ts` |
+| daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | 🚧 M8-01…03 done — `content/monetization.ts`, pools in `quests.ts`; M8-04 save v7 (`state.ts`, migration 006, `systems/daily.ts`) — start budget open |
 | polish, en, a11y, Android release | M9 | — |
 Legend: — not started · 🚧 in progress · ✅ done.
 
