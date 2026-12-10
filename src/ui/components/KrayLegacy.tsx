@@ -54,9 +54,10 @@ function ownAmount(text: Text, r: LegacyRowView): ChangeParts | null {
       );
     case 'startDucats': {
       const money = (v: NonNullable<typeof r.after>) => t('ui.price.ducats', { value: text.short(v) });
+      // No next land yet (Q9): the purse a move would bring, never «this land starts with» (M5-21 #24).
       return changeLineParts(
         text,
-        'kray.legacy.amount.startDucats',
+        r.toNext ? 'kray.legacy.amount.startDucats' : 'kray.legacy.amount.startDucatsMove',
         { land: t(`village.${r.land}.name`) },
         money(r.now),
         r.after === null ? null : money(r.after),

@@ -206,7 +206,7 @@ describe('legacyView: each node’s rank, price and «now → after», the same 
     // «Скриня»: now = the purse the move gives today, after = the purse a move gives once the rank is bought.
     const chest = legacyRowView(s, 'chest');
     if (chest.unit !== 'startDucats' || chest.after === null) throw new Error('chest: start ducats expected');
-    expect(chest.land).toBe('velykyi-luh');
+    expect([chest.land, chest.toNext]).toEqual(['velykyi-luh', true]);
     expect(resettleView(s).startDucats?.eq(chest.now)).toBe(true);
     const bought = applyPrestige(s, { type: 'buyLegacy', id: 'chest' }, s.time.lastSeen).state;
     const there = applyPrestige(bought, { type: 'resettle' }, bought.time.lastSeen).state;
@@ -215,6 +215,14 @@ describe('legacyView: each node’s rank, price and «now → after», the same 
     const v = legacyView(s);
     expect(v.rows.map((r) => r.id)).toEqual(LEGACY_NODE_IDS);
     expect(v).toMatchObject({ regalia: 1e4, autoBuy: s.settings.autoBuy });
+  });
+
+  // M5-21 #24: in the last land (no land 3 yet, Q9) the chest counts this land's purse — the view says it is not the
+  // next land's, so the card never promises a start that already happened.
+  it('«Скриня» in the last land: the purse is counted on this land and marked as no next land', () => {
+    const chest = legacyRowView(withRegalia({ ...moved(2), legacyTree: {} }, 1e4), 'chest');
+    if (chest.unit !== 'startDucats') throw new Error('chest: start ducats expected');
+    expect([chest.land, chest.toNext]).toEqual(['velykyi-luh', false]);
   });
 });
 

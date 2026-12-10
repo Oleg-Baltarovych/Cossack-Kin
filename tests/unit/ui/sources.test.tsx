@@ -256,9 +256,7 @@ describe('«Харч» and «Оборона» explained (UI-09 + review)', () =>
     expect([v.overLimit, v.hireLimit]).toEqual([true, 0]);
     mount(s);
     const chip = kharchChip();
-    expect(chip.textContent).toContain(
-      t('uk', 'ui.hud.kharchShort', { value: num(v.produced) }),
-    );
+    expect(chip.textContent).toContain(t('uk', 'ui.hud.kharchShort', { value: num(v.produced) }));
     const face = chip.querySelector('[data-short]');
     expect(face?.textContent).toBe('0');
     fireEvent.click(chip);

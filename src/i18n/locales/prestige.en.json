@@ -70,7 +70,7 @@
     "other": "The kin gets {count} regalia"
   },
   "legacy.chest.next": "You start {land} with {value}",
-  "legacy.chest.here": "No next land yet: {land} would start with {value}",
+  "legacy.chest.here": "With the move to the next land you start with {value}",
   "kray.legacy.title": "Legacy tree",
   "kray.legacy.intro": "Spend regalia on the tree's nodes: every rank stays with the kin in every land.",
   "kray.legacy.regalia": {
@@ -84,6 +84,8 @@
   "kray.legacy.block.regalia": "Not enough regalia",
   "kray.legacy.amount.startDucats": "{land} starts with {value}",
   "kray.legacy.amount.startDucats.change": "{land} starts with {now} → {after}",
+  "kray.legacy.amount.startDucatsMove": "The next land starts with {value}",
+  "kray.legacy.amount.startDucatsMove.change": "The next land starts with {now} → {after}",
   "kray.legacy.amount.autoBuy": "Buys every: {value}",
   "kray.legacy.amount.autoBuy.change": "Buys every: {now} → {after}",
   "kray.legacy.autoBuy.never": "never",

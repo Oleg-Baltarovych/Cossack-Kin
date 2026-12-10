@@ -161,13 +161,15 @@ describe('resettling from «Край» (П1, П2; ADR 018)', () => {
     expect(store.getState().village.id).toBe('khortytsia');
   });
 
-  it('land 2: always open; no next land — the road to the sea, the chest line counts this land’s purse', async () => {
+  it('land 2: always open; no next land — the road to the sea, the chest line says «with the move»', async () => {
     mount(moved(3));
     expect(krayTab().getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(krayTab());
     const move = await screen.findByRole('button', { name: 'Переселитися' });
     expect(description(move)).toBe('Шлях до моря відкриється в оновленні');
-    expect(screen.getByText(/^Наступного краю ще нема: край «Великий Луг» почався б з /)).toBeDefined();
+    // M5-21 #24: no next land yet (Q9) — the chest counts «with the move», never this land's start again.
+    expect(screen.getByText(/^З переселенням у наступний край почнеш з /)).toBeDefined();
+    expect(screen.queryByText(/Великий Луг» почався/)).toBeNull();
   });
 });
 

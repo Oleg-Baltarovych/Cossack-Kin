@@ -205,13 +205,12 @@ function NextRegalia() {
   return line === null ? null : <p className={styles.meta}>{line}</p>;
 }
 
-/** The start purse a move gives (the «Скриня предків» line; with no next land, this land's — M5-09 input (c)). */
+/** The start purse a move gives (the «Скриня предків» line; with no next land, «with the move» — M5-09 (c), M5-21 #24). */
 function chestLine(text: Text, s: GameState): string {
   const row = legacyRowView(s, 'chest');
   if (row.unit !== 'startDucats') return '';
   const value = text.t('ui.price.ducats', { value: text.short(row.now) });
-  const here = row.land === s.village.id;
-  return text.t(here ? 'legacy.chest.here' : 'legacy.chest.next', { land: landName(text, row.land), value });
+  return text.t(row.toNext ? 'legacy.chest.next' : 'legacy.chest.here', { land: landName(text, row.land), value });
 }
 
 interface Lines {
