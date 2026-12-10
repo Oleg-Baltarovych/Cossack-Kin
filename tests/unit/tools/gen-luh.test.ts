@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import flood from '../../../assets-src/gen/velykyi-luh/flood/index.ts';
 import luhBank, { WATERLINE } from '../../../assets-src/gen/velykyi-luh/luh-bank/index.ts';
 import luhGround from '../../../assets-src/gen/velykyi-luh/luh-ground/index.ts';
+import luhWillow, { LUH_WILLOW_GROUND } from '../../../assets-src/gen/velykyi-luh/luh-willow/index.ts';
+import plavni, { PLAVNI_GROUND } from '../../../assets-src/gen/velykyi-luh/plavni/index.ts';
 import protoka from '../../../assets-src/gen/velykyi-luh/protoka/index.ts';
 import protokaEnd from '../../../assets-src/gen/velykyi-luh/protoka-end/index.ts';
 import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
@@ -138,4 +140,49 @@ describe('velykyi-luh atlas (M5-11)', () => {
       }
     }
   });
+});
+
+describe('wading props in the flood (M5-21 Б3: `wet` frames from `wade`)', () => {
+  const WADING: readonly (readonly [SpriteGenerator, number])[] = [
+    [plavni, PLAVNI_GROUND],
+    [luhWillow, LUH_WILLOW_GROUND],
+  ];
+
+  for (const [gen, ground] of WADING) {
+    it(`${gen.id}: \`wet\` has the idle frame count and size per variant`, () => {
+      expect(gen.frames['wet']).toBe(gen.frames['idle']);
+      const all = frames(gen);
+      for (const [name, f] of all) {
+        if (!name.includes('/idle/') || name.includes('@')) continue;
+        const wet = all.get(name.replace('/idle/', '/wet/'));
+        expect(wet?.image.width, name).toBe(f.image.width);
+        expect(wet?.image.height, name).toBe(f.image.height);
+      }
+    });
+
+    it(`${gen.id}: nothing under the waterline — the pivot row and below empty, its row above only the ripple`, () => {
+      for (const [name, f] of frames(gen)) {
+        if (!name.includes('/wet/') || name.includes('@')) continue;
+        const below: string[] = [];
+        for (let y = ground - 1; y < f.image.height; y++) {
+          for (let x = 0; x < f.image.width; x++) {
+            const ramp = rampAt(f, x, y);
+            if (ramp !== null && !(y === ground - 1 && ramp === 'water'))
+              below.push(`${String(x)},${String(y)} ${ramp}`);
+          }
+        }
+        expect(below, name).toEqual([]);
+      }
+    });
+
+    it(`${gen.id}: every wet frame keeps the prop budget (≤ 16 colours, ≤ 4 ramps)`, () => {
+      const over: string[] = [];
+      for (const [name, f] of frames(gen)) {
+        if (!name.includes('/wet/') || name.includes('@')) continue;
+        const s = colorStats(f.image, palette);
+        if (s.colors > 16 || s.ramps.length > 4) over.push(`${name}: ${String(s.colors)} / ${s.ramps.join(',')}`);
+      }
+      expect(over).toEqual([]);
+    });
+  }
 });
