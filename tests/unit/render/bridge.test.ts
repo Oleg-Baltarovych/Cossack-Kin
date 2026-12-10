@@ -26,6 +26,7 @@ import { levelOf } from '../../../src/core/levels.ts';
 import { readFileSync } from 'node:fs';
 import { decodeSave } from '../../../src/core/save/serialize.ts';
 import { withOwnLevels } from '../core/land1.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -303,9 +304,9 @@ describe('camera shake (M2-26)', () => {
     const store = createStore({ ...s, raids: { ...s.raids, slots: [raid(null), raid('pernach'), { kind: 'idle' }] } });
     const f = fakeWorld();
     connectWorld(f.world, store);
-    store.dispatch({ type: 'claimRaid', slot: 0 }, T0 + 100);
+    store.run((st, at) => applyRaids(st, { type: 'claimRaid', slot: 0 }, at), T0 + 100);
     expect(f.shakes.n).toBe(0);
-    store.dispatch({ type: 'claimRaid', slot: 1 }, T0 + 200);
+    store.run((st, at) => applyRaids(st, { type: 'claimRaid', slot: 1 }, at), T0 + 200);
     expect(f.shakes.n).toBe(1);
   });
   it('never on load, offline catch-up or the return: only a player action reaches a tier (no shake behind the window)', () => {
@@ -499,7 +500,7 @@ describe('raid squads in the scene (M3-14)', () => {
     const f = fakeWorld();
     connectWorld(f.world, store);
     const scenes = f.scenes.length;
-    store.dispatch({ type: 'startRaid', slot: 1, tier: 'm5' }, T0 + 100);
+    store.run((st, at) => applyRaids(st, { type: 'startRaid', slot: 1, tier: 'm5' }, at), T0 + 100);
     expect(f.scenes).toHaveLength(scenes + 1);
     expect(raids(f)).toEqual([
       { state: 'idle', live: false },
@@ -509,7 +510,7 @@ describe('raid squads in the scene (M3-14)', () => {
     const at = back?.kind === 'running' ? back.raid.returnAt : 0;
     for (let t = T0 + 1000; t <= at + 1000; t += 1000) store.tick(t);
     expect(raids(f)?.[1]).toEqual({ state: 'back', live: true });
-    store.dispatch({ type: 'claimRaid', slot: 1 }, at + 2000);
+    store.run((st, at) => applyRaids(st, { type: 'claimRaid', slot: 1 }, at), at + 2000);
     expect(raids(f)?.[1]).toEqual({ state: 'idle', live: true });
   });
 

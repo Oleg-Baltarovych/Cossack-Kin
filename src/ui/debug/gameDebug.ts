@@ -23,7 +23,8 @@
 //   ?lang=uk|en       — the starting language
 //   ?ui=0             — no DOM UI: world-only screenshots (the e2e helper adds it unless a test asks for ui=1)
 import { BLOOM, TIER_LEVELS } from '../../content/economy.ts';
-import { applyAction, type Action, type ActionResult, type CoreAction } from '../../core/actions.ts';
+import { applyAny } from '../../core/action-groups.ts';
+import type { Action } from '../../core/actions.ts';
 import { applyPrestige } from '../../core/systems/prestige.ts';
 import { applyNets } from '../../core/systems/village-mechanics/nets-actions.ts';
 import { advance } from '../../core/advance.ts';
@@ -171,22 +172,6 @@ declare global {
   }
 }
 
-/** Any action through the reducer of its group (ADR 020): the debug chunk is lazy, so it may import them all. */
-function applyAny(s: GameState, a: Action, now: number): ActionResult {
-  switch (a.type) {
-    case 'resettle':
-    case 'buyLegacy':
-    case 'claimTribute':
-      return applyPrestige(s, a, now);
-    case 'setNets':
-    case 'haulNets':
-    case 'haulAllNets':
-      return applyNets(s, a, now);
-    default:
-      return applyAction(s, a, now);
-  }
-}
-
 /** Exposes `store` as `window.__CK_GAME__`; returns the uninstall function. */
 export function installGameDebug(
   store: GameStore,
@@ -328,8 +313,8 @@ function withRaids(seed: number, now: number): GameState {
   const scoutAt = now - m5 - RAIDS_PRESET.backMin * MIN_MS;
   let t = now - RAIDS_PRESET.historyMin * MIN_MS;
   let s = presetState('mid', seed, t);
-  const step = (action: CoreAction, at: number): void => {
-    s = applyAction(s, action, at).state;
+  const step = (action: Action, at: number): void => {
+    s = applyAny(s, action, at).state;
   };
   step({ type: 'hire', n: RAIDS_PRESET.infantry - s.army.infantry }, t);
   // 30-min raids on squad 1 until a relic comes, while one more still ends before the final starts (time budget).
@@ -352,8 +337,8 @@ function withChests(seed: number, now: number): GameState {
   const lastStart = now - m30 - MIN_MS;
   let t = now - RAIDS_PRESET.historyMin * MIN_MS;
   let s = presetState('mid', seed, t);
-  const step = (action: CoreAction, at: number): void => {
-    s = applyAction(s, action, at).state;
+  const step = (action: Action, at: number): void => {
+    s = applyAny(s, action, at).state;
   };
   step({ type: 'hire', n: RAIDS_PRESET.infantry - s.army.infantry }, t);
   for (; t <= lastStart; t += m30) {
@@ -379,8 +364,8 @@ function withCulture(seed: number, now: number): GameState {
   const m5 = 5 * MIN_MS;
   let t = now - (CULTURE_PRESET.fillMin + CULTURE_PRESET.raidsMin) * MIN_MS;
   let s = presetState('showcase', seed, t);
-  const step = (action: CoreAction, at: number): void => {
-    s = applyAction(s, action, at).state;
+  const step = (action: Action, at: number): void => {
+    s = applyAny(s, action, at).state;
   };
   const end = t + CULTURE_PRESET.raidsMin * MIN_MS;
   while (s.heroes.kharakternyk === undefined && t + m5 <= end) {

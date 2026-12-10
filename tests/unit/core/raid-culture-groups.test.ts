@@ -8,21 +8,21 @@ import { describe, expect, it } from 'vitest';
 import { CULTURE_NODE_IDS } from '../../../src/content/culture.ts';
 import { HERO_IDS } from '../../../src/content/heroes.ts';
 import { RAID_TIER_IDS, RAIDS } from '../../../src/content/raids.ts';
-import { applyAction, type ActionResult, type CoreAction } from '../../../src/core/actions.ts';
+import type { ActionResult, CultureAction, RaidAction } from '../../../src/core/actions.ts';
 import { BUY_MODES } from '../../../src/content/economy.ts';
 import { decodeSave } from '../../../src/core/save/serialize.ts';
 import type { GameState } from '../../../src/core/state.ts';
+import { applyCulture } from '../../../src/core/systems/culture-actions.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 import { HOUR, bloomed, moved } from './prestige-states.ts';
 
 const FIXTURES = ['tests/fixtures/saves/v6.json', 'tests/fixtures/saves/v6-land2.json'];
 
-type Action = Extract<
-  CoreAction,
-  { type: 'startRaid' | 'claimRaid' | 'claimAllRaids' | 'buyCulture' | 'levelHero' }
->;
+type Action = RaidAction | CultureAction;
 
 /** The reducer of the action's group (the digests were recorded through the single `applyAction`). */
-const run = (s: GameState, a: Action, now: number): ActionResult => applyAction(s, a, now);
+const run = (s: GameState, a: Action, now: number): ActionResult =>
+  a.type === 'buyCulture' || a.type === 'levelHero' ? applyCulture(s, a, now) : applyRaids(s, a, now);
 
 const digest = (r: ActionResult): string =>
   createHash('sha256')

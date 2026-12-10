@@ -20,6 +20,7 @@ import {
   type NotificationService,
 } from '../../../src/platform/notifications.ts';
 import { moved } from '../core/prestige-states.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 
 const NOW = 1_780_315_800_000;
 const MIN = 60_000;
@@ -148,7 +149,9 @@ describe('raid notifications (M3-16)', () => {
     store.tick(c.t);
     await settle();
     expect(service.planned()).toHaveLength(1);
-    expect(store.dispatch({ type: 'claimRaid', slot: 0 }, c.t).map((e) => e.type)).toContain('RaidClaimed');
+    expect(store.run((st, at) => applyRaids(st, { type: 'claimRaid', slot: 0 }, at), c.t).map((e) => e.type)).toContain(
+      'RaidClaimed',
+    );
     await settle();
     expect(service.planned()).toEqual([]);
   });

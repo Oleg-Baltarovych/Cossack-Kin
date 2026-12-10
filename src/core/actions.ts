@@ -3,14 +3,12 @@
 // the (advanced) state as it is and adds `ActionRejected` with the reason — never a throw for a player error. An
 // accepted action is followed by the story check (M2-22): a beat its trigger now meets fires in the same turn; then
 // the quests finished by it report `QuestCompleted` (M2-23: only actions move levels and counters).
-// Raids (M3-05, ADR 012): `startRaid` rolls on the advanced state at the effective time; `claimRaid` / `claimAllRaids`
-// grant what was rolled. `RaidClaimed` / `RelicFound` come only from here; `RaidReturned` only from time.
-// Lazy action groups (ADR 020, M5-08b): every reducer runs through one skeleton, `applyWith`. Prestige (`resettle`,
-// `buyLegacy`, `claimTribute`: `applyPrestige` in systems/prestige.ts) and nets (`setNets`, `haulNets`, `haulAllNets`: `applyNets` in
-// systems/village-mechanics/nets-actions.ts) have their own reducers outside the start chunk — this module never
+// Lazy action groups (ADR 020, M5-08b, M8-02): every reducer runs through one skeleton, `applyWith`. Prestige
+// (`resettle`, `buyLegacy`, `claimTribute`: `applyPrestige` in systems/prestige.ts), nets (`setNets`, `haulNets`,
+// `haulAllNets`: `applyNets` in systems/village-mechanics/nets-actions.ts), raids (`startRaid`, `claimRaid`,
+// `claimAllRaids`: `applyRaids` in systems/raids-actions.ts) and culture/heroes (`buyCulture`, `levelHero`:
+// `applyCulture` in systems/culture-actions.ts) have their own reducers outside the start chunk — this module never
 // imports them (import-guard test); their callers (lazy UI via `store.run`, bot, debug) import the reducer they need.
-// Culture and heroes (M4-05): `buyCulture` / `levelHero` (systems/culture.ts); `CultureBought` / `HeroLevelled` only
-// from here.
 import type { CultureNodeId } from '../content/culture.ts';
 import { FARM, SICH, TAP } from '../content/economy.ts';
 import type { HeroId } from '../content/heroes.ts';
@@ -29,9 +27,9 @@ import { levelOf, withLevel } from './levels.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
 import { creditReport } from './offline.ts';
 import { canHire } from './systems/army.ts';
-import { buyCulture, learnableNode, levelHero, levellableHero } from './systems/culture.ts';
+import { learnableNode, levellableHero } from './systems/culture.ts';
 import { claimQuest, questCompletions, type QuestKind } from './systems/quests.ts';
-import { claimAllRaids, claimRaid, claimRaidAgain, raidReady, startRaid } from './systems/raids.ts';
+import { raidReady } from './systems/raids.ts';
 import { checkStory } from './systems/story.ts';
 
 /** The actions `applyAction` reduces (the start chunk's buttons). */
@@ -42,19 +40,6 @@ export type CoreAction =
   | { readonly type: 'tap' }
   | { readonly type: 'claimReturn' }
   | { readonly type: 'claimQuest'; readonly kind: QuestKind }
-  /** Send a raid of `tier` (the day's board offer) from `slot` (SPEC §3.4). */
-  | { readonly type: 'startRaid'; readonly slot: number; readonly tier: RaidTierId }
-  /**
-   * Take the loot of the returned raid in `slot` (Q9: manual). `again` («Ще раз», §0.1 П12): then start the same tier
-   * from the same slot — one action; a refused start keeps the claim and says why (`RaidAgainRefused`).
-   */
-  | { readonly type: 'claimRaid'; readonly slot: number; readonly again?: boolean }
-  /** «Забрати все» (Q17): claimRaid on every returned slot. */
-  | { readonly type: 'claimAllRaids' }
-  /** Learn one rank of a culture node (SPEC §3.5; M4-05). */
-  | { readonly type: 'buyCulture'; readonly id: CultureNodeId }
-  /** Raise a hero who came, by the shared ×1/×10/×25/Max picker (SPEC §3.5; M4-05). */
-  | { readonly type: 'levelHero'; readonly id: HeroId; readonly mode: BuyMode }
   | {
       readonly type: 'setSettings';
       readonly lang?: Lang;
@@ -63,6 +48,32 @@ export type CoreAction =
       /** «Господар» on or off (it buys only once its rank is learned and only while the game is open). */
       readonly autoBuy?: boolean;
     };
+
+/**
+ * The raids (SPEC §3.4; M3-05, ADR 012), reduced by `applyRaids` (systems/raids-actions.ts): `startRaid` rolls on the
+ * advanced state at the effective time; `claimRaid` / `claimAllRaids` grant what was rolled. `RaidClaimed` /
+ * `RelicFound` come only from here; `RaidReturned` only from time.
+ */
+export type RaidAction =
+  /** Send a raid of `tier` (the day's board offer) from `slot` (SPEC §3.4). */
+  | { readonly type: 'startRaid'; readonly slot: number; readonly tier: RaidTierId }
+  /**
+   * Take the loot of the returned raid in `slot` (Q9: manual). `again` («Ще раз», §0.1 П12): then start the same tier
+   * from the same slot — one action; a refused start keeps the claim and says why (`RaidAgainRefused`).
+   */
+  | { readonly type: 'claimRaid'; readonly slot: number; readonly again?: boolean }
+  /** «Забрати все» (Q17): claimRaid on every returned slot. */
+  | { readonly type: 'claimAllRaids' };
+
+/**
+ * Culture and heroes (SPEC §3.5; M4-05), reduced by `applyCulture` (systems/culture-actions.ts); `CultureBought` /
+ * `HeroLevelled` come only from here.
+ */
+export type CultureAction =
+  /** Learn one rank of a culture node (SPEC §3.5; M4-05). */
+  | { readonly type: 'buyCulture'; readonly id: CultureNodeId }
+  /** Raise a hero who came, by the shared ×1/×10/×25/Max picker (SPEC §3.5; M4-05). */
+  | { readonly type: 'levelHero'; readonly id: HeroId; readonly mode: BuyMode };
 
 /** The actions of the land's prestige (SPEC §3.6; M5-08), reduced by `applyPrestige` (systems/prestige.ts). */
 export type PrestigeAction =
@@ -83,7 +94,7 @@ export type NetsAction =
   | { readonly type: 'haulAllNets' };
 
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
-export type Action = CoreAction | PrestigeAction | NetsAction;
+export type Action = CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction;
 
 export interface ActionResult {
   readonly state: GameState;
@@ -271,16 +282,6 @@ export function applyAction(state: GameState, action: CoreAction, now: number): 
         return claimQuest(s, action.kind, choreSystems(s));
       case 'setSettings':
         return setSettings(s, action);
-      case 'startRaid':
-        return startRaid(s, action.slot, action.tier, at);
-      case 'claimRaid':
-        return action.again === true ? claimRaidAgain(s, action.slot, at) : claimRaid(s, action.slot);
-      case 'claimAllRaids':
-        return claimAllRaids(s);
-      case 'buyCulture':
-        return buyCulture(s, action.id);
-      case 'levelHero':
-        return levelHero(s, action.id, action.mode);
     }
   });
 }

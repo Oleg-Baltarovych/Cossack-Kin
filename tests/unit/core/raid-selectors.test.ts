@@ -26,7 +26,7 @@ import {
 } from '../../../src/core/raid-selectors.ts';
 import { wholePercent } from '../../../src/core/percent.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { createRng } from '../../../src/core/rng.ts';
 import { hudView } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -325,13 +325,13 @@ describe('relicsView and raidSceneView', () => {
         raids: { ...base.raids, pity: pityThreshold(0) - 2 },
       };
       expect(relicHint(s)?.near).toBe(false);
-      const r = applyAction(s, { type: 'startRaid', slot: 0, tier: RELICS.pityMinTier }, T0);
+      const r = applyAny(s, { type: 'startRaid', slot: 0, tier: RELICS.pityMinTier }, T0);
       const slot = r.state.raids.slots[0];
       if (slot?.kind !== 'running' || slot.raid.loot.relic !== null) continue;
       expect(slot.raid.success).toBe(true);
       expect(relicHint(r.state)?.near).toBe(false);
       expect(raidBoardView(r.state).offers.find((o) => o.tier === RELICS.pityMinTier)?.relicSure).toBe(false);
-      const back = applyAction(r.state, { type: 'claimRaid', slot: 0 }, slot.raid.returnAt);
+      const back = applyAny(r.state, { type: 'claimRaid', slot: 0 }, slot.raid.returnAt);
       expect(back.state.raids.slots[0]?.kind).toBe('idle');
       expect(relicHint(back.state)?.near).toBe(true);
       checked += 1;

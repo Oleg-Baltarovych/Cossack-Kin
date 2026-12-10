@@ -7,6 +7,7 @@ import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import type { RaidSlot } from '../../../src/core/systems/raids.ts';
 import { chestItems, chestQueue, EMPTY_CHESTS, revealTimes, type ChestClaim } from '../../../src/ui/raidReveal.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 
 function claim(o: Partial<ChestClaim> & { pysanky?: number } = {}): ChestClaim {
   return {
@@ -89,7 +90,7 @@ describe('a real «Забрати все» through the store (onEvents → chest
       batches.push(events.map((e) => e.type));
       q = chestQueue(q, { type: 'events', events });
     });
-    store.dispatch({ type: 'claimAllRaids' }, T0);
+    store.run((st, at) => applyRaids(st, { type: 'claimAllRaids' }, at), T0);
     // One batch (a new game's welcome beat rides in it too).
     expect(batches).toHaveLength(1);
     expect(batches[0]?.filter((t) => t.startsWith('R'))).toEqual(['RaidClaimed', 'RelicFound', 'RaidClaimed']);

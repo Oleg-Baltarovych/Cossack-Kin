@@ -9,7 +9,8 @@ import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { RELIC_IDS } from '../../../src/content/relics.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { KHORTYTSIA, KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import {
   cultureClaimable,
@@ -142,7 +143,7 @@ const previewOf = (s: GameState, o: Owner, kind: EffectKind): EffectPreview => {
   if (!e) throw new Error(`no ${kind} preview`);
   return e;
 };
-const actionOf = (o: Owner): CoreAction =>
+const actionOf = (o: Owner): Action =>
   o.kind === 'node' ? { type: 'buyCulture', id: o.id } : { type: 'levelHero', id: o.id, mode: 1 };
 
 /** Relative difference of two Big values (glory 1e15 − a price loses the low digits). */
@@ -179,7 +180,7 @@ describe('preview = the state after the real action (M4-07, П4)', () => {
     const o = ownerOf(kind);
     const s = late({ culture: RANK1, heroes: Object.fromEntries(HERO_IDS.map((id) => [id, 2])) });
     const before = previewOf(s, o, kind);
-    const r = applyAction(s, actionOf(o), s.time.lastSeen);
+    const r = applyAny(s, actionOf(o), s.time.lastSeen);
     expect(r.events.some((e) => e.type === 'ActionRejected')).toBe(false);
     const after = previewOf(r.state, o, kind);
     expect(before.key).toBe(`effect.${kind}`);
@@ -255,7 +256,7 @@ describe('preview = the state after the real action (M4-07, П4)', () => {
     const s = late({ heroes: { otaman: 1 } });
     const v = heroView(s, 'otaman', 10);
     expect(v.count).toBe(10);
-    const r = applyAction(s, { type: 'levelHero', id: 'otaman', mode: 10 }, s.time.lastSeen);
+    const r = applyAny(s, { type: 'levelHero', id: 'otaman', mode: 10 }, s.time.lastSeen);
     expect(relDiff(s.currencies.glory.sub(r.state.currencies.glory), v.price)).toBeLessThan(1e-6);
     expect(heroView(r.state, 'otaman').effects[0]?.now).toBe(v.effects[0]?.after);
   });
@@ -267,7 +268,7 @@ describe('preview = the state after the real action (M4-07, П4)', () => {
       let measured = 0;
       for (const id of HERO_IDS) {
         const v = heroView(s, id, mode);
-        const r = applyAction(s, { type: 'levelHero', id, mode }, s.time.lastSeen);
+        const r = applyAny(s, { type: 'levelHero', id, mode }, s.time.lastSeen);
         if (r.events.some((e) => e.type === 'ActionRejected')) continue;
         const after = heroView(r.state, id, mode);
         // The press bought exactly the levels the card offered.
@@ -332,7 +333,7 @@ describe('blocked mirrors the engine (M4-07)', () => {
   it('a node: null ⇔ buyCulture is accepted, else the very refusal; the price is what it takes', () => {
     for (const s of states) {
       for (const v of cultureView(s).branches.flatMap((b) => b.nodes)) {
-        const r = applyAction(s, { type: 'buyCulture', id: v.id }, s.time.lastSeen);
+        const r = applyAny(s, { type: 'buyCulture', id: v.id }, s.time.lastSeen);
         const refused = r.events.find((e) => e.type === 'ActionRejected');
         expect(refused?.reason ?? null, v.id).toBe(v.blocked);
         if (v.blocked === null) {
@@ -346,7 +347,7 @@ describe('blocked mirrors the engine (M4-07)', () => {
     for (const s of states) {
       for (const mode of [1, 10, 'max'] as const) {
         for (const v of heroesView(s, mode)) {
-          const r = applyAction(s, { type: 'levelHero', id: v.id, mode }, s.time.lastSeen);
+          const r = applyAny(s, { type: 'levelHero', id: v.id, mode }, s.time.lastSeen);
           const refused = r.events.find((e) => e.type === 'ActionRejected');
           expect(refused?.reason ?? null, `${v.id} ×${String(mode)}`).toBe(v.blocked);
         }
@@ -363,7 +364,7 @@ describe('blocked mirrors the engine (M4-07)', () => {
     for (const v of cultureView(s).branches.flatMap((b) => b.nodes)) {
       if (v.blocked !== null) continue;
       expect(v.price?.eq(culturePrice(nodeOf(v.id), v.rank, G1, mult)), v.id).toBe(true);
-      const r = applyAction(s, { type: 'buyCulture', id: v.id }, s.time.lastSeen);
+      const r = applyAny(s, { type: 'buyCulture', id: v.id }, s.time.lastSeen);
       const want = s.currencies.glory.sub(v.price ?? 0);
       expect(Math.abs(r.state.currencies.glory.sub(want).toNumber()), v.id).toBeLessThanOrEqual(tol);
     }
@@ -469,7 +470,7 @@ describe('cultureClaimable — the red dot only for something new (M4-07, П8, Q
 
   it('the dot goes once the first rank is bought (the next row costs more than is left)', () => {
     const s = early(dumyPrice);
-    const r = applyAction(s, { type: 'buyCulture', id: dumy.id }, s.time.lastSeen);
+    const r = applyAny(s, { type: 'buyCulture', id: dumy.id }, s.time.lastSeen);
     expect(r.state.culture[dumy.id]).toBe(1);
     expect(cultureClaimable(r.state)).toBe(false);
   });
@@ -492,7 +493,7 @@ describe('cultureClaimable — the red dot only for something new (M4-07, П8, Q
     const allTop = Object.fromEntries(CULTURE_NODES.map((n) => [n.id, 1]));
     const s = late({ culture: allTop, heroes: { otaman: 1 } });
     expect(cultureClaimable(s)).toBe(true);
-    const r = applyAction(s, { type: 'levelHero', id: 'otaman', mode: 1 }, s.time.lastSeen);
+    const r = applyAny(s, { type: 'levelHero', id: 'otaman', mode: 1 }, s.time.lastSeen);
     expect(cultureClaimable(r.state)).toBe(false);
     expect(cultureClaimable(late({ glory: 1, culture: allTop, heroes: { otaman: 1 } }))).toBe(false);
   });

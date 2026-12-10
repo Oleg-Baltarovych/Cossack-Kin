@@ -31,7 +31,8 @@ import {
 import { isTreeKey, TREE_CELLS, treeStep } from '../cultureTree.ts';
 import { sameBig, sameEffects } from '../effectText.ts';
 import { EffectAmount, EffectLine, Reason } from './EffectLine.tsx';
-import { useAct, useGame } from '../hooks/useGame.ts';
+import { applyCulture } from '../../core/systems/culture-actions.ts';
+import { useDispatchWith, useGame } from '../hooks/useGame.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { nearestDelta, ROUND_SLACK_PX, scrollerOf } from '../scrollNearest.ts';
@@ -280,7 +281,7 @@ function NodeCard({
 }) {
   const text = useText();
   const { t } = text;
-  const act = useAct();
+  const send = useDispatchWith();
   const nameId = useId();
   const noteId = useId();
   const disabled = n.blocked !== null;
@@ -342,7 +343,7 @@ function NodeCard({
         aria-describedby={n.blocked !== null ? noteId : undefined}
         onClick={() => {
           pressed.current = true;
-          act({ type: 'buyCulture', id: n.id });
+          send((st, at) => applyCulture(st, { type: 'buyCulture', id: n.id }, at));
         }}
       >
         <span className={styles.learnMain}>

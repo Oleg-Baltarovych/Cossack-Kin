@@ -17,7 +17,8 @@ import { relicHint, relicsView } from '../../../src/core/raid-selectors.ts';
 import { modifierSources } from '../../../src/core/modifiers.ts';
 import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
-import { claimedPity, previewRaid, rollRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
+import { previewRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
+import { claimedPity, rollRaid } from '../../../src/core/systems/raids-actions.ts';
 import { moved } from './prestige-states.ts';
 
 const T0 = 1_763_400_000_000;

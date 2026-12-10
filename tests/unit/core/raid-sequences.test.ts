@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { LAND1_BEAT_IDS } from './land1.ts';
 import { RAID_TIER_IDS } from '../../../src/content/raids.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -45,7 +46,7 @@ function pick<T>(rng: Rng, list: readonly T[]): [T, Rng] {
   return [x, r];
 }
 
-type Move = { kind: 'action'; action: CoreAction; dt: number } | { kind: 'tick' | 'offline' | 'resume'; dt: number };
+type Move = { kind: 'action'; action: Action; dt: number } | { kind: 'tick' | 'offline' | 'resume'; dt: number };
 
 const GAPS = [0, 100, 2 * SEC, 6 * SEC, 5 * 60 * SEC, HOUR, 3 * HOUR, 9 * HOUR, 2 * DAY, 9 * DAY, -HOUR, -DAY];
 
@@ -69,7 +70,7 @@ function move(rng0: Rng): [Move, Rng] {
 function apply(s: GameState, m: Move, clock: number): { state: GameState; events: readonly GameEvent[] } {
   switch (m.kind) {
     case 'action':
-      return applyAction(s, m.action, clock);
+      return applyAny(s, m.action, clock);
     case 'tick':
       return tick(s, clock);
     case 'offline':

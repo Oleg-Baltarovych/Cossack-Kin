@@ -18,7 +18,8 @@ import { HEROES, type HeroId } from '../../../src/content/heroes.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAID_TIER_IDS, RAIDS } from '../../../src/content/raids.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import type { Big } from '../../../src/core/big.ts';
 import { buyCount, type BuyMode } from '../../../src/core/economy.ts';
 import { cultureNodeOpen, farmIncomeRate, heroLevel, steadyModifiers } from '../../../src/core/modifiers.ts';
@@ -97,7 +98,7 @@ function gloryScaleOf(s: GameState): number {
 }
 
 /** Glory price of `a` (a culture rank or one hero level) on `s`; null when `a` is neither or at the max. */
-function priceOf(s: GameState, a: CoreAction): Big | null {
+function priceOf(s: GameState, a: Action): Big | null {
   if (a.type === 'buyCulture') {
     const node = CULTURE_NODES.find((n) => n.id === a.id);
     const rank = s.culture[a.id] ?? 0;
@@ -119,10 +120,10 @@ const relative = (after: number, now: number): number => (now > 0 ? after / now 
  * Minutes of the day's glory income in which `a` repays its price through what it adds to the day (Infinity: it adds
  * nothing the bot's day uses, or it cannot be bought). `a` must be affordable: it is applied for real at `s`'s time.
  */
-export function paybackMinutes(s: GameState, a: CoreAction, now: DayValue = dayValue(s)): number {
+export function paybackMinutes(s: GameState, a: Action, now: DayValue = dayValue(s)): number {
   const price = priceOf(s, a);
   if (!price || now.glory <= 0) return Infinity;
-  const r = applyAction(s, a, s.time.lastSeen);
+  const r = applyAny(s, a, s.time.lastSeen);
   if (r.events.some((e) => e.type === 'ActionRejected')) return Infinity;
   // The price is paid back from the day, not out of the purse: measure the after-state with the purse as before.
   const after = dayValue({ ...r.state, currencies: s.currencies });
@@ -134,8 +135,8 @@ export function paybackMinutes(s: GameState, a: CoreAction, now: DayValue = dayV
  * Every rank / level the bot could buy now: open, prerequisites held, a rank left, and paid for (×1 levels); a hero in
  * `pressed` (levelled already in this session's review) is left out.
  */
-export function cultureCandidates(s: GameState, pressed: ReadonlySet<HeroId> = NONE): CoreAction[] {
-  const out: CoreAction[] = [];
+export function cultureCandidates(s: GameState, pressed: ReadonlySet<HeroId> = NONE): Action[] {
+  const out: Action[] = [];
   const glory = s.currencies.glory;
   const cultureCostMult = steadyModifiers(s).cultureCostMult;
   const gloryScale = gloryScaleOf(s);
@@ -171,7 +172,7 @@ function asked(s: GameState): { readonly culture: boolean; readonly heroes: bool
 }
 
 export interface CultureChoice {
-  readonly action: CoreAction;
+  readonly action: Action;
   readonly paybackMin: number;
 }
 
@@ -205,17 +206,17 @@ export function cultureChoice(s: GameState, pressed: ReadonlySet<HeroId> = NONE)
  * affordable ×k ≥ n (else MAX, which then buys fewer than that step) — one press, as the once-a-session rule allows.
  * A culture rank is one press each (no picker on a node).
  */
-function heroPress(s: GameState, a: CoreAction, needed: number): CoreAction {
+function heroPress(s: GameState, a: Action, needed: number): Action {
   if (a.type !== 'levelHero') return a;
   const hero = HEROES.find((h) => h.id === a.id);
   if (!hero) return a;
   let n = 1;
-  let cur = applyAction(s, a, s.time.lastSeen).state;
+  let cur = applyAny(s, a, s.time.lastSeen).state;
   for (;;) {
-    const one: CoreAction = { type: 'levelHero', id: a.id, mode: 1 };
+    const one: Action = { type: 'levelHero', id: a.id, mode: 1 };
     const price = priceOf(cur, one);
     if (!price || cur.currencies.glory.lt(price) || paybackMinutes(cur, one) > PAYBACK_HORIZON_MIN) break;
-    cur = applyAction(cur, one, cur.time.lastSeen).state;
+    cur = applyAny(cur, one, cur.time.lastSeen).state;
     n += 1;
   }
   const level = heroLevel(a.id, s);

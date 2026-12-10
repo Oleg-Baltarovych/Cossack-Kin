@@ -1,6 +1,7 @@
 // Import guard for the lazy action groups (ADR 020, plan M5-08b AC 3): the start chunk is every module `src/main.tsx`
 // reaches by static value imports (a module imported by the start goes into it whole); the reducers of the lazy groups
-// — `systems/prestige.ts`, `systems/village-mechanics/nets-actions.ts` — must never be in it. Their callers reach them
+// — `systems/prestige.ts`, `systems/village-mechanics/nets-actions.ts`, `systems/raids-actions.ts`,
+// `systems/culture-actions.ts` (M8-02) and the bot/debug dispatcher `action-groups.ts` — must never be in it. Their callers reach them
 // through a dynamic `import()` (lazy UI, the debug chunk) or from tools and tests. `import type` costs no bytes and is
 // not followed; `import { type A, b }` is (a value import).
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,6 +12,9 @@ const ENTRY = 'src/main.tsx';
 const LAZY_REDUCERS = [
   'src/core/systems/prestige.ts',
   'src/core/systems/village-mechanics/nets-actions.ts',
+  'src/core/systems/raids-actions.ts',
+  'src/core/systems/culture-actions.ts',
+  'src/core/action-groups.ts',
   // The «Край» tab's views import both reducer modules (M5-09).
   'src/core/kray-selectors.ts',
   // The land of the kin on view (M5-19): only its lazy chunk (components/LandView.tsx) reads it.

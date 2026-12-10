@@ -21,6 +21,7 @@ import { raidBoardView, raidSuggested, type RaidOfferView } from '../../../src/c
 import { createInitialState, type GameState, type Lang } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { raidTier, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 import { formatBig, formatDuration, formatReturnAt, t } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
@@ -54,16 +55,21 @@ function onRaid1(s: GameState): GameState {
   return { ...s, quests: { ...s.quests, chain: { kind: 'listed', index, base: s.stats.raidsSent } } };
 }
 
-/** `refuse`: the store answers every startRaid with this rejection and leaves the state as it is. */
+/**
+ * The map sends its start through the lazy raid group (`store.run` + `applyRaids`, M8-02): `sent` records the start
+ * each run would make (read from its `RaidStarted`, on a throw-away copy). `refuse`: the store answers every start
+ * with this rejection and leaves the state as it is.
+ */
 function mount(state: GameState, refuse?: GameEvent) {
   const store = createStore(state);
   const sent: Action[] = [];
   const recording: GameStore = {
     ...store,
-    dispatch: (action, now) => {
-      sent.push(action);
-      if (refuse && action.type === 'startRaid') return [refuse];
-      return store.dispatch(action, now);
+    run: (apply, now) => {
+      for (const e of apply(store.getState(), now).events)
+        if (e.type === 'RaidStarted') sent.push({ type: 'startRaid', slot: e.slot, tier: e.tier });
+      if (refuse) return [refuse];
+      return store.run(apply, now);
     },
   };
   render(
@@ -279,7 +285,10 @@ describe('«Вирушити» (M3-11)', () => {
     expect(within(map).getByRole('heading', { level: 2 }).textContent).toBe('Мапа походівЗагін 2');
     // Squad 2 sets off from elsewhere while the map is open (the store, as «Ще раз» would).
     act(() => {
-      store.dispatch({ type: 'startRaid', slot: 1, tier: 'm5' }, store.getState().time.lastSeen);
+      store.run(
+        (st, at) => applyRaids(st, { type: 'startRaid', slot: 1, tier: 'm5' }, at),
+        store.getState().time.lastSeen,
+      );
     });
     expect(within(map).getByRole('heading', { level: 2 }).textContent).toBe('Мапа походівЗагін 1');
     const o = offerOf(store.getState(), 'h1');
@@ -287,7 +296,10 @@ describe('«Вирушити» (M3-11)', () => {
     expect(within(map).getByText(/^У дорозі: загін 2 — Розвідка — /)).toBeTruthy();
     const go = within(map).getByRole('button', { name: /^Вирушити: .*, загін 1$/ });
     act(() => {
-      store.dispatch({ type: 'startRaid', slot: 0, tier: 'm5' }, store.getState().time.lastSeen);
+      store.run(
+        (st, at) => applyRaids(st, { type: 'startRaid', slot: 0, tier: 'm5' }, at),
+        store.getState().time.lastSeen,
+      );
     });
     const off = within(map).getByRole('button', { name: /^Вирушити/ });
     expect((off as HTMLButtonElement).disabled).toBe(true);

@@ -31,14 +31,8 @@ import { RAID_TIER_IDS, RAIDS, type RaidTierId } from '../../../src/content/raid
 import type { RelicId } from '../../../src/content/relics.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { autoBuyEveryMs, autoBuyStep } from '../../../src/core/auto-buy.ts';
-import {
-  applyAction,
-  type Action,
-  type ActionResult,
-  type CoreAction,
-  type NetsAction,
-  type PrestigeAction,
-} from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import { applyAction, type Action } from '../../../src/core/actions.ts';
 import type { Big } from '../../../src/core/big.ts';
 import { bulkCost, cost, tier, type Priced } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -59,9 +53,8 @@ import { canHire } from '../../../src/core/systems/army.ts';
 import { bloomStatus } from '../../../src/core/systems/bloom.ts';
 import { chainQuest, choreQuest, questRef } from '../../../src/core/systems/quests.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
-import { applyPrestige, regaliaLifetime } from '../../../src/core/systems/prestige.ts';
+import { regaliaLifetime } from '../../../src/core/systems/prestige.ts';
 import { canStart, previewRaid } from '../../../src/core/systems/raids.ts';
-import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
 import { isNetsVillage, netsStepAt } from '../../../src/core/systems/village-mechanics/nets.ts';
 import { isWindLand, stormStarts } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { levelOf } from '../../../src/core/levels.ts';
@@ -401,7 +394,7 @@ function nextAction(
   prices: PriceCache,
   reviewCulture: boolean,
   heroesPressed: ReadonlySet<HeroId>,
-): CoreAction | null {
+): Action | null {
   const hire = hireCount(s, now);
   if (hire > 0) return { type: 'hire', n: hire };
   // Culture and heroes after the raids (claimed before the presses) and before the Sich (culture-policy.ts).
@@ -595,24 +588,8 @@ export function simulate(options: SimOptions): SimResult {
     }
   };
 
-  /** Routes an action to the reducer of its group (ADR 020). */
-  const reduce = (action: Action, t: number): ActionResult => {
-    switch (action.type) {
-      case 'resettle':
-      case 'buyLegacy':
-      case 'claimTribute':
-        return applyPrestige(state, action satisfies PrestigeAction, t);
-      case 'setNets':
-      case 'haulNets':
-      case 'haulAllNets':
-        return applyNets(state, action satisfies NetsAction, t);
-      default:
-        return applyAction(state, action, t);
-    }
-  };
-
   const act = (action: Action, t: number): { ok: boolean; noticeable: number } => {
-    const r = reduce(action, t);
+    const r = applyAny(state, action, t);
     if (r.events.some((e) => e.type === 'ActionRejected')) return { ok: false, noticeable: 0 };
     logSpent(state, r.events);
     state = r.state;
@@ -732,7 +709,7 @@ export function simulate(options: SimOptions): SimResult {
     const earnedLeft = state.village.lifetimeDucats.toNumber() - landBase;
     const offlineShareLeft = earnedPrior + earnedLeft > 0 ? offlineDucats / (earnedPrior + earnedLeft) : 0;
     const firstDay = dayLog[0]?.earnedDucats ?? 0;
-    const r = reduce({ type: 'resettle' }, t);
+    const r = applyAny(state, { type: 'resettle' }, t);
     const moved = r.events.find((e) => e.type === 'Resettled');
     if (!moved) return;
     earnedPrior += earnedLeft;

@@ -50,7 +50,8 @@ import { formatReturnAt } from '../../i18n/index.ts';
 import { useBackClose } from '../backStack.ts';
 import { useDeviceSnap } from '../hooks/useDeviceSnap.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
-import { useAct, useGame, useGameReader } from '../hooks/useGame.ts';
+import { applyRaids } from '../../core/systems/raids-actions.ts';
+import { useDispatchWith, useGame, useGameReader } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { SourceLines } from './SourceLines.tsx';
 import { raidWhere } from '../raidLines.ts';
@@ -228,7 +229,7 @@ const REFUSED: Partial<Record<RejectReason, string>> = {
 function OfferCard({ offer, slot, onStarted }: { offer: RaidOfferView; slot: number | null; onStarted: () => void }) {
   const text = useText();
   const { lang } = text;
-  const act = useAct();
+  const send = useDispatchWith();
   const titleId = useId();
   const noteId = useId();
   // A start the core refused although the card allowed it (the state moved under it): the map stays, saying why.
@@ -332,7 +333,7 @@ function OfferCard({ offer, slot, onStarted }: { offer: RaidOfferView; slot: num
           aria-describedby={reason !== null || refused !== null ? noteId : undefined}
           onClick={() => {
             if (slot === null) return;
-            const events = act({ type: 'startRaid', slot, tier: offer.tier });
+            const events = send((st, at) => applyRaids(st, { type: 'startRaid', slot, tier: offer.tier }, at));
             if (events.some((e) => e.type === 'RaidStarted')) {
               onStarted();
               return;

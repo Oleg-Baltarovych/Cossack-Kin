@@ -10,7 +10,7 @@ import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { PRESTIGE } from '../../../src/content/prestige.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { withLevels } from '../../../src/core/levels.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -115,7 +115,7 @@ describe('glory prices × gloryScale at the action level (Q12)', () => {
     expect(LAND2.gloryScale).toBeGreaterThan(1);
     const kurins = SICH_BUILDINGS.find((b) => b.unlock.kind === 'start');
     if (!kurins) throw new Error('content');
-    const sich = applyAction(rich, { type: 'buySich', id: kurins.id, mode: 1 }, rich.time.lastSeen);
+    const sich = applyAny(rich, { type: 'buySich', id: kurins.id, mode: 1 }, rich.time.lastSeen);
     const level = rich.village.sichLevels[kurins.id];
     expect(level).toBeLessThan(SICH.levelMax);
     expect(rich.currencies.glory.sub(sich.state.currencies.glory).eq(cost(kurins, level, LAND2.gloryScale))).toBe(true);
@@ -128,7 +128,7 @@ describe('glory prices × gloryScale at the action level (Q12)', () => {
     };
     const node = CULTURE_NODES.find((n) => n.requires.kind === 'root' && n.branch === 'customs');
     if (!node) throw new Error('content');
-    const learnt = applyAction(open, { type: 'buyCulture', id: node.id }, open.time.lastSeen);
+    const learnt = applyAny(open, { type: 'buyCulture', id: node.id }, open.time.lastSeen);
     expect(learnt.events.some((e) => e.type === 'CultureBought')).toBe(true);
     const rank = open.culture[node.id] ?? 0;
     const price = culturePrice(node, rank, LAND2.gloryScale, steadyModifiers(open).cultureCostMult);
@@ -137,7 +137,7 @@ describe('glory prices × gloryScale at the action level (Q12)', () => {
     const hero = HEROES.find((h) => (rich.heroes[h.id] ?? 0) > 0);
     if (!hero) throw new Error('test setup: a hero came in land 1');
     const lv = rich.heroes[hero.id] ?? 0;
-    const up = applyAction(rich, { type: 'levelHero', id: hero.id, mode: 1 }, rich.time.lastSeen);
+    const up = applyAny(rich, { type: 'levelHero', id: hero.id, mode: 1 }, rich.time.lastSeen);
     expect(
       relDiff(rich.currencies.glory.sub(up.state.currencies.glory), heroPrice(hero, lv, 1, LAND2.gloryScale)),
     ).toBeLessThan(1e-12);

@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -30,7 +30,7 @@ function game(): GameState {
 
 describe('applyOffline past the offline cap (M3-05)', () => {
   it('a 4-h raid, 5 h away with a 30-min cap: the raid is back, the income is the 30 min only', () => {
-    const s = applyAction(game(), { type: 'startRaid', slot: 0, tier: 'h4' }, T0).state;
+    const s = applyAny(game(), { type: 'startRaid', slot: 0, tier: 'h4' }, T0).state;
     const r = applyOffline(s, T0 + 5 * HOUR);
     expect(r.state.raids.slots[0]?.kind).toBe('returned');
     expect(r.events.filter((e) => e.type === 'RaidReturned')).toHaveLength(1);

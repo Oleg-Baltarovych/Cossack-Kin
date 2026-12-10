@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARMY, OFFLINE } from '../../../src/content/economy.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import { collectModifiers } from '../../../src/core/modifiers.ts';
@@ -182,8 +182,8 @@ describe('no level events from time alone (M2-12: an offline return never spams 
       currencies: { ...midGame().currencies, ducats: Big.from(1e30), glory: Big.from(1e20) },
     };
     // Two 5-min raids under way, back in every window but the first: time returns them, but never claims them.
-    const s = applyAction(
-      applyAction(rich, { type: 'startRaid', slot: 0, tier: 'm5' }, T0).state,
+    const s = applyAny(
+      applyAny(rich, { type: 'startRaid', slot: 0, tier: 'm5' }, T0).state,
       {
         type: 'startRaid',
         slot: 1,

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { HEROES, type HeroDef } from '../../../src/content/heroes.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -17,7 +17,8 @@ import { applyOffline, tick } from '../../../src/core/offline.ts';
 import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { raidSlotsView } from '../../../src/core/raid-selectors.ts';
-import { previewRaid, rollRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
+import { previewRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
+import { rollRaid } from '../../../src/core/systems/raids-actions.ts';
 import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;
@@ -50,7 +51,7 @@ function game(level: number, rngSeed = 3, at = T0): GameState {
   };
 }
 const start = (s: GameState, tier: RaidTierId, at: number, slot = 0) =>
-  applyAction(s, { type: 'startRaid', slot, tier }, at);
+  applyAny(s, { type: 'startRaid', slot, tier }, at);
 const rollIn = (s: GameState, slot: number): RaidRoll => {
   const x = s.raids.slots[slot];
   if (!x || x.kind === 'idle') throw new Error(`slot ${String(slot)} is idle`);
@@ -94,7 +95,7 @@ describe('the Характерник shortens raids started after his level (Q8)
   it('a raid on the road does not change when he levels up; the next one is shorter', () => {
     const sent = start(game(5), 'h4', T0).state;
     const before = rollIn(sent, 0);
-    const levelled = applyAction(sent, { type: 'levelHero', id: 'kharakternyk', mode: 10 }, T0 + MIN);
+    const levelled = applyAny(sent, { type: 'levelHero', id: 'kharakternyk', mode: 10 }, T0 + MIN);
     expect(of(levelled.events, 'HeroLevelled')).toHaveLength(1);
     expect(heroLevel('kharakternyk', levelled.state)).toBe(15);
     expect(levelled.state.raids.slots[0]).toEqual({ kind: 'running', raid: before });
@@ -183,7 +184,7 @@ describe('«Ще раз» names the time its start would roll (M4-14, open item 
     const tier: RaidTierId = 'h4';
     const sent = start(game(5), tier, T0).state;
     // He levels up while the squad is on the road: the raid keeps its time, the next start is shorter still.
-    const up = applyAction(sent, { type: 'levelHero', id: 'kharakternyk', mode: 10 }, T0 + SEC).state;
+    const up = applyAny(sent, { type: 'levelHero', id: 'kharakternyk', mode: 10 }, T0 + SEC).state;
     expect(heroLevel('kharakternyk', up)).toBe(15);
     const back = T0 + durMs(tier);
     const view = raidSlotsView(up, back)[0];
@@ -218,7 +219,7 @@ describe('«Ще раз» on the claim that brings the Характерник (M
     };
     const view = raidSlotsView(won, roll.returnAt)[0];
     if (view?.kind !== 'returned') throw new Error('slot 0 is not back');
-    const after = applyAction(won, { type: 'claimRaid', slot: 0, again: true }, roll.returnAt).state;
+    const after = applyAny(won, { type: 'claimRaid', slot: 0, again: true }, roll.returnAt).state;
     expect(heroLevel('kharakternyk', after)).toBe(1);
     const again = rollIn(after, 0);
     expect(again.returnAt - again.startedAt).toBe(view.againSec * SEC);
