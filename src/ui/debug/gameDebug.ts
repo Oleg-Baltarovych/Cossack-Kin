@@ -180,6 +180,7 @@ function applyAny(s: GameState, a: Action, now: number): ActionResult {
       return applyPrestige(s, a, now);
     case 'setNets':
     case 'haulNets':
+    case 'haulAllNets':
       return applyNets(s, a, now);
     default:
       return applyAction(s, a, now);

@@ -6,7 +6,7 @@
 // Raids (M3-05, ADR 012): `startRaid` rolls on the advanced state at the effective time; `claimRaid` / `claimAllRaids`
 // grant what was rolled. `RaidClaimed` / `RelicFound` come only from here; `RaidReturned` only from time.
 // Lazy action groups (ADR 020, M5-08b): every reducer runs through one skeleton, `applyWith`. Prestige (`resettle`,
-// `buyLegacy`, `claimTribute`: `applyPrestige` in systems/prestige.ts) and nets (`setNets`, `haulNets`: `applyNets` in
+// `buyLegacy`, `claimTribute`: `applyPrestige` in systems/prestige.ts) and nets (`setNets`, `haulNets`, `haulAllNets`: `applyNets` in
 // systems/village-mechanics/nets-actions.ts) have their own reducers outside the start chunk — this module never
 // imports them (import-guard test); their callers (lazy UI via `store.run`, bot, debug) import the reducer they need.
 // Culture and heroes (M4-05): `buyCulture` / `levelHero` (systems/culture.ts); `CultureBought` / `HeroLevelled` only
@@ -78,7 +78,9 @@ export type NetsAction =
   /** Set a net of `tone` in `slot`. */
   | { readonly type: 'setNets'; readonly slot: number; readonly tone: ToneId }
   /** Haul the ready net in `slot`. */
-  | { readonly type: 'haulNets'; readonly slot: number };
+  | { readonly type: 'haulNets'; readonly slot: number }
+  /** «Витягти все» (M5-21): haul every ready net, in slot order. */
+  | { readonly type: 'haulAllNets' };
 
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
 export type Action = CoreAction | PrestigeAction | NetsAction;
