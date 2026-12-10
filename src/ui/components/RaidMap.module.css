@@ -332,10 +332,6 @@
   color: var(--ui-meta);
 }
 
-.dotSep {
-  color: var(--ui-meta);
-}
-
 /* Off for want of power — a shortage (ADR 014): crimson after the power icon, how much is missing, in place of the
    chance (only its floor then). */
 .need {

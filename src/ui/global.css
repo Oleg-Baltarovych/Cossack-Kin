@@ -53,3 +53,13 @@ body,
      width for every « · » list — Android WebView rasterises like Linux. `em` resolves where it is used. */
   --dot-w: calc(2em + 4 * var(--px));
 }
+
+/* The land view's warm vignette (LandView.tsx, M5-21): the frame's oak at its edges, a quarter lighter at night so the
+   night's navy darkens, not turns mauve. Static; a token here because the view's chunk has no sheet of its own. */
+:root {
+  --view-vignette: 60%;
+}
+
+html[data-phase='night'] {
+  --view-vignette: 45%;
+}

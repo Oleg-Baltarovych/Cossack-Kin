@@ -66,11 +66,13 @@
   color: var(--ui-name);
 }
 
-/* The bar: the share behind, cut to whole logical px (as the raid road, Raids.module.css). */
+/* The bar: the share behind, cut to whole logical px, sunk like the raid road (Raids.module.css) — but no 1-px least
+   fill: a condition at 0 must read empty (a road or a net in the water has begun). */
 .bar {
   height: calc(4 * var(--px));
   background: var(--ui-edge);
   border: var(--px) solid var(--ui-edge);
+  border-bottom-color: var(--ui-bevel-hi);
 }
 
 .fill {

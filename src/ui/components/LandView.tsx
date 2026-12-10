@@ -27,13 +27,15 @@ const NOTE: CSSProperties = {
 const BAR: CSSProperties = { gap: 'calc(4 * var(--px))' };
 // A warm vignette over the viewed world (M5-21 #19, art-director M5-19): the edges sink into the oak of the frame —
 // a memory, not the land of now. Static, no sepia, no filter on the world; it lets every tap through (pan, zoom) and
-// lies under the board. One whole-screen box in the slot (the slot is its containing block).
+// lies under the board. One whole-screen box in the slot (the slot is its containing block). The ellipse is a little
+// narrower than the screen and its centre a little high (the board covers the foot); clear to half its radius, then
+// oak up to `--view-vignette` (global.css: 60 % by day, 45 % at night).
 const VIGNETTE: CSSProperties = {
   position: 'absolute',
   inset: 0,
   pointerEvents: 'none',
   background:
-    'radial-gradient(ellipse 80% 70% at 50% 45%, transparent 50%, color-mix(in srgb, var(--ui-frame) 60%, transparent) 100%)',
+    'radial-gradient(ellipse 80% 70% at 50% 45%, transparent 50%, color-mix(in srgb, var(--ui-frame) var(--view-vignette), transparent) 100%)',
 };
 
 export interface LandViewProps extends ViewedLand {

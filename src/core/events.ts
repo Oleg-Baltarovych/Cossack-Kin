@@ -41,7 +41,10 @@ export type RejectReason =
   | 'power'
   /** claimRaid / claimAllRaids: nothing returned in the slot (idle or still on its way). */
   | 'notReturned'
-  /** haulNets: no net back in the slot (idle or still in the water); claimTribute: nothing piled up yet. */
+  /**
+   * haulNets: no net back in the slot (idle or still in the water); haulAllNets: no net back in any slot;
+   * claimTribute: nothing piled up yet.
+   */
   | 'notReady'
   /** buyLegacy: fewer regalia than the rank's price. */
   | 'regalia'

@@ -263,12 +263,12 @@ test.describe('M5-21 nets: «Витягти все»', () => {
     const all = block.getByRole('button', { name: /^Витягти все · 2/u });
     await expect(all).toHaveText('Витягти все · 2');
     await all.click();
+    await expect(all).toHaveCount(0);
     const after = await gameState(page);
     near(after.currencies.ducats.sub(before.currencies.ducats), o.ducats);
     const caught = (s: GameState) => (isNetsVillage(s.village) ? s.village.mechanic.catchTotal : Number.NaN);
     expect(caught(after) - caught(before)).toBeCloseTo(o.catch, 9);
     const kinds = isNetsVillage(after.village) ? after.village.mechanic.slots.map((x) => x.kind) : [];
     expect(kinds).toEqual(['idle', 'idle']);
-    await expect(all).toHaveCount(0);
   });
 });

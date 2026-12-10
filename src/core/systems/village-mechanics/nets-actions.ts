@@ -136,9 +136,7 @@ export function haulNets(
  * «Витягти все» (M5-21, the mirror of the raids' «Забрати все»): every ready net hauled in slot order, as many `haulNets`
  * at the one moment. Refusals: `locked` — no nets in this land; `notReady` — no net is back.
  */
-export function haulAllNets(
-  state: GameState,
-): { state: GameState; events: GameEvent[] } | 'locked' | 'range' | 'notReady' {
+export function haulAllNets(state: GameState): { state: GameState; events: GameEvent[] } | 'locked' | 'notReady' {
   const v = state.village;
   if (!isNetsVillage(v)) return 'locked';
   let s = state;
@@ -146,8 +144,9 @@ export function haulAllNets(
   for (const [slot, x] of v.mechanic.slots.entries()) {
     if (x.kind !== 'ready') continue;
     const r = haulNets(s, slot);
-    // A ready slot is always hauled; were it refused, the whole action is (nothing half-hauled).
-    if (typeof r === 'string') return r;
+    // Unreachable: a ready slot of a land of the nets is always hauled (haulNets refuses only a land, slot or state
+    // this loop already checked) — the type, not the game, needs the branch.
+    if (typeof r === 'string') continue;
     s = r.state;
     events.push(...r.events);
   }

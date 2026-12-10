@@ -3,7 +3,7 @@
 // lands of the kin with their tribute, the nets — and the «Край» red dot of `tabMarks` going out after each action.
 import { describe, expect, it } from 'vitest';
 import { BLOOM } from '../../../src/content/economy.ts';
-import { landOf } from '../../../src/content/lands.ts';
+import { landOf, nextLand } from '../../../src/content/lands.ts';
 import { LEGACY_NODE_IDS, LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { PRESTIGE, RESETTLE } from '../../../src/content/prestige.ts';
 import { NETS, TONE_IDS } from '../../../src/content/villages/velykyi-luh.ts';
@@ -206,7 +206,7 @@ describe('legacyView: each node’s rank, price and «now → after», the same 
     // «Скриня»: now = the purse the move gives today, after = the purse a move gives once the rank is bought.
     const chest = legacyRowView(s, 'chest');
     if (chest.unit !== 'startDucats' || chest.after === null) throw new Error('chest: start ducats expected');
-    expect([chest.land, chest.toNext]).toEqual(['velykyi-luh', true]);
+    expect([chest.land, chest.toNext]).toEqual([nextLand(landOf(s.village.id))?.id, true]);
     expect(resettleView(s).startDucats?.eq(chest.now)).toBe(true);
     const bought = applyPrestige(s, { type: 'buyLegacy', id: 'chest' }, s.time.lastSeen).state;
     const there = applyPrestige(bought, { type: 'resettle' }, bought.time.lastSeen).state;
@@ -220,9 +220,11 @@ describe('legacyView: each node’s rank, price and «now → after», the same 
   // M5-21 #24: in the last land (no land 3 yet, Q9) the chest counts this land's purse — the view says it is not the
   // next land's, so the card never promises a start that already happened.
   it('«Скриня» in the last land: the purse is counted on this land and marked as no next land', () => {
-    const chest = legacyRowView(withRegalia({ ...moved(2), legacyTree: {} }, 1e4), 'chest');
+    const s = withRegalia({ ...moved(2), legacyTree: {} }, 1e4);
+    expect(nextLand(landOf(s.village.id))).toBeNull();
+    const chest = legacyRowView(s, 'chest');
     if (chest.unit !== 'startDucats') throw new Error('chest: start ducats expected');
-    expect([chest.land, chest.toNext]).toEqual(['velykyi-luh', false]);
+    expect([chest.land, chest.toNext]).toEqual([s.village.id, false]);
   });
 });
 
