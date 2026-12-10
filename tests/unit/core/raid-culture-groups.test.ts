@@ -8,21 +8,20 @@ import { describe, expect, it } from 'vitest';
 import { CULTURE_NODE_IDS } from '../../../src/content/culture.ts';
 import { HERO_IDS } from '../../../src/content/heroes.ts';
 import { RAID_TIER_IDS, RAIDS } from '../../../src/content/raids.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import type { ActionResult, CultureAction, RaidAction } from '../../../src/core/actions.ts';
 import { BUY_MODES } from '../../../src/content/economy.ts';
 import { decodeSave } from '../../../src/core/save/serialize.ts';
 import type { GameState } from '../../../src/core/state.ts';
-import { applyCulture } from '../../../src/core/systems/culture-actions.ts';
-import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 import { HOUR, bloomed, moved } from './prestige-states.ts';
 
+const SEEDS = 25;
 const FIXTURES = ['tests/fixtures/saves/v6.json', 'tests/fixtures/saves/v6-land2.json'];
 
 type Action = RaidAction | CultureAction;
 
-/** The reducer of the action's group (the digests were recorded through the single `applyAction`). */
-const run = (s: GameState, a: Action, now: number): ActionResult =>
-  a.type === 'buyCulture' || a.type === 'levelHero' ? applyCulture(s, a, now) : applyRaids(s, a, now);
+/** The reducer of the action's group via the one dispatcher (the digests were recorded through the single `applyAction`). */
+const run = (s: GameState, a: Action, now: number): ActionResult => applyAny(s, a, now);
 
 const digest = (r: ActionResult): string =>
   createHash('sha256')
@@ -43,9 +42,9 @@ const ACTIONS: readonly Action[] = [
 
 function states(): readonly (readonly [string, GameState])[] {
   const out: [string, GameState][] = [];
-  for (let seed = 1; seed <= 25; seed++)
+  for (let seed = 1; seed <= SEEDS; seed++)
     out.push([`bloomed ${String(seed)}`, bloomed(seed, { report: seed % 4 === 0 })]);
-  for (let seed = 1; seed <= 25; seed++) out.push([`land2 ${String(seed)}`, moved(seed, { chest: seed % 3 })]);
+  for (let seed = 1; seed <= SEEDS; seed++) out.push([`land2 ${String(seed)}`, moved(seed, { chest: seed % 3 })]);
   for (const path of FIXTURES) {
     const fixture = decodeSave(readFileSync(path, 'utf8').trim());
     if (!fixture.ok) throw new Error(`test setup: ${path} does not load`);
@@ -58,7 +57,8 @@ describe('raid and culture reducers (ADR 020 follow-up, M8-02)', () => {
   const cases = states();
 
   it('cover 50 seeded states + the v6 fixtures, with every action accepted somewhere', () => {
-    expect(cases).toHaveLength(52);
+    // Two seeded families (land 1 bloomed, land 2 after the move) + the fixtures.
+    expect(cases).toHaveLength(2 * SEEDS + FIXTURES.length);
     const accepted = new Set<string>();
     for (const [, s] of cases)
       for (const a of ACTIONS) {

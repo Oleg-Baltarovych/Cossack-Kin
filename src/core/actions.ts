@@ -202,7 +202,6 @@ function claimReturn(s: GameState): ActionResult | RejectReason {
   return s.returnReport ? creditReport(s) : 'noReport';
 }
 
-/** A time zone outside UTC−12…+14 or not whole minutes is refused ('range' — the platform's bug, not the player's). */
 /**
  * The systems a chore may need that this game can do now (plan M3-07 review): the build's, raids only once the army
  * can start the lowest tier, culture while a rank can be learned, heroes while one who came has a level left (M4-08;
@@ -225,6 +224,7 @@ function systemReady(s: GameState, x: SystemId): boolean {
   }
 }
 
+/** A time zone outside UTC−12…+14 or not whole minutes is refused ('range' — the platform's bug, not the player's). */
 function setSettings(s: GameState, a: Extract<CoreAction, { type: 'setSettings' }>): ActionResult | RejectReason {
   const tz = a.tzOffsetMin ?? s.settings.tzOffsetMin;
   if (!Number.isInteger(tz) || tz < TZ_OFFSET_MIN.min || tz > TZ_OFFSET_MIN.max) return 'range';

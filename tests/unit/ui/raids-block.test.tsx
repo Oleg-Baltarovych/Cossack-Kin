@@ -53,17 +53,27 @@ function roll(tier: RaidTierId, startedAt: number, o: Partial<RaidRoll> = {}): R
   };
 }
 
-/** The store with every dispatched action recorded (what the cards send, through the store's public API). */
+/**
+ * The store with every action the block sends recorded through the store's public API. The block sends through the
+ * lazy raid group (`store.run` + `applyRaids`, M8-02), so `sent` holds one entry per sent action: what it did, read
+ * from its events — `claim:<slot>` per raid claimed, `start:<slot>` per raid started, `refused:<action>:<reason>`.
+ * A press that sends nothing leaves no entry.
+ */
 function mount(state: GameState, props: PanelProps = {}) {
   const store = createStore(state);
-  // The block sends its claims through the lazy raid group (`store.run` + `applyRaids`, M8-02): `sent` holds, per
-  // action, the slots it claimed (one action claiming two = «Забрати все»).
-  const sent: number[][] = [];
+  const sent: string[][] = [];
   const recording: GameStore = {
     ...store,
     run: (apply, now) => {
       const events = store.run(apply, now);
-      sent.push(events.flatMap((e) => (e.type === 'RaidClaimed' ? [e.slot] : [])));
+      sent.push(
+        events.flatMap((e) => {
+          if (e.type === 'RaidClaimed') return [`claim:${String(e.slot)}`];
+          if (e.type === 'RaidStarted') return [`start:${String(e.slot)}`];
+          if (e.type === 'ActionRejected') return [`refused:${e.action}:${e.reason}`];
+          return [];
+        }),
+      );
       return events;
     },
   };
@@ -213,7 +223,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
     const { store, sent } = mount(game({ slots: [IDLE, back('m5'), IDLE] }));
     const before = store.getState().currencies.ducats;
     fireEvent.click(within(card(2)).getByRole('button', { name: 'Забрати здобич загону 2' }));
-    expect(sent).toEqual([[1]]);
+    expect(sent).toEqual([['claim:1']]);
     expect(store.getState().currencies.ducats.sub(before).eq(500)).toBe(true);
     expect(within(card(2)).getByRole('button', { name: 'Загін 2: обрати похід' })).toBeTruthy();
     // The claim is read out (the chest window is M3-12).
@@ -265,7 +275,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
     expect(all.textContent).toBe('Забрати все · 2');
     expect(all.compareDocumentPosition(card(1)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(all);
-    expect(sent).toEqual([[0, 1]]);
+    expect(sent).toEqual([['claim:0', 'claim:1']]);
     expect(store.getState().raids.slots.every((x) => x.kind === 'idle')).toBe(true);
     expect(within(block()).queryByRole('button', { name: /Забрати все/ })).toBeNull();
   });

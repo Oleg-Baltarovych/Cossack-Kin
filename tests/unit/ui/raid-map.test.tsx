@@ -13,7 +13,6 @@ import { SHEET } from '../../../src/content/juice.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { BOARD, RAID_TIER_IDS, RAIDS, REGIONS, type RaidTierId } from '../../../src/content/raids.ts';
 import { pityThreshold } from '../../../src/content/relics.ts';
-import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { wholePercent } from '../../../src/core/percent.ts';
@@ -56,18 +55,24 @@ function onRaid1(s: GameState): GameState {
 }
 
 /**
- * The map sends its start through the lazy raid group (`store.run` + `applyRaids`, M8-02): `sent` records the start
- * each run would make (read from its `RaidStarted`, on a throw-away copy). `refuse`: the store answers every start
- * with this rejection and leaves the state as it is.
+ * The map sends its start through the lazy raid group (`store.run` + `applyRaids`, M8-02): `sent` holds one entry per
+ * sent action — what it would do, read from its events on a throw-away copy: `start:<slot>:<tier>` per raid started,
+ * `refused:<action>:<reason>` per rejection. A press that sends nothing leaves no entry. `refuse`: the store answers
+ * every action with this rejection and leaves the state as it is.
  */
 function mount(state: GameState, refuse?: GameEvent) {
   const store = createStore(state);
-  const sent: Action[] = [];
+  const sent: string[][] = [];
   const recording: GameStore = {
     ...store,
     run: (apply, now) => {
-      for (const e of apply(store.getState(), now).events)
-        if (e.type === 'RaidStarted') sent.push({ type: 'startRaid', slot: e.slot, tier: e.tier });
+      sent.push(
+        apply(store.getState(), now).events.flatMap((e) => {
+          if (e.type === 'RaidStarted') return [`start:${String(e.slot)}:${e.tier}`];
+          if (e.type === 'ActionRejected') return [`refused:${e.action}:${e.reason}`];
+          return [];
+        }),
+      );
       if (refuse) return [refuse];
       return store.run(apply, now);
     },
@@ -268,7 +273,7 @@ describe('«Вирушити» (M3-11)', () => {
     const o = offerOf(store.getState(), 'm30');
     fireEvent.click(flag(map, o));
     fireEvent.click(within(map).getByRole('button', { name: `Вирушити: Дозор — ${regionName('uk', o)}, загін 2` }));
-    expect(sent.filter((a) => a.type === 'startRaid')).toEqual([{ type: 'startRaid', slot: 1, tier: 'm30' }]);
+    expect(sent).toEqual([['start:1:m30']]);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(store.getState().raids.slots[1]?.kind).toBe('running');
     expect(document.querySelector('[inert]')).toBeNull();
@@ -322,7 +327,7 @@ describe('«Вирушити» (M3-11)', () => {
     expect(description(go)).toBe('Замало сили для цього походу');
     expect(fact(card(map, o), 'Успіх')).toBe(loot('uk', o.success));
     fireEvent.click(go);
-    expect(sent.filter((a) => a.type === 'startRaid')).toEqual([]);
+    expect(sent).toEqual([]);
   });
 
   it('a start the core refuses keeps the map open and says why', async () => {
@@ -334,7 +339,7 @@ describe('«Вирушити» (M3-11)', () => {
     fireEvent.click(flag(map, o));
     const go = within(map).getByRole('button', { name: /^Вирушити/ });
     fireEvent.click(go);
-    expect(sent.filter((a) => a.type === 'startRaid')).toEqual([{ type: 'startRaid', slot: 0, tier: 'm5' }]);
+    expect(sent).toEqual([['start:0:m5']]);
     expect(screen.getByRole('dialog')).toBe(map);
     expect(description(go)).toBe('Цей загін уже в дорозі');
     // The reason is the footer's polite status line (the footer is the window's own row, under the card).
