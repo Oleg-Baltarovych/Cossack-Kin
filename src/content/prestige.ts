@@ -91,6 +91,15 @@ export const RESETTLE = {
   completedVillages: { rule: 'grow', how: 'appendLand' },
   /** The pending tribute glory is paid first; the pool starts again at the move (`claimedAt = lastSeen`). */
   tribute: { rule: 'credit' },
+  // v7 (M8-04, ADR 022): the daily/weekly goals count land-agnostic `stats`, so they go on as they are; the calendar,
+  // the day's ad caps, a fair on the go, the shop and the purchases belong to the player, not to the land.
+  'quests.daily': { rule: 'carry' },
+  'quests.weekly': { rule: 'carry' },
+  daily: { rule: 'carry' },
+  ads: { rule: 'carry' },
+  boosts: { rule: 'carry' },
+  shop: { rule: 'carry' },
+  purchases: { rule: 'carry' },
 } as const satisfies Readonly<Record<string, ResettleRow>>;
 
 /** A row of `RESETTLE`: a `GameState` field, or `field.part`. */

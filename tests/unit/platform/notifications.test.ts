@@ -35,6 +35,7 @@ const running = (returnAt: number): RaidSlot => ({
     returnAt,
     success: true,
     rumor: false,
+    hurries: 0,
     loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic: null },
   },
 });

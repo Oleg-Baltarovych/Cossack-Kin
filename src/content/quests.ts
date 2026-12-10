@@ -37,7 +37,14 @@ export type StatId =
   | 'heroLevels'
   /** v6 (M5-07): nets set / hauled in land 2, all told. */
   | 'netsSet'
-  | 'netsHauled';
+  | 'netsHauled'
+  /** v7 (M8-04, ADR 022): building tiers reached, all told (a bulk buy over two milestones counts two). */
+  | 'tiersReached'
+  /**
+   * v7 (M8-04): storms weathered in any land, all told (SPEC §3.10 «Пережий 5 бур»); land 1's `stormsSurvived` belongs
+   * to the land and starts again on a move.
+   */
+  | 'storms';
 
 /** `stat` grown by `n` since the quest began. */
 export interface CountGoal {
@@ -337,20 +344,12 @@ export const CHORES = {
 // Goal sizes are a first pass («гіпотеза») for the M8-09 bot.
 // FROZEN ONCE SHIPPED: the ids and their order (a stored pick names them; the hash picks by position) — append only.
 
-/**
- * The stats save v7 adds that a pool quest counts (M8-04 adds them to `Stats`, then they join `StatId`):
- * `tiersReached` — building tiers reached, all told (ADR 022); `storms` — storms weathered, all told (SPEC §3.10
- * «Пережий 5 бур»; land 1's `stormsSurvived` belongs to the land and resets on a move).
- */
-export type V7StatId = 'tiersReached' | 'storms';
-export type PoolStatId = StatId | V7StatId;
-
 /** What a pool quest may need: a system, as a chore (`BUILD_SYSTEMS`), or the current land's mechanic (its `kind`). */
 export type PoolNeed = SystemId | LandMechanic['kind'];
 
 export interface PoolQuestDef<Id extends string = string> {
   readonly id: Id;
-  readonly goal: { readonly kind: 'count'; readonly stat: PoolStatId; readonly n: number };
+  readonly goal: { readonly kind: 'count'; readonly stat: StatId; readonly n: number };
   /** Offered only on a day the game can do it: the system is ready (as a chore), or the land's mechanic is this. */
   readonly requires?: PoolNeed;
   readonly titleKey: string;

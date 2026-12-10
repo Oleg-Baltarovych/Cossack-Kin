@@ -74,6 +74,7 @@ function raidIn(kind: 'returned' | 'running', startedAt: number, success: boolea
       returnAt: startedAt + tier.durationSec * SEC,
       success,
       rumor: false,
+      hurries: 0,
       loot: { ducats: Big.from(10), glory: Big.from(5), pysanky: 0, relic: null },
     },
   };

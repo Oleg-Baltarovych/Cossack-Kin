@@ -79,6 +79,7 @@ describe('a real «Забрати все» through the store (onEvents → chest
         returnAt: T0,
         success: true,
         rumor: false,
+        hurries: 0,
         loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic },
       },
     });

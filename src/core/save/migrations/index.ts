@@ -6,6 +6,7 @@ import { V2_TO_V3 } from './002-v2-to-v3.ts';
 import { V3_TO_V4 } from './003-v3-to-v4.ts';
 import { V4_TO_V5 } from './004-v4-to-v5.ts';
 import { V5_TO_V6 } from './005-v5-to-v6.ts';
+import { V6_TO_V7 } from './006-v6-to-v7.ts';
 
 export interface Migration {
   readonly from: number;
@@ -14,7 +15,7 @@ export interface Migration {
   readonly run: (raw: unknown) => unknown;
 }
 
-export const MIGRATIONS: readonly Migration[] = [V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6];
+export const MIGRATIONS: readonly Migration[] = [V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6, V6_TO_V7];
 
 export type MigrateResult = { readonly ok: true; readonly value: unknown } | { readonly ok: false };
 

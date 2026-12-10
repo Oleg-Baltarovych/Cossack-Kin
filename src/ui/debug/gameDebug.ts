@@ -542,7 +542,7 @@ function played(s: GameState): GameState {
   // A hero beat seen brings its hero at level 1, as `checkStory` does (M4-11): the save gate wants the opposite too.
   const heroes = { ...s.heroes };
   for (const b of due) if (b.reward?.kind === 'unlock') heroes[b.reward.hero] ??= 1;
-  const quests = newQuests({ ...s, stats }, s.seed, s.time.maxSeen, s.settings.tzOffsetMin);
+  const quests = { ...s.quests, ...newQuests({ ...s, stats }, s.seed, s.time.maxSeen, s.settings.tzOffsetMin) };
   return earned({ ...s, stats, heroes, story: { seen: [...s.story.seen, ...due.map((b) => b.id)] }, quests });
 }
 

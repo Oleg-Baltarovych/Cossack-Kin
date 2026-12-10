@@ -31,7 +31,7 @@ import type { GameEvent } from '../events.ts';
 import { levelOf } from '../levels.ts';
 import { sichUnlocked } from '../modifiers.ts';
 import { hash32 } from '../rng.ts';
-import type { ChainState, ChoresState, GameState, QuestsState, Stats, VillageState } from '../state.ts';
+import type { ChainAndChores, ChainState, ChoresState, GameState, QuestsState, Stats, VillageState } from '../state.ts';
 import { grantReward } from './reward.ts';
 
 const MS_PER_MIN = 60_000;
@@ -242,7 +242,7 @@ function chainAt(facts: QuestFacts, index: number): ChainState {
  * migration): the chain on its first listed step not met yet; the met ones are passed silently, without rewards (the
  * same rule as story beats, SPEC §2.5). A count step is never «met» before it begins, so the walk stops there.
  */
-export function newQuests(facts: QuestFacts, seed: number, now: number, tzOffsetMin: number): QuestsState {
+export function newQuests(facts: QuestFacts, seed: number, now: number, tzOffsetMin: number): ChainAndChores {
   let index = 0;
   for (; index < chainSteps(facts).length; index++) {
     const goal = listedStep(facts, index).goal;

@@ -46,6 +46,16 @@ export function rewardAmount(reward: Reward, rates: RewardRates, land: Pick<Land
   }
 }
 
+/** `n` pysanky more, counted as earned (save v7: pysanky held = earned − spent — every source goes through here). */
+export function earnPysanky(state: GameState, n: number): GameState {
+  if (n === 0) return state;
+  return {
+    ...state,
+    currencies: { ...state.currencies, pysanky: state.currencies.pysanky + n },
+    stats: { ...state.stats, pysankyEarned: state.stats.pysankyEarned + n },
+  };
+}
+
 /** Credits `reward` to `state` now. */
 export function grantReward(state: GameState, reward: Reward): { state: GameState; granted: Granted } {
   const granted = rewardAmount(reward, rewardRates(state), landOf(state.village.id));
@@ -63,6 +73,6 @@ export function grantReward(state: GameState, reward: Reward): { state: GameStat
     case 'glory':
       return { state: { ...state, currencies: { ...c, glory: c.glory.add(granted.amount) } }, granted };
     case 'pysanky':
-      return { state: { ...state, currencies: { ...c, pysanky: c.pysanky + granted.amount } }, granted };
+      return { state: earnPysanky(state, granted.amount), granted };
   }
 }

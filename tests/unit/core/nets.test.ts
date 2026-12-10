@@ -444,6 +444,7 @@ describe('time: the net`s until is a breakpoint (ticks = advance = applyOffline;
         returnAt: until,
         success: true,
         rumor: false,
+        hurries: 0,
         loot: { ducats: Big.from(1), glory: Big.from(1), pysanky: 0, relic: null },
       },
     };

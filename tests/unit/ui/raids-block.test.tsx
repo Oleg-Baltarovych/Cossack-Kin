@@ -48,6 +48,7 @@ function roll(tier: RaidTierId, startedAt: number, o: Partial<RaidRoll> = {}): R
     returnAt: startedAt + durMs(tier),
     success: true,
     rumor: false,
+    hurries: 0,
     loot: { ducats: Big.from(500), glory: Big.from(50), pysanky: 0, relic: null },
     ...o,
   };

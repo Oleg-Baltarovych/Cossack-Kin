@@ -24,6 +24,15 @@ const RAID_COUNTERS = {
   legacyRanks: 0,
   netsSet: 0,
   netsHauled: 0,
+  // v7 (M8-04).
+  pysankyEarned: 0,
+  pysankySpent: 0,
+  adsRewarded: 0,
+  calendarClaims: 0,
+  dailyClaims: 0,
+  weeklyClaims: 0,
+  tiersReached: 0,
+  storms: 0,
 };
 const v1Raw = readFileSync('tests/fixtures/saves/v1.json', 'utf8').trim();
 const v1Payload = (): Record<string, unknown> =>

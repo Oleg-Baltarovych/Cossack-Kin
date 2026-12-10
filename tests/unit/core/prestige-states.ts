@@ -53,6 +53,8 @@ export function bloomed(seed: number, opts: { report?: boolean; chest?: number }
     stats: {
       ...s0.stats,
       regaliaEarned: 50,
+      // Save v7: pysanky held = earned − spent.
+      pysankyEarned: seed % 9,
       legacyRanks: chest + 1,
       cultureRanks: 3,
       purchases: 900,

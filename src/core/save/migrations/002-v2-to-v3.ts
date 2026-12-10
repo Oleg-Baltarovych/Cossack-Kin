@@ -78,6 +78,14 @@ export const V2_TO_V3: Migration = {
         legacyRanks: 0,
         netsSet: 0,
         netsHauled: 0,
+        pysankyEarned: 0,
+        pysankySpent: 0,
+        adsRewarded: 0,
+        calendarClaims: 0,
+        dailyClaims: 0,
+        weeklyClaims: 0,
+        tiersReached: 0,
+        storms: 0,
       },
     };
     const tzOffsetMin = 0;

@@ -163,7 +163,13 @@ describe('migration v4 → v5 (M4-04)', () => {
     const v4 = payloadOf(raw(4));
     const r = validateState(latest(migrated(v4)));
     if (!r.ok) throw new Error(`${r.error.reason} at ${r.error.path}`);
-    expect(JSON.parse(JSON.stringify(r.state.raids))).toEqual(v4['raids']);
+    // v7 (M8-04) adds `hurries: 0` to every roll; nothing else of a raid changes on the way.
+    const old = v4['raids'] as { slots: Json[] };
+    const expected = {
+      ...old,
+      slots: old.slots.map((x) => (x['kind'] === 'idle' ? x : { ...x, raid: { ...(x['raid'] as Json), hurries: 0 } })),
+    };
+    expect(JSON.parse(JSON.stringify(r.state.raids))).toEqual(expected);
     expect(r.state.raids.slots.some((s) => s.kind === 'running')).toBe(true);
   });
 
@@ -352,6 +358,7 @@ describe('validateState v5: the raid time window (M4-04, SPEC §3.4 «Час п�
                 success: true,
                 rumor: false,
                 loot: { ducats: '100', glory: '5', pysanky: 0, relic: null },
+                hurries: 0,
               },
             },
             ...Array.from({ length: RAIDS.maxSlots - 1 }, () => ({ kind: 'idle' })),

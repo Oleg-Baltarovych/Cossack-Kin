@@ -210,6 +210,7 @@ function roll(over: Json = {}, loot: Json = {}): Json {
     success: true,
     rumor: false,
     loot: { ducats: big(100), glory: big(5), pysanky: 0, relic: null, ...loot },
+    hurries: 0,
     ...over,
   };
 }

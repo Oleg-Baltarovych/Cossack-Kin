@@ -1,7 +1,7 @@
 // Lazy action groups, second step (ADR 020 follow-up, plan M8-02 AC): the raid and culture/hero actions, moved out of
 // `applyAction` into `applyRaids` / `applyCulture`, leave exactly the states and events the one big `applyAction` left.
 // The digests in the snapshot were recorded against the old `applyAction` before the move (commit «test(core): record
-// raid/culture outputs…»); they must never be re-recorded by this refactor — a changed digest is a behaviour change.
+// raid/culture outputs…»); they must never be re-recorded by this refactor — a changed digest is a behaviour change. Save v7 (M8-04) only added fields: the digest hashes the v6 view (`v6-view.ts`).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +14,7 @@ import { BUY_MODES } from '../../../src/content/economy.ts';
 import { decodeSave } from '../../../src/core/save/serialize.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { HOUR, bloomed, moved } from './prestige-states.ts';
+import { v6View } from './v6-view.ts';
 
 const SEEDS = 25;
 const FIXTURES = ['tests/fixtures/saves/v6.json', 'tests/fixtures/saves/v6-land2.json'];
@@ -25,7 +26,7 @@ const run = (s: GameState, a: Action, now: number): ActionResult => applyAny(s, 
 
 const digest = (r: ActionResult): string =>
   createHash('sha256')
-    .update(JSON.stringify([r.state, r.events]))
+    .update(JSON.stringify([v6View(r.state), r.events]))
     .digest('hex')
     .slice(0, 16);
 

@@ -496,6 +496,9 @@ function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {
           return netsTarget(state, ['ready', 'set', 'idle']);
         case 'purchases':
         case 'levelsBought':
+        // v7 (M8-04): counted for the daily/weekly pools; no single control leads to them.
+        case 'tiersReached':
+        case 'storms':
           return { kind: 'none' };
       }
   }

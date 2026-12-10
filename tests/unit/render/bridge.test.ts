@@ -297,6 +297,7 @@ describe('camera shake (M2-26)', () => {
         returnAt: T0,
         success: true,
         rumor: false,
+        hurries: 0 as const,
         loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic },
       },
     });
@@ -478,6 +479,7 @@ describe('raid squads in the scene (M3-14)', () => {
       returnAt: RETURN_AT,
       success: true,
       rumor: false,
+      hurries: 0 as const,
       loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic: null },
     },
   };

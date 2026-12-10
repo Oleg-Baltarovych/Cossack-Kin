@@ -1,8 +1,9 @@
-// GameState v6 (SPEC §9.3; plan §0, M1-04, M2-22, M2-23, M3-04, M4-04, M5-06): v2 = v1 + `story` and the quest counters in
+// GameState v7 (SPEC §9.3; plan §0, M1-04, M2-22, M2-23, M3-04, M4-04, M5-06, M8-04): v2 = v1 + `story` and the quest counters in
 // `stats`; v3 adds `quests` and `settings.tzOffsetMin`; v4 adds `raids`, `relics` and the raid counters (ADR 012); v5
 // adds the sparse `culture` and `heroes` records and their counters (ADR 013); v6 opens every land (`village` a union
 // by land id with its own mechanic state), the legacy tree, the lands of the kin, the tribute, `settings.autoBuy` and
-// the resettling/nets counters (ADR 018, 019) — later
+// the resettling/nets counters (ADR 018, 019); v7 adds the calendar, the daily/weekly quests, the ad caps, the fair
+// boost, the shop, the purchases cache, `RaidRoll.hurries` and the monetization/quest counters (ADR 022) — later
 // fields come with a version bump and a migration (save/migrations). Derived values (kharch, defence, tier, wind, «unlocked») are computed, never stored.
 // `validateState` is the gate a save passes through: it takes the JSON form (Big values as strings), rejects anything
 // it does not know, and returns a typed error instead of throwing (rules: save.md, security.md).
@@ -12,7 +13,19 @@ import { CULTURE_NODES, maxRankByLand, type CultureNodeId } from '../content/cul
 import { LEGACY_MAX_RANK, LEGACY_NODE_IDS, type LegacyNodeId } from '../content/legacy-tree.ts';
 import { TONE_IDS } from '../content/villages/velykyi-luh.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
-import { CHORE_IDS, CHORES, type ChoreId, type LevelGoal } from '../content/quests.ts';
+import {
+  CHORE_IDS,
+  CHORES,
+  DAILY,
+  DAILY_QUEST_IDS,
+  WEEKLY,
+  WEEKLY_QUEST_IDS,
+  type ChoreId,
+  type DailyQuestId,
+  type LevelGoal,
+  type PoolQuestDef,
+  type WeeklyQuestId,
+} from '../content/quests.ts';
 import { RAID_TIER_IDS, RAID_TIERS, RAIDS, REGIONS, regionLand, tierRank, type RegionId } from '../content/raids.ts';
 import {
   RELIC_DEFS,
@@ -23,11 +36,29 @@ import {
   relicOnTier,
   type RelicId,
 } from '../content/relics.ts';
+import {
+  ADS,
+  AD_PLACEMENTS,
+  CALENDAR,
+  COSMETIC_IDS,
+  COSMETICS,
+  PURCHASES_GRANTED_MAX,
+  PYSANKY_MAX,
+  SHOP_ITEM_IDS,
+  SINK_IDS,
+  SINKS,
+  type AdPlacement,
+  type CosmeticId,
+  type CosmeticSlot,
+  type ShopItemId,
+  type SinkId,
+} from '../content/monetization.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
 import { LANDS, landOf, type BuildingId, type BuildingIdOf, type LandDef, type VillageId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
+import { freshDaily, freshWeekly, weekOfDay, type Triple } from './systems/daily.ts';
 import { chainSteps, dayAt, newQuests } from './systems/quests.ts';
 import {
   netBaseDucats,
@@ -39,9 +70,9 @@ import {
   type SetNet,
 } from './systems/village-mechanics/nets.ts';
 import type { WindState } from './systems/village-mechanics/wind.ts';
-import type { RaidLoot, RaidRoll, RaidSlot, RaidsState } from './systems/raids.ts';
+import { RAID_HURRIES, type RaidLoot, type RaidRoll, type RaidSlot, type RaidsState } from './systems/raids.ts';
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 export const LANGS = ['uk', 'en'] as const;
 export const NUMBER_FORMATS = ['words', 'short'] as const;
 export const RETURN_REASONS = ['normal', 'clockBack', 'forwardJump'] as const;
@@ -123,6 +154,22 @@ export interface Stats {
   readonly netsSet: number;
   /** v6: nets hauled, all told; netsHauled ≤ netsSet. */
   readonly netsHauled: number;
+  /** v7: pysanky ever earned (raids, beats, quests, calendar, ads, purchases); pysanky held = earned − spent. */
+  readonly pysankyEarned: number;
+  /** v7: pysanky ever spent (sinks, cosmetics, rerolls). */
+  readonly pysankySpent: number;
+  /** v7: rewarded placements paid, all told (watched, or instant with «Без реклами»); ≥ today's `ads.total`. */
+  readonly adsRewarded: number;
+  /** v7: calendar days claimed, all told. */
+  readonly calendarClaims: number;
+  /** v7: daily quests claimed, all told. */
+  readonly dailyClaims: number;
+  /** v7: weekly quests ticked off, all told. */
+  readonly weeklyClaims: number;
+  /** v7: building tiers reached by buying (farm and Sich milestones), all told — a bulk buy over two counts two. */
+  readonly tiersReached: number;
+  /** v7: storms weathered in any land, all told (land 1's `stormsSurvived` starts again on a move). */
+  readonly storms: number;
 }
 
 /**
@@ -145,9 +192,69 @@ export interface ChoresState {
   readonly claims: number;
 }
 
-export interface QuestsState {
+/**
+ * v7: the 3 dailies of local `day` (SPEC §3.10): picked from `DAILY.pool`, each counted from `base`; `bonus` = the
+ * all-three reward claimed; `rerolls` used today (one by ad, a few for pysanky).
+ */
+export interface DailyQuestsState {
+  readonly day: number;
+  readonly ids: Triple<DailyQuestId>;
+  readonly base: Triple<number>;
+  readonly claimed: Triple<boolean>;
+  readonly bonus: boolean;
+  readonly rerolls: { readonly ad: number; readonly pysanky: number };
+}
+
+/** v7: the 3 weeklies of `week` (from Monday); the chest opens after all three, `doubled` once by «▶ ×2». */
+export interface WeeklyQuestsState {
+  readonly week: number;
+  readonly ids: Triple<WeeklyQuestId>;
+  readonly base: Triple<number>;
+  readonly claimed: Triple<boolean>;
+  readonly chest: boolean;
+  readonly doubled: boolean;
+}
+
+/** The chain and the chores (v3); `newQuests` builds them. */
+export interface ChainAndChores {
   readonly chain: ChainState;
   readonly chores: ChoresState;
+}
+
+export interface QuestsState extends ChainAndChores {
+  readonly daily: DailyQuestsState;
+  readonly weekly: WeeklyQuestsState;
+}
+
+/** v7: the 7-day calendar (SPEC §3.9): the next `step` 0…6 (a missed day never resets it), the days claimed/doubled (−1 none). */
+export interface CalendarState {
+  readonly step: number;
+  readonly claimedDay: number;
+  readonly doubledDay: number;
+}
+
+/** v7: rewarded ads paid on local `day` (−1 none yet): all together, the last one (ms; 0 none), by placement (sparse). */
+export interface AdsState {
+  readonly day: number;
+  readonly total: number;
+  readonly lastAt: number;
+  readonly counts: Readonly<Partial<Record<AdPlacement, number>>>;
+}
+
+/** v7: the shop — items owned for good, one cosmetic worn per slot, the daily sinks bought on local `sinks.day`. */
+export interface ShopState {
+  readonly owned: readonly ShopItemId[];
+  readonly equipped: Readonly<Partial<Record<CosmeticSlot, CosmeticId>>>;
+  readonly sinks: { readonly day: number; readonly counts: Readonly<Partial<Record<SinkId, number>>> };
+}
+
+/**
+ * v7: Play purchases granted (SHA-256 hex of each token, so a token grants once; ADR 021) and the entitlements Play
+ * reported last — a cache for an offline start, never trusted over Play (SPEC §4.4).
+ */
+export interface PurchasesState {
+  readonly granted: readonly string[];
+  readonly cache: { readonly noAds: boolean; readonly starter: boolean; readonly checkedAt: number };
 }
 
 export interface Settings {
@@ -200,6 +307,14 @@ export interface GameState {
   readonly completedVillages: readonly CompletedVillage[];
   /** v6: the tribute of the lands of the kin piles up from `claimedAt` (ms; plan Q7). */
   readonly tribute: { readonly claimedAt: number };
+  /** v7: the daily calendar (SPEC §3.9). */
+  readonly daily: CalendarState;
+  /** v7: the rewarded-ad caps of the day (ADR 022: sparse, M6 placements need no bump). */
+  readonly ads: AdsState;
+  /** v7: the fair day runs until `fairUntil` (ms; an `advance` breakpoint, M8-06). */
+  readonly boosts: { readonly fairUntil: number };
+  readonly shop: ShopState;
+  readonly purchases: PurchasesState;
 }
 
 function zeros<K extends string>(ids: readonly K[]): Record<K, number> {
@@ -270,7 +385,18 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     legacyRanks: 0,
     netsSet: 0,
     netsHauled: 0,
+    pysankyEarned: 0,
+    pysankySpent: 0,
+    adsRewarded: 0,
+    calendarClaims: 0,
+    dailyClaims: 0,
+    weeklyClaims: 0,
+    tiersReached: 0,
+    storms: 0,
   };
+  const day = dayAt(now, START.tzOffsetMin);
+  // A new game can do nothing gated yet but its land's own mechanic (no army, culture or heroes).
+  const needs = [landOf(village.id).mechanic.kind];
   return {
     version: STATE_VERSION,
     seed: s,
@@ -282,7 +408,11 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     returnReport: null,
     stats,
     story: { seen: [] },
-    quests: newQuests({ village, stats }, s, now, START.tzOffsetMin),
+    quests: {
+      ...newQuests({ village, stats }, s, now, START.tzOffsetMin),
+      daily: freshDaily(s, stats, day, needs),
+      weekly: freshWeekly(s, stats, weekOfDay(day), needs),
+    },
     raids: freshRaids(),
     relics: [],
     culture: {},
@@ -297,6 +427,11 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     legacyTree: {},
     completedVillages: [],
     tribute: { claimedAt: now },
+    daily: { step: 0, claimedDay: -1, doubledDay: -1 },
+    ads: { day: -1, total: 0, lastAt: 0, counts: {} },
+    boosts: { fairUntil: 0 },
+    shop: { owned: [], equipped: {}, sinks: { day: -1, counts: {} } },
+    purchases: { granted: [], cache: { noAds: false, starter: false, checkedAt: 0 } },
   };
 }
 
@@ -427,7 +562,7 @@ function parseChain(value: unknown, land: VillageId, stats: Stats): ChainState {
 
 /** Quests against the counters and the clock they were read with: no base past its counter, no day past `maxSeen`. */
 function parseQuests(value: unknown, land: VillageId, stats: Stats, maxSeen: number): QuestsState {
-  const q = object(value, '$.quests', ['chain', 'chores']);
+  const q = object(value, '$.quests', ['chain', 'chores', 'daily', 'weekly']);
   const p = '$.quests.chores';
   const c = object(q['chores'], p, ['day', 'n', 'active', 'base', 'claims']);
   const active = oneOf(c['active'], `${p}.active`, CHORE_IDS);
@@ -442,6 +577,79 @@ function parseQuests(value: unknown, land: VillageId, stats: Stats, maxSeen: num
       base: real(c['base'], `${p}.base`, 0, stat === undefined ? MAX_INT : stats[stat]),
       claims: int(c['claims'], `${p}.claims`, 0, MAX_QUEST_COUNT),
     },
+    daily: parseDaily(q['daily'], stats, maxSeen),
+    weekly: parseWeekly(q['weekly'], stats, maxSeen),
+  };
+}
+
+// --- daily and weekly quests (v7) ----------------------------------------------------------------------------------
+// ADR 022: 3 distinct pool entries, each counted from a base no higher than its counter now (counters only grow), a
+// day/week no later than `maxSeen`'s in the easternmost zone (+1 for a zone change on the boundary, as the chores);
+// the all-three reward / chest only once all three are claimed; rerolls within their caps. An unknown id is refused
+// (pools are append-only, like the chores).
+
+/** The easternmost zone's day of `maxSeen`, +1 for a zone change on the boundary (as `chores.day`). */
+const lastDay = (maxSeen: number): number => dayAt(maxSeen, TZ_OFFSET_MIN.max) + 1;
+
+function triple<T>(value: unknown, path: string, item: (v: unknown, at: string) => T): Triple<T> {
+  if (!Array.isArray(value)) return fail('type', path);
+  if (value.length !== 3) fail('range', path);
+  const at = (i: number): T => item(value[i], `${path}.${String(i)}`);
+  return [at(0), at(1), at(2)];
+}
+
+/** Three distinct pool ids and their bases (each ≤ its counter now). */
+function poolPicks<Id extends string>(
+  q: Obj,
+  path: string,
+  pool: readonly PoolQuestDef<Id>[],
+  ids: readonly Id[],
+  stats: Stats,
+): { ids: Triple<Id>; base: Triple<number> } {
+  const picked = triple(q['ids'], `${path}.ids`, (v, at) => oneOf(v, at, ids));
+  if (new Set(picked).size !== picked.length) fail('range', `${path}.ids`);
+  const stat = (i: number): number => {
+    const def = pool.find((d) => d.id === picked[i]) ?? fail('range', `${path}.ids.${String(i)}`);
+    return stats[def.goal.stat];
+  };
+  const base = triple(q['base'], `${path}.base`, (v, at) => real(v, at, 0, stat(Number(at.slice(-1)))));
+  return { ids: picked, base };
+}
+
+function parseDaily(value: unknown, stats: Stats, maxSeen: number): DailyQuestsState {
+  const p = '$.quests.daily';
+  const d = object(value, p, ['day', 'ids', 'base', 'claimed', 'bonus', 'rerolls']);
+  const claimed = triple(d['claimed'], `${p}.claimed`, bool);
+  const bonus = bool(d['bonus'], `${p}.bonus`);
+  if (bonus && !claimed.every(Boolean)) fail('range', `${p}.bonus`);
+  const r = object(d['rerolls'], `${p}.rerolls`, ['ad', 'pysanky']);
+  return {
+    day: int(d['day'], `${p}.day`, 0, lastDay(maxSeen)),
+    ...poolPicks(d, p, DAILY.pool, DAILY_QUEST_IDS, stats),
+    claimed,
+    bonus,
+    rerolls: {
+      ad: int(r['ad'], `${p}.rerolls.ad`, 0, ADS.placements.dailyReroll.cap.n),
+      pysanky: int(r['pysanky'], `${p}.rerolls.pysanky`, 0, SINKS.reroll.limit.perDay),
+    },
+  };
+}
+
+function parseWeekly(value: unknown, stats: Stats, maxSeen: number): WeeklyQuestsState {
+  const p = '$.quests.weekly';
+  const w = object(value, p, ['week', 'ids', 'base', 'claimed', 'chest', 'doubled']);
+  const claimed = triple(w['claimed'], `${p}.claimed`, bool);
+  const chest = bool(w['chest'], `${p}.chest`);
+  if (chest && !claimed.every(Boolean)) fail('range', `${p}.chest`);
+  const doubled = bool(w['doubled'], `${p}.doubled`);
+  // «▶ ×2» doubles the chest as it opens: never a chest still shut.
+  if (doubled && !chest) fail('range', `${p}.doubled`);
+  return {
+    week: int(w['week'], `${p}.week`, 0, weekOfDay(lastDay(maxSeen))),
+    ...poolPicks(w, p, WEEKLY.pool, WEEKLY_QUEST_IDS, stats),
+    claimed,
+    chest,
+    doubled,
   };
 }
 
@@ -533,17 +741,20 @@ function parseRoll(
   held: Set<RelicId>,
 ): RaidRoll {
   const { time } = facts;
-  const r = object(value, path, ['region', 'tier', 'startedAt', 'returnAt', 'success', 'rumor', 'loot']);
+  const r = object(value, path, ['region', 'tier', 'startedAt', 'returnAt', 'success', 'rumor', 'loot', 'hurries']);
   const tier = oneOf(r['tier'], `${path}.tier`, RAID_TIER_IDS);
   const def = RAID_TIERS.find((t) => t.id === tier) ?? fail('range', `${path}.tier`);
   // A raid of this land goes to one of its regions (M5-04: another land's region is not on this board).
   const region = oneOf(r['region'], `${path}.region`, facts.regions);
   const startedAt = int(r['startedAt'], `${path}.startedAt`, time.created, time.maxSeen);
   const durMs = def.durationSec * MS_PER_SEC;
+  // v7 (ADR 022): «Швидше» halves what is left of the way, at most `cap.n` times; a hurried raid only stays after its start.
+  const n = int(r['hurries'], `${path}.hurries`, 0, ADS.placements.raidHurry.cap.n);
+  const hurries = RAID_HURRIES.find((h) => h === n) ?? fail('range', `${path}.hurries`);
   const returnAt = int(
     r['returnAt'],
     `${path}.returnAt`,
-    startedAt + Math.ceil(durMs * RAIDS.minTimeMult),
+    hurries > 0 ? startedAt + 1 : startedAt + Math.ceil(durMs * RAIDS.minTimeMult),
     startedAt + durMs,
   );
   if (kind === 'returned' && returnAt > time.maxSeen) fail('range', `${path}.returnAt`);
@@ -572,7 +783,7 @@ function parseRoll(
     if (!success || !canRelic || !onTier || held.has(id)) fail('range', `${path}.loot.relic`);
     held.add(loot.relic);
   }
-  return { region, tier, startedAt, returnAt, success, rumor, loot };
+  return { region, tier, startedAt, returnAt, success, rumor, loot, hurries };
 }
 
 function parseRaids(
@@ -650,6 +861,7 @@ function sparse<K extends string>(
   value: unknown,
   path: string,
   known: readonly { readonly id: K; readonly max: number }[],
+  min = 1,
 ): Partial<Record<K, number>> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return fail('type', path);
   const o = value as Obj;
@@ -657,7 +869,7 @@ function sparse<K extends string>(
   for (const k of Object.keys(o)) {
     if (FORBIDDEN.has(k)) fail('forbiddenKey', `${path}.${k}`);
     const def = known.find((d) => d.id === k);
-    if (def) out[def.id] = int(o[k], `${path}.${k}`, 1, def.max);
+    if (def) out[def.id] = int(o[k], `${path}.${k}`, min, def.max);
   }
   return out;
 }
@@ -802,6 +1014,143 @@ function parseVillage(v: Obj, stats: Stats, time: GameState['time']): VillageSta
   }
 }
 
+// --- calendar, ads, boosts, shop, purchases (v7) ------------------------------------------------------------------
+// ADR 022: days no later than `maxSeen`'s (easternmost zone, +1), counts within the content caps, the fair no further
+// than its stack beyond `maxSeen`, the shop's items each once (a sink rank only after the one before it), a cosmetic
+// worn only if owned and in its own slot, token hashes unique SHA-256 hex. The purchases cache is kept as a cache:
+// entitlements come from Play at every start (ADR 021), the gate only checks its shape.
+
+function parseCalendar(value: unknown, maxSeen: number): CalendarState {
+  const p = '$.daily';
+  const d = object(value, p, ['step', 'claimedDay', 'doubledDay']);
+  const claimedDay = int(d['claimedDay'], `${p}.claimedDay`, -1, lastDay(maxSeen));
+  return {
+    step: int(d['step'], `${p}.step`, 0, CALENDAR.pysanky.length - 1),
+    claimedDay,
+    // «▶ ×2» doubles a day's claim: never a day not claimed yet.
+    doubledDay: int(d['doubledDay'], `${p}.doubledDay`, -1, claimedDay),
+  };
+}
+
+const AD_BOUNDS = AD_PLACEMENTS.map((id) => {
+  const cap: { readonly per: string; readonly n: number } = ADS.placements[id].cap;
+  // A daily cap bounds its day's count; the others (per raid, week, return) only by the day's total.
+  return { id, max: cap.per === 'day' ? cap.n : ADS.dailyTotal };
+});
+
+function parseAds(value: unknown, maxSeen: number): AdsState {
+  const p = '$.ads';
+  const a = object(value, p, ['day', 'total', 'lastAt', 'counts']);
+  const total = int(a['total'], `${p}.total`, 0, ADS.dailyTotal);
+  const counts = sparse(a['counts'], `${p}.counts`, AD_BOUNDS, 0);
+  if (sum(counts) > total) fail('range', `${p}.counts`);
+  return {
+    day: int(a['day'], `${p}.day`, -1, lastDay(maxSeen)),
+    total,
+    lastAt: int(a['lastAt'], `${p}.lastAt`, 0, maxSeen),
+    counts,
+  };
+}
+
+/** A ranked sink's rank as an owned item (`offlineHour.2`): its sink and rank; null for anything else. */
+function sinkRank(id: string): { readonly sink: SinkId; readonly rank: number } | null {
+  const dot = id.lastIndexOf('.');
+  const sink = SINK_IDS.find((x) => x === id.slice(0, dot));
+  const rank = Number(id.slice(dot + 1));
+  return sink !== undefined && Number.isInteger(rank) ? { sink, rank } : null;
+}
+
+const SINK_BOUNDS = SINK_IDS.flatMap((id) => {
+  const limit: (typeof SINKS)[SinkId]['limit'] = SINKS[id].limit;
+  return limit.kind === 'daily' ? [{ id, max: limit.perDay }] : [];
+});
+
+function parseShop(value: unknown, maxSeen: number): ShopState {
+  const p = '$.shop';
+  const o = object(value, p, ['owned', 'equipped', 'sinks']);
+  const list: unknown = o['owned'];
+  if (!Array.isArray(list)) return fail('type', `${p}.owned`);
+  const owned: ShopItemId[] = [];
+  list.forEach((v: unknown, i) => {
+    const at = `${p}.owned.${String(i)}`;
+    if (typeof v !== 'string') fail('type', at);
+    // An id this build does not know is dropped (append-only ids; never bricking a save), as relics.
+    const id = SHOP_ITEM_IDS.find((known) => known === v);
+    if (id === undefined) return;
+    if (owned.includes(id)) fail('range', at);
+    owned.push(id);
+  });
+  // A ranked sink is bought rank by rank.
+  owned.forEach((id, i) => {
+    const r = sinkRank(id);
+    if (r !== null && r.rank > 1 && !owned.some((x) => x === `${r.sink}.${String(r.rank - 1)}`))
+      fail('range', `${p}.owned.${String(i)}`);
+  });
+  const e = o['equipped'];
+  if (e === null || typeof e !== 'object' || Array.isArray(e)) return fail('type', `${p}.equipped`);
+  const equipped: Partial<Record<CosmeticSlot, CosmeticId>> = {};
+  for (const [slot, v] of Object.entries(e as Obj)) {
+    const at = `${p}.equipped.${slot}`;
+    if (FORBIDDEN.has(slot)) fail('forbiddenKey', at);
+    if (typeof v !== 'string') fail('type', at);
+    const id = COSMETIC_IDS.find((known) => known === v);
+    if (id === undefined) continue;
+    const def: { readonly slot: CosmeticSlot } = COSMETICS[id];
+    if (def.slot !== slot || !owned.includes(id)) fail('range', at);
+    equipped[def.slot] = id;
+  }
+  const sk = object(o['sinks'], `${p}.sinks`, ['day', 'counts']);
+  return {
+    owned,
+    equipped,
+    sinks: {
+      day: int(sk['day'], `${p}.sinks.day`, -1, lastDay(maxSeen)),
+      counts: sparse(sk['counts'], `${p}.sinks.counts`, SINK_BOUNDS, 0),
+    },
+  };
+}
+
+const TOKEN_HASH = /^[0-9a-f]{64}$/;
+
+function parsePurchases(value: unknown, maxSeen: number): PurchasesState {
+  const p = '$.purchases';
+  const o = object(value, p, ['granted', 'cache']);
+  const list: unknown = o['granted'];
+  if (!Array.isArray(list)) return fail('type', `${p}.granted`);
+  if (list.length > PURCHASES_GRANTED_MAX) fail('range', `${p}.granted`);
+  const granted: string[] = [];
+  list.forEach((v: unknown, i) => {
+    const at = `${p}.granted.${String(i)}`;
+    if (typeof v !== 'string') fail('type', at);
+    if (!TOKEN_HASH.test(v) || granted.includes(v)) fail('range', at);
+    granted.push(v);
+  });
+  const c = object(o['cache'], `${p}.cache`, ['noAds', 'starter', 'checkedAt']);
+  return {
+    granted,
+    cache: {
+      noAds: bool(c['noAds'], `${p}.cache.noAds`),
+      starter: bool(c['starter'], `${p}.cache.starter`),
+      checkedAt: int(c['checkedAt'], `${p}.cache.checkedAt`, 0, maxSeen),
+    },
+  };
+}
+
+/**
+ * The v7 counters against what they count: pysanky held = earned − spent (≤ PYSANKY_MAX); a claim stored today was
+ * counted; today's ads were counted. `tiersReached` and `storms` have no floor from the levels/the wind: a quest counts
+ * only their growth from its `base`, so a crafted value gains nothing (and the levels of a test or preset state need
+ * not be replayed through buys).
+ */
+function v7Counters(state: GameState): void {
+  const { stats } = state;
+  if (state.currencies.pysanky !== stats.pysankyEarned - stats.pysankySpent) fail('range', '$.currencies.pysanky');
+  if (stats.calendarClaims < (state.daily.claimedDay >= 0 ? 1 : 0)) fail('range', '$.stats.calendarClaims');
+  if (stats.dailyClaims < state.quests.daily.claimed.filter(Boolean).length) fail('range', '$.stats.dailyClaims');
+  if (stats.weeklyClaims < state.quests.weekly.claimed.filter(Boolean).length) fail('range', '$.stats.weeklyClaims');
+  if (stats.adsRewarded < state.ads.total) fail('range', '$.stats.adsRewarded');
+}
+
 const ROOT_KEYS = [
   'version',
   'seed',
@@ -823,6 +1172,11 @@ const ROOT_KEYS = [
   'legacyTree',
   'completedVillages',
   'tribute',
+  'daily',
+  'ads',
+  'boosts',
+  'shop',
+  'purchases',
 ] as const;
 
 function parse(raw: unknown): GameState {
@@ -855,6 +1209,14 @@ function parse(raw: unknown): GameState {
     'legacyRanks',
     'netsSet',
     'netsHauled',
+    'pysankyEarned',
+    'pysankySpent',
+    'adsRewarded',
+    'calendarClaims',
+    'dailyClaims',
+    'weeklyClaims',
+    'tiersReached',
+    'storms',
   ]);
   const story = object(root['story'], '$.story', ['seen']);
   const settings = object(root['settings'], '$.settings', ['lang', 'numberFormat', 'tzOffsetMin', 'autoBuy']);
@@ -863,6 +1225,7 @@ function parse(raw: unknown): GameState {
   const heroes = sparse(root['heroes'], '$.heroes', HERO_BOUNDS);
   const legacyTree = sparse(root['legacyTree'], '$.legacyTree', LEGACY_BOUNDS);
   const netsSet = int(stats['netsSet'], '$.stats.netsSet', 0, MAX_INT);
+  const pysankyEarned = int(stats['pysankyEarned'], '$.stats.pysankyEarned', 0, MAX_INT);
   const counters: Stats = {
     taps: int(stats['taps'], '$.stats.taps', 0, MAX_INT),
     purchases: int(stats['purchases'], '$.stats.purchases', 0, MAX_INT),
@@ -880,6 +1243,14 @@ function parse(raw: unknown): GameState {
     legacyRanks: int(stats['legacyRanks'], '$.stats.legacyRanks', sum(legacyTree), MAX_INT),
     netsSet,
     netsHauled: int(stats['netsHauled'], '$.stats.netsHauled', 0, netsSet),
+    pysankyEarned,
+    pysankySpent: int(stats['pysankySpent'], '$.stats.pysankySpent', 0, pysankyEarned),
+    adsRewarded: int(stats['adsRewarded'], '$.stats.adsRewarded', 0, MAX_INT),
+    calendarClaims: int(stats['calendarClaims'], '$.stats.calendarClaims', 0, MAX_INT),
+    dailyClaims: int(stats['dailyClaims'], '$.stats.dailyClaims', 0, MAX_INT),
+    weeklyClaims: int(stats['weeklyClaims'], '$.stats.weeklyClaims', 0, MAX_INT),
+    tiersReached: int(stats['tiersReached'], '$.stats.tiersReached', 0, MAX_INT),
+    storms: int(stats['storms'], '$.stats.storms', 0, MAX_INT),
   };
   const relics = relicList(root['relics'], '$.relics');
   // Every relic found came with a won raid.
@@ -904,7 +1275,8 @@ function parse(raw: unknown): GameState {
       glory: big(c['glory'], '$.currencies.glory'),
       // Regalia come only from resettling: never more held than ever earned.
       regalia: int(c['regalia'], '$.currencies.regalia', 0, counters.regaliaEarned),
-      pysanky: int(c['pysanky'], '$.currencies.pysanky', 0, MAX_INT),
+      // v7: also = pysankyEarned − pysankySpent (`v7Counters`; ADR 022: a consistency check, not anti-cheat).
+      pysanky: int(c['pysanky'], '$.currencies.pysanky', 0, PYSANKY_MAX),
     },
     village,
     army: { infantry },
@@ -930,8 +1302,22 @@ function parse(raw: unknown): GameState {
     completedVillages,
     // The pool piles up from the game's own time: a claim is an action (≤ lastSeen), the first one the game's start.
     tribute: { claimedAt: int(tribute['claimedAt'], '$.tribute.claimedAt', created, lastSeen) },
+    daily: parseCalendar(root['daily'], maxSeen),
+    ads: parseAds(root['ads'], maxSeen),
+    boosts: {
+      // A fair stacks up to `fairMaxSec` from an action's time (≤ maxSeen).
+      fairUntil: int(
+        object(root['boosts'], '$.boosts', ['fairUntil'])['fairUntil'],
+        '$.boosts.fairUntil',
+        0,
+        maxSeen + ADS.placements.fair.reward.fairMaxSec * MS_PER_SEC,
+      ),
+    },
+    shop: parseShop(root['shop'], maxSeen),
+    purchases: parsePurchases(root['purchases'], maxSeen),
   };
   netDucatsBound(state);
+  v7Counters(state);
   return state;
 }
 

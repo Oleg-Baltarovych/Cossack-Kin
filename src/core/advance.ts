@@ -107,6 +107,8 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
         glory: state.currencies.glory.add(glory),
       },
       village: withStorms({ ...state.village, lifetimeDucats: state.village.lifetimeDucats.add(ducats) }, storms),
+      // v7: the whole game's count too (the land's own starts again on a move).
+      stats: storms === 0 ? state.stats : { ...state.stats, storms: state.stats.storms + storms },
     },
     events,
   };

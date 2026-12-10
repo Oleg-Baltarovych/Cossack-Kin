@@ -45,6 +45,7 @@ function raid(startedAt: number): RaidSlot {
       returnAt: startedAt + raidTier('h1').durationSec * SEC,
       success: true,
       rumor: false,
+      hurries: 0,
       loot: { ducats: Big.from(1), glory: Big.from(1), pysanky: 0, relic: null },
     },
   };
@@ -77,6 +78,8 @@ function expected(goal: QuestGoal): QuestTarget {
     case 'heroLevels':
     case 'netsSet':
     case 'netsHauled':
+    case 'tiersReached':
+    case 'storms':
       return { kind: 'none' };
   }
 }

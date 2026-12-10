@@ -1,7 +1,7 @@
 // Lazy action groups (ADR 020, plan M5-08b AC 1): the prestige and nets actions, moved out of `applyAction` into their
 // own reducers, leave exactly the states and events the one big `applyAction` left. The digests in the snapshot were
 // recorded against the old `applyAction` before the refactor (commit «test(core): record prestige/nets outputs…»);
-// they must never be re-recorded by this refactor — a changed digest is a behaviour change.
+// they must never be re-recorded by this refactor — a changed digest is a behaviour change. Save v7 (M8-04) only added fields: the digest hashes the v6 view (`v6-view.ts`).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +13,7 @@ import type { GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
 import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
 import { HOUR, bloomed, moved } from './prestige-states.ts';
+import { v6View } from './v6-view.ts';
 
 const FIXTURE = 'tests/fixtures/saves/v6-land2.json';
 
@@ -26,7 +27,7 @@ const run = (s: GameState, a: Action, now: number): ActionResult =>
 
 const digest = (r: ActionResult): string =>
   createHash('sha256')
-    .update(JSON.stringify([r.state, r.events]))
+    .update(JSON.stringify([v6View(r.state), r.events]))
     .digest('hex')
     .slice(0, 16);
 

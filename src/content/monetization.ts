@@ -13,6 +13,15 @@ import { RAIDS } from './raids.ts';
 const MIN = 60;
 const H = 3600;
 
+/**
+ * The most pysanky a save may hold (ADR 022 gate; SPEC §9.5: a consistency bound, not anti-cheat) — far past any play:
+ * ≈ 20 a day free, the biggest basket 1 200.
+ */
+export const PYSANKY_MAX = 1_000_000;
+
+/** The most purchase token hashes `purchases.granted` keeps (ADR 021/022: the latest 200; a consumable's is spent). */
+export const PURCHASES_GRANTED_MAX = 200;
+
 // ── Rewarded ads (SPEC §4.3) ────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -240,6 +249,16 @@ export const COSMETIC_SETS = {
     nameKey: 'shop.set.velykyi-luh.name',
   },
 } as const satisfies { readonly [S in CosmeticSetId]: CosmeticSetDef };
+
+// ── What the shop keeps for good (`shop.owned`, save v7 — M8-04) ──────────────────────────────────────────────────
+
+/**
+ * Items owned for good: every cosmetic (bought in a set or carried by a product), a `once` sink by its id, a `ranked`
+ * sink rank by rank (`<sink>.<rank>`, from 1; rank k needs rank k − 1 — the gate). Daily sinks are counted per day in
+ * `shop.sinks`, never owned. FROZEN ONCE SHIPPED — append only (a content test matches the sink rows to `SINKS`).
+ */
+export const SHOP_ITEM_IDS = [...COSMETIC_IDS, 'raidSlot', 'offlineHour.1', 'offlineHour.2', 'offlineHour.3'] as const;
+export type ShopItemId = (typeof SHOP_ITEM_IDS)[number];
 
 // ── Play products (SPEC §4.2, §4.4; ADR 021; plan §0.1: no XL basket, no «Козацька казна» in the MVP) ───────────────
 

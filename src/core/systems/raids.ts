@@ -66,7 +66,13 @@ export interface RaidRoll {
   /** Whether the rumour of the day was used by this start. */
   readonly rumor: boolean;
   readonly loot: RaidLoot;
+  /** v7: times «Швидше» cut the way short (ADR 022; ≤ `ADS.placements.raidHurry.cap.n`). */
+  readonly hurries: RaidHurries;
 }
+
+/** How many times a raid on the road was hurried: the save shape (v7) holds 0…2 (content test: = the placement's cap). */
+export const RAID_HURRIES = [0, 1, 2] as const;
+export type RaidHurries = (typeof RAID_HURRIES)[number];
 
 export type RaidSlot =
   | { readonly kind: 'idle' }

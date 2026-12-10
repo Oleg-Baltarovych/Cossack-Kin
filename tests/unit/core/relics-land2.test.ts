@@ -135,6 +135,7 @@ describe('the save gate: a slot’s relic belongs to the land of its region', ()
           success: true,
           rumor: false,
           loot: { ducats: '10', glory: '1', pysanky: 0, relic },
+          hurries: 0,
         },
       },
       { kind: 'idle' },

@@ -25,6 +25,7 @@ function roll(startedAt: number): RaidRoll {
     returnAt: startedAt + raidTier(TIER).durationSec * SEC,
     success: true,
     rumor: false,
+    hurries: 0,
     loot: { ducats: Big.from(100), glory: Big.from(10), pysanky: 0, relic: null },
   };
 }
