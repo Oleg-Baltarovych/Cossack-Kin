@@ -151,7 +151,17 @@ function paintSedge(plot: Plot): void {
     for (let i = 0; i < len; i++) plot.set((x0 + i) % W, y0 + (i >= bend ? drift : 0), 'silt', 0);
   }
   sedgeGrid(plot, seed, 10, 4, 7, 0.6);
+  // A lighter glade in the dark sward's foot (M5-21 Б3), over `sedge-edge`'s bay at the same x: together they cut the
+  // dark band across both rows. Grass 2 over a round notch 13 px wide, up to 10 rows deep, a tuft in it.
+  for (let x = SEDGE_GLADE - 6; x <= SEDGE_GLADE + 6; x++) {
+    const d = x - SEDGE_GLADE;
+    const depth = 10 - Math.floor((d * d) / 5);
+    for (let y = H - depth; y < H; y++) plot.set(x, y, 'grass', (x + y) % 5 === 0 ? 3 : 2);
+  }
+  sedgeTuft(plot, SEDGE_GLADE, H - 2, 6, `${seed}:glade`, 2);
 }
+/** The sedge tile's glade column (`paintSedge`). */
+const SEDGE_GLADE = 26;
 
 function paintSilt(plot: Plot, variant: 'silt' | 'silt-b'): void {
   const seed = `luh-ground.${variant}`;
@@ -291,20 +301,20 @@ function paintSedgeEdge(plot: Plot, variant: 'sedge-edge' | 'sedge-edge-b'): voi
   paintLuh(meadow, variant === 'sedge-edge' ? 'luh-ground.luh' : 'luh-ground.luh-b');
   const s = seedOf(`luh-ground.${variant}`);
   // Bays of the meadow up through the dark sedge (M5-21 Б3, art-director M5-14 re-review: the unbroken dark band read
-  // as a ruler): `a` one at x 30, `b` two at 8 and 40 — 32–64 px apart however the variants meet. A bay is 7–9 px
-  // wide, its lip rising to 2–4 rows from the top in a round-bottomed notch.
-  const bays = variant === 'sedge-edge' ? [30] : [8, 40];
+  // as a ruler): every variant one under the sedge tile's glade (x 26, the band cut through both rows), `b` a second
+  // 32 px on — breaks 32–64 px apart. A bay is 9–11 px wide, its lip rising to the tile's top in a round notch.
+  const bays = variant === 'sedge-edge' ? [SEDGE_GLADE] : [SEDGE_GLADE, SEDGE_GLADE + 32];
   const bay = (x: number): number => {
     let lift = 0;
     for (const [k, c] of bays.entries()) {
-      const half = 3 + Math.floor(hashAt(k, 0, `luh-ground.${variant}:bay`) * 2);
+      const half = 4 + Math.floor(hashAt(k, 0, `luh-ground.${variant}:bay`) * 2);
       const d = Math.abs(x - c);
-      if (d <= half) lift = Math.max(lift, 12 - Math.floor(hashAt(k, 1, `luh-ground.${variant}:bay`) * 3) - d * d);
+      if (d <= half) lift = Math.max(lift, 24 - Math.floor(hashAt(k, 1, `luh-ground.${variant}:bay`) * 3) - d * d);
     }
     return Math.max(0, lift);
   };
   const lip = (x: number): number =>
-    15 + Math.round((wrapNoise(x, 0, 16, 1, s) - 0.5) * 8 + (wrapNoise(x, 1, 4, 1, s + 1) - 0.5) * 4) - bay(x);
+    Math.max(0, 15 + Math.round((wrapNoise(x, 0, 16, 1, s) - 0.5) * 8 + (wrapNoise(x, 1, 4, 1, s + 1) - 0.5) * 4) - bay(x));
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const src = y < lip(x) ? sedge : meadow;
