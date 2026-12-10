@@ -20,6 +20,8 @@ export interface LayerSize {
   readonly viewW: number;
   readonly viewH: number;
   readonly worldW: number;
+  /** The horizon row: `horizonY(viewH)`, less the world's lift (a land on view at night, M5-21 Б3). */
+  readonly horizon: number;
 }
 
 /** Per-frame input (App ticker, before the world render). */

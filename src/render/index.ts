@@ -37,7 +37,7 @@ export async function startWorld(
   let world: WorldApp | null;
   try {
     const land = game ? game.getState().village.id : (settings.land ?? 'khortytsia');
-    world = await buildWorld(land, (w) => createWorldApp(host, settings, w), signal);
+    world = await buildWorld(land, (w) => createWorldApp(host, settings, w, { view: game?.view === true }), signal);
   } catch (error) {
     // Fail loudly for screenshots/e2e: `data-ready="error"` instead of a page that never becomes ready.
     document.body.dataset.ready = 'error';

@@ -1205,6 +1205,13 @@ export const CAMERA = {
  * the screen bottom — so the village fills the screen instead of the plain ground under it. Pinch and ctrl+wheel keep
  * the world point under the fingers / cursor instead.
  */
+/**
+ * A land of the kin on view at night (M5-21 Б3, art-director M5-19: an empty dark band over the board): the horizon
+ * starts `lift` logical rows higher — the camera that much lower, toward the khatas — when the key's emissive level at
+ * the start is at least `minEmissive`.
+ */
+export const VIEW_NIGHT = { lift: 40, minEmissive: 0.5 } as const;
+
 export const FRAMING = {
   windowTop: 0.117,
   windowBottom: 1 - SHEET.halfRatio,

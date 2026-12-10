@@ -14,7 +14,7 @@ import { sparks } from './atmosphere/nightLights.ts';
 import { claimParticles } from './fx/registry.ts';
 import type { Quality } from './settings.ts';
 import { propFrames } from './layers/Ground.ts';
-import { horizonY, type LayerSize, type LessMotion } from './layers/Layer.ts';
+import { type LayerSize, type LessMotion } from './layers/Layer.ts';
 import type { AgentPose } from './agents/sim.ts';
 import { GUARD_ANIMS, GUARD_SPRITES } from '../content/agents.ts';
 import { rampColor } from './palette.ts';
@@ -113,7 +113,7 @@ export function createPostGrade({ layout, frame, swatch, quality, lessMotion }: 
     emissive,
     parallax: 1,
     resize: (size) => {
-      horizon = horizonY(size.viewH);
+      horizon = size.horizon;
       for (const { prop, sprite } of masks) sprite.position.set(prop.x, horizon + prop.ground - (prop.lift ?? 0));
       // Whole px: anchor.x · width is an integer for the even-width swatch, so the left edge is SWATCH_X.
       debugSwatch?.position.set(

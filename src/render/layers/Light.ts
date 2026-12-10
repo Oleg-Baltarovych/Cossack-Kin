@@ -50,7 +50,7 @@ import { cloudX } from './Clouds.ts';
 import { createRain } from './rainLayer.ts';
 import { hazeCover } from '../zones.ts';
 import { airHaze, PLANE_ROWS } from './landscape.ts';
-import { contentWidth, createLayer, horizonY, type LayerSize, type LessMotion, type WorldLayer } from './Layer.ts';
+import { contentWidth, createLayer, type LayerSize, type LessMotion, type WorldLayer } from './Layer.ts';
 
 const MAX_ROWS = Math.max(FOG.bandRows + FOG.leadRows, HAZE_BAND.rows[1]);
 const ADD: BLEND_MODES = 'add';
@@ -230,7 +230,7 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
     const rebuild = (s: LayerSize): void => {
       free();
       size = s;
-      horizon = horizonY(s.viewH);
+      horizon = s.horizon;
       haze.y = horizon - lead;
       rain?.resize(s, horizon);
       const worldW = contentWidth(1, s);

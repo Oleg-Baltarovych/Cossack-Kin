@@ -64,7 +64,16 @@ import { rampColor, rampCss } from './palette.ts';
 import { DEFAULT_SCENE, type SceneState } from './scene.ts';
 import type { Quality, RenderSettings } from './settings.ts';
 import { createFpsProbe } from './quality.ts';
-import { AUTO_QUALITY, CAMERA, FRAMING, PLOT_MARK, PLOT_TAP, WIND_STRENGTH, WORK_GLINT } from './atmosphere/config.ts';
+import {
+  AUTO_QUALITY,
+  CAMERA,
+  FRAMING,
+  PLOT_MARK,
+  PLOT_TAP,
+  VIEW_NIGHT,
+  WIND_STRENGTH,
+  WORK_GLINT,
+} from './atmosphere/config.ts';
 import { plotAt, plotSpan } from './plotHit.ts';
 import { clientToGround, groundToClient } from './screenMap.ts';
 import { propTargets } from './plotTargets.ts';
@@ -88,6 +97,12 @@ export interface WorldTap {
   readonly x: number;
   readonly y: number;
   readonly building: PlotBuilding | null;
+}
+
+/** How a world is shown (M5-21 Б3). */
+export interface WorldOptions {
+  /** A land of the kin on view (M5-19): only looked at; at night its frame starts lower (`VIEW_NIGHT`). */
+  readonly view?: boolean;
 }
 
 export interface WorldApp {
@@ -184,9 +199,21 @@ let readyOwner: object | null = null;
  * The world of one land (`land`: its layout and atlases, render/world.ts) — farm → suburb → Sich, one continuous world
  * (plan M2-01); `?zone=` only places the camera. A move to another land (M5-14) destroys this app and builds the next.
  */
-export async function createWorldApp(host: HTMLElement, settings: RenderSettings, land: LandWorld): Promise<WorldApp> {
+export async function createWorldApp(
+  host: HTMLElement,
+  settings: RenderSettings,
+  land: LandWorld,
+  options: WorldOptions = {},
+): Promise<WorldApp> {
   TextureSource.defaultOptions.scaleMode = 'nearest';
   host.style.background = rampCss('ink', 0);
+  // A land on view at night (M5-21 Б3, art-director M5-19): the frame starts VIEW_NIGHT.lift rows lower — the dark sky
+  // gives way to the yards above the board. Decided once, at the start (the clock's time of day then): the camera of a
+  // short look, not a mode.
+  const startMinutes = settings.fixedMinutes ?? realLocalMinutes(new Date());
+  const lift =
+    options.view === true && emissiveLevel(dayCycle(startMinutes)) >= VIEW_NIGHT.minEmissive ? VIEW_NIGHT.lift : 0;
+  const horizonAt = (viewH: number): number => horizonY(viewH) - lift;
 
   // Atlases and LUTs first, so the first frame already has everything. A failed load releases what did load (a partial
   // atlas set inside loadAtlases; the whole set when the LUTs fail).
@@ -389,7 +416,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       layout,
       sceneFrame,
       stillNow,
-      () => horizonY(target.height),
+      () => horizonAt(target.height),
       () => {
         knocks += 1;
       },
@@ -471,12 +498,12 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       canvas.style.width = `${String(vp.deviceW / dpr)}px`;
       canvas.style.height = `${String(vp.deviceH / dpr)}px`;
       worldRT.resize(target.width, target.height, 1);
-      lightMap.resize(target.width, target.height, horizonY(target.height));
-      const size = { viewW: target.width, viewH: target.height, worldW: layout.width };
+      lightMap.resize(target.width, target.height, horizonAt(target.height));
+      const size = { viewW: target.width, viewH: target.height, worldW: layout.width, horizon: horizonAt(target.height) };
       for (const layer of layers) layer.resize(size);
       post.resize(size);
-      water.resize(target.width, target.height, horizonY(target.height));
-      boats.resize(horizonY(target.height));
+      water.resize(target.width, target.height, horizonAt(target.height));
+      boats.resize(horizonAt(target.height));
       // Whole worldRT: the filter pass covers every row even where the graded layers draw nothing yet.
       graded.filterArea = new Rectangle(0, 0, target.width, target.height);
     };
@@ -495,7 +522,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       const view = cameraView();
       motion = zoomTo(motion, 1, { x: vp.deviceW / 2 / vp.scale, y: vp.deviceH / 2 / vp.scale }, view);
       const rows = vp.deviceH / view.levels[1].scale;
-      const y = framedY({ horizon: horizonY(target.height), rows, maxY: view.levels[1].maxY }, FRAMING.closer);
+      const y = framedY({ horizon: horizonAt(target.height), rows, maxY: view.levels[1].maxY }, FRAMING.closer);
       motion = setY(motion, y, view);
       // Before the first frame (stats, a tap): the camera as it will be drawn.
       const s = vp.scale + motion.level;
@@ -543,7 +570,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       // mid-air would make the shot depend on real time.
       if (settings.frozenAt === null) {
         const done = agents.done();
-        const y0 = horizonY(target.height) - WORK_GLINT.lift;
+        const y0 = horizonAt(target.height) - WORK_GLINT.lift;
         for (let i = 0; i < Math.min(done.count, WORK_GLINT.perFrame); i++) {
           const d = done.slots[i];
           if (!d) continue;
@@ -570,7 +597,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
         : presented;
       drawn = shown;
       // Closer level: the sky band moves down just enough to keep the shown disc in the window (art-director, M2-03).
-      const skyH = horizonY(target.height);
+      const skyH = horizonAt(target.height);
       const disc = cycle.sun.y > 0 ? cycle.sun : cycle.moon.y > 0 ? cycle.moon : null;
       const skyY = skyShift({
         camY,
@@ -688,7 +715,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
     // Hit-test targets of the drawn props (M2-13), laid out for the current horizon row (rebuilt after a resize).
     let targets: { horizon: number; list: ReturnType<typeof propTargets> } | null = null;
     const targetsNow = (): ReturnType<typeof propTargets> => {
-      const horizon = horizonY(target.height);
+      const horizon = horizonAt(target.height);
       if (targets?.horizon !== horizon)
         targets = {
           horizon,

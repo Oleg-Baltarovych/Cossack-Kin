@@ -41,7 +41,7 @@ import {
   type AgentSprite,
   type PersonAnim,
 } from '../../content/agents.ts';
-import { contentWidth, createLayer, horizonY, type LayerSize, type LessMotion, type WorldLayer } from './Layer.ts';
+import { contentWidth, createLayer, type LayerSize, type LessMotion, type WorldLayer } from './Layer.ts';
 
 const PARALLAX = 1;
 const { w: TILE_W, h: TILE_H } = GROUND_TILE;
@@ -375,7 +375,7 @@ export function createGroundLayer({
         return tile;
       };
       const width = contentWidth(PARALLAX, size);
-      horizon = horizonY(size.viewH);
+      horizon = size.horizon;
       viewW = size.viewW;
       plotTiles.length = 0;
       // Each zone's ground from its left edge (M2-01): tile columns and their seeded variants count from the zone's

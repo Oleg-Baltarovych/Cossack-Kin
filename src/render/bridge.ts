@@ -32,8 +32,11 @@ import type { NetLook, SceneState, VisitorFeed } from './scene.ts';
 /** The big events that shake the camera (content SHAKE, M2-26); typed here so a renamed event fails to compile. */
 const SHAKING: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(SHAKE.events);
 
-/** What render may read from the game: the state and the event stream, nothing that changes either. */
-export type GameView = Pick<GameStore, 'getState' | 'onEvent' | 'onEvents'>;
+/**
+ * What render may read from the game: the state and the event stream, nothing that changes either; `view` = a land of
+ * the kin only looked at (M5-19 `viewGame`; M5-21 Б3: its world frames the night lower).
+ */
+export type GameView = Pick<GameStore, 'getState' | 'onEvent' | 'onEvents'> & { readonly view?: true };
 
 /** Visual tiers of a state: core `visualTiers`, or a dev/test override (`?state=tiers` shows locked buildings). */
 export type TiersOf = (state: GameState) => VisualTiers;
