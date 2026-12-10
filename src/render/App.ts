@@ -64,15 +64,7 @@ import { rampColor, rampCss } from './palette.ts';
 import { DEFAULT_SCENE, type SceneState } from './scene.ts';
 import type { Quality, RenderSettings } from './settings.ts';
 import { createFpsProbe } from './quality.ts';
-import {
-  AUTO_QUALITY,
-  CAMERA,
-  FRAMING,
-  PLOT_MARK,
-  PLOT_TAP,
-  WIND_STRENGTH,
-  WORK_GLINT,
-} from './atmosphere/config.ts';
+import { AUTO_QUALITY, CAMERA, FRAMING, PLOT_MARK, PLOT_TAP, WIND_STRENGTH, WORK_GLINT } from './atmosphere/config.ts';
 import { plotAt, plotSpan } from './plotHit.ts';
 import { clientToGround, groundToClient } from './screenMap.ts';
 import { propTargets } from './plotTargets.ts';
