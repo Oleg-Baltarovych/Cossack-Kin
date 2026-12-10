@@ -56,11 +56,17 @@ describe('hapticOf', () => {
     expect(hapticOf([{ type: 'StateReplaced' }])).toBeNull();
   });
 
-  it('never with an absence or a replaced state in the batch', () => {
+  it('an absence alone earns nothing; never with a replaced state in the batch', () => {
     const offline = createStore(createInitialState({ seed: 1, now: NOW })).resume(NOW + 3_600_000);
     expect(offline.some((e) => e.type === 'OfflineApplied')).toBe(true);
-    expect(hapticOf([...offline, bought])).toBeNull();
+    expect(hapticOf(offline)).toBeNull();
     expect(hapticOf([{ type: 'StateReplaced' }, returned])).toBeNull();
+  });
+
+  it('a purchase whose own tick carries an absence still pulses (M5-21 #1): startHaptics hands it only the player’s batches', () => {
+    const offline = createStore(createInitialState({ seed: 1, now: NOW })).resume(NOW + 3_600_000);
+    expect(hapticOf([...offline, bought])).toBe('buy');
+    expect(hapticOf([...offline, returned])).toBe('claim');
   });
 });
 
@@ -138,6 +144,21 @@ describe('startHaptics', () => {
     stop();
     store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, NOW + 3_600_300);
     expect(h.kinds).toEqual(['claim', 'buy']);
+  });
+
+  it('the first purchase after a gap no resume covered still pulses: its tick applies the absence (M5-21 #1)', () => {
+    const s = createInitialState({ seed: 1, now: NOW });
+    const store = createStore({
+      ...s,
+      story: { seen: [...STORY_BEAT_IDS] },
+      currencies: { ...s.currencies, ducats: Big.from(1e9) },
+    });
+    const h = recorder();
+    const stop = startHaptics(store, h);
+    const events = store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, NOW + 3_600_000);
+    stop();
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['OfflineApplied', 'BuildingUpgraded']));
+    expect(h.kinds).toEqual(['buy']);
   });
 
   it('«Господар» buys on ticks without a pulse; a purchase of the player still pulses (SPEC §6.7, M5-18)', () => {
