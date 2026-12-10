@@ -1,0 +1,90 @@
+// Lazy action groups, second step (ADR 020 follow-up, plan M8-02 AC): the raid and culture/hero actions, moved out of
+// `applyAction` into `applyRaids` / `applyCulture`, leave exactly the states and events the one big `applyAction` left.
+// The digests in the snapshot were recorded against the old `applyAction` before the move (commit «test(core): record
+// raid/culture outputs…»); they must never be re-recorded by this refactor — a changed digest is a behaviour change.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CULTURE_NODE_IDS } from '../../../src/content/culture.ts';
+import { HERO_IDS } from '../../../src/content/heroes.ts';
+import { RAID_TIER_IDS, RAIDS } from '../../../src/content/raids.ts';
+import { applyAction, type ActionResult, type CoreAction } from '../../../src/core/actions.ts';
+import { BUY_MODES } from '../../../src/content/economy.ts';
+import { decodeSave } from '../../../src/core/save/serialize.ts';
+import type { GameState } from '../../../src/core/state.ts';
+import { HOUR, bloomed, moved } from './prestige-states.ts';
+
+const FIXTURES = ['tests/fixtures/saves/v6.json', 'tests/fixtures/saves/v6-land2.json'];
+
+type Action = Extract<
+  CoreAction,
+  { type: 'startRaid' | 'claimRaid' | 'claimAllRaids' | 'buyCulture' | 'levelHero' }
+>;
+
+/** The reducer of the action's group (the digests were recorded through the single `applyAction`). */
+const run = (s: GameState, a: Action, now: number): ActionResult => applyAction(s, a, now);
+
+const digest = (r: ActionResult): string =>
+  createHash('sha256')
+    .update(JSON.stringify([r.state, r.events]))
+    .digest('hex')
+    .slice(0, 16);
+
+const SLOTS = Array.from({ length: RAIDS.maxSlots + 1 }, (_, slot) => slot);
+
+const ACTIONS: readonly Action[] = [
+  ...SLOTS.flatMap((slot) => RAID_TIER_IDS.map((tier): Action => ({ type: 'startRaid', slot, tier }))),
+  ...SLOTS.map((slot): Action => ({ type: 'claimRaid', slot })),
+  ...SLOTS.map((slot): Action => ({ type: 'claimRaid', slot, again: true })),
+  { type: 'claimAllRaids' },
+  ...CULTURE_NODE_IDS.map((id): Action => ({ type: 'buyCulture', id })),
+  ...HERO_IDS.flatMap((id) => BUY_MODES.map((mode): Action => ({ type: 'levelHero', id, mode }))),
+];
+
+function states(): readonly (readonly [string, GameState])[] {
+  const out: [string, GameState][] = [];
+  for (let seed = 1; seed <= 25; seed++)
+    out.push([`bloomed ${String(seed)}`, bloomed(seed, { report: seed % 4 === 0 })]);
+  for (let seed = 1; seed <= 25; seed++) out.push([`land2 ${String(seed)}`, moved(seed, { chest: seed % 3 })]);
+  for (const path of FIXTURES) {
+    const fixture = decodeSave(readFileSync(path, 'utf8').trim());
+    if (!fixture.ok) throw new Error(`test setup: ${path} does not load`);
+    out.push([`fixture ${path}`, fixture.state]);
+  }
+  return out;
+}
+
+describe('raid and culture reducers (ADR 020 follow-up, M8-02)', () => {
+  const cases = states();
+
+  it('cover 50 seeded states + the v6 fixtures, with every action accepted somewhere', () => {
+    expect(cases).toHaveLength(52);
+    const accepted = new Set<string>();
+    for (const [, s] of cases)
+      for (const a of ACTIONS) {
+        const r = run(s, a, s.time.lastSeen + 3 * HOUR);
+        if (!r.events.some((e) => e.type === 'ActionRejected'))
+          accepted.add(a.type === 'claimRaid' && a.again === true ? 'claimRaidAgain' : a.type);
+      }
+    expect([...accepted].sort()).toEqual([
+      'buyCulture',
+      'claimAllRaids',
+      'claimRaid',
+      'claimRaidAgain',
+      'levelHero',
+      'startRaid',
+    ]);
+  });
+
+  it('leave the states and events the single applyAction left (recorded digests)', () => {
+    const out: Record<string, string> = {};
+    for (const [name, s] of cases)
+      for (const [i, a] of ACTIONS.entries())
+        // Three times per action: at the last tick, hours later (raids come back, glory grows) and a clock set back.
+        for (const dt of [0, (1 + (i % 5)) * HOUR, -HOUR]) {
+          const key = `${name} | ${JSON.stringify(a)} | ${String(dt / HOUR)}h`;
+          out[key] = digest(run(s, a, s.time.lastSeen + dt));
+        }
+    expect(out).toMatchSnapshot();
+  });
+});
