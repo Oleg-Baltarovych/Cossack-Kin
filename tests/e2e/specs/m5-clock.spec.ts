@@ -3,12 +3,15 @@
 //   core counts for the moment of the claim;
 // - a net set before the tab left is full at the same moment, with the same catch and ducats, whether the tab stayed open
 //   (ticks of a few seconds, `advance`) or was hidden for the same span (`applyOffline`) — both equal the core's
-//   own state at that moment, and the haul through the UI grants what the net holds.
+//   own state at that moment, and the haul through the UI grants what the net holds;
+// - both nets full: «Витягти все · 2» (M5-21 #16) grants the sum of what the two nets hold, and frees both.
 // Presets are memory-only: the saves are made in Node with the preset's builder and the real actions, then seeded once.
 // A paused clock holds a lazy chunk's Suspense commit (testing.md): the tab and the block are opened before the pause.
 import type { Page } from '@playwright/test';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { PRESTIGE } from '../../../src/content/prestige.ts';
+import { STORY_BEATS } from '../../../src/content/story.ts';
+import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
 import { isNetsVillage, tone, type NetSlot } from '../../../src/core/systems/village-mechanics/nets.ts';
 import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
 import { advance } from '../../../src/core/advance.ts';
@@ -205,5 +208,67 @@ test.describe('M5-20 nets: online = offline', () => {
     await closeReturn(page);
     sameNet(slotOf(await gameState(page)), o.net);
     await haul(page, o.net);
+  });
+});
+
+/** Land 2 with both nets open and set to the shortest тоня at `T0` (the real actions); what they hold when both are in. */
+function bothNetsSave() {
+  const fresh = presetState('moved', 1, T0);
+  const v = fresh.village;
+  if (!isNetsVillage(v)) throw new Error('not a land of nets');
+  const two = NETS.steps.find((x) => x.nets >= 2)?.fromCatch ?? Number.NaN;
+  // The catch that opens the second net; every beat of land 2 seen: the purse change is the nets' alone.
+  const opened: GameState = {
+    ...fresh,
+    village: { ...v, mechanic: { ...v.mechanic, catchTotal: two } },
+    story: {
+      seen: [
+        ...fresh.story.seen,
+        ...STORY_BEATS.filter((b) => b.land === 'velykyi-luh' && !fresh.story.seen.includes(b.id)).map((b) => b.id),
+      ],
+    },
+  };
+  let state = opened;
+  for (const slot of [0, 1]) {
+    const r = applyNets(state, { type: 'setNets', slot, tone: 'h1' }, T0);
+    if (r.events.some((e) => e.type === 'ActionRejected')) throw new Error(`setNets ${String(slot)} refused`);
+    state = r.state;
+  }
+  const span = tone('h1').durationSec * 1000 + OFFLINE.returnMinSec * 1000;
+  const later = advance(state, T0 + span).state;
+  const lv = later.village;
+  if (!isNetsVillage(lv)) throw new Error('not a land of nets');
+  const nets = lv.mechanic.slots.map((x) => (x.kind === 'ready' ? x.net : null));
+  const [n0, n1] = nets;
+  if (!n0 || !n1) throw new Error('the oracle nets are not both ready');
+  return { save: encodeSave(state), span, catch: n0.catch + n1.catch, ducats: n0.ducats.add(n1.ducats) };
+}
+
+test.describe('M5-21 nets: «Витягти все»', () => {
+  test('both nets full: «Витягти все · 2» grants the sum of both and frees them', async ({ page }) => {
+    const o = bothNetsSave();
+    await seedOnce(page, o.save);
+    await page.clock.install({ time: T0 });
+    await page.goto(URL);
+    await waitReady(page);
+    const block = page.getByRole('region', { name: 'Сіті' });
+    await expect(block).toBeVisible();
+    await expect(block.getByRole('button', { name: /^Витягти все/u })).toHaveCount(0);
+
+    await setVisibility(page, 'hidden');
+    await page.clock.pauseAt(T0 + o.span);
+    await setVisibility(page, 'visible');
+    await closeReturn(page);
+    const before = await gameState(page);
+    const all = block.getByRole('button', { name: /^Витягти все: 2/u });
+    await expect(all).toHaveText('Витягти все · 2');
+    await all.click();
+    const after = await gameState(page);
+    near(after.currencies.ducats.sub(before.currencies.ducats), o.ducats);
+    const caught = (s: GameState) => (isNetsVillage(s.village) ? s.village.mechanic.catchTotal : Number.NaN);
+    expect(caught(after) - caught(before)).toBeCloseTo(o.catch, 9);
+    const kinds = isNetsVillage(after.village) ? after.village.mechanic.slots.map((x) => x.kind) : [];
+    expect(kinds).toEqual(['idle', 'idle']);
+    await expect(all).toHaveCount(0);
   });
 });
