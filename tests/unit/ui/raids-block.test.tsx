@@ -8,7 +8,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 // A no-break space keeps «+5 %» on one line (M3-12 review).
 import { NBSP } from '../../../src/i18n/index.ts';
 import { raidTier } from '../../../src/core/systems/raids.ts';
-import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
@@ -18,6 +17,7 @@ import { Panel, type PanelProps } from '../../../src/ui/components/Panel.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 import { withOwnLevels } from '../core/land1.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -53,15 +53,28 @@ function roll(tier: RaidTierId, startedAt: number, o: Partial<RaidRoll> = {}): R
   };
 }
 
-/** The store with every dispatched action recorded (what the cards send, through the store's public API). */
+/**
+ * The store with every action the block sends recorded through the store's public API. The block sends through the
+ * lazy raid group (`store.run` + `applyRaids`, M8-02), so `sent` holds one entry per sent action: what it did, read
+ * from its events — `claim:<slot>` per raid claimed, `start:<slot>` per raid started, `refused:<action>:<reason>`.
+ * A press that sends nothing leaves no entry.
+ */
 function mount(state: GameState, props: PanelProps = {}) {
   const store = createStore(state);
-  const sent: Action[] = [];
+  const sent: string[][] = [];
   const recording: GameStore = {
     ...store,
-    dispatch: (action, now) => {
-      sent.push(action);
-      return store.dispatch(action, now);
+    run: (apply, now) => {
+      const events = store.run(apply, now);
+      sent.push(
+        events.flatMap((e) => {
+          if (e.type === 'RaidClaimed') return [`claim:${String(e.slot)}`];
+          if (e.type === 'RaidStarted') return [`start:${String(e.slot)}`];
+          if (e.type === 'ActionRejected') return [`refused:${e.action}:${e.reason}`];
+          return [];
+        }),
+      );
+      return events;
     },
   };
   const view = render(
@@ -206,11 +219,11 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
     expect(within(card(1)).getByText('Загін повернувся')).toBeTruthy();
   });
 
-  it('«Забрати» sends claimRaid for its slot; the loot reaches the purse and the slot is free', () => {
+  it('«Забрати» claims its slot alone; the loot reaches the purse and the slot is free', () => {
     const { store, sent } = mount(game({ slots: [IDLE, back('m5'), IDLE] }));
     const before = store.getState().currencies.ducats;
     fireEvent.click(within(card(2)).getByRole('button', { name: 'Забрати здобич загону 2' }));
-    expect(sent).toEqual([{ type: 'claimRaid', slot: 1 }]);
+    expect(sent).toEqual([['claim:1']]);
     expect(store.getState().currencies.ducats.sub(before).eq(500)).toBe(true);
     expect(within(card(2)).getByRole('button', { name: 'Загін 2: обрати похід' })).toBeTruthy();
     // The claim is read out (the chest window is M3-12).
@@ -234,7 +247,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
   it('a «Ще раз» the core refuses to restart: the claim stands and the status line says why', () => {
     const { store } = mount(game({ infantry: 60, slots: [back('h8'), IDLE, IDLE] }));
     act(() => {
-      store.dispatch({ type: 'claimRaid', slot: 0, again: true }, T0);
+      store.run((st, at) => applyRaids(st, { type: 'claimRaid', slot: 0, again: true }, at), T0);
     });
     expect(within(block()).getByRole('status').textContent).toBe(
       'Отримано: +500 дук., +50 слави Знову не вирушили: замало сили для цього походу',
@@ -252,7 +265,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
     expect(within(card(1)).getByRole('button', { name: 'Забрати здобич загону 1' })).toHaveProperty('disabled', false);
   });
 
-  it('«Забрати все» only from two returned raids, and it sends claimAllRaids', () => {
+  it('«Забрати все» only from two returned raids, and it claims both in one action', () => {
     const one = mount(game({ slots: [back('m5'), { kind: 'running', raid: roll('h1', T0) }, IDLE] }));
     expect(within(block()).queryByRole('button', { name: /Забрати все/ })).toBeNull();
     one.view.unmount();
@@ -262,7 +275,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
     expect(all.textContent).toBe('Забрати все · 2');
     expect(all.compareDocumentPosition(card(1)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(all);
-    expect(sent).toEqual([{ type: 'claimAllRaids' }]);
+    expect(sent).toEqual([['claim:0', 'claim:1']]);
     expect(store.getState().raids.slots.every((x) => x.kind === 'idle')).toBe(true);
     expect(within(block()).queryByRole('button', { name: /Забрати все/ })).toBeNull();
   });

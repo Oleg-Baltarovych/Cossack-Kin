@@ -12,7 +12,7 @@ import { RAID_TIERS, REGIONS } from '../../../src/content/raids.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
 import { NETS, WATER } from '../../../src/content/villages/velykyi-luh.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
 import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
@@ -164,11 +164,11 @@ describe('migration v5 → v6 (M5-06)', () => {
     expect(r.state.raids.pity).toBe(0);
     const back = Math.max(plain.raid.returnAt, found.raid.returnAt);
     // The success without a relic moves the pity on its claim (once more: player-favourable, bounded by the gate).
-    const one = applyAction(r.state, { type: 'claimRaid', slot: 0 }, back);
+    const one = applyAny(r.state, { type: 'claimRaid', slot: 0 }, back);
     expect(one.state.raids.pity).toBe(1);
     expect(reason(json(one.state))).toBe('ok');
     // The find resets it.
-    const two = applyAction(one.state, { type: 'claimRaid', slot: 1 }, back);
+    const two = applyAny(one.state, { type: 'claimRaid', slot: 1 }, back);
     expect(two.state.raids.pity).toBe(0);
   });
 

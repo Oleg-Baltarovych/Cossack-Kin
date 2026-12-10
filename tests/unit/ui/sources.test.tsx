@@ -22,6 +22,7 @@ import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { openMorePage } from './morePage.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 import { land1 } from '../core/land1.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -158,7 +159,7 @@ describe('who shortens and who lowers (M4-14)', () => {
   it('«Ще раз» reads the time its start would roll, with the Характерник', () => {
     const s0 = late();
     const sent = createStore(s0);
-    sent.dispatch({ type: 'startRaid', slot: 0, tier: 'h1' }, T0);
+    sent.run((st, at) => applyRaids(st, { type: 'startRaid', slot: 0, tier: 'h1' }, at), T0);
     const s = sent.getState();
     const roll = s.raids.slots[0];
     if (roll?.kind !== 'running') throw new Error('not sent');

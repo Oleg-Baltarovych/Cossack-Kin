@@ -8,7 +8,8 @@ import { BUY_MODES } from '../../../src/content/economy.ts';
 import { CALENDAR_LAND1 } from '../../../src/content/pacing.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { CHAIN_STEP_IDS, type ChainStepId, type ChoreId } from '../../../src/content/quests.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
@@ -88,14 +89,14 @@ function paying(
   throw new Error('no army makes the purchase pay back');
 }
 
-const refused = (s: GameState, a: CoreAction): boolean =>
-  applyAction(s, a, s.time.lastSeen).events.some((e) => e.type === 'ActionRejected');
+const refused = (s: GameState, a: Action): boolean =>
+  applyAny(s, a, s.time.lastSeen).events.some((e) => e.type === 'ActionRejected');
 
 describe('paybackMinutes: the purchase measured on the state after the real action', () => {
   it('an income node pays back in finite minutes; its next rank (dearer, the same share) pays back later', () => {
     const s = mid();
     const first = paybackMinutes(s, { type: 'buyCulture', id: 'music.dumy' });
-    const after = applyAction(s, { type: 'buyCulture', id: 'music.dumy' }, s.time.lastSeen).state;
+    const after = applyAny(s, { type: 'buyCulture', id: 'music.dumy' }, s.time.lastSeen).state;
     const second = paybackMinutes(after, { type: 'buyCulture', id: 'music.dumy' });
     expect(Number.isFinite(first)).toBe(true);
     expect(first).toBeGreaterThan(0);
@@ -105,7 +106,7 @@ describe('paybackMinutes: the purchase measured on the state after the real acti
   it('more glory income now = a glory node is repaid in fewer minutes of it (price fixed)', () => {
     const weak = mid();
     const strong: GameState = { ...weak, army: { ...weak.army, infantry: 40 } };
-    const a: CoreAction = { type: 'buyCulture', id: 'music.maidan' };
+    const a: Action = { type: 'buyCulture', id: 'music.maidan' };
     const withRoot = (s: GameState): GameState => ({ ...s, culture: { 'music.dumy': 1 } });
     expect(paybackMinutes(withRoot(strong), a)).toBeLessThan(paybackMinutes(withRoot(weak), a));
   });
@@ -132,7 +133,7 @@ describe('cultureChoice: the bot policy', () => {
     const base = mid({ heroes: { otaman: 1 }, glory });
     return paying({ ...base, village: withOwnLevels(base.village, { tavern: 0 }) }, ok);
   };
-  const ONE: CoreAction = { type: 'levelHero', id: 'otaman', mode: 1 };
+  const ONE: Action = { type: 'levelHero', id: 'otaman', mode: 1 };
   const otaman = HEROES.find((h) => h.id === 'otaman');
   if (!otaman) throw new Error('no otaman');
   /** Levels of `n` ×1 presses from `s`, each paying back within the horizon (the policy's measure). */
@@ -140,7 +141,7 @@ describe('cultureChoice: the bot policy', () => {
     let cur = s;
     for (let i = 0; i < n; i += 1) {
       if (refused(cur, ONE) || paybackMinutes(cur, ONE) > PAYBACK_HORIZON_MIN) return false;
-      cur = applyAction(cur, ONE, cur.time.lastSeen).state;
+      cur = applyAny(cur, ONE, cur.time.lastSeen).state;
     }
     return true;
   };
@@ -185,7 +186,7 @@ describe('cultureChoice: the bot policy', () => {
     const choice = cultureChoice(s);
     expect(choice?.action.type).toBe('buyCulture');
     if (!choice) return;
-    const after = applyAction(s, choice.action, s.time.lastSeen).state;
+    const after = applyAny(s, choice.action, s.time.lastSeen).state;
     expect(chainQuest(after)?.done).toBe(true);
   });
 
@@ -205,7 +206,7 @@ describe('cultureChoice: the bot policy', () => {
     expect(choreQuest(s).target - choreQuest(s).progress).toBe(short);
     const choice = cultureChoice(s);
     if (choice?.action.type !== 'levelHero') throw new Error('no hero press');
-    expect(choreQuest(applyAction(s, choice.action, s.time.lastSeen).state).done).toBe(true);
+    expect(choreQuest(applyAny(s, choice.action, s.time.lastSeen).state).done).toBe(true);
   });
 
   it('«Вивчи ранг культури» / «Підвищ героя» chores: the asked kind is bought and the chore is done', () => {
@@ -213,11 +214,11 @@ describe('cultureChoice: the bot policy', () => {
     const c = poor(onChore(mid({ glory: PURSE }), 'chore.culture1'));
     const cc = cultureChoice(c);
     expect(cc?.action.type).toBe('buyCulture');
-    if (cc) expect(choreQuest(applyAction(c, cc.action, c.time.lastSeen).state).done).toBe(true);
+    if (cc) expect(choreQuest(applyAny(c, cc.action, c.time.lastSeen).state).done).toBe(true);
     const h = poor(onChore(mid({ glory: PURSE, heroes: { otaman: 1 } }), 'chore.hero1'));
     const hc = cultureChoice(h);
     expect(hc?.action.type).toBe('levelHero');
-    if (hc) expect(choreQuest(applyAction(h, hc.action, h.time.lastSeen).state).done).toBe(true);
+    if (hc) expect(choreQuest(applyAny(h, hc.action, h.time.lastSeen).state).done).toBe(true);
   });
 });
 

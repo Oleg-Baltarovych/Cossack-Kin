@@ -17,7 +17,8 @@ import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { LUH_BUILDING_IDS, type LuhBuildingId } from '../../../src/content/villages/velykyi-luh.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import { bulkCost } from '../../../src/core/economy.ts';
@@ -91,8 +92,8 @@ const relDiff = (a: Big, b: Big): number => (b.isZero() ? (a.isZero() ? 0 : 1) :
 const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
 const NOW = T0 + 5000; // a gap: the refusal must still be the advanced state
 
-function expectRefused(s: GameState, action: CoreAction, reason: string): void {
-  const r = applyAction(s, action, NOW);
+function expectRefused(s: GameState, action: Action, reason: string): void {
+  const r = applyAny(s, action, NOW);
   const adv = advance(s, NOW);
   expect(r.state).toEqual(adv.state);
   expect(r.events).toEqual([...adv.events, { type: 'ActionRejected', action: action.type, reason }]);
@@ -125,7 +126,7 @@ describe('buyCulture (M4-05)', () => {
   it('one rank: the price paid in glory, CultureBought, cultureRanks + 1', () => {
     const n = nodeOf('music.dumy');
     const s = late({ culture: { 'music.dumy': 2 } });
-    const r = applyAction(s, { type: 'buyCulture', id: n.id }, T0);
+    const r = applyAny(s, { type: 'buyCulture', id: n.id }, T0);
     const price = culturePrice(n, 2, G1, collectModifiers(s, T0).cultureCostMult);
     expect(r.state.culture).toEqual({ 'music.dumy': 3 });
     expect(relDiff(r.state.currencies.glory, s.currencies.glory.sub(price))).toBeLessThan(1e-12);
@@ -137,7 +138,7 @@ describe('buyCulture (M4-05)', () => {
   it('exact glory buys it (≤), a whisker less does not', () => {
     const n = nodeOf('customs.vechornytsi');
     const price = culturePrice(n, 0, G1, steadyModifiers(late()).cultureCostMult).toNumber();
-    expect(applyAction(late({ glory: price }), { type: 'buyCulture', id: n.id }, T0).state.culture).toEqual({
+    expect(applyAny(late({ glory: price }), { type: 'buyCulture', id: n.id }, T0).state.culture).toEqual({
       [n.id]: 1,
     });
     expectRefused(late({ glory: price * 0.999 }), { type: 'buyCulture', id: n.id }, 'glory');
@@ -161,10 +162,10 @@ describe('buyCulture (M4-05)', () => {
   });
 
   it('prerequisites met: anyOf by either node, allOf by both', () => {
-    const a = applyAction(late({ culture: { 'music.dumy': 1 } }), { type: 'buyCulture', id: 'music.campaign' }, T0);
+    const a = applyAny(late({ culture: { 'music.dumy': 1 } }), { type: 'buyCulture', id: 'music.campaign' }, T0);
     expect(a.state.culture['music.campaign']).toBe(1);
     const both = { 'music.dumy': 1, 'music.maidan': 1, 'music.bandura': 1, 'music.lirnyky': 1 } as const;
-    const t = applyAction(late({ culture: both }), { type: 'buyCulture', id: 'music.great' }, T0);
+    const t = applyAny(late({ culture: both }), { type: 'buyCulture', id: 'music.great' }, T0);
     expect(t.state.culture['music.great']).toBe(1);
   });
 });
@@ -173,7 +174,7 @@ describe('levelHero (M4-05)', () => {
   const otaman = heroOf('otaman');
 
   it('×1 / ×10 / ×25 / max: the picker semantics of buildings, HeroLevelled, heroLevels + n', () => {
-    const one = applyAction(late(), { type: 'levelHero', id: 'otaman', mode: 1 }, T0);
+    const one = applyAny(late(), { type: 'levelHero', id: 'otaman', mode: 1 }, T0);
     expect(one.state.heroes.otaman).toBe(2);
     expect(mine(one.events)).toEqual([{ type: 'HeroLevelled', id: 'otaman', from: 1, to: 2 }]);
     expect(one.state.stats.heroLevels).toBe(1);
@@ -181,19 +182,19 @@ describe('levelHero (M4-05)', () => {
 
     // ×10 from level 1: ten levels, or the rest to the cap (read from content).
     const tenTo = Math.min(1 + 10, otaman.levelMax);
-    const ten = applyAction(late(), { type: 'levelHero', id: 'otaman', mode: 10 }, T0);
+    const ten = applyAny(late(), { type: 'levelHero', id: 'otaman', mode: 10 }, T0);
     expect(ten.state.heroes.otaman).toBe(tenTo);
     expect(ten.state.stats.heroLevels).toBe(tenTo - 1);
     // ×25 a few levels below the cap: the rest up to the cap (read from content, whatever the cap is).
     const near = otaman.levelMax - 5;
-    const all = applyAction(late({ heroes: { otaman: near } }), { type: 'levelHero', id: 'otaman', mode: 25 }, T0);
+    const all = applyAny(late({ heroes: { otaman: near } }), { type: 'levelHero', id: 'otaman', mode: 25 }, T0);
     expect(all.state.heroes.otaman).toBe(otaman.levelMax);
     expect(
       relDiff(all.state.currencies.glory, Big.from(LOTS).sub(heroPrice(otaman, near, otaman.levelMax - near, G1))),
     ).toBeLessThan(1e-12);
     // Max: as many as the glory covers.
     const purse = heroPrice(otaman, 1, 4, G1).toNumber() * 1.0001;
-    const max = applyAction(late({ glory: purse }), { type: 'levelHero', id: 'otaman', mode: 'max' }, T0);
+    const max = applyAny(late({ glory: purse }), { type: 'levelHero', id: 'otaman', mode: 'max' }, T0);
     expect(max.state.heroes.otaman).toBe(5);
     expect(mine(max.events)).toEqual([{ type: 'HeroLevelled', id: 'otaman', from: 1, to: 5 }]);
   });
@@ -234,7 +235,7 @@ function before(e: Entity): GameState {
   need(e.def);
   return late({ culture });
 }
-const actionOf = (e: Entity): CoreAction =>
+const actionOf = (e: Entity): Action =>
   e.kind === 'node' ? { type: 'buyCulture', id: e.def.id } : { type: 'levelHero', id: e.def.id, mode: 1 };
 
 /** Every field of `m` as a flat map (`buildingMult.<id>` for the per-building one). */
@@ -261,7 +262,7 @@ const BY_KIND = EFFECT_KINDS.flatMap((kind) => {
 describe('a rank / a level changes exactly its fields by perRank (one case per effect kind)', () => {
   it.each(BY_KIND)('%s', (_, e) => {
     const s = before(e);
-    const r = applyAction(s, actionOf(e), T0);
+    const r = applyAny(s, actionOf(e), T0);
     expect(r.events.some((x) => x.type === 'ActionRejected')).toBe(false);
     const was = flat(steadyModifiers(s));
     const now = flat(steadyModifiers(r.state));

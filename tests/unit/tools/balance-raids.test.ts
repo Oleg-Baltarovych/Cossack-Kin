@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAID_TIER_IDS, RAIDS, tierRank, type RaidTierId } from '../../../src/content/raids.ts';
 import { pityThreshold, RELICS } from '../../../src/content/relics.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { Big } from '../../../src/core/big.ts';
 import { tick } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -48,7 +48,7 @@ function army(infantry: number, now = T0): GameState {
 }
 
 function start(s: GameState, slot: number, tier: RaidTierId, at: number): GameState {
-  const r = applyAction(s, { type: 'startRaid', slot, tier }, at);
+  const r = applyAny(s, { type: 'startRaid', slot, tier }, at);
   if (r.events.some((e) => e.type === 'ActionRejected')) throw new Error(`cannot start ${tier} in ${String(slot)}`);
   return r.state;
 }

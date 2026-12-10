@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RELIC_IDS } from '../../../src/content/relics.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
-import { previewRaid, raidBoard, rollRaid } from '../../../src/core/systems/raids.ts';
+import { previewRaid, raidBoard } from '../../../src/core/systems/raids.ts';
+import { rollRaid } from '../../../src/core/systems/raids-actions.ts';
 import { createRng } from '../../../src/core/rng.ts';
 
 vi.mock('../../../src/content/raids.ts', async (importOriginal) => {

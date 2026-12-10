@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RAID_TIERS } from '../../../src/content/raids.ts';
 import { STORY_BEATS, type StoryBeatId, type StoryTrigger } from '../../../src/content/story.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -155,7 +155,7 @@ describe('«Кобзар біля шинку»: the tavern level of the threshol
       story: { seen: ['khortytsia.shore'] },
       village: withOwnLevels(s0.village, { tavern: TAVERN - 1 }),
     };
-    const r = applyAction(s, { type: 'buyBuilding', id: 'tavern', mode: 1 }, T0 + SEC);
+    const r = applyAny(s, { type: 'buyBuilding', id: 'tavern', mode: 1 }, T0 + SEC);
     expect(levelOf(r.state.village, 'tavern')).toBe(TAVERN);
     expect(story(r.events)).toEqual(KOBZAR);
     expect(r.state.heroes).toEqual({ kobzar: 1 });
@@ -185,7 +185,7 @@ describe('«Характерник на Січі»: the last raid won is counted
       expect(r.state.heroes['kharakternyk'], how).toBeUndefined();
       expect(story(r.events), how).toEqual([]);
     }
-    const claimed = applyAction(one.state, { type: 'claimRaid', slot: 0 }, end + SEC);
+    const claimed = applyAny(one.state, { type: 'claimRaid', slot: 0 }, end + SEC);
     expect(claimed.state.stats.raidsWon).toBe(WINS);
     expect(story(claimed.events)).toEqual(KHARAKTERNYK);
     expect(claimed.state.heroes['kharakternyk']).toBe(1);
@@ -193,7 +193,7 @@ describe('«Характерник на Січі»: the last raid won is counted
 
   it('a lost raid claimed one win short brings nobody (raidsWon, not raidsDone)', () => {
     const s = oneShort(raidIn('returned', T0, false));
-    const r = applyAction(s, { type: 'claimRaid', slot: 0 }, NOW + SEC);
+    const r = applyAny(s, { type: 'claimRaid', slot: 0 }, NOW + SEC);
     expect(r.state.stats.raidsDone).toBe(WINS + 1);
     expect(r.state.stats.raidsWon).toBe(WINS - 1);
     expect(story(r.events)).toEqual([]);
@@ -202,7 +202,7 @@ describe('«Характерник на Січі»: the last raid won is counted
   it('«Забрати все» and «Ще раз» claim too: the winning claim brings him once', () => {
     for (const action of [{ type: 'claimAllRaids' }, { type: 'claimRaid', slot: 0, again: true }] as const) {
       const s = oneShort(raidIn('returned', T0, true));
-      const r = applyAction(s, action, NOW + SEC);
+      const r = applyAny(s, action, NOW + SEC);
       expect(story(r.events), action.type).toEqual(KHARAKTERNYK);
       const again = advance(r.state, NOW + HOUR);
       expect(story(again.events), action.type).toEqual([]);
@@ -211,7 +211,7 @@ describe('«Характерник на Січі»: the last raid won is counted
 
   it('online = offline after he came: 5 s steps and one 8 h advance give the same purse and the same heroes', () => {
     const s = oneShort(raidIn('returned', T0, true));
-    const c = applyAction(s, { type: 'claimRaid', slot: 0 }, NOW + SEC).state;
+    const c = applyAny(s, { type: 'claimRaid', slot: 0 }, NOW + SEC).state;
     expect(c.heroes['kharakternyk']).toBe(1);
     const end = NOW + SEC + 8 * HOUR;
     const offline = advance(c, end).state;

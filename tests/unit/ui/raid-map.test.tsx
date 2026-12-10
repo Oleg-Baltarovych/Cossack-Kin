@@ -13,7 +13,6 @@ import { SHEET } from '../../../src/content/juice.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { BOARD, RAID_TIER_IDS, RAIDS, REGIONS, type RaidTierId } from '../../../src/content/raids.ts';
 import { pityThreshold } from '../../../src/content/relics.ts';
-import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { wholePercent } from '../../../src/core/percent.ts';
@@ -21,6 +20,7 @@ import { raidBoardView, raidSuggested, type RaidOfferView } from '../../../src/c
 import { createInitialState, type GameState, type Lang } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { raidTier, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 import { formatBig, formatDuration, formatReturnAt, t } from '../../../src/i18n/index.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
@@ -54,16 +54,27 @@ function onRaid1(s: GameState): GameState {
   return { ...s, quests: { ...s.quests, chain: { kind: 'listed', index, base: s.stats.raidsSent } } };
 }
 
-/** `refuse`: the store answers every startRaid with this rejection and leaves the state as it is. */
+/**
+ * The map sends its start through the lazy raid group (`store.run` + `applyRaids`, M8-02): `sent` holds one entry per
+ * sent action — what it would do, read from its events on a throw-away copy: `start:<slot>:<tier>` per raid started,
+ * `refused:<action>:<reason>` per rejection. A press that sends nothing leaves no entry. `refuse`: the store answers
+ * every action with this rejection and leaves the state as it is.
+ */
 function mount(state: GameState, refuse?: GameEvent) {
   const store = createStore(state);
-  const sent: Action[] = [];
+  const sent: string[][] = [];
   const recording: GameStore = {
     ...store,
-    dispatch: (action, now) => {
-      sent.push(action);
-      if (refuse && action.type === 'startRaid') return [refuse];
-      return store.dispatch(action, now);
+    run: (apply, now) => {
+      sent.push(
+        apply(store.getState(), now).events.flatMap((e) => {
+          if (e.type === 'RaidStarted') return [`start:${String(e.slot)}:${e.tier}`];
+          if (e.type === 'ActionRejected') return [`refused:${e.action}:${e.reason}`];
+          return [];
+        }),
+      );
+      if (refuse) return [refuse];
+      return store.run(apply, now);
     },
   };
   render(
@@ -262,7 +273,7 @@ describe('«Вирушити» (M3-11)', () => {
     const o = offerOf(store.getState(), 'm30');
     fireEvent.click(flag(map, o));
     fireEvent.click(within(map).getByRole('button', { name: `Вирушити: Дозор — ${regionName('uk', o)}, загін 2` }));
-    expect(sent.filter((a) => a.type === 'startRaid')).toEqual([{ type: 'startRaid', slot: 1, tier: 'm30' }]);
+    expect(sent).toEqual([['start:1:m30']]);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(store.getState().raids.slots[1]?.kind).toBe('running');
     expect(document.querySelector('[inert]')).toBeNull();
@@ -279,7 +290,10 @@ describe('«Вирушити» (M3-11)', () => {
     expect(within(map).getByRole('heading', { level: 2 }).textContent).toBe('Мапа походівЗагін 2');
     // Squad 2 sets off from elsewhere while the map is open (the store, as «Ще раз» would).
     act(() => {
-      store.dispatch({ type: 'startRaid', slot: 1, tier: 'm5' }, store.getState().time.lastSeen);
+      store.run(
+        (st, at) => applyRaids(st, { type: 'startRaid', slot: 1, tier: 'm5' }, at),
+        store.getState().time.lastSeen,
+      );
     });
     expect(within(map).getByRole('heading', { level: 2 }).textContent).toBe('Мапа походівЗагін 1');
     const o = offerOf(store.getState(), 'h1');
@@ -287,7 +301,10 @@ describe('«Вирушити» (M3-11)', () => {
     expect(within(map).getByText(/^У дорозі: загін 2 — Розвідка — /)).toBeTruthy();
     const go = within(map).getByRole('button', { name: /^Вирушити: .*, загін 1$/ });
     act(() => {
-      store.dispatch({ type: 'startRaid', slot: 0, tier: 'm5' }, store.getState().time.lastSeen);
+      store.run(
+        (st, at) => applyRaids(st, { type: 'startRaid', slot: 0, tier: 'm5' }, at),
+        store.getState().time.lastSeen,
+      );
     });
     const off = within(map).getByRole('button', { name: /^Вирушити/ });
     expect((off as HTMLButtonElement).disabled).toBe(true);
@@ -310,7 +327,7 @@ describe('«Вирушити» (M3-11)', () => {
     expect(description(go)).toBe('Замало сили для цього походу');
     expect(fact(card(map, o), 'Успіх')).toBe(loot('uk', o.success));
     fireEvent.click(go);
-    expect(sent.filter((a) => a.type === 'startRaid')).toEqual([]);
+    expect(sent).toEqual([]);
   });
 
   it('a start the core refuses keeps the map open and says why', async () => {
@@ -322,7 +339,7 @@ describe('«Вирушити» (M3-11)', () => {
     fireEvent.click(flag(map, o));
     const go = within(map).getByRole('button', { name: /^Вирушити/ });
     fireEvent.click(go);
-    expect(sent.filter((a) => a.type === 'startRaid')).toEqual([{ type: 'startRaid', slot: 0, tier: 'm5' }]);
+    expect(sent).toEqual([['start:0:m5']]);
     expect(screen.getByRole('dialog')).toBe(map);
     expect(description(go)).toBe('Цей загін уже в дорозі');
     // The reason is the footer's polite status line (the footer is the window's own row, under the card).

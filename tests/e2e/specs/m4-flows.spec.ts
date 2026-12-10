@@ -8,7 +8,8 @@
 // Every test boots a save built with the core (a `?state=` preset is memory-only), on a fixed clock; the zone is UTC like CI.
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { applyAction, type Action, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import { encodeSave } from '../../../src/core/save/serialize.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
@@ -73,8 +74,8 @@ async function openFull(page: Page): Promise<void> {
 }
 
 /** The core's own result: the action must have happened (a refusal would make the fixture lie). */
-function act(s: GameState, action: CoreAction, event: string): GameState {
-  const r = applyAction(s, action, T0);
+function act(s: GameState, action: Action, event: string): GameState {
+  const r = applyAny(s, action, T0);
   if (!r.events.some((e) => e.type === event)) throw new Error(`${action.type}: ${JSON.stringify(r.events)}`);
   return r.state;
 }

@@ -8,7 +8,8 @@ import { HEROES } from '../../../src/content/heroes.ts';
 import { BUILD_SYSTEMS, CHORE_IDS, CHORES, type ChoreId, type SystemId } from '../../../src/content/quests.ts';
 import { STORY_BEAT_IDS, STORY_BEATS } from '../../../src/content/story.ts';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { questTarget } from '../../../src/core/selectors.ts';
@@ -56,8 +57,8 @@ function cultureDone(s: GameState): GameState {
   };
 }
 
-function act(s: GameState, action: CoreAction, now: number): { state: GameState; events: readonly GameEvent[] } {
-  const r = applyAction(s, action, now);
+function act(s: GameState, action: Action, now: number): { state: GameState; events: readonly GameEvent[] } {
+  const r = applyAny(s, action, now);
   const no = r.events.find((e) => e.type === 'ActionRejected');
   if (no) throw new Error(`${action.type} refused`);
   return r;

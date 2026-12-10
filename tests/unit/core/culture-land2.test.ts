@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CULTURE_BRANCHES, CULTURE_NODES, maxRankByLand } from '../../../src/content/culture.ts';
 import { landOf } from '../../../src/content/lands.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { Big } from '../../../src/core/big.ts';
 import { cultureView } from '../../../src/core/culture-selectors.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -41,18 +41,18 @@ describe('deeper ranks by land (Q11)', () => {
     expect(top).toBeGreaterThan(ROOT.maxRank);
     let s = land2(ROOT.maxRank);
     for (let r = ROOT.maxRank; r < top; r++) {
-      const got = applyAction(s, { type: 'buyCulture', id: ROOT.id }, s.time.lastSeen);
+      const got = applyAny(s, { type: 'buyCulture', id: ROOT.id }, s.time.lastSeen);
       expect(got.events).toContainEqual({ type: 'CultureBought', id: ROOT.id, from: r, to: r + 1 });
       s = got.state;
     }
-    expect(rejected(applyAction(s, { type: 'buyCulture', id: ROOT.id }, s.time.lastSeen).events)).toEqual(['max']);
+    expect(rejected(applyAny(s, { type: 'buyCulture', id: ROOT.id }, s.time.lastSeen).events)).toEqual(['max']);
   });
 
   it('land 1 stops at its own max', () => {
     if (!ROOT) throw new Error('content');
     const s0 = bloomed(8);
     const s = { ...s0, culture: { [ROOT.id]: ROOT.maxRank }, stats: { ...s0.stats, cultureRanks: ROOT.maxRank } };
-    expect(rejected(applyAction(s, { type: 'buyCulture', id: ROOT.id }, s.time.lastSeen).events)).toEqual(['max']);
+    expect(rejected(applyAny(s, { type: 'buyCulture', id: ROOT.id }, s.time.lastSeen).events)).toEqual(['max']);
   });
 
   it('the learnable node and the view read the current land max', () => {

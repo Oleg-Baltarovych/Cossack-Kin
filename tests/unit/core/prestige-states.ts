@@ -4,7 +4,7 @@
 import { BLOOM } from '../../../src/content/economy.ts';
 import { RAID_TIER_IDS } from '../../../src/content/raids.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -60,7 +60,7 @@ export function bloomed(seed: number, opts: { report?: boolean; chest?: number }
     },
   };
   s = advance(s, at).state;
-  const raid = applyAction(s, { type: 'startRaid', slot: seed % 2, tier: RAID_TIER_IDS[0] }, at);
+  const raid = applyAny(s, { type: 'startRaid', slot: seed % 2, tier: RAID_TIER_IDS[0] }, at);
   s = raid.state;
   if (opts.report === true) {
     s = {

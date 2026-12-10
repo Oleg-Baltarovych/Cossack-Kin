@@ -21,7 +21,8 @@ import { raidSlotsView, relicsView, type RaidSlotView, type RelicView } from '..
 import type { GameState } from '../../core/state.ts';
 import { raidPower } from '../../core/systems/raids.ts';
 import { countdownShown, formatCountdown, formatReturnAt } from '../../i18n/index.ts';
-import { sameView, useAct, useGame, useGameEvent } from '../hooks/useGame.ts';
+import { applyRaids } from '../../core/systems/raids-actions.ts';
+import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lootText, raidWhere } from '../raidLines.ts';
 import { tierName } from '../raidText.ts';
@@ -103,7 +104,7 @@ interface CardProps {
 const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: CardProps) {
   const { v, now } = card;
   const text = useText();
-  const act = useAct();
+  const send = useDispatchWith();
   const tz = useGame(selectTz);
   const titleId = useId();
   const noteId = useId();
@@ -211,7 +212,7 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
             aria-label={text.t('ui.raids.claimLabel', { n })}
             onClick={(e) => {
               own(e.currentTarget);
-              act({ type: 'claimRaid', slot: v.slot });
+              send((st, at) => applyRaids(st, { type: 'claimRaid', slot: v.slot }, at));
             }}
           >
             {text.t('ui.raids.claim')}
@@ -227,7 +228,7 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
             aria-describedby={again !== null ? noteId : undefined}
             onClick={(e) => {
               own(e.currentTarget);
-              act({ type: 'claimRaid', slot: v.slot, again: true });
+              send((st, at) => applyRaids(st, { type: 'claimRaid', slot: v.slot, again: true }, at));
             }}
           >
             {text.t('ui.raids.again')}
@@ -305,7 +306,7 @@ export interface RaidsBlockProps {
 
 export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockProps) {
   const text = useText();
-  const act = useAct();
+  const send = useDispatchWith();
   const headingId = useId();
   const ref = useRef<HTMLElement>(null);
   const cards = useSlotCards();
@@ -379,7 +380,7 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
             aria-label={text.t('ui.raids.claimAllLabel', { count: returned })}
             onClick={(e) => {
               if (document.activeElement === e.currentTarget) onOwnPress();
-              act({ type: 'claimAllRaids' });
+              send((st, at) => applyRaids(st, { type: 'claimAllRaids' }, at));
             }}
           >
             {text.t('ui.raids.claimAll', { count: returned })}

@@ -12,7 +12,8 @@ import { modifierSources, steadyModifiers } from '../../../src/core/modifiers.ts
 import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { culturePrice } from '../../../src/core/systems/culture.ts';
-import { pickRelic, previewRaid, rollRaid } from '../../../src/core/systems/raids.ts';
+import { pickRelic, previewRaid } from '../../../src/core/systems/raids.ts';
+import { rollRaid } from '../../../src/core/systems/raids-actions.ts';
 import { landOf } from '../../../src/content/lands.ts';
 
 /** Land 1's glory price scale: these states are in Khortytsia. */

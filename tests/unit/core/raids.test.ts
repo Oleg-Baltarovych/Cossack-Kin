@@ -11,18 +11,15 @@ import { dayAt } from '../../../src/core/systems/quests.ts';
 import {
   canStart,
   chance,
-  claimRaid,
-  claimedPity,
   lootOf,
   pickRelic,
   previewRaid,
   raidBoard,
   raidPower,
-  rollRaid,
-  startRaid,
   type RaidRoll,
   type RaidSlot,
 } from '../../../src/core/systems/raids.ts';
+import { claimedPity, claimRaid, rollRaid, startRaid } from '../../../src/core/systems/raids-actions.ts';
 import { withOwnLevels } from './land1.ts';
 
 /** Land 1's relics: these games are in Khortytsia (M5-13: a land's raids find only its own). */

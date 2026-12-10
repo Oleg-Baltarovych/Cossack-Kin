@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { advance } from '../../../src/core/advance.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import type { Big } from '../../../src/core/big.ts';
 import { encodeSave } from '../../../src/core/save/serialize.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
@@ -52,7 +52,7 @@ function baseState(infantry: number): GameState {
 
 /** `baseState` with squad 1 sent on `tier` at `at`. */
 function sent(infantry: number, tier: RaidTierId, at = T0): GameState {
-  const r = applyAction(baseState(infantry), { type: 'startRaid', slot: 0, tier }, at);
+  const r = applyAny(baseState(infantry), { type: 'startRaid', slot: 0, tier }, at);
   if (!r.events.some((e) => e.type === 'RaidStarted'))
     throw new Error(`the raid did not start: ${JSON.stringify(r.events)}`);
   return r.state;

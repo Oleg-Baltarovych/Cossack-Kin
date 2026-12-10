@@ -7,7 +7,8 @@ import { RELIC_DEFS, type RelicId } from '../../../src/content/relics.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { collectModifiers, steadyModifiers } from '../../../src/core/modifiers.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
-import { lootOf, previewRaid, raidBoard, raidPower, rollRaid } from '../../../src/core/systems/raids.ts';
+import { lootOf, previewRaid, raidBoard, raidPower } from '../../../src/core/systems/raids.ts';
+import { rollRaid } from '../../../src/core/systems/raids-actions.ts';
 import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000;

@@ -9,13 +9,15 @@ import { relicsOfLand } from '../../../src/content/relics.ts';
 /** Land 1's relics: these games are in Khortytsia (M5-13: a land's raids find only its own). */
 const RELIC_IDS = relicsOfLand('khortytsia').map((r) => r.id);
 import type { RaidTierId } from '../../../src/content/raids.ts';
-import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import type { Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createRng } from '../../../src/core/rng.ts';
 import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
 import { chainSteps, questDay } from '../../../src/core/systems/quests.ts';
-import { previewRaid, raidBoard, rollRaid, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { previewRaid, raidBoard, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
+import { rollRaid } from '../../../src/core/systems/raids-actions.ts';
 import { withOwnLevels } from './land1.ts';
 
 const T0 = 1_763_400_000_000; // 2025-11-17 17:20 UTC
@@ -40,8 +42,8 @@ function game(o: { infantry?: number; rngSeed?: number; slots?: readonly RaidSlo
   };
 }
 
-const start = (slot: number, tier: RaidTierId): CoreAction => ({ type: 'startRaid', slot, tier });
-const claim = (slot: number): CoreAction => ({ type: 'claimRaid', slot });
+const start = (slot: number, tier: RaidTierId): Action => ({ type: 'startRaid', slot, tier });
+const claim = (slot: number): Action => ({ type: 'claimRaid', slot });
 const of = <T extends GameEvent['type']>(events: readonly GameEvent[], type: T): Extract<GameEvent, { type: T }>[] =>
   events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
 const rejected = (events: readonly GameEvent[]): string | undefined => of(events, 'ActionRejected')[0]?.reason;
@@ -56,7 +58,7 @@ const rollIn = (s: GameState, slot: number): RaidRoll => {
 };
 /** Sends `tier` into `slot` and lets it come back (advance past returnAt). */
 function sentAndBack(s: GameState, slot: number, tier: RaidTierId, now = s.time.lastSeen): GameState {
-  const sent = applyAction(s, start(slot, tier), now).state;
+  const sent = applyAny(s, start(slot, tier), now).state;
   return advance(sent, rollIn(sent, slot).returnAt).state;
 }
 
@@ -76,7 +78,7 @@ describe('startRaid (M3-05)', () => {
     const s = game();
     const now = T0 + 10 * MIN;
     const want = rollRaid(advance(s, now).state, 'h1', now);
-    const r = applyAction(s, start(1, 'h1'), now);
+    const r = applyAny(s, start(1, 'h1'), now);
     expect(r.state.raids.slots).toEqual([IDLE, { kind: 'running', raid: want.roll }, IDLE]);
     expect(r.state.rng).toEqual(want.rng);
     // v6 (Q15): the pity moves on the claim, never at the start.
@@ -93,7 +95,7 @@ describe('startRaid (M3-05)', () => {
   it('the income up to the click is earned first, then the roll (its loot is at the advanced levels and time)', () => {
     const s = game();
     const now = T0 + 2 * HOUR;
-    const r = applyAction(s, start(0, 'm5'), now);
+    const r = applyAny(s, start(0, 'm5'), now);
     expect(r.state.currencies.ducats.gt(s.currencies.ducats)).toBe(true);
     expect(rollIn(r.state, 0).startedAt).toBe(now);
   });
@@ -102,7 +104,7 @@ describe('startRaid (M3-05)', () => {
     const before = dayWithH4Change();
     const dayNow = questDay(before);
     const nextDayAt = before.time.lastSeen + DAY;
-    const r = applyAction(before, start(0, 'h4'), nextDayAt);
+    const r = applyAny(before, start(0, 'h4'), nextDayAt);
     const want = raidBoard(5, dayNow + 1).find((o) => o.tier === 'h4')?.region;
     expect(rollIn(r.state, 0).region).toBe(want);
     expect(rollIn(r.state, 0).region).not.toBe(raidBoard(5, dayNow).find((o) => o.tier === 'h4')?.region);
@@ -112,7 +114,7 @@ describe('startRaid (M3-05)', () => {
     for (let rngSeed = 1; rngSeed <= 12; rngSeed++) {
       const s = game({ rngSeed });
       const card = previewRaid(s, 'h4');
-      const raid = rollIn(applyAction(s, start(0, 'h4'), T0).state, 0);
+      const raid = rollIn(applyAny(s, start(0, 'h4'), T0).state, 0);
       const shown = raid.success ? card.success : card.failure;
       expect(raid.loot.ducats.eq(shown.ducats)).toBe(true);
       expect(raid.loot.glory.eq(shown.glory)).toBe(true);
@@ -125,8 +127,8 @@ describe('startRaid (M3-05)', () => {
     const day = questDay(s);
     const tier = raidBoard(5, day).find((o) => o.rumor !== null)?.tier;
     if (!tier) throw new Error('no rumour');
-    const first = applyAction(s, start(0, tier), T0).state;
-    const second = applyAction(first, start(1, tier), T0).state;
+    const first = applyAny(s, start(0, tier), T0).state;
+    const second = applyAny(first, start(1, tier), T0).state;
     expect(rollIn(first, 0).rumor).toBe(true);
     expect(first.raids.rumorDay).toBe(day);
     expect(rollIn(second, 1).rumor).toBe(false);
@@ -143,17 +145,17 @@ describe('startRaid (M3-05)', () => {
     'refuses %s: the state advanced to now (here = the input) + ActionRejected(%s)',
     (_, slot, tier, reason) => {
       const s = game();
-      const r = applyAction(s, start(slot, tier), T0);
+      const r = applyAny(s, start(slot, tier), T0);
       expect(r.state).toBe(s);
       expect(r.events).toEqual([{ type: 'ActionRejected', action: 'startRaid', reason }]);
     },
   );
 
   it('refusal contract: the result is exactly advance(s, now).state — slots and RNG as they were, nothing else', () => {
-    const busy = applyAction(game(), start(0, 'h8'), T0).state;
+    const busy = applyAny(game(), start(0, 'h8'), T0).state;
     const later = T0 + 20 * MIN;
     const advanced = advance(busy, later).state;
-    const refusals: [CoreAction, string][] = [
+    const refusals: [Action, string][] = [
       [start(0, 'm5'), 'slotBusy'],
       [start(1, 'd1' as RaidTierId), 'range'],
       [claim(0), 'notReturned'],
@@ -161,7 +163,7 @@ describe('startRaid (M3-05)', () => {
       [{ type: 'claimAllRaids' }, 'notReturned'],
     ];
     for (const [action, reason] of refusals) {
-      const r = applyAction(busy, action, later);
+      const r = applyAny(busy, action, later);
       expect(r.state, action.type).toEqual(advanced);
       expect(r.state.rng, action.type).toEqual(busy.rng);
       expect(r.state.raids, action.type).toEqual(busy.raids);
@@ -169,20 +171,20 @@ describe('startRaid (M3-05)', () => {
       expect(r.events.slice(0, -1), action.type).toEqual(advance(busy, later).events);
     }
     const weak = game({ infantry: 1 });
-    const r = applyAction(weak, start(0, 'h8'), later);
+    const r = applyAny(weak, start(0, 'h8'), later);
     expect(r.state).toEqual(advance(weak, later).state);
     expect(rejected(r.events)).toBe('power');
   });
 
   it('refuses a busy slot (running or returned) and a weak army, with the state unchanged', () => {
-    const busy = applyAction(game(), start(0, 'm5'), T0).state;
-    const r1 = applyAction(busy, start(0, 'm5'), T0);
+    const busy = applyAny(game(), start(0, 'm5'), T0).state;
+    const r1 = applyAny(busy, start(0, 'm5'), T0);
     expect(r1.state).toBe(busy);
     expect(rejected(r1.events)).toBe('slotBusy');
     const back = advance(busy, T0 + HOUR).state;
-    expect(rejected(applyAction(back, start(0, 'm5'), T0 + HOUR).events)).toBe('slotBusy');
+    expect(rejected(applyAny(back, start(0, 'm5'), T0 + HOUR).events)).toBe('slotBusy');
     const weak = game({ infantry: 1 });
-    const r2 = applyAction(weak, start(0, 'h8'), T0);
+    const r2 = applyAny(weak, start(0, 'h8'), T0);
     expect(r2.state).toBe(weak);
     expect(r2.events).toEqual([{ type: 'ActionRejected', action: 'startRaid', reason: 'power' }]);
   });
@@ -195,7 +197,7 @@ describe('startRaid (M3-05)', () => {
       // A game created then (v6: the tribute pool starts at its creation at the earliest).
       tribute: { claimedAt: T0 + HOUR },
     };
-    const r = applyAction(s, start(0, 'h1'), T0 - DAY);
+    const r = applyAny(s, start(0, 'h1'), T0 - DAY);
     const raid = rollIn(r.state, 0);
     expect(raid.startedAt).toBe(T0 + HOUR);
     expect(raid.startedAt).toBeGreaterThanOrEqual(r.state.time.created);
@@ -208,7 +210,7 @@ describe('startRaid (M3-05)', () => {
     const s = game();
     const index = chainSteps(s).findIndex((x) => x.id === 'khortytsia.raid1');
     const atStep: GameState = { ...s, quests: { ...s.quests, chain: { kind: 'listed', index, base: 0 } } };
-    const r = applyAction(atStep, start(0, 'm5'), T0);
+    const r = applyAny(atStep, start(0, 'm5'), T0);
     expect(of(r.events, 'QuestCompleted')).toContainEqual({
       type: 'QuestCompleted',
       kind: 'chain',
@@ -231,7 +233,7 @@ describe('claimRaid (M3-05)', () => {
     const back = returnedWith('h8', (r) => r.success && r.loot.relic !== null && r.loot.pysanky > 0);
     const raid = rollIn(back, 0);
     const now = back.time.lastSeen;
-    const r = applyAction(back, claim(0), now);
+    const r = applyAny(back, claim(0), now);
     const c = r.state.currencies;
     expect(c.ducats.eq(back.currencies.ducats.add(raid.loot.ducats))).toBe(true);
     expect(c.glory.eq(back.currencies.glory.add(raid.loot.glory))).toBe(true);
@@ -260,7 +262,7 @@ describe('claimRaid (M3-05)', () => {
     // 600 against P 900: a chance below 1.
     const back = returnedWith('h8', (r) => !r.success, 600);
     const raid = rollIn(back, 0);
-    const r = applyAction(back, claim(0), back.time.lastSeen);
+    const r = applyAny(back, claim(0), back.time.lastSeen);
     expect(raid.loot.ducats.gt(0)).toBe(true);
     expect(r.state.currencies.ducats.eq(back.currencies.ducats.add(raid.loot.ducats))).toBe(true);
     expect(r.state.stats).toMatchObject({ raidsDone: 1, raidsWon: 0 });
@@ -275,46 +277,46 @@ describe('claimRaid (M3-05)', () => {
     const later = advance(back, back.time.lastSeen + 30 * DAY).state;
     expect(later.raids.slots[0]).toEqual({ kind: 'returned', raid });
     const now = later.time.lastSeen;
-    const r = applyAction(later, claim(0), now);
+    const r = applyAny(later, claim(0), now);
     expect(r.state.currencies.ducats.eq(later.currencies.ducats.add(raid.loot.ducats))).toBe(true);
     expect(r.state.currencies.glory.eq(later.currencies.glory.add(raid.loot.glory))).toBe(true);
   });
 
   it('refuses an idle slot, a running one and a slot out of range, with the state unchanged', () => {
     const s = game();
-    const r1 = applyAction(s, claim(0), T0);
+    const r1 = applyAny(s, claim(0), T0);
     expect(r1.state).toBe(s);
     expect(r1.events).toEqual([{ type: 'ActionRejected', action: 'claimRaid', reason: 'notReturned' }]);
-    const running = applyAction(s, start(0, 'h1'), T0).state;
-    const r2 = applyAction(running, claim(0), T0 + MIN);
+    const running = applyAny(s, start(0, 'h1'), T0).state;
+    const r2 = applyAny(running, claim(0), T0 + MIN);
     expect(r2.state.raids).toBe(running.raids);
     expect(rejected(r2.events)).toBe('notReturned');
-    for (const slot of [-1, 3, 1.5]) expect(rejected(applyAction(s, claim(slot), T0).events)).toBe('range');
+    for (const slot of [-1, 3, 1.5]) expect(rejected(applyAny(s, claim(slot), T0).events)).toBe('range');
   });
 
   it('claimAllRaids claims every returned slot in slot order and leaves the running one', () => {
-    let s = applyAction(game(), start(0, 'm5'), T0).state;
-    s = applyAction(s, start(1, 'm30'), T0).state;
+    let s = applyAny(game(), start(0, 'm5'), T0).state;
+    s = applyAny(s, start(1, 'm30'), T0).state;
     s = advance(s, T0 + 31 * MIN).state;
     const a = rollIn(s, 0);
     const b = rollIn(s, 1);
-    const r = applyAction(s, { type: 'claimAllRaids' }, T0 + 31 * MIN);
+    const r = applyAny(s, { type: 'claimAllRaids' }, T0 + 31 * MIN);
     expect(of(r.events, 'RaidClaimed').map((e) => e.slot)).toEqual([0, 1]);
     expect(r.state.currencies.ducats.eq(s.currencies.ducats.add(a.loot.ducats).add(b.loot.ducats))).toBe(true);
     expect(r.state.raids.slots).toEqual([IDLE, IDLE, IDLE]);
     expect(r.state.stats.raidsDone).toBe(2);
 
-    let mixed = applyAction(game(), start(0, 'm5'), T0).state;
-    mixed = applyAction(mixed, start(1, 'h1'), T0).state;
+    let mixed = applyAny(game(), start(0, 'm5'), T0).state;
+    mixed = applyAny(mixed, start(1, 'h1'), T0).state;
     mixed = advance(mixed, T0 + 10 * MIN).state;
-    const m = applyAction(mixed, { type: 'claimAllRaids' }, T0 + 10 * MIN);
+    const m = applyAny(mixed, { type: 'claimAllRaids' }, T0 + 10 * MIN);
     expect(of(m.events, 'RaidClaimed').map((e) => e.slot)).toEqual([0]);
     expect(m.state.raids.slots[1]?.kind).toBe('running');
   });
 
   it('claimAllRaids with nothing returned is refused (notReturned), the state unchanged', () => {
     const s = game();
-    const r = applyAction(s, { type: 'claimAllRaids' }, T0);
+    const r = applyAny(s, { type: 'claimAllRaids' }, T0);
     expect(r.state).toBe(s);
     expect(r.events).toEqual([{ type: 'ActionRejected', action: 'claimAllRaids', reason: 'notReturned' }]);
   });
@@ -323,7 +325,7 @@ describe('claimRaid (M3-05)', () => {
     let s = game({ rngSeed: 9 });
     for (let i = 0; i < 60 && s.relics.length < RELIC_IDS.length; i++) {
       s = sentAndBack(s, 0, 'h8');
-      s = applyAction(s, claim(0), s.time.lastSeen).state;
+      s = applyAny(s, claim(0), s.time.lastSeen).state;
     }
     expect(new Set(s.relics).size).toBe(s.relics.length);
     expect(s.relics.length).toBe(RELIC_IDS.length);
@@ -332,12 +334,12 @@ describe('claimRaid (M3-05)', () => {
 });
 
 describe('claimRaid again: «Ще раз» as one action (M3-09 review, §0.1 П12)', () => {
-  const again = (slot: number): CoreAction => ({ type: 'claimRaid', slot, again: true });
+  const again = (slot: number): Action => ({ type: 'claimRaid', slot, again: true });
 
   it('grants the loot, then starts the same tier from the same slot — both event sets, one state', () => {
     const back = sentAndBack(game(), 1, 'm30');
     const rolled = rollIn(back, 1);
-    const r = applyAction(back, again(1), back.time.lastSeen);
+    const r = applyAny(back, again(1), back.time.lastSeen);
     expect(rejected(r.events)).toBeUndefined();
     const [claimed] = of(r.events, 'RaidClaimed');
     expect(claimed?.slot).toBe(1);
@@ -359,8 +361,8 @@ describe('claimRaid again: «Ще раз» as one action (M3-09 review, §0.1 П
   it('equals claimRaid then startRaid of the same tier at the same time', () => {
     const back = sentAndBack(game(), 0, 'h1');
     const at = back.time.lastSeen;
-    const one = applyAction(back, again(0), at).state;
-    const two = applyAction(applyAction(back, claim(0), at).state, start(0, 'h1'), at).state;
+    const one = applyAny(back, again(0), at).state;
+    const two = applyAny(applyAny(back, claim(0), at).state, start(0, 'h1'), at).state;
     expect(JSON.stringify(one)).toBe(JSON.stringify(two));
   });
 
@@ -368,7 +370,7 @@ describe('claimRaid again: «Ще раз» as one action (M3-09 review, §0.1 П
     const back = sentAndBack(game({ infantry: 2000 }), 0, 'h8');
     const weak = { ...back, army: { infantry: 40 } };
     expect(previewRaid(weak, 'h8').blocked).toBe('power');
-    const r = applyAction(weak, again(0), weak.time.lastSeen);
+    const r = applyAny(weak, again(0), weak.time.lastSeen);
     expect(of(r.events, 'RaidClaimed')).toHaveLength(1);
     expect(of(r.events, 'RaidStarted')).toHaveLength(0);
     expect(of(r.events, 'RaidAgainRefused')).toEqual([
@@ -382,7 +384,7 @@ describe('claimRaid again: «Ще раз» as one action (M3-09 review, §0.1 П
 
   it('nothing back: refused like claimRaid, nothing started', () => {
     const s = game();
-    const r = applyAction(s, again(0), T0);
+    const r = applyAny(s, again(0), T0);
     expect(rejected(r.events)).toBe('notReturned');
     expect(of(r.events, 'RaidStarted')).toHaveLength(0);
   });

@@ -13,7 +13,8 @@ import type { StoryTrigger } from '../../content/story.ts';
 import { heroesView, type HeroBlock, type HeroView } from '../../core/culture-selectors.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import type { GameState } from '../../core/state.ts';
-import { useAct, useGame } from '../hooks/useGame.ts';
+import { applyCulture } from '../../core/systems/culture-actions.ts';
+import { useDispatchWith, useGame } from '../hooks/useGame.ts';
 import type { SheetState } from '../sheet.ts';
 import { useHop } from '../hooks/useHop.ts';
 import { useText } from '../hooks/useText.ts';
@@ -116,7 +117,7 @@ const ComeCard = memo(function ComeCard({
 }) {
   const text = useText();
   const { t } = text;
-  const act = useAct();
+  const send = useDispatchWith();
   const noteId = useId();
   const disabled = v.blocked !== null;
   const hop = useHop<HTMLButtonElement>(!disabled, mode);
@@ -175,7 +176,7 @@ const ComeCard = memo(function ComeCard({
           aria-label={top ? t('ui.hero.buyTop', { name }) : t('ui.hero.buy', { name, count: v.count, price })}
           aria-describedby={v.blocked !== null ? noteId : undefined}
           onClick={() => {
-            act({ type: 'levelHero', id: v.id, mode });
+            send((st, at) => applyCulture(st, { type: 'levelHero', id: v.id, mode }, at));
           }}
         >
           <span>{top ? t('ui.hero.buttonTop') : t('ui.hero.button', { count: v.count })}</span>

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { OFFLINE } from '../../../src/content/economy.ts';
 import type { RaidTierId } from '../../../src/content/raids.ts';
-import { applyAction } from '../../../src/core/actions.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { applyOffline, resume, tick } from '../../../src/core/offline.ts';
@@ -58,7 +58,7 @@ function windPair(gapMs: number): [number, number] {
 }
 /** `tiers` sent into slots 0, 1, … at T0. */
 function sending(...tiers: RaidTierId[]): GameState {
-  return tiers.reduce((s, tier, slot) => applyAction(s, { type: 'startRaid', slot, tier }, T0).state, game());
+  return tiers.reduce((s, tier, slot) => applyAny(s, { type: 'startRaid', slot, tier }, T0).state, game());
 }
 
 describe('advance: returnAt is a breakpoint (M3-05)', () => {
@@ -95,7 +95,7 @@ describe('advance: returnAt is a breakpoint (M3-05)', () => {
   it('a return strictly between two wind changes comes between their events: [Wind, RaidReturned, Wind]', () => {
     const [c1, c2] = windPair(10 * MIN);
     // A 5-min raid sent 1 min before c1 is back 4 min after it, before c2.
-    const s = applyAction(gameAt(c1 - MIN), { type: 'startRaid', slot: 0, tier: 'm5' }, c1 - MIN).state;
+    const s = applyAny(gameAt(c1 - MIN), { type: 'startRaid', slot: 0, tier: 'm5' }, c1 - MIN).state;
     const r = advance(s, c2 + 1);
     expect(r.events.map((e) => e.type)).toEqual(['WindChanged', 'RaidReturned', 'WindChanged']);
     expect(r.events.map((e) => (e.type === 'WindChanged' ? e.at : null))).toEqual([c1, null, c2]);
@@ -103,14 +103,14 @@ describe('advance: returnAt is a breakpoint (M3-05)', () => {
 
   it('a return at the very moment of a wind change comes after the wind event (tie: wind first)', () => {
     const [c1, c2] = windPair(10 * MIN);
-    const s = applyAction(gameAt(c1 - 5 * MIN), { type: 'startRaid', slot: 0, tier: 'm5' }, c1 - 5 * MIN).state;
+    const s = applyAny(gameAt(c1 - 5 * MIN), { type: 'startRaid', slot: 0, tier: 'm5' }, c1 - 5 * MIN).state;
     expect(rollIn(s, 0).returnAt).toBe(c1);
     expect(advance(s, c2 - 1).events.map((e) => e.type)).toEqual(['WindChanged', 'RaidReturned']);
   });
 
   it('two raids back in one advance: events in return order (the 5-min one first, whatever its slot)', () => {
-    let s = applyAction(game(), { type: 'startRaid', slot: 0, tier: 'm30' }, T0).state;
-    s = applyAction(s, { type: 'startRaid', slot: 1, tier: 'm5' }, T0).state;
+    let s = applyAny(game(), { type: 'startRaid', slot: 0, tier: 'm30' }, T0).state;
+    s = applyAny(s, { type: 'startRaid', slot: 1, tier: 'm5' }, T0).state;
     const r = advance(s, T0 + HOUR);
     expect(of(r.events, 'RaidReturned').map((e) => e.slot)).toEqual([1, 0]);
   });
