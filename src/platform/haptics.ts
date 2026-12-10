@@ -32,12 +32,15 @@ const CLAIM: ReadonlySet<GameEvent['type']> = new Set([
 ]);
 /**
  * The one pulse a batch of events earns: a claim beats a purchase; nothing with a replaced state. An absence alone earns
- * nothing (no purchase in it); the player's first tap after a gap no resume covered still pulses — its own tick carries
- * `OfflineApplied` (M5-21 #1).
+ * nothing (no purchase in it); the player's first purchase after a gap no resume covered still pulses — its own tick
+ * carries `OfflineApplied` (M5-21 #1) — but the report that tick credits on its own is no claim of the player's.
  */
 export function hapticOf(events: readonly GameEvent[]): HapticKind | null {
   if (events.some((e) => e.type === 'StateReplaced')) return null;
-  if (events.some((e) => CLAIM.has(e.type))) return 'claim';
+  // An absence applied in the action's own tick credits a waiting report by itself (`creditReport`): that
+  // `ReturnClaimed` is not the player's «Забрати» — a real claim never carries an absence.
+  const away = events.some((e) => e.type === 'OfflineApplied');
+  if (events.some((e) => CLAIM.has(e.type) && !(away && e.type === 'ReturnClaimed'))) return 'claim';
   if (events.some((e) => BUY.has(e.type))) return 'buy';
   return null;
 }

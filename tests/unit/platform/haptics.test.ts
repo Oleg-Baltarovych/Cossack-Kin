@@ -66,7 +66,9 @@ describe('hapticOf', () => {
   it('a purchase whose own tick carries an absence still pulses (M5-21 #1): startHaptics hands it only the player’s batches', () => {
     const offline = createStore(createInitialState({ seed: 1, now: NOW })).resume(NOW + 3_600_000);
     expect(hapticOf([...offline, bought])).toBe('buy');
-    expect(hapticOf([...offline, returned])).toBe('claim');
+    // …but the report an absence credits on its own is no «Забрати» of the player's.
+    expect(hapticOf([...offline, returned])).toBeNull();
+    expect(hapticOf([...offline, returned, bought])).toBe('buy');
   });
 });
 
@@ -158,6 +160,26 @@ describe('startHaptics', () => {
     const events = store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, NOW + 3_600_000);
     stop();
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['OfflineApplied', 'BuildingUpgraded']));
+    expect(h.kinds).toEqual(['buy']);
+  });
+
+  it('a report the absence tick credits on its own earns no claim pulse: a tap then is silent, a buy is a buy', () => {
+    const s = createInitialState({ seed: 1, now: NOW });
+    const store = createStore({
+      ...s,
+      story: { seen: [...STORY_BEAT_IDS] },
+      currencies: { ...s.currencies, ducats: Big.from(1e9) },
+    });
+    store.resume(NOW + 3_600_000);
+    expect(store.getState().returnReport).not.toBeNull();
+    const h = recorder();
+    const stop = startHaptics(store, h);
+    const tap = store.dispatch({ type: 'tap' }, NOW + 7_200_000);
+    expect(tap.map((e) => e.type)).toEqual(expect.arrayContaining(['ReturnClaimed', 'OfflineApplied']));
+    store.resume(NOW + 10_800_000);
+    const buy = store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, NOW + 14_400_000);
+    expect(buy.map((e) => e.type)).toEqual(expect.arrayContaining(['ReturnClaimed', 'BuildingUpgraded']));
+    stop();
     expect(h.kinds).toEqual(['buy']);
   });
 
