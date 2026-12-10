@@ -1,0 +1,33 @@
+# 021. Ads and billing runtime: Capacitor 8 adapters, consent, grant-before-finish, entitlements from Play
+
+- Status: Accepted (owner, 2026-12-10: M8 plan Q1, Q2, Q4, Q10, Q13, Q14 = defaults; SPEC §4.3, §4.4, §9.4)
+- Date: 2026-12-10
+- Builds on: [003](003-capacitor-web-first.md), [006](006-rewarded-only-ads.md), [010](010-shop-premium-currency-and-ad-free.md), [020](020-lazy-action-groups.md)
+
+## Context
+- M8 adds rewarded ads (M8a) and Play Billing (M8b). No backend (ADR 003); core is pure (ADR 002); the start bundle has 8 733 B headroom under a fixed 491 000 B ceiling.
+- Checked 2026-12-10: `capacitor-plugin-cdv-purchase` 13.20 (MIT) builds on Play Billing Library 9.0.0 since 13.17 and declares Capacitor 6–8; `@capacitor-community/admob` 8.5.x targets Capacitor 8 (9.0.0, 2026-12-02, targets Capacitor 9 and moves Android to the Next-Gen SDK). Play deadlines for new apps/updates: PBL 8 — 2027-08-31, PBL 9 — 2028-08-31.
+- M8 acceptance needs a device: PENDING, a kill between payment and save, a refund in Play Console — none can be proven in the web build.
+
+## Decision
+- **Stack:** Capacitor 8 (latest 8.x), `@capacitor-community/admob` 8.x, `capacitor-plugin-cdv-purchase` 13.20.x; exact versions, ≥ 3-day release age (ADR 008). Capacitor 9 in M9+, once the billing plugin declares it.
+- **Android shell in M8:** a minimal debug `android/` and an internal-testing track; icon, splash, release signing, closed testing stay in M9. AdMob app/unit ids come from build config (test ids in dev); signing material never in the repo.
+- **Loading:** native is detected by `globalThis.Capacitor?.isNativePlatform?.()` with no static import; `AdMobAds` and `PlayStore` are dynamic imports. The start bundle holds only interfaces and the `off` mocks.
+- **Web:** prod uses `MockAds`/`MockStore` in mode `off` (no placements, no products, a line explaining purchases live in the Play build); dev/test use scripted mocks (`?ads=off|ready|fail|noads`, `?store=off|ok|pending|fail|refund`).
+- **Ads:** one rewarded unit for all placements, loaded only when a placement becomes offerable; «▶» only when `isReady`. Core owns caps (`adOffer`, `adReward { placement, ref, proof }`); `proof: 'rewarded'` is sent only after the SDK reward callback, `proof: 'noAds'` only with the cached entitlement (core checks). A cancelled/failed show grants nothing.
+- **Consent:** Google UMP before the first ad load, not before session 2, never for `noAds` owners (the ad SDK is not initialised for them); a privacy-options entry in Settings when UMP requires it.
+- **`noAds`:** same daily caps, no 30 s cooldown between grants; «Забрати ×2» and «Забрати все ×2» replace «▶».
+- **Purchase protocol:** `PURCHASED` → core `grantPurchase { productId, tokenHash, purchaseTime }` (idempotent by `purchases.granted`; `tokenHash` = SHA-256 hex computed in platform) → `await saver.writeNow()` → `finish` (consume/acknowledge). `PENDING` grants nothing. Saving disabled → buying disabled. Boot (after the first frame): `owned()` → each unfinished purchase through the same path; `setEntitlements { noAds, starter, checkedAt }` from Play; a network failure keeps the cache. Import clears the cache. «Відновити покупки» re-runs the boot check (restores `noAds` and the starter cosmetics, never pysanky).
+- **Prices:** only `formattedPrice` from Play; no price literal in `src/`; a product without a price is not shown.
+
+## Alternatives considered
+- Capacitor 9 now — the billing plugin does not declare it yet; AdMob 9 is eight days old with an SDK switch.
+- RevenueCat — third-party backend and fee; Capawesome Purchases — paid licence (ADR 010).
+- Android shell only in M9 — M8's purchase/consent criteria would stay mock-only.
+- Web prod with live mocks — free «ad» rewards would make every web player a `noAds` owner and skew the demo.
+- Finish before save — a kill after `finish` loses a paid grant; Play refunds an unacknowledged purchase after 3 days, which is the safer failure.
+
+## Consequences
+- Positive: a paid item is granted exactly once across repeats, PENDING and kills; refunds revoke `noAds` at the next online start; nothing native touches the start bundle.
+- Negative / trade-offs: device checks depend on the owner's Play Console/AdMob setup; consumable refunds stay undetected (accepted in ADR 010); a rewarded ad watched just before a kill is lost (no server-side verification).
+- Follow-ups: verify the UMP method names from the installed typings (M8-07); take the billing plugin's next release if it ships the «`finish()` hang without connection» fix, else a timeout in `PlayStore`; Capacitor 9 and `@capacitor/app` in M9; Data safety / IARC / privacy-policy drafts (M8-17).
