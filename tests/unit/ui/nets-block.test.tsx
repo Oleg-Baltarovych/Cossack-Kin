@@ -160,6 +160,39 @@ describe('the «Сіті» block (M5-17)', () => {
     expect(document.querySelector('[data-nets] [role="status"]')?.textContent).toContain('Витягнуто');
   });
 
+  // M5-21 #16: the mirror of the raids' «Забрати все · N» — compact wood in a gold rim (never solid gold, ui.md).
+  it('both nets full: «Витягти все · 2» hauls both in one action and reads out the sum; one full net, no such button', async () => {
+    const s0 = moved(4);
+    const at = s0.time.lastSeen;
+    const net = (tone: 'h1' | 'h2', c: number, d: number) =>
+      ({
+        kind: 'ready',
+        net: { tone, setAt: at - 2 * 3_600_000, until: at - SEC, catch: c, ducats: Big.from(d) },
+      }) as const;
+    const both = withNets(
+      { ...s0, story: { seen: [...s0.story.seen, ...LUH_BEATS] } },
+      { catchTotal: (NETS.steps[1]?.fromCatch ?? 0) + 1, slots: [net('h1', 2.5, 700), net('h2', 4.25, 1300)] },
+    );
+    const { store, events } = mount(both);
+    const all = await within(await block()).findByRole('button', { name: `Витягти все: 2${NBSP}сіті` });
+    expect(all.textContent).toBe('Витягти все · 2');
+    const before = store.getState();
+    fireEvent.click(all);
+    expect(events.filter((e) => e.type === 'NetsHauled').map((e) => e.type === 'NetsHauled' && e.slot)).toEqual([0, 1]);
+    expect(netsOf(store.getState()).catchTotal).toBe(netsOf(before).catchTotal + 2.5 + 4.25);
+    expect(store.getState().currencies.ducats.eq(before.currencies.ducats.add(2000))).toBe(true);
+    expect(netsOf(store.getState()).slots.map((x) => x.kind)).toEqual(['idle', 'idle']);
+    expect(document.querySelector('[data-nets] [role="status"]')?.textContent).toBe(
+      `Витягнуто: улов ${uk(6.8)}, +${ducats(Big.from(2000))}.`,
+    );
+    expect(within(await block()).queryByRole('button', { name: /^Витягти все/u })).toBeNull();
+
+    cleanup();
+    mount(withNets(both, { slots: [net('h1', 2.5, 700), { kind: 'idle' }] }));
+    await card(1);
+    expect(within(await block()).queryByRole('button', { name: /^Витягти все/u })).toBeNull();
+  });
+
   it('a hauled net comes back free with its тоні folded: the choice made before the set does not reopen', async () => {
     const s0 = moved(7);
     const { store } = mount({ ...s0, story: { seen: [...s0.story.seen, ...LUH_BEATS] } });
