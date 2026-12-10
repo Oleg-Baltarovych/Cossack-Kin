@@ -38,6 +38,8 @@ paths:
 - A texture cut from an atlas frame (`new Texture({ source, frame })`) has no `defaultAnchor`: offset it by the frame's anchor yourself, or it sits off its anchored neighbours (land 2's bank strip end sat 4 px low). Mirrored sprites (`scale.x = -1`) span x − w…x for culling.
 - `createCoinFx` takes each frame's own anchor (`defaultAnchor`), never 0.5. Client ↔ ground mapping only through `screenMap.ts`.
 - Framing: horizon = `horizonRow(viewH, FRAMING)`; `FRAMING.windowTop` is measured — if the HUD height changes, re-measure (framing.spec) and re-check `clouds.test`.
+- Layers read the horizon from `LayerSize.horizon` (App's `horizonAt` = `horizonY(viewH)` − the world's lift, M5-21 Б3: a land on view at night), never call `horizonY` themselves — else a lifted world splits along the horizon.
+- A prop with `flood: 'wade'` needs `<sprite>/wet/NN` frames (same count as `idle`, generator `wade`); at the flood it shows them and no shadow, `flood: 'under'` hides it. Land 2's flood props are tagged by `inFlood` in the layout, not by hand.
 - Smoke, pennants and boats: chimney mouth `smoke { dx, lift }` is read off the frame (`gen-life.test.ts`); boats carry their own rain film; carts are never mirrored (direction baked per variant); the bearer's cloth flies right (facing −1 → x = 1 − dx).
 
 ## Agents
