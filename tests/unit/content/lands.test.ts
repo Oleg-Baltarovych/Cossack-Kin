@@ -22,6 +22,14 @@ describe('land registry (M5-03, ADR 019)', () => {
     }
   });
 
+  it('holds its fair day at one of its own buildings, the one with the fairDay effect (M8-03, plan Q15)', () => {
+    for (const land of LANDS) {
+      const fair = land.buildings.filter((b) => b.effect?.kind === 'fairDay').map((b) => b.id);
+      expect(fair, land.id).toEqual([land.fairBuilding]);
+    }
+    expect(landOf('velykyi-luh').fairBuilding).toBe('fishmarket');
+  });
+
   it("BUILDING_IDS holds every land's building ids, each once, and nothing else", () => {
     expect(new Set(BUILDING_IDS).size).toBe(BUILDING_IDS.length);
     for (const land of LANDS) for (const id of land.buildingIds) expect(BUILDING_IDS, land.id).toContain(id);

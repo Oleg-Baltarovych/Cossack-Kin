@@ -44,7 +44,7 @@ export type FarmEffect =
   | { readonly kind: 'armyPower'; readonly perLevel: number }
   /** +glory income per level (share): the tavern, +1 %/level. */
   | { readonly kind: 'glory'; readonly perLevel: number }
-  /** Unlocks the «Ярмарковий день» boost (the fair; the boost itself comes in M6). */
+  /** Unlocks the «Ярмарковий день» boost (the land's `fairBuilding`; the boost itself comes in M8-06). */
   | { readonly kind: 'fairDay' };
 
 export interface FarmBuilding<Id extends BuildingId = BuildingId> {
@@ -104,6 +104,11 @@ interface LandShape<L extends VillageId> {
   readonly start: { readonly ducats: number };
   /** The land's own Sich building (SPEC §3.2.1 row 7): the watchtower, the fishing camps. */
   readonly sichSpecial: { readonly nameKey: string; readonly descKey: string };
+  /**
+   * Where the land's fair day (the rewarded ×2 income boost, SPEC §4.3) is held: a building with the `fairDay` effect
+   * (land 1 — the fair; land 2 — «Торговий день» at the fish market, plan M8 Q15).
+   */
+  readonly fairBuilding: BuildingIdOf<L>;
 }
 
 /** Land `L`'s content record; `LandDef` alone is any land (a union: narrowing one field narrows the land). */

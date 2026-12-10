@@ -212,4 +212,5 @@ export const VELYKYI_LUH: LandDef<'velykyi-luh'> = {
   // Enough for the first hay meadow at once (land 1: 10 ducats for the first field), before «Скриня предків» (M5-05).
   start: { ducats: 10e3 },
   sichSpecial: { nameKey: 'sich.special.velykyi-luh.name', descKey: 'sich.special.velykyi-luh.desc' },
+  fairBuilding: 'fishmarket',
 };

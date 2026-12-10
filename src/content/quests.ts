@@ -1,7 +1,8 @@
 // Quests of M2 (SPEC §3.10; plan §0 «Квести», M2-23): «Наказ кошового» — one active step of the land's chain in the
 // order of the discovery calendar (SPEC §2.4), then generated «raise the nearest building to its next milestone»;
 // and chores — always one active, the next one picked by `hash32` among the chores whose system is in this build,
-// at most `CHORES.maxClaimsPerDay` rewards a day (after that only the counter runs). Daily and weekly quests are M6.
+// at most `CHORES.maxClaimsPerDay` rewards a day (after that only the counter runs). Daily and weekly quests: M8
+// (plan M8-03, ADR 022) — pools at the end of this file.
 // Completion is derived (a level reached, or a counter grown by `n` since the step began — `base` in the state); the
 // player takes the reward with `claimQuest`. Texts: i18n `quest.<id>.title` (`{count}` = the goal's `n`, plurals in
 // the locale). Reward sizes: small and scale-free (SPEC §3.10: a step 5–15 min of income or 3–5 min of glory, chores
@@ -14,7 +15,7 @@
 // Goals and rewards may be retuned.
 import type { Reward } from './rewards.ts';
 import type { SichBuildingId } from './sich.ts';
-import type { BuildingId, VillageId } from './lands.ts';
+import type { BuildingId, LandMechanic, VillageId } from './lands.ts';
 
 /** A building of the land (farm/suburb) or of the Sich at `level` or above. */
 export type LevelGoal =
@@ -326,3 +327,215 @@ export const CHORES = {
   /** In the order of CHORE_IDS. */
   pool: CHORE_POOL,
 } as const;
+
+// Daily and weekly quests (SPEC §3.10, plan M8 §0, M8-03, ADR 022; owner Q17 = default). Each day 3 dailies, each week
+// (from Monday, monotone — SPEC §3.9) 3 weeklies, picked by `hash32` among the pool entries the game can do that day
+// (`requires`; ids stored, like the chores). Goals are only `count` over monotone `stats`, never a land's building, so
+// resettling carries them as they are. Completion is derived (`base` in the state). The rewards are the pool's, not
+// the quest's: each daily pays `DAILY.reward`, all three `DAILY.bonus`; a weekly is ticked off, the chest
+// (`WEEKLY.chest`) opens after all three. Titles: the lazy `daily` area table (`quest.<id>.title`, `{count}` = `n`).
+// Goal sizes are a first pass («гіпотеза») for the M8-09 bot.
+// FROZEN ONCE SHIPPED: the ids and their order (a stored pick names them; the hash picks by position) — append only.
+
+/**
+ * The stats save v7 adds that a pool quest counts (M8-04 adds them to `Stats`, then they join `StatId`):
+ * `tiersReached` — building tiers reached, all told (ADR 022); `storms` — storms weathered, all told (SPEC §3.10
+ * «Пережий 5 бур»; land 1's `stormsSurvived` belongs to the land and resets on a move).
+ */
+export type V7StatId = 'tiersReached' | 'storms';
+export type PoolStatId = StatId | V7StatId;
+
+/** What a pool quest may need: a system, as a chore (`BUILD_SYSTEMS`), or the current land's mechanic (its `kind`). */
+export type PoolNeed = SystemId | LandMechanic['kind'];
+
+export interface PoolQuestDef<Id extends string = string> {
+  readonly id: Id;
+  readonly goal: { readonly kind: 'count'; readonly stat: PoolStatId; readonly n: number };
+  /** Offered only on a day the game can do it: the system is ready (as a chore), or the land's mechanic is this. */
+  readonly requires?: PoolNeed;
+  readonly titleKey: string;
+}
+
+export const DAILY_QUEST_IDS = [
+  'daily.levels50',
+  'daily.levels100',
+  'daily.purchases20',
+  'daily.purchases40',
+  'daily.taps100',
+  'daily.tapIncome120',
+  'daily.hire5',
+  'daily.raids2',
+  'daily.raid3',
+  'daily.culture2',
+  'daily.hero1',
+  'daily.nets3',
+  'daily.hauls3',
+] as const;
+export type DailyQuestId = (typeof DAILY_QUEST_IDS)[number];
+
+export const WEEKLY_QUEST_IDS = [
+  'weekly.levels300',
+  'weekly.purchases100',
+  'weekly.tiers20',
+  'weekly.taps1000',
+  'weekly.hire25',
+  'weekly.raids10',
+  'weekly.culture5',
+  'weekly.heroes3',
+  'weekly.storms5',
+  'weekly.hauls20',
+] as const;
+export type WeeklyQuestId = (typeof WEEKLY_QUEST_IDS)[number];
+
+// Plain literals (no helper calls): nothing in the start scripts reads the pools yet, and a literal tree-shakes.
+const DAILY_POOL: readonly PoolQuestDef<DailyQuestId>[] = [
+  {
+    id: 'daily.levels50',
+    goal: { kind: 'count', stat: 'levelsBought', n: 50 },
+    titleKey: 'quest.daily.levels50.title',
+  },
+  {
+    id: 'daily.levels100',
+    goal: { kind: 'count', stat: 'levelsBought', n: 100 },
+    titleKey: 'quest.daily.levels100.title',
+  },
+  {
+    id: 'daily.purchases20',
+    goal: { kind: 'count', stat: 'purchases', n: 20 },
+    titleKey: 'quest.daily.purchases20.title',
+  },
+  {
+    id: 'daily.purchases40',
+    goal: { kind: 'count', stat: 'purchases', n: 40 },
+    titleKey: 'quest.daily.purchases40.title',
+  },
+  { id: 'daily.taps100', goal: { kind: 'count', stat: 'taps', n: 100 }, titleKey: 'quest.daily.taps100.title' },
+  {
+    id: 'daily.tapIncome120',
+    goal: { kind: 'count', stat: 'tapIncomeSec', n: 120 },
+    titleKey: 'quest.daily.tapIncome120.title',
+  },
+  { id: 'daily.hire5', goal: { kind: 'count', stat: 'hires', n: 5 }, titleKey: 'quest.daily.hire5.title' },
+  // SPEC §3.10 «Заверши 2 походи»: raids only once the army can start the lowest tier (`raidReady`, as the chores).
+  {
+    id: 'daily.raids2',
+    goal: { kind: 'count', stat: 'raidsDone', n: 2 },
+    requires: 'raids',
+    titleKey: 'quest.daily.raids2.title',
+  },
+  {
+    id: 'daily.raid3',
+    goal: { kind: 'count', stat: 'raidsSent', n: 3 },
+    requires: 'raids',
+    titleKey: 'quest.daily.raid3.title',
+  },
+  {
+    id: 'daily.culture2',
+    goal: { kind: 'count', stat: 'cultureRanks', n: 2 },
+    requires: 'culture',
+    titleKey: 'quest.daily.culture2.title',
+  },
+  {
+    id: 'daily.hero1',
+    goal: { kind: 'count', stat: 'heroLevels', n: 1 },
+    requires: 'heroes',
+    titleKey: 'quest.daily.hero1.title',
+  },
+  // The nets: only in a land of nets (land 2).
+  {
+    id: 'daily.nets3',
+    goal: { kind: 'count', stat: 'netsSet', n: 3 },
+    requires: 'nets',
+    titleKey: 'quest.daily.nets3.title',
+  },
+  {
+    id: 'daily.hauls3',
+    goal: { kind: 'count', stat: 'netsHauled', n: 3 },
+    requires: 'nets',
+    titleKey: 'quest.daily.hauls3.title',
+  },
+];
+
+const WEEKLY_POOL: readonly PoolQuestDef<WeeklyQuestId>[] = [
+  {
+    id: 'weekly.levels300',
+    goal: { kind: 'count', stat: 'levelsBought', n: 300 },
+    titleKey: 'quest.weekly.levels300.title',
+  },
+  {
+    id: 'weekly.purchases100',
+    goal: { kind: 'count', stat: 'purchases', n: 100 },
+    titleKey: 'quest.weekly.purchases100.title',
+  },
+  // SPEC §3.10 «20 тірів», «10 походів», «Пережий 5 бур» (the storms only in a land of the wind).
+  {
+    id: 'weekly.tiers20',
+    goal: { kind: 'count', stat: 'tiersReached', n: 20 },
+    titleKey: 'quest.weekly.tiers20.title',
+  },
+  { id: 'weekly.taps1000', goal: { kind: 'count', stat: 'taps', n: 1000 }, titleKey: 'quest.weekly.taps1000.title' },
+  { id: 'weekly.hire25', goal: { kind: 'count', stat: 'hires', n: 25 }, titleKey: 'quest.weekly.hire25.title' },
+  {
+    id: 'weekly.raids10',
+    goal: { kind: 'count', stat: 'raidsDone', n: 10 },
+    requires: 'raids',
+    titleKey: 'quest.weekly.raids10.title',
+  },
+  {
+    id: 'weekly.culture5',
+    goal: { kind: 'count', stat: 'cultureRanks', n: 5 },
+    requires: 'culture',
+    titleKey: 'quest.weekly.culture5.title',
+  },
+  {
+    id: 'weekly.heroes3',
+    goal: { kind: 'count', stat: 'heroLevels', n: 3 },
+    requires: 'heroes',
+    titleKey: 'quest.weekly.heroes3.title',
+  },
+  {
+    id: 'weekly.storms5',
+    goal: { kind: 'count', stat: 'storms', n: 5 },
+    requires: 'wind',
+    titleKey: 'quest.weekly.storms5.title',
+  },
+  {
+    id: 'weekly.hauls20',
+    goal: { kind: 'count', stat: 'netsHauled', n: 20 },
+    requires: 'nets',
+    titleKey: 'quest.weekly.hauls20.title',
+  },
+];
+
+/** Dailies (SPEC §3.10, Q17): 2 pysanky + 3 min of glory each, 2 pysanky more for all three. Rerolls: `ADS`/`SINKS`. */
+export const DAILY = {
+  count: 3,
+  /** Keys the `hash32` stream of the daily picks; frozen once shipped (a seed's schedule must stay). */
+  salt: 0xda17,
+  reward: [
+    { kind: 'pysanky', n: 2 },
+    { kind: 'gloryMinutes', minutes: 3 },
+  ],
+  bonus: [{ kind: 'pysanky', n: 2 }],
+  pool: DAILY_POOL,
+} as const satisfies {
+  count: number;
+  salt: number;
+  reward: readonly Reward[];
+  bonus: readonly Reward[];
+  pool: unknown;
+};
+
+/** Weeklies (SPEC §3.10, Q17): the chest after all three — 30 pysanky + 60 min of income; «▶ ×2» once a week. */
+export const WEEKLY = {
+  count: 3,
+  /** Keys the `hash32` stream of the weekly picks; frozen once shipped. */
+  salt: 0x3eec,
+  /** The week starts on Monday (`Date#getUTCDay` numbering of the local day; SPEC §3.10). */
+  weekStartsOn: 1,
+  chest: [
+    { kind: 'pysanky', n: 30 },
+    { kind: 'incomeMinutes', minutes: 60 },
+  ],
+  pool: WEEKLY_POOL,
+} as const satisfies { count: number; salt: number; weekStartsOn: number; chest: readonly Reward[]; pool: unknown };

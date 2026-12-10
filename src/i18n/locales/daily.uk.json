@@ -1,0 +1,140 @@
+{
+  "quest.daily.levels50.title": {
+    "one": "Купи {count} рівень",
+    "few": "Купи {count} рівні",
+    "many": "Купи {count} рівнів",
+    "other": "Купи {count} рівня"
+  },
+  "quest.daily.levels100.title": {
+    "one": "Купи {count} рівень",
+    "few": "Купи {count} рівні",
+    "many": "Купи {count} рівнів",
+    "other": "Купи {count} рівня"
+  },
+  "quest.daily.purchases20.title": {
+    "one": "Зроби {count} покупку",
+    "few": "Зроби {count} покупки",
+    "many": "Зроби {count} покупок",
+    "other": "Зроби {count} покупки"
+  },
+  "quest.daily.purchases40.title": {
+    "one": "Зроби {count} покупку",
+    "few": "Зроби {count} покупки",
+    "many": "Зроби {count} покупок",
+    "other": "Зроби {count} покупки"
+  },
+  "quest.daily.taps100.title": {
+    "one": "Зроби {count} тап",
+    "few": "Зроби {count} тапи",
+    "many": "Зроби {count} тапів",
+    "other": "Зроби {count} тапу"
+  },
+  "quest.daily.tapIncome120.title": {
+    "one": "Збери тапами {count} секунду доходу",
+    "few": "Збери тапами {count} секунди доходу",
+    "many": "Збери тапами {count} секунд доходу",
+    "other": "Збери тапами {count} секунди доходу"
+  },
+  "quest.daily.hire5.title": {
+    "one": "Найми {count} козака",
+    "few": "Найми {count} козаки",
+    "many": "Найми {count} козаків",
+    "other": "Найми {count} козака"
+  },
+  "quest.daily.raids2.title": {
+    "one": "Заверши {count} похід",
+    "few": "Заверши {count} походи",
+    "many": "Заверши {count} походів",
+    "other": "Заверши {count} походу"
+  },
+  "quest.daily.raid3.title": {
+    "one": "Відправ {count} похід",
+    "few": "Відправ {count} походи",
+    "many": "Відправ {count} походів",
+    "other": "Відправ {count} походу"
+  },
+  "quest.daily.culture2.title": {
+    "one": "Вивчи {count} ранг культури",
+    "few": "Вивчи {count} ранги культури",
+    "many": "Вивчи {count} рангів культури",
+    "other": "Вивчи {count} рангу культури"
+  },
+  "quest.daily.hero1.title": {
+    "one": "Підвищ героїв на {count} рівень",
+    "few": "Підвищ героїв на {count} рівні",
+    "many": "Підвищ героїв на {count} рівнів",
+    "other": "Підвищ героїв на {count} рівня"
+  },
+  "quest.daily.nets3.title": {
+    "one": "Постав {count} сіть",
+    "few": "Постав {count} сіті",
+    "many": "Постав {count} сітей",
+    "other": "Постав {count} сіті"
+  },
+  "quest.daily.hauls3.title": {
+    "one": "Витягни {count} сіть",
+    "few": "Витягни {count} сіті",
+    "many": "Витягни {count} сітей",
+    "other": "Витягни {count} сіті"
+  },
+  "quest.weekly.levels300.title": {
+    "one": "Купи {count} рівень",
+    "few": "Купи {count} рівні",
+    "many": "Купи {count} рівнів",
+    "other": "Купи {count} рівня"
+  },
+  "quest.weekly.purchases100.title": {
+    "one": "Зроби {count} покупку",
+    "few": "Зроби {count} покупки",
+    "many": "Зроби {count} покупок",
+    "other": "Зроби {count} покупки"
+  },
+  "quest.weekly.tiers20.title": {
+    "one": "Досягни {count} нового тіру будівель",
+    "few": "Досягни {count} нових тірів будівель",
+    "many": "Досягни {count} нових тірів будівель",
+    "other": "Досягни {count} нового тіру будівель"
+  },
+  "quest.weekly.taps1000.title": {
+    "one": "Зроби {count} тап",
+    "few": "Зроби {count} тапи",
+    "many": "Зроби {count} тапів",
+    "other": "Зроби {count} тапу"
+  },
+  "quest.weekly.hire25.title": {
+    "one": "Найми {count} козака",
+    "few": "Найми {count} козаки",
+    "many": "Найми {count} козаків",
+    "other": "Найми {count} козака"
+  },
+  "quest.weekly.raids10.title": {
+    "one": "Заверши {count} похід",
+    "few": "Заверши {count} походи",
+    "many": "Заверши {count} походів",
+    "other": "Заверши {count} походу"
+  },
+  "quest.weekly.culture5.title": {
+    "one": "Вивчи {count} ранг культури",
+    "few": "Вивчи {count} ранги культури",
+    "many": "Вивчи {count} рангів культури",
+    "other": "Вивчи {count} рангу культури"
+  },
+  "quest.weekly.heroes3.title": {
+    "one": "Підвищ героїв на {count} рівень",
+    "few": "Підвищ героїв на {count} рівні",
+    "many": "Підвищ героїв на {count} рівнів",
+    "other": "Підвищ героїв на {count} рівня"
+  },
+  "quest.weekly.storms5.title": {
+    "one": "Пережий {count} бурю",
+    "few": "Пережий {count} бурі",
+    "many": "Пережий {count} бур",
+    "other": "Пережий {count} бурі"
+  },
+  "quest.weekly.hauls20.title": {
+    "one": "Витягни {count} сіть",
+    "few": "Витягни {count} сіті",
+    "many": "Витягни {count} сітей",
+    "other": "Витягни {count} сіті"
+  }
+}
