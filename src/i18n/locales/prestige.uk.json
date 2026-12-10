@@ -122,5 +122,8 @@
   "kray.lands.view": "Подивитися",
   "kray.lands.viewLabel": "Подивитися на землю: {name}",
   "kray.view.note": "Земля роду така, як була в день Розквіту. Лише подивитися.",
-  "kray.view.back": "Повернутися"
+  "kray.view.back": "Повернутися",
+  "ui.hud.kharch.carried": "Військо прийшло з тобою; найм стоїть, доки харч не наздожене.",
+  "ui.hud.kharch.army": "Козаків",
+  "ui.hud.kharch.missing": "Ще {value} харчу — і все військо матиме місце."
 }

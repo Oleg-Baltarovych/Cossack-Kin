@@ -114,6 +114,13 @@ describe('kharchView — «Харч» explained (UI-09, SPEC §3.0: kharch only 
     const carried = makeState({ infantry: 40 });
     expect(kharchView(carried).hireLimit).toBe(0);
     expect(kharchView(carried).overLimit).toBe(true);
+    // `missing`: the kharch the whole army still needs (its food places past the kurins' — 0 within the limit).
+    expect(kharchView(carried).missing).toBe(40 * FOOD.kharchPerCossack);
+    expect(kharchView(at).missing).toBe(0);
+    const o = kharchView(over);
+    expect(o.missing).toBe((o.cossacks - o.kurinPlaces) * FOOD.kharchPerCossack - o.produced);
+    expect(o.missing).toBeGreaterThan(0);
+    expect(o.missing).toBeLessThanOrEqual(FOOD.kharchPerCossack);
     // The HUD chip reads the same flag from its own view.
     expect([hudView(at).overLimit, hudView(over).overLimit, hudView(carried).overLimit]).toEqual([false, true, true]);
   });

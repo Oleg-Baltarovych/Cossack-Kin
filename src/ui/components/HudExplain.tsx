@@ -2,6 +2,8 @@
 // HUD's window and its own chunk. Numbers only from core: `kharchView` (kharch → food places, plus the kurins' places =
 // the hire limit — kharch only sets the limit, nothing eats it) and `defenceView` (Sich points → a share of the farm
 // income, the HUD chip's own number). Each ends with its way on: the tab whose buildings raise it.
+// The over-the-limit lines (an army carried by a move, M5-21) live in the lazy prestige table, out of the start scripts.
+import '../../i18n/areas/prestige.ts';
 import { useMemo } from 'react';
 import { kharchView } from '../../core/hud-selectors.ts';
 import { defenceView } from '../../core/selectors.ts';
@@ -79,17 +81,27 @@ function Kharch({ onTab }: Pick<HudExplainProps, 'onTab'>) {
         <span>{t('ui.hud.kharch.limit')}</span>
         <span className={styles.amount}>{t('ui.hud.kharch.cossacks', { count: v.hireLimit })}</span>
       </p>
-      <p className={styles.now} data-row="status">
-        {status}
-      </p>
-      {/* An army carried into a new land (SPEC §3.6) over its places: the hire waits for the kharch (M5-21 #2). */}
-      {v.overLimit && (
-        <p className={styles.now} data-row="over">
-          {t('ui.hud.kharch.carried')}
+      {/* An army carried into a new land (SPEC §3.6) over its places (M5-21 #2): how many Cossacks there are, that the
+          hire waits for the kharch (in place of the status — one line, not two), and the kharch the whole army needs. */}
+      {v.overLimit ? (
+        <>
+          <p className={styles.total} data-row="army">
+            <span>{t('ui.hud.kharch.army')}</span>
+            <span className={styles.amount}>{num(v.cossacks)}</span>
+          </p>
+          <p className={styles.now} data-row="over">
+            {t('ui.hud.kharch.carried')}
+          </p>
+          <p className={styles.none} data-row="missing">
+            {t('ui.hud.kharch.missing', { value: num(v.missing) })}
+          </p>
+        </>
+      ) : (
+        <p className={styles.now} data-row="status">
+          {status}
         </p>
       )}
-      {/* More food is a way to a place only when every place is taken (otherwise nothing waits on it) — and not over
-          the limit: the next place goes to a Cossack already here. */}
+      {/* More food is a way to a place only when every place is taken (otherwise nothing waits on it). */}
       {v.freePlaces === 0 && !v.overLimit && (
         <p className={styles.none} data-row="next">
           {t('ui.hud.kharch.next', { value: num(v.toNextPlace) })}

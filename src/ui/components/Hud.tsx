@@ -203,7 +203,14 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
             parts={[
               // An army carried into a new land (SPEC §3.6) outnumbers its places: «40/0» stays honest, the kharch is
               // marked short and the window says why (M5-21 #2).
-              { icon: 'kharch', shown: short(Big.from(v.kharch)), short: v.overLimit },
+              {
+                icon: 'kharch',
+                // Not by colour alone (SPEC §6.8): «0!» — the mark is text, the name says «бракує».
+                shown: v.overLimit
+                  ? t('ui.hud.shortMark', { value: short(Big.from(v.kharch)) })
+                  : short(Big.from(v.kharch)),
+                short: v.overLimit,
+              },
               { icon: 'cossack', shown: t('ui.hud.count', { count: v.cossacks, max: v.maxCossacks }) },
             ]}
             name={t('ui.hud.explainLabel', {
