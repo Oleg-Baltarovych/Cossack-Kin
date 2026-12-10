@@ -22,7 +22,7 @@ import {
 import type { ZoneId } from '../content/villages/khortytsia.layout.ts';
 import type { VillageId } from '../content/lands.ts';
 import { dayCycle } from './atmosphere/dayCycle.ts';
-import { emissiveLevel } from './atmosphere/emissive.ts';
+import { emissiveLevel, viewLift } from './atmosphere/emissive.ts';
 import { createGrading, gradeCycle, loadLuts } from './atmosphere/grading.ts';
 import { createLightMap } from './lightMap.ts';
 import { frame, frameLookup, loadAtlases, unloadAtlases, type Atlases } from './atlases.ts';
@@ -70,7 +70,6 @@ import {
   FRAMING,
   PLOT_MARK,
   PLOT_TAP,
-  VIEW_NIGHT,
   WIND_STRENGTH,
   WORK_GLINT,
 } from './atmosphere/config.ts';
@@ -210,9 +209,7 @@ export async function createWorldApp(
   // A land on view at night (M5-21 Б3, art-director M5-19): the frame starts VIEW_NIGHT.lift rows lower — the dark sky
   // gives way to the yards above the board. Decided once, at the start (the clock's time of day then): the camera of a
   // short look, not a mode.
-  const startMinutes = settings.fixedMinutes ?? realLocalMinutes(new Date());
-  const lift =
-    options.view === true && emissiveLevel(dayCycle(startMinutes)) >= VIEW_NIGHT.minEmissive ? VIEW_NIGHT.lift : 0;
+  const lift = viewLift(options.view === true, settings.fixedMinutes ?? realLocalMinutes(new Date()));
   const horizonAt = (viewH: number): number => horizonY(viewH) - lift;
 
   // Atlases and LUTs first, so the first frame already has everything. A failed load releases what did load (a partial
