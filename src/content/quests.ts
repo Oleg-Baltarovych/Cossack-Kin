@@ -358,14 +358,14 @@ export interface PoolQuestDef<Id extends string = string> {
 
 export const DAILY_QUEST_IDS = [
   'daily.levels50',
-  'daily.levels100',
+  'daily.levels80',
   'daily.purchases20',
-  'daily.purchases40',
+  'daily.purchases25',
   'daily.taps100',
   'daily.tapIncome120',
   'daily.hire5',
   'daily.raids2',
-  'daily.raid3',
+  'daily.raid2',
   'daily.culture2',
   'daily.hero1',
   'daily.nets3',
@@ -395,9 +395,9 @@ const DAILY_POOL: readonly PoolQuestDef<DailyQuestId>[] = [
     titleKey: 'quest.daily.levels50.title',
   },
   {
-    id: 'daily.levels100',
-    goal: { kind: 'count', stat: 'levelsBought', n: 100 },
-    titleKey: 'quest.daily.levels100.title',
+    id: 'daily.levels80',
+    goal: { kind: 'count', stat: 'levelsBought', n: 80 },
+    titleKey: 'quest.daily.levels80.title',
   },
   {
     id: 'daily.purchases20',
@@ -405,9 +405,9 @@ const DAILY_POOL: readonly PoolQuestDef<DailyQuestId>[] = [
     titleKey: 'quest.daily.purchases20.title',
   },
   {
-    id: 'daily.purchases40',
-    goal: { kind: 'count', stat: 'purchases', n: 40 },
-    titleKey: 'quest.daily.purchases40.title',
+    id: 'daily.purchases25',
+    goal: { kind: 'count', stat: 'purchases', n: 25 },
+    titleKey: 'quest.daily.purchases25.title',
   },
   { id: 'daily.taps100', goal: { kind: 'count', stat: 'taps', n: 100 }, titleKey: 'quest.daily.taps100.title' },
   {
@@ -424,10 +424,10 @@ const DAILY_POOL: readonly PoolQuestDef<DailyQuestId>[] = [
     titleKey: 'quest.daily.raids2.title',
   },
   {
-    id: 'daily.raid3',
-    goal: { kind: 'count', stat: 'raidsSent', n: 3 },
+    id: 'daily.raid2',
+    goal: { kind: 'count', stat: 'raidsSent', n: 2 },
     requires: 'raids',
-    titleKey: 'quest.daily.raid3.title',
+    titleKey: 'quest.daily.raid2.title',
   },
   {
     id: 'daily.culture2',

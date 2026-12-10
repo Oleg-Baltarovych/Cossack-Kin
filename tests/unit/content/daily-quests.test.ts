@@ -3,6 +3,8 @@
 // day and a full week, rewards scale-free, titles in the lazy `daily` area table (uk + en).
 import { describe, expect, it } from 'vitest';
 import { LANDS } from '../../../src/content/lands.ts';
+import { PACING } from '../../../src/content/pacing.ts';
+import { RAIDS } from '../../../src/content/raids.ts';
 import {
   BUILD_SYSTEMS,
   DAILY,
@@ -17,14 +19,14 @@ import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 /** As shipped: a later build may only append (a stored pick names these ids — plan M8-03 AC). */
 const SHIPPED_DAILY = [
   'daily.levels50',
-  'daily.levels100',
+  'daily.levels80',
   'daily.purchases20',
-  'daily.purchases40',
+  'daily.purchases25',
   'daily.taps100',
   'daily.tapIncome120',
   'daily.hire5',
   'daily.raids2',
-  'daily.raid3',
+  'daily.raid2',
   'daily.culture2',
   'daily.hero1',
   'daily.nets3',
@@ -95,10 +97,12 @@ describe.each(POOLS)('%s quest pool (M8-03)', (kind, config, ids, shipped, min) 
     (_land, mechanic) => {
       const open = pool.filter((q) => q.requires === undefined || q.requires === mechanic);
       expect(open.length).toBeGreaterThanOrEqual(config.count);
-      const ungated = pool.filter((q) => q.requires === undefined);
-      expect(ungated.length).toBeGreaterThanOrEqual(config.count);
     },
   );
+
+  it('at least `count` quests need no gate at all (a new game in any land can draw a full set)', () => {
+    expect(pool.filter((q) => q.requires === undefined).length).toBeGreaterThanOrEqual(config.count);
+  });
 
   it('titles are `quest.<id>.title`, in the lazy daily table in uk and en, not in the start table', () => {
     for (const q of pool) {
@@ -107,6 +111,21 @@ describe.each(POOLS)('%s quest pool (M8-03)', (kind, config, ids, shipped, min) 
       expect(area?.en, q.titleKey).toHaveProperty([q.titleKey]);
       expect(MAIN_TABLES.uk, q.titleKey).not.toHaveProperty([q.titleKey]);
     }
+  });
+});
+
+describe('daily goals fit a day of the free pace (M8-03 review, SPEC §2.3)', () => {
+  const daily: readonly PoolQuestDef[] = DAILY.pool;
+
+  it('a raid goal fits the free raid slots (the raid action gate is 2 × slots a session — Q6)', () => {
+    for (const q of daily.filter((d) => d.requires === 'raids'))
+      expect(q.goal.n, q.id).toBeLessThanOrEqual(RAIDS.slots);
+  });
+
+  it('a purchase goal fits the economy actions of a day at the most of the session corridor', () => {
+    const perDay = PACING.sessionActions.max * PACING.sessionsPerDay;
+    for (const q of daily.filter((d) => d.goal.stat === 'purchases'))
+      expect(q.goal.n, q.id).toBeLessThanOrEqual(perDay);
   });
 });
 

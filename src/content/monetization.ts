@@ -8,6 +8,7 @@
 // land access, the Bloom, a permanent income ×N, over-limits) — content test `monetization.test.ts`.
 // FROZEN ONCE SHIPPED: placement, sink, product, set and cosmetic ids (saves store them) — append only.
 import type { BuildingId, VillageId } from './lands.ts';
+import { RAIDS } from './raids.ts';
 
 const MIN = 60;
 const H = 3600;
@@ -52,6 +53,23 @@ export type AdReward =
   | { readonly kind: 'weeklyChestDouble'; readonly mult: number }
   | { readonly kind: 'gift'; readonly pysanky: number; readonly cooldownSec: number };
 
+/** The reward kind each placement pays: a placement row can carry only its own (`AdPlacementDef`). */
+interface AdRewardKindOf {
+  readonly return: 'returnDouble';
+  readonly fair: 'fair';
+  readonly raidHurry: 'raidHurry';
+  readonly raidDouble: 'raidLootDouble';
+  readonly dailyReroll: 'dailyReroll';
+  readonly calendarDouble: 'calendarDouble';
+  readonly weeklyDouble: 'weeklyChestDouble';
+  readonly gift: 'gift';
+}
+
+export interface AdPlacementDef<P extends AdPlacement = AdPlacement> {
+  readonly cap: AdCap;
+  readonly reward: Extract<AdReward, { readonly kind: AdRewardKindOf[P] }>;
+}
+
 export const ADS = {
   /** All rewarded views of a day together (SPEC §4.3); «Без реклами» counts its instant rewards here too. */
   dailyTotal: 25,
@@ -87,7 +105,7 @@ export const ADS = {
 } as const satisfies {
   dailyTotal: number;
   cooldownSec: { watched: number; noAds: number };
-  placements: { readonly [P in AdPlacement]: { readonly cap: AdCap; readonly reward: AdReward } };
+  placements: { readonly [P in AdPlacement]: AdPlacementDef<P> };
 };
 
 // ── Daily calendar (SPEC §3.9, Q11) ─────────────────────────────────────────────────────────────────────────────────
@@ -130,7 +148,7 @@ export interface SinkDef {
 export const SINKS = {
   raidSlot: {
     limit: { kind: 'once', price: 300 },
-    grant: { kind: 'raidSlots', slots: 3 },
+    grant: { kind: 'raidSlots', slots: RAIDS.slots + 1 },
     nameKey: 'shop.sink.raidSlot.name',
   },
   offlineHour: {
@@ -191,7 +209,8 @@ export const COSMETICS = {
   'velykyi-luh.ferry': { set: 'velykyi-luh', slot: 'ferry', nameKey: 'shop.cosmetic.velykyi-luh.ferry.name' },
 } as const satisfies { readonly [C in CosmeticId]: CosmeticDef };
 
-/** How a set is had: with a Play product (the starter set), or bought with pysanky (a land's set, 300–600). */
+/** How a set is had: with a Play product (the starter set), or bought with pysanky (a land's set;
+ * SPEC §4.2 says 300–600 — shipped 300 / 450, a hypothesis for M8-15). */
 export type CosmeticSource =
   | { readonly kind: 'product'; readonly product: ProductId }
   | { readonly kind: 'pysanky'; readonly pysanky: number; readonly land: VillageId };
@@ -239,15 +258,21 @@ export type ProductGrant =
   | { readonly kind: 'entitlement'; readonly id: Entitlement }
   | { readonly kind: 'cosmetics'; readonly set: CosmeticSetId };
 
-export interface ProductDef {
+interface ProductBase {
   /** The product id in Play Console (lowercase, digits, `_` and `.`). */
   readonly playId: string;
-  readonly type: 'consumable' | 'nonConsumable';
-  readonly grants: readonly ProductGrant[];
   /** Offered while the player has not begun this land (the starter set: «доки не почато край 3», no timer). */
   readonly untilLand?: number;
   readonly nameKey: string;
 }
+
+/** A consumable (a basket) grants only pysanky; a non-consumable may grant entitlements and cosmetics too. */
+export type ProductDef =
+  | (ProductBase & {
+      readonly type: 'consumable';
+      readonly grants: readonly Extract<ProductGrant, { readonly kind: 'pysanky' }>[];
+    })
+  | (ProductBase & { readonly type: 'nonConsumable'; readonly grants: readonly ProductGrant[] });
 
 export const PRODUCTS = {
   /** Every placement pays at once, under the same caps; the ad SDK and the ads UMP request never start. */

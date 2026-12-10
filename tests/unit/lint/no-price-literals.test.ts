@@ -4,9 +4,19 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** A currency sign or code next to a number, or a currency word on its own. */
-const PRICE =
-  /[$€£₴]\s?\d|\d(?:[.,]\d+)?\s?(?:[€£₴]|грн|USD|UAH|EUR|GBP)(?![\p{L}\d])|(?<![\p{L}])(?:USD|UAH|EUR|грн)(?![\p{L}])/u;
+/**
+ * A currency sign or code next to a number (before or after it), or a currency code or word on its own, any case. A
+ * trailing `$` counts only where a price would end (not `00$/` in a regex, not `0${…}` in a template).
+ */
+const PRICE = new RegExp(
+  [
+    String.raw`[$€£₴]\s?\d`,
+    String.raw`\d(?:[.,]\d+)?\s?\$(?=$|[\s,.;:!?)'"\x60])`,
+    String.raw`\d(?:[.,]\d+)?\s?(?:[€£₴]|грн|usd|uah|eur|gbp)(?![\p{L}\d])`,
+    String.raw`(?<![\p{L}])(?:usd|uah|eur|грн|грив(?:ня|ні|ень|н\p{L}+)|hryvnias?|dollars?)(?![\p{L}])`,
+  ].join('|'),
+  'iu',
+);
 
 function* files(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
@@ -18,7 +28,28 @@ function* files(dir: string): Generator<string> {
 
 describe('no price literal in src/ (AC 6)', () => {
   it('the pattern catches prices in the usual forms and leaves template code alone', () => {
-    for (const s of ['$4.99', '$ 1', '199 ₴', '4,99 €', '1.99 USD', 'ціна 40 грн', '£3', 'UAH'])
+    for (const s of [
+      '$4.99',
+      '$ 1',
+      '4.99$',
+      "'99 $'",
+      '199 ₴',
+      '4,99 €',
+      '1.99 USD',
+      '2 usd',
+      'ціна 40 грн',
+      '40 Грн',
+      'ГРН',
+      'uah',
+      '199 гривень',
+      '2 гривні',
+      'одна гривня',
+      'five dollars',
+      'a dollar',
+      '40 hryvnia',
+      '£3',
+      'UAH',
+    ])
       expect(s).toMatch(PRICE);
     for (const s of [
       '`${id}.name`',

@@ -2,12 +2,14 @@
 // content, the 7-day calendar, sinks within their limits, Play products without prices, cosmetics without power, and
 // the §4.2 «never sold» list: nothing sold may touch regalia, glory, levels, the legacy tree, relics, raid chance, land
 // access, the Bloom or a permanent income ×N.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { LANDS, landOf } from '../../../src/content/lands.ts';
 import {
   ADS,
   AD_PLACEMENTS,
+  type AdPlacementDef,
+  type AdReward,
   CALENDAR,
   COSMETICS,
   COSMETIC_IDS,
@@ -15,6 +17,8 @@ import {
   COSMETIC_SET_IDS,
   PRODUCTS,
   PRODUCT_IDS,
+  type ProductDef,
+  type ProductGrant,
   SINKS,
   SINK_IDS,
 } from '../../../src/content/monetization.ts';
@@ -90,6 +94,13 @@ describe('ad placements and caps (SPEC §4.3, plan M8-03)', () => {
     expect(new Set(AD_PLACEMENTS).size).toBe(AD_PLACEMENTS.length);
     expect(AD_PLACEMENTS.filter((p) => M6_PLACEMENTS.includes(p))).toEqual([]);
     expect(Object.keys(ADS.placements).sort()).toEqual([...AD_PLACEMENTS].sort());
+  });
+
+  it('each placement can carry only its own reward kind (typed: the fair cannot pay a gift)', () => {
+    expectTypeOf<AdPlacementDef<'fair'>['reward']>().toEqualTypeOf<Extract<AdReward, { kind: 'fair' }>>();
+    expectTypeOf<AdPlacementDef<'gift'>['reward']>().toEqualTypeOf<Extract<AdReward, { kind: 'gift' }>>();
+    expectTypeOf<AdPlacementDef<'return'>['reward']>().toEqualTypeOf<Extract<AdReward, { kind: 'returnDouble' }>>();
+    expect(ADS.placements.fair.reward.kind).toBe('fair');
   });
 
   it('every cap is a whole count; a daily cap never exceeds the daily total of all views', () => {
@@ -193,12 +204,12 @@ describe('Play products (SPEC §4.2, §4.4, ADR 021; AC 6)', () => {
       ).toEqual([]);
   });
 
-  it('a consumable grants only pysanky; a non-consumable grants an entitlement (restored from Play)', () => {
+  it('a consumable grants only pysanky (typed); a non-consumable grants an entitlement (restored from Play)', () => {
+    type Consumable = Extract<ProductDef, { type: 'consumable' }>;
+    expectTypeOf<Consumable['grants'][number]>().toEqualTypeOf<Extract<ProductGrant, { kind: 'pysanky' }>>();
     for (const id of PRODUCT_IDS) {
-      const p = PRODUCTS[id];
-      const grants = kinds(p.grants);
-      if (p.type === 'consumable') expect(grants, id).toEqual(['pysanky']);
-      else expect(grants, id).toContain('entitlement');
+      const p: ProductDef = PRODUCTS[id];
+      if (p.type === 'nonConsumable') expect(kinds(p.grants), id).toContain('entitlement');
     }
   });
 

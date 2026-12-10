@@ -3,7 +3,7 @@
     "one": "Buy {count} level",
     "other": "Buy {count} levels"
   },
-  "quest.daily.levels100.title": {
+  "quest.daily.levels80.title": {
     "one": "Buy {count} level",
     "other": "Buy {count} levels"
   },
@@ -11,7 +11,7 @@
     "one": "Make {count} purchase",
     "other": "Make {count} purchases"
   },
-  "quest.daily.purchases40.title": {
+  "quest.daily.purchases25.title": {
     "one": "Make {count} purchase",
     "other": "Make {count} purchases"
   },
@@ -31,7 +31,7 @@
     "one": "Finish {count} raid",
     "other": "Finish {count} raids"
   },
-  "quest.daily.raid3.title": {
+  "quest.daily.raid2.title": {
     "one": "Send {count} raid",
     "other": "Send {count} raids"
   },

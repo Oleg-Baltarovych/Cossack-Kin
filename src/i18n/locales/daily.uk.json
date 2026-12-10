@@ -5,7 +5,7 @@
     "many": "Купи {count} рівнів",
     "other": "Купи {count} рівня"
   },
-  "quest.daily.levels100.title": {
+  "quest.daily.levels80.title": {
     "one": "Купи {count} рівень",
     "few": "Купи {count} рівні",
     "many": "Купи {count} рівнів",
@@ -17,7 +17,7 @@
     "many": "Зроби {count} покупок",
     "other": "Зроби {count} покупки"
   },
-  "quest.daily.purchases40.title": {
+  "quest.daily.purchases25.title": {
     "one": "Зроби {count} покупку",
     "few": "Зроби {count} покупки",
     "many": "Зроби {count} покупок",
@@ -47,7 +47,7 @@
     "many": "Заверши {count} походів",
     "other": "Заверши {count} походу"
   },
-  "quest.daily.raid3.title": {
+  "quest.daily.raid2.title": {
     "one": "Відправ {count} похід",
     "few": "Відправ {count} походи",
     "many": "Відправ {count} походів",
