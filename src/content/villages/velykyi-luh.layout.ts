@@ -116,6 +116,16 @@ const plavni = (sprite: 'plavni.a' | 'plavni.b' | 'plavni.edge', x: number, grou
   shadow: false,
   animate: { kind: 'sway', amp: 1, phase },
 });
+/**
+ * The flood's near lip runs to rows 84–88 of the ground (generator `flood.lip`): what stands on the channel's near bank
+ * (ground < 84) is in the water at a flood — reed beds wade (their foot under a rippled waterline), sedge goes under.
+ */
+const FLOOD_LIP = 84;
+function inFlood(p: SceneProp): SceneProp {
+  if (isTierSprite(p) || p.ground >= FLOOD_LIP) return p;
+  if (p.sprite.startsWith('plavni.')) return { ...p, flood: 'wade' };
+  return p.sprite.startsWith('luh-flora.') ? { ...p, flood: 'under' } : p;
+}
 const willow = (x: number, ground: number, phase: number): Prop => ({
   sprite: 'luh-willow',
   x,
@@ -272,9 +282,13 @@ const BOATYARD: TierSprite = {
   tiers: tiers6((i) => [base('boatyard', i), ...(i >= 4 ? [gilt('boat', BOATYARD_VANES[i] ?? 0, VANE_LIFT)] : [])]),
 };
 
-const LUH_FOREGROUND = (xs: readonly number[]): ZoneScene['foreground'] =>
+/**
+ * Near-camera clumps: tall grass, and land 1's tall reed clump (≈ 100 px) only where water lies in front — the Sich's
+ * front channel (M5-21 Б3: on the dry near meadow it stood taller than a khata).
+ */
+const LUH_FOREGROUND = (xs: readonly number[], byWater = false): ZoneScene['foreground'] =>
   xs.map((x, i) => ({
-    sprite: i % 4 === 2 ? 'plant.reeds' : 'plant.grass',
+    sprite: byWater && i % 4 === 2 ? 'plant.reeds' : 'plant.grass',
     x,
     ground: 377 + ((i * 5) % 5),
     amp: 1,
@@ -286,14 +300,15 @@ export const LUH_FARM: ZoneScene = {
   rows: LUH_ROWS.map((r, i) => (i === 1 ? { ...r, head: { tile: 'protoka-end' as const } } : r)),
   fill: LUH_FILL,
   decals: [{ sprite: 'yard', x: 116, ground: 104 }],
-  props: [
+  props: ([
     // The household's khata (land 1's, on the meadow), the willow at its yard's end.
     { sprite: 'khata.t1', x: 112, ground: 100 },
     willow(196, 106, 0.15),
     // Reed beds on the channel's near bank (low enough that their tops clear the water band).
     plavni('plavni.edge', 24, 74, 0.1),
     plavni('plavni.a', 384, 72, 0.5),
-    plavni('plavni.b', 560, 74, 0.8),
+    // Clear of the net slots (LUH_NETS, 528–628): a bed at 560 hid the first net (M5-21 Б3).
+    plavni('plavni.b', 460, 74, 0.8),
     plavni('plavni.a', 742, 73, 0.3),
     HAYFIELD,
     CATTLE,
@@ -307,11 +322,11 @@ export const LUH_FARM: ZoneScene = {
     { sprite: 'luh-boat', x: 640, ground: 60, shadow: false },
     // Floodplain life (M5-14 review C8): sedge on the channel's bank, irises in the front meadow, a fish rack.
     { sprite: 'luh-flora.sedge', x: 300, ground: 67 },
-    { sprite: 'luh-flora.sedge', x: 474, ground: 68 },
+    { sprite: 'luh-flora.sedge', x: 504, ground: 68 },
     { sprite: 'luh-flora.iris', x: 236, ground: 318 },
     { sprite: 'luh-flora.iris', x: 520, ground: 326 },
     { sprite: 'luh-flora.rack', x: 704, ground: 210 },
-  ],
+  ] satisfies SceneProp[]).map(inFlood),
   foreground: LUH_FOREGROUND([30, 70, 190, 330, 372, 470, 560, 660, 750]),
   paths: luhPaths(FARM_PATHS),
   puddles: [
@@ -334,7 +349,7 @@ export const LUH_SUBURB: ZoneScene = {
   }),
   fill: LUH_FILL,
   decals: [],
-  props: [
+  props: ([
     { sprite: 'well', x: 214, ground: 108 },
     plavni('plavni.a', 250, 73, 0.6),
     FERRY,
@@ -348,7 +363,7 @@ export const LUH_SUBURB: ZoneScene = {
     { sprite: 'luh-flora.sedge', x: 382, ground: 372 },
     { sprite: 'luh-flora.iris', x: 64, ground: 306 },
     { sprite: 'luh-flora.iris', x: 296, ground: 330 },
-  ],
+  ] satisfies SceneProp[]).map(inFlood),
   foreground: LUH_FOREGROUND([40, 190, 320]),
   paths: luhPaths(SUBURB_PATHS),
   puddles: [
@@ -450,7 +465,7 @@ export const LUH_SICH: ZoneScene = {
     plavni('plavni.a', 752, 375, 0.65),
   ],
   paths: luhPaths(SICH_PATHS),
-  foreground: LUH_FOREGROUND([24, 250, 520, 700]),
+  foreground: LUH_FOREGROUND([24, 250, 520, 700], true),
 };
 
 /** Where the channel's net slots stand (world px): on the farm's second screen, by the hay meadow and the bort oaks. */

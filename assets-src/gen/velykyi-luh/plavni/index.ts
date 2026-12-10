@@ -8,11 +8,13 @@
 // with 1–2 diagonal leaves, 2 rows of dark AO at the foot (art-director M5-11 review).
 // - `a`, `b`  dense beds (two seeds) — tile side by side with a few px of overlap;
 // - `edge`    the bed's left end: stalks thinning and shortening toward the left, sedge at the foot.
+// Anims: `idle` on the ground; `wet` the same sway frames standing in the flood (`wade`: foot under a rippled
+// waterline, a 1-px ripple; render picks it for a bed the flood covers, M5-21 Б3).
 // Outline: outer only, the lit side vanishing (a wall of 1-px stalks must not grow a dark rim on the sky side).
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { footProfile, SWAY_SHIFTS, swayed } from '../../lib/recipes-plants.ts';
-import { hashAt, reedStalk, sedgeTuft } from '../../lib/recipes-luh.ts';
+import { hashAt, reedStalk, sedgeTuft, wade } from '../../lib/recipes-luh.ts';
 import { seedOf, valueNoise } from '../../lib/noise.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
@@ -98,10 +100,10 @@ const plavni: SpriteGenerator = {
   atlas: 'velykyi-luh',
   id: 'plavni',
   size: { w: W, h: H },
-  frames: { idle: SWAY_SHIFTS.length },
+  frames: { idle: SWAY_SHIFTS.length, wet: SWAY_SHIFTS.length },
   variants: ['a', 'b', 'edge'],
   anchor: { x: 32 / W, y: (PLAVNI_GROUND + 1) / H },
-  generate(_rng, { variant, frame, buffer, rampSize }) {
+  generate(_rng, { variant, anim, frame, buffer, rampSize }) {
     const shift = SWAY_SHIFTS[frame] ?? 0;
     const p = swayed(bed(variant ?? 'a'), shift, footProfile(PLAVNI_GROUND, TALL));
     compose(buffer, [p.part(1, 1)], rampSize, {
@@ -110,6 +112,7 @@ const plavni: SpriteGenerator = {
       outline: { mode: 'outer', drop: 2 },
       selective: { lit: 'vanish' },
     });
+    if (anim === 'wet') wade(buffer, PLAVNI_GROUND, `plavni.${variant ?? 'a'}`, ['grass']);
   },
 };
 

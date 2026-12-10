@@ -3,7 +3,8 @@
 // alone (a free slot), `set` the net strung between them under a dark cord with cork floats, a 3-px diagonal mesh (`netMesh`) going
 // down into the water, `catch` (ready to haul) the floats pulled under in the middle and 2–3 silver glints of fish.
 // Seen from the bank a little from above; the water under the waterline is the render's (M5-14), so only what stands
-// above it is drawn. 40×20, pivot = the waterline row's bottom-left. Ramps: wood, plaster, silt (≤ 4, a prop).
+// above it is drawn. 40×20, pivot = the waterline row's bottom-left. Ramps: wood, plaster, silt, gold (the full net's
+// float glint; ≤ 4, a prop).
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { netMesh } from '../../lib/recipes-luh-yard.ts';
@@ -54,6 +55,14 @@ const net: SpriteGenerator = {
         (x) => !(state === 'catch' && ropeAt(x) > wl - 9),
       );
       if (state === 'catch') {
+        // The float by the middle stake catches the light (M5-21 Б3, art-director M5-17): gold 4 with a gold 5 glint
+        // over it — the one mark of a full net that reads at a glance (gold = take, ADR 014).
+        const floats: number[] = [];
+        for (let x = x0; x <= x1; x++) if ((x - x0) % 5 === 2 && ropeAt(x) <= wl - 9) floats.push(x);
+        const mid = STAKES[1]?.[0] ?? 19;
+        const gx = floats.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a), floats[0] ?? mid);
+        p.set(gx, ropeAt(gx) - 1, 'gold', 4);
+        p.set(gx, ropeAt(gx) - 2, 'gold', 5);
         // Two or three silver glints of fish caught in the mesh (plaster 4, a plaster 3 body px), no more.
         for (const [fx, fy] of [
           [11, wl - 3],

@@ -225,6 +225,11 @@ export interface Prop {
   readonly noPool?: true;
   /** A chimney: smoke rises from its mouth (plan M2-11, render fx/smoke.ts). */
   readonly smoke?: SmokeVent;
+  /**
+   * Land 2 at the flood (M5-21 Б3): `wade` — the prop stands in the water: its `<sprite>/wet/NN` frames (the foot under
+   * a rippled waterline) and no shadow; `under` — a low plant the flood covers: hidden.
+   */
+  readonly flood?: 'wade' | 'under';
   readonly plot?: Plot;
 }
 

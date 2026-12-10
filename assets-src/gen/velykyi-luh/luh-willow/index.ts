@@ -6,11 +6,12 @@
 // leaves' silvery backs); since the M5-14 review the lit leaves are grass 4 (a greener, denser crown), three lit shoots
 // over the head, the trunk a wood tone darker; shoot tips wood 3 or reed 2. 2 rows of dark
 // AO (ink 2) at the trunk's foot. 56×64, pivot at the foot; five sway frames (trunk and head still, the fan leaning
-// more toward its top); cast shadow lower right.
+// more toward its top); cast shadow lower right. `wet`: the same frames standing in the flood (`wade`: the foot under a
+// rippled waterline, a 1-px ripple, no cast shadow — M5-21 Б3).
 import { castShadow, compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { lean, SWAY_SHIFTS, swayed } from '../../lib/recipes-plants.ts';
-import { hashAt } from '../../lib/recipes-luh.ts';
+import { hashAt, wade } from '../../lib/recipes-luh.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = 56;
@@ -125,10 +126,10 @@ const luhWillow: SpriteGenerator = {
   atlas: 'velykyi-luh',
   id: 'luh-willow',
   size: { w: W, h: H },
-  frames: { idle: SWAY_SHIFTS.length },
+  frames: { idle: SWAY_SHIFTS.length, wet: SWAY_SHIFTS.length },
   layers: ['shadow'],
   anchor: { x: CX / W, y: (LUH_WILLOW_GROUND + 1) / H },
-  generate(_rng, { frame, buffer, layers, rampSize }) {
+  generate(_rng, { anim, frame, buffer, layers, rampSize }) {
     const shift = SWAY_SHIFTS[frame] ?? 0;
     const wood = new Plot();
     trunkAndHead(wood);
@@ -145,6 +146,10 @@ const luhWillow: SpriteGenerator = {
       selective: { lit: 'vanish' },
     });
     compose(buffer, [swayed(fan, shift, profile).part(2, 2)], rampSize, { light: false, occlusion: false });
+    if (anim === 'wet') {
+      wade(buffer, LUH_WILLOW_GROUND, 'luh-willow');
+      return;
+    }
     if (layers.shadow) {
       castShadow(layers.shadow, { x0: CX, x1: CX + 22, groundY: LUH_WILLOW_GROUND, reach: 12, depth: 6 });
     }

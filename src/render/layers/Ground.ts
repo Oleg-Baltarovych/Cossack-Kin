@@ -114,7 +114,7 @@ const TILE_VARIANTS: Readonly<Record<GroundTile, readonly string[]>> = {
   'flood-sheet-end': ['flood.sheet-end'],
   'flood-lip-end': ['flood.lip-end'],
   'sedge-edge': ['luh-ground.sedge-edge', 'luh-ground.sedge-edge-b'],
-  'island-shore': ['luh-ground.island-shore'],
+  'island-shore': ['luh-ground.island-shore', 'luh-ground.island-shore-b', 'luh-ground.island-shore-c'],
   'island-shore-head': ['luh-ground.island-shore-head'],
   'flood-cap': ['flood.cap'],
   'sedge-end': ['luh-ground.sedge-end'],
@@ -136,16 +136,22 @@ export function tileFrame(tile: GroundTile, col: number, row: number, water: Wat
   return `${pick.replace(WATER_SLOT, water)}/idle/00`;
 }
 
-/** Land 2's bank strip end (M5-14 re-review): one slice per row, a half round SHORE_CAP px deep. */
-const SHORE_CAP = 8;
 /**
- * How far row `r` of a strip stops short of its end, the strip's body being rows `top`…`h - 1`: 0 mid-body, `cap` at
- * its top and bottom rows; the rows over the water above the body take the top row's inset.
+ * Land 2's bank strip end (M5-21 Б3, art-director M5-14 re-review: a rounded cap read as a blunt pill on the flood): it
+ * tapers in SHORE_STEPS steps of SHORE_STEP px, a spit sinking into the water.
  */
-export function shoreInset(r: number, top: number, h: number, cap: number): number {
-  const half = (h - top) / 2;
-  const t = Math.min(1, Math.abs(Math.max(r, top) + 0.5 - top - half) / half);
-  return Math.round(cap * (1 - Math.sqrt(1 - t * t)));
+const SHORE_STEP = 8;
+const SHORE_STEPS = 3;
+/**
+ * How far row `r` of a strip stops short of its end, the strip's body being rows `top`…`h - 1` split into `steps` bands
+ * top to bottom: the bottom band runs to the end, each band above stops `step` px sooner, a band's first row 1 px more
+ * (the step's corner rounded); the rows over the water above the body take the top row's inset.
+ */
+export function shoreInset(r: number, top: number, h: number, step: number, steps: number): number {
+  const row = Math.max(r, top) - top;
+  const band = Math.min(steps - 1, Math.floor((row * steps) / (h - top)));
+  const first = Math.ceil((band * (h - top)) / steps) === row;
+  return (steps - 1 - band) * step + (first ? 1 : 0);
 }
 
 /** Shimmer frames of land 2's water tiles (channel, bank, flood: 4 frames, only water px move) and their rate. */
@@ -234,7 +240,9 @@ export function createGroundLayer({
         shadows.addChild(shadow);
       }
       props.addChild(sprite);
-      return { prop: p, sprite, shadow, anim };
+      // A prop that wades in the flood (land 2, M5-21 Б3): the same frames with the foot under the water (`wet`).
+      const wet = p.flood === 'wade' ? frameList(p.sprite, 'wet', Math.max(1, count)) : null;
+      return { prop: p, sprite, shadow, anim, wet, still: sprite.texture };
     });
     /** A building's own sprites (not its variant add-ons or day-only life): what an outline wraps. */
     const ownerOf = new Map<Sprite, PlotBuilding>();
@@ -427,13 +435,14 @@ export function createGroundLayer({
         const x1 = Math.min(width, riverRowEnd(river, river.rows - 1));
         for (let x = river.x0; x < x1; x += shore.width) {
           const w = Math.min(shore.width, x1 - x);
-          if (river.shore === 'luh-bank' && x + shore.width >= x1) {
-            // Land 2 (M5-14 re-review): the strip's end is rounded row by row, not a cut rectangle on the water. The
-            // cut textures have no anchor: the slices sit as the anchored full tiles do (body from the waterline row).
+          if (river.shore === 'luh-bank' && x + shore.width > x1 - (SHORE_STEPS - 1) * SHORE_STEP - 1) {
+            // Land 2 (M5-14 re-review, M5-21 Б3): the strip's end tapers row by row (it may start in the tile before
+            // the last), not a cut rectangle on the water. The cut textures have no anchor: the slices sit as the
+            // anchored full tiles do (body from the waterline row).
             const f = shore.frame;
             const top = Math.round((shore.defaultAnchor?.y ?? 0) * f.height);
             for (let r = 0; r < f.height; r++) {
-              const cw = w - shoreInset(r, top, f.height, Math.min(SHORE_CAP, w));
+              const cw = Math.min(w, x1 - x - shoreInset(r, top, f.height, SHORE_STEP, SHORE_STEPS));
               if (cw <= 0) continue;
               const cut = new Texture({ source: shore.source, frame: new Rectangle(f.x, f.y + r, cw, 1) });
               shoreCap.push(cut);
@@ -522,10 +531,14 @@ export function createGroundLayer({
         // Day-only life (bees) is out by day and never under «менше руху».
         const still = lessMotion();
         const daylight = !still && emissiveLevel(cycle) < DAYTIME_PROPS.maxEmissive;
-        for (const { prop, sprite, shadow, anim } of placed) {
-          const shown = plotShown(prop.plot, scene.tiers, scene.variants) && (prop.daytime !== true || daylight);
+        const flooded = water === 'flood';
+        for (const { prop, sprite, shadow, anim, wet, still: rest } of placed) {
+          const drowned = flooded && prop.flood === 'under';
+          const shown =
+            !drowned && plotShown(prop.plot, scene.tiers, scene.variants) && (prop.daytime !== true || daylight);
           sprite.visible = shown;
-          if (shadow) shadow.visible = shown;
+          // No cast shadow on the water (M5-21 Б3).
+          if (shadow) shadow.visible = shown && !(flooded && prop.flood !== undefined);
           if (!shown) continue;
           // A building popping in (M2-12, Q5): scaled about its pivot to a whole-px size (rows/columns repeat under
           // nearest sampling); a lifted part (sails) rides up with the grown building.
@@ -536,10 +549,14 @@ export function createGroundLayer({
             sprite.y = horizon + prop.ground - Math.round((prop.lift ?? 0) * k);
           }
           const a = prop.animate;
-          if (!a || anim.length === 0) continue;
+          const frames = flooded && wet ? wet : anim;
+          if (!a || frames.length === 0) {
+            if (wet) sprite.texture = (flooded ? wet[0] : rest) ?? rest;
+            continue;
+          }
           const index =
             a.kind === 'sway' ? swayFrame(ambient, a, scene.wind, still) : cycleFrame(ambient, a, scene.wind);
-          const texture = anim[index];
+          const texture = frames[index];
           if (texture) sprite.texture = texture;
         }
         const shade = cloudShadowLevel(cycle);
