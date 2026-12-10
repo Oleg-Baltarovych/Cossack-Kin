@@ -47,8 +47,8 @@
   "ui.raids.againPower": "Too little power for this raid",
   "ui.raids.claimAll": "Collect all · {count}",
   "ui.raids.claimAllLabel": {
-    "one": "Collect all: {count} squad",
-    "other": "Collect all: {count} squads"
+    "one": "Collect all · {count} squad",
+    "other": "Collect all · {count} squads"
   },
   "ui.raids.saidOff": "Squad {n} set off: {where}",
   "ui.raids.saidBack": "Squad {n} is back: {where}",

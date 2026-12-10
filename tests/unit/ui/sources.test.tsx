@@ -186,12 +186,15 @@ describe('«Харч» and «Оборона» explained (UI-09 + review)', () =>
 
   it('«Харч»: produced → food places + kurin places = the hire limit, and why the hire can or cannot take more', async () => {
     const base = late();
-    const s: GameState = {
+    const kurins: GameState = {
       ...base,
       village: { ...land1(base.village), sichLevels: { ...base.village.sichLevels, kurins: 4 } },
     };
+    // Within the limit, a few places free: the status line says how many (over it, see the M5-21 case below).
+    const s: GameState = { ...kurins, army: { infantry: Math.max(0, kharchView(kurins).hireLimit - 3) } };
     mount(s);
     const v = kharchView(s);
+    expect(v.overLimit).toBe(false);
     const chip = kharchChip();
     chip.focus();
     fireEvent.click(chip);
@@ -203,13 +206,10 @@ describe('«Харч» and «Оборона» explained (UI-09 + review)', () =>
     expect(v.kurinPlaces).toBeGreaterThan(0);
     expect(row('kurinPlaces')).toBe(`Місця в куренях+${num(v.kurinPlaces)}`);
     expect(row('limit')).toBe(`Ліміт найму${t('uk', 'ui.hud.kharch.cossacks', { count: v.hireLimit })}`);
-    expect(row('status')).toBe(
-      v.freePlaces > 0
-        ? t('uk', 'ui.hud.kharch.canHire', { count: v.freePlaces })
-        : t('uk', 'ui.hud.kharch.full', { count: v.hireLimit }),
-    );
-    // The «one more place» line only when every place is taken.
-    expect(dialog.querySelector('[data-row="next"]') !== null).toBe(v.freePlaces === 0);
+    expect(row('status')).toBe(t('uk', 'ui.hud.kharch.canHire', { count: v.freePlaces }));
+    // The «one more place» line only when every place is taken; no over-the-limit rows.
+    expect(dialog.querySelector('[data-row="next"]')).toBeNull();
+    expect(dialog.querySelector('[data-row="over"]')).toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(chip);
@@ -235,6 +235,51 @@ describe('«Харч» and «Оборона» explained (UI-09 + review)', () =>
     fireEvent.click(within(dialog).getByRole('button', { name: 'Закрити' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(chip);
+  });
+
+  // M5-21 #2: an army carried into a new land (SPEC §3.6) over a limit of 0 — the numbers stay honest («40/0»), the
+  // kharch face is marked short (crimson on wood 0 + its icon, ADR 014) and named so; the window says why.
+  it('more Cossacks than places: the kharch face is marked short, the window says the army came along', async () => {
+    const base = late();
+    const s: GameState = {
+      ...base,
+      // No food building and no kurin: a limit of 0, like the first moment in a land the kin just moved to.
+      village: {
+        ...land1(base.village),
+        levels: { ...land1(base.village).levels, field: 0, garden: 0, apiary: 0, windmill: 0 },
+        sichLevels: { ...base.village.sichLevels, kurins: 0 },
+      },
+      army: { infantry: 40 },
+    };
+    const v = kharchView(s);
+    expect([v.overLimit, v.hireLimit]).toEqual([true, 0]);
+    mount(s);
+    const chip = kharchChip();
+    expect(chip.textContent).toContain(t('uk', 'ui.hud.kharchShort', { value: num(v.produced) }));
+    const face = chip.querySelector('[data-short]');
+    // Not by colour alone: the face carries «!» (SPEC §6.8).
+    expect(face?.textContent).toBe('0!');
+    fireEvent.click(chip);
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.hud.kharch.title') });
+    expect((await within(dialog).findByText(t('uk', 'ui.hud.kharch.carried'))).dataset.row).toBe('over');
+    const row = (name: string) => dialog.querySelector(`[data-row="${name}"]`)?.textContent;
+    expect(row('army')).toBe(`${t('uk', 'ui.hud.kharch.army')}${num(40)}`);
+    expect(row('missing')).toBe(t('uk', 'ui.hud.kharch.missing', { value: num(v.missing) }));
+    // One status, not two: «Місць ще немає» gives way to the carried line.
+    expect(row('status')).toBeUndefined();
+    // «One more place» would be false: the next place goes to a Cossack already here.
+    expect(dialog.querySelector('[data-row="next"]')).toBeNull();
+  });
+
+  it('every place taken, none over: no shortage mark, no «came along» line', async () => {
+    const base = late();
+    mount({ ...base, army: { infantry: kharchView(base).hireLimit } });
+    const chip = kharchChip();
+    expect(chip.querySelector('[data-short]')).toBeNull();
+    fireEvent.click(chip);
+    const dialog = screen.getByRole('dialog', { name: t('uk', 'ui.hud.kharch.title') });
+    await within(dialog).findByText(t('uk', 'ui.hud.kharch.produced'));
+    expect(dialog.querySelector('[data-row="over"]')).toBeNull();
   });
 
   it('«До хутора» closes the window and opens «Хутір»', async () => {

@@ -112,6 +112,11 @@
   "ui.nets.ready": "The net is full",
   "ui.nets.haul": "Haul",
   "ui.nets.haulLabel": "Haul net {n}: catch {catch}, +{ducats}",
+  "ui.nets.haulAll": "Haul all · {count}",
+  "ui.nets.haulAllLabel": {
+    "one": "Haul all · {count} net",
+    "other": "Haul all · {count} nets"
+  },
   "ui.nets.honest": "A haul is a spot and a spell of fishing. The catch and ducats are counted when you set the net: a flood mid-haul will not add to them.",
   "ui.nets.next.3": "At catch {value}: the flood, the richest water",
   "ui.nets.saidSet": "Net {n} is in the water: {tone}.",

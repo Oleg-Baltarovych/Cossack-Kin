@@ -20,7 +20,9 @@ type Action = PrestigeAction | NetsAction;
 
 /** The reducer of the action's group (the digests were recorded through the single `applyAction`). */
 const run = (s: GameState, a: Action, now: number): ActionResult =>
-  a.type === 'setNets' || a.type === 'haulNets' ? applyNets(s, a, now) : applyPrestige(s, a, now);
+  a.type === 'setNets' || a.type === 'haulNets' || a.type === 'haulAllNets'
+    ? applyNets(s, a, now)
+    : applyPrestige(s, a, now);
 
 const digest = (r: ActionResult): string =>
   createHash('sha256')

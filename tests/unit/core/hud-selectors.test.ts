@@ -100,6 +100,30 @@ describe('kharchView — «Харч» explained (UI-09, SPEC §3.0: kharch only 
       0,
     );
   });
+
+  // M5-21 #2: the army is a carry of the move (SPEC §3.6), the limit is the new land's — «40/0» is honest; the chip
+  // marks it and the window says why, from this one flag.
+  it('over the limit only while the Cossacks outnumber the places (an army carried into a land with no kharch)', () => {
+    const s = makeState({ levels: { field: 40 }, sich: { kurins: 2 } });
+    const limit = kharchView(s).hireLimit;
+    const at = makeState({ levels: { field: 40 }, sich: { kurins: 2 }, infantry: limit });
+    const over = makeState({ levels: { field: 40 }, sich: { kurins: 2 }, infantry: limit + 1 });
+    expect(kharchView(at).overLimit).toBe(false);
+    expect(kharchView(over).overLimit).toBe(true);
+    expect(kharchView(makeState()).overLimit).toBe(false);
+    const carried = makeState({ infantry: 40 });
+    expect(kharchView(carried).hireLimit).toBe(0);
+    expect(kharchView(carried).overLimit).toBe(true);
+    // `missing`: the kharch the whole army still needs (its food places past the kurins' — 0 within the limit).
+    expect(kharchView(carried).missing).toBe(40 * FOOD.kharchPerCossack);
+    expect(kharchView(at).missing).toBe(0);
+    const o = kharchView(over);
+    expect(o.missing).toBe((o.cossacks - o.kurinPlaces) * FOOD.kharchPerCossack - o.produced);
+    expect(o.missing).toBeGreaterThan(0);
+    expect(o.missing).toBeLessThanOrEqual(FOOD.kharchPerCossack);
+    // The HUD chip reads the same flag from its own view.
+    expect([hudView(at).overLimit, hudView(over).overLimit, hudView(carried).overLimit]).toEqual([false, true, true]);
+  });
 });
 
 describe('defenceView — «Оборона» explained (UI-09)', () => {

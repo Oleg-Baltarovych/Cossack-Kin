@@ -224,8 +224,17 @@ export type LegacyAmount =
     }
   /** «Тиха пристань»: the offline cap in seconds (`meter`). */
   | { readonly unit: 'offlineCapSec'; readonly now: number; readonly after: number | null }
-  /** «Скриня предків»: the purse `land` begins with after a move (the next land; with none, this one). */
-  | { readonly unit: 'startDucats'; readonly land: VillageId; readonly now: Big; readonly after: Big | null }
+  /**
+   * «Скриня предків»: the purse `land` begins with after a move — the next land (`toNext`); with none yet (Q9), this one,
+   * counted as the move to a next land would (the card says «with the move», never a start that already happened).
+   */
+  | {
+      readonly unit: 'startDucats';
+      readonly land: VillageId;
+      readonly toNext: boolean;
+      readonly now: Big;
+      readonly after: Big | null;
+    }
   /** «Господар»: seconds between purchases (null now: no rank yet). */
   | { readonly unit: 'autoBuySec'; readonly now: number | null; readonly after: number | null };
 
@@ -281,9 +290,17 @@ export function legacyRowView(state: GameState, id: LegacyNodeId): LegacyRowView
     case 'startDucats': {
       // The action's own purse (`startPurse`), on the state now and on the state the rank leaves.
       const here = landOf(state.village.id);
-      const land = nextLand(here) ?? here;
+      const next = nextLand(here);
+      const land = next ?? here;
       const after = to === null ? null : startPurse({ ...state, legacyTree: { ...state.legacyTree, [id]: to } }, land);
-      return { ...base, unit: 'startDucats', land: land.id, now: startPurse(state, land), after };
+      return {
+        ...base,
+        unit: 'startDucats',
+        land: land.id,
+        toNext: next !== null,
+        now: startPurse(state, land),
+        after,
+      };
     }
     case 'autoBuy':
       return {

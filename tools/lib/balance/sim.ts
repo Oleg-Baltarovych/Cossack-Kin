@@ -604,6 +604,7 @@ export function simulate(options: SimOptions): SimResult {
         return applyPrestige(state, action satisfies PrestigeAction, t);
       case 'setNets':
       case 'haulNets':
+      case 'haulAllNets':
         return applyNets(state, action satisfies NetsAction, t);
       default:
         return applyAction(state, action, t);

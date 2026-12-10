@@ -95,7 +95,8 @@ function HudButton({
   chip,
   onOpen,
 }: {
-  readonly parts: readonly { readonly icon: IconName; readonly shown: string }[];
+  /** `short`: a shortage the player must act on — crimson on a sunken wood-0 face beside its icon (ADR 014). */
+  readonly parts: readonly { readonly icon: IconName; readonly shown: string; readonly short?: boolean }[];
   readonly name: string;
   readonly chip: string;
   readonly onOpen: () => void;
@@ -106,7 +107,7 @@ function HudButton({
         {parts.map((p) => (
           <span key={p.icon} className={styles.part}>
             <Icon id={p.icon} />
-            <span className={styles.face} aria-hidden="true">
+            <span className={styles.face} aria-hidden="true" data-short={p.short ? '' : undefined}>
               {p.shown}
             </span>
           </span>
@@ -200,12 +201,21 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           <HudButton
             chip="kharch"
             parts={[
-              { icon: 'kharch', shown: short(Big.from(v.kharch)) },
+              // An army carried into a new land (SPEC §3.6) outnumbers its places: «40/0» stays honest, the kharch is
+              // marked short and the window says why (M5-21 #2).
+              {
+                icon: 'kharch',
+                // Not by colour alone (SPEC §6.8): «0!» — the mark is text, the name says «бракує».
+                shown: v.overLimit
+                  ? t('ui.hud.shortMark', { value: short(Big.from(v.kharch)) })
+                  : short(Big.from(v.kharch)),
+                short: v.overLimit,
+              },
               { icon: 'cossack', shown: t('ui.hud.count', { count: v.cossacks, max: v.maxCossacks }) },
             ]}
             name={t('ui.hud.explainLabel', {
               what: t('ui.hud.kharchCossacks', {
-                kharch: t('ui.hud.kharch', { value: num(v.kharch) }),
+                kharch: t(v.overLimit ? 'ui.hud.kharchShort' : 'ui.hud.kharch', { value: num(v.kharch) }),
                 cossacks: t('ui.hud.cossacks', { count: v.cossacks, max: v.maxCossacks }),
               }),
             })}

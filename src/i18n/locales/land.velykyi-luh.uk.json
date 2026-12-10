@@ -116,6 +116,13 @@
   "ui.nets.ready": "Сіть повна",
   "ui.nets.haul": "Витягти",
   "ui.nets.haulLabel": "Витягти сіть {n}: улов {catch}, +{ducats}",
+  "ui.nets.haulAll": "Витягти все · {count}",
+  "ui.nets.haulAllLabel": {
+    "one": "Витягти все · {count} сіть",
+    "few": "Витягти все · {count} сіті",
+    "many": "Витягти все · {count} сітей",
+    "other": "Витягти все · {count} сіті"
+  },
   "ui.nets.honest": "Тоня — місце й час лову. Улов і дукати рахуються, коли ставиш сіть: повінь посеред тоні їх не збільшить.",
   "ui.nets.next.3": "З уловом {value} — повінь: найбагатша вода",
   "ui.nets.saidSet": "Сіть {n} у воді: {tone}.",

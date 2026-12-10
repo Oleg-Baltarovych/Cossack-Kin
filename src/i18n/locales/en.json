@@ -68,6 +68,8 @@
   "ui.hud.perSec": "+{value}/s",
   "ui.hud.cossacks": "Cossacks {count}/{max}",
   "ui.hud.kharch": "Food {value}",
+  "ui.hud.kharchShort": "Food {value} — too little for the army",
+  "ui.hud.shortMark": "{value}!",
   "ui.hud.defence": "Defence +{value}%",
   "ui.hud.wind": "Wind: {wind}",
   "ui.hud.gear": "Settings",

@@ -76,7 +76,7 @@
     "other": "Рід отримає {count} клейнода"
   },
   "legacy.chest.next": "Край «{land}» почнеш з {value}",
-  "legacy.chest.here": "Наступного краю ще нема: край «{land}» почався б з {value}",
+  "legacy.chest.here": "З переселенням у наступний край почнеш з {value}",
   "kray.legacy.title": "Родове дерево",
   "kray.legacy.intro": "Клейноди — на вузли дерева: кожен ранг лишається з родом у кожному краї.",
   "kray.legacy.regalia": {
@@ -94,6 +94,8 @@
   "kray.legacy.block.regalia": "Бракує клейнодів",
   "kray.legacy.amount.startDucats": "Старт краю «{land}»: {value}",
   "kray.legacy.amount.startDucats.change": "Старт краю «{land}»: {now} → {after}",
+  "kray.legacy.amount.startDucatsMove": "Старт наступного краю: {value}",
+  "kray.legacy.amount.startDucatsMove.change": "Старт наступного краю: {now} → {after}",
   "kray.legacy.amount.autoBuy": "Між купівлями: {value}",
   "kray.legacy.amount.autoBuy.change": "Між купівлями: {now} → {after}",
   "kray.legacy.autoBuy.never": "не купує",
@@ -120,5 +122,8 @@
   "kray.lands.view": "Подивитися",
   "kray.lands.viewLabel": "Подивитися на землю: {name}",
   "kray.view.note": "Земля роду така, як була в день Розквіту. Лише подивитися.",
-  "kray.view.back": "Повернутися"
+  "kray.view.back": "Повернутися",
+  "ui.hud.kharch.carried": "Військо прийшло з тобою; найм стоїть, доки харч не наздожене.",
+  "ui.hud.kharch.army": "Козаків",
+  "ui.hud.kharch.missing": "Ще {value} харчу — і все військо матиме місце."
 }

@@ -48,4 +48,18 @@ body,
     inset var(--px) var(--px) 0 var(--ui-bevel-hi), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-lo);
   --ui-sunken:
     inset var(--px) var(--px) 0 var(--ui-bevel-lo), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-hi);
+  /* The « · » separator's box (skin `dotSep`; three cells less two half-cell word spacings = 2em on Windows) with room
+     for Linux Chromium's whole-px glyphs (10.667 → 11, ≤ 1 css px each; ui.md «Linux Chromium»; M5-15, M5-21 #14): one
+     width for every « · » list — Android WebView rasterises like Linux. `em` resolves where it is used. */
+  --dot-w: calc(2em + 4 * var(--px));
+}
+
+/* The land view's warm vignette (LandView.tsx, M5-21): the frame's oak at its edges, a quarter lighter at night so the
+   night's navy darkens, not turns mauve. Static; a token here because the view's chunk has no sheet of its own. */
+:root {
+  --view-vignette: 60%;
+}
+
+html[data-phase='night'] {
+  --view-vignette: 45%;
 }

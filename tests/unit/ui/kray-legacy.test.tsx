@@ -97,6 +97,15 @@ describe('«Родове дерево» (M5-16)', () => {
     expect(text).not.toMatch(/\/с/u);
   });
 
+  // M5-21 #24: land 2 is the last land (Q9) — the chest's card says the next land's start, never «Старт краю «Великий
+  // Луг»» (a start that already happened).
+  it('in the last land the chest promises the next land’s start, not this land’s', async () => {
+    mount(fresh2(60));
+    await openKray();
+    expect(card('chest').textContent).toMatch(/Старт наступного краю: .+ → .+/u);
+    expect(card('chest').textContent).not.toContain('Великий Луг');
+  });
+
   it('with income: the share, then the income per second «now → after»; the other nodes their own lines', async () => {
     const s = bloomed(2, { chest: 0 });
     mount({ ...s, legacyTree: {}, currencies: { ...s.currencies, regalia: 60 } });

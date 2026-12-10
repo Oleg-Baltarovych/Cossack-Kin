@@ -69,9 +69,12 @@ const netsOf = (s: GameState): NetsState => {
 };
 type Action = CoreAction | NetsAction;
 const act = (s: GameState, a: Action, now = s.time.lastSeen) =>
-  a.type === 'setNets' || a.type === 'haulNets' ? applyNets(s, a, now) : applyAction(s, a, now);
+  a.type === 'setNets' || a.type === 'haulNets' || a.type === 'haulAllNets'
+    ? applyNets(s, a, now)
+    : applyAction(s, a, now);
 const set = (slot: number, tone: ToneId): Action => ({ type: 'setNets', slot, tone });
 const haul = (slot: number): Action => ({ type: 'haulNets', slot });
+const HAUL_ALL: Action = { type: 'haulAllNets' };
 const rejected = (events: readonly GameEvent[]) =>
   events.flatMap((e) => (e.type === 'ActionRejected' ? [e.reason] : []));
 const ofType = <K extends GameEvent['type']>(events: readonly GameEvent[], type: K) =>
@@ -172,6 +175,79 @@ describe('setNets / haulNets (SPEC §3.7: nothing rolled; preview = grant)', () 
         { type: 'NetsHauled', slot: 0, tone: id, catch: pre.catch, ducats: pre.ducats },
       ]);
     }
+  });
+
+  // M5-21 #16: «Витягти все · N» — one action, the mirror of the raids' «Забрати все».
+  it('haulAllNets: every ready net in slot order in one action — Σ ducats, Σ catch, one NetsHauled each', () => {
+    for (const seed of [3, 8, 21]) {
+      const s = luh(seed, { catchTotal: STEP2 + 1 });
+      const a = act(act(s, set(0, 'h1')).state, set(1, 'h2'));
+      const nets = netsOf(a.state).slots.map((x) => (x.kind === 'set' ? x.net : null));
+      const [n0, n1] = nets;
+      if (!n0 || !n1) throw new Error('test setup: both nets must stand');
+      const back = advance(a.state, Math.max(n0.until, n1.until) + SEC).state;
+      const h = act(back, HAUL_ALL);
+      expect(rejected(h.events)).toEqual([]);
+      expect(ofType(h.events, 'NetsHauled')).toEqual([
+        { type: 'NetsHauled', slot: 0, tone: 'h1', catch: n0.catch, ducats: n0.ducats },
+        { type: 'NetsHauled', slot: 1, tone: 'h2', catch: n1.catch, ducats: n1.ducats },
+      ]);
+      expect(h.state.currencies.ducats.eq(back.currencies.ducats.add(n0.ducats).add(n1.ducats))).toBe(true);
+      expect(h.state.village.lifetimeDucats.eq(back.village.lifetimeDucats.add(n0.ducats).add(n1.ducats))).toBe(true);
+      expect(netsOf(h.state).catchTotal).toBe(STEP2 + 1 + n0.catch + n1.catch);
+      expect(netsOf(h.state).slots.slice(0, 2)).toEqual([{ kind: 'idle' }, { kind: 'idle' }]);
+      expect(h.state.stats.netsHauled).toBe(2);
+      // The same as two hauls one after the other at the same moment: state and events.
+      const one = act(back, haul(0));
+      const two = act(one.state, haul(1));
+      expect(h.state).toEqual(two.state);
+      expect(h.events).toEqual([...one.events, ...two.events]);
+    }
+  });
+
+  it('haulAllNets: one ready net = its haul; none ready (idle or still in the water) is refused, nothing changes', () => {
+    const s = luh(5, { catchTotal: STEP2 + 1 });
+    const a = act(act(s, set(0, 'h1')).state, set(1, 'h4'));
+    const n0 = netsOf(a.state).slots[0];
+    if (n0?.kind !== 'set') throw new Error('test setup: net 0 must stand');
+    const back = advance(a.state, n0.net.until + SEC).state;
+    expect(
+      netsOf(back)
+        .slots.map((x) => x.kind)
+        .slice(0, 2),
+    ).toEqual(['ready', 'set']);
+    const all = act(back, HAUL_ALL);
+    const single = act(back, haul(0));
+    expect(all.state).toEqual(single.state);
+    expect(all.events).toEqual(single.events);
+    const none = act(a.state, HAUL_ALL);
+    expect(rejected(none.events)).toEqual(['notReady']);
+    expect(none.state).toEqual(advance(a.state, a.state.time.lastSeen).state);
+    expect(rejected(act(createInitialState({ seed: 1, now: T0 }), HAUL_ALL).events)).toEqual(['locked']);
+  });
+
+  it('haulAllNets: the first haul opens the flood — WaterChanged once, the second net hauled in it as by itself', () => {
+    for (let seed = 1; seed < 400; seed += 1) {
+      const s = luh(seed, { catchTotal: STEP3 - 0.01 });
+      const a = act(act(s, set(0, 'h1')).state, set(1, 'h1'));
+      const done = advance(a.state, a.state.time.lastSeen + tone('h1').durationSec * SEC).state;
+      if (waterAt(seed, done.time.lastSeen, 3) !== 'flood') continue;
+      expect(
+        netsOf(done)
+          .slots.map((x) => x.kind)
+          .slice(0, 2),
+      ).toEqual(['ready', 'ready']);
+      const h = act(done, HAUL_ALL);
+      expect(ofType(h.events, 'WaterChanged')).toEqual([
+        { type: 'WaterChanged', at: done.time.lastSeen, from: 'high', to: 'flood' },
+      ]);
+      const one = act(done, haul(0));
+      const two = act(one.state, haul(1));
+      expect(h.state).toEqual(two.state);
+      expect(h.events).toEqual([...one.events, ...two.events]);
+      return;
+    }
+    throw new Error('test setup: no seed with a flood at the haul');
   });
 
   it('the catch is the integral of the water over the тоня × catchPerHour (checked minute by minute)', () => {

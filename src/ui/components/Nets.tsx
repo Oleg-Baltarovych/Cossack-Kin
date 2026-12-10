@@ -11,13 +11,14 @@
 //   set     the тоня, the time left (two units; seconds in the last minute), the fixed catch and ducats, the bar;
 //   ready   one line as a free net's: «Сіть N · тоня», «Сіть повна», and a compact «Витягти»;
 //   closed  a net the step has not opened: «Відкриється з уловом N».
-// «Поставити» and «Витягти» are the compact wood control in a 1-px gold rim: several can stand beside a quest's
-// «Забрати», so never solid gold (ui.md, the owner's rule of M5-16).
+// With both nets full, «Витягти все · N» in the head's line hauls them in one action (M5-21, the mirror of the raids'
+// «Забрати все · N»). «Поставити», «Витягти» and «Витягти все» are the compact wood control in a 1-px gold rim: several
+// can stand beside a quest's «Забрати», so never solid gold (ui.md, the owner's rule of M5-16).
 // The catch is fractional in the core (∫ water over the тоня): the UI rounds it — a net's to a tenth, the total down to
 // whole fish (a step never looks open before it is). Every number comes from the core's views (`netsView`,
 // `netSlotView`, `toneRowView`, `tonePreview`); the actions go through the lazy nets group (`applyNets`, ADR 020).
 // A card re-renders only when what it shows changes (the countdown text, as a raid card). A status line reads out a set,
-// a net that is full and a haul — never the countdown.
+// a net that is full and a haul (one line per change: «Витягти все» reads out the sum) — never the countdown.
 import '../../i18n/areas/land.velykyi-luh.ts';
 import { memo, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { NETS, TONE_IDS, type NetsStep, type ToneId } from '../../content/villages/velykyi-luh.ts';
@@ -36,7 +37,7 @@ import {
 import type { GameState } from '../../core/state.ts';
 import { applyNets } from '../../core/systems/village-mechanics/nets-actions.ts';
 import { countdownShown, formatCountdown } from '../../i18n/index.ts';
-import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
+import { sameView, useDispatchWith, useGame, useGameEvents } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import skin from '../skin.module.css';
 import { scrollerOf, scrollNearest } from '../scrollNearest.ts';
@@ -260,7 +261,7 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
         {v.tone !== null && <p className={raids.where}>{toneName(text, v.tone)}</p>}
         <p className={raids.quiet}>{fixed}</p>
         <div
-          className={[raids.bar, styles.bar].join(' ')}
+          className={raids.bar}
           role="progressbar"
           aria-label={text.t('ui.nets.water.bar')}
           aria-valuemin={0}
@@ -330,24 +331,37 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
   );
 });
 
-/** The read-out of a set, a net that came back full and a haul — each once, when it happens. */
+/**
+ * The read-out of a set, a net that came back full and a haul — each once, when it happens; the hauls of one change
+ * («Витягти все») as one sum.
+ */
 function useNetsNews(): { readonly id: number; readonly text: string } | null {
   const text = useText();
   const [said, setSaid] = useState<{ readonly id: number; readonly text: string } | null>(null);
-  useGameEvent(
+  useGameEvents(
     useCallback(
-      (e: GameEvent) => {
-        let line: string | null = null;
-        if (e.type === 'NetsSet') line = text.t('ui.nets.saidSet', { n: e.slot + 1, tone: toneName(text, e.tone) });
-        if (e.type === 'NetsReady') line = text.t('ui.nets.saidReady', { n: e.slot + 1 });
-        if (e.type === 'NetsHauled')
-          line = text.t('ui.nets.saidHauled', {
-            catch: text.num(shownCatch(e.catch)),
-            ducats: ducatsText(text, e.ducats),
-          });
-        if (line !== null) {
-          const said = line;
-          setSaid((p) => ({ id: (p?.id ?? 0) + 1, text: said }));
+      (events: readonly GameEvent[]) => {
+        const lines: string[] = [];
+        let hauled: { catch: number; ducats: Big } | null = null;
+        for (const e of events) {
+          if (e.type === 'NetsSet')
+            lines.push(text.t('ui.nets.saidSet', { n: e.slot + 1, tone: toneName(text, e.tone) }));
+          if (e.type === 'NetsReady') lines.push(text.t('ui.nets.saidReady', { n: e.slot + 1 }));
+          if (e.type === 'NetsHauled')
+            hauled = hauled
+              ? { catch: hauled.catch + e.catch, ducats: hauled.ducats.add(e.ducats) }
+              : { catch: e.catch, ducats: e.ducats };
+        }
+        if (hauled)
+          lines.push(
+            text.t('ui.nets.saidHauled', {
+              catch: text.num(shownCatch(hauled.catch)),
+              ducats: ducatsText(text, hauled.ducats),
+            }),
+          );
+        if (lines.length > 0) {
+          const line = lines.join(' ');
+          setSaid((p) => ({ id: (p?.id ?? 0) + 1, text: line }));
         }
       },
       [text],
@@ -370,6 +384,7 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
   const waterIn = useGame(selectWaterIn);
   const cards = useSlotCards();
   const said = useNetsNews();
+  const send = useDispatchWith();
 
   // The player's own press took its focused button away (a set, a haul): the focus stays in the block, no scroll.
   const refocus = useRef(false);
@@ -386,6 +401,7 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
   // Not a land of the nets (a state replaced under a mounted slot): nothing to show.
   if (view === null) return null;
   const next = nextStepNoted(view.step);
+  const ready = cards.filter((c) => c.v.kind === 'ready').length;
   return (
     <section
       ref={ref}
@@ -401,6 +417,21 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
         <span className={styles.total}>
           {text.t('ui.nets.catch', { value: text.num(shownTotal(view.catchTotal)), goal: text.num(view.goal) })}
         </span>
+        {/* Both nets full (M5-21): «Витягти все» in the head's line after the catch — no row of its own. */}
+        {ready >= 2 && (
+          <button
+            type="button"
+            className={styles.set}
+            data-haul-all=""
+            aria-label={text.t('ui.nets.haulAllLabel', { count: ready })}
+            onClick={(e) => {
+              if (document.activeElement === e.currentTarget) onOwnPress();
+              send((s, now) => applyNets(s, { type: 'haulAllNets' }, now));
+            }}
+          >
+            {text.t('ui.nets.haulAll', { count: ready })}
+          </button>
+        )}
       </div>
       <p className={styles.water} data-water={view.water}>
         {view.waterNext !== null && waterIn !== null

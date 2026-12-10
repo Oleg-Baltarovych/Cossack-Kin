@@ -47,10 +47,10 @@
   "ui.raids.againPower": "Замало сили для цього походу",
   "ui.raids.claimAll": "Забрати все · {count}",
   "ui.raids.claimAllLabel": {
-    "one": "Забрати все: {count} загін",
-    "few": "Забрати все: {count} загони",
-    "many": "Забрати все: {count} загонів",
-    "other": "Забрати все: {count} загону"
+    "one": "Забрати все · {count} загін",
+    "few": "Забрати все · {count} загони",
+    "many": "Забрати все · {count} загонів",
+    "other": "Забрати все · {count} загону"
   },
   "ui.raids.saidOff": "Загін {n} вирушив: {where}",
   "ui.raids.saidBack": "Загін {n} повернувся: {where}",

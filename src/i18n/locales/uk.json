@@ -70,6 +70,8 @@
   "ui.hud.perSec": "+{value}/с",
   "ui.hud.cossacks": "Козаки {count}/{max}",
   "ui.hud.kharch": "Харч {value}",
+  "ui.hud.kharchShort": "Харч {value} — бракує для війська",
+  "ui.hud.shortMark": "{value}!",
   "ui.hud.defence": "Оборона +{value}%",
   "ui.hud.wind": "Вітер: {wind}",
   "ui.hud.gear": "Налаштування",

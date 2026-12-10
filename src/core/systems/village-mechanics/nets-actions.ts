@@ -1,7 +1,7 @@
-// The nets' actions — a lazy action group (ADR 020, M5-08b): `applyNets` reduces `setNets` / `haulNets` through the one
-// action skeleton (`applyWith`), and `netPreview` (the preview is the grant) lives with them. The water, readiness and
-// the gate's parts stay in `nets.ts` (start chunk: `advance` and the save gate read them); nothing in the start chunk
-// imports this module (import-guard test).
+// The nets' actions — a lazy action group (ADR 020, M5-08b): `applyNets` reduces `setNets` / `haulNets` / `haulAllNets`
+// (M5-21) through the one action skeleton (`applyWith`), and `netPreview` (the preview is the grant) lives with them.
+// The water, readiness and the gate's parts stay in `nets.ts` (start chunk: `advance` and the save gate read them);
+// nothing in the start chunk imports this module (import-guard test).
 import type { ToneId } from '../../../content/villages/velykyi-luh.ts';
 import { applyWith, type ActionResult, type NetsAction } from '../../actions.ts';
 import type { GameEvent } from '../../events.ts';
@@ -132,6 +132,27 @@ export function haulNets(
   };
 }
 
+/**
+ * «Витягти все» (M5-21, the mirror of the raids' «Забрати все»): every ready net hauled in slot order, as many `haulNets`
+ * at the one moment. Refusals: `locked` — no nets in this land; `notReady` — no net is back.
+ */
+export function haulAllNets(state: GameState): { state: GameState; events: GameEvent[] } | 'locked' | 'notReady' {
+  const v = state.village;
+  if (!isNetsVillage(v)) return 'locked';
+  let s = state;
+  const events: GameEvent[] = [];
+  for (const [slot, x] of v.mechanic.slots.entries()) {
+    if (x.kind !== 'ready') continue;
+    const r = haulNets(s, slot);
+    // Unreachable: a ready slot of a land of the nets is always hauled (haulNets refuses only a land, slot or state
+    // this loop already checked) — the type, not the game, needs the branch.
+    if (typeof r === 'string') continue;
+    s = r.state;
+    events.push(...r.events);
+  }
+  return events.length === 0 ? 'notReady' : { state: s, events };
+}
+
 /** Applies a nets action at `now` through the one action skeleton (`applyWith`). */
 export function applyNets(state: GameState, a: NetsAction, now: number): ActionResult {
   return applyWith(state, now, a.type, (s) => {
@@ -140,6 +161,8 @@ export function applyNets(state: GameState, a: NetsAction, now: number): ActionR
         return setNets(s, a.slot, a.tone);
       case 'haulNets':
         return haulNets(s, a.slot);
+      case 'haulAllNets':
+        return haulAllNets(s);
     }
   });
 }
