@@ -40,6 +40,7 @@ paths:
 - Framing: horizon = `horizonRow(viewH, FRAMING)`; `FRAMING.windowTop` is measured — if the HUD height changes, re-measure (framing.spec) and re-check `clouds.test`.
 - Layers read the horizon from `LayerSize.horizon` (App's `horizonAt` = `horizonY(viewH)` − the world's lift, M5-21 Б3: a land on view at night), never call `horizonY` themselves — else a lifted world splits along the horizon.
 - A prop with `flood: 'wade'` needs `<sprite>/wet/NN` frames (same count as `idle`, generator `wade`); at the flood it shows them and no shadow, `flood: 'under'` hides it. Land 2's flood props are tagged by `inFlood` in the layout, not by hand.
+- Land 2's nets: Ground picks `luh-net.<look>` by the slot's kind (`NET_LOOK`: idle → empty, set → set, ready → catch) from core state, never by time; a set net keeps the water of its own start (the core fixed its catch then) — never draw a flood catch the core did not grant. The full net's gold float is a 2×2 gold 4/5 block in the frame, not a prop: it has no `@emissive` (no night glow; M9).
 - Smoke, pennants and boats: chimney mouth `smoke { dx, lift }` is read off the frame (`gen-life.test.ts`); boats carry their own rain film; carts are never mirrored (direction baked per variant); the bearer's cloth flies right (facing −1 → x = 1 − dx).
 
 ## Agents
