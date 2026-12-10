@@ -171,14 +171,14 @@ describe('the «Сіті» block (M5-17)', () => {
       }) as const;
     const both = withNets(
       { ...s0, story: { seen: [...s0.story.seen, ...LUH_BEATS] } },
-      { catchTotal: (NETS.steps[1]?.fromCatch ?? 0) + 1, slots: [net('h1', 2.5, 700), net('h2', 4.25, 1300)] },
+      { catchTotal: NETS.steps[1].fromCatch + 1, slots: [net('h1', 2.5, 700), net('h2', 4.25, 1300)] },
     );
     const { store, events } = mount(both);
     const all = await within(await block()).findByRole('button', { name: `Витягти все: 2${NBSP}сіті` });
     expect(all.textContent).toBe('Витягти все · 2');
     const before = store.getState();
     fireEvent.click(all);
-    expect(events.filter((e) => e.type === 'NetsHauled').map((e) => e.type === 'NetsHauled' && e.slot)).toEqual([0, 1]);
+    expect(events.flatMap((e) => (e.type === 'NetsHauled' ? [e.slot] : []))).toEqual([0, 1]);
     expect(netsOf(store.getState()).catchTotal).toBe(netsOf(before).catchTotal + 2.5 + 4.25);
     expect(store.getState().currencies.ducats.eq(before.currencies.ducats.add(2000))).toBe(true);
     expect(netsOf(store.getState()).slots.map((x) => x.kind)).toEqual(['idle', 'idle']);
