@@ -257,7 +257,7 @@ describe('back: «Забрати», «Ще раз», «Забрати все» (
     expect(within(block()).queryByRole('button', { name: /Забрати все/ })).toBeNull();
     one.view.unmount();
     const { store, sent } = mount(game({ slots: [back('m5'), back('m30'), IDLE] }));
-    const all = within(block()).getByRole('button', { name: `Забрати все: 2${NBSP}загони` });
+    const all = within(block()).getByRole('button', { name: `Забрати все · 2${NBSP}загони` });
     // The count is on the face too, and the button stands over the cards.
     expect(all.textContent).toBe('Забрати все · 2');
     expect(all.compareDocumentPosition(card(1)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

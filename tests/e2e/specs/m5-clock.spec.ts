@@ -260,7 +260,7 @@ test.describe('M5-21 nets: «Витягти все»', () => {
     await setVisibility(page, 'visible');
     await closeReturn(page);
     const before = await gameState(page);
-    const all = block.getByRole('button', { name: /^Витягти все: 2/u });
+    const all = block.getByRole('button', { name: /^Витягти все · 2/u });
     await expect(all).toHaveText('Витягти все · 2');
     await all.click();
     const after = await gameState(page);

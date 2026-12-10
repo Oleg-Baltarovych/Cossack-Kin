@@ -174,7 +174,7 @@ describe('the «Сіті» block (M5-17)', () => {
       { catchTotal: NETS.steps[1].fromCatch + 1, slots: [net('h1', 2.5, 700), net('h2', 4.25, 1300)] },
     );
     const { store, events } = mount(both);
-    const all = await within(await block()).findByRole('button', { name: `Витягти все: 2${NBSP}сіті` });
+    const all = await within(await block()).findByRole('button', { name: `Витягти все · 2${NBSP}сіті` });
     expect(all.textContent).toBe('Витягти все · 2');
     const before = store.getState();
     fireEvent.click(all);

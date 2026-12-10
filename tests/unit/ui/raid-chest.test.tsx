@@ -175,7 +175,7 @@ describe('the chest window (M3-12)', () => {
   it('a claim that brought nothing to list still tells its outcome (no empty loot list)', () => {
     const empty = back({ success: false, loot: { ducats: Big.from(0), glory: Big.from(0), pysanky: 0, relic: null } });
     mount(game([back(), empty, IDLE]));
-    fireEvent.click(screen.getByRole('button', { name: `Забрати все: 2${NBSP}загони` }));
+    fireEvent.click(screen.getByRole('button', { name: `Забрати все · 2${NBSP}загони` }));
     step(RAID_REVEAL.shakeMs);
     const part = within(chest()).getAllByRole('region')[1] as HTMLElement;
     expect(told(within(part).getByText('Повернулися з частиною здобичі'))).toBe(true);
@@ -242,7 +242,7 @@ describe('the chest window (M3-12)', () => {
       'm30',
     );
     mount(game([back(), failed, IDLE]));
-    fireEvent.click(screen.getByRole('button', { name: `Забрати все: 2${NBSP}загони` }));
+    fireEvent.click(screen.getByRole('button', { name: `Забрати все · 2${NBSP}загони` }));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     const box = screen.getByRole('dialog', { name: `Здобич 2${NBSP}походів` });
     fireEvent.click(box);

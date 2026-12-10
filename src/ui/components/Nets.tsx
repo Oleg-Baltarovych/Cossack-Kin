@@ -11,7 +11,7 @@
 //   set     the тоня, the time left (two units; seconds in the last minute), the fixed catch and ducats, the bar;
 //   ready   one line as a free net's: «Сіть N · тоня», «Сіть повна», and a compact «Витягти»;
 //   closed  a net the step has not opened: «Відкриється з уловом N».
-// With both nets full, «Витягти все · N» over the cards hauls them in one action (M5-21, the mirror of the raids'
+// With both nets full, «Витягти все · N» in the head's line hauls them in one action (M5-21, the mirror of the raids'
 // «Забрати все · N»). «Поставити», «Витягти» and «Витягти все» are the compact wood control in a 1-px gold rim: several
 // can stand beside a quest's «Забрати», so never solid gold (ui.md, the owner's rule of M5-16).
 // The catch is fractional in the core (∫ water over the тоня): the UI rounds it — a net's to a tenth, the total down to
@@ -417,6 +417,21 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
         <span className={styles.total}>
           {text.t('ui.nets.catch', { value: text.num(shownTotal(view.catchTotal)), goal: text.num(view.goal) })}
         </span>
+        {/* Both nets full (M5-21): «Витягти все» in the head's line after the catch — no row of its own. */}
+        {ready >= 2 && (
+          <button
+            type="button"
+            className={styles.set}
+            data-haul-all=""
+            aria-label={text.t('ui.nets.haulAllLabel', { count: ready })}
+            onClick={(e) => {
+              if (document.activeElement === e.currentTarget) onOwnPress();
+              send((s, now) => applyNets(s, { type: 'haulAllNets' }, now));
+            }}
+          >
+            {text.t('ui.nets.haulAll', { count: ready })}
+          </button>
+        )}
       </div>
       <p className={styles.water} data-water={view.water}>
         {view.waterNext !== null && waterIn !== null
@@ -431,22 +446,6 @@ export function NetsBlock({ lit = null, current = null }: NetsBlockProps) {
         <p className={styles.next}>
           {text.t(`ui.nets.next.${String(next.step)}`, { value: text.num(next.fromCatch) })}
         </p>
-      )}
-      {ready >= 2 && (
-        <div className={raids.all}>
-          <button
-            type="button"
-            className={styles.set}
-            data-haul-all=""
-            aria-label={text.t('ui.nets.haulAllLabel', { count: ready })}
-            onClick={(e) => {
-              if (document.activeElement === e.currentTarget) onOwnPress();
-              send((s, now) => applyNets(s, { type: 'haulAllNets' }, now));
-            }}
-          >
-            {text.t('ui.nets.haulAll', { count: ready })}
-          </button>
-        </div>
       )}
       <ul className={raids.cards} aria-label={text.t('ui.nets.title')}>
         {cards.map((c) => (

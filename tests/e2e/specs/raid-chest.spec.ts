@@ -28,7 +28,7 @@ const T = {
   uk: {
     sich: 'Січ',
     more: 'Ще',
-    all: /^Забрати все: 2/,
+    all: /^Забрати все · 2/,
     chest: 'Здобич 2 походів',
     collect: 'Забрати',
     back: 'З поверненням!',
@@ -37,7 +37,7 @@ const T = {
   en: {
     sich: 'Sich',
     more: 'More',
-    all: /^Collect all: 2/,
+    all: /^Collect all · 2/,
     chest: 'Loot of 2 raids',
     collect: 'Collect',
     back: 'Welcome back!',
