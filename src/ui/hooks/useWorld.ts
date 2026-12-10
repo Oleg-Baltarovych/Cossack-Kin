@@ -17,7 +17,8 @@ export function useWorld<W extends { destroy: () => void }>(
   start: StartWorld<W>,
 ): WorldState<W> {
   const [world, setWorld] = useState<W | null>(null);
-  const [failed, setFailed] = useState(false);
+  // The start that failed (M5-19 review): a new start — another land, a land view and back — clears the notice.
+  const [failed, setFailed] = useState<StartWorld<W> | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function useWorld<W extends { destroy: () => void }>(
       })
       .catch((error: unknown) => {
         console.error('world init failed', error);
-        if (!abort.signal.aborted) setFailed(true);
+        if (!abort.signal.aborted) setFailed(() => start);
       });
     return () => {
       abort.abort();
@@ -47,9 +48,9 @@ export function useWorld<W extends { destroy: () => void }>(
   }, [hostRef, start, attempt]);
 
   const retry = useCallback(() => {
-    setFailed(false);
+    setFailed(null);
     setAttempt((n) => n + 1);
   }, []);
 
-  return { world, failed, retry };
+  return { world, failed: failed === start, retry };
 }

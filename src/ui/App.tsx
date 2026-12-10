@@ -1,6 +1,15 @@
 // Root DOM UI: the Pixi world canvas with the HUD and the bottom panel over it (SPEC §6.1). The game was loaded before
 // React started (ui/game.ts, main.tsx); here it runs: the loop while the page is visible, autosave, the world.
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+} from 'react';
 import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
@@ -28,12 +37,14 @@ import { StoryModal } from './components/StoryModal.tsx';
 import { TapFeedback } from './components/TapFeedback.tsx';
 import { TierBanner } from './components/TierBanner.tsx';
 import { WorldError } from './components/WorldError.tsx';
+import type { LandViewProps } from './components/LandView.tsx';
 import { debugModules } from './debug/loader.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
 import { loadSavedLang, type Game } from './game.ts';
 import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useGame.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
+import { LandViewContext, type ViewedLand } from './landView.ts';
 import { lessMotion, onMotionChange } from './motion.ts';
 import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pageWindow.ts';
 import { appPrefs } from './prefs.ts';
@@ -49,6 +60,10 @@ import styles from './App.module.css';
 const RAID_MAP = retryable<RaidMapProps>(() =>
   import('./components/RaidMap.tsx').then((m) => ({ default: m.RaidMap })),
 );
+
+// The land view (M5-19): its board and the view the world reads, one lazy chunk.
+const landView = () => import('./components/LandView.tsx');
+const LAND_VIEW = retryable<LandViewProps>(() => landView().then((m) => ({ default: m.LandView })));
 
 const selectFirstBuy = (s: GameState): boolean => firstBuyTarget(s) !== null;
 
@@ -104,28 +119,25 @@ export function App({ game }: { game: Game }) {
   // world down — its atlases released — and starts the new land's, which comes up quiet (no `StateReplaced` parade).
   const subscribe = useCallback((listener: () => void) => game.store.subscribe(listener), [game]);
   const land = useSyncExternalStore(subscribe, () => game.store.getState().village.id);
+  // A land of the kin on view (M5-19): the same teardown and start as a move, over a view of the game that only reads
+  // (ui/landViewGame.ts). The board (LandView.tsx) ends it once the land is no land of the kin (a move, an import).
+  const [view, setView] = useState<ViewedLand | null>(null);
   const startWorld = useCallback<StartWorld<WorldApp>>(
     async (host, signal) => {
       // The land's strings before its first frame (M5-15): `data-ready` never comes over raw keys; a failure is the
       // world's, with its retry.
-      const strings = loadLandStrings(game.store.getState().village.id);
+      const strings = loadLandStrings(view?.land ?? game.store.getState().village.id);
       const render = await import('../render/index.ts');
+      // A view of a land that is no longer the kin's draws nothing (null): the board is about to end the view.
+      const seen = view ? (await landView()).viewGame(game.store, view.land) : game.store;
       await strings;
       chunksLoaded();
-      return signal.aborted
+      return signal.aborted || !seen
         ? null
-        : render.startWorld(
-            host,
-            game.store,
-            game.sceneTiers,
-            game.sceneVariants,
-            game.sceneVisitors,
-            lessMotion(),
-            signal,
-          );
+        : render.startWorld(host, seen, game.sceneTiers, game.sceneVariants, game.sceneVisitors, lessMotion(), signal);
     },
-    // `land` only restarts the world: startWorld reads the land from the store.
-    [game, land],
+    // `land` and `view` only restart the world: startWorld reads the land from the store (M5-19: or the view).
+    [game, land, view],
   );
   const { world, failed, retry } = useWorld(hostRef, startWorld);
   // «Менше руху» live (UI-03): the world follows every flip of the page's answer (prefs ⊕ system ⊕ `?still`).
@@ -148,7 +160,7 @@ export function App({ game }: { game: Game }) {
       {failed && <WorldError onRetry={retry} />}
       {game.ui && (
         <TransferHostContext value={transferHost}>
-          <GameUi world={world} notice={game.notice} />
+          <GameUi world={world} notice={game.notice} view={view} setView={setView} />
         </TransferHostContext>
       )}
     </GameProvider>
@@ -171,7 +183,19 @@ export function App({ game }: { game: Game }) {
  * to «Край», M5-15); a fresh game lights
  * its first purchase's row once, when no window is open (after the welcome scene).
  */
-export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game['notice'] }) {
+export function GameUi({
+  world: shown,
+  notice,
+  view,
+  setView,
+}: {
+  world: WorldApp | null;
+  notice: Game['notice'];
+  view?: ViewedLand | null;
+  setView?: Dispatch<ViewedLand | null>;
+}) {
+  // A land on view (M5-19) is only looked at: its world goes to nobody that acts (taps, rows, coins, the camera's tab).
+  const world = view ? null : shown;
   const away = useGame((s) => s.returnReport !== null);
   const [noticeOpen, setNoticeOpen] = useState(notice !== 'none');
   // Beats the core fired (online, or several at the end of an absence) wait for their modal here.
@@ -223,11 +247,14 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
   const closeChest = useCallback(() => {
     if (chestKey !== undefined) toChests({ type: 'close', key: chestKey });
   }, [chestKey]);
+  const endView = (): void => {
+    setView?.(null);
+  };
   // The raid UI's chunks (M5-02): fetched once the world is ready, so they never compete with its code and atlases;
   // without a world (it failed or is slow) after `RAID_UI_PRELOAD.fallbackMs`. A tap before then shows the slot's
   // loading line, then the block.
   useEffect(() => {
-    if (world) {
+    if (shown) {
       void preloadRaidUi();
       return undefined;
     }
@@ -235,7 +262,7 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
     return () => {
       clearTimeout(timer);
     };
-  }, [world]);
+  }, [shown]);
   // Esc and «Назад» close the top window (the stack the windows register on); the browser's Back is guarded only while
   // one is open (UI-04, Q14).
   useEffect(connectAppBack, []);
@@ -287,24 +314,37 @@ export function GameUi({ world, notice }: { world: WorldApp | null; notice: Game
     <div className={styles.ui}>
       <CoinFlight buildingAt={buildingAt}>
         <TapFeedback world={world} />
-        <div className={styles.layer} inert={windowOpen} data-covered={mapOpen ? '' : undefined}>
+        <div
+          className={styles.layer}
+          inert={windowOpen || !!view}
+          data-covered={mapOpen ? '' : undefined}
+          data-view={view ? '' : undefined}
+        >
           <SourcesContext value={setSources}>
             <PageWindowContext value={pageWindowHost}>
               <Hud onSettings={toSettings} />
-              <Panel
-                onZone={(zone) => world?.focusZone(zone)}
-                zoneSource={world?.onZoneChange}
-                reveal={reveal}
-                onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
-                onSelect={(building) => world?.mark(building)}
-                onChooseRaid={setMapSlot}
-                lead={lead}
-              />
+              <LandViewContext value={setView}>
+                <Panel
+                  onZone={(zone) => world?.focusZone(zone)}
+                  zoneSource={world?.onZoneChange}
+                  reveal={reveal}
+                  onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
+                  onSelect={(building) => world?.mark(building)}
+                  onChooseRaid={setMapSlot}
+                  lead={lead}
+                />
+              </LandViewContext>
             </PageWindowContext>
           </SourcesContext>
         </div>
         <div ref={setPageHost} className={styles.pageWindows} />
-        <TierBanner />
+        {!view && <TierBanner />}
+        {/* A window that opens on its own (a return, a beat) ends the view (`ended`): the player is wanted home. */}
+        {view && (
+          <div className={styles.viewSlot}>
+            <LazySlot of={LAND_VIEW} props={{ ...view, ended: windowOpen, onClose: endView }} onClose={endView} />
+          </div>
+        )}
         {sourcesOpen && <SourcesWindow topic={sources} onClose={closeSources} onTab={toTab} />}
         {mapOpen && (
           <div className={styles.mapSlot}>

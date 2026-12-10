@@ -5,11 +5,11 @@
 // affordable one is a wood control in a gold rim — solid gold stays for the one claim of a view. «Господар» carries its
 // switch (`settings.autoBuy`, Q5) once learned. The lands: each bloomed land of the kin, their share of the income, and
 // the glory tribute «≈ N слави», «стеля через …» under it, «Забрати» beside it (one for the pool of all the lands, Q7);
-// with no land the land card says what one is (Kray.tsx). «Подивитися» (Q8) comes with M5-19. Every number is a core view's
+// with no land the land card says what one is (Kray.tsx); «Подивитися» (Q8, M5-19) opens a land's view. Every number is a core view's
 // (`legacyRowView`, `landsView`, `tributeView`); the actions go through the lazy group's reducer (ADR 020).
 import '../../i18n/areas/culture.ts';
 import '../../i18n/areas/prestige.ts';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { LEGACY_NODE_IDS, type LegacyNodeId } from '../../content/legacy-tree.ts';
 import {
   landRowView,
@@ -27,6 +27,7 @@ import { amountLineParts, changeLineParts, type ChangeParts } from '../effectTex
 import { formatCountdown } from '../../i18n/index.ts';
 import { sameView, useAct, useDispatchWith, useGame } from '../hooks/useGame.ts';
 import { useHop } from '../hooks/useHop.ts';
+import { LandViewContext } from '../landView.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import skin from '../skin.module.css';
 import { AmountParts, EffectLine } from './EffectLine.tsx';
@@ -242,13 +243,25 @@ const sameLand = (a: LandRowView | null, b: LandRowView | null): boolean =>
 
 function LandRow({ index }: { readonly index: number }) {
   const { t } = useText();
+  const view = useContext(LandViewContext);
   const select = useCallback((s: GameState) => landRowView(s, index), [index]);
   const r = useGame(select, sameLand);
   if (r === null) return null;
-  // «Подивитися» (Q8) joins the row with M5-19; until then the row only names the land.
+  const name = t('kray.land.heading', { name: t(r.nameKey), n: r.number });
+  // «Подивитися» (Q8, M5-19): the land's world as it stood at its Bloom — a lead, so a raised wood control, not gold.
   return (
-    <li className={culture.name} data-land={r.id}>
-      {t('kray.land.heading', { name: t(r.nameKey), n: r.number })}
+    <li className={styles.landRow} data-land={r.id}>
+      <span className={culture.name}>{name}</span>
+      <button
+        type="button"
+        className={styles.lead}
+        aria-label={t('kray.lands.viewLabel', { name })}
+        onClick={(e) => {
+          view?.({ land: r.id, opener: e.currentTarget });
+        }}
+      >
+        {t('kray.lands.view')}
+      </button>
     </li>
   );
 }

@@ -317,7 +317,7 @@ export async function createWorldApp(host: HTMLElement, settings: RenderSettings
       frame: findFrame,
       quality: settings.quality ?? AUTO_QUALITY.start,
       lessMotion: stillNow,
-      swatch: __CK_DEBUG__ ? frame(atlases, 'debug', 'swatch/idle/00') : undefined,
+      swatch: __CK_DEBUG__ && !settings.noSwatch ? frame(atlases, 'debug', 'swatch/idle/00') : undefined,
     });
     disposers.push(() => {
       post.destroy();

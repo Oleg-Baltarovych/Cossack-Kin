@@ -51,6 +51,8 @@ export interface DebugParams {
   readonly lightprobe: boolean;
   /** The ui-frame nine-slice page instead of the game (UI-06, ui/debug/FramesPage.tsx). */
   readonly frames: boolean;
+  /** `?noswatch` (M5-19 review shots): no debug palette swatch in the frame (it shows where the sheet is hidden). */
+  readonly noswatch: boolean;
   /**
    * `?land=<id>` (M5-14): the land of a debug game preset (`state=fresh|rich|showcase|tiers`), and the world's land
    * when no game is attached; `null` = land 1 (or the game's).
@@ -75,6 +77,7 @@ export const DEBUG_DEFAULTS: DebugParams = {
   water: null,
   lightprobe: false,
   frames: false,
+  noswatch: false,
   land: null,
 };
 
@@ -166,6 +169,7 @@ export function parseDebugParams(search: string, mode: string): DebugParams {
     water: read('water', oneOf(WATERS)),
     lightprobe: read('lightprobe', parseFlag),
     frames: read('frames', parseFlag),
+    noswatch: read('noswatch', parseFlag),
     land: read('land', oneOf(LANDS.map((l) => l.id))),
   };
 }
@@ -193,6 +197,7 @@ export function toRenderSettings(params: DebugParams): RenderSettings {
     fixedWind: params.wind,
     fixedWater: params.water,
     lightProbe: params.lightprobe,
+    noSwatch: params.noswatch,
     land: params.land,
   };
 }

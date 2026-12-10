@@ -143,6 +143,9 @@ const sheets = createSheetCache<Spritesheet>({
   unload: (urls) => Assets.unload([...urls]),
 });
 
+/** The world sheets held now, by URL (dev/test: the debug handle's leak check, M5-19). */
+export const heldSheets = (): readonly string[] => sheets.held();
+
 /** How sheets are fetched and released (Pixi `Assets` in the game; a fake in unit tests). */
 export interface SheetLoader<T> {
   readonly load: (url: string) => Promise<T>;

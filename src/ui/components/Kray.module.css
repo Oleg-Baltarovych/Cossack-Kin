@@ -268,6 +268,14 @@
   gap: calc(2 * var(--px));
 }
 
+/* A land of the kin (M5-19): its name, «Подивитися» beside it (the claim row's shape). */
+.landRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(6 * var(--px));
+}
+
 .node {
   display: grid;
   gap: calc(3 * var(--px));

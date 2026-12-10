@@ -223,17 +223,22 @@ describe('«Землі роду» (M5-16)', () => {
     expect(document.querySelector('[data-kray] [data-claim]')).toBeNull();
   });
 
-  it('two lands: listed in the order they bloomed', async () => {
+  it('two lands: listed in the order they bloomed, each with its «Подивитися» (M5-19)', async () => {
     const s = fresh2(0);
     const first = s.completedVillages[0];
     if (!first) throw new Error('setup: a land expected');
     mount({ ...s, completedVillages: [first, { ...first, id: 'velykyi-luh', bloomedAt: first.bloomedAt + 1 }] });
     await openKray();
     const lands = screen.getByRole('region', { name: 'Землі роду' });
-    expect([...lands.querySelectorAll('[data-land]')].map((e) => e.textContent)).toEqual([
+    expect([...lands.querySelectorAll('[data-land]')].map((e) => e.firstElementChild?.textContent)).toEqual([
       'Хортиця · Край 1',
       'Великий Луг · Край 2',
     ]);
+    expect(
+      within(lands)
+        .getAllByRole('button', { name: /^Подивитися на землю: /u })
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Подивитися на землю: Хортиця · Край 1', 'Подивитися на землю: Великий Луг · Край 2']);
   });
 
   it('the tribute «≈ N слави», «стеля через …»; «Забрати» pays it, says so, then the reason in the same row', async () => {
