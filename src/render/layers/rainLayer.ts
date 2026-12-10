@@ -60,7 +60,7 @@ const dominant = (cycle: DayCycle): SkyKeyId => (cycle.t < 0.5 ? cycle.keyA : cy
 
 export interface Rain {
   readonly container: Container;
-  resize(size: LayerSize, horizon: number): void;
+  resize(size: LayerSize): void;
   update(seconds: number, cycle: DayCycle, camX: number): void;
   /** Tier budget (ART-18): splashes shown (0 under «менше руху») and whether the far streak layer draws. */
   setBudget(splashes: number, far: boolean): void;
@@ -138,9 +138,9 @@ export function createRain(layout: WorldLayout): Rain {
 
   return {
     container,
-    resize: (s, h) => {
+    resize: (s) => {
       size = s;
-      horizon = h;
+      horizon = s.horizon;
       grid(far, farTile, s);
       grid(near, nearTile, s);
       for (const child of wet.removeChildren()) child.destroy();

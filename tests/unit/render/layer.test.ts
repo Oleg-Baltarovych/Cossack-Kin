@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cameraBounds, layerOffset } from '../../../src/render/camera.ts';
-import { contentWidth } from '../../../src/render/layers/Layer.ts';
+import { contentWidth, horizonY } from '../../../src/render/layers/Layer.ts';
 
-const size = { viewW: 392, viewH: 846, worldW: 720 };
+const size = { viewW: 392, viewH: 846, worldW: 720, horizon: horizonY(846) };
 
 describe('contentWidth', () => {
   it('= worldW·p + viewW·(1 − p), rounded up to whole px', () => {

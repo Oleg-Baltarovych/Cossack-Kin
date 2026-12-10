@@ -208,11 +208,13 @@ function paintPanel(
   // The bank strip on the waterline (over the river's last rows and the meadow's first).
   tiles(waterline, () => `luh-bank.${level}/idle/00`);
   // Props: reed beds at the channel's far bank and around its end, willows on the meadow, by the isle.
-  blit('plavni.edge/idle/02', 40, top + 40);
-  blit('plavni.a/idle/02', 96, top + 40);
-  blit('plavni.b/idle/02', 300, top + 40);
-  blit('luh-willow@shadow/idle/02', 200, top + 30);
-  blit('luh-willow/idle/02', 200, top + 30);
+  // At the flood the beds and the willow in the drowned rows wade (`wet` frames, no shadow on the water; M5-21 Б3).
+  const wet = level === 'flood' ? 'wet' : 'idle';
+  blit(`plavni.edge/${wet}/02`, 40, top + 40);
+  blit(`plavni.a/${wet}/02`, 96, top + 40);
+  blit(`plavni.b/${wet}/02`, 300, top + 40);
+  if (level !== 'flood') blit('luh-willow@shadow/idle/02', 200, top + 30);
+  blit(`luh-willow/${wet}/02`, 200, top + 30);
   blit('luh-willow@shadow/idle/02', 330, top + 88);
   blit('luh-willow/idle/02', 330, top + 88);
   blit('plavni.a/idle/02', 160, top + 150);

@@ -9,7 +9,7 @@ import type { AgentSprite } from '../../content/agents.ts';
 import { FOREGROUND, SWAY } from '../atmosphere/config.ts';
 import { foregroundAlpha, SWAY_UPRIGHT, swayFrame, type Rect } from '../sway.ts';
 import type { FrameLookup } from './Ground.ts';
-import { createLayer, horizonY, type LessMotion, type WorldLayer } from './Layer.ts';
+import { createLayer, type LessMotion, type WorldLayer } from './Layer.ts';
 
 export interface ForegroundLayerOptions {
   readonly layout: WorldLayout;
@@ -60,7 +60,7 @@ export function createForegroundLayer({ layout, frame, lessMotion }: ForegroundL
 
     return {
       resize: (size) => {
-        horizon = horizonY(size.viewH);
+        horizon = size.horizon;
         for (const { plant, sprite } of plants) sprite.position.set(plant.x, horizon + plant.ground);
       },
       update: ({ agents, ambient, camX, scene }) => {

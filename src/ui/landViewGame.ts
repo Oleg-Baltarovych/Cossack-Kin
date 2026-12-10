@@ -30,5 +30,7 @@ export function viewGame(store: Pick<GameStore, 'getState'>, land: VillageId): G
     },
     onEvent: quiet,
     onEvents: quiet,
+    // The world shows it as a land on view (M5-21 Б3: its own night framing).
+    view: true,
   };
 }

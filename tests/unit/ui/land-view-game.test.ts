@@ -44,6 +44,10 @@ describe('viewGame (M5-19)', () => {
     expect(view.getState()).toBe(view.getState());
   });
 
+  it('tells the world it is a land on view (M5-21 Б3: the night framing)', () => {
+    expect(viewGame(createStore(moved(1)), 'khortytsia')?.view).toBe(true);
+  });
+
   it('null for a land that is not a land of the kin', () => {
     expect(viewGame(createStore(moved(1)), 'velykyi-luh')).toBeNull();
   });

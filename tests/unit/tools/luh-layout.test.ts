@@ -12,6 +12,7 @@ import {
   CATTLE_GATES,
   FERRY_SIGNS,
   FISHMARKET_SCALES,
+  LUH_WORLD,
   SMOKEHOUSE_VENTS,
 } from '../../../src/content/villages/velykyi-luh.layout.ts';
 
@@ -25,5 +26,16 @@ describe('velykyi-luh add-on anchors match the generators (M5-14)', () => {
     expect(FERRY_SIGNS).toEqual(TIERS.map((t) => ferrySign(t).dx));
     expect(FISHMARKET_SCALES).toEqual(TIERS.map((t) => fishmarketScales(t).dx));
     expect(BOATYARD_VANES).toEqual(TIERS.map((t) => boatyardVane(t).dx));
+  });
+});
+
+describe('land 2 at the flood (M5-21 Б3)', () => {
+  it('only reed beds wade (they have `wet` frames), only floodplain flora goes under, and both happen', () => {
+    const wading = LUH_WORLD.props.filter((p) => p.flood === 'wade').map((p) => p.sprite);
+    const under = LUH_WORLD.props.filter((p) => p.flood === 'under').map((p) => p.sprite);
+    expect(wading.length).toBeGreaterThan(0);
+    expect(under.length).toBeGreaterThan(0);
+    expect(wading.filter((s) => !s.startsWith('plavni.'))).toEqual([]);
+    expect(under.filter((s) => !s.startsWith('luh-flora.'))).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@ import { keyLevel } from '../atmosphere/emissive.ts';
 import { lutBucket } from '../atmosphere/grading.ts';
 import { paintPlane, planeProfile, type PaintPlaneOptions, type Profile } from '../atmosphere/landscapePaint.ts';
 import type { Weather } from '../settings.ts';
-import { contentWidth, createLayer, horizonY, type LayerId, type WorldLayer } from './Layer.ts';
+import { contentWidth, createLayer, type LayerId, type WorldLayer } from './Layer.ts';
 
 /** Buffer height (rows above the horizon): tallest plane + crest trees, with margin. */
 export const PLANE_ROWS = 60;
@@ -51,7 +51,7 @@ export function createLandscapeLayer({ id, parallax, planes, weather }: Landscap
     return {
       resize: (size) => {
         const w = contentWidth(parallax, size);
-        sprite.y = horizonY(size.viewH) - PLANE_ROWS;
+        sprite.y = size.horizon - PLANE_ROWS;
         if (buffer?.w === w) return;
         free();
         if (w <= 0 || planes.length === 0) return;

@@ -9,7 +9,7 @@ import { Container, Sprite, type Texture } from 'pixi.js';
 import { CLOUD_LOOKS, CLOUD_WRAP_MARGIN, CLOUDS, LOW_CLOUD, type CloudPlacement } from '../atmosphere/config.ts';
 import type { DayCycle } from '../atmosphere/dayCycle.ts';
 import { rampColor } from '../palette.ts';
-import { contentWidth, createLayer, horizonY, type LayerSize, type WorldLayer } from './Layer.ts';
+import { contentWidth, createLayer, type LayerSize, type WorldLayer } from './Layer.ts';
 
 const PARALLAX = 0.1;
 
@@ -73,7 +73,7 @@ export function createCloudsLayer({ frame, weather }: CloudsLayerOptions): World
     let span = 0;
     const resize = (size: LayerSize): void => {
       span = contentWidth(PARALLAX, size);
-      const sky = horizonY(size.viewH);
+      const sky = size.horizon;
       for (const { cloud, body, rim } of sprites) {
         body.y = Math.round(sky * cloud.y);
         rim.y = body.y;

@@ -3,7 +3,7 @@
 // reed blades. Land ramps (assets-src/palettes/velykyi-luh.json): reed 0 #33433d · 1 #5a6d54 · 2 #909c6d (сизий,
 // glaucous green: cooler in shade, straw-warm in light), silt 0 #3a3438 (wet) · 1 #5f5a4a · 2 #8c8569 (dry crust).
 // Everything periodic in x over TILE_W, so tiles meet edge to edge; only + − × ÷, floor/round and lattice hashes.
-import type { RampName } from './buffer.ts';
+import type { IndexBuffer, RampName } from './buffer.ts';
 import { rand2, seedOf } from './noise.ts';
 import type { Plot } from './plot.ts';
 
@@ -306,5 +306,34 @@ export function reedStalk(
       plot.set(hx, ground - height + 2 + k, 'earth', k === 0 ? 3 : 2);
       plot.set(hx + 1, ground - height + 2 + k, 'earth', 1);
     }
+  }
+}
+
+/**
+ * A prop standing in the flood (M5-21 Б3, art-director M5-14): its foot under the water — the composed frame's rows from
+ * a rippled waterline down are cleared (2–3 px over the pivot row: the dark AO base and the foot's tufts must not sit
+ * on the water as a flat dark slab), and a 1-px ripple (water 5) is drawn on the waterline round every stem that
+ * reaches it, broken in places. Runs on the composed buffer, after the outline: the cut gets no dark rim. The render's
+ * flood water shows through the cleared px; a wading frame has no cast shadow (none on water).
+ */
+export function wade(buf: IndexBuffer, ground: number, key: string, drown: readonly RampName[] = []): void {
+  const line = (x: number): number => ground - 1 - (hashAt(x >> 2, 0, `${key}:waterline`) < 0.5 ? 1 : 0);
+  const stem: boolean[] = [];
+  // Foot dressing of a ramp in `drown` (a reed bed's sedge tufts) goes under whole: the water ramp takes its place in
+  // the prop's 4-ramp budget.
+  for (let y = 0; y < buf.height; y++) {
+    for (let x = 0; x < buf.width; x++) {
+      const ramp = buf.get(x, y).ramp;
+      if (ramp !== null && drown.includes(ramp)) buf.clear(x, y);
+    }
+  }
+  for (let x = 0; x < buf.width; x++) {
+    const wl = line(x);
+    stem.push(wl > 0 && buf.get(x, wl - 1).ramp !== null);
+    for (let y = Math.max(0, wl); y < buf.height; y++) buf.clear(x, y);
+  }
+  for (let x = 0; x < buf.width; x++) {
+    const near = stem[x - 1] === true || stem[x] === true || stem[x + 1] === true;
+    if (near && hashAt(x, 1, `${key}:ripple`) > 0.25) buf.set(x, line(x), { ramp: 'water', shade: 5 });
   }
 }

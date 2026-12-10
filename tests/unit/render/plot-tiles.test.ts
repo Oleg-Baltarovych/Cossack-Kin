@@ -31,20 +31,24 @@ describe('plotTileTexture', () => {
 });
 
 describe('shoreInset', () => {
-  // Land 2's bank strip: rows 4–15 are its body (the waterline row 4 on), rows 0–3 stand over the water.
-  const rows = Array.from({ length: 16 }, (_, r) => shoreInset(r, 4, 16, 8));
+  // Land 2's bank strip: rows 4–15 are its body (the waterline row 4 on), rows 0–3 stand over the water. It tapers in
+  // 3 steps of 8 px (M5-21 Б3): the top band stops first, the bottom band runs to the strip's end.
+  const rows = Array.from({ length: 16 }, (_, r) => shoreInset(r, 4, 16, 8, 3));
 
-  it('rounds the strip end: full at mid-body, stopping `cap` short at its top and bottom rows', () => {
-    expect(rows[9]).toBe(0);
-    expect(rows[10]).toBe(0);
-    expect(rows[4]).toBeGreaterThanOrEqual(5);
-    expect(rows[15]).toBe(rows[4]);
-    expect(Math.max(...rows)).toBeLessThanOrEqual(8);
+  it('steps the strip end down: the top band (steps − 1)·step short, each band below one step longer, the bottom to the end', () => {
+    expect([rows.slice(4, 8), rows.slice(8, 12), rows.slice(12, 16)].map((b) => [...new Set(b)])).toEqual([
+      [16],
+      [8],
+      [0],
+    ]);
   });
 
-  it('narrows monotonically from mid-body out, the rows over the water as the top row', () => {
-    for (let r = 4; r < 9; r++) expect(rows[r]).toBeGreaterThanOrEqual(rows[r + 1] ?? 0);
-    for (let r = 10; r < 15; r++) expect(rows[r + 1]).toBeGreaterThanOrEqual(rows[r] ?? 0);
-    expect(rows.slice(0, 4)).toEqual([rows[4], rows[4], rows[4], rows[4]]);
+  it('never grows down the body, the rows over the water as the top row', () => {
+    for (let r = 0; r < 15; r++) expect(rows[r]).toBeGreaterThanOrEqual(rows[r + 1] ?? 0);
+    expect(rows.slice(0, 4)).toEqual([16, 16, 16, 16]);
+  });
+
+  it('a strip with no body rows (h = top) runs to its end', () => {
+    expect([0, 3, 4].map((r) => shoreInset(r, 4, 4, 8, 3))).toEqual([0, 0, 0]);
   });
 });

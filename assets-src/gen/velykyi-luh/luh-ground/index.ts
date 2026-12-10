@@ -11,7 +11,7 @@
 //                   tracks (a 3-toed «Ψ», ≤ 2 per tile) — what the bank shows at low water;
 // - `sedge-edge`, `-b` the sedge floor giving way to the near meadow (M5-14 review, like land 1's `steppe-edge`): sedge
 //                   above, the `luh` sward below, the lip wandering 2–6 px over the tile (never straight);
-// - `island-shore`  the isle's loam running down to the water (M5-14 review): loam, a sandy beach (earth 4/5), a damp
+// - `island-shore`, `-b`, `-c` the isle's loam (each its own loam and beach mid-tile) running down to the water (M5-14 review): loam, a sandy beach (earth 4/5), a damp
 //                   band (silt 1) and a wet line (silt 0) on the tile's last rows, over the channel row below;
 // - `sedge-end`, `sedge-edge-end` the sedge rows' right end on the near meadow (M5-14 re-review: they stopped on a
 //                   line at the Sich's seam): the row on the left, the `luh` sward from a ragged seam leaning left;
@@ -55,6 +55,8 @@ export const LUH_GROUND_VARIANTS = [
   'island-shore-head',
   'sedge-end',
   'sedge-edge-end',
+  'island-shore-b',
+  'island-shore-c',
 ] as const;
 type Variant = (typeof LUH_GROUND_VARIANTS)[number];
 
@@ -149,7 +151,17 @@ function paintSedge(plot: Plot): void {
     for (let i = 0; i < len; i++) plot.set((x0 + i) % W, y0 + (i >= bend ? drift : 0), 'silt', 0);
   }
   sedgeGrid(plot, seed, 10, 4, 7, 0.6);
+  // A lighter glade in the dark sward's foot (M5-21 Б3), over `sedge-edge`'s bay at the same x: together they cut the
+  // dark band across both rows. Grass 2 over a round notch 13 px wide, up to 10 rows deep, a tuft in it.
+  for (let x = SEDGE_GLADE - 6; x <= SEDGE_GLADE + 6; x++) {
+    const d = x - SEDGE_GLADE;
+    const depth = 10 - Math.floor((d * d) / 5);
+    for (let y = H - depth; y < H; y++) plot.set(x, y, 'grass', (x + y) % 5 === 0 ? 3 : 2);
+  }
+  sedgeTuft(plot, SEDGE_GLADE, H - 2, 6, `${seed}:glade`, 2);
 }
+/** The sedge tile's glade column (`paintSedge`). */
+const SEDGE_GLADE = 26;
 
 function paintSilt(plot: Plot, variant: 'silt' | 'silt-b'): void {
   const seed = `luh-ground.${variant}`;
@@ -172,7 +184,7 @@ function paintSilt(plot: Plot, variant: 'silt' | 'silt-b'): void {
   }
 }
 
-function paintIsland(plot: Plot, variant: 'island' | 'island-b'): void {
+function paintIsland(plot: Plot, variant: 'island' | 'island-b', seedKey?: string): void {
   if (variant === 'island-b') {
     // The same loam half a tile over (M5-14 review: two seeds gave two average values — a hard seam where the
     // variants met); the shift keeps every value, only the placement of patches, tufts and pebbles moves.
@@ -181,7 +193,7 @@ function paintIsland(plot: Plot, variant: 'island' | 'island-b'): void {
     for (const [key, px] of base.px) plot.set(((key % KEY) + HALF) % W, Math.floor(key / KEY), px.ramp, px.shade);
     return;
   }
-  const seed = `luh-ground.${variant}`;
+  const seed = seedKey ?? `luh-ground.${variant}`;
   const s = seedOf(seed);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -288,8 +300,24 @@ function paintSedgeEdge(plot: Plot, variant: 'sedge-edge' | 'sedge-edge-b'): voi
   const meadow = new Plot();
   paintLuh(meadow, variant === 'sedge-edge' ? 'luh-ground.luh' : 'luh-ground.luh-b');
   const s = seedOf(`luh-ground.${variant}`);
+  // Bays of the meadow up through the dark sedge (M5-21 Б3, art-director M5-14 re-review: the unbroken dark band read
+  // as a ruler): every variant one under the sedge tile's glade (x 26, the band cut through both rows), `b` a second
+  // 32 px on — breaks 32–64 px apart. A bay is 9–11 px wide, its lip rising to the tile's top in a round notch.
+  const bays = variant === 'sedge-edge' ? [SEDGE_GLADE] : [SEDGE_GLADE, SEDGE_GLADE + 32];
+  const bay = (x: number): number => {
+    let lift = 0;
+    for (const [k, c] of bays.entries()) {
+      const half = 4 + Math.floor(hashAt(k, 0, `luh-ground.${variant}:bay`) * 2);
+      const d = Math.abs(x - c);
+      if (d <= half) lift = Math.max(lift, 24 - Math.floor(hashAt(k, 1, `luh-ground.${variant}:bay`) * 3) - d * d);
+    }
+    return Math.max(0, lift);
+  };
   const lip = (x: number): number =>
-    15 + Math.round((wrapNoise(x, 0, 16, 1, s) - 0.5) * 8 + (wrapNoise(x, 1, 4, 1, s + 1) - 0.5) * 4);
+    Math.max(
+      0,
+      15 + Math.round((wrapNoise(x, 0, 16, 1, s) - 0.5) * 8 + (wrapNoise(x, 1, 4, 1, s + 1) - 0.5) * 4) - bay(x),
+    );
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const src = y < lip(x) ? sedge : meadow;
@@ -332,7 +360,7 @@ function paintIslandShoreHead(plot: Plot): void {
   const meadow = new Plot();
   paintLuh(meadow, 'luh-ground.luh-b');
   const shore = new Plot();
-  paintIslandShore(shore);
+  paintIslandShore(shore, 'island-shore');
   const s = seedOf('luh-ground.island-shore-head');
   const seam = (y: number): number => 20 - Math.round((y * 10) / H) + Math.round((valueNoise(0, y, 1, 6, s) - 0.5) * 6);
   for (let y = 0; y < H; y++) {
@@ -349,12 +377,32 @@ function paintIslandShoreHead(plot: Plot): void {
   }
 }
 
-/** The isle's loam down to the water (M5-14 review): `island` above, a beach, a damp band and a wet line at the foot. */
-function paintIslandShore(plot: Plot): void {
-  const isle = new Plot();
-  paintIsland(isle, 'island');
+/**
+ * The isle's loam down to the water (M5-14 review): `island` above, a beach, a damp band and a wet line at the foot.
+ * Three variants (M5-21 Б3, re-review: one tile repeated every 64 px): `-b` and `-c` carry their own loam and a bulge
+ * of the beach line (±4 px) mid-tile, both fading out toward the tile's edges so any two meet, and their own damp-band
+ * flecks.
+ */
+function paintIslandShore(plot: Plot, variant: 'island-shore' | 'island-shore-b' | 'island-shore-c'): void {
+  const base = new Plot();
+  paintIsland(base, 'island');
+  // The variants' own loam mid-tile (its own seed), dithered into the base loam toward the tile's edges, so any two
+  // variants meet on the base's columns.
+  const mine = new Plot();
+  if (variant !== 'island-shore') paintIsland(mine, 'island', `luh-ground.${variant}`);
   const s = seedOf('luh-ground.island-shore');
-  const beach = (x: number): number => 14 + Math.round(wrapNoise(x, 0, 16, 1, s) * 5);
+  const own = seedOf(`luh-ground.${variant}`);
+  // 0 at the tile's edges, 1 mid-tile (integer: x(W − x) / (W/2)²).
+  const tent = (x: number): number => (x * (W - x)) / (HALF * HALF);
+  const isle = {
+    get: (x: number, y: number) =>
+      variant !== 'island-shore' && hashAt(x, y, `luh-ground.${variant}:loam`) < tent(x) * 1.3
+        ? mine.get(x, y)
+        : base.get(x, y),
+  };
+  const bulge = (x: number): number =>
+    variant === 'island-shore' ? 0 : (wrapNoise(x, 3, 32, 1, own) - 0.5) * 8 * tent(x);
+  const beach = (x: number): number => 14 + Math.round(wrapNoise(x, 0, 16, 1, s) * 5 + bulge(x));
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const b = beach(x);
@@ -362,7 +410,7 @@ function paintIslandShore(plot: Plot): void {
       if (y < b) {
         if (px) plot.set(x, y, px.ramp, px.shade);
       } else if (y < H - 4) plot.set(x, y, 'earth', wrapNoise(x, y, 4, 2, s + 1) > 0.55 ? 5 : 4);
-      else if (y < H - 1) plot.set(x, y, 'silt', y === H - 4 && wrapNoise(x, 2, 8, 1, s + 2) > 0.5 ? 2 : 1);
+      else if (y < H - 1) plot.set(x, y, 'silt', y === H - 4 && wrapNoise(x, 2, 8, 1, own + 2) > 0.5 ? 2 : 1);
       else plot.set(x, y, 'silt', 0);
     }
   }
@@ -385,7 +433,7 @@ const luhGround: SpriteGenerator = {
     else if (v === 'island' || v === 'island-b') paintIsland(plot, v);
     else if (v === 'island-edge') paintIslandEdge(plot);
     else if (v === 'sedge-edge' || v === 'sedge-edge-b') paintSedgeEdge(plot, v);
-    else if (v === 'island-shore') paintIslandShore(plot);
+    else if (v === 'island-shore' || v === 'island-shore-b' || v === 'island-shore-c') paintIslandShore(plot, v);
     else if (v === 'island-shore-head') paintIslandShoreHead(plot);
     else if (v === 'sedge-end' || v === 'sedge-edge-end') paintSedgeEnd(plot, v);
     else paintPath(plot, v);

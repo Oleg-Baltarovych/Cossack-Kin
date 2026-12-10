@@ -10,7 +10,7 @@ import { claimParticles } from '../fx/registry.ts';
 import { smokePuffs, stillPlume, type Puff } from '../fx/smoke.ts';
 import { plotShown } from '../scene.ts';
 import type { Quality } from '../settings.ts';
-import { createLayer, horizonY, type LessMotion, type WorldLayer } from './Layer.ts';
+import { createLayer, type LessMotion, type WorldLayer } from './Layer.ts';
 
 /**
  * A chimney is drawn while its mouth is within this many px of the view: a puff is ≤ 9 px wide and a gale bends the
@@ -69,7 +69,7 @@ export function createFxLayer({ layout, frame, lessMotion, quality }: FxLayerOpt
     };
     return {
       resize: (size) => {
-        horizon = horizonY(size.viewH);
+        horizon = size.horizon;
         viewW = size.viewW;
       },
       setQuality: (q) => {

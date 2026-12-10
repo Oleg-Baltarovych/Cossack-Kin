@@ -9,7 +9,7 @@ import { lutBucket } from '../atmosphere/grading.ts';
 import { makeStars, paintSkyBase, paintStars, starDensity, type Star } from '../atmosphere/skyPaint.ts';
 import { STARS } from '../atmosphere/config.ts';
 import type { Weather } from '../settings.ts';
-import { contentWidth, createLayer, horizonY, type LayerFrame, type WorldLayer } from './Layer.ts';
+import { contentWidth, createLayer, type LayerFrame, type WorldLayer } from './Layer.ts';
 
 const PARALLAX = 0;
 /** Fixed star-field seed: the same sky every session (and in every screenshot). */
@@ -44,7 +44,7 @@ export function createSkyLayer({ weather }: { readonly weather: Weather }): Worl
     return {
       resize: (size) => {
         const w = contentWidth(PARALLAX, size);
-        const h = horizonY(size.viewH);
+        const h = size.horizon;
         if (band && band.w === w && band.h === h) return;
         freeBand();
         if (w <= 0 || h <= 0) return;
