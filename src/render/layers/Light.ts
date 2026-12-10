@@ -232,7 +232,7 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
       size = s;
       horizon = s.horizon;
       haze.y = horizon - lead;
-      rain?.resize(s, horizon);
+      rain?.resize(s);
       const worldW = contentWidth(1, s);
       hazeBuf = cpuTexture(worldW, MAX_ROWS);
       hazeCovers = hazeCover(layout.segments, worldW, HAZE_BAND.edge);

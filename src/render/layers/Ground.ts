@@ -144,14 +144,14 @@ const SHORE_STEP = 8;
 const SHORE_STEPS = 3;
 /**
  * How far row `r` of a strip stops short of its end, the strip's body being rows `top`…`h - 1` split into `steps` bands
- * top to bottom: the bottom band runs to the end, each band above stops `step` px sooner, a band's first row 1 px more
- * (the step's corner rounded); the rows over the water above the body take the top row's inset.
+ * top to bottom: the bottom band runs to the end, each band above stops `step` px sooner; the rows over the water above
+ * the body take the top band's inset. No body rows (`h` ≤ `top`): no taper.
  */
 export function shoreInset(r: number, top: number, h: number, step: number, steps: number): number {
-  const row = Math.max(r, top) - top;
-  const band = Math.min(steps - 1, Math.floor((row * steps) / (h - top)));
-  const first = Math.ceil((band * (h - top)) / steps) === row;
-  return (steps - 1 - band) * step + (first ? 1 : 0);
+  const body = h - top;
+  if (body <= 0) return 0;
+  const band = Math.min(steps - 1, Math.floor(((Math.max(r, top) - top) * steps) / body));
+  return (steps - 1 - band) * step;
 }
 
 /** Shimmer frames of land 2's water tiles (channel, bank, flood: 4 frames, only water px move) and their rate. */
@@ -240,7 +240,8 @@ export function createGroundLayer({
         shadows.addChild(shadow);
       }
       props.addChild(sprite);
-      // A prop that wades in the flood (land 2, M5-21 Б3): the same frames with the foot under the water (`wet`).
+      // A prop that wades in the flood (land 2, M5-21 Б3): the same frames with the foot under the water (`wet`), the
+      // same count and frame size as `idle` (gen-luh.test) — so the pop's `popSize` from the texture on show holds.
       const wet = p.flood === 'wade' ? frameList(p.sprite, 'wet', Math.max(1, count)) : null;
       return { prop: p, sprite, shadow, anim, wet, still: sprite.texture };
     });
@@ -549,11 +550,13 @@ export function createGroundLayer({
             sprite.y = horizon + prop.ground - Math.round((prop.lift ?? 0) * k);
           }
           const a = prop.animate;
-          const frames = flooded && wet ? wet : anim;
-          if (!a || frames.length === 0) {
-            if (wet) sprite.texture = (flooded ? wet[0] : rest) ?? rest;
+          if (!a || anim.length === 0) {
+            // A still prop that wades: its one `wet` frame at the flood, its own frame otherwise.
+            if (wet) sprite.texture = flooded ? (wet[0] ?? rest) : rest;
             continue;
           }
+          // `wet` was built with `anim`'s frame count (both `count`), so the index fits either.
+          const frames = flooded && wet ? wet : anim;
           const index =
             a.kind === 'sway' ? swayFrame(ambient, a, scene.wind, still) : cycleFrame(ambient, a, scene.wind);
           const texture = frames[index];
