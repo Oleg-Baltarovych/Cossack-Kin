@@ -19,6 +19,8 @@ Resettlement is one core action `resettle` (allowed only when `bloomStatus.reach
 - **Glory prices scale with the land:** Sich, culture and hero glory prices × `land.gloryScale` (one rule), so carried glory never buys a new land instantly.
 - Events: `Resettled { from, to, regalia }`, `LegacyBought { id, from, to }`, `TributeClaimed { glory }`; all from actions only; autosave immediately after each; mock analytics `village_bloom`, `village_move`, `legacy_buy`, `tribute_claim` (SDK in M9, Q17).
 
+- **As built (M5-05…M5-16; SPEC §3.6 «Як збудовано в M5»):** `RESETTLE` gained a fourth rule `grow` (kept, and the move adds by its `how`: credits, regalia, appendLand, counters); `regaliaBase` 4e11, `regaliaMax` 10⁶; «Тиха пристань» has one rank (land 2 reaches 23 h of the 24 h cap); the «Край» dot is derived reason bits (`tabMarks.krayWhy`), lit again only for a new bit per session (UI memory); haptics never fire for «Господар» buys (`onEvents(…, byPlayer)`, M5-18).
+
 ## Alternatives considered
 - Per-land `regaliaThreshold` (the `/new-village` checklist) — redundant with `scale`; one base keeps the formula readable in the UI.
 - Regalia granted continuously or at bloom — removes the «stay longer for more» choice the SPEC wants.

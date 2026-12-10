@@ -19,6 +19,7 @@
 - **Lazy land data:** land strings live in `i18n/locales/land.<id>.{uk,en}.json` (`addStrings`), loaded at boot for the saved land before the first frame and prefetched at bloom; the world layout/paths of a land are imported dynamically by render. Only the economy numbers of a land are in the start chunk.
 
 - **As built (M5-06):** the gate takes «completed» as exactly the lands before the current one, in road order — this also rules out the rejected Q9 alternative (re-founding land 2 after leaving it). Regalia, legacy ranks, `catchTotal` and `netsSet` are bounded only loosely (held ≤ earned, Σ ranks ≤ counter, catch per net ≤ the richest water) by design: the threat model is local-only (an export is trusted, SPEC §9.5); revisit if regalia ever become purchasable.
+- **As built (fixtures, M5-06/M5-08):** `v6.json` was captured in land 1 (no `resettle` existed yet at M5-06); the moved game is the second fixture `v6-land2.json` (`capture-save --land2`, land 2, a net `set`, Khortytsia in the lands, a legacy rank) with its own loading test. The net gate also bounds a stored net's catch (≤ the richest water) and ducats (≤ `netBaseDucats × max ducatMult`). SPEC §9.3.
 
 ## Alternatives considered
 - One flat `levels: Record<BuildingId, number>` over all lands — illegal states representable (Khortytsia ids in land 2).
