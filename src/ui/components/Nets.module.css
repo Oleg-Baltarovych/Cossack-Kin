@@ -4,11 +4,6 @@
    outranks the shared sheets by specificity (`.card .bar` over Raids' `.bar`), never by order; the shared board, cards and
    buttons come from Raids.module.css, which Panel keeps in the start sheet. Sizes in whole logical px. */
 
-/* Its « · » lists are cut-checked (nets-block.spec): the Linux width of the dot (ui.md, Kray.module.css `.flow`). */
-.block {
-  --dot-w: calc(2em + 4 * var(--px));
-}
-
 .total {
   margin-left: auto;
   color: var(--ui-body);
