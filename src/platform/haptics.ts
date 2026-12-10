@@ -1,6 +1,6 @@
 // Vibration (SPEC §6.7 Q10, §9.4; plan M4.5 UI-04): on by default, only on the player's actions — a short pulse on a
 // purchase, a slightly longer one on «Забрати» (and «Переселитися», M5-15; the tribute, M5-16; «Витягти», M5-17), one per batch of events (one action), never from an absence or a
-// replaced state. Gated by the device pref `vibration` (ADR 016). Web: `navigator.vibrate` where it exists (not on
+// replaced state: `startHaptics` hands over only the player's batches (`byPlayer`, M5-18), and a replaced state vetoes. Gated by the device pref `vibration` (ADR 016). Web: `navigator.vibrate` where it exists (not on
 // iOS web — the settings page says «недоступно»); Capacitor Haptics in M9. The batch → kind rule is pure (`hapticOf`);
 // lifecycle.ts subscribes it to the store.
 import { HAPTICS } from '../content/juice.ts';
@@ -30,12 +30,17 @@ const CLAIM: ReadonlySet<GameEvent['type']> = new Set([
   'TributeClaimed',
   'NetsHauled',
 ]);
-const NEVER: ReadonlySet<GameEvent['type']> = new Set(['OfflineApplied', 'StateReplaced']);
-
-/** The one pulse a batch of events earns: a claim beats a purchase; nothing with an absence or a replaced state. */
+/**
+ * The one pulse a batch of events earns: a claim beats a purchase; nothing with a replaced state. An absence alone earns
+ * nothing (no purchase in it); the player's first purchase after a gap no resume covered still pulses — its own tick
+ * carries `OfflineApplied` (M5-21 #1) — but the report that tick credits on its own is no claim of the player's.
+ */
 export function hapticOf(events: readonly GameEvent[]): HapticKind | null {
-  if (events.some((e) => NEVER.has(e.type))) return null;
-  if (events.some((e) => CLAIM.has(e.type))) return 'claim';
+  if (events.some((e) => e.type === 'StateReplaced')) return null;
+  // An absence applied in the action's own tick credits a waiting report by itself (`creditReport`): that
+  // `ReturnClaimed` is not the player's «Забрати» — a real claim never carries an absence.
+  const away = events.some((e) => e.type === 'OfflineApplied');
+  if (events.some((e) => CLAIM.has(e.type) && !(away && e.type === 'ReturnClaimed'))) return 'claim';
   if (events.some((e) => BUY.has(e.type))) return 'buy';
   return null;
 }
