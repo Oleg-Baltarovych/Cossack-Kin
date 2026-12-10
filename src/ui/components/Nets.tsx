@@ -260,7 +260,7 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
         {v.tone !== null && <p className={raids.where}>{toneName(text, v.tone)}</p>}
         <p className={raids.quiet}>{fixed}</p>
         <div
-          className={[raids.bar, styles.bar].join(' ')}
+          className={raids.bar}
           role="progressbar"
           aria-label={text.t('ui.nets.water.bar')}
           aria-valuemin={0}

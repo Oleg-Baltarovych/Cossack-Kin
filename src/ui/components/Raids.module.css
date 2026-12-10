@@ -203,16 +203,20 @@
   color: var(--ui-calm);
 }
 
-/* The road bar: the share behind, cut to whole logical px (round() where supported; a plain share before that). */
+/* The road bar (a squad's road, a net's water): the share behind, cut to whole logical px (round() where supported; a
+   plain share before that). Sunk in the card — lit along its bottom, so an empty one is no black divider (M5-17, M5-21
+   #15) — and at least a logical px of fill from the start on. */
 .bar {
   height: calc(4 * var(--px));
   background: var(--ui-edge);
   border: var(--px) solid var(--ui-edge);
+  border-bottom-color: var(--ui-bevel-hi);
 }
 
 .fill {
   display: block;
   height: 100%;
+  min-width: var(--px);
   width: calc(var(--p, 0) * 100%);
   width: round(down, calc(var(--p, 0) * 100%), var(--px));
   background: var(--ui-progress);

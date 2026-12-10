@@ -1,8 +1,9 @@
 /* The «Сіті» block over the farm list of land 2 (plan M5-17): the «Походи» block's board, cards and buttons
    (Raids.module.css) plus what only the nets have — the catch, the water line, the next step, and a free net's тоні.
    This sheet loads with the lazy chunk (after the skin, like Kray.module.css): every rule here is the block's own or
-   outranks the shared sheets by specificity (`.card .bar` over Raids' `.bar`), never by order; the shared board, cards and
-   buttons come from Raids.module.css, which Panel keeps in the start sheet. Sizes in whole logical px. */
+   outranks the shared sheets by specificity (`.block ul > .card` over Raids' `.card`), never by order; the shared
+   board, cards, buttons and the sunk road bar come from Raids.module.css, which Panel keeps in the start sheet. Sizes
+   in whole logical px. */
 
 .total {
   margin-left: auto;
@@ -32,16 +33,6 @@
 /* A full net: an ochre rim on the left, as a returned squad's (not by colour alone: «Сіть повна»). */
 .card[data-net='ready']::after {
   box-shadow: inset calc(2 * var(--px)) 0 0 var(--ui-heading);
-}
-
-/* A net in the water: the road bar sunk in the card — lit along its bottom, so an empty one is no black divider —
-   and at least a logical px of water from the set on. */
-.card .bar {
-  border-bottom-color: var(--ui-bevel-hi);
-}
-
-.card .bar > span {
-  min-width: var(--px);
 }
 
 /* A free net's choice: its тоні under the card's line, across the card. */
