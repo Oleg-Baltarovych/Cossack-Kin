@@ -115,13 +115,9 @@ export const ADS = {
 };
 
 // ── Daily calendar (SPEC §3.9, Q11) ─────────────────────────────────────────────────────────────────────────────────
-
-export const CALENDAR = {
-  /** Pysanky of each step of the 7-day cycle; the 7th is the chest. A missed day does not reset the step. */
-  pysanky: [3, 3, 5, 5, 8, 8, 20],
-  /** The calendar opens on the game's 2nd local day (day 1 = the day of the first launch; no modal — Q11). */
-  opensOnGameDay: 2,
-} as const satisfies { pysanky: readonly number[]; opensOnGameDay: number };
+// `CALENDAR` lives with the quests (quests.ts): the start reads it for the «Ще» dot, and a module the start imports
+// goes into the start chunk whole (this one is gate/lazy-only content).
+export { CALENDAR } from './quests.ts';
 
 // ── Pysanky sinks (SPEC §4.2 «Що продається за писанки»; plan M8 §0.1 — not: auto-collect, finish now, paid fair) ───
 

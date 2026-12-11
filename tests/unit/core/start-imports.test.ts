@@ -1,7 +1,7 @@
 // Import guard for the lazy action groups (ADR 020, plan M5-08b AC 3) and the save-reading chunks (ADR 023): the start chunk is every module `src/main.tsx`
 // reaches by static value imports (a module imported by the start goes into it whole); the reducers of the lazy groups
 // — `systems/prestige.ts`, `systems/village-mechanics/nets-actions.ts`, `systems/raids-actions.ts`,
-// `systems/culture-actions.ts` (M8-02) and the bot/debug dispatcher `action-groups.ts` — must never be in it. Their callers reach them
+// `systems/culture-actions.ts` (M8-02), `systems/daily-actions.ts` (M8-05) and the bot/debug dispatcher `action-groups.ts` — must never be in it. Their callers reach them
 // through a dynamic `import()` (lazy UI, the debug chunk) or from tools and tests. `import type` costs no bytes and is
 // not followed; `import { type A, b }` is (a value import).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -14,6 +14,10 @@ const LAZY_REDUCERS = [
   'src/core/systems/village-mechanics/nets-actions.ts',
   'src/core/systems/raids-actions.ts',
   'src/core/systems/culture-actions.ts',
+  // M8-05: the calendar and daily/weekly quest actions, their views and the one pysanky spend path.
+  'src/core/systems/daily-actions.ts',
+  'src/core/daily-selectors.ts',
+  'src/core/systems/spend.ts',
   'src/core/action-groups.ts',
   // The «Край» tab's views import both reducer modules (M5-09).
   'src/core/kray-selectors.ts',
@@ -42,6 +46,8 @@ const START_ROOTS = [
   'src/core/state.ts',
   'src/core/tab-selectors.ts',
   'src/core/auto-buy.ts',
+  // M8-05: the day/week roll-over runs in advance/applyOffline.
+  'src/core/systems/day-roll.ts',
   'src/core/systems/village-mechanics/nets.ts',
   'src/ui/App.tsx',
   // The saver's half of the save format (ADR 023).

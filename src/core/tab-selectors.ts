@@ -8,6 +8,7 @@ import { questClaimable } from './selectors.ts';
 import type { GameState } from './state.ts';
 import { gloryRate } from './systems/army.ts';
 import { bloomStatus } from './systems/bloom.ts';
+import { periodsClaimable } from './systems/daily.ts';
 import { landOf, nextLand } from '../content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../content/legacy-tree.ts';
 import { KRAY_OPENS, PRESTIGE } from '../content/prestige.ts';
@@ -29,7 +30,7 @@ export interface TabMarks {
   readonly krayWhy: number;
   /** «Край» is shut (Q10): `KRAY_OPENS.land` before its church; every other land always open. */
   readonly krayLock: boolean;
-  /** «Ще»: a quest to claim — only while the sheet is down. */
+  /** «Ще»: a quest, the calendar or a daily/weekly reward to claim (M8-05) — only while the sheet is down. */
   readonly more: boolean;
   /**
    * «Культура» while no branch is open and no rank learned: the branch whose condition the lock names (the tab is still
@@ -77,7 +78,7 @@ export function tabMarks(state: GameState, sheetDown: boolean): TabMarks {
     kray: sheetDown && !krayLock && why !== 0,
     krayWhy: why,
     krayLock,
-    more: sheetDown && questClaimable(state),
+    more: sheetDown && (questClaimable(state) || periodsClaimable(state)),
     // None open: the first branch in content order is the one play opens first («Музика», a tavern).
     cultureLock: anyOpen ? null : (CULTURE_BRANCHES[0]?.id ?? null),
   };

@@ -7,13 +7,13 @@
 // (`resettle`, `buyLegacy`, `claimTribute`: `applyPrestige` in systems/prestige.ts), nets (`setNets`, `haulNets`,
 // `haulAllNets`: `applyNets` in systems/village-mechanics/nets-actions.ts), raids (`startRaid`, `claimRaid`,
 // `claimAllRaids`: `applyRaids` in systems/raids-actions.ts) and culture/heroes (`buyCulture`, `levelHero`:
-// `applyCulture` in systems/culture-actions.ts) have their own reducers outside the start chunk — this module never
+// `applyCulture` in systems/culture-actions.ts), the calendar and daily/weekly quests (`applyDaily` in
+// systems/daily-actions.ts, M8-05) have their own reducers outside the start chunk — this module never
 // imports them (import-guard test); their callers (lazy UI via `store.run`, bot, debug) import the reducer they need.
 import type { CultureNodeId } from '../content/culture.ts';
 import { FARM, SICH, TAP } from '../content/economy.ts';
 import type { HeroId } from '../content/heroes.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
-import { BUILD_SYSTEMS, type SystemId } from '../content/quests.ts';
 import type { RaidTierId } from '../content/raids.ts';
 import type { ToneId } from '../content/villages/velykyi-luh.ts';
 import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
@@ -27,9 +27,8 @@ import { levelOf, withLevel } from './levels.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
 import { creditReport } from './offline.ts';
 import { canHire } from './systems/army.ts';
-import { learnableNode, levellableHero } from './systems/culture.ts';
 import { claimQuest, questCompletions, type QuestKind } from './systems/quests.ts';
-import { raidReady } from './systems/raids.ts';
+import { choreSystems } from './systems/day-roll.ts';
 import { checkStory } from './systems/story.ts';
 
 /** The actions `applyAction` reduces (the start chunk's buttons). */
@@ -93,8 +92,26 @@ export type NetsAction =
   /** «Витягти все» (M5-21): haul every ready net, in slot order. */
   | { readonly type: 'haulAllNets' };
 
+/**
+ * The calendar and the daily/weekly quests (SPEC §3.9, §3.10; M8-05), reduced by `applyDaily`
+ * (systems/daily-actions.ts). `i` is the quest's place 0…2 in today's (this week's) set.
+ */
+export type DailyAction =
+  /** Take today's step of the 7-day calendar. */
+  | { readonly type: 'claimCalendar' }
+  /** Claim the finished daily quest `i`. */
+  | { readonly type: 'claimDaily'; readonly i: number }
+  /** Claim the reward for all three dailies. */
+  | { readonly type: 'claimDailyBonus' }
+  /** Tick off the finished weekly quest `i`. */
+  | { readonly type: 'claimWeekly'; readonly i: number }
+  /** Open the weekly chest (all three ticked off). */
+  | { readonly type: 'claimWeeklyChest' }
+  /** Swap daily quest `i` for another, for pysanky (the ad reroll is the `dailyReroll` placement, M8-06). */
+  | { readonly type: 'rerollDaily'; readonly i: number; readonly pay: 'pysanky' };
+
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
-export type Action = CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction;
+export type Action = CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction | DailyAction;
 
 export interface ActionResult {
   readonly state: GameState;
@@ -210,28 +227,6 @@ function tap(s: GameState, now: number): ActionResult | null {
 
 function claimReturn(s: GameState): ActionResult | RejectReason {
   return s.returnReport ? creditReport(s) : 'noReport';
-}
-
-/**
- * The systems a chore may need that this game can do now (plan M3-07 review): the build's, raids only once the army
- * can start the lowest tier, culture while a rank can be learned, heroes while one who came has a level left (M4-08;
- * glory aside — the player saves up) — there is no skip for a chore, so none is offered that the player cannot begin.
- */
-function choreSystems(s: GameState): readonly SystemId[] {
-  return BUILD_SYSTEMS.filter((x) => systemReady(s, x));
-}
-
-function systemReady(s: GameState, x: SystemId): boolean {
-  switch (x) {
-    case 'raids':
-      return raidReady(s);
-    case 'culture':
-      return learnableNode(s) !== null;
-    case 'heroes':
-      return levellableHero(s) !== null;
-    case 'storks':
-      return true;
-  }
 }
 
 /** A time zone outside UTC−12…+14 or not whole minutes is refused ('range' — the platform's bug, not the player's). */

@@ -538,3 +538,11 @@ export const WEEKLY = {
   ],
   pool: WEEKLY_POOL,
 } as const satisfies { count: number; salt: number; weekStartsOn: number; chest: readonly Reward[]; pool: unknown };
+
+/** The 7-day calendar (SPEC §3.9, Q11; plan M8-03; re-exported by monetization.ts). */
+export const CALENDAR = {
+  /** Pysanky of each step of the 7-day cycle; the 7th is the chest. A missed day does not reset the step. */
+  pysanky: [3, 3, 5, 5, 8, 8, 20],
+  /** The calendar opens on the game's 2nd local day (day 1 = the day of the first launch; no modal — Q11). */
+  opensOnGameDay: 2,
+} as const satisfies { pysanky: readonly number[]; opensOnGameDay: number };

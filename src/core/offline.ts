@@ -19,6 +19,7 @@ import { collectModifiers } from './modifiers.ts';
 import type { GameState, ReturnReport } from './state.ts';
 import { gloryGain, gloryRate } from './systems/army.ts';
 import { returnRaids } from './systems/raids.ts';
+import { rollPeriods } from './systems/day-roll.ts';
 import { checkStory } from './systems/story.ts';
 import { readyNets } from './systems/village-mechanics/nets.ts';
 
@@ -92,7 +93,8 @@ export function applyOffline(input: GameState, now: number): AdvanceResult {
   // Beats due by now fire on the state kept (their rewards go straight in, not into the report).
   const story = checkStory(nets.state);
   const r = report(
-    story.state,
+    // A new day/week of the daily quests (M8-05): the storms counted are those of the integrated window.
+    rollPeriods(story.state, from, from + countedSec * MS_PER_SEC),
     {
       awaySec,
       countedSec,
