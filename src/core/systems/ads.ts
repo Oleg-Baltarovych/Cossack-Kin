@@ -27,6 +27,7 @@ import { questDay } from './quests.ts';
 import { claimAllRaids, claimRaid } from './raids-actions.ts';
 import type { RaidHurries, RaidSlot } from './raids.ts';
 import { earnPysanky, rewardRates } from './reward.ts';
+import { steadyModifiers } from '../modifiers.ts';
 
 const MS_PER_SEC = 1000;
 
@@ -47,6 +48,8 @@ export type AdOffer =
 
 type Refusal = Exclude<AdOffer, { readonly kind: 'ready' }>;
 type Granted = { readonly state: GameState; readonly events: GameEvent[] };
+/** A counted grant: `n` rewards of the day. */
+type Counted = Granted & { readonly n: number };
 
 /** Today's ad ledger: the stored one, or a fresh one on a later day (`lastAt` spans midnight). */
 function today(s: GameState): AdsState {
@@ -69,26 +72,33 @@ const slotOf = (s: GameState, ref: number | undefined): RaidSlot | null =>
     ? (s.raids.slots[ref] ?? null)
     : null;
 
-/** The return window ×2: the report credited with its income again, the extra at most `returnDoubleCapSec` of it (Q16). */
+/**
+ * The return window ×2: the report credited with its income again — the extra ducats at most `returnDoubleCapSec` of
+ * the report's own rate (Q16), the extra glory as well and never past the glory store the report was counted under.
+ */
 function doubleReturn(s: GameState): Granted | RejectReason {
   const r = s.returnReport;
   if (r === null) return 'noReport';
   const def = ADS.placements.return.reward;
   if (r.reason === 'clockBack' || r.awaySec < def.returnMinAwaySec) return 'locked';
+  const mods = steadyModifiers(s);
   const rates = rewardRates(s);
-  const ducats = Big.min(r.ducats, rates.income.mul(def.returnDoubleCapSec)).mul(def.mult - 1);
-  const glory = Big.min(r.glory, rates.glory.mul(def.returnDoubleCapSec)).mul(def.mult - 1);
+  const more = def.mult - 1;
+  // Ducats at the rate the report counted (× offlineMult); glory also never past its offline store (`gloryCapSec`).
+  const ducats = Big.min(r.ducats.mul(more), rates.income.mul(mods.offlineMult * def.returnDoubleCapSec));
+  const room = Big.max(Big.ZERO, rates.glory.mul(mods.gloryCapSec).sub(r.glory));
+  const glory = Big.min(Big.min(r.glory.mul(more), rates.glory.mul(def.returnDoubleCapSec)), room);
   const c = creditReport({ ...s, returnReport: { ...r, ducats: r.ducats.add(ducats), glory: r.glory.add(glory) } });
   return { state: c.state, events: [...c.events] };
 }
 
-/** The fair day: `fairSec` more from now or from its end, at most `fairMaxSec` ahead; 'cap' when that adds nothing. */
+/** The fair day: `fairSec` more from now or from its end, at most `fairMaxSec` ahead; 'full' when that adds nothing. */
 function startFair(s: GameState, at: number): Granted | RejectReason {
   if (levelOf(s.village, landOf(s.village.id).fairBuilding) < 1) return 'locked';
   const def = ADS.placements.fair.reward;
   const from = s.boosts.fairUntil;
   const until = Math.min(Math.max(from, at) + def.fairSec * MS_PER_SEC, at + def.fairMaxSec * MS_PER_SEC);
-  if (until <= from) return 'cap';
+  if (until <= from) return 'full';
   return { state: { ...s, boosts: { fairUntil: until } }, events: [{ type: 'FairStarted', until }] };
 }
 
@@ -110,6 +120,18 @@ function hurryRaid(s: GameState, ref: number | undefined, at: number): Granted |
     state: { ...s, raids: { ...s.raids, slots } },
     events: [{ type: 'RaidHurried', slot: ref, returnAt, hurries }],
   };
+}
+
+/**
+ * A raid's ×2: its ducats and glory doubled on the claim (pysanky and the relic as rolled; the glory goes straight in,
+ * past the store, like every claim — SPEC §3.8); 'nothing' when it brought neither (a failure with no loot).
+ */
+function doubleRaid(s: GameState, ref: number | undefined): Granted | RejectReason {
+  const x = slotOf(s, ref);
+  if (x === null || ref === undefined) return 'range';
+  if (x.kind !== 'returned') return 'notReturned';
+  if (x.raid.loot.ducats.isZero() && x.raid.loot.glory.isZero()) return 'nothing';
+  return claimRaid(s, ref, ADS.placements.raidDouble.reward.mult);
 }
 
 /** The calendar ×2: today's step claimed first if it is not yet, then paid once more (`doubledDay`). */
@@ -170,7 +192,7 @@ function grant(s: GameState, placement: AdPlacement, ref: number | undefined, at
     case 'raidHurry':
       return hurryRaid(s, ref, at);
     case 'raidDouble':
-      return ref === undefined ? 'range' : claimRaid(s, ref, ADS.placements.raidDouble.reward.mult);
+      return doubleRaid(s, ref);
     case 'dailyReroll': {
       if (ref === undefined) return 'range';
       const r = rerollDaily(s, ref, 'ad');
@@ -203,7 +225,7 @@ function counted(s: GameState, ads: AdsState, placement: AdPlacement, n: number,
 function cooldownSec(placement: AdPlacement, noAds: boolean): number {
   const between = noAds ? ADS.cooldownSec.noAds : ADS.cooldownSec.watched;
   // The gift's 2 h is measured from the last ad of any kind: the v7 ledger keeps one `lastAt` (stricter than «2 h
-  // since the last gift», never looser).
+  // since the last gift», never looser). M8-06b (save v8, `ads.at` per placement) measures it from the last gift.
   return placement === 'gift' ? Math.max(between, ADS.placements.gift.reward.cooldownSec) : between;
 }
 
@@ -218,7 +240,7 @@ function place(
   at: number,
   t: number,
   noAds: boolean,
-): Granted | Refusal {
+): Counted | Refusal {
   const ads = today(s);
   const cap = ADS.placements[placement].cap;
   if (cap.per === 'day' && (ads.counts[placement] ?? 0) >= cap.n) return { kind: 'capped' };
@@ -227,11 +249,11 @@ function place(
   if (ads.total >= ADS.dailyTotal) return { kind: 'capped' };
   const wait = cooling(ads, t, cooldownSec(placement, noAds));
   if (wait !== null) return wait;
-  return { state: counted(g.state, ads, placement, 1, at), events: g.events };
+  return { state: counted(g.state, ads, placement, 1, at), events: g.events, n: 1 };
 }
 
 /** «Забрати все ×2» (Q14, «Без реклами» only): every returned raid ×2, each a `raidDouble` of the day. */
-function placeAll(s: GameState, at: number, t: number): Granted | Refusal {
+function placeAll(s: GameState, at: number, t: number): Counted | Refusal {
   const ads = today(s);
   const n = s.raids.slots.filter((x) => x.kind === 'returned').length;
   const g = claimAllRaids(s, ADS.placements.raidDouble.reward.mult);
@@ -239,13 +261,13 @@ function placeAll(s: GameState, at: number, t: number): Granted | Refusal {
   if (ads.total + n > ADS.dailyTotal) return { kind: 'capped' };
   const wait = cooling(ads, t, ADS.cooldownSec.noAds);
   if (wait !== null) return wait;
-  return { state: counted(g.state, ads, 'raidDouble', n, at), events: g.events };
+  return { state: counted(g.state, ads, 'raidDouble', n, at), events: g.events, n };
 }
 
 /** `s` rolled to the day of its own time (a view: a zone moved east with no tick since). */
 const rolled = (s: GameState): GameState => rollPeriods(s, s.time.lastSeen, s.time.lastSeen);
 
-const offerOf = (r: Granted | Refusal): AdOffer => ('state' in r ? { kind: 'ready', events: r.events } : r);
+const offerOf = (r: Counted | Refusal): AdOffer => ('state' in r ? { kind: 'ready', events: r.events } : r);
 
 /** What `placement` (on `ref`) would grant now — read at the state's own time, the cooldown at the clock `now`. */
 export function adOffer(
@@ -266,12 +288,6 @@ export function allRaidsDoubleOffer(state: GameState, now: number, rights: AdRig
   return offerOf(placeAll(s, s.time.lastSeen, now));
 }
 
-const REASON: Readonly<Record<Refusal['kind'], RejectReason>> = {
-  capped: 'cap',
-  cooldown: 'cooldown',
-  locked: 'locked',
-};
-
 /** Applies an ad action at `now` with the platform's live `rights` (through `applyWith`). */
 export function applyAds(state: GameState, action: AdAction, now: number, rights: AdRights): ActionResult {
   return applyWith(state, now, action.type, (advanced, at) => {
@@ -284,10 +300,9 @@ export function applyAds(state: GameState, action: AdAction, now: number, rights
       action.type === 'adReward'
         ? place(s, action.placement, action.ref, at, t, proof === 'noAds')
         : placeAll(s, at, t);
-    if (!('state' in r)) return r.kind === 'locked' ? r.reason : REASON[r.kind];
+    if (!('state' in r)) return r.kind === 'locked' ? r.reason : r.kind === 'capped' ? 'cap' : 'cooldown';
     const placement = action.type === 'adReward' ? action.placement : 'raidDouble';
-    const n = r.state.stats.adsRewarded - s.stats.adsRewarded;
-    const rewarded: GameEvent[] = Array.from({ length: n }, () => ({ type: 'AdRewarded', placement, proof }));
+    const rewarded: GameEvent[] = Array.from({ length: r.n }, () => ({ type: 'AdRewarded', placement, proof }));
     return { state: r.state, events: [...r.events, ...rewarded] };
   });
 }

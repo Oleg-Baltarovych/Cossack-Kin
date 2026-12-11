@@ -67,7 +67,11 @@ export type RejectReason =
   /** adReward: under 30 s since the last watched ad, the gift's 2 h, or the clock behind the last ad (M8-06). */
   | 'cooldown'
   /** adReward: a «Без реклами» proof without the live entitlement the platform passed in (ADR 021). */
-  | 'proof';
+  | 'proof'
+  /** adReward `fair`: the fair day is already stacked to `fairMaxSec` ahead. */
+  | 'full'
+  /** adReward `raidDouble`: the raid brought no ducats nor glory — nothing to double. */
+  | 'nothing';
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */

@@ -5,6 +5,8 @@
 // outside `steadyModifiers`. Every state a step leaves passes the save gate.
 import { describe, expect, it } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
+import { landOf } from '../../../src/content/lands.ts';
+import { withLevels } from '../../../src/core/levels.ts';
 import { ADS, CALENDAR } from '../../../src/content/monetization.ts';
 import { WEEKLY, DAILY, type PoolQuestDef } from '../../../src/content/quests.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
@@ -332,24 +334,44 @@ describe('caps at their edges (SPEC §4.3)', () => {
   });
 });
 
+/** Land 2 just entered, every building at level 20 (an income to double). */
+function luhWithIncome(): GameState {
+  const s = moved(1);
+  const levels = Object.fromEntries(landOf(s.village.id).buildingIds.map((id) => [id, 20]));
+  return { ...s, village: withLevels(s.village, levels) };
+}
+
 describe('the return window ×2 (SPEC §3.8, Q16)', () => {
-  it('doubles the report, the extra at most returnDoubleCapSec of steady income', () => {
-    const s0 = game();
-    const t = s0.time.lastSeen;
-    for (const hours of [1, 8]) {
+  it('doubles the report: ducats ≤ returnDoubleCapSec of the rate the report used; glory never past its store', () => {
+    for (const [s0, hours] of [
+      [game(), 1],
+      [game(), 8],
+      // Land 2: «тиха вода» raises offlineMult (the report's own rate).
+      [luhWithIncome(), 8],
+    ] as const) {
+      const t = s0.time.lastSeen;
       const s = applyOffline(s0, t + hours * HOUR).state;
       const r = s.returnReport;
       if (!r) throw new Error('no report');
+      const mods = steadyModifiers(s);
       const rates = rewardRates(s);
-      const extra = Big.min(r.ducats, rates.income.mul(RETURN.returnDoubleCapSec));
-      const extraGlory = Big.min(r.glory, rates.glory.mul(RETURN.returnDoubleCapSec));
+      const more = RETURN.mult - 1;
+      const extra = Big.min(r.ducats.mul(more), rates.income.mul(mods.offlineMult * RETURN.returnDoubleCapSec));
+      const store = rates.glory.mul(mods.gloryCapSec);
+      const room = Big.max(Big.ZERO, store.sub(r.glory));
+      const extraGlory = Big.min(Big.min(r.glory.mul(more), rates.glory.mul(RETURN.returnDoubleCapSec)), room);
       const out = run(s, reward('return'), s.time.lastSeen);
       const claimed = of(out.events, 'ReturnClaimed')[0];
-      expect(claimed?.ducats.eq(r.ducats.add(extra))).toBe(true);
-      expect(claimed?.glory.eq(r.glory.add(extraGlory))).toBe(true);
+      if (!claimed) throw new Error('not claimed');
+      expect(rel(claimed.ducats, r.ducats.add(extra))).toBeLessThan(1e-12);
+      expect(rel(claimed.glory, r.glory.add(extraGlory))).toBeLessThan(1e-12);
+      expect(claimed.glory.lte(Big.max(store, r.glory).mul(1 + 1e-12))).toBe(true);
       expect(out.state.returnReport).toBeNull();
-      expect(out.state.currencies.ducats.eq(s.currencies.ducats.add(r.ducats).add(extra))).toBe(true);
-      if (hours === 8) expect(extra.lt(r.ducats)).toBe(true);
+      if (hours === 8) {
+        expect(extra.lt(r.ducats)).toBe(true);
+        // Eight hours fill the glory store: ×2 adds no glory past it.
+        expect(rel(claimed.glory, Big.max(store, r.glory))).toBeLessThan(1e-9);
+      } else expect(rel(extraGlory, r.glory)).toBeLessThan(1e-12);
     }
   });
 
@@ -389,6 +411,21 @@ describe('raids: «Швидше» and ×2 (SPEC §3.4, ADR 022)', () => {
     // It comes back at the new time.
     const back = advance(g, slotRaid(g, 0).returnAt);
     expect(of(back.events, 'RaidReturned')).toHaveLength(1);
+  });
+
+  it('×2 of a raid that brought no ducats nor glory (a failure with none) is locked: nothing to double', () => {
+    const { s, now } = ready();
+    const roll = slotRaid(s, 1);
+    const empty: RaidSlot = {
+      kind: 'returned',
+      raid: { ...roll, success: false, loot: { ducats: Big.ZERO, glory: Big.ZERO, pysanky: 0, relic: null } },
+    };
+    const slots = s.raids.slots.map((x, i) => (i === 1 ? empty : x));
+    const nothing: GameState = { ...s, raids: { ...s.raids, slots } };
+    expect(adOffer(nothing, 'raidDouble', 1, now, WATCHED)).toEqual({ kind: 'locked', reason: 'nothing' });
+    expect(rejected(run(nothing, reward('raidDouble', 1), now).events)).toBe('nothing');
+    // The plain claim still takes it.
+    expect(of(applyAny(nothing, { type: 'claimRaid', slot: 1 }, now).events, 'RaidClaimed')).toHaveLength(1);
   });
 
   it('×2 doubles the ducats and glory rolled (pysanky and relic as rolled) and frees the slot', () => {
@@ -453,7 +490,7 @@ describe('calendar, weekly chest, reroll, gift', () => {
 });
 
 describe('the fair day: a breakpoint of advance, outside steadyModifiers (ADR 022)', () => {
-  it('starts for fairSec, stacks up to fairMaxSec, then is capped', () => {
+  it('starts for fairSec, stacks up to fairMaxSec, then is full', () => {
     const { s, now } = ready();
     const a = run(s, reward('fair'), now);
     expect(a.state.boosts.fairUntil).toBe(now + FAIR.fairSec * SEC);
@@ -461,7 +498,9 @@ describe('the fair day: a breakpoint of advance, outside steadyModifiers (ADR 02
     const nearFull: GameState = { ...s, boosts: { fairUntil: now + FAIR.fairMaxSec * SEC - 10 * MIN } };
     const b = run(nearFull, reward('fair'), now);
     expect(b.state.boosts.fairUntil).toBe(now + FAIR.fairMaxSec * SEC);
-    expect(adOffer(b.state, 'fair', undefined, now + MIN, WATCHED).kind).toBe('capped');
+    // Stacked to the top: its own reason, not the day's cap.
+    expect(adOffer(b.state, 'fair', undefined, now + MIN, WATCHED)).toEqual({ kind: 'locked', reason: 'full' });
+    expect(rejected(run(b.state, reward('fair', undefined, 'noAds'), now, NO_ADS).events)).toBe('full');
   });
 
   it('income ×incomeMult while it runs; ends exactly at fairUntil (FairEnded)', () => {
