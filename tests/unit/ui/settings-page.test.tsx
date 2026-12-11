@@ -372,6 +372,9 @@ describe('settings page: export, import, reset (UI-12)', () => {
     cleanup();
     const kept = JSON.stringify({ version: 7, seq: 3, checksum: '00000000', payload: '{}' });
     localStorage.setItem('ck.save_refused_b', kept);
+    // An older different copy (rotated to `_prev`) is offered too, dated by its own last play.
+    const older = JSON.stringify({ payload: JSON.stringify({ time: { lastSeen: Date.UTC(2026, 5, 1) } }) });
+    localStorage.setItem('ck.save_refused_b_prev', older);
     try {
       const blobs: Blob[] = [];
       vi.stubGlobal('URL', {
@@ -382,6 +385,11 @@ describe('settings page: export, import, reset (UI-12)', () => {
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
       mount({ storage: webStorage(() => localStorage) });
       const block = await screen.findByRole('group', { name: 'Відкладене збереження' });
+      expect(
+        within(block)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['Копія за 2026-06-01', 'Зберегти файлом']);
       fireEvent.click(within(block).getByRole('button', { name: 'Зберегти файлом' }));
       expect(atob((await blobs[0]?.text()) ?? '')).toBe(kept);
       expect(within(block).getByRole('status').textContent).toContain('cossack-kin-save-refused.txt');
@@ -392,6 +400,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
         expect(screen.queryByRole('group', { name: 'Відкладене збереження' })).toBeNull();
       });
       expect(localStorage.getItem('ck.save_refused_b')).toBeNull();
+      expect(localStorage.getItem('ck.save_refused_b_prev')).toBeNull();
     } finally {
       localStorage.clear();
     }

@@ -71,13 +71,14 @@ async function start(): Promise<void> {
   const game = await initGame();
   // The game refused the save (ADR 024): its screen is a lazy chunk; if that fails to load too — the retry screen.
   // Either way no game runs and nothing is written.
+  const codeError = <SaveCodeError />;
   const view =
     game === null ? (
-      <SaveCodeError />
+      codeError
     ) : 'kind' in game ? (
       await import('./ui/components/SaveRefused.tsx').then(
         (m) => <m.SaveRefused refused={game} />,
-        () => <SaveCodeError />,
+        () => codeError,
       )
     ) : (
       <App game={game} />

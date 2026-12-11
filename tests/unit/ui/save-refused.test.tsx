@@ -42,7 +42,8 @@ describe('SaveRefused', () => {
     });
     render(<SaveRefused refused={refused} reload={vi.fn()} startAnew={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Зберегти копію' }));
-    expect(names).toEqual(['cossack-kin-save-refused.txt']);
+    // Dated by the save's own last play (2027-01-15), never by the clock.
+    expect(names).toEqual(['cossack-kin-save-refused-2027-01-15.txt']);
     const text = await blobs[0]?.text();
     expect(importSave(text ?? '', MIGRATIONS)).toEqual({ ok: false, reason: 'invalid', seq: 7 });
     expect(status()).toBe('Копію збережено файлом.');
@@ -96,6 +97,8 @@ describe('SaveRefused', () => {
     expect(
       await screen.findByText('Не вдалося відкласти копію на пристрої. Спершу збережи копію файлом.'),
     ).toBeTruthy();
+    // The focus is back on «Скасувати», never dropped to the body.
+    expect(document.activeElement?.textContent).toBe('Скасувати');
     expect(screen.getByRole('button', { name: 'Зберегти копію' })).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Почати без копії' }));
@@ -103,5 +106,50 @@ describe('SaveRefused', () => {
       expect(reload).toHaveBeenCalledTimes(1);
     });
     expect(startAnew).toHaveBeenLastCalledWith(refused.raw, true);
+  });
+
+  it('the status line is always in the tree, outside the scrolling body; empty until something happens', () => {
+    render(<SaveRefused refused={refused} reload={vi.fn()} startAnew={vi.fn()} />);
+    const line = screen.getByRole('status');
+    expect(line.textContent).toBe('');
+    expect(line.closest('[class*="scroll"]')).toBeNull();
+  });
+
+  it('while starting over runs: the buttons stay focused but answer nothing (aria-disabled)', async () => {
+    let finish: (r: 'done' | 'copyFailed' | 'storage') => void = () => undefined;
+    const startAnew = vi.fn(
+      () =>
+        new Promise<'done' | 'copyFailed' | 'storage'>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<SaveRefused refused={refused} reload={vi.fn()} startAnew={startAnew} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Почати заново' }));
+    const ok = screen.getByRole('button', { name: 'Почати нову гру' });
+    ok.focus();
+    fireEvent.click(ok);
+    expect(ok.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(ok);
+    fireEvent.click(ok);
+    fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
+    expect(startAnew).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alertdialog', { name: 'Почати заново?' })).toBeTruthy();
+    finish('storage');
+    expect(
+      await screen.findByText(
+        'Не вдалося почати заново: збереження не стирається. Твоє збереження лишилося на місці. Спробуй ще раз або онови гру.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('no refused text to offer: no «Зберегти копію» at all (never a false «file failed»)', () => {
+    render(
+      <SaveRefused
+        refused={{ kind: 'unreadable', slot: 'a', raw: { a: null, b: refused.raw.b } }}
+        reload={vi.fn()}
+        startAnew={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Зберегти копію' })).toBeNull();
   });
 });

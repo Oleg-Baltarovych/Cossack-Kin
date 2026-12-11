@@ -11,18 +11,16 @@ import { exportRaw } from '../../core/save/export.ts';
 import { t as text } from '../../i18n/index.ts';
 import '../../i18n/areas/saveRefused.ts';
 import type { RefusedBoot } from '../../platform/saves.ts';
-import { startAnew as startAnewIn } from '../../platform/refusedSave.ts';
+import { refusedFileName, startAnew as startAnewIn } from '../../platform/refusedSave.ts';
 import { downloadText } from '../download.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import modal from './ReturnModal.module.css';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 
-/** The exported file's name: apart from a normal export's, so a bug report says which it is. */
-const FILE_NAME = 'cossack-kin-save-refused.txt';
-
 const t = (key: string): string => text(START.lang, key);
 
-// The confirmation windows' look (SettingsPage.module.css `choices`/`danger`/`dangerSoft`) as CSSOM styles over the
+// The confirmation windows' look (keep in step with SettingsPage.module.css `.choices`, `.danger`, `.dangerSoft`, which
+// point back here) as CSSOM styles over the
 // start sheet's raised `lead` control: an own CSS module or the settings sheet would cost the start its chunk names
 // (ui.md, `__vite__mapDeps`). «Скасувати» first, the dangerous button last and 4 px apart.
 const CHOICES: CSSProperties = { flex: 'none', display: 'flex', flexDirection: 'column', gap: 'calc(4 * var(--px))' };
@@ -37,7 +35,7 @@ const DANGER: CSSProperties = {
   boxShadow:
     'inset var(--px) var(--px) 0 var(--ui-danger-hi), inset calc(-2 * var(--px)) calc(-2 * var(--px)) 0 var(--ui-danger-lo)',
 };
-const STATUS: CSSProperties = { color: 'var(--ui-name)', overflowWrap: 'anywhere' };
+const STATUS: CSSProperties = { margin: 0, color: 'var(--ui-name)', lineHeight: 1.5, overflowWrap: 'anywhere' };
 
 type Line = 'exported' | 'exportFailed' | 'copyFailed' | 'eraseFailed' | null;
 
@@ -70,11 +68,20 @@ export function SaveRefused({
     else (back.current ? anewRef : exportRef).current?.focus();
   }, [confirm]);
 
+  // The refused slot always holds text (chooseSave named it); without it there is nothing to offer, not a failure.
   const saved = refused.raw[refused.slot];
   const onExport = (): void => {
-    setLine(saved !== null && downloadText(exportRaw(saved), FILE_NAME) ? 'exported' : 'exportFailed');
+    if (saved !== null) setLine(downloadText(exportRaw(saved), refusedFileName(saved)) ? 'exported' : 'exportFailed');
   };
+  const exportButton = (ref?: typeof exportRef) =>
+    saved !== null && (
+      <button ref={ref} type="button" className={modal.lead} aria-disabled={pending} onClick={onExport}>
+        {t('saveRefused.export')}
+      </button>
+    );
+  // While it runs the buttons stay focusable (`aria-disabled`, not `disabled`: the focus is not dropped to the body).
   const run = (force: boolean): void => {
+    if (pending) return;
     setPending(true);
     void startAnew(refused.raw, force).then((r) => {
       if (r === 'done') {
@@ -83,6 +90,7 @@ export function SaveRefused({
       }
       setPending(false);
       setLine(r === 'storage' ? 'eraseFailed' : r);
+      cancelRef.current?.focus();
     });
   };
   const cancel = (): void => {
@@ -91,12 +99,14 @@ export function SaveRefused({
     setLine(null);
     setConfirm(false);
   };
+  // Esc closes the confirmation only: on the screen itself there is nothing to close to (no game under it).
   const onKeyDown = (e: KeyboardEvent<HTMLElement>): void => {
     if (boxRef.current) trapTab(e, boxRef.current);
     if (e.key === 'Escape' && confirm) cancel();
   };
+  // Always in the tree (a live region added with its text is not read), outside the scroller, above the buttons.
   const status = (
-    <p role="status" style={STATUS} hidden={line === null}>
+    <p role="status" style={STATUS}>
       {line && t(`saveRefused.${line}`)}
     </p>
   );
@@ -119,22 +129,18 @@ export function SaveRefused({
           <WindowTitle id="refused-confirm-title">{t('saveRefused.confirm.title')}</WindowTitle>
           <div className={[modal.body, modal.scroll].join(' ')}>
             <p id="refused-confirm-body">{t('saveRefused.confirm.body')}</p>
-            {status}
           </div>
+          {status}
           <div style={CHOICES}>
-            <button ref={cancelRef} type="button" className={modal.lead} disabled={pending} onClick={cancel}>
+            <button ref={cancelRef} type="button" className={modal.lead} aria-disabled={pending} onClick={cancel}>
               {t('saveRefused.confirm.cancel')}
             </button>
-            {line === 'copyFailed' && (
-              <button type="button" className={modal.lead} disabled={pending} onClick={onExport}>
-                {t('saveRefused.export')}
-              </button>
-            )}
+            {line === 'copyFailed' && exportButton()}
             <button
               type="button"
               className={modal.lead}
               style={DANGER}
-              disabled={pending}
+              aria-disabled={pending}
               onClick={() => {
                 run(line === 'copyFailed');
               }}
@@ -158,12 +164,10 @@ export function SaveRefused({
           <WindowTitle id="refused-title">{t('saveRefused.title')}</WindowTitle>
           <div className={[modal.body, modal.scroll].join(' ')}>
             <p id="refused-body">{t('saveRefused.body')}</p>
-            {status}
           </div>
+          {status}
           <div style={CHOICES}>
-            <button ref={exportRef} type="button" className={modal.lead} onClick={onExport}>
-              {t('saveRefused.export')}
-            </button>
+            {exportButton(exportRef)}
             <button type="button" className={modal.lead} onClick={reload}>
               {t('saveRefused.retry')}
             </button>

@@ -6,7 +6,8 @@
 // warning and «export first») → window 2 naming the action, no timer. A refusal is its reason as text and changes
 // nothing; with saving off (a newer save, unreadable storage) import and reset are disabled and say why. While an
 // action runs its buttons wait (`busy` in the transfer is the guard, this is the UX). «Відкладене збереження» (ADR
-// 024): while a save the game once refused is kept (`ck.save_refused_*`), a block offers it as a file; a reset erases it.
+// 024): while saves the game once refused are kept (`ck.save_refused_*` and their `_prev`), a block offers each as a
+// file (the latest played first, dated by its own last play); a reset erases them.
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { IMPORT_MAX_CHARS } from '../../core/save/decode.ts';
 import { exportRaw } from '../../core/save/export.ts';
@@ -14,7 +15,7 @@ import type { GameState } from '../../core/state.ts';
 import { loadLang } from '../../i18n/index.ts';
 import { loadLandStrings } from '../../i18n/lands.ts';
 import { newSeed } from '../../platform/loop.ts';
-import { refusedCopy } from '../../platform/refusedSave.ts';
+import { refusedCopies, refusedDate, refusedFileName } from '../../platform/refusedSave.ts';
 import type { Saver } from '../../platform/saves.ts';
 import {
   createTransfer,
@@ -33,8 +34,6 @@ import { SectionHeading } from './Rushnyk.tsx';
 
 /** The exported file's name. */
 const FILE_NAME = 'cossack-kin-save.txt';
-/** The kept refused save's file: the name the refused-save screen gives it too (ADR 024). */
-const REFUSED_FILE_NAME = 'cossack-kin-save-refused.txt';
 /** Under this many seconds a save reads «щойно». */
 const JUST_NOW_SEC = 60;
 const MS_PER_SEC = 1000;
@@ -114,8 +113,8 @@ function LineText({ line }: { line: Line }) {
   return line ? t(line.key, line.params) : null;
 }
 
-/** «Відкладене збереження» (ADR 024): the kept refused save as a file — nothing when none is kept. */
-function KeptSave({ text }: { text: string }) {
+/** «Відкладене збереження» (ADR 024): every kept refused save as a file — nothing when none is kept. */
+function KeptSaves({ texts }: { texts: readonly string[] }) {
   const { t } = useText();
   const id = useId();
   const [line, setLine] = useState<Line>(null);
@@ -126,20 +125,23 @@ function KeptSave({ text }: { text: string }) {
       </SectionHeading>
       <p className={styles.note}>{t('ui.settings.setAside.desc')}</p>
       <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.action}
-          onClick={() => {
-            const ok = downloadText(exportRaw(text), REFUSED_FILE_NAME);
-            setLine(
-              ok
-                ? { key: 'ui.settings.fileSaved', params: { name: REFUSED_FILE_NAME } }
-                : { key: 'ui.settings.fileFailed' },
-            );
-          }}
-        >
-          {t('ui.settings.setAside.export')}
-        </button>
+        {texts.map((text) => {
+          const day = refusedDate(text);
+          return (
+            <button
+              key={text}
+              type="button"
+              className={styles.action}
+              onClick={() => {
+                const name = refusedFileName(text);
+                const ok = downloadText(exportRaw(text), name);
+                setLine(ok ? { key: 'ui.settings.fileSaved', params: { name } } : { key: 'ui.settings.fileFailed' });
+              }}
+            >
+              {day === null ? t('ui.settings.setAside.export') : t('ui.settings.setAside.exportAt', { date: day })}
+            </button>
+          );
+        })}
       </div>
       <p className={styles.status} role="status">
         <LineText line={line} />
@@ -211,13 +213,13 @@ export function SaveTransfer() {
   const [windowLine, setWindowLine] = useState<Line>(null);
   const [step, setStep] = useState<Step>({ kind: 'none' });
   const [pending, setPending] = useState(false);
-  /** The kept refused save (ADR 024), read when the page opens and again after a reset. */
-  const [kept, setKept] = useState<string | null>(null);
+  /** The kept refused saves (ADR 024), read when the page opens and again after a reset. */
+  const [kept, setKept] = useState<readonly string[]>([]);
   const [keptRead, setKeptRead] = useState(0);
   useEffect(() => {
     let live = true;
-    void refusedCopy().then((text) => {
-      if (live) setKept(text);
+    void refusedCopies().then((texts) => {
+      if (live) setKept(texts);
     });
     return () => {
       live = false;
@@ -358,7 +360,7 @@ export function SaveTransfer() {
         </p>
       </div>
 
-      {kept !== null && <KeptSave text={kept} />}
+      {kept.length > 0 && <KeptSaves texts={kept} />}
 
       <div className={styles.block} role="group" aria-labelledby={`${resetDescId}-h`}>
         <SectionHeading id={`${resetDescId}-h`} className={styles.title}>

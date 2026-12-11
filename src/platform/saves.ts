@@ -158,28 +158,37 @@ export async function bootGame(
     console.error('the save code failed to load', error);
     return null;
   }
+  const texts = { a, b };
+  /**
+   * Keeps a slot's text aside before a game may write over it: whether it may be written. A damaged copy is best effort
+   * (review M8-04); a refused one that cannot be kept (ADR 024) keeps saving off, so it is never written over.
+   */
+  const keep = (slot: Slot, refused?: boolean): Promise<boolean> | boolean => {
+    const text = texts[slot];
+    return (
+      text === null ||
+      storage.backup(slot, text, refused).then(
+        () => true,
+        () => !refused,
+      )
+    );
+  };
   switch (choice.kind) {
     case 'loaded': {
-      // The other slot is the saver's next write: keep its text first — refused (ADR 024) or damaged (review M8-04).
-      const otherSlot = other(choice.slot);
-      const otherRaw = otherSlot === 'a' ? a : b;
-      if (choice.fallback && otherRaw !== null)
-        await storage.backup(otherSlot, otherRaw, choice.refused !== null).catch(() => undefined);
+      // The other slot is the saver's next write.
+      const kept = !choice.fallback || (await keep(other(choice.slot), choice.refused !== null));
       return {
         state: choice.state,
-        notice: choice.fallback ? 'restored' : 'none',
-        saver: createSaver(storage, choice.slot, choice.seq),
+        notice: kept ? (choice.fallback ? 'restored' : 'none') : 'unavailable',
+        saver: createSaver(storage, choice.slot, choice.seq, kept),
       };
     }
     case 'unreadable':
-      return { ...choice, raw: { a, b } };
+      return { ...choice, raw: texts };
     case 'fresh':
       if (choice.reason === 'corrupt') {
         // Keep the damaged text (often only the checksum is off) for an import or a bug report (M9).
-        await Promise.all([
-          a === null ? null : storage.backup('a', a).catch(() => undefined),
-          b === null ? null : storage.backup('b', b).catch(() => undefined),
-        ]);
+        await Promise.all([keep('a'), keep('b')]);
       }
       return {
         state: fresh(),

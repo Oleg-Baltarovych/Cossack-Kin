@@ -397,9 +397,13 @@ describe('resetGame (UI-05, Q12)', () => {
       '-ck.save_a',
       '-ck.save_b',
       '-ck.save_damaged_a',
+      '-ck.save_damaged_a_prev',
       '-ck.save_damaged_b',
+      '-ck.save_damaged_b_prev',
       '-ck.save_refused_a',
+      '-ck.save_refused_a_prev',
       '-ck.save_refused_b',
+      '-ck.save_refused_b_prev',
     ]);
     expect(kv.writes.filter((w) => !w.startsWith('-'))).toHaveLength(1);
     expect([...kv.data.keys()].filter((k) => k.startsWith('ck.save'))).toEqual(['ck.save_a']);

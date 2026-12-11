@@ -1,39 +1,65 @@
 // A refused save's way out (ADR 024, SPEC §9.5): «Почати заново» on the screen «Збереження не відкривається» and the
-// kept copy Settings offers as a file. Only lazy code imports this module (the `save-refused` chunk, the settings
-// page): the start keeps only the copy beside a readable slot (`StorageService.backup`, refused). Web storage only; Capacitor storage comes in M9.
+// kept copies Settings offers as files. Only lazy code imports this module (the refused-save screen, the settings
+// page): the start keeps only the copy beside a readable slot (`StorageService.backup`, refused). A kept copy is never
+// destroyed before a newer verified one exists: a different one turns `_prev` (`keepCopy`, one level). Web storage
+// only; Capacitor storage comes in M9.
 import type { Slot } from '../core/save/load.ts';
-import { KEY, REFUSED, type KeyValue } from './storage.ts';
+import { copyKey, KEY, keepCopy, PREV, type KeyValue } from './storage.ts';
 
 const SLOTS: readonly Slot[] = ['a', 'b'];
+/** The last instant a `Date` holds (ECMAScript): past it `toISOString` throws. */
+const MAX_DATE_MS = 8.64e15;
 
-/** The envelope's write number, -1 when the text is no envelope: the later of two kept copies is the game. */
-function seqOf(raw: string): number {
+const record = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+
+/** When the save was last played (`time.lastSeen` in its payload), null when the text does not say. */
+function lastSeenOf(raw: string): number | null {
   try {
-    const v: unknown = JSON.parse(raw);
-    const seq = v !== null && typeof v === 'object' ? (v as Record<string, unknown>)['seq'] : undefined;
-    return typeof seq === 'number' ? seq : -1;
+    const payload = record(JSON.parse(raw))?.['payload'];
+    if (typeof payload !== 'string') return null;
+    const seen = record(record(JSON.parse(payload))?.['time'])?.['lastSeen'];
+    return typeof seen === 'number' && seen >= 0 && seen <= MAX_DATE_MS ? seen : null;
   } catch {
-    return -1;
+    return null;
   }
 }
 
-/** The kept refused copy (the later write of the two), `null` when none is kept or the storage cannot be read. */
-export function refusedCopy(open: () => Pick<Storage, 'getItem'> = () => localStorage): Promise<string | null> {
+/** The UTC day (YYYY-MM-DD) the save was last played, from its own text — never the clock; null when it does not say. */
+export function refusedDate(raw: string): string | null {
+  const seen = lastSeenOf(raw);
+  return seen === null ? null : new Date(seen).toISOString().slice(0, 10);
+}
+
+/** The file a refused save is exported as, dated by its own last play. */
+export function refusedFileName(raw: string): string {
+  const day = refusedDate(raw);
+  return `cossack-kin-save-refused${day === null ? '' : `-${day}`}.txt`;
+}
+
+/**
+ * Every kept refused copy (both slots, current and `_prev`) once, the latest played first (by `lastSeen`: the write
+ * number restarts after a reset); [] when none is kept or the storage cannot be read.
+ */
+export function refusedCopies(open: () => Pick<Storage, 'getItem'> = () => localStorage): Promise<string[]> {
   try {
     const s = open();
-    const [a, b] = SLOTS.map((slot) => s.getItem(REFUSED[slot]));
-    if (a == null || b == null) return Promise.resolve(a ?? b ?? null);
-    return Promise.resolve(seqOf(b) > seqOf(a) ? b : a);
+    const texts = SLOTS.flatMap((slot) => [copyKey(true, slot), copyKey(true, slot) + PREV]).map((key) =>
+      s.getItem(key),
+    );
+    const kept = [...new Set(texts.filter((t) => t !== null))];
+    return Promise.resolve(kept.sort((x, y) => (lastSeenOf(y) ?? -1) - (lastSeenOf(x) ?? -1)));
   } catch {
-    return Promise.resolve(null);
+    return Promise.resolve([]);
   }
 }
 
 /**
- * «Почати заново»: both raw slots become the refused copies (replacing older ones: these are the progress) and are read
- * back; only then the slots are removed — the next boot is a fresh game. A copy that fails or reads back different
- * removes nothing (`copyFailed`); `force` («Почати без копії») removes the slots without a copy; a storage that will
- * not remove them → `storage`. `ck.prefs` and the damaged copies stay.
+ * «Почати заново»: each non-empty slot becomes its refused copy (a different older copy turns `_prev`), both are read
+ * back, and the slots must still hold what the boot read (another tab or webview may have written since) — only then
+ * are the slots removed and the next boot is a fresh game. Anything else removes nothing (`copyFailed`). `force`
+ * («Почати без копії») skips the copies, not the slot check; a storage that will not remove them → `storage`.
+ * `ck.prefs` and the damaged copies stay.
  */
 export function startAnew(
   raw: { readonly a: string | null; readonly b: string | null },
@@ -43,13 +69,10 @@ export function startAnew(
   let s: KeyValue;
   try {
     s = open();
-    if (!force)
-      for (const slot of SLOTS) {
-        const text = raw[slot];
-        if (text === null) s.removeItem(REFUSED[slot]);
-        else s.setItem(REFUSED[slot], text);
-        if (s.getItem(REFUSED[slot]) !== text) return Promise.resolve('copyFailed');
-      }
+    const copied = SLOTS.filter((slot) => !force && raw[slot] !== null);
+    for (const slot of copied) keepCopy(s, copyKey(true, slot), raw[slot] ?? '');
+    if (copied.some((slot) => s.getItem(copyKey(true, slot)) !== raw[slot])) return Promise.resolve('copyFailed');
+    if (SLOTS.some((slot) => s.getItem(KEY[slot]) !== raw[slot])) return Promise.resolve('copyFailed');
   } catch {
     return Promise.resolve('copyFailed');
   }

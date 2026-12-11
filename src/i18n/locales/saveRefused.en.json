@@ -1,9 +1,9 @@
 {
   "saveRefused.title": "Your save won't open",
-  "saveRefused.body": "The game found your save, but this version could not open it — most likely our bug. The save is intact; nothing will be written over it. Update the game and try again, or save a copy for a bug report.",
+  "saveRefused.body": "Your progress is saved — the game will write nothing over it. But this version could not open it, most likely because of our bug. Update the game and try again, or save a copy for a bug report.",
   "saveRefused.export": "Save a copy",
   "saveRefused.exported": "Copy saved as a file.",
-  "saveRefused.exportFailed": "Could not save the file.",
+  "saveRefused.exportFailed": "Could not save the file. Try again.",
   "saveRefused.retry": "Try again",
   "saveRefused.startAnew": "Start over",
   "saveRefused.confirm.title": "Start over?",
@@ -12,5 +12,5 @@
   "saveRefused.confirm.ok": "Start a new game",
   "saveRefused.copyFailed": "Could not keep a copy on this device. Save a copy as a file first.",
   "saveRefused.okNoCopy": "Start without a copy",
-  "saveRefused.eraseFailed": "Could not start over: the browser would not erase the save."
+  "saveRefused.eraseFailed": "Could not start over: the save would not erase. Your save is still in place. Try again or update the game."
 }

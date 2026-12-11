@@ -40,11 +40,12 @@ export interface Game {
  */
 export async function initGame(): Promise<Game | RefusedBoot | null> {
   const game = await loadGame();
-  if (game === null || 'kind' in game) return game;
-  const s = game.store.getState();
-  await loadSavedLang(s.settings.lang);
-  // A failure is the world's to show: its start waits for the table again, with its retry (App).
-  await loadLandStrings(s.village.id).catch(() => undefined);
+  if (game && !('kind' in game)) {
+    const s = game.store.getState();
+    await loadSavedLang(s.settings.lang);
+    // A failure is the world's to show: its start waits for the table again, with its retry (App).
+    await loadLandStrings(s.village.id).catch(() => undefined);
+  }
   return game;
 }
 
