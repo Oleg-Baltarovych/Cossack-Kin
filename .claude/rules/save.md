@@ -12,6 +12,7 @@ paths:
 - A second fixture of a version (e.g. `v6-land2.json`, a moved game) comes from the same tool with a flag (`capture-save --land2`), every step a real action; `save-fixtures` lists only `vN.json`, so the extra one needs its own loading test.
 - Tests per migration: fixture vN → migrate → expected vN+1 shape; the full chain v1 → latest loads and passes `validateState`.
 - Loading never throws at the player: corrupted slot → other slot → otherwise offer import / fresh start with an explanation.
+- Damage ≠ refusal (ADR 024): `json`/`envelope`/`checksum` is damage; `migration`/`invalid` (whole checksum) is a refusal and carries the envelope `seq`. A refused slot is the real game: `chooseSave` never answers `fresh` over it (`unreadable`, or `loaded.refused` beside a readable slot). A new decode failure must be classified as one or the other, with a `chooseSave` test. Tests assert a refusal with `toMatchObject({ reason })` (it has `seq`).
 - Save from a newer version (downgrade) → never overwrite it; tell the player to update.
 - A land's `buildingIds` (order and set) is frozen once a v6 save can hold that land in `completedVillages` (levels are positional arrays): appending or reordering a building needs a migration.
 - Gate tests validate the current version only: an old-version test walks the rest of the chain first (`migrate(x, N)`), never `validateState` on a vN payload.
