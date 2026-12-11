@@ -8,6 +8,8 @@
 // turns returned and `RaidReturned` comes in time order with the wind's events; no rate changes, so the income
 // integral is the same with or without it (`returnRaids`). Nets (M5-07) alike: every `until ∈ (lastSeen, now]` turns a set
 // net ready (`readyNets`, `NetsReady`), and the water's slot changes give `WaterChanged` for render (no rate reads it).
+// The fair day (M8-06): `boosts.fairUntil ∈ (lastSeen, now)` is one more cut of the rates (×`FAIR_INCOME_MULT` before it,
+// `fairMultAt`), and `FairEnded` comes for render.
 // At the end the due story beats fire (`checkStory`, M2-22): `integrate` is the same step without them, for
 // `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps. Last, a new
 // day/week of the daily quests begins (`rollPeriods`, M8-05: picks and bases only — time grants nothing).
