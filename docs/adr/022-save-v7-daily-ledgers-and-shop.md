@@ -3,6 +3,7 @@
 - Status: Accepted (owner, 2026-12-10: M8 plan Q3, Q5–Q9, Q11, Q15–Q17 = defaults; SPEC §3.9, §3.10, §9.3, §9.5)
 - Date: 2026-12-10
 - Amended by: [023](023-save-decode-in-a-boot-chunk.md) (2026-12-11, proposed) — the gate and migrations live in a boot-time chunk, not in `state.ts`/the start scripts; the gate rules below are unchanged
+- Amended: Amendment 1 (2026-12-12, proposed) — save v8, per-placement ad times `ads.at` (the gift's 2 h)
 - Builds on: [012](012-raids-model.md), [018](018-prestige-resettlement-regalia-legacy.md), [019](019-save-v6-land-discriminated-village.md), [021](021-ads-billing-adapters-and-entitlements.md)
 
 ## Context
@@ -35,3 +36,9 @@
 - Positive: one migration covers M8; M6 appends pool rows and placements without a bump; resettle stays a table walk.
 - Negative / trade-offs: the soft pysanky gate is only a consistency check; the gate grows (hurries window, ledgers).
 - Follow-ups: «Козацька казна» adds `cache.passUntil` (a bump) when it ships; stork/news/visitor placements and pool rows in M6.
+
+## Amendment 1 (2026-12-12, proposed — architect; M8 plan «Рішення: кулдаун Дарунка», task M8-06b)
+- **Problem:** one shared `ads.lastAt` cannot express SPEC §4.3 «2 h between gifts»; M8-06 counted the gift's 2 h from the last ad of any kind, so other ads block the gift.
+- **Decision:** save v8 (`007-v7-to-v8.ts`, fixture `v8.json`): `ads.lastAt: number` → `ads.at: Partial<Record<AdPlacement, number>>`, the time of each placement's last reward (sparse, carried across midnight; `counts` still reset daily). The shared 30 s runs from `max(at)`, the gift's 2 h from `at.gift`. Migration: `at = lastAt > 0 ? { gift: lastAt } : {}` (30 s unchanged; a migrated gift never waits less than under v7). Gate: each value `0…maxSeen`, unknown ids dropped (as `counts`).
+- **Rejected:** an optional/defaulted field inside v7 (two shapes under one version; a required one refuses the immutable `v7.json`); a count-based schedule from day start (n × 2 h from 00:00 is no spacing for a daytime player; fixed 8 h windows change the SPEC rule and starve morning players); keeping the stricter rule (other ads block the gift — reads as unfair, and the UI could not explain it).
+- **Consequences:** one more step in the chain while v7 is unreleased (no live saves at risk); M6 placements with their own cooldown (stork, visitor) need no bump.
