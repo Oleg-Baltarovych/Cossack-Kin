@@ -27,6 +27,11 @@ const LAZY_REDUCERS = [
   'src/core/save/load.ts',
   'src/core/save/migrate.ts',
   ...readdirSync('src/core/save/migrations').map((name) => `src/core/save/migrations/${name}`),
+  // ADR 024: the refused-save screen and its way out, the export format (only lazy chunks export).
+  'src/ui/components/SaveRefused.tsx',
+  'src/platform/refusedSave.ts',
+  'src/core/save/export.ts',
+  'src/ui/download.ts',
 ];
 /** Start-side modules named by ADR 020: they must be in the derived graph, or the scan has lost its way. */
 const START_ROOTS = [

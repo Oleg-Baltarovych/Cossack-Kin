@@ -107,7 +107,7 @@ describe('migration v2 → v3 (M2-23)', () => {
   it('a damaged v2 payload, or a v2 envelope around another version, is a migration failure', () => {
     for (const bad of [null, 5, [], { version: 2, village: 3 }, { version: 3 }, { ...v2Payload(), stats: null }]) {
       expect(migrate(bad, 2)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 2), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 2), MIGRATIONS)).toMatchObject({ ok: false, reason: 'migration' });
     }
   });
 

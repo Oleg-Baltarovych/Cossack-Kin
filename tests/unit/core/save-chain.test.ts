@@ -30,7 +30,7 @@ describe('decodeSave(raw, chain) — the chain as an argument (ADR 023)', () => 
   });
 
   it('a hole in a given chain is a migration refusal, not needsChain', () => {
-    expect(decodeSave(raw('v6'), MIGRATIONS.slice(0, -1))).toEqual({ ok: false, reason: 'migration' });
+    expect(decodeSave(raw('v6'), MIGRATIONS.slice(0, -1))).toMatchObject({ ok: false, reason: 'migration' });
   });
 });
 

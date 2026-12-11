@@ -13,10 +13,11 @@ import { memoryStorage, webStorage, type StorageService } from '../../../src/pla
 import { levelOf } from '../../../src/core/levels.ts';
 import { withOwnLevels } from '../core/land1.ts';
 
-/** These boots load their save code (null = it failed to load, tested on its own). */
+/** These boots load their save code (null = it failed to load) and a game (unreadable: tested on its own). */
 async function bootGame(...args: Parameters<typeof bootOrNull>) {
   const boot = await bootOrNull(...args);
   if (boot === null) throw new Error('the save code did not load');
+  if ('kind' in boot) throw new Error('the save was refused');
   return boot;
 }
 
@@ -88,10 +89,7 @@ describe('bootGame + saver: two rotating slots (M1-13)', () => {
     await storage.save('b', 'garbage');
     const boot = await bootGame(storage, fresh);
     expect([boot.notice, levelOf(boot.state.village, 'field')]).toEqual(['corrupt', 0]);
-    expect([...storage.backups.entries()]).toEqual([
-      ['a', '{'],
-      ['b', 'garbage'],
-    ]);
+    expect([storage.keys.get('ck.save_damaged_a'), storage.keys.get('ck.save_damaged_b')]).toEqual(['{', 'garbage']);
   });
 
   it('a storage that cannot be read: play on, but never write over the slots we could not see', async () => {
@@ -222,10 +220,11 @@ describe('saver.writeNow / erase (UI-05)', () => {
     expect(await slots(storage)).toEqual([future, null]);
   });
 
-  it('erase removes both slots and the damaged copies — only those keys', async () => {
+  it('erase removes both slots, the damaged and the refused copies and their previous ones — only those keys', async () => {
     localStorage.setItem('ck.prefs', '{"v":1}');
-    localStorage.setItem('ck.save_damaged_a', 'x');
-    localStorage.setItem('ck.save_damaged_b', 'y');
+    for (const copy of ['damaged', 'refused'])
+      for (const slot of ['a', 'b'])
+        for (const prev of ['', '_prev']) localStorage.setItem(`ck.save_${copy}_${slot}${prev}`, 'x');
     localStorage.setItem('other', 'z');
     const storage = webStorage(() => localStorage);
     await storage.save('a', encodeSave(game(3)));
@@ -306,37 +305,37 @@ describe('bootGame loads the save code only when a slot needs it (ADR 023)', () 
         writes.push(`save ${slot}`);
         return inner.save(slot, data);
       },
-      backup: (slot, data) => {
-        writes.push(`backup ${slot}`);
-        return inner.backup(slot, data);
+      backup: (slot, data, refused) => {
+        writes.push(`${refused === true ? 'refused' : 'backup'} ${slot}`);
+        return inner.backup(slot, data, refused);
       },
       erase: () => {
         writes.push('erase');
         return inner.erase();
       },
     };
-    return { storage, writes };
+    return { storage, writes, inner };
   }
 
   it('no save: a fresh game without any save chunk', async () => {
     const { calls, code } = counted();
-    const boot = await bootOrNull(watched(null).storage, fresh, code);
-    expect(boot?.notice).toBe('none');
+    const boot = await bootGame(watched(null).storage, fresh, code);
+    expect(boot.notice).toBe('none');
     expect(calls).toEqual({ gate: 0, migrations: 0 });
   });
 
   it('a save of this version: the gate only', async () => {
     const { calls, code } = counted();
-    const boot = await bootOrNull(watched(encodeSave(game(4), 2)).storage, fresh, code);
-    expect(boot && levelOf(boot.state.village, 'field')).toBe(4);
+    const boot = await bootGame(watched(encodeSave(game(4), 2)).storage, fresh, code);
+    expect(levelOf(boot.state.village, 'field')).toBe(4);
     expect(calls).toEqual({ gate: 1, migrations: 0 });
   });
 
   it('an older save: the gate, then the migrations, and it loads', async () => {
     const { calls, code } = counted();
-    const boot = await bootOrNull(watched(fixture('v6')).storage, fresh, code);
-    expect(boot?.state.version).toBe(SAVE_VERSION);
-    expect(boot?.notice).toBe('none');
+    const boot = await bootGame(watched(fixture('v6')).storage, fresh, code);
+    expect(boot.state.version).toBe(SAVE_VERSION);
+    expect(boot.notice).toBe('none');
     expect(calls).toEqual({ gate: 1, migrations: 1 });
   });
 
@@ -344,11 +343,11 @@ describe('bootGame loads the save code only when a slot needs it (ADR 023)', () 
     const { calls, code } = counted();
     const current = encodeSave(game(4), 9);
     const { storage } = watched(current, fixture('v5'));
-    const boot = await bootOrNull(storage, fresh, code);
-    expect(boot && [levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'none']);
+    const boot = await bootGame(storage, fresh, code);
+    expect([levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'none']);
     // The v5 slot needs the chain, so both chunks load; the choice is still the later write (ADR 017).
     expect(calls).toEqual({ gate: 1, migrations: 1 });
-    boot?.saver.save(game(5));
+    boot.saver.save(game(5));
     await vi.waitFor(async () => {
       expect((await slots(storage))[1]).not.toBe(fixture('v5'));
     });
@@ -358,20 +357,98 @@ describe('bootGame loads the save code only when a slot needs it (ADR 023)', () 
     expect(next?.ok && [levelOf(next.state.village, 'field'), next.seq]).toEqual([5, 10]);
   });
 
-  it('the same with the older slot damaged: a loads as a fallback, no migrations, the next save goes over the damaged b', async () => {
+  it('the same with the older slot damaged: a loads as a fallback, no migrations; the damaged b is copied aside before the next save goes over it (review M8-04)', async () => {
     const { calls, code } = counted();
     const current = encodeSave(game(4), 9);
     const damaged = fixture('v5').replace(/"checksum":"[0-9a-f]+"/, '"checksum":"00000000"');
-    const { storage, writes } = watched(current, damaged);
-    const boot = await bootOrNull(storage, fresh, code);
-    expect(boot && [levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'restored']);
+    const { storage, writes, inner } = watched(current, damaged);
+    const boot = await bootGame(storage, fresh, code);
+    expect([levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'restored']);
     expect(calls).toEqual({ gate: 1, migrations: 0 });
-    expect(writes).toEqual([]);
-    boot?.saver.save(game(5));
+    expect(writes).toEqual(['backup b']);
+    expect(inner.keys.get('ck.save_damaged_b')).toBe(damaged);
+    boot.saver.save(game(5));
     await vi.waitFor(() => {
-      expect(writes).toEqual(['save b']);
+      expect(writes).toEqual(['backup b', 'save b']);
     });
     expect((await slots(storage))[0]).toBe(current);
+    expect(inner.keys.get('ck.save_damaged_b')).toBe(damaged);
+  });
+
+  /** A v7 save the gate refuses (pysanky held ≠ earned − spent): the checksum is whole (ADR 024). */
+  const refused = (seq: number): string => {
+    const s = game(6);
+    return encodeSave({ ...s, currencies: { ...s.currencies, pysanky: 2 } }, seq);
+  };
+
+  it('both slots refused → unreadable: no saver, nothing written, the slots byte-identical after 3 boots (ADR 024 AC 4)', async () => {
+    const ra = refused(4);
+    const rb = refused(5);
+    const { storage, writes } = watched(ra, rb);
+    for (let i = 0; i < 3; i += 1) {
+      const boot = await bootOrNull(storage, fresh, counted().code);
+      expect(boot).toEqual({ kind: 'unreadable', slot: 'b', raw: { a: ra, b: rb } });
+    }
+    expect(writes).toEqual([]);
+    expect(await slots(storage)).toEqual([ra, rb]);
+  });
+
+  it('a refused slot beside an empty or damaged one → unreadable too', async () => {
+    const r = refused(4);
+    expect(await bootOrNull(watched(null, r).storage, fresh, counted().code)).toMatchObject({
+      kind: 'unreadable',
+      slot: 'b',
+    });
+    const { storage, writes } = watched('{', r);
+    expect(await bootOrNull(storage, fresh, counted().code)).toMatchObject({ kind: 'unreadable', slot: 'b' });
+    expect(writes).toEqual([]);
+  });
+
+  it('refused beside readable: the readable loads «restored», the refused text is kept before any write (AC 5)', async () => {
+    const first = refused(10);
+    const { storage, writes, inner } = watched(first, encodeSave(game(4), 9));
+    const boot = await bootGame(storage, fresh, counted().code);
+    expect([levelOf(boot.state.village, 'field'), boot.notice, boot.saver.enabled]).toEqual([4, 'restored', true]);
+    expect(writes).toEqual(['refused a']);
+    expect(inner.keys.get('ck.save_refused_a')).toBe(first);
+    boot.saver.save(game(5));
+    await vi.waitFor(() => {
+      expect(writes).toEqual(['refused a', 'save a']);
+    });
+    expect(inner.keys.has('ck.save_damaged_a')).toBe(false);
+    // The same refusal again: nothing moves. Another one: the kept copy turns `_prev`, never dropped.
+    await inner.save('a', first);
+    await bootGame(inner, fresh, counted().code);
+    expect(inner.keys.has('ck.save_refused_a_prev')).toBe(false);
+    const second = refused(12);
+    await inner.save('a', second);
+    await inner.save('b', encodeSave(game(4), 11));
+    await bootGame(inner, fresh, counted().code);
+    expect([inner.keys.get('ck.save_refused_a'), inner.keys.get('ck.save_refused_a_prev')]).toEqual([second, first]);
+  });
+
+  it('the refused copy cannot be kept (quota): the game loads but saving is off — the refused slot is never overwritten', async () => {
+    const r = refused(10);
+    const { storage, inner } = watched(r, encodeSave(game(4), 9));
+    const boot = await bootGame(
+      { ...storage, backup: () => Promise.reject(new Error('quota')) },
+      fresh,
+      counted().code,
+    );
+    expect([levelOf(boot.state.village, 'field'), boot.notice, boot.saver.enabled]).toEqual([4, 'unavailable', false]);
+    boot.saver.save(game(5));
+    expect(await slots(inner)).toEqual([r, encodeSave(game(4), 9)]);
+  });
+
+  it('a damaged copy that cannot be kept stays best-effort: «restored», saving on', async () => {
+    const damaged = encodeSave(game(4), 12).replace(/"checksum":"[0-9a-f]{8}"/, '"checksum":"00000000"');
+    const { storage } = watched(damaged, encodeSave(game(4), 9));
+    const boot = await bootGame(
+      { ...storage, backup: () => Promise.reject(new Error('quota')) },
+      fresh,
+      counted().code,
+    );
+    expect([boot.notice, boot.saver.enabled]).toEqual(['restored', true]);
   });
 
   it('the gate chunk fails with a save in a slot: no game, nothing written', async () => {
@@ -392,4 +469,25 @@ describe('bootGame loads the save code only when a slot needs it (ADR 023)', () 
     expect(await bootOrNull(storage, fresh, failing)).toBeNull();
     expect(writes).toEqual([]);
   });
+});
+
+describe('webStorage copies rotate one level, never drop a different copy (ADR 024)', () => {
+  it.each([
+    [true, 'ck.save_refused_b'],
+    [false, 'ck.save_damaged_b'],
+  ])(
+    'refused %s → %s: the same text again moves nothing; a different one turns the kept copy `_prev`',
+    async (refused, key) => {
+      const storage = webStorage(() => localStorage);
+      await storage.backup('b', 'one', refused);
+      await storage.backup('b', 'one', refused);
+      expect([localStorage.getItem(key), localStorage.getItem(`${key}_prev`)]).toEqual(['one', null]);
+      await storage.backup('b', 'two', refused);
+      expect([localStorage.getItem(key), localStorage.getItem(`${key}_prev`)]).toEqual(['two', 'one']);
+      // One level: the oldest goes (the accepted loss, ADR 024).
+      await storage.backup('b', 'three', refused);
+      expect([localStorage.getItem(key), localStorage.getItem(`${key}_prev`)]).toEqual(['three', 'two']);
+      expect(localStorage.getItem('ck.save_refused_a')).toBeNull();
+    },
+  );
 });

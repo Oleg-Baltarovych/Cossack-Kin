@@ -259,7 +259,8 @@
   display: none;
 }
 
-/* A confirmation window's buttons: «Скасувати» first, the dangerous one last with 4 px more above it (art review). */
+/* A confirmation window's buttons: «Скасувати» first, the dangerous one last with 4 px more above it (art review).
+   SaveRefused.tsx copies `.choices`, `.danger` and `.dangerSoft` as CSSOM styles (start budget): keep them in step. */
 .choices {
   flex: none;
   display: flex;

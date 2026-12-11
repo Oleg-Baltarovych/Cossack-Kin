@@ -6,7 +6,8 @@ import { Big } from '../../../src/core/big.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, type Migration, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { encodeSave, exportSave, SAVE_VERSION } from '../../../src/core/save/encode.ts';
+import { encodeSave, SAVE_VERSION } from '../../../src/core/save/encode.ts';
+import { exportSave } from '../../../src/core/save/export.ts';
 import { decodeSave, importSave } from '../../../src/core/save/decode.ts';
 import { createInitialState, STATE_VERSION, type GameState } from '../../../src/core/state.ts';
 

@@ -197,7 +197,7 @@ describe('migration v6 → v7 (M8-04)', () => {
       { ...v6, completedVillages: {} },
     ]) {
       expect(migrate(bad, 6)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 6), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 6), MIGRATIONS)).toMatchObject({ ok: false, reason: 'migration' });
     }
   });
 });

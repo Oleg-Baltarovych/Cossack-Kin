@@ -13,6 +13,8 @@ import ukPrestige from '../../../src/i18n/locales/prestige.uk.json';
 import enTable from '../../../src/i18n/locales/en.json';
 import enRaids from '../../../src/i18n/locales/raids.en.json';
 import ukRaids from '../../../src/i18n/locales/raids.uk.json';
+import enSaveRefused from '../../../src/i18n/locales/saveRefused.en.json';
+import ukSaveRefused from '../../../src/i18n/locales/saveRefused.uk.json';
 import enShop from '../../../src/i18n/locales/shop.en.json';
 import ukShop from '../../../src/i18n/locales/shop.uk.json';
 import enSettings from '../../../src/i18n/locales/settings.en.json';
@@ -36,6 +38,8 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   // M8-03: daily/weekly quest titles (the lazy «Календар» and quest sections) and the lazy «Крамниця».
   daily: { uk: ukDaily, en: enDaily },
   shop: { uk: ukShop, en: enShop },
+  // M8-04b (ADR 024): the refused-save boot screen (the lazy `save-refused` chunk).
+  saveRefused: { uk: ukSaveRefused, en: enSaveRefused },
 };
 
 /** One language's every string: the start table and all area tables. */

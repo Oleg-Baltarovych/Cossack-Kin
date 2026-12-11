@@ -28,9 +28,14 @@ export type DecodeFailure =
   /** The payload is not a valid state (validateState). */
   | 'invalid';
 
+/** The checksum is whole (the game wrote this save) but the chain or the gate said no: never damage (ADR 024). */
+export type Refusal = 'migration' | 'invalid';
+
 export type DecodeResult =
   | { readonly ok: true; readonly state: GameState; readonly seq: number }
-  | { readonly ok: false; readonly reason: DecodeFailure };
+  | { readonly ok: false; readonly reason: Exclude<DecodeFailure, Refusal> }
+  /** A refused save keeps its write number: of two refused slots the later write is the game (ADR 024). */
+  | { readonly ok: false; readonly reason: Refusal; readonly seq: number };
 
 const FIRST_VERSION = 1;
 const ENVELOPE_KEYS = ['checksum', 'payload', 'seq', 'version'];
@@ -69,19 +74,19 @@ export function decodeSave(raw: string, chain: readonly Migration[] | null): Dec
     return { ok: false, reason: 'envelope' };
   if (typeof payload !== 'string') return { ok: false, reason: 'envelope' };
   if (fnv1a32(payload) !== checksum) return { ok: false, reason: 'checksum' };
-  if (version < FIRST_VERSION) return { ok: false, reason: 'migration' };
+  if (version < FIRST_VERSION) return { ok: false, reason: 'migration', seq };
   const inner = parse(payload);
   if (!inner.ok) return { ok: false, reason: 'json' };
   // A payload from a newer state shape inside an old envelope: still a newer game's save.
   if (claimsNewer(inner.value, STATE_VERSION)) return { ok: false, reason: 'newer' };
   if (version < STATE_VERSION && chain === null) return { ok: false, reason: 'needsChain' };
   const migrated = runChain(inner.value, version, chain ?? []);
-  if (!migrated.ok) return { ok: false, reason: 'migration' };
+  if (!migrated.ok) return { ok: false, reason: 'migration', seq };
   const valid = validateState(migrated.value);
-  return valid.ok ? { ok: true, state: valid.state, seq } : { ok: false, reason: 'invalid' };
+  return valid.ok ? { ok: true, state: valid.state, seq } : { ok: false, reason: 'invalid', seq };
 }
 
-// --- import (SPEC §9.5: a base64 string for moving a game and for bug reports; `exportSave` is in encode.ts) ----
+// --- import (SPEC §9.5: a base64 string for moving a game and for bug reports; `exportSave` is in export.ts) ----
 
 const BYTE = 0xff;
 /** Most UTF-8 bytes one UTF-16 unit can take. */

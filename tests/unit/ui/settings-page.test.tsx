@@ -7,13 +7,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
-import { encodeSave, exportSave } from '../../../src/core/save/encode.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { exportSave } from '../../../src/core/save/export.ts';
 import { IMPORT_MAX_CHARS } from '../../../src/core/save/decode.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
 import { createSaver, type BootNotice } from '../../../src/platform/saves.ts';
-import { memoryStorage, type StorageService } from '../../../src/platform/storage.ts';
+import { memoryStorage, webStorage, type StorageService } from '../../../src/platform/storage.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { SettingsPage } from '../../../src/ui/components/SettingsPage.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
@@ -362,6 +363,47 @@ describe('settings page: export, import, reset (UI-12)', () => {
     });
     expect(store.getState().settings.numberFormat).toBe('short');
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('«Відкладене збереження» (ADR 024): only while a refused copy is kept; it downloads that copy; a reset erases it', async () => {
+    mount();
+    await act(() => Promise.resolve());
+    expect(screen.queryByRole('group', { name: 'Відкладене збереження' })).toBeNull();
+    cleanup();
+    const kept = JSON.stringify({ version: 7, seq: 3, checksum: '00000000', payload: '{}' });
+    localStorage.setItem('ck.save_refused_b', kept);
+    // An older different copy (rotated to `_prev`) is offered too, dated by its own last play.
+    const older = JSON.stringify({ payload: JSON.stringify({ time: { lastSeen: Date.UTC(2026, 5, 1) } }) });
+    localStorage.setItem('ck.save_refused_b_prev', older);
+    try {
+      const blobs: Blob[] = [];
+      vi.stubGlobal('URL', {
+        ...URL,
+        createObjectURL: (b: Blob) => (blobs.push(b), 'blob:x'),
+        revokeObjectURL: vi.fn(),
+      });
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      mount({ storage: webStorage(() => localStorage) });
+      const block = await screen.findByRole('group', { name: 'Відкладене збереження' });
+      expect(
+        within(block)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['Копія за 2026-06-01', 'Зберегти файлом']);
+      fireEvent.click(within(block).getByRole('button', { name: 'Зберегти файлом' }));
+      expect(atob((await blobs[0]?.text()) ?? '')).toBe(kept);
+      expect(within(block).getByRole('status').textContent).toContain('cossack-kin-save-refused.txt');
+      fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Далі до скидання' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Так, скинути прогрес' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('group', { name: 'Відкладене збереження' })).toBeNull();
+      });
+      expect(localStorage.getItem('ck.save_refused_b')).toBeNull();
+      expect(localStorage.getItem('ck.save_refused_b_prev')).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
   });
 
   it('saving off (a newer save): import, open file and reset disabled, the field read-only, the page says why', async () => {

@@ -69,7 +69,21 @@ async function start(): Promise<void> {
     return;
   }
   const game = await initGame();
-  root.render(<StrictMode>{game ? <App game={game} /> : <SaveCodeError />}</StrictMode>);
+  // The game refused the save (ADR 024): its screen is a lazy chunk; if that fails to load too — the retry screen.
+  // Either way no game runs and nothing is written.
+  const codeError = <SaveCodeError />;
+  const view =
+    game === null ? (
+      codeError
+    ) : 'kind' in game ? (
+      await import('./ui/components/SaveRefused.tsx').then(
+        (m) => <m.SaveRefused refused={game} />,
+        () => codeError,
+      )
+    ) : (
+      <App game={game} />
+    );
+  root.render(<StrictMode>{view}</StrictMode>);
 }
 
 start().catch((error: unknown) => {
