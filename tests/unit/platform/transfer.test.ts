@@ -10,18 +10,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
-import { decodeSave, encodeSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
+import { encodeSave, SAVE_VERSION } from '../../../src/core/save/encode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
 import { questDay } from '../../../src/core/systems/quests.ts';
 import { createInitialState, STATE_VERSION, type GameState, type Lang } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { startAutosave } from '../../../src/platform/autosave.ts';
 import { PREFS_KEY, webPrefs } from '../../../src/platform/prefs.ts';
-import { bootGame } from '../../../src/platform/saves.ts';
+import { bootGame as bootOrNull } from '../../../src/platform/saves.ts';
 import { webStorage } from '../../../src/platform/storage.ts';
 import { createTransfer, exportText, type TransferRefusal } from '../../../src/platform/transfer.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import type { VillageId } from '../../../src/content/lands.ts';
 import { withOwnLevels } from '../core/land1.ts';
+
+/** These boots load their save code (null = it failed to load, tested on its own). */
+async function bootGame(...args: Parameters<typeof bootOrNull>) {
+  const boot = await bootOrNull(...args);
+  if (boot === null) throw new Error('the save code did not load');
+  return boot;
+}
 
 const T0 = 1_800_000_000_000;
 const PREFS_TEXT = '{"v":1,"motion":"less","text":"large","vibration":false,"music":3,"sfx":9}';
@@ -132,7 +141,7 @@ describe('importGame (UI-05)', () => {
     // One write, into b — a held the newest good copy (the game it replaced) and still does.
     expect(g.kv.writes).toEqual(['ck.save_b']);
     expect(g.kv.data.get('ck.save_a')).toBe(encodeSave(played(2, T0 + 5_000), 1));
-    const b = decodeSave(g.kv.data.get('ck.save_b') ?? '');
+    const b = decodeSave(g.kv.data.get('ck.save_b') ?? '', MIGRATIONS);
     expect(b.ok && [levelOf(b.state.village, 'field'), b.seq]).toEqual([7, 2]);
     expect(g.kv.data.get(PREFS_KEY)).toBe(PREFS_TEXT);
     expect(g.kv.data.get('other')).toBe('keep');
@@ -211,7 +220,7 @@ describe('importGame (UI-05)', () => {
       const result = await g.transfer.importGame(b64(raw), T0 + 1_000);
       expect(result).toEqual({ ok: true, saved: true });
       expect(g.store.getState().version).toBe(STATE_VERSION);
-      const fixture = decodeSave(raw);
+      const fixture = decodeSave(raw, MIGRATIONS);
       expect(fixture.ok && g.store.getState().seed).toBe(fixture.ok && fixture.state.seed);
     });
   }
@@ -393,7 +402,7 @@ describe('resetGame (UI-05, Q12)', () => {
     // The slots start over: the new game in a, the next save into b.
     g.store.tick(T0 + 2_000);
     g.boot.saver.save(g.store.getState());
-    expect(decodeSave(kv.data.get('ck.save_b') ?? '').ok).toBe(true);
+    expect(decodeSave(kv.data.get('ck.save_b') ?? '', MIGRATIONS).ok).toBe(true);
     expect(kv.data.get(PREFS_KEY)).toBe(PREFS_TEXT);
     expect(kv.data.get('other')).toBe('keep');
     // The next boot loads the new game, whatever the old saves' clocks said.

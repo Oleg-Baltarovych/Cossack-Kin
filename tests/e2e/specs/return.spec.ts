@@ -7,7 +7,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
-import { validateState, type GameState } from '../../../src/core/state.ts';
+import { type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 // Type-only: brings the window.__CK_GAME__ declaration (the locale JSON cannot load in Node, so no i18n import here).
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { gotoReady } from '../helpers/world.ts';

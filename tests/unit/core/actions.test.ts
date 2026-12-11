@@ -8,7 +8,8 @@ import { Big } from '../../../src/core/big.ts';
 import { bulkCost } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { collectModifiers, farmIncomeRate } from '../../../src/core/modifiers.ts';
-import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import { withOwnLevels } from './land1.ts';
 

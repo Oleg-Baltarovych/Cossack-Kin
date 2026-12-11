@@ -130,6 +130,7 @@ describe('ReturnModal: the raids line (M3-12, §0.1 П8)', () => {
     returnAt: startedAt + (tier === 'm30' ? 30 : 240) * MIN,
     success: true,
     rumor: false,
+    hurries: 0 as const,
     loot: { ducats: Big.from(100), glory: Big.from(10), pysanky: 0, relic: null },
   });
   const withRaids = (slots: GameState['raids']['slots'], lang: GameState['settings']['lang'] = 'uk'): GameState => {
@@ -184,6 +185,7 @@ describe('ReturnModal: «Що далі» (UI-13, UX audit H6)', () => {
     returnAt: startedAt + 30 * MIN,
     success: true,
     rumor: false,
+    hurries: 0 as const,
     loot: { ducats: Big.from(100), glory: Big.from(10), pysanky: 0, relic: null },
   });
   const idle = { kind: 'idle' } as const;

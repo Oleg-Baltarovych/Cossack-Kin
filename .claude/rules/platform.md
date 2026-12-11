@@ -13,6 +13,7 @@ paths:
 - Notifications: only after the player opts in; ≤ 2 per day; cancel/reschedule on resume.
 - Lifecycle: `pause` → save; `resume` → `applyOffline` → return window.
 - Storage: two rotating save slots + checksum (SPEC §9.5); each slot write is atomic.
+- Boot (ADR 023): both slots empty → a fresh game with no save chunk; otherwise `bootGame` awaits `save-gate` (main.tsx starts it before anything else when `hasWebSave()`) and `save-migrations` only on `needsChain`. A chunk that fails to load → `bootGame` returns `null` → no game, no saver, the «Не вдалося завантажити гру» screen whose retry reloads (a failed module import stays failed in the page). Never a fresh game over a slot it could not read. Code that reads saves outside boot (`transfer.ts`, the dev hook) is a lazy import: never put it in `__debug` or the start.
 - Verify plugin APIs and Capacitor-version compatibility from installed typings / official docs (context7), not memory.
 - Never commit or read keystores, `key.properties`, `.env*`. Real AdMob ids come from build config; test ids in dev.
 - Store/policy-facing changes (ads, analytics, notifications, permissions, data collected) → `platform-reviewer`.

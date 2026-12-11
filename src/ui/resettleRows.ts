@@ -37,4 +37,12 @@ export const RESETTLE_ROW_KEYS: Readonly<Record<ResettleField, `resettle.row.${s
   legacyTree: row('legacyTree'),
   completedVillages: row('lands'),
   tribute: row('tribute'),
+  // v7 (M8-04): kept as they are; the summary names them when their pages exist (M8-08, M8-12).
+  'quests.daily': INTERNAL,
+  'quests.weekly': INTERNAL,
+  daily: INTERNAL,
+  ads: INTERNAL,
+  boosts: INTERNAL,
+  shop: INTERNAL,
+  purchases: INTERNAL,
 };

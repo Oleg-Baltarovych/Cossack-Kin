@@ -1,7 +1,7 @@
 // Daily and weekly quest pools (plan M8-03, SPEC §3.10, ADR 022): ids append-only, only `count` goals over monotone
 // stats, `requires` gates the build can meet (a system, or the current land's mechanic), every land can draw a full
 // day and a full week, rewards scale-free, titles in the lazy `daily` area table (uk + en).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { LANDS } from '../../../src/content/lands.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
@@ -12,8 +12,10 @@ import {
   WEEKLY,
   WEEKLY_QUEST_IDS,
   type PoolQuestDef,
+  type StatId,
 } from '../../../src/content/quests.ts';
 import type { Reward } from '../../../src/content/rewards.ts';
+import { createInitialState, type Stats } from '../../../src/core/state.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 
 /** As shipped: a later build may only append (a stored pick names these ids — plan M8-03 AC). */
@@ -75,6 +77,12 @@ describe.each(POOLS)('%s quest pool (M8-03)', (kind, config, ids, shipped, min) 
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.slice(0, shipped.length)).toEqual(shipped);
     for (const id of ids) expect(id.startsWith(`${kind}.`), id).toBe(true);
+  });
+
+  it('every goal.stat is a real field of the saved `Stats` (M8-04: the v7 counters joined `StatId`)', () => {
+    expectTypeOf<StatId>().toExtend<keyof Stats>();
+    const stats = Object.keys(createInitialState({ seed: 1, now: 1_000 }).stats);
+    for (const q of pool) expect(stats, q.id).toContain(q.goal.stat);
   });
 
   it('every goal counts a monotone stat by a positive whole n', () => {

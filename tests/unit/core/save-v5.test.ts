@@ -17,8 +17,10 @@ import { STORY_BEATS } from '../../../src/content/story.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
-import { createInitialState, STATE_VERSION, validateState } from '../../../src/core/state.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { createInitialState, STATE_VERSION } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 
 const T0 = 1_763_400_000_000;
 const MIN = 60_000;
@@ -163,13 +165,19 @@ describe('migration v4 → v5 (M4-04)', () => {
     const v4 = payloadOf(raw(4));
     const r = validateState(latest(migrated(v4)));
     if (!r.ok) throw new Error(`${r.error.reason} at ${r.error.path}`);
-    expect(JSON.parse(JSON.stringify(r.state.raids))).toEqual(v4['raids']);
+    // v7 (M8-04) adds `hurries: 0` to every roll; nothing else of a raid changes on the way.
+    const old = v4['raids'] as { slots: Json[] };
+    const expected = {
+      ...old,
+      slots: old.slots.map((x) => (x['kind'] === 'idle' ? x : { ...x, raid: { ...(x['raid'] as Json), hurries: 0 } })),
+    };
+    expect(JSON.parse(JSON.stringify(r.state.raids))).toEqual(expected);
     expect(r.state.raids.slots.some((s) => s.kind === 'running')).toBe(true);
   });
 
   it('v1 … v4 → v5: every older fixture loads; its heroes follow its seen beats', () => {
     for (const v of [1, 2, 3, 4]) {
-      const r = decodeSave(raw(v));
+      const r = decodeSave(raw(v), MIGRATIONS);
       if (!r.ok) throw new Error(`v${String(v)}: ${r.reason}`);
       expect(r.state.version).toBe(STATE_VERSION);
       expect(r.state.culture).toEqual({});
@@ -190,14 +198,14 @@ describe('migration v4 → v5 (M4-04)', () => {
       { ...v4, story: 1 },
     ]) {
       expect(migrate(bad, 4)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 4))).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 4), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     }
   });
 });
 
 describe('v5 saves load through the chain (M4-04; v6: M5-06)', () => {
   it('v5.json passes chooseSave: a played game, the otaman arrived, a raid on the road', () => {
-    const boot = chooseSave(raw(5), null);
+    const boot = chooseSave(raw(5), null, MIGRATIONS);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
     expect(s.version).toBe(STATE_VERSION);
@@ -255,7 +263,7 @@ describe('validateState v5: culture and heroes (M4-04, SPEC §9.3)', () => {
     if (!r.ok) throw new Error(`${r.error.reason} at ${r.error.path}`);
     expect(r.state.culture).toEqual({ 'music.dumy': max });
     expect(r.state.heroes).toEqual({ otaman: top });
-    const back = decodeSave(encodeSave(r.state));
+    const back = decodeSave(encodeSave(r.state), MIGRATIONS);
     expect(back.ok && back.state).toEqual(r.state);
   });
 
@@ -352,6 +360,7 @@ describe('validateState v5: the raid time window (M4-04, SPEC §3.4 «Час п�
                 success: true,
                 rumor: false,
                 loot: { ducats: '100', glory: '5', pysanky: 0, relic: null },
+                hurries: 0,
               },
             },
             ...Array.from({ length: RAIDS.maxSlots - 1 }, () => ({ kind: 'idle' })),

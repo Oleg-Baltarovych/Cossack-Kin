@@ -10,7 +10,9 @@ import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { levelOf } from '../../../src/core/levels.ts';
-import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
 import { freshVillage, type GameState } from '../../../src/core/state.ts';
 import {
   applyPrestige,
@@ -223,7 +225,7 @@ describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed gam
       expect(r.events).toEqual(p.events);
       const via = applyPrestige(s, { type: 'resettle' }, s.time.lastSeen);
       expect(via.events.some((e) => e.type === 'Resettled')).toBe(true);
-      const decoded = decodeSave(encodeSave(via.state));
+      const decoded = decodeSave(encodeSave(via.state), MIGRATIONS);
       expect(decoded.ok, `seed ${String(seed)}`).toBe(true);
       if (decoded.ok) expect(bytes(decoded.state)).toBe(bytes(via.state));
     }

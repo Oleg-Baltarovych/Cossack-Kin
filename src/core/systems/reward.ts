@@ -5,6 +5,7 @@
 // The rates are the steady ones (`steadyModifiers`: no wind of the moment), so a reward is the same whenever it is
 // checked — online after a tick or offline at the end of an absence. Granted ducats count into the land's lifetime
 // like any earned ducat; the glory store cap is the offline one and does not apply.
+import { PYSANKY_LEDGER_MAX, PYSANKY_MAX } from '../../content/numbers.ts';
 import { REWARD, type Reward } from '../../content/rewards.ts';
 import { landOf, type LandDef } from '../../content/lands.ts';
 import { Big } from '../big.ts';
@@ -46,6 +47,23 @@ export function rewardAmount(reward: Reward, rates: RewardRates, land: Pick<Land
   }
 }
 
+/**
+ * `n` pysanky more, counted as earned (save v7: pysanky held = earned − spent — every source goes through here). The
+ * gain stops at the gate's bounds (`PYSANKY_MAX` held, `PYSANKY_LEDGER_MAX` earned) and counts only what was added, so
+ * the game never writes a save its own gate refuses.
+ */
+export function earnPysanky(state: GameState, n: number): GameState {
+  const { pysanky } = state.currencies;
+  const { pysankyEarned } = state.stats;
+  const gain = Math.max(0, Math.min(n, PYSANKY_MAX - pysanky, PYSANKY_LEDGER_MAX - pysankyEarned));
+  if (gain === 0) return state;
+  return {
+    ...state,
+    currencies: { ...state.currencies, pysanky: pysanky + gain },
+    stats: { ...state.stats, pysankyEarned: pysankyEarned + gain },
+  };
+}
+
 /** Credits `reward` to `state` now. */
 export function grantReward(state: GameState, reward: Reward): { state: GameState; granted: Granted } {
   const granted = rewardAmount(reward, rewardRates(state), landOf(state.village.id));
@@ -63,6 +81,6 @@ export function grantReward(state: GameState, reward: Reward): { state: GameStat
     case 'glory':
       return { state: { ...state, currencies: { ...c, glory: c.glory.add(granted.amount) } }, granted };
     case 'pysanky':
-      return { state: { ...state, currencies: { ...c, pysanky: c.pysanky + granted.amount } }, granted };
+      return { state: earnPysanky(state, granted.amount), granted };
   }
 }

@@ -1,14 +1,24 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
-import { decodeSave, encodeSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
+import { encodeSave, SAVE_VERSION } from '../../../src/core/save/encode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { startAutosave, SAVE_EVERY_MS } from '../../../src/platform/autosave.ts';
-import { bootGame } from '../../../src/platform/saves.ts';
+import { readFileSync } from 'node:fs';
+import { bootGame as bootOrNull, type SaveCode } from '../../../src/platform/saves.ts';
 import { memoryStorage, webStorage, type StorageService } from '../../../src/platform/storage.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import { withOwnLevels } from '../core/land1.ts';
+
+/** These boots load their save code (null = it failed to load, tested on its own). */
+async function bootGame(...args: Parameters<typeof bootOrNull>) {
+  const boot = await bootOrNull(...args);
+  if (boot === null) throw new Error('the save code did not load');
+  return boot;
+}
 
 const T0 = 1_763_400_000_000;
 
@@ -30,6 +40,7 @@ async function slots(storage: StorageService): Promise<[string | null, string | 
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -41,11 +52,11 @@ describe('bootGame + saver: two rotating slots (M1-13)', () => {
     boot.saver.save(game(1));
     boot.saver.save(game(2));
     let [a, b] = await slots(storage);
-    expect([a && decodeSave(a).ok, b && decodeSave(b).ok]).toEqual([true, true]);
+    expect([a && decodeSave(a, MIGRATIONS).ok, b && decodeSave(b, MIGRATIONS).ok]).toEqual([true, true]);
     boot.saver.save(game(3));
     [a, b] = await slots(storage);
     const field = (raw: string | null): number | null => {
-      const r = raw === null ? null : decodeSave(raw);
+      const r = raw === null ? null : decodeSave(raw, MIGRATIONS);
       return r?.ok ? levelOf(r.state.village, 'field') : null;
     };
     expect([field(a), field(b)]).toEqual([3, 2]);
@@ -258,8 +269,127 @@ describe('saver.writeNow / erase (UI-05)', () => {
     store.replace(game(6));
     await vi.advanceTimersByTimeAsync(0);
     const a = await storage.load('a');
-    const r = a === null ? null : decodeSave(a);
+    const r = a === null ? null : decodeSave(a, MIGRATIONS);
     expect(r?.ok && levelOf(r.state.village, 'field')).toBe(6);
     stop();
+  });
+});
+
+describe('bootGame loads the save code only when a slot needs it (ADR 023)', () => {
+  const fixture = (name: string): string => readFileSync(`tests/fixtures/saves/${name}.json`, 'utf8').trim();
+
+  function counted(gateFails = false) {
+    const calls = { gate: 0, migrations: 0 };
+    const code: SaveCode = {
+      gate: async () => {
+        calls.gate += 1;
+        if (gateFails) throw new TypeError('Failed to fetch dynamically imported module');
+        return import('../../../src/core/save/load.ts');
+      },
+      migrations: async () => {
+        calls.migrations += 1;
+        return import('../../../src/core/save/migrations/index.ts');
+      },
+    };
+    return { calls, code };
+  }
+
+  /** A storage that records every write, backup and erase. */
+  function watched(a: string | null, b: string | null = null) {
+    const inner = memoryStorage();
+    const writes: string[] = [];
+    if (a !== null) void inner.save('a', a);
+    if (b !== null) void inner.save('b', b);
+    const storage: StorageService = {
+      load: (slot) => inner.load(slot),
+      save: (slot, data) => {
+        writes.push(`save ${slot}`);
+        return inner.save(slot, data);
+      },
+      backup: (slot, data) => {
+        writes.push(`backup ${slot}`);
+        return inner.backup(slot, data);
+      },
+      erase: () => {
+        writes.push('erase');
+        return inner.erase();
+      },
+    };
+    return { storage, writes };
+  }
+
+  it('no save: a fresh game without any save chunk', async () => {
+    const { calls, code } = counted();
+    const boot = await bootOrNull(watched(null).storage, fresh, code);
+    expect(boot?.notice).toBe('none');
+    expect(calls).toEqual({ gate: 0, migrations: 0 });
+  });
+
+  it('a save of this version: the gate only', async () => {
+    const { calls, code } = counted();
+    const boot = await bootOrNull(watched(encodeSave(game(4), 2)).storage, fresh, code);
+    expect(boot && levelOf(boot.state.village, 'field')).toBe(4);
+    expect(calls).toEqual({ gate: 1, migrations: 0 });
+  });
+
+  it('an older save: the gate, then the migrations, and it loads', async () => {
+    const { calls, code } = counted();
+    const boot = await bootOrNull(watched(fixture('v6')).storage, fresh, code);
+    expect(boot?.state.version).toBe(SAVE_VERSION);
+    expect(boot?.notice).toBe('none');
+    expect(calls).toEqual({ gate: 1, migrations: 1 });
+  });
+
+  it('slots of two versions: the current save (higher seq) in a, a v5 save in b — a loads, the saver writes b next', async () => {
+    const { calls, code } = counted();
+    const current = encodeSave(game(4), 9);
+    const { storage } = watched(current, fixture('v5'));
+    const boot = await bootOrNull(storage, fresh, code);
+    expect(boot && [levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'none']);
+    // The v5 slot needs the chain, so both chunks load; the choice is still the later write (ADR 017).
+    expect(calls).toEqual({ gate: 1, migrations: 1 });
+    boot?.saver.save(game(5));
+    await vi.waitFor(async () => {
+      expect((await slots(storage))[1]).not.toBe(fixture('v5'));
+    });
+    const [a, b] = await slots(storage);
+    expect(a).toBe(current);
+    const next = b === null ? null : decodeSave(b, null);
+    expect(next?.ok && [levelOf(next.state.village, 'field'), next.seq]).toEqual([5, 10]);
+  });
+
+  it('the same with the older slot damaged: a loads as a fallback, no migrations, the next save goes over the damaged b', async () => {
+    const { calls, code } = counted();
+    const current = encodeSave(game(4), 9);
+    const damaged = fixture('v5').replace(/"checksum":"[0-9a-f]+"/, '"checksum":"00000000"');
+    const { storage, writes } = watched(current, damaged);
+    const boot = await bootOrNull(storage, fresh, code);
+    expect(boot && [levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'restored']);
+    expect(calls).toEqual({ gate: 1, migrations: 0 });
+    expect(writes).toEqual([]);
+    boot?.saver.save(game(5));
+    await vi.waitFor(() => {
+      expect(writes).toEqual(['save b']);
+    });
+    expect((await slots(storage))[0]).toBe(current);
+  });
+
+  it('the gate chunk fails with a save in a slot: no game, nothing written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { code } = counted(true);
+    const saved = encodeSave(game(4), 2);
+    const { storage, writes } = watched(saved);
+    expect(await bootOrNull(storage, fresh, code)).toBeNull();
+    expect(writes).toEqual([]);
+    expect(await slots(storage)).toEqual([saved, null]);
+  });
+
+  it('the migrations chunk fails: no game, the old save untouched', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { code } = counted();
+    const failing: SaveCode = { ...code, migrations: () => Promise.reject(new TypeError('offline')) };
+    const { storage, writes } = watched(fixture('v6'));
+    expect(await bootOrNull(storage, fresh, failing)).toBeNull();
+    expect(writes).toEqual([]);
   });
 });

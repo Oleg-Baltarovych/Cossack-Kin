@@ -8,7 +8,7 @@
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../../../content/sich.ts';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../content/villages/khortytsia.ts';
 import type { VillageState } from '../../state.ts';
-import type { Migration } from './index.ts';
+import type { Migration } from '../migrate.ts';
 
 type Obj = Record<string, unknown>;
 

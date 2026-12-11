@@ -15,7 +15,7 @@ import { SICH_BUILDING_IDS } from '../../../content/sich.ts';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../content/villages/khortytsia.ts';
 import type { Stats } from '../../state.ts';
 import { newQuests, type QuestFacts } from '../../systems/quests.ts';
-import type { Migration } from './index.ts';
+import type { Migration } from '../migrate.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -78,6 +78,14 @@ export const V2_TO_V3: Migration = {
         legacyRanks: 0,
         netsSet: 0,
         netsHauled: 0,
+        pysankyEarned: 0,
+        pysankySpent: 0,
+        adsRewarded: 0,
+        calendarClaims: 0,
+        dailyClaims: 0,
+        weeklyClaims: 0,
+        tiersReached: 0,
+        storms: 0,
       },
     };
     const tzOffsetMin = 0;

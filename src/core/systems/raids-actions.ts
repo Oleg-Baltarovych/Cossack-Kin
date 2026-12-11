@@ -9,6 +9,7 @@ import type { GameEvent } from '../events.ts';
 import { next, type Rng } from '../rng.ts';
 import type { GameState } from '../state.ts';
 import { questDay } from './quests.ts';
+import { earnPysanky } from './reward.ts';
 import {
   canStart,
   heldRelics,
@@ -74,6 +75,7 @@ export function rollRaid(
       success,
       rumor: pre.rumor !== null,
       loot: { ducats: amounts.ducats, glory: amounts.glory, pysanky, relic },
+      hurries: 0,
     },
     rng,
     rumorDay: pre.rumor !== null ? questDay(state) : state.raids.rumorDay,
@@ -145,15 +147,15 @@ function grantRaid(state: GameState, slot: number, raid: RaidRoll): Claimed {
     },
   ];
   if (loot.relic !== null) events.push({ type: 'RelicFound', id: loot.relic });
+  const earned = earnPysanky(state, loot.pysanky);
   return {
     state: {
-      ...state,
+      ...earned,
       currencies: {
-        ...c,
+        ...earned.currencies,
         ducats: c.ducats.add(loot.ducats),
         // An action's grant goes straight in: the glory store caps passive and offline accrual only (SPEC §3.8).
         glory: c.glory.add(loot.glory),
-        pysanky: c.pysanky + loot.pysanky,
       },
       village: { ...state.village, lifetimeDucats: state.village.lifetimeDucats.add(loot.ducats) },
       // `heldRelics` kept the roll off every relic found or in a slot: no duplicate to drop here.
@@ -164,7 +166,7 @@ function grantRaid(state: GameState, slot: number, raid: RaidRoll): Claimed {
         pity: claimedPity(state, raid),
       },
       stats: {
-        ...state.stats,
+        ...earned.stats,
         raidsDone: state.stats.raidsDone + 1,
         raidsWon: state.stats.raidsWon + (success ? 1 : 0),
       },

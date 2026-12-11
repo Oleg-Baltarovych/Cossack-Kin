@@ -1,6 +1,7 @@
 // Code splitting (plan M2-04): the Pixi world is a lazy chunk, so the DOM UI paints before the world is ready. Every
 // script except the start scripts (index.html's entry + modulepreloads) is held back; the HUD must already be on screen
 // while the world cannot load, and the world must still reach `data-ready` under the strict CSP once they are released.
+import { readFileSync } from 'node:fs';
 import type { Route } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import {
@@ -94,5 +95,56 @@ test.describe('M2-04 start chunk', () => {
     await expect(page.getByRole('banner')).toBeVisible();
     expect(await page.evaluate(() => window.__startupCsp)).toEqual([]);
     expect(problems).toEqual([]);
+  });
+});
+
+/** The two lazy save chunks (ADR 023, vite.config `SAVE_GATE_CHUNK`/`SAVE_MIGRATIONS_CHUNK`) by their fixed names. */
+const SAVE_CHUNK = /^assets\/(save-gate|save-migrations)-[\w-]+\.js$/;
+const fixture = (name: string): string => readFileSync(`tests/fixtures/saves/${name}.json`, 'utf8').trim();
+
+test.describe('ADR 023 save chunks', () => {
+  test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
+
+  for (const [boot, save, expected] of [
+    ['a fresh boot', null, []],
+    ['a boot with a v7 save', 'v7', ['save-gate']],
+    ['a boot with a v6 save', 'v6', ['save-gate', 'save-migrations']],
+  ] as const) {
+    test(`${boot} fetches ${expected.length === 0 ? 'no save chunk' : expected.join(' + ')}`, async ({ page }) => {
+      const fetched: string[] = [];
+      page.on('request', (request) => {
+        const m = SAVE_CHUNK.exec(new URL(request.url()).pathname.replace(/^\/+/, ''));
+        if (m?.[1] !== undefined) fetched.push(m[1]);
+      });
+      if (save !== null)
+        await page.addInitScript((text) => {
+          localStorage.setItem('ck.save_a', text);
+        }, fixture(save));
+      await page.goto('/?seed=1&ui=1&still');
+      await waitReady(page);
+      await expect(page.getByRole('banner')).toBeVisible();
+      expect(fetched.sort()).toEqual([...expected]);
+    });
+  }
+
+  test('the gate chunk fails to load with a save in a slot: the retry screen, no game, the slot untouched', async ({
+    page,
+  }) => {
+    const saved = fixture('v7');
+    await page.addInitScript((text) => {
+      // Once per tab: the reload «Спробувати ще» starts must find the slot as it was, not seed it again.
+      if (sessionStorage.getItem('seeded') === null) {
+        localStorage.setItem('ck.save_a', text);
+        sessionStorage.setItem('seeded', '1');
+      }
+    }, saved);
+    await page.route(/\/assets\/save-gate-[\w-]+\.js$/, (route) => route.abort('internetdisconnected'));
+    await page.goto('/?seed=1&ui=1&still');
+    await expect(page.getByRole('alertdialog', { name: 'Не вдалося завантажити гру' })).toBeVisible();
+    await expect(page.getByRole('banner')).toHaveCount(0);
+    expect(await page.evaluate(() => [localStorage.getItem('ck.save_a'), localStorage.getItem('ck.save_b')])).toEqual([
+      saved,
+      null,
+    ]);
   });
 });

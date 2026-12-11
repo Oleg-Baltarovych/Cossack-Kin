@@ -7,6 +7,7 @@ import { KHORTYTSIA_BUILDING_IDS, KHORTYTSIA } from '../../../src/content/villag
 import { applyAction, type CoreAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
+import { tiersOf } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { collectModifiers, farmIncomeRate } from '../../../src/core/modifiers.ts';
 import { tick } from '../../../src/core/offline.ts';
@@ -282,7 +283,8 @@ describe('refusals do not change with the story (M2-22 AC)', () => {
 
 describe('stats (M2-22, SPEC §3.10)', () => {
   it('levelsBought counts farm and Sich levels, hires counts Cossacks, tapIncomeSec the taps’ income share', () => {
-    let s = wealthy();
+    const w = wealthy();
+    let s = w;
     s = applyAction(s, { type: 'buyBuilding', id: 'field', mode: 10 }, T0 + SEC).state;
     s = applyAction(s, { type: 'buySich', id: 'walls', mode: 25 }, T0 + 2 * SEC).state;
     s = applyAction(s, { type: 'hire', n: 2 }, T0 + 3 * SEC).state;
@@ -308,6 +310,17 @@ describe('stats (M2-22, SPEC §3.10)', () => {
       legacyRanks: 0,
       netsSet: 0,
       netsHauled: 0,
+      // v7 (M8-04): the tiers the two buys passed; nothing else of v7 ran.
+      tiersReached:
+        tiersOf([land1(s.village).levels.field], [s.village.sichLevels.walls]) -
+        tiersOf([land1(w.village).levels.field], [w.village.sichLevels.walls]),
+      pysankyEarned: 0,
+      pysankySpent: 0,
+      adsRewarded: 0,
+      calendarClaims: 0,
+      dailyClaims: 0,
+      weeklyClaims: 0,
+      storms: 0,
     });
   });
 

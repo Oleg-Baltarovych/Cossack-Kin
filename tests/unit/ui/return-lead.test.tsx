@@ -40,6 +40,7 @@ function away(hired: boolean): GameState {
             returnAt: T0 + 30 * MIN,
             success: true,
             rumor: false,
+            hurries: 0,
             loot: { ducats: Big.from(100), glory: Big.from(10), pysanky: 0, relic: null },
           },
         },

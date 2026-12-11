@@ -7,7 +7,7 @@ import { expect, test } from '../helpers/test.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import { QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
-import { encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { screensDir } from '../helpers/reports.ts';

@@ -5,7 +5,7 @@
 //   prod(l)        = baseProd × scale × l × milestoneMult(l) × mult
 // The same `cost` prices Sich buildings (scale = the land's gloryScale, paid in glory).
 import type { BUY_MODES, Milestone } from '../content/economy.ts';
-import { FARM } from '../content/economy.ts';
+import { FARM, SICH } from '../content/economy.ts';
 import type { BuildingId, LandDef } from '../content/lands.ts';
 import { Big } from './big.ts';
 import type { LevelsView } from './levels.ts';
@@ -35,6 +35,19 @@ export function tier(level: number, milestoneLevels: readonly number[]): number 
   let t = 0;
   for (const l of milestoneLevels) if (level >= l) t += 1;
   return t;
+}
+
+const FARM_MILESTONE_LEVELS = FARM.milestones.map((m) => m.level);
+
+/**
+ * Tiers reached by farm levels `farm` and Sich levels `sich`, as the buy actions count them (`TierReached`: milestones
+ * passed; save v7 `stats.tiersReached`).
+ */
+export function tiersOf(farm: readonly number[], sich: readonly number[]): number {
+  return (
+    farm.reduce((a, l) => a + tier(l, FARM_MILESTONE_LEVELS), 0) +
+    sich.reduce((a, l) => a + tier(l, SICH.milestones), 0)
+  );
 }
 
 /** Price of level `level` → `level + 1`. */

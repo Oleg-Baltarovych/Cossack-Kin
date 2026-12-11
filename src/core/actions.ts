@@ -133,7 +133,12 @@ function buyBuilding(
         ducats: s.currencies.ducats.sub(bulkCost(b, level, n, village.scale, mods.costMult)),
       },
       village: withLevel(s.village, b.id, to),
-      stats: { ...s.stats, purchases: s.stats.purchases + 1, levelsBought: s.stats.levelsBought + n },
+      stats: {
+        ...s.stats,
+        purchases: s.stats.purchases + 1,
+        levelsBought: s.stats.levelsBought + n,
+        tiersReached: s.stats.tiersReached + newTier - tier(level, FARM_MILESTONES),
+      },
     },
     events,
   };
@@ -157,7 +162,12 @@ function buySich(s: GameState, a: Extract<CoreAction, { type: 'buySich' }>): Act
       ...s,
       currencies: { ...s.currencies, glory: s.currencies.glory.sub(bulkCost(b, level, n, scale)) },
       village: { ...s.village, sichLevels: { ...s.village.sichLevels, [a.id]: to } },
-      stats: { ...s.stats, purchases: s.stats.purchases + 1, levelsBought: s.stats.levelsBought + n },
+      stats: {
+        ...s.stats,
+        purchases: s.stats.purchases + 1,
+        levelsBought: s.stats.levelsBought + n,
+        tiersReached: s.stats.tiersReached + newTier - tier(level, SICH.milestones),
+      },
     },
     events,
   };

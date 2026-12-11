@@ -11,6 +11,9 @@
 // `--land2` (M5-08): the bot's bloomed game resettles through the real action, buys a legacy rank, builds the first
 // farms of land 2 and sets a net, a few minutes later — a land-2 save (Khortytsia among the lands of the kin).
 //   node tools/capture-save.ts --seed 7 --days 8 --land2 --out tests/fixtures/saves/v6-land2.json
+// v7 (M8-04): the same land-1 game — the play is unchanged; the counters it now keeps (pysanky earned, tiers, storms)
+// come from the real actions, the daily/weekly set of its first day (the roll-over is M8-05's).
+//   node tools/capture-save.ts --seed 7 --days 8 --out tests/fixtures/saves/v7.json
 import { existsSync, writeFileSync } from 'node:fs';
 import { landOf } from '../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../src/content/legacy-tree.ts';
@@ -19,7 +22,7 @@ import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
 import { applyAction, type ActionResult, type CoreAction } from '../src/core/actions.ts';
 import { applyPrestige } from '../src/core/systems/prestige.ts';
 import { applyNets } from '../src/core/systems/village-mechanics/nets-actions.ts';
-import { encodeSave } from '../src/core/save/serialize.ts';
+import { encodeSave } from '../src/core/save/encode.ts';
 import type { GameState } from '../src/core/state.ts';
 import { simulate } from './lib/balance/sim.ts';
 

@@ -18,14 +18,10 @@ import { applyNets } from '../../../src/core/systems/village-mechanics/nets-acti
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
-import {
-  createInitialState,
-  freshVillage,
-  STATE_VERSION,
-  V6_NET_SLOTS,
-  validateState,
-} from '../../../src/core/state.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { createInitialState, freshVillage, STATE_VERSION, V6_NET_SLOTS } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 
 const T0 = 1_763_400_000_000;
 const MIN = 60_000;
@@ -43,6 +39,20 @@ const migrated = (payload: unknown): Json => {
   const m = migrate(payload, 5, MIGRATIONS, 6);
   if (!m.ok) throw new Error('migration');
   return m.value as Json;
+};
+/** A v6 payload taken on through the rest of the chain (the gate checks the current version only). */
+const latest = (v6: unknown): unknown => {
+  const m = migrate(v6, 6);
+  if (!m.ok) throw new Error('migration v6 → latest');
+  return m.value;
+};
+/** `raids` as the rest of the chain leaves them: v7 adds `hurries: 0` to every roll. */
+const withHurries = (raids: unknown): Json => {
+  const r = raids as { slots: Json[] };
+  return {
+    ...r,
+    slots: r.slots.map((x) => (x['kind'] === 'idle' ? x : { ...x, raid: { ...(x['raid'] as Json), hurries: 0 } })),
+  };
 };
 const reason = (value: unknown): string => {
   const r = validateState(value);
@@ -133,7 +143,7 @@ describe('migration v5 → v6 (M5-06)', () => {
       netsSet: 0,
       netsHauled: 0,
     });
-    expect(reason(v6)).toBe('ok');
+    expect(reason(latest(v6))).toBe('ok');
   });
 
   it('grants nothing else: every v5 field but the version, stats and settings is untouched', () => {
@@ -146,9 +156,9 @@ describe('migration v5 → v6 (M5-06)', () => {
 
   it('raids on the road keep their roll (success and loot) and the pity carries over unchanged (Q15)', () => {
     const before = payloadOf(raw(5));
-    const r = decodeSave(raw(5));
+    const r = decodeSave(raw(5), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
-    expect(json(r.state.raids)).toEqual(before['raids']);
+    expect(json(r.state.raids)).toEqual(withHurries(before['raids']));
     const away = r.state.raids.slots.filter((s) => s.kind !== 'idle');
     expect(away.length).toBeGreaterThan(0);
     expect(r.state.raids.pity).toBe((before['raids'] as { pity: number }).pity);
@@ -156,7 +166,7 @@ describe('migration v5 → v6 (M5-06)', () => {
 
   it('accepted (Q15): a v5 raid on the road counted the pity at its start, and its claim in v6 counts it again', () => {
     // v5.json: slot 0 a success without a relic, slot 1 a success with «Пернач»; the pity was 0 after both starts.
-    const r = decodeSave(raw(5));
+    const r = decodeSave(raw(5), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     const [plain, found] = r.state.raids.slots;
     if (plain?.kind !== 'running' || found?.kind !== 'running') throw new Error('fixture: two raids away');
@@ -176,12 +186,12 @@ describe('migration v5 → v6 (M5-06)', () => {
     const v5 = payloadOf(raw(5));
     const v6 = migrated({ ...v5, currencies: { ...(v5['currencies'] as Json), regalia: 3 } });
     expect((v6['stats'] as Json)['regaliaEarned']).toBe(3);
-    expect(reason(v6)).toBe('ok');
+    expect(reason(latest(v6))).toBe('ok');
   });
 
   it('v1 … v5 → v6: every older fixture loads in Khortytsia with the v6 fields fresh', () => {
     for (const v of [1, 2, 3, 4, 5]) {
-      const r = decodeSave(raw(v));
+      const r = decodeSave(raw(v), MIGRATIONS);
       if (!r.ok) throw new Error(`v${String(v)}: ${r.reason}`);
       expect(r.state.version).toBe(STATE_VERSION);
       expect(r.state.village.id).toBe('khortytsia');
@@ -204,51 +214,62 @@ describe('migration v5 → v6 (M5-06)', () => {
       { ...v5, time: { lastSeen: '1' } },
     ]) {
       expect(migrate(bad, 5)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 5))).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 5), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     }
   });
 });
 
 describe('v6 saves: newer is never touched; a round trip loses nothing (M5-06)', () => {
   it('v6.json (captured: seed 7, 8 days) is a played land-1 game: raids out, heroes, culture; it re-encodes byte for byte', () => {
-    const boot = chooseSave(raw(6), null);
+    const boot = chooseSave(raw(6), null, MIGRATIONS);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
-    expect(s.version).toBe(6);
+    expect(s.version).toBe(STATE_VERSION);
     expect(s.village.id).toBe('khortytsia');
     expect(s.raids.slots.some((x) => x.kind === 'running')).toBe(true);
     expect(Object.keys(s.heroes).length).toBeGreaterThan(0);
     expect(Object.keys(s.culture).length).toBeGreaterThan(0);
-    expect(encodeSave(s, boot.seq)).toBe(raw(6));
+    // Byte for byte only in its own version: re-encoded as v7 it decodes to the same game.
+    const again = decodeSave(encodeSave(s, boot.seq), MIGRATIONS);
+    expect(again.ok && again.state).toEqual(s);
   });
 
-  it('a v7 save (envelope or payload) is «newer»: refused and blocks both slots', () => {
-    const v6 = json(createInitialState({ seed: 3, now: T0 }));
-    expect(decodeSave(envelope(v6, 7))).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(envelope({ ...v6, version: 7 }, 6))).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(envelope(v6, 6), envelope({ ...v6, version: 7 }, 7))).toEqual({ kind: 'newer' });
+  it('a save newer than this build (envelope or payload) is «newer»: refused and blocks both slots', () => {
+    const now = json(createInitialState({ seed: 3, now: T0 }));
+    const newer = STATE_VERSION + 1;
+    expect(decodeSave(envelope(now, newer), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(envelope({ ...now, version: newer }, STATE_VERSION), MIGRATIONS)).toEqual({
+      ok: false,
+      reason: 'newer',
+    });
+    expect(chooseSave(envelope(now, STATE_VERSION), envelope({ ...now, version: newer }, newer), MIGRATIONS)).toEqual({
+      kind: 'newer',
+    });
   });
 
   it('decode → encode → decode: a migrated v5 game and a land-2 game with nets out come back the same', () => {
     const net2 = net('h2', T0 + HOUR);
-    const games = [
-      migrated(payloadOf(raw(5))),
-      land2(
-        { legacyTree: { glory: 2, harbor: 1 }, tribute: { claimedAt: T0 + HOUR } },
-        { netsSet: 3, netsHauled: 1, legacyRanks: 3 },
-        {
-          slots: slots({ kind: 'set', net: net2 }, { kind: 'ready', net: net('h1', T0) }),
-          catchTotal: stepTwo.fromCatch,
-        },
-      ),
+    const games: [Json, number][] = [
+      [migrated(payloadOf(raw(5))), 6],
+      [
+        land2(
+          { legacyTree: { glory: 2, harbor: 1 }, tribute: { claimedAt: T0 + HOUR } },
+          { netsSet: 3, netsHauled: 1, legacyRanks: 3 },
+          {
+            slots: slots({ kind: 'set', net: net2 }, { kind: 'ready', net: net('h1', T0) }),
+            catchTotal: stepTwo.fromCatch,
+          },
+        ),
+        STATE_VERSION,
+      ],
     ];
-    for (const g of games) {
-      const first = decodeSave(envelope(g, 6));
+    for (const [g, version] of games) {
+      const first = decodeSave(envelope(g, version), MIGRATIONS);
       if (!first.ok) throw new Error(first.reason);
-      const again = decodeSave(encodeSave(first.state, first.seq));
+      const again = decodeSave(encodeSave(first.state, first.seq), MIGRATIONS);
       if (!again.ok) throw new Error(again.reason);
       expect(again.state).toEqual(first.state);
-      expect(json(again.state)).toEqual(g);
+      expect(json(again.state)).toEqual(version === 6 ? latest(g) : g);
     }
   });
 });
@@ -459,6 +480,7 @@ describe('validateState v6: content of one land never acts in another (M5-04 rev
             success: true,
             rumor: false,
             loot: { ducats: '10', glory: '1', pysanky: 0, relic: null },
+            hurries: 0,
           },
         },
         { kind: 'idle' },
@@ -508,7 +530,7 @@ describe('v6-land2 fixture (M5-08): a played game moved to land 2', () => {
   const text = readFileSync(`${DIR}/v6-land2.json`, 'utf8').trim();
 
   it('loads through the boot path; land 2 with a net set, Khortytsia a land of the kin, a legacy rank; re-encodes as is', () => {
-    const r = decodeSave(text);
+    const r = decodeSave(text, MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     const s = r.state;
     expect(s.village.id).toBe('velykyi-luh');
@@ -517,12 +539,14 @@ describe('v6-land2 fixture (M5-08): a played game moved to land 2', () => {
     expect(s.stats.resettles).toBe(1);
     expect(Object.values(s.legacyTree).some((rank) => rank > 0)).toBe(true);
     expect(s.stats.regaliaEarned).toBeGreaterThan(0);
-    expect(chooseSave(text, null).kind).toBe('loaded');
-    expect(encodeSave(s, 1)).toBe(text);
+    expect(chooseSave(text, null, MIGRATIONS).kind).toBe('loaded');
+    // Byte for byte only in its own version: re-encoded as v7 it decodes to the same game.
+    const again = decodeSave(encodeSave(s, 1), MIGRATIONS);
+    expect(again.ok && again.state).toEqual(s);
   });
 
   it('plays on: the net comes in and is hauled, the tribute pays', () => {
-    const r = decodeSave(text);
+    const r = decodeSave(text, MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     const later = r.state.time.lastSeen + 4 * HOUR;
     const hauled = applyNets(r.state, { type: 'haulNets', slot: 0 }, later);

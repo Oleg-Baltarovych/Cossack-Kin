@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { CHORES, QUEST_CHAIN } from '../../../src/content/quests.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { decodeSave } from '../../../src/core/save/serialize.ts';
-import { createInitialState, STATE_VERSION, validateState, type GameState } from '../../../src/core/state.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { createInitialState, STATE_VERSION, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { chainQuest, dayAt } from '../../../src/core/systems/quests.ts';
 
 const T0 = 1_763_400_000_000;
@@ -85,36 +86,39 @@ describe('migration v2 → v3 (M2-23)', () => {
     const fresh = JSON.parse(JSON.stringify(createInitialState({ seed: 3, now: T0 }))) as Record<string, unknown>;
     const asV2 = { ...fresh, version: 2, settings: { lang: 'uk', numberFormat: 'words' } };
     Reflect.deleteProperty(asV2, 'quests');
-    const r = decodeSave(envelope(asV2, 2));
+    const r = decodeSave(envelope(asV2, 2), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     expect(r.state.quests.chain).toEqual({ kind: 'listed', index: 0, base: 0 });
     expectFreshQuests(r.state);
   });
 
   it('v1 → v2 → v3: the oldest fixture loads through the whole chain with the same invariants', () => {
-    const r = decodeSave(readFileSync('tests/fixtures/saves/v1.json', 'utf8').trim());
+    const r = decodeSave(readFileSync('tests/fixtures/saves/v1.json', 'utf8').trim(), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     expect(r.state.version).toBe(STATE_VERSION);
     expectFreshQuests(r.state);
   });
 
   it('the v3 fixture decodes', () => {
-    const r = decodeSave(readFileSync('tests/fixtures/saves/v3.json', 'utf8').trim());
+    const r = decodeSave(readFileSync('tests/fixtures/saves/v3.json', 'utf8').trim(), MIGRATIONS);
     expect(r.ok).toBe(true);
   });
 
   it('a damaged v2 payload, or a v2 envelope around another version, is a migration failure', () => {
     for (const bad of [null, 5, [], { version: 2, village: 3 }, { version: 3 }, { ...v2Payload(), stats: null }]) {
       expect(migrate(bad, 2)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 2))).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 2), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     }
   });
 
   it('a game in a newer envelope (or with a newer payload) is a newer game: never loaded', () => {
     const game = JSON.parse(JSON.stringify(createInitialState({ seed: 8, now: T0 }))) as Record<string, unknown>;
     const newer = STATE_VERSION + 1;
-    expect(decodeSave(envelope(game, newer))).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(envelope({ ...game, version: newer }, newer))).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(envelope(game, newer), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(envelope({ ...game, version: newer }, newer), MIGRATIONS)).toEqual({
+      ok: false,
+      reason: 'newer',
+    });
   });
 });
 

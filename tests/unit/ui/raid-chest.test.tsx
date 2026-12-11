@@ -33,6 +33,7 @@ function roll(tier: RaidTierId, o: Partial<RaidRoll> = {}): RaidRoll {
     returnAt: T0,
     success: true,
     rumor: false,
+    hurries: 0,
     loot: { ducats: Big.from(2e6), glory: Big.from(3e5), pysanky: 0, relic: null },
     ...o,
   };

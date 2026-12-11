@@ -11,7 +11,7 @@
 // It reads the raw payload: a malformed one throws, and `migrate` turns that into a refused save. Whatever else is
 // wrong is validateState's to catch after the chain.
 import { freshRaids } from '../../state.ts';
-import type { Migration } from './index.ts';
+import type { Migration } from '../migrate.ts';
 
 type Obj = Record<string, unknown>;
 

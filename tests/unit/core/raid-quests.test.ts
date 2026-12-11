@@ -10,7 +10,8 @@ import type { Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
-import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { chainQuest, choreQuest } from '../../../src/core/systems/quests.ts';
 import { withOwnLevels } from './land1.ts';
 

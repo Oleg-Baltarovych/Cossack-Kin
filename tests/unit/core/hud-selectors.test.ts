@@ -173,6 +173,7 @@ describe('tabMarks — the red dots and the culture lock (SPEC §6.7, decision 2
       returnAt: T0 - 300_000,
       success: true,
       rumor: false,
+      hurries: 0,
       loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic: null },
     },
   };

@@ -5,20 +5,38 @@ import { isDebugMode } from './src/render/debug/modes.ts';
 import { cspPlugin } from './tools/lib/csp.ts';
 import { stripDebugAtlasesPlugin } from './tools/lib/vite-atlases.ts';
 
-// `platform/transfer` (UI-05): the dev hook `__CK_GAME__.transfer` imports it, and a module only the debug code imports
-// would get a chunk of its own that startup.spec holds back; in production it is the settings page's lazy chunk. The lazy
-// action groups' reducers (ADR 020: `systems/prestige`, `village-mechanics/nets-actions`, M8-02: `systems/raids-actions`,
-// `systems/culture-actions`) and their dispatcher `core/action-groups` likewise — the hook's `dispatch` routes every
-// action; in production they go with the «Край»/«Сіті»/«Походи»/«Культура» chunks.
+// A module only the debug code imports statically would get a chunk of its own that startup.spec holds back, so it
+// joins this chunk: the lazy action groups' reducers (ADR 020: `systems/prestige`, `village-mechanics/nets-actions`,
+// M8-02: `systems/raids-actions`, `systems/culture-actions`) and their dispatcher `core/action-groups` — the hook's
+// `dispatch` routes every action; in production they go with the «Край»/«Сіті»/«Походи»/«Культура» chunks.
+// `platform/transfer` is not here (ADR 023): it reads saves, so the hook imports it lazily — in this chunk it would pull
+// the save chunks into every test-build start.
 const DEBUG_CHUNK = {
   name: '__debug',
-  test: /\/src\/(ui\/debug\/gameDebug|platform\/transfer|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|village-mechanics\/nets-actions)))\.ts$/,
+  test: /\/src\/(ui\/debug\/gameDebug|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|village-mechanics\/nets-actions)))\.ts$/,
   // Only these modules: with their dependencies the group would swallow core into a start-preloaded chunk.
   includeDependenciesRecursively: false,
+  // First, as before the save groups came (ADR 023): a debug module the start imports stays in this chunk.
+  priority: 3,
+};
+
+// ADR 023: the code that reads a save — decode, the slot choice, the gate and the chain walker — and the migration
+// steps are two lazy chunks with fixed names (`check:dist` budgets the gate, startup.spec pins which boots fetch
+// which). They take their own dependencies (the gate's content: `monetization.ts`…), but at a lower priority than the
+// start: a module the start imports stays in the start (else the start would preload a save chunk).
+const SAVE_GATE_CHUNK = {
+  name: 'save-gate',
+  test: /\/src\/core\/save\/(gate|decode|load|migrate)\.ts$/,
+  priority: 1,
+};
+const SAVE_MIGRATIONS_CHUNK = {
+  name: 'save-migrations',
+  test: /\/src\/core\/save\/migrations\//,
+  priority: 1,
 };
 
 // See `build.rolldownOptions`: the modules the entry imports statically (Rolldown's `$initial` tag), in one chunk.
-const START_CHUNK = { name: 'start', tags: ['$initial' as const] };
+const START_CHUNK = { name: 'start', tags: ['$initial' as const], priority: 2 };
 
 // The version «Про гру» shows (UI-11): the package's own, never a commit or a date (the page has a baseline).
 const pkg: unknown = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -42,7 +60,9 @@ export default defineConfig(({ mode }) => ({
     // fixed name, `__debug-<hash>.js` — startup.spec lets exactly it through. Production has no debug code.
     rolldownOptions: {
       output: {
-        codeSplitting: isDebugMode(mode) ? { groups: [DEBUG_CHUNK, START_CHUNK] } : { groups: [START_CHUNK] },
+        codeSplitting: {
+          groups: [...(isDebugMode(mode) ? [DEBUG_CHUNK] : []), SAVE_GATE_CHUNK, SAVE_MIGRATIONS_CHUNK, START_CHUNK],
+        },
       },
     },
   },

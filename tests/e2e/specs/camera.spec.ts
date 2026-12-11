@@ -10,7 +10,7 @@ import { CAMERA } from '../../../src/render/atmosphere/config.ts';
 import { split } from '../../../src/render/camera.ts';
 import { decodePng } from '../../../tools/lib/png.ts';
 import { checkPixelGrid } from '../helpers/pixelGrid.ts';
-import { validateState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { gotoReady, readStats, type WorldStats } from '../helpers/world.ts';
 // Type-only: the window.__CK_GAME__ declaration.
 import type {} from '../../../src/ui/debug/gameDebug.ts';

@@ -6,8 +6,11 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { chooseSave } from '../../../src/core/save/load.ts';
-import { exportSave, IMPORT_MAX_CHARS, importSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
-import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
+import { exportSave, SAVE_VERSION } from '../../../src/core/save/encode.ts';
+import { IMPORT_MAX_CHARS, importSave } from '../../../src/core/save/decode.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { openMorePage } from '../helpers/more.ts';
@@ -33,7 +36,7 @@ const stored = (page: Page) =>
 
 /** The game the next boot would load (ADR 017: the last write). */
 function newestSaved(slots: { a: string | null; b: string | null }): GameState | null {
-  const choice = chooseSave(slots.a, slots.b);
+  const choice = chooseSave(slots.a, slots.b, MIGRATIONS);
   return choice.kind === 'loaded' ? choice.state : null;
 }
 
@@ -176,7 +179,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
     await expect(saveStatus(settings)).toHaveText('Save copied.');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     // The live clock moves `lastSeen` between the copy and any second export: check the copy decodes as this game.
-    const copiedState = importSave(copied);
+    const copiedState = importSave(copied, MIGRATIONS);
     expect(copiedState.ok && copiedState.state.seed).toBe(before.seed);
     await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }));
 

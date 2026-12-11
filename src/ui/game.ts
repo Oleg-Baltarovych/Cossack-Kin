@@ -34,10 +34,12 @@ export interface Game {
 
 /**
  * The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game.
- * Its land's table too (M5-15), so land 2 never paints a raw key.
+ * Its land's table too (M5-15), so land 2 never paints a raw key. `null`: the save code did not load (ADR 023, boot
+ * state `unavailable`) — no game, nothing written; main.tsx shows the retry screen.
  */
-export async function initGame(): Promise<Game> {
+export async function initGame(): Promise<Game | null> {
   const game = await loadGame();
+  if (game === null) return null;
   const s = game.store.getState();
   await loadSavedLang(s.settings.lang);
   // A failure is the world's to show: its start waits for the table again, with its retry (App).
@@ -74,7 +76,7 @@ export async function loadSavedLang(
   }
 }
 
-async function loadGame(): Promise<Game> {
+async function loadGame(): Promise<Game | null> {
   // Dev/test: main.tsx loaded the debug chunk before calling this.
   const debug = __CK_DEBUG__ ? debugModules() : null;
   if (__CK_DEBUG__ && debug) {
@@ -110,6 +112,7 @@ async function loadGame(): Promise<Game> {
   }
   const now = Date.now;
   const boot = await bootGame(webStorage(), () => createInitialState({ seed: newSeed(), now: now() }));
+  if (boot === null) return null;
   return {
     store: createStore(boot.state),
     now,

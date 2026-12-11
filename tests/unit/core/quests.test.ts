@@ -16,7 +16,7 @@ import { applyAction } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
-import { validateState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import {
   chainQuest,
   choreQuest,

@@ -11,9 +11,11 @@ import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { applyOffline, tick } from '../../../src/core/offline.ts';
-import { decodeSave } from '../../../src/core/save/serialize.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
-import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import type { RaidSlot } from '../../../src/core/systems/raids.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import { withOwnLevels } from './land1.ts';
@@ -56,7 +58,7 @@ const KOBZAR = [{ beat: 'khortytsia.kobzar', granted: null }, { hero: 'kobzar' }
 const KHARAKTERNYK = [{ beat: 'khortytsia.kharakternyk', granted: null }, { hero: 'kharakternyk' }];
 
 function loaded(text: string): GameState {
-  const r = decodeSave(text);
+  const r = decodeSave(text, MIGRATIONS);
   if (!r.ok) throw new Error(r.reason);
   return r.state;
 }
@@ -74,6 +76,7 @@ function raidIn(kind: 'returned' | 'running', startedAt: number, success: boolea
       returnAt: startedAt + tier.durationSec * SEC,
       success,
       rumor: false,
+      hurries: 0,
       loot: { ducats: Big.from(10), glory: Big.from(5), pysanky: 0, relic: null },
     },
   };

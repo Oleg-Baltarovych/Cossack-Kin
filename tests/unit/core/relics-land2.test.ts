@@ -16,7 +16,8 @@ import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { relicHint, relicsView } from '../../../src/core/raid-selectors.ts';
 import { modifierSources } from '../../../src/core/modifiers.ts';
 import { createRng } from '../../../src/core/rng.ts';
-import { createInitialState, validateState, type GameState } from '../../../src/core/state.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { previewRaid, type RaidRoll } from '../../../src/core/systems/raids.ts';
 import { claimedPity, rollRaid } from '../../../src/core/systems/raids-actions.ts';
 import { moved } from './prestige-states.ts';
@@ -135,6 +136,7 @@ describe('the save gate: a slot’s relic belongs to the land of its region', ()
           success: true,
           rumor: false,
           loot: { ducats: '10', glory: '1', pysanky: 0, relic },
+          hurries: 0,
         },
       },
       { kind: 'idle' },

@@ -2,6 +2,7 @@
 
 - Status: Accepted (owner, 2026-12-10: M8 plan Q3, Q5–Q9, Q11, Q15–Q17 = defaults; SPEC §3.9, §3.10, §9.3, §9.5)
 - Date: 2026-12-10
+- Amended by: [023](023-save-decode-in-a-boot-chunk.md) (2026-12-11, proposed) — the gate and migrations live in a boot-time chunk, not in `state.ts`/the start scripts; the gate rules below are unchanged
 - Builds on: [012](012-raids-model.md), [018](018-prestige-resettlement-regalia-legacy.md), [019](019-save-v6-land-discriminated-village.md), [021](021-ads-billing-adapters-and-entitlements.md)
 
 ## Context

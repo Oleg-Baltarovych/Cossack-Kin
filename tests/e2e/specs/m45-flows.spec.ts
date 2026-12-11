@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { HAPTICS } from '../../../src/content/juice.ts';
-import { encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
 import { dispatch, gameState, stored } from '../helpers/gameState.ts';
 import { moreMenu, openMorePage } from '../helpers/more.ts';
 import { closeWelcome } from '../helpers/story.ts';

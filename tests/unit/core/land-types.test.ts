@@ -2,7 +2,8 @@
 // fails the check the day a land's village accepts an id that is not its own; the save gate refuses the same at runtime.
 import { describe, expect, it } from 'vitest';
 import { landOf, type BuildingIdOf } from '../../../src/content/lands.ts';
-import { createInitialState, validateState, type VillageState } from '../../../src/core/state.ts';
+import { createInitialState, type VillageState } from '../../../src/core/state.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 import { land1 } from './land1.ts';
 
 type KhortytsiaVillage = Extract<VillageState, { readonly id: 'khortytsia' }>;

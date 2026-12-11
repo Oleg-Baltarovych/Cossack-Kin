@@ -1,10 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installChunkReload } from './platform/chunkReload.ts';
+import { loadSaveGate } from './platform/saves.ts';
 import { claimTab } from './platform/singleTab.ts';
+import { hasWebSave } from './platform/storage.ts';
 import { ATLAS_DIR } from './ui/atlasSource.ts';
 import { App } from './ui/App.tsx';
-import { OtherTab, StartError } from './ui/components/OtherTab.tsx';
+import { OtherTab, SaveCodeError, StartError } from './ui/components/OtherTab.tsx';
 import { loadDebug } from './ui/debug/loader.ts';
 import { applyFrames } from './ui/frames.ts';
 import { initGame } from './ui/game.ts';
@@ -32,6 +34,9 @@ const root = createRoot(container);
 
 // One tab owns the game (and its save); the save loads once, before React (a StrictMode double mount never reloads it).
 async function start(): Promise<void> {
+  // A slot exists: fetch the save-reading chunk now, in parallel with the debug load and the tab claim (ADR 023). Its
+  // failure is bootGame's to handle (the same promise): here it is only kept from being an unhandled rejection.
+  if (hasWebSave()) loadSaveGate().catch(() => undefined);
   // Dev/test: the debug chunk (presets, URL params) before anything reads it; production has none.
   const debug = __CK_DEBUG__ ? await loadDebug() : null;
   const params =
@@ -55,8 +60,16 @@ async function start(): Promise<void> {
     );
     return;
   }
-  const game = claim === 'owner' ? await initGame() : null;
-  root.render(<StrictMode>{game ? <App game={game} /> : <OtherTab />}</StrictMode>);
+  if (claim !== 'owner') {
+    root.render(
+      <StrictMode>
+        <OtherTab />
+      </StrictMode>,
+    );
+    return;
+  }
+  const game = await initGame();
+  root.render(<StrictMode>{game ? <App game={game} /> : <SaveCodeError />}</StrictMode>);
 }
 
 start().catch((error: unknown) => {

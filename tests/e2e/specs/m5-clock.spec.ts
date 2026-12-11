@@ -16,7 +16,7 @@ import { isNetsVillage, tone, type NetSlot } from '../../../src/core/systems/vil
 import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import type { Big } from '../../../src/core/big.ts';
-import { encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { tributePool } from '../../../src/core/systems/prestige.ts';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';

@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { decodeSave, encodeSave, SAVE_VERSION } from '../../../src/core/save/serialize.ts';
-import { validateState } from '../../../src/core/state.ts';
+import { encodeSave, SAVE_VERSION } from '../../../src/core/save/encode.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { validateState } from '../../../src/core/save/gate.ts';
 
 const DIR = 'tests/fixtures/saves';
 const fixtures = readdirSync(DIR)
@@ -21,18 +22,18 @@ describe('save fixtures (M1-20, rules/save.md)', () => {
   for (const file of fixtures) {
     it(`${file} loads through the full chain and passes validateState`, () => {
       const raw = readFileSync(join(DIR, file), 'utf8').trim();
-      const r = decodeSave(raw);
+      const r = decodeSave(raw, MIGRATIONS);
       if (!r.ok) throw new Error(`${file}: ${r.reason}`);
       expect(validateState(JSON.parse(JSON.stringify(r.state))).ok).toBe(true);
       // The boot picks it from a slot like any save.
-      const boot = chooseSave(raw, null);
+      const boot = chooseSave(raw, null, MIGRATIONS);
       expect(boot.kind).toBe('loaded');
     });
   }
 
   for (const file of ['v1.json', 'v2.json', 'v3.json']) {
     it(`${file} is a real played game: buildings, Sich and Cossacks`, () => {
-      const r = decodeSave(readFileSync(join(DIR, file), 'utf8').trim());
+      const r = decodeSave(readFileSync(join(DIR, file), 'utf8').trim(), MIGRATIONS);
       if (!r.ok) throw new Error(r.reason);
       expect(Object.values(r.state.village.levels).every((l) => l > 0)).toBe(true);
       expect(r.state.army.infantry).toBeGreaterThan(0);
@@ -42,13 +43,13 @@ describe('save fixtures (M1-20, rules/save.md)', () => {
 
   it('the fixture of the current version re-encodes to the same save (nothing lost or added on load)', () => {
     const raw = readFileSync(join(DIR, `v${String(SAVE_VERSION)}.json`), 'utf8').trim();
-    const r = decodeSave(raw);
+    const r = decodeSave(raw, MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     expect(encodeSave(r.state, r.seq)).toBe(raw);
   });
 
   it('v2 was played with the story: beats fired in play are seen, and the counters ran', () => {
-    const r = decodeSave(readFileSync(join(DIR, 'v2.json'), 'utf8').trim());
+    const r = decodeSave(readFileSync(join(DIR, 'v2.json'), 'utf8').trim(), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     expect(r.state.story.seen).toContain('khortytsia.shore');
     expect(r.state.story.seen).toContain('khortytsia.messenger');
@@ -60,7 +61,7 @@ describe('save fixtures (M1-20, rules/save.md)', () => {
 
 describe('v3 fixture (M2-23)', () => {
   it('was played with quests: chain steps and a chore claimed, the active ones counted from their start', () => {
-    const r = decodeSave(readFileSync(join(DIR, 'v3.json'), 'utf8').trim());
+    const r = decodeSave(readFileSync(join(DIR, 'v3.json'), 'utf8').trim(), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     const q = r.state.quests;
     expect(q.chain.kind === 'listed' && q.chain.index).toBeGreaterThan(0);
