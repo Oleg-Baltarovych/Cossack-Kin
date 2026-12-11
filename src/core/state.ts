@@ -10,7 +10,7 @@ import { START } from '../content/economy.ts';
 import type { CultureNodeId } from '../content/culture.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
 import type { HeroId } from '../content/heroes.ts';
-import type { ChoreId, DailyQuestId, LevelGoal, WeeklyQuestId } from '../content/quests.ts';
+import type { ChoreId, DailyQuestId, LevelGoal, PoolNeed, WeeklyQuestId } from '../content/quests.ts';
 import type { RelicId } from '../content/relics.ts';
 import type { AdPlacement, CosmeticId, CosmeticSlot, ShopItemId, SinkId } from '../content/monetization.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
@@ -347,8 +347,8 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     storms: 0,
   };
   const day = dayAt(now, START.tzOffsetMin);
-  // A new game can do nothing gated yet but its land's own mechanic (no army, culture or heroes).
-  const needs = [landOf(village.id).mechanic.kind];
+  // A new game can do nothing gated yet (no army, culture or heroes; its windmill below the storm goal — `poolNeeds`).
+  const needs: readonly PoolNeed[] = [];
   return {
     version: STATE_VERSION,
     seed: s,

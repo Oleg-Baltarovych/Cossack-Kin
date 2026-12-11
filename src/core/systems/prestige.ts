@@ -24,6 +24,7 @@ import { creditReport } from '../offline.ts';
 import { createInitialState, freshVillage, type GameState } from '../state.ts';
 import { gloryRate } from './army.ts';
 import { bloomStatus } from './bloom.ts';
+import { refitPeriods } from './daily-actions.ts';
 import { newQuests } from './quests.ts';
 
 interface Result {
@@ -237,7 +238,8 @@ export function resettlePreview(s: GameState): ResettlePreview {
     ok: true,
     to: to.id,
     regalia,
-    state,
+    // The quests carried go on; those the new land cannot offer give way (review M8-05, SPEC §3.10).
+    state: refitPeriods(state),
     events: [...report.events, ...tribute.events, { type: 'Resettled', from: from.id, to: to.id, regalia }],
   };
 }

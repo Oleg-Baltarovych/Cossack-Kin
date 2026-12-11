@@ -48,9 +48,14 @@ function systemReady(s: GameState, x: SystemId): boolean {
   }
 }
 
-/** What a pool quest may need that the game has now: its ready systems and its land's mechanic. */
+/**
+ * What a pool quest may need that the game has now: its ready systems and its land's mechanic — the wind only once the
+ * windmill stands at the storm goal's level (below it `stormsSurvivedDuring` counts no storm; review M8-05).
+ */
 export function poolNeeds(s: GameState): readonly PoolNeed[] {
-  return [...choreSystems(s), landOf(s.village.id).mechanic.kind];
+  const land = landOf(s.village.id);
+  const calm = isWindLand(land) && levelOf(s.village, land.mechanic.building) < land.bloomGoal.windmillLevel;
+  return calm ? choreSystems(s) : [...choreSystems(s), land.mechanic.kind];
 }
 
 /**

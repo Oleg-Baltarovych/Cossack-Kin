@@ -60,7 +60,9 @@ export type RejectReason =
   /** rerollDaily: the day's rerolls of this kind are used up. */
   | 'cap'
   /** rerollDaily: fewer pysanky than the price. */
-  | 'pysanky';
+  | 'pysanky'
+  /** rerollDaily: the quest is done — claim it instead. */
+  | 'done';
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */

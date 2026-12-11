@@ -3,10 +3,11 @@
 // picks roll over in `advance`/`applyOffline` (the same state whatever the step), each counted from the counter at the
 // day's (week's) start; the claims are the lazy `applyDaily` group; pysanky are spent through one path that counts
 // `pysankySpent`. Every state a step leaves passes the save gate.
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { FARM, SICH } from '../../../src/content/economy.ts';
 import { landOf } from '../../../src/content/lands.ts';
-import { CALENDAR, SINKS } from '../../../src/content/monetization.ts';
+import { CALENDAR, PYSANKY_MAX, SINKS } from '../../../src/content/monetization.ts';
 import { DAILY, WEEKLY, type PoolQuestDef } from '../../../src/content/quests.ts';
 import type { Reward } from '../../../src/content/rewards.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
@@ -19,10 +20,16 @@ import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState, type Stats } from '../../../src/core/state.ts';
 import { tabMarks } from '../../../src/core/tab-selectors.ts';
 import { periodsClaimable, pickPool, weekAt, weekOfDay } from '../../../src/core/systems/daily.ts';
-import { applyDaily } from '../../../src/core/systems/daily-actions.ts';
-import { poolRoom } from '../../../src/core/systems/day-roll.ts';
+import { applyDaily, poolReplacement } from '../../../src/core/systems/daily-actions.ts';
+import { poolNeeds, poolRoom } from '../../../src/core/systems/day-roll.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
 import { bloomed, moved } from './prestige-states.ts';
+
+/**
+ * The golden schedule's hash (re-recorded deliberately in M8-05 review: the wind need waits for the windmill at the
+ * storm goal's level).
+ */
+const SCHEDULE_HASH = 'dae89235f9647bcf';
 
 /** 2025-11-17 17:20 UTC — a Monday. */
 const T0 = 1_763_400_000_000;
@@ -55,17 +62,15 @@ const defOf = <Id extends string>(pool: readonly PoolQuestDef<Id>[], id: Id): Po
 };
 
 /** `stats` with the daily (or weekly) quest `i` finished: its counter `n` past its base. */
-function finish(s: GameState, kind: 'daily' | 'weekly', i: number): GameState {
-  const set = s.quests[kind];
-  const id = set.ids[i];
-  const base = set.base[i];
-  if (id === undefined || base === undefined) throw new Error('range');
-  const goal = kind === 'daily' ? defOf(DAILY.pool, id as never).goal : defOf(WEEKLY.pool, id as never).goal;
+function finish(s: GameState, kind: 'daily' | 'weekly', i: 0 | 1 | 2): GameState {
+  const { daily, weekly } = s.quests;
+  const goal = kind === 'daily' ? defOf(DAILY.pool, daily.ids[i]).goal : defOf(WEEKLY.pool, weekly.ids[i]).goal;
+  const base = kind === 'daily' ? daily.base[i] : weekly.base[i];
   const stats: Stats = { ...s.stats, [goal.stat]: Math.max(s.stats[goal.stat], base + goal.n) };
   return { ...s, stats };
 }
-const finishAll = (s: GameState, kind: 'daily' | 'weekly'): GameState =>
-  [0, 1, 2].reduce((x, i) => finish(x, kind, i), s);
+const PLACES = [0, 1, 2] as const;
+const finishAll = (s: GameState, kind: 'daily' | 'weekly'): GameState => PLACES.reduce((x, i) => finish(x, kind, i), s);
 
 /** The pysanky a reward list pays. */
 const pysankyOf = (rewards: readonly Reward[]): number =>
@@ -108,10 +113,13 @@ describe('golden schedule: 60 days × 3 seeds (the picks are frozen once shipped
         }
         expect(gate(s)).toBe('ok');
       }
-    expect(lines.join('\n')).toMatchSnapshot();
+    // Pinned (never `vitest -u` it in a refactor — rules/testing.md): a changed hash reshuffles every saved schedule.
+    const schedule = lines.join('\n');
+    expect(schedule).toMatchSnapshot();
+    expect(createHash('sha256').update(schedule).digest('hex').slice(0, 16)).toBe(SCHEDULE_HASH);
   });
 
-  it('a land of the wind never offers the nets; land 2 never the storms; no army — no raids', () => {
+  it('a land of the wind never offers the nets; land 2 never the storms; no army — no raids; a low windmill — no storms', () => {
     for (const seed of SEEDS) {
       let fresh = createInitialState({ seed, now: T0 });
       let luh = moved(seed);
@@ -120,7 +128,8 @@ describe('golden schedule: 60 days × 3 seeds (the picks are frozen once shipped
         fresh = at(fresh, T0 + d * DAY + MIN);
         luh = at(luh, luh.time.lastSeen + DAY);
         for (const id of [...fresh.quests.daily.ids, ...fresh.quests.weekly.ids]) {
-          expect(id).not.toMatch(/nets|hauls|raid|culture|hero/);
+          // A fresh game: no army, culture or heroes, and the windmill below the storm goal (storms do not count).
+          expect(id).not.toMatch(/nets|hauls|raid|culture|hero|storms/);
         }
         // The week of the move keeps its set (carried); every later one is land 2's own.
         if (luh.quests.weekly.week > week0) expect(luh.quests.weekly.ids).not.toContain('weekly.storms5');
@@ -231,7 +240,7 @@ describe('daily quests (SPEC §3.10): DAILY.reward each, DAILY.bonus for all thr
     expect(rejected(run(s, { type: 'claimDaily', i: 3 }, T0))).toBe('range');
     const done = finishAll(s, 'daily');
     let x = done;
-    for (const i of [0, 1, 2]) {
+    for (const i of PLACES) {
       expect(rejected(run(x, { type: 'claimDailyBonus' }, T0))).toBe('notDone');
       const r = run(x, { type: 'claimDaily', i }, T0);
       expect(rejected(r)).toBeNull();
@@ -289,10 +298,12 @@ describe('weekly quests (SPEC §3.10): ticked off one by one, the chest after al
   it('a weekly claim pays nothing itself; the chest pays WEEKLY.chest (pysanky + income), once', () => {
     const s = finishAll(createInitialState({ seed: 7, now: T0 }), 'weekly');
     let x = s;
-    for (const i of [0, 1, 2]) {
+    for (const i of PLACES) {
       expect(rejected(run(x, { type: 'claimWeeklyChest' }, T0))).toBe('notDone');
       const r = run(x, { type: 'claimWeekly', i }, T0);
-      expect(r.state.currencies).toEqual(x.currencies);
+      // Nothing of its own (a story beat the raised counters meet may pay — not the quest).
+      expect(r.state.currencies.pysanky).toBe(x.currencies.pysanky);
+      expect(r.events).toContainEqual({ type: 'WeeklyClaimed', i, id: x.quests.weekly.ids[i] });
       expect(rejected(run(r.state, { type: 'claimWeekly', i }, T0))).toBe('claimed');
       x = r.state;
     }
@@ -356,9 +367,6 @@ describe('time alone grants nothing: ticks = advance = applyOffline', () => {
       expect(once.quests.weekly.week).toBe(s.quests.weekly.week + 1);
       for (const st of [ticked, once, away]) expect(gate(st)).toBe('ok');
       if (once.stats.storms > s.stats.storms) stormy += 1;
-      // Storms after midnight count for the new week: with «Пережий 5 бур» picked, its progress shows them.
-      const i = once.quests.weekly.ids.indexOf('weekly.storms5');
-      if (i >= 0) expect(weeklyView(once).quests[i]?.progress).toBeGreaterThanOrEqual(0);
     }
     expect(stormy).toBeGreaterThan(0); // not vacuous
   });
@@ -404,16 +412,16 @@ describe('tabMarks.more: the calendar or a daily/weekly to claim lights «Ще»
     expect(periodsClaimable(finish(s, 'daily', 1))).toBe(true);
     expect(periodsClaimable(finish(s, 'weekly', 2))).toBe(true);
     let x = finishAll(s, 'daily');
-    for (const i of [0, 1, 2]) x = run(x, { type: 'claimDaily', i }, T0).state;
+    for (const i of PLACES) x = run(x, { type: 'claimDaily', i }, T0).state;
     expect(periodsClaimable(x)).toBe(true); // the bonus waits
     x = run(x, { type: 'claimDailyBonus' }, T0).state;
     expect(periodsClaimable(x)).toBe(false);
     let w = finishAll(s, 'weekly');
-    for (const i of [0, 1, 2]) w = run(w, { type: 'claimWeekly', i }, T0).state;
+    for (const i of PLACES) w = run(w, { type: 'claimWeekly', i }, T0).state;
     expect(periodsClaimable(w)).toBe(true); // the chest waits
     // The chest taken: only the dailies the weekly counters also finished are left (all of them claimed here).
     let after = run(w, { type: 'claimWeeklyChest' }, T0).state;
-    for (const i of [0, 1, 2])
+    for (const i of PLACES)
       if (dailyView(after).quests[i]?.done) after = run(after, { type: 'claimDaily', i }, T0).state;
     if (after.quests.daily.claimed.every(Boolean)) after = run(after, { type: 'claimDailyBonus' }, T0).state;
     expect(periodsClaimable(after)).toBe(false);
@@ -451,5 +459,112 @@ describe('views (lazy): what the pages show', () => {
     expect(shown.day).toBe(dayAt(s.time.maxSeen, 14 * 60));
     expect(shown.quests.every((q) => !q.claimed && q.progress === 0)).toBe(true);
     expect(weeklyView(s).quests).toHaveLength(WEEKLY.count);
+  });
+});
+
+describe('review M8-05: needs, resettle refit, reroll refusals', () => {
+  it('the wind need waits for the windmill at the storm goal (storms below it never count)', () => {
+    const fresh = createInitialState({ seed: 1, now: T0 });
+    expect(poolNeeds(fresh)).not.toContain('wind');
+    const goal = landOf('khortytsia').bloomGoal;
+    const b = bloomed(1);
+    expect(poolNeeds(b)).toContain('wind');
+    const low = { ...b, village: { ...b.village, levels: { ...b.village.levels, windmill: goal.windmillLevel - 1 } } };
+    expect(poolNeeds(low as GameState)).not.toContain('wind');
+  });
+
+  it('a move replaces each unclaimed quest the new land cannot offer; claimed ones stay', () => {
+    for (const seed of SEEDS) {
+      const b = bloomed(seed);
+      const weekly = {
+        ...b.quests.weekly,
+        ids: ['weekly.storms5', 'weekly.levels300', 'weekly.hire25'] as const,
+        base: [b.stats.storms, b.stats.levelsBought, b.stats.hires] as const,
+        claimed: [false, false, false] as const,
+      };
+      // «Пережий 5 бур» (unclaimed, land 1 only) and a claimed «300 рівнів».
+      let s: GameState = { ...b, quests: { ...b.quests, weekly } };
+      s = finish(s, 'weekly', 1);
+      s = run(s, { type: 'claimWeekly', i: 1 }, s.time.lastSeen).state;
+      const r = applyAny(s, { type: 'resettle' }, s.time.lastSeen);
+      expect(r.state.village.id).toBe('velykyi-luh');
+      const w = r.state.quests.weekly;
+      expect(w.ids[0]).not.toBe('weekly.storms5');
+      expect(new Set(w.ids).size).toBe(3);
+      expect(w.base[0]).toBe(r.state.stats[defOf(WEEKLY.pool, w.ids[0]).goal.stat]);
+      expect([w.ids[1], w.base[1], w.claimed[1]]).toEqual([s.quests.weekly.ids[1], s.quests.weekly.base[1], true]);
+      expect([w.ids[2], w.base[2]]).toEqual([s.quests.weekly.ids[2], s.quests.weekly.base[2]]);
+      expect(gate(r.state)).toBe('ok');
+    }
+  });
+
+  it('a reroll refuses a quest already done (claim it instead)', () => {
+    const s0 = createInitialState({ seed: 14, now: T0 });
+    const rich: GameState = {
+      ...s0,
+      currencies: { ...s0.currencies, pysanky: SINKS.reroll.limit.price },
+      stats: { ...s0.stats, pysankyEarned: SINKS.reroll.limit.price },
+    };
+    expect(rejected(run(finish(rich, 'daily', 0), { type: 'rerollDaily', i: 0, pay: 'pysanky' }, T0))).toBe('done');
+  });
+
+  it('poolReplacement: none when every offered entry is held', () => {
+    const all = DAILY.pool.map((q) => q.id);
+    expect(
+      poolReplacement(DAILY.pool, DAILY.salt, 1, 0, all, 3, ['raids', 'culture', 'heroes', 'wind', 'nets'], {}),
+    ).toBe(null);
+    expect(poolReplacement(DAILY.pool, DAILY.salt, 1, 0, all.slice(0, 3), 3, [], {})).not.toBeNull();
+    // So a reroll always finds one: more than three dailies need nothing.
+    expect(DAILY.pool.filter((q) => q.requires === undefined).length).toBeGreaterThan(DAILY.count);
+  });
+
+  it('a claim reports the pysanky really credited (the held bound clamps)', () => {
+    const s0 = finish(createInitialState({ seed: 15, now: T0 }), 'daily', 0);
+    const full: GameState = {
+      ...s0,
+      currencies: { ...s0.currencies, pysanky: PYSANKY_MAX },
+      stats: { ...s0.stats, pysankyEarned: PYSANKY_MAX },
+    };
+    const e = run(full, { type: 'claimDaily', i: 0 }, T0).events.find((x) => x.type === 'DailyClaimed');
+    expect(e?.type === 'DailyClaimed' && e.granted.find((g) => g.currency === 'pysanky')?.amount).toBe(0);
+  });
+
+  it('an absence past the offline cap across midnight: the new day of maxSeen, bases from the counters kept', () => {
+    const monday = Math.floor(T0 / DAY) * DAY + 7 * DAY;
+    for (const seed of SEEDS) {
+      const b = bloomed(seed);
+      const s: GameState = { ...b, time: { ...b.time, lastSeen: monday - 4 * HOUR, maxSeen: monday - 4 * HOUR } };
+      const r = applyOffline(s, monday + 20 * HOUR).state;
+      expect(r.quests.daily.day).toBe(dayAt(monday + 20 * HOUR, 0));
+      expect(r.quests.weekly.week).toBe(s.quests.weekly.week + 1);
+      // The counted window ends before 20:00 Monday: storms past it never counted, none taken off the base.
+      const k = r.quests.weekly.ids.indexOf('weekly.storms5');
+      if (k >= 0) expect(r.quests.weekly.base[k]).toBeLessThanOrEqual(r.stats.storms);
+      expect(gate(r)).toBe('ok');
+    }
+  });
+
+  it('a zone moved east starts the week in the lazy path; the storms of the step after the boundary come off', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      for (let w = 1; w <= 6; w++) {
+        const monday = Math.floor(T0 / DAY) * DAY + 7 * w * DAY;
+        const b = bloomed(seed);
+        // Sunday 23:00 UTC; the zone becomes +120: local Monday began at 22:00 UTC, before this step.
+        const sunday: GameState = { ...b, time: { ...b.time, lastSeen: monday - DAY, maxSeen: monday - DAY } };
+        const s0 = advance(sunday, monday - HOUR).state;
+        const s = applyAction(s0, { type: 'setSettings', tzOffsetMin: 120 }, monday - HOUR).state;
+        expect(s.quests.weekly.week).toBe(s0.quests.weekly.week);
+        const end = monday + 3 * HOUR;
+        const r = applyDaily(s, { type: 'claimWeeklyChest' }, end);
+        const k = r.state.quests.weekly.ids.indexOf('weekly.storms5');
+        expect(r.state.quests.weekly.week).toBe(s.quests.weekly.week + 1);
+        if (k < 0) continue;
+        // The step integrated (Sunday 23:00, Monday 03:00]: all of it is in the new week.
+        expect(r.state.quests.weekly.base[k]).toBe(s.stats.storms);
+        if (r.state.stats.storms > s.stats.storms) seen += 1;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 });

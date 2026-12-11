@@ -6,18 +6,19 @@
 // all three; the calendar one step a day from the game's 2nd day, a missed day never resets it; a reroll for pysanky
 // (`SINKS.reroll`) spends through `spendPysanky` and draws by `hash32` (daily.ts) among the entries offered now.
 import { CALENDAR, SINKS } from '../../content/monetization.ts';
-import { DAILY, WEEKLY, type DailyQuestId, type PoolQuestDef } from '../../content/quests.ts';
+import { DAILY, WEEKLY, type DailyQuestId, type PoolNeed, type PoolQuestDef } from '../../content/quests.ts';
 import type { Reward } from '../../content/rewards.ts';
 import { applyWith, type ActionResult, type DailyAction } from '../actions.ts';
 import type { RejectReason } from '../events.ts';
 import { hash32 } from '../rng.ts';
 import type { GameState } from '../state.ts';
-import { calendarDay, offered, poolDone, type Triple } from './daily.ts';
+import { calendarDay, offered, poolDef, poolDone, type PoolRoom, type Triple } from './daily.ts';
 import { poolNeeds, poolRoom, rollPeriods } from './day-roll.ts';
 import { earnPysanky, grantReward, type Granted } from './reward.ts';
 import { spendPysanky } from './spend.ts';
 
 type Place = 0 | 1 | 2;
+const PLACES = [0, 1, 2] as const;
 
 /** Applies a calendar or daily/weekly quest action at `now` (through `applyWith`). */
 export function applyDaily(state: GameState, action: DailyAction, now: number): ActionResult {
@@ -49,14 +50,15 @@ const replaced = <T>(t: Triple<T>, i: Place, v: T): Triple<T> => [
   i === 2 ? v : t[2],
 ];
 
-/** Credits every reward of `rewards` in turn. */
+/** Credits every reward of `rewards` in turn; pysanky as really credited (`earnPysanky` stops at the gate's bounds). */
 function grantAll(state: GameState, rewards: readonly Reward[]): { state: GameState; granted: Granted[] } {
   let s = state;
   const granted: Granted[] = [];
   for (const r of rewards) {
     const g = grantReward(s, r);
+    const held = g.state.currencies.pysanky - s.currencies.pysanky;
+    granted.push(g.granted.currency === 'pysanky' ? { currency: 'pysanky', amount: held } : g.granted);
     s = g.state;
-    granted.push(g.granted);
   }
   return { state: s, granted };
 }
@@ -66,7 +68,10 @@ function claimCalendar(s: GameState): ActionResult | RejectReason {
   if (!open) return 'notToday';
   if (s.daily.claimedDay >= day) return 'claimed';
   const step = s.daily.step;
-  const earned = earnPysanky(s, CALENDAR.pysanky[step] ?? 0);
+  const pysanky = CALENDAR.pysanky[step];
+  // The save gate keeps `step` inside the cycle.
+  if (pysanky === undefined) throw new Error(`calendar: no step ${String(step)}`);
+  const earned = earnPysanky(s, pysanky);
   return {
     state: {
       ...earned,
@@ -133,16 +138,63 @@ function claimWeeklyChest(s: GameState): ActionResult | RejectReason {
 }
 
 /**
- * The entry that replaces daily `i`: `hash32(h, 3 + rerolls used today)` among the entries offered now (`poolNeeds`,
- * `poolRoom`) and not in the set; null when none is left.
+ * An entry to put in place of a held one: `hash32(hash32(hash32(seed, salt), period), k)` among the entries of `pool`
+ * offered now (`needs`, `room`) and not `held`; null when none is left.
  */
+export function poolReplacement<Id extends string>(
+  pool: readonly PoolQuestDef<Id>[],
+  salt: number,
+  seed: number,
+  period: number,
+  held: readonly Id[],
+  k: number,
+  needs: readonly PoolNeed[],
+  room: PoolRoom,
+): PoolQuestDef<Id> | null {
+  const left = pool.filter((q) => offered(q, needs, room) && !held.includes(q.id));
+  return left[hash32(hash32(hash32(seed, salt), period), k) % Math.max(1, left.length)] ?? null;
+}
+
+/** The entry a reroll brings in today: `k` = 3 + the rerolls used today. */
 export function rerollPick(s: GameState): PoolQuestDef<DailyQuestId> | null {
   const d = s.quests.daily;
+  const k = DAILY.count + d.rerolls.ad + d.rerolls.pysanky;
+  return poolReplacement(DAILY.pool, DAILY.salt, s.seed, d.day, d.ids, k, poolNeeds(s), poolRoom(s));
+}
+
+/**
+ * After a move (review M8-05; called by `resettle`): each unclaimed daily/weekly the new land cannot offer (its
+ * mechanic, a system, no room left — e.g. «Пережий 5 бур» in a land of nets) gives way to one it can, counted from the
+ * counters now (`k` = 3 + its place, the same hash stream as the picks). Claimed quests and the rest stay as they were.
+ */
+export function refitPeriods(s: GameState): GameState {
   const needs = poolNeeds(s);
   const room = poolRoom(s);
-  const left = DAILY.pool.filter((q) => offered(q, needs, room) && !d.ids.includes(q.id));
-  const k = DAILY.count + d.rerolls.ad + d.rerolls.pysanky;
-  return left[hash32(hash32(hash32(s.seed, DAILY.salt), d.day), k) % Math.max(1, left.length)] ?? null;
+  const refit = <Id extends string>(
+    set: { readonly ids: Triple<Id>; readonly base: Triple<number>; readonly claimed: Triple<boolean> },
+    pool: readonly PoolQuestDef<Id>[],
+    salt: number,
+    period: number,
+  ): { ids: Triple<Id>; base: Triple<number> } => {
+    let { ids, base } = set;
+    for (const i of PLACES) {
+      if (set.claimed[i] || offered(poolDef(pool, ids[i]), needs, room)) continue;
+      const next = poolReplacement(pool, salt, s.seed, period, ids, DAILY.count + i, needs, room);
+      if (next === null) continue;
+      ids = replaced(ids, i, next.id);
+      base = replaced(base, i, s.stats[next.goal.stat]);
+    }
+    return { ids, base };
+  };
+  const { daily, weekly } = s.quests;
+  return {
+    ...s,
+    quests: {
+      ...s.quests,
+      daily: { ...daily, ...refit(daily, DAILY.pool, DAILY.salt, daily.day) },
+      weekly: { ...weekly, ...refit(weekly, WEEKLY.pool, WEEKLY.salt, weekly.week) },
+    },
+  };
 }
 
 function rerollDaily(s: GameState, i: number): ActionResult | RejectReason {
@@ -150,11 +202,13 @@ function rerollDaily(s: GameState, i: number): ActionResult | RejectReason {
   if (p === null) return 'range';
   const d = s.quests.daily;
   if (d.claimed[p]) return 'claimed';
+  // Done but not claimed: a reroll would throw the reward away.
+  if (poolDone(DAILY.pool, d.ids[p], d.base[p], s.stats)) return 'done';
   const limit = SINKS.reroll.limit;
   if (d.rerolls.pysanky >= limit.perDay) return 'cap';
   const next = rerollPick(s);
-  // The pool always holds more than three entries any game can do (content test).
-  if (next === null) return 'range';
+  // Unreachable: the daily pool holds more than three entries that need nothing (test `poolReplacement`).
+  if (next === null) throw new Error('daily reroll: no entry left');
   const paid = spendPysanky(s, limit.price);
   if (paid === null) return 'pysanky';
   const daily = {
