@@ -15,3 +15,8 @@ paths:
 - Save from a newer version (downgrade) → never overwrite it; tell the player to update.
 - A land's `buildingIds` (order and set) is frozen once a v6 save can hold that land in `completedVillages` (levels are positional arrays): appending or reordering a building needs a migration.
 - Gate tests validate the current version only: an old-version test walks the rest of the chain first (`migrate(x, N)`), never `validateState` on a vN payload.
+
+## Save code chunks (ADR 023)
+- The code that reads a save is never in the start: `save/gate.ts` (`validateState`), `decode.ts`, `load.ts`, `migrate.ts` are the `save-gate` chunk; `save/migrations/**` is `save-migrations` (vite.config groups, start-imports guard, `check:dist` `SAVE_GATE_CEILING_BYTES`). The start keeps `state.ts` (shape, `createInitialState`) and `encode.ts` (the saver). A start module imports them only as `import type`.
+- Core stays synchronous: `decodeSave(raw, chain)`, `importSave(text, chain)` and `chooseSave(a, b, chain)` take the migration steps as an argument (`MIGRATIONS` from `migrations/index.ts`, or `null` = not loaded → an older save answers `needsChain`, never `migration`). Tools and tests pass `MIGRATIONS`; never give `decode.ts` a default chain (it would pull the steps into the gate chunk).
+- A new gate parser reads content the start does not need: it lands in `save-gate` (priority below the start). Re-measure the gate chunk with the save bump and move its ceiling only with the reason in the commit.
