@@ -3,6 +3,9 @@
 // land's fresh start, every `credit` paid and then fresh, every `grow` by its `how`; the game after a move passes the
 // save gate.
 import { describe, expect, it } from 'vitest';
+import { DAILY, WEEKLY, type PoolQuestDef } from '../../../src/content/quests.ts';
+import { offered } from '../../../src/core/systems/daily.ts';
+import { poolNeeds, poolRoom } from '../../../src/core/systems/day-roll.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { PRESTIGE, RESETTLE, type ResettleField } from '../../../src/content/prestige.ts';
@@ -194,6 +197,21 @@ describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed gam
         const tag = `seed ${String(seed)} ${field} (${row.rule})`;
         switch (row.rule) {
           case 'carry':
+            // The daily/weekly sets go on, but an unclaimed quest the new land cannot offer gives way (review M8-05).
+            if (field === 'quests.daily' || field === 'quests.weekly') {
+              const kind = field === 'quests.daily' ? 'daily' : 'weekly';
+              const was = before.quests[kind];
+              const now = after.quests[kind];
+              const pool: readonly PoolQuestDef[] = kind === 'daily' ? DAILY.pool : WEEKLY.pool;
+              for (const i of [0, 1, 2] as const) {
+                const kept = now.ids[i] === was.ids[i] && now.base[i] === was.base[i];
+                const def = pool.find((q) => q.id === was.ids[i]);
+                const gone = !was.claimed[i] && def !== undefined && !offered(def, poolNeeds(after), poolRoom(after));
+                expect(kept !== gone, `${tag} ${String(i)}`).toBe(true);
+              }
+              expect(bytes({ ...now, ids: was.ids, base: was.base }), tag).toBe(bytes(was));
+              break;
+            }
             expect(got, tag).toBe(bytes(read(before, field)));
             break;
           case 'reset':

@@ -9,7 +9,8 @@
 // integral is the same with or without it (`returnRaids`). Nets (M5-07) alike: every `until ∈ (lastSeen, now]` turns a set
 // net ready (`readyNets`, `NetsReady`), and the water's slot changes give `WaterChanged` for render (no rate reads it).
 // At the end the due story beats fire (`checkStory`, M2-22): `integrate` is the same step without them, for
-// `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps.
+// `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps. Last, a new
+// day/week of the daily quests begins (`rollPeriods`, M8-05: picks and bases only — time grants nothing).
 import { landOf } from '../content/lands.ts';
 import { Big } from './big.ts';
 import type { GameEvent } from './events.ts';
@@ -18,6 +19,7 @@ import type { GameState, VillageState } from './state.ts';
 import { levelOf } from './levels.ts';
 import { gloryRate } from './systems/army.ts';
 import { returnRaids } from './systems/raids.ts';
+import { rollPeriods } from './systems/day-roll.ts';
 import { checkStory } from './systems/story.ts';
 import { netsWaterChanges, readyNets } from './systems/village-mechanics/nets.ts';
 import {
@@ -43,7 +45,7 @@ export function advance(state: GameState, now: number): AdvanceResult {
   const nets = readyNets(back.state, now);
   const story = checkStory(nets.state);
   return {
-    state: story.state,
+    state: rollPeriods(story.state, state.time.lastSeen, now),
     events: [...inTimeOrder(moved.events, [...back.returns, ...nets.readies]), ...story.events],
   };
 }

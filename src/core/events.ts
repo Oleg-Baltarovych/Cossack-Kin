@@ -11,6 +11,7 @@ import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { Big } from './big.ts';
 import type { BuildingId, VillageId } from '../content/lands.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
+import type { DailyQuestId, WeeklyQuestId } from '../content/quests.ts';
 import type { ReturnReport } from './state.ts';
 import type { QuestId, QuestKind } from './systems/quests.ts';
 import type { Granted } from './systems/reward.ts';
@@ -51,7 +52,17 @@ export type RejectReason =
   /** resettle: the land has not bloomed. */
   | 'notBloomed'
   /** resettle: no next land in the build (Q9: after land 2 in the MVP). */
-  | 'noNextLand';
+  | 'noNextLand'
+  /** claimCalendar: the calendar opens on the game's 2nd day (Q11). */
+  | 'notToday'
+  /** claimCalendar / claimDaily / claimWeekly / the bonus / the chest: already taken in this day (week); rerollDaily: a claimed quest. */
+  | 'claimed'
+  /** rerollDaily: the day's rerolls of this kind are used up. */
+  | 'cap'
+  /** rerollDaily: fewer pysanky than the price. */
+  | 'pysanky'
+  /** rerollDaily: the quest is done — claim it instead. */
+  | 'done';
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
@@ -139,6 +150,23 @@ export type GameEvent =
   | { readonly type: 'LegacyBought'; readonly id: LegacyNodeId; readonly from: number; readonly to: number }
   /** The tribute of the lands of the kin was paid in (claimTribute, or first on resettling). */
   | { readonly type: 'TributeClaimed'; readonly glory: Big }
+  /** The calendar's step `step` was taken (action only, M8-05): `pysanky` credited. */
+  | { readonly type: 'CalendarClaimed'; readonly step: number; readonly pysanky: number }
+  /** A daily quest was claimed (action only): its reward, as credited. */
+  | {
+      readonly type: 'DailyClaimed';
+      readonly i: number;
+      readonly id: DailyQuestId;
+      readonly granted: readonly Granted[];
+    }
+  /** The all-three daily reward was claimed (action only). */
+  | { readonly type: 'DailyBonusClaimed'; readonly granted: readonly Granted[] }
+  /** A daily quest was swapped (action only): `from` → `to` in place `i`. */
+  | { readonly type: 'DailyRerolled'; readonly i: number; readonly from: DailyQuestId; readonly to: DailyQuestId }
+  /** A weekly quest was ticked off (action only; it pays nothing itself). */
+  | { readonly type: 'WeeklyClaimed'; readonly i: number; readonly id: WeeklyQuestId }
+  /** The weekly chest was opened (action only): what it credited. */
+  | { readonly type: 'WeeklyChestOpened'; readonly granted: readonly Granted[] }
   | { readonly type: 'ActionRejected'; readonly action: string; readonly reason: RejectReason }
   /** The whole state was replaced (a loaded save or a reset): listeners re-read it from scratch. */
   | { readonly type: 'StateReplaced' };

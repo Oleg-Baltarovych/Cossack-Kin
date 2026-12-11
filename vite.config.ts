@@ -7,13 +7,16 @@ import { stripDebugAtlasesPlugin } from './tools/lib/vite-atlases.ts';
 
 // A module only the debug code imports statically would get a chunk of its own that startup.spec holds back, so it
 // joins this chunk: the lazy action groups' reducers (ADR 020: `systems/prestige`, `village-mechanics/nets-actions`,
-// M8-02: `systems/raids-actions`, `systems/culture-actions`) and their dispatcher `core/action-groups` — the hook's
+// M8-02: `systems/raids-actions`, `systems/culture-actions`; M8-05: `systems/daily-actions` + `systems/spend`) and their
+// dispatcher `core/action-groups` — the hook's
 // `dispatch` routes every action; in production they go with the «Край»/«Сіті»/«Походи»/«Культура» chunks.
+// `content/monetization` too (M8-05): `daily-actions` reads it, and left to `save-gate` (which takes its dependencies)
+// it would make the debug chunk import the gate chunk on every test-build boot.
 // `platform/transfer` is not here (ADR 023): it reads saves, so the hook imports it lazily — in this chunk it would pull
 // the save chunks into every test-build start.
 const DEBUG_CHUNK = {
   name: '__debug',
-  test: /\/src\/(ui\/debug\/gameDebug|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|village-mechanics\/nets-actions)))\.ts$/,
+  test: /\/src\/(content\/monetization|ui\/debug\/gameDebug|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|daily-actions|spend|village-mechanics\/nets-actions)))\.ts$/,
   // Only these modules: with their dependencies the group would swallow core into a start-preloaded chunk.
   includeDependenciesRecursively: false,
   // First, as before the save groups came (ADR 023): a debug module the start imports stays in this chunk.

@@ -5,6 +5,7 @@
 // `DEBUG_CHUNK`.
 import { applyAction, type Action, type ActionResult } from './actions.ts';
 import { applyCulture } from './systems/culture-actions.ts';
+import { applyDaily } from './systems/daily-actions.ts';
 import { applyPrestige } from './systems/prestige.ts';
 import { applyRaids } from './systems/raids-actions.ts';
 import { applyNets } from './systems/village-mechanics/nets-actions.ts';
@@ -28,6 +29,13 @@ export function applyAny(state: GameState, action: Action, now: number): ActionR
     case 'haulNets':
     case 'haulAllNets':
       return applyNets(state, action, now);
+    case 'claimCalendar':
+    case 'claimDaily':
+    case 'claimDailyBonus':
+    case 'claimWeekly':
+    case 'claimWeeklyChest':
+    case 'rerollDaily':
+      return applyDaily(state, action, now);
     default:
       return applyAction(state, action, now);
   }
