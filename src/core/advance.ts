@@ -50,9 +50,9 @@ export function advance(state: GameState, now: number): AdvanceResult {
   };
 }
 
-type TimeChanged = Extract<GameEvent, { type: 'WindChanged' | 'WaterChanged' }>;
+type TimeChanged = Extract<GameEvent, { type: 'WindChanged' | 'WaterChanged' | 'FairEnded' }>;
 
-/** The wind's and the water's events and the raids' and nets' returns merged by time; the weather first on a tie (the sort is stable). */
+/** The wind's, the water's and the fair's events and the raids' and nets' returns merged by time; the weather first on a tie (the sort is stable). */
 function inTimeOrder(
   changes: readonly TimeChanged[],
   returns: readonly { readonly at: number; readonly event: GameEvent }[],
@@ -65,7 +65,7 @@ function inTimeOrder(
   return timed.sort((x, y) => x.at - y.at).map((x) => x.event);
 }
 
-/** `advance` without the story check, the raids and the nets: income, glory, storms, wind and water events only. */
+/** `advance` without the story check, the raids and the nets: income, glory, storms, wind, water and fair events only. */
 export function integrate(state: GameState, now: number): { state: GameState; events: readonly TimeChanged[] } {
   const from = state.time.lastSeen;
   // A non-finite clock is invalid input: Infinity would never end the wind scan, NaN would poison lastSeen.
@@ -84,13 +84,21 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
           from: windAt(state.seed, at - 1, wind),
           to: windAt(state.seed, at, wind),
         }));
+  // The fair day (M8-06) ends at `fairUntil`: one more cut of the rates, and an event for render only.
+  const fairUntil = state.boosts.fairUntil;
+  const fairEnds = fairUntil > from && fairUntil <= now;
+  const segments = fairEnds && fairUntil < now ? [...cuts, fairUntil].sort((x, y) => x - y) : cuts;
+  if (fairEnds) {
+    events.push({ type: 'FairEnded', at: fairUntil });
+    events.sort((x, y) => x.at - y.at);
+  }
   let ducats = Big.ZERO;
   let glory = Big.ZERO;
   let storms = 0;
   let t0 = from;
-  for (const t1 of [...cuts, now]) {
+  for (const t1 of [...segments, now]) {
     if (t1 > t0) {
-      // The wind is constant on (t0, t1]: the modifiers at the segment's start hold for all of it.
+      // The wind and the fair are constant on (t0, t1]: the modifiers at the segment's start hold for all of it.
       const mods = collectModifiers(state, t0);
       const sec = (t1 - t0) / MS_PER_SEC;
       ducats = ducats.add(farmIncomeRate(state, mods).mul(sec));

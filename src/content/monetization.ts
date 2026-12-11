@@ -7,6 +7,7 @@
 // Nothing sold touches the SPEC §4.2 «never sold» list (regalia, glory, levels, the legacy tree, relics, raid chance,
 // land access, the Bloom, a permanent income ×N, over-limits) — content test `monetization.test.ts`.
 // FROZEN ONCE SHIPPED: placement, sink, product, set and cosmetic ids (saves store them) — append only.
+import { FAIR_INCOME_MULT } from './economy.ts';
 import type { BuildingId, VillageId } from './lands.ts';
 import { RAIDS } from './raids.ts';
 
@@ -93,7 +94,7 @@ export const ADS = {
      */
     fair: {
       cap: { per: 'day', n: 8 },
-      reward: { kind: 'fair', incomeMult: 2, fairSec: 30 * MIN, fairMaxSec: 4 * H },
+      reward: { kind: 'fair', incomeMult: FAIR_INCOME_MULT, fairSec: 30 * MIN, fairMaxSec: 4 * H },
     },
     /** A raid on the road: −`cut` of what is left of its way (`RaidRoll.hurries`). */
     raidHurry: { cap: { per: 'raid', n: 2 }, reward: { kind: 'raidHurry', cut: 0.5 } },

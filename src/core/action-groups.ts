@@ -4,6 +4,7 @@
 // Adding a group: a case here, its module in `LAZY_REDUCERS` (tests/unit/core/start-imports.test.ts) and in vite's
 // `DEBUG_CHUNK`.
 import { applyAction, type Action, type ActionResult } from './actions.ts';
+import { applyAds, type AdRights } from './systems/ads.ts';
 import { applyCulture } from './systems/culture-actions.ts';
 import { applyDaily } from './systems/daily-actions.ts';
 import { applyPrestige } from './systems/prestige.ts';
@@ -11,9 +12,15 @@ import { applyRaids } from './systems/raids-actions.ts';
 import { applyNets } from './systems/village-mechanics/nets-actions.ts';
 import type { GameState } from './state.ts';
 
-/** Applies any action at `now` through its group's reducer. */
-export function applyAny(state: GameState, action: Action, now: number): ActionResult {
+/** No «Без реклами»: the rights a caller without a store (the bot, debug, tests) passes by default. */
+const NO_RIGHTS: AdRights = { noAds: false };
+
+/** Applies any action at `now` through its group's reducer; `rights` — the live entitlements the ad actions check. */
+export function applyAny(state: GameState, action: Action, now: number, rights: AdRights = NO_RIGHTS): ActionResult {
   switch (action.type) {
+    case 'adReward':
+    case 'claimAllRaidsDouble':
+      return applyAds(state, action, now, rights);
     case 'startRaid':
     case 'claimRaid':
     case 'claimAllRaids':

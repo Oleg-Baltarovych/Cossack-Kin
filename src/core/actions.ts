@@ -8,12 +8,14 @@
 // `haulAllNets`: `applyNets` in systems/village-mechanics/nets-actions.ts), raids (`startRaid`, `claimRaid`,
 // `claimAllRaids`: `applyRaids` in systems/raids-actions.ts) and culture/heroes (`buyCulture`, `levelHero`:
 // `applyCulture` in systems/culture-actions.ts), the calendar and daily/weekly quests (`applyDaily` in
-// systems/daily-actions.ts, M8-05) have their own reducers outside the start chunk — this module never
+// systems/daily-actions.ts, M8-05) and the rewarded ads (`applyAds` in systems/ads.ts, M8-06) have their own reducers
+// outside the start chunk — this module never
 // imports them (import-guard test); their callers (lazy UI via `store.run`, bot, debug) import the reducer they need.
 import type { CultureNodeId } from '../content/culture.ts';
 import { FARM, SICH, TAP } from '../content/economy.ts';
 import type { HeroId } from '../content/heroes.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
+import type { AdPlacement } from '../content/monetization.ts';
 import type { RaidTierId } from '../content/raids.ts';
 import type { ToneId } from '../content/villages/velykyi-luh.ts';
 import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
@@ -110,8 +112,25 @@ export type DailyAction =
   /** Swap daily quest `i` for another, for pysanky (the ad reroll is the `dailyReroll` placement, M8-06). */
   | { readonly type: 'rerollDaily'; readonly i: number; readonly pay: 'pysanky' };
 
+/**
+ * How a rewarded placement was earned (SPEC §4.3, ADR 021): `rewarded` only after the ad SDK's reward callback,
+ * `noAds` only while «Без реклами» is live — the reducer checks it against the entitlement the platform passes in,
+ * never against the save's cache.
+ */
+export type AdProof = 'rewarded' | 'noAds';
+
+/**
+ * Rewarded ads (SPEC §4.3; M8-06), reduced by `applyAds` (systems/ads.ts). `ref` names what the placement acts on: the
+ * raid slot (`raidHurry` — «Швидше», `raidDouble` — «Забрати ×2»), the daily quest's place 0…2 (`dailyReroll`);
+ * the other placements take none (the return window's ×2 is the `return` placement).
+ */
+export type AdAction =
+  | { readonly type: 'adReward'; readonly placement: AdPlacement; readonly ref?: number; readonly proof: AdProof }
+  /** «Забрати все ×2» (Q14): every returned raid ×2, each counted as a `raidDouble`; «Без реклами» only. */
+  | { readonly type: 'claimAllRaidsDouble'; readonly proof: 'noAds' };
+
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
-export type Action = CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction | DailyAction;
+export type Action = CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction | DailyAction | AdAction;
 
 export interface ActionResult {
   readonly state: GameState;

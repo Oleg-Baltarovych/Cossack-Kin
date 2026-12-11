@@ -5,7 +5,7 @@
 // acts on today's set: a claim needs the goal reached (derived), pays once (`claimed`), the bonus / chest once after
 // all three; the calendar one step a day from the game's 2nd day, a missed day never resets it; a reroll for pysanky
 // (`SINKS.reroll`) spends through `spendPysanky` and draws by `hash32` (daily.ts) among the entries offered now.
-import { CALENDAR, SINKS } from '../../content/monetization.ts';
+import { ADS, CALENDAR, SINKS } from '../../content/monetization.ts';
 import { DAILY, WEEKLY, type DailyQuestId, type PoolNeed, type PoolQuestDef } from '../../content/quests.ts';
 import type { Reward } from '../../content/rewards.ts';
 import { applyWith, type ActionResult, type DailyAction } from '../actions.ts';
@@ -36,7 +36,7 @@ export function applyDaily(state: GameState, action: DailyAction, now: number): 
       case 'claimWeeklyChest':
         return claimWeeklyChest(s);
       case 'rerollDaily':
-        return rerollDaily(s, action.i);
+        return rerollDaily(s, action.i, action.pay);
     }
   });
 }
@@ -51,7 +51,7 @@ const replaced = <T>(t: Triple<T>, i: Place, v: T): Triple<T> => [
 ];
 
 /** Credits every reward of `rewards` in turn; pysanky as really credited (`earnPysanky` stops at the gate's bounds). */
-function grantAll(state: GameState, rewards: readonly Reward[]): { state: GameState; granted: Granted[] } {
+export function grantAll(state: GameState, rewards: readonly Reward[]): { state: GameState; granted: Granted[] } {
   let s = state;
   const granted: Granted[] = [];
   for (const r of rewards) {
@@ -63,7 +63,7 @@ function grantAll(state: GameState, rewards: readonly Reward[]): { state: GameSt
   return { state: s, granted };
 }
 
-function claimCalendar(s: GameState): ActionResult | RejectReason {
+export function claimCalendar(s: GameState): ActionResult | RejectReason {
   const [day, open] = calendarDay(s);
   if (!open) return 'notToday';
   if (s.daily.claimedDay >= day) return 'claimed';
@@ -126,7 +126,7 @@ function claimWeekly(s: GameState, i: number): ActionResult | RejectReason {
   };
 }
 
-function claimWeeklyChest(s: GameState): ActionResult | RejectReason {
+export function claimWeeklyChest(s: GameState): ActionResult | RejectReason {
   const w = s.quests.weekly;
   if (w.chest) return 'claimed';
   if (!w.claimed.every(Boolean)) return 'notDone';
@@ -197,7 +197,11 @@ export function refitPeriods(s: GameState): GameState {
   };
 }
 
-function rerollDaily(s: GameState, i: number): ActionResult | RejectReason {
+/**
+ * Swaps daily quest `i` for `rerollPick`: paid with pysanky (`SINKS.reroll`, through `spendPysanky`) or by the ad
+ * placement `dailyReroll` (M8-06: its own cap `rerolls.ad`, nothing spent; `applyAds` counts the ad).
+ */
+export function rerollDaily(s: GameState, i: number, pay: 'pysanky' | 'ad'): ActionResult | RejectReason {
   const p = place(i);
   if (p === null) return 'range';
   const d = s.quests.daily;
@@ -205,17 +209,17 @@ function rerollDaily(s: GameState, i: number): ActionResult | RejectReason {
   // Done but not claimed: a reroll would throw the reward away.
   if (poolDone(DAILY.pool, d.ids[p], d.base[p], s.stats)) return 'done';
   const limit = SINKS.reroll.limit;
-  if (d.rerolls.pysanky >= limit.perDay) return 'cap';
+  if (d.rerolls[pay] >= (pay === 'ad' ? ADS.placements.dailyReroll.cap.n : limit.perDay)) return 'cap';
   const next = rerollPick(s);
   // Unreachable: the daily pool holds more than three entries that need nothing (test `poolReplacement`).
   if (next === null) throw new Error('daily reroll: no entry left');
-  const paid = spendPysanky(s, limit.price);
+  const paid = pay === 'ad' ? s : spendPysanky(s, limit.price);
   if (paid === null) return 'pysanky';
   const daily = {
     ...d,
     ids: replaced(d.ids, p, next.id),
     base: replaced(d.base, p, paid.stats[next.goal.stat]),
-    rerolls: { ...d.rerolls, pysanky: d.rerolls.pysanky + 1 },
+    rerolls: { ...d.rerolls, [pay]: d.rerolls[pay] + 1 },
   };
   return {
     state: { ...paid, quests: { ...paid.quests, daily } },

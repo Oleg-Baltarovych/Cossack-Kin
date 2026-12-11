@@ -18,6 +18,8 @@ const LAZY_REDUCERS = [
   'src/core/systems/daily-actions.ts',
   'src/core/daily-selectors.ts',
   'src/core/systems/spend.ts',
+  // M8-06: the rewarded ads' offers and actions (the start holds only the fair's breakpoint).
+  'src/core/systems/ads.ts',
   'src/core/action-groups.ts',
   // The «Край» tab's views import both reducer modules (M5-09).
   'src/core/kray-selectors.ts',

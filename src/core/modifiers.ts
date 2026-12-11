@@ -11,7 +11,7 @@ import {
   type CultureNode,
   type CultureNodeId,
 } from '../content/culture.ts';
-import { ARMY, DEFENCE, FOOD, OFFLINE } from '../content/economy.ts';
+import { ARMY, DEFENCE, FAIR_INCOME_MULT, FOOD, OFFLINE } from '../content/economy.ts';
 import {
   EFFECT_FLOORS,
   EFFECT_KINDS,
@@ -354,16 +354,27 @@ export function modifierSources(state: GameState): ModSource[] {
   return out;
 }
 
-/** All multipliers in force at `now` (ms) (SPEC §9.6): the wind on the windmill depends on the time. */
+/**
+ * The fair day's income multiplier at `now` (ms): `FAIR_INCOME_MULT` while `boosts.fairUntil` runs, else 1 (SPEC §4.3,
+ * M8-06). Like the wind it varies with time, so it is no `ModSource`: `collectModifiers` applies it on top of the
+ * fold, `steadyModifiers` never (rewards, raid loot and nets do not double), `advance` cuts at `fairUntil`.
+ */
+export function fairMultAt(state: Pick<GameState, 'boosts'>, now: number): number {
+  return now < state.boosts.fairUntil ? FAIR_INCOME_MULT : 1;
+}
+
+/** All multipliers in force at `now` (ms) (SPEC §9.6): the wind on the windmill and the fair depend on the time. */
 export function collectModifiers(state: GameState, now: number): Modifiers {
   const land = landOf(state.village.id);
   // A land without wind turns nothing with it: the steady ×1.
-  return modifiersUnder(state, isWindLand(land) ? windLookAt(state.seed, now, land).windmillMult : 1);
+  const mods = modifiersUnder(state, isWindLand(land) ? windLookAt(state.seed, now, land).windmillMult : 1);
+  const fair = fairMultAt(state, now);
+  return fair === 1 ? mods : { ...mods, incomeMult: mods.incomeMult * fair };
 }
 
 /**
- * The multipliers without the wind of the moment (the windmill at ×1, a breeze): the rate a reward in minutes is
- * measured by, so it does not depend on when it is granted (plan M2-22: online = offline).
+ * The multipliers without the wind of the moment (the windmill at ×1, a breeze) and without the fair day: the rate a
+ * reward in minutes is measured by, so it does not depend on when it is granted (plan M2-22: online = offline).
  */
 export function steadyModifiers(state: GameState): Modifiers {
   return modifiersUnder(state, 1);

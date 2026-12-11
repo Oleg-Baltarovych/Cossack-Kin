@@ -84,6 +84,8 @@ export function alertSource<A extends { readonly at: number }>(
 
 const REPLAN: ReadonlySet<GameEvent['type']> = new Set([
   'RaidStarted',
+  // M8-06: «Швидше» moves a raid's return.
+  'RaidHurried',
   'RaidClaimed',
   'NetsSet',
   'NetsHauled',

@@ -21,6 +21,7 @@ import {
 } from '../../../src/platform/notifications.ts';
 import { moved } from '../core/prestige-states.ts';
 import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
+import { applyAds } from '../../../src/core/systems/ads.ts';
 
 const NOW = 1_780_315_800_000;
 const MIN = 60_000;
@@ -155,6 +156,23 @@ describe('raid notifications (M3-16)', () => {
     );
     await settle();
     expect(service.planned()).toEqual([]);
+  });
+
+  it('«Швидше» (M8-06) plans the raid again at its new return', async () => {
+    const store = createStore(withSlots([running(NOW + 60 * MIN), IDLE, IDLE]));
+    const service = mockNotifications();
+    const c = clock();
+    startRaids(store, service, text, c.now);
+    await settle();
+    const events = store.run(
+      (st, at) =>
+        applyAds(st, { type: 'adReward', placement: 'raidHurry', ref: 0, proof: 'rewarded' }, at, { noAds: false }),
+      c.t,
+    );
+    const hurried = events.find((e) => e.type === 'RaidHurried');
+    expect(hurried?.type === 'RaidHurried' && hurried.returnAt).toBeLessThan(NOW + 60 * MIN);
+    await settle();
+    expect(service.planned().map((p) => p.at)).toEqual([hurried?.type === 'RaidHurried' ? hurried.returnAt : -1]);
   });
 
   it('replan() (the lifecycle resume) drops what is due by then', async () => {

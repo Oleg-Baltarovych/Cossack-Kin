@@ -16,7 +16,7 @@ import { stripDebugAtlasesPlugin } from './tools/lib/vite-atlases.ts';
 // the save chunks into every test-build start.
 const DEBUG_CHUNK = {
   name: '__debug',
-  test: /\/src\/(content\/monetization|ui\/debug\/gameDebug|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|daily-actions|spend|village-mechanics\/nets-actions)))\.ts$/,
+  test: /\/src\/(content\/monetization|ui\/debug\/gameDebug|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|daily-actions|spend|ads|village-mechanics\/nets-actions)))\.ts$/,
   // Only these modules: with their dependencies the group would swallow core into a start-preloaded chunk.
   includeDependenciesRecursively: false,
   // First, as before the save groups came (ADR 023): a debug module the start imports stays in this chunk.

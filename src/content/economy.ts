@@ -59,6 +59,13 @@ export const OFFLINE = {
   onlineGapSec: 5,
 } as const;
 
+/**
+ * The fair day's income multiplier (SPEC §4.3; M8-06): `advance` reads it (start chunk), the `fair` placement row of
+ * `ADS` (monetization.ts, lazy) points here. Applied on top of the fold while `boosts.fairUntil` runs, never in
+ * `steadyModifiers`. Гіпотеза (M8-09 lever: 2 → 1.5).
+ */
+export const FAIR_INCOME_MULT = 2;
+
 /** «Харч» (SPEC §3.0): maxCossacks = floor(Σ foodLevel × kharchPerLevel / kharchPerCossack). Гіпотеза. */
 export const FOOD = {
   kharchPerCossack: 10,
