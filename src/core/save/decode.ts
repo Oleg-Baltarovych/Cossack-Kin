@@ -65,7 +65,8 @@ export function decodeSave(raw: string, chain: readonly Migration[] | null): Dec
   const { version, seq, checksum, payload } = env as Record<string, unknown>;
   if (typeof version !== 'number' || !Number.isInteger(version) || typeof checksum !== 'string')
     return { ok: false, reason: 'envelope' };
-  if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0) return { ok: false, reason: 'envelope' };
+  if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0 || seq > SAVE.maxSeq)
+    return { ok: false, reason: 'envelope' };
   if (typeof payload !== 'string') return { ok: false, reason: 'envelope' };
   if (fnv1a32(payload) !== checksum) return { ok: false, reason: 'checksum' };
   if (version < FIRST_VERSION) return { ok: false, reason: 'migration' };

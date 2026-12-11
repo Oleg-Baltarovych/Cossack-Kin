@@ -40,6 +40,7 @@ async function slots(storage: StorageService): Promise<[string | null, string | 
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -294,10 +295,11 @@ describe('bootGame loads the save code only when a slot needs it (ADR 023)', () 
   }
 
   /** A storage that records every write, backup and erase. */
-  function watched(a: string | null) {
+  function watched(a: string | null, b: string | null = null) {
     const inner = memoryStorage();
     const writes: string[] = [];
     if (a !== null) void inner.save('a', a);
+    if (b !== null) void inner.save('b', b);
     const storage: StorageService = {
       load: (slot) => inner.load(slot),
       save: (slot, data) => {
@@ -336,6 +338,40 @@ describe('bootGame loads the save code only when a slot needs it (ADR 023)', () 
     expect(boot?.state.version).toBe(SAVE_VERSION);
     expect(boot?.notice).toBe('none');
     expect(calls).toEqual({ gate: 1, migrations: 1 });
+  });
+
+  it('slots of two versions: the current save (higher seq) in a, a v5 save in b — a loads, the saver writes b next', async () => {
+    const { calls, code } = counted();
+    const current = encodeSave(game(4), 9);
+    const { storage } = watched(current, fixture('v5'));
+    const boot = await bootOrNull(storage, fresh, code);
+    expect(boot && [levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'none']);
+    // The v5 slot needs the chain, so both chunks load; the choice is still the later write (ADR 017).
+    expect(calls).toEqual({ gate: 1, migrations: 1 });
+    boot?.saver.save(game(5));
+    await vi.waitFor(async () => {
+      expect((await slots(storage))[1]).not.toBe(fixture('v5'));
+    });
+    const [a, b] = await slots(storage);
+    expect(a).toBe(current);
+    const next = b === null ? null : decodeSave(b, null);
+    expect(next?.ok && [levelOf(next.state.village, 'field'), next.seq]).toEqual([5, 10]);
+  });
+
+  it('the same with the older slot damaged: a loads as a fallback, no migrations, the next save goes over the damaged b', async () => {
+    const { calls, code } = counted();
+    const current = encodeSave(game(4), 9);
+    const damaged = fixture('v5').replace(/"checksum":"[0-9a-f]+"/, '"checksum":"00000000"');
+    const { storage, writes } = watched(current, damaged);
+    const boot = await bootOrNull(storage, fresh, code);
+    expect(boot && [levelOf(boot.state.village, 'field'), boot.notice]).toEqual([4, 'restored']);
+    expect(calls).toEqual({ gate: 1, migrations: 0 });
+    expect(writes).toEqual([]);
+    boot?.saver.save(game(5));
+    await vi.waitFor(() => {
+      expect(writes).toEqual(['save b']);
+    });
+    expect((await slots(storage))[0]).toBe(current);
   });
 
   it('the gate chunk fails with a save in a slot: no game, nothing written', async () => {

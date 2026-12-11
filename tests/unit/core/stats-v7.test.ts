@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { FARM, SICH } from '../../../src/content/economy.ts';
 import { landOf } from '../../../src/content/lands.ts';
+import { PYSANKY_MAX } from '../../../src/content/monetization.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
 import { applyAction } from '../../../src/core/actions.ts';
@@ -129,6 +130,20 @@ describe('stats.pysankyEarned (v7): every pysanky gained is earned', () => {
     const r = applyAny(s, { type: 'claimRaid', slot }, raid.returnAt);
     expect(r.state.stats.pysankyEarned - s.stats.pysankyEarned).toBe(2);
     expect(r.state.currencies.pysanky - s.currencies.pysanky).toBe(2);
+  });
+
+  it('a gain near PYSANKY_MAX is clamped to the ceiling and counted as earned only so far: the save still validates', () => {
+    const s0 = createInitialState({ seed: 1, now: T0 });
+    const held = PYSANKY_MAX - 2;
+    const s = {
+      ...s0,
+      currencies: { ...s0.currencies, pysanky: held },
+      stats: { ...s0.stats, pysankyEarned: held + 10, pysankySpent: 10 },
+    };
+    const r = grantReward(s, { kind: 'pysanky', n: 5 });
+    expect([r.state.currencies.pysanky, r.state.stats.pysankyEarned]).toEqual([PYSANKY_MAX, held + 12]);
+    expect(gate(r.state)).toBe('ok');
+    expect(grantReward(r.state, { kind: 'pysanky', n: 3 }).state).toBe(r.state);
   });
 
   it('a new game passes the gate with the v7 counters at 0', () => {

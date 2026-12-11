@@ -8,7 +8,7 @@
 //   raids                    = every roll on the road or back keeps its success and loot; `hurries` 0
 //   stats.pysankyEarned      = the pysanky held (so held = earned − spent holds), pysankySpent 0
 //   stats.tiersReached       = the tiers the village and the lands left behind stand at (milestones passed: every one was
-//                              reached by a buy) — the gate's floor
+//                              reached by a buy) — a start count for the weekly «tiers» goals (the gate sets no floor)
 //   stats.storms             = the storms the land of the wind has weathered (a land-2 game: 0 — land 1's count went
 //                              with the land); adsRewarded and the claim counters 0
 // Coupled to live content on purpose, like 002: the picks read today's pools and the tiers today's milestones — both

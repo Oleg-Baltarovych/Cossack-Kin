@@ -81,6 +81,14 @@ describe('encodeSave / decodeSave (M1-13, SPEC §9.5)', () => {
     expect(decodeSave(huge, MIGRATIONS)).toMatchObject({ ok: false, reason: 'tooLarge' });
   });
 
+  it('a write number past SAVE.maxSeq is refused as a broken envelope (review M8-04)', () => {
+    const payload = JSON.stringify(JSON.parse(JSON.stringify(game())));
+    const env = (seq: number): string =>
+      JSON.stringify({ version: SAVE_VERSION, seq, checksum: fnv1a32(payload), payload });
+    expect(decodeSave(env(SAVE.maxSeq), MIGRATIONS).ok).toBe(true);
+    expect(decodeSave(env(SAVE.maxSeq + 1), MIGRATIONS)).toEqual({ ok: false, reason: 'envelope' });
+  });
+
   it('poisoned keys are refused (in the payload and in the envelope)', () => {
     const payload = JSON.stringify({ ...JSON.parse(JSON.stringify(game())), __proto__x: 1 }).replace(
       '"__proto__x"',

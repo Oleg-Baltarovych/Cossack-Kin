@@ -12,6 +12,7 @@ import {
   SHOP_ITEM_IDS,
   SINK_IDS,
   PURCHASES_GRANTED_MAX,
+  PYSANKY_LEDGER_MAX,
   PYSANKY_MAX,
   SINKS,
 } from '../../../src/content/monetization.ts';
@@ -256,6 +257,10 @@ describe('validateState v7: the gate of ADR 022', () => {
       'range at currencies.pysanky',
     );
     expect(reason(game({}, { pysankyEarned: 1, pysankySpent: 2 }))).toBe('range at stats.pysankySpent');
+    // The ledger is bounded (exact in a double): earned and spent at most PYSANKY_LEDGER_MAX.
+    const ledger = { pysankyEarned: PYSANKY_LEDGER_MAX, pysankySpent: PYSANKY_LEDGER_MAX };
+    expect(reason(game({}, ledger))).toBe('ok');
+    expect(reason(game({}, { ...ledger, pysankyEarned: PYSANKY_LEDGER_MAX + 1 }))).toBe('range at stats.pysankyEarned');
   });
 
   it('purchase token hashes: SHA-256 hex, each once, at most PURCHASES_GRANTED_MAX', () => {
@@ -361,7 +366,10 @@ describe('validateState v7: the gate of ADR 022', () => {
   it('the calendar: step 0…6, days no later than the last, a doubled day only a claimed one, a claim counted', () => {
     const cal = (d: Json, stats: Json = { calendarClaims: 1 }): Json =>
       game({ daily: { step: 0, claimedDay: -1, doubledDay: -1, ...d } }, stats);
-    expect(reason(cal({ step: CALENDAR.pysanky.length - 1, claimedDay: DAY, doubledDay: DAY }))).toBe('ok');
+    const last = CALENDAR.pysanky.length - 1;
+    expect(reason(cal({ step: last, claimedDay: DAY, doubledDay: DAY }, { calendarClaims: last }))).toBe('ok');
+    // Each claim moves the step once: a step past the claims counted is a crafted calendar (review M8-04).
+    expect(reason(cal({ step: 2 }, { calendarClaims: 1 }))).toBe('range at daily.step');
     expect(reason(cal({ step: CALENDAR.pysanky.length }))).toBe('range at daily.step');
     expect(reason(cal({ claimedDay: LAST_DAY + 1 }))).toBe('range at daily.claimedDay');
     expect(reason(cal({ claimedDay: DAY - 1, doubledDay: DAY }))).toBe('range at daily.doubledDay');

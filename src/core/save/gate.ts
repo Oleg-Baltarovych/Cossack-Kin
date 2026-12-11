@@ -34,6 +34,7 @@ import {
   COSMETIC_IDS,
   COSMETICS,
   PURCHASES_GRANTED_MAX,
+  PYSANKY_LEDGER_MAX,
   PYSANKY_MAX,
   SHOP_ITEM_IDS,
   SINK_IDS,
@@ -59,7 +60,8 @@ import {
   type SetNet,
 } from '../systems/village-mechanics/nets.ts';
 import type { WindState } from '../systems/village-mechanics/wind.ts';
-import { RAID_HURRIES, type RaidLoot, type RaidRoll, type RaidSlot, type RaidsState } from '../systems/raids.ts';
+import type { RaidHurries } from '../systems/raids.ts';
+import { type RaidLoot, type RaidRoll, type RaidSlot, type RaidsState } from '../systems/raids.ts';
 import {
   STATE_VERSION,
   LANGS,
@@ -237,10 +239,10 @@ function parseQuests(value: unknown, land: VillageId, stats: Stats, maxSeen: num
 /** The easternmost zone's day of `maxSeen`, +1 for a zone change on the boundary (as `chores.day`). */
 const lastDay = (maxSeen: number): number => dayAt(maxSeen, TZ_OFFSET_MIN.max) + 1;
 
-function triple<T>(value: unknown, path: string, item: (v: unknown, at: string) => T): Triple<T> {
+function triple<T>(value: unknown, path: string, item: (v: unknown, at: string, i: number) => T): Triple<T> {
   if (!Array.isArray(value)) return fail('type', path);
   if (value.length !== 3) fail('range', path);
-  const at = (i: number): T => item(value[i], `${path}.${String(i)}`);
+  const at = (i: number): T => item(value[i], `${path}.${String(i)}`, i);
   return [at(0), at(1), at(2)];
 }
 
@@ -258,7 +260,7 @@ function poolPicks<Id extends string>(
     const def = pool.find((d) => d.id === picked[i]) ?? fail('range', `${path}.ids.${String(i)}`);
     return stats[def.goal.stat];
   };
-  const base = triple(q['base'], `${path}.base`, (v, at) => real(v, at, 0, stat(Number(at.slice(-1)))));
+  const base = triple(q['base'], `${path}.base`, (v, at, i) => real(v, at, 0, stat(i)));
   return { ids: picked, base };
 }
 
@@ -395,8 +397,8 @@ function parseRoll(
   const startedAt = int(r['startedAt'], `${path}.startedAt`, time.created, time.maxSeen);
   const durMs = def.durationSec * MS_PER_SEC;
   // v7 (ADR 022): «Швидше» halves what is left of the way, at most `cap.n` times; a hurried raid only stays after its start.
-  const n = int(r['hurries'], `${path}.hurries`, 0, ADS.placements.raidHurry.cap.n);
-  const hurries = RAID_HURRIES.find((h) => h === n) ?? fail('range', `${path}.hurries`);
+  // 0…cap.n is exactly RAID_HURRIES (pinned equal by the save-v7 test), so the bound is the narrowing.
+  const hurries = int(r['hurries'], `${path}.hurries`, 0, ADS.placements.raidHurry.cap.n) as RaidHurries;
   const returnAt = int(
     r['returnAt'],
     `${path}.returnAt`,
@@ -720,7 +722,8 @@ function parseShop(value: unknown, maxSeen: number): ShopState {
   list.forEach((v: unknown, i) => {
     const at = `${p}.owned.${String(i)}`;
     if (typeof v !== 'string') fail('type', at);
-    // An id this build does not know is dropped (append-only ids; never bricking a save), as relics.
+    // Shop ids are append-only, so an id this build does not know is one a later build dropped or a crafted one: drop it
+    // (never bricking a save, as relics) — what was paid for is re-derived from Play at every start (ADR 021).
     const id = SHOP_ITEM_IDS.find((known) => known === v);
     if (id === undefined) return;
     if (owned.includes(id)) fail('range', at);
@@ -792,6 +795,8 @@ function v7Counters(state: GameState): void {
   const { stats } = state;
   if (state.currencies.pysanky !== stats.pysankyEarned - stats.pysankySpent) fail('range', '$.currencies.pysanky');
   if (stats.calendarClaims < (state.daily.claimedDay >= 0 ? 1 : 0)) fail('range', '$.stats.calendarClaims');
+  // Each claim moves the calendar one step (review M8-04): never more steps than claims.
+  if (state.daily.step > stats.calendarClaims) fail('range', '$.daily.step');
   if (stats.dailyClaims < state.quests.daily.claimed.filter(Boolean).length) fail('range', '$.stats.dailyClaims');
   if (stats.weeklyClaims < state.quests.weekly.claimed.filter(Boolean).length) fail('range', '$.stats.weeklyClaims');
   if (stats.adsRewarded < state.ads.total) fail('range', '$.stats.adsRewarded');
@@ -871,7 +876,7 @@ function parse(raw: unknown): GameState {
   const heroes = sparse(root['heroes'], '$.heroes', HERO_BOUNDS);
   const legacyTree = sparse(root['legacyTree'], '$.legacyTree', LEGACY_BOUNDS);
   const netsSet = int(stats['netsSet'], '$.stats.netsSet', 0, MAX_INT);
-  const pysankyEarned = int(stats['pysankyEarned'], '$.stats.pysankyEarned', 0, MAX_INT);
+  const pysankyEarned = int(stats['pysankyEarned'], '$.stats.pysankyEarned', 0, PYSANKY_LEDGER_MAX);
   const counters: Stats = {
     taps: int(stats['taps'], '$.stats.taps', 0, MAX_INT),
     purchases: int(stats['purchases'], '$.stats.purchases', 0, MAX_INT),

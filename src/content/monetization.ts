@@ -13,11 +13,8 @@ import { RAIDS } from './raids.ts';
 const MIN = 60;
 const H = 3600;
 
-/**
- * The most pysanky a save may hold (ADR 022 gate; SPEC §9.5: a consistency bound, not anti-cheat) — far past any play:
- * ≈ 20 a day free, the biggest basket 1 200.
- */
-export const PYSANKY_MAX = 1_000_000;
+// The pysanky bounds the start's `earnPysanky` clamps to live in numbers.ts (this module is gate/lazy-only content).
+export { PYSANKY_LEDGER_MAX, PYSANKY_MAX } from './numbers.ts';
 
 /** The most purchase token hashes `purchases.granted` keeps (ADR 021/022: the latest 200; a consumable's is spent). */
 export const PURCHASES_GRANTED_MAX = 200;
