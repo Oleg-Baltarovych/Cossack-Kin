@@ -64,5 +64,8 @@
   "ui.reset.next": "Continue to reset",
   "ui.reset2.title": "Reset progress",
   "ui.reset2.body": "This is final and cannot be undone.",
-  "ui.reset2.confirm": "Yes, reset progress"
+  "ui.reset2.confirm": "Yes, reset progress",
+  "ui.settings.setAside.title": "Set-aside save",
+  "ui.settings.setAside.desc": "A save the game once could not open. Save it as a file to import after an update or to send with a bug report.",
+  "ui.settings.setAside.export": "Save as file"
 }

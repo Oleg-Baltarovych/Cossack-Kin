@@ -25,10 +25,11 @@ import { levelOf } from '../../../src/core/levels.ts';
 import type { VillageId } from '../../../src/content/lands.ts';
 import { withOwnLevels } from '../core/land1.ts';
 
-/** These boots load their save code (null = it failed to load, tested on its own). */
+/** These boots load their save code (null = it failed to load, tested on its own) and a game (not a refused save). */
 async function bootGame(...args: Parameters<typeof bootOrNull>) {
   const boot = await bootOrNull(...args);
   if (boot === null) throw new Error('the save code did not load');
+  if ('kind' in boot) throw new Error('the save was refused');
   return boot;
 }
 
@@ -377,6 +378,7 @@ describe('resetGame (UI-05, Q12)', () => {
       'ck.save_b': encodeSave(played(8, T0 - 1_000), 3),
       'ck.save_damaged_a': 'old',
       'ck.save_damaged_b': 'older',
+      'ck.save_refused_b': 'kept',
       other: 'keep',
     });
     const g = await setup(mine, { kv, seed: 4242 });
@@ -396,6 +398,8 @@ describe('resetGame (UI-05, Q12)', () => {
       '-ck.save_b',
       '-ck.save_damaged_a',
       '-ck.save_damaged_b',
+      '-ck.save_refused_a',
+      '-ck.save_refused_b',
     ]);
     expect(kv.writes.filter((w) => !w.startsWith('-'))).toHaveLength(1);
     expect([...kv.data.keys()].filter((k) => k.startsWith('ck.save'))).toEqual(['ck.save_a']);

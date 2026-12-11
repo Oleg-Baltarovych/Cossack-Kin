@@ -6,7 +6,7 @@ import { createInitialState, type GameState, type Lang } from '../core/state.ts'
 import { createStore, type GameStore } from '../core/store.ts';
 import { newSeed } from '../platform/loop.ts';
 import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
-import { bootGame, createSaver, type BootNotice, type Saver } from '../platform/saves.ts';
+import { bootGame, createSaver, type BootNotice, type RefusedBoot, type Saver } from '../platform/saves.ts';
 import { memoryStorage, webStorage } from '../platform/storage.ts';
 import { loadLang } from '../i18n/index.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
@@ -35,11 +35,12 @@ export interface Game {
 /**
  * The game, its saved language's table loaded (en is its own chunk): the first frame is never uk text in an en game.
  * Its land's table too (M5-15), so land 2 never paints a raw key. `null`: the save code did not load (ADR 023, boot
- * state `unavailable`) — no game, nothing written; main.tsx shows the retry screen.
+ * state `unavailable`) — no game, nothing written; main.tsx shows the retry screen. `unreadable`: the game refused the
+ * save (ADR 024) — no game, nothing written; main.tsx shows «Збереження не відкривається».
  */
-export async function initGame(): Promise<Game | null> {
+export async function initGame(): Promise<Game | RefusedBoot | null> {
   const game = await loadGame();
-  if (game === null) return null;
+  if (game === null || 'kind' in game) return game;
   const s = game.store.getState();
   await loadSavedLang(s.settings.lang);
   // A failure is the world's to show: its start waits for the table again, with its retry (App).
@@ -76,7 +77,7 @@ export async function loadSavedLang(
   }
 }
 
-async function loadGame(): Promise<Game | null> {
+async function loadGame(): Promise<Game | RefusedBoot | null> {
   // Dev/test: main.tsx loaded the debug chunk before calling this.
   const debug = __CK_DEBUG__ ? debugModules() : null;
   if (__CK_DEBUG__ && debug) {
@@ -112,7 +113,7 @@ async function loadGame(): Promise<Game | null> {
   }
   const now = Date.now;
   const boot = await bootGame(webStorage(), () => createInitialState({ seed: newSeed(), now: now() }));
-  if (boot === null) return null;
+  if (boot === null || 'kind' in boot) return boot;
   return {
     store: createStore(boot.state),
     now,

@@ -81,7 +81,7 @@ describe('saved en whose table fails at start', () => {
     const { Panel } = await import('../../../src/ui/components/Panel.tsx');
     const i18n = await import('../../../src/i18n/index.ts');
     const game = await initGame();
-    if (game === null) throw new Error('the save code did not load');
+    if (game === null || 'kind' in game) throw new Error('the save did not load');
 
     expect(game.store.getState().settings.lang).toBe('en');
     expect(i18n.langLoaded('en')).toBe(false);

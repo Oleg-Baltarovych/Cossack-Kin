@@ -17,7 +17,7 @@
 import type { VillageId } from '../content/lands.ts';
 import type { Big } from '../core/big.ts';
 import { resume } from '../core/offline.ts';
-import { exportSave } from '../core/save/encode.ts';
+import { exportSave } from '../core/save/export.ts';
 import { MIGRATIONS } from '../core/save/migrations/index.ts';
 import { importSave, type DecodeFailure } from '../core/save/decode.ts';
 import { createInitialState, type GameState, type Lang, type VillageState } from '../core/state.ts';
@@ -106,12 +106,13 @@ export function createTransfer({ store, saver, loadLang, loadLand, newSeed, now 
     saving: saver.enabled,
     checkImport(text) {
       const r = decode(text);
-      return r.ok ? { ok: true, summary: summaryOf(r.state) } : r;
+      return r.ok ? { ok: true, summary: summaryOf(r.state) } : { ok: false, reason: r.reason };
     },
     importGame: (text) =>
       once(async () => {
         const r = decode(text);
-        if (!r.ok) return r;
+        // The reason only: a refusal's write number (ADR 024) is the boot's, not the player's.
+        if (!r.ok) return { ok: false, reason: r.reason };
         // An import can change the language: its table first, so the first frame after is never uk text in an en game.
         // Its land's strings too (M5-15): the world's start retries a failed one.
         const [lang, land] = await Promise.allSettled([loadLang(r.state.settings.lang), loadLand(r.state.village.id)]);

@@ -162,7 +162,7 @@ describe('migration v3 → v4 (M3-04)', () => {
     const v3 = payloadOf(raw(3));
     for (const bad of [null, 5, [], { version: 3 }, { ...v3, version: 2 }, { ...v3, stats: null }]) {
       expect(migrate(bad, 3)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 3), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 3), MIGRATIONS)).toMatchObject({ ok: false, reason: 'migration' });
     }
   });
 });

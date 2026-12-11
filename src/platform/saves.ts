@@ -2,7 +2,9 @@
 // (core/save/load.ts); the saver then writes each save over the slot that was NOT just loaded or written, so the last
 // good copy is never the one being replaced, and numbers its writes (`seq`) so a later save wins even with the same
 // `lastSeen`. Saving stays off when it could destroy something: a save from a newer game, or a storage that cannot be
-// read. Damaged saves are copied aside before a fresh game writes over them.
+// read. Damaged saves are copied aside before a game writes over them. A save the game refuses (whole checksum, but a
+// migration or the gate said no — most likely our bug, ADR 024) is never replaced: beside a readable slot its text is
+// kept before the saver may write over it; alone it boots no game at all (`unreadable`: the screen, nothing written).
 // The code that reads a save (decode, the gate, the migrations) is not in the start scripts (ADR 023): boot imports the
 // `save-gate` chunk only when a slot holds something, and the `save-migrations` chunk only for an older save. If that
 // code cannot be loaded there is no game at all (`null`): never a fresh game, never a write, over a save it could not read.
@@ -44,6 +46,14 @@ export interface Boot {
   readonly state: GameState;
   readonly notice: BootNotice;
   readonly saver: Saver;
+}
+
+/** No readable slot, a refused one (ADR 024): no game, no saver — the raw slots for the screen's copy and restart. */
+export interface RefusedBoot {
+  readonly kind: 'unreadable';
+  /** The refused slot with the later write: the one the screen exports. */
+  readonly slot: Slot;
+  readonly raw: { readonly a: string | null; readonly b: string | null };
 }
 
 const other = (slot: Slot): Slot => (slot === 'a' ? 'b' : 'a');
@@ -121,14 +131,14 @@ const browserCode: SaveCode = {
 };
 
 /**
- * The game from the slots, or `null` when the save code could not be loaded (boot state `unavailable`, ADR 023: the
- * page offers a retry; nothing is written).
+ * The game from the slots; `unreadable` when the game refuses the save (ADR 024); `null` when the save code could not
+ * be loaded (boot state `unavailable`, ADR 023). In both of the latter the page offers a retry and nothing is written.
  */
 export async function bootGame(
   storage: StorageService,
   fresh: () => GameState,
   code: SaveCode = browserCode,
-): Promise<Boot | null> {
+): Promise<Boot | RefusedBoot | null> {
   let raw: [string | null, string | null];
   try {
     raw = await Promise.all([storage.load('a'), storage.load('b')]);
@@ -149,12 +159,20 @@ export async function bootGame(
     return null;
   }
   switch (choice.kind) {
-    case 'loaded':
+    case 'loaded': {
+      // The other slot is the saver's next write: keep its text first — refused (ADR 024) or damaged (review M8-04).
+      const otherSlot = other(choice.slot);
+      const otherRaw = otherSlot === 'a' ? a : b;
+      if (choice.fallback && otherRaw !== null)
+        await storage.backup(otherSlot, otherRaw, choice.refused !== null).catch(() => undefined);
       return {
         state: choice.state,
         notice: choice.fallback ? 'restored' : 'none',
         saver: createSaver(storage, choice.slot, choice.seq),
       };
+    }
+    case 'unreadable':
+      return { ...choice, raw: { a, b } };
     case 'fresh':
       if (choice.reason === 'corrupt') {
         // Keep the damaged text (often only the checksum is off) for an import or a bug report (M9).

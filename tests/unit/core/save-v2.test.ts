@@ -105,7 +105,7 @@ describe('migration v1 → v2 (M2-22)', () => {
   it('a damaged v1 payload is refused as a migration failure, never thrown', () => {
     for (const bad of [null, 5, [], { village: 3 }, { village: { levels: null } }]) {
       expect(migrate(bad, 1)).toEqual({ ok: false });
-      expect(decodeSave(v1Save(bad), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(v1Save(bad), MIGRATIONS)).toMatchObject({ ok: false, reason: 'migration' });
     }
   });
 
@@ -116,18 +116,18 @@ describe('migration v1 → v2 (M2-22)', () => {
       return p;
     };
     for (const bad of [-1, 2.5, '10', null])
-      expect(decodeSave(v1Save(withField(bad)), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(v1Save(withField(bad)), MIGRATIONS)).toMatchObject({ ok: false, reason: 'migration' });
     const noArmy = v1Payload();
     Reflect.deleteProperty(noArmy, 'army');
-    expect(decodeSave(v1Save(noArmy), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
+    expect(decodeSave(v1Save(noArmy), MIGRATIONS)).toMatchObject({ ok: false, reason: 'migration' });
     // A whole number the migration can count, but past the level cap: the gate after the chain refuses it.
-    expect(decodeSave(v1Save(withField(101)), MIGRATIONS)).toEqual({ ok: false, reason: 'invalid' });
+    expect(decodeSave(v1Save(withField(101)), MIGRATIONS)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 
   it('a v1 envelope around a payload that is not v1 (here a v2 one) is refused, not migrated twice', () => {
     const v2Payload = JSON.parse(JSON.stringify(createInitialState({ seed: 4, now: T0 }))) as unknown;
     expect(migrate(v2Payload, 1)).toEqual({ ok: false });
-    expect(decodeSave(v1Save(v2Payload), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
+    expect(decodeSave(v1Save(v2Payload), MIGRATIONS)).toMatchObject({ ok: false, reason: 'migration' });
   });
 
   it('a migrated v1 survives decode → encode → decode unchanged', () => {
@@ -155,7 +155,7 @@ describe('decoding v2 saves (M2-22 review)', () => {
 
   it('a duplicate seen id is an invalid save', () => {
     const raw = v2Save({ ...game(), story: { seen: ['khortytsia.shore', 'khortytsia.shore'] } });
-    expect(decodeSave(raw, MIGRATIONS)).toEqual({ ok: false, reason: 'invalid' });
+    expect(decodeSave(raw, MIGRATIONS)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 
   it('a v2 game loads; a newer envelope (or payload) is a newer game: never loaded, never overwritten', () => {
