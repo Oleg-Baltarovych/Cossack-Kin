@@ -4,7 +4,7 @@
 // `advance`) take a fresh set; the claims are the lazy `daily-actions.ts`, the views `daily-selectors.ts` (M8-05).
 //   pick: `hash32(hash32(hash32(seed, salt), period), k)` modulo the entries still offered, k = 0, 1, 2 — three
 //         distinct entries among those whose `requires` is met (`needs`: the systems the game can do and its land's
-//         mechanic) and whose counter still has room for `n` (`room`: the tiers left).
+//         mechanic) and whose counter still has room for `n` (`room`: tiers, culture ranks, hero levels left).
 //         A reroll takes k = 3 + rerolls used that day, among the entries offered and not held.
 //         FROZEN ONCE SHIPPED (a schedule a seed made must stay): pinned by the golden test (daily.test.ts).
 import { CALENDAR, DAILY, WEEKLY, type PoolNeed, type PoolQuestDef, type StatId } from '../../content/quests.ts';
@@ -36,8 +36,8 @@ export function weekAt(ms: number, tzOffsetMin: number): number {
 }
 
 /**
- * How far a finite counter can still grow in this game (plan M8-05 «є що лишилось»; `poolRoom`: the tiers left). A
- * counter not named has no end here.
+ * How far a finite counter can still grow in this game (plan M8-05 «є що лишилось»; `poolRoom`: tiers, culture ranks
+ * and hero levels left). A counter not named has no end.
  */
 export type PoolRoom = Partial<Record<StatId, number>>;
 

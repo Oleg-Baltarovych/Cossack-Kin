@@ -138,9 +138,22 @@ describe('the finite gate («є що лишилось»): a goal is offered only
     return { ...s, village: { ...s.village, levels, sichLevels } as GameState['village'] };
   }
 
-  it('poolRoom counts the tiers still to reach', () => {
+  it('poolRoom counts the tiers, culture ranks and hero levels still to take', () => {
     expect(poolRoom(maxed(1)).tiersReached).toBe(0);
     expect(poolRoom(bloomed(1)).tiersReached).toBeGreaterThan(20);
+    const fresh = createInitialState({ seed: 1, now: T0 });
+    expect(poolRoom(fresh)).toMatchObject({ cultureRanks: 0, heroLevels: 0 });
+    // One rank learned of an open node: one fewer left.
+    const b = bloomed(1);
+    const learned = { ...b, culture: { ...b.culture, 'music.dumy': (b.culture['music.dumy'] ?? 0) + 1 } };
+    expect(poolRoom(learned).cultureRanks).toBe((poolRoom(b).cultureRanks ?? 0) - 1);
+  });
+
+  it('a culture goal of n ranks is never offered with fewer than n left', () => {
+    for (let period = 0; period < 200; period++) {
+      const picks = pickPool(WEEKLY.pool, WEEKLY.salt, 2, period, ['wind', 'culture'], { cultureRanks: 4 });
+      expect(picks.map((q) => q.id)).not.toContain('weekly.culture5');
+    }
   });
 
   it('pickPool leaves out an entry whose counter has less room than its n', () => {

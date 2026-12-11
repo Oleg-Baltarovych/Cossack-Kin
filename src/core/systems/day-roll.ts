@@ -3,15 +3,17 @@
 // daily-selectors.ts). The day is `max(stored, dayAt(maxSeen, zone))`, the week `max(stored, weekOf(day))`: `maxSeen`
 // never goes back and a zone moved west never lowers a stored day, so a clock set back gives no new day.
 // A new day (week) takes a fresh set (`freshDaily` / `freshWeekly`) among the entries the game can do now (`poolNeeds`,
-// as the chores) and whose counter still has room (`poolRoom`: the tiers), each counted from the counter at the day's (week's)
+// as the chores) and whose counter still has room (`poolRoom`: tiers, culture ranks, hero levels), each counted from the counter at the day's (week's)
 // start: the counters move only by actions, except the storms (time) — the storms weathered in this step after the
 // boundary are taken off the base, so a 0.1 s tick, one `advance` and `applyOffline` leave the same base.
 import { FARM, SICH } from '../../content/economy.ts';
 import { landOf } from '../../content/lands.ts';
+import { CULTURE_NODES, maxRankByLand } from '../../content/culture.ts';
+import { HEROES } from '../../content/heroes.ts';
 import { BUILD_SYSTEMS, type PoolNeed, type SystemId } from '../../content/quests.ts';
 import { SICH_BUILDINGS } from '../../content/sich.ts';
 import { levelOf } from '../levels.ts';
-import { sichUnlocked } from '../modifiers.ts';
+import { cultureNodeOpen, heroLevel, sichUnlocked } from '../modifiers.ts';
 import type { GameState, Stats } from '../state.ts';
 import { learnableNode, levellableHero } from './culture.ts';
 import { freshDaily, freshWeekly, weekOfDay, weekStartDay, type PoolRoom } from './daily.ts';
@@ -53,16 +55,22 @@ export function poolNeeds(s: GameState): readonly PoolNeed[] {
 
 /**
  * The finite counters' room (review M8-03, plan M8-05 «є що лишилось»): the tiers the land's buildings and its unlocked
- * Sich can still reach. Culture ranks and hero levels need no count here: their pool entries require `culture` /
- * `heroes`, offered only while a rank can be learned / a hero levelled (`systemReady`).
+ * Sich can still reach, the ranks the open culture nodes still allow in this land, the levels the heroes who came can
+ * still take.
  */
 export function poolRoom(s: GameState): PoolRoom {
+  const land = landOf(s.village.id).id;
   // The milestones above a level: the tiers it can still reach.
   const above = (milestones: readonly number[], level: number): number => milestones.filter((m) => m > level).length;
   let tiers = 0;
-  for (const id of landOf(s.village.id).buildingIds) tiers += above(FARM_MILESTONES, levelOf(s.village, id));
+  let ranks = 0;
+  let levels = 0;
+  for (const id of landOf(land).buildingIds) tiers += above(FARM_MILESTONES, levelOf(s.village, id));
   for (const b of SICH_BUILDINGS) if (sichUnlocked(b, s)) tiers += above(SICH.milestones, s.village.sichLevels[b.id]);
-  return { tiersReached: tiers };
+  for (const n of CULTURE_NODES)
+    if (cultureNodeOpen(n, s)) ranks += Math.max(0, maxRankByLand(n, land) - (s.culture[n.id] ?? 0));
+  for (const h of HEROES) if (heroLevel(h.id, s) > 0) levels += h.levelMax - heroLevel(h.id, s);
+  return { tiersReached: tiers, cultureRanks: ranks, heroLevels: levels };
 }
 
 /**
