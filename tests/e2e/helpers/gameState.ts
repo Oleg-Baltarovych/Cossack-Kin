@@ -1,6 +1,7 @@
 // The live game's state and the stored slots, for specs that compare them (settings flows, transfers).
 import type { Page } from '@playwright/test';
 import { chooseSave } from '../../../src/core/save/load.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { type GameState } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
@@ -28,7 +29,7 @@ export const stored = (page: Page): Promise<Stored> =>
 
 /** The game the next boot would load from the slots (the real choice, ADR 017: the last write). */
 export function newestSaved(slots: Pick<Stored, 'a' | 'b'>): GameState | null {
-  const choice = chooseSave(slots.a, slots.b);
+  const choice = chooseSave(slots.a, slots.b, MIGRATIONS);
   return choice.kind === 'loaded' ? choice.state : null;
 }
 

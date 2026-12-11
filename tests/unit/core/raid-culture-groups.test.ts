@@ -11,7 +11,8 @@ import { RAID_TIER_IDS, RAIDS } from '../../../src/content/raids.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
 import type { ActionResult, CultureAction, RaidAction } from '../../../src/core/actions.ts';
 import { BUY_MODES } from '../../../src/content/economy.ts';
-import { decodeSave } from '../../../src/core/save/serialize.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { HOUR, bloomed, moved } from './prestige-states.ts';
 import { v6View } from './v6-view.ts';
@@ -47,7 +48,7 @@ function states(): readonly (readonly [string, GameState])[] {
     out.push([`bloomed ${String(seed)}`, bloomed(seed, { report: seed % 4 === 0 })]);
   for (let seed = 1; seed <= SEEDS; seed++) out.push([`land2 ${String(seed)}`, moved(seed, { chest: seed % 3 })]);
   for (const path of FIXTURES) {
-    const fixture = decodeSave(readFileSync(path, 'utf8').trim());
+    const fixture = decodeSave(readFileSync(path, 'utf8').trim(), MIGRATIONS);
     if (!fixture.ok) throw new Error(`test setup: ${path} does not load`);
     out.push([`fixture ${path}`, fixture.state]);
   }

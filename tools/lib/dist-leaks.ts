@@ -104,6 +104,34 @@ export const START_CHUNK_BUDGET_BYTES = 500_000;
  */
 export const PROD_START_CEILING_BYTES = 491_000;
 
+/**
+ * ADR 023: the `save-gate` chunk (decode, slot choice, the gate) loads on every start with a save, so it has a budget of
+ * its own: measured at the split (22 817 B, M8-04) + 2 KB. The migrations chunk has none (it loads once per version).
+ */
+export const SAVE_GATE_CEILING_BYTES = 24_817;
+
+const SAVE_CHUNKS = [
+  ['save-gate', 'SAVE_GATE_CHUNK'],
+  ['save-migrations', 'SAVE_MIGRATIONS_CHUNK'],
+] as const;
+
+/** The two save chunks among dist-relative `files`: exactly one each, the gate within its ceiling. */
+export function checkSaveChunks(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
+  const problems: string[] = [];
+  for (const [name, group] of SAVE_CHUNKS) {
+    const found = files.filter((p) => new RegExp(`^assets/${name}-[\\w-]+\\.js$`).test(p));
+    const [path] = found;
+    if (found.length !== 1 || path === undefined) {
+      problems.push(`expected 1 ${name} chunk, found ${String(found.length)} (vite.config ${group})`);
+      continue;
+    }
+    const size = sizeOf(path);
+    if (name === 'save-gate' && size !== undefined && size > SAVE_GATE_CEILING_BYTES)
+      problems.push(`save-gate chunk ${path} is ${String(size)} bytes > ${String(SAVE_GATE_CEILING_BYTES)} (ADR 023)`);
+  }
+  return problems;
+}
+
 const attr = (tag: string, name: string): string | undefined =>
   new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i').exec(tag)?.[2];
 

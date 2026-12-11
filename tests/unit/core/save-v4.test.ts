@@ -10,7 +10,8 @@ import { pityThreshold } from '../../../src/content/relics.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
 import { createInitialState, STATE_VERSION, V4_RAID_SLOTS } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
@@ -149,7 +150,7 @@ describe('migration v3 → v4 (M3-04)', () => {
 
   it('v1 → … → v4 and v2 → … → v4: the older fixtures load with fresh raids', () => {
     for (const v of [1, 2]) {
-      const r = decodeSave(raw(v));
+      const r = decodeSave(raw(v), MIGRATIONS);
       if (!r.ok) throw new Error(`v${String(v)}: ${r.reason}`);
       expect(r.state.version).toBe(STATE_VERSION);
       expect(JSON.parse(JSON.stringify(r.state.raids))).toEqual(FRESH_RAIDS);
@@ -161,14 +162,14 @@ describe('migration v3 → v4 (M3-04)', () => {
     const v3 = payloadOf(raw(3));
     for (const bad of [null, 5, [], { version: 3 }, { ...v3, version: 2 }, { ...v3, stats: null }]) {
       expect(migrate(bad, 3)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 3))).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 3), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     }
   });
 });
 
 describe('v4 saves load, and a newer one is never touched (M3-04)', () => {
   it('v4.json passes chooseSave (migrated) and holds a played game with raids in the slots', () => {
-    const boot = chooseSave(raw(4), null);
+    const boot = chooseSave(raw(4), null, MIGRATIONS);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
     expect(s.version).toBe(STATE_VERSION);
@@ -182,15 +183,15 @@ describe('v4 saves load, and a newer one is never touched (M3-04)', () => {
   it('a save newer than this build (envelope or payload) next to v4 is «newer»: refused and blocks both slots', () => {
     const v4 = payloadOf(raw(4));
     const newer = STATE_VERSION + 1;
-    expect(decodeSave(envelope(v4, newer))).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(envelope({ ...v4, version: newer }, 4))).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(raw(4), envelope({ ...v4, version: newer }, newer))).toEqual({ kind: 'newer' });
+    expect(decodeSave(envelope(v4, newer), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(envelope({ ...v4, version: newer }, 4), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(chooseSave(raw(4), envelope({ ...v4, version: newer }, newer), MIGRATIONS)).toEqual({ kind: 'newer' });
   });
 
   it('decode → encode → decode leaves the migrated v4 save unchanged (the byte-exact check is the current fixture)', () => {
-    const first = decodeSave(raw(4));
+    const first = decodeSave(raw(4), MIGRATIONS);
     if (!first.ok) throw new Error(first.reason);
-    const again = decodeSave(encodeSave(first.state, first.seq));
+    const again = decodeSave(encodeSave(first.state, first.seq), MIGRATIONS);
     if (!again.ok) throw new Error(again.reason);
     expect(again.state).toEqual(first.state);
   });
@@ -248,7 +249,7 @@ describe('validateState v4: one refusal per invariant of plan §0 (M3-04)', () =
     expect(reason(g)).toBe('ok');
     const s = validateState(g);
     if (!s.ok) throw new Error('invalid');
-    const back = decodeSave(encodeSave(s.state));
+    const back = decodeSave(encodeSave(s.state), MIGRATIONS);
     expect(back.ok && back.state).toEqual(s.state);
   });
 

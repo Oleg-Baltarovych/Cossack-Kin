@@ -22,7 +22,7 @@ import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
 import { applyAction, type ActionResult, type CoreAction } from '../src/core/actions.ts';
 import { applyPrestige } from '../src/core/systems/prestige.ts';
 import { applyNets } from '../src/core/systems/village-mechanics/nets-actions.ts';
-import { encodeSave } from '../src/core/save/serialize.ts';
+import { encodeSave } from '../src/core/save/encode.ts';
 import type { GameState } from '../src/core/state.ts';
 import { simulate } from './lib/balance/sim.ts';
 

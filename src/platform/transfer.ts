@@ -17,7 +17,9 @@
 import type { VillageId } from '../content/lands.ts';
 import type { Big } from '../core/big.ts';
 import { resume } from '../core/offline.ts';
-import { exportSave, importSave, type DecodeFailure } from '../core/save/serialize.ts';
+import { exportSave } from '../core/save/encode.ts';
+import { MIGRATIONS } from '../core/save/migrations/index.ts';
+import { importSave, type DecodeFailure } from '../core/save/decode.ts';
 import { createInitialState, type GameState, type Lang, type VillageState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
 import type { Saver } from './saves.ts';
@@ -92,7 +94,7 @@ export function createTransfer({ store, saver, loadLang, loadLand, newSeed, now 
   };
 
   const decode = (text: string) =>
-    saver.enabled ? importSave(text) : ({ ok: false, reason: 'saveOff' } as const satisfies ImportCheck);
+    saver.enabled ? importSave(text, MIGRATIONS) : ({ ok: false, reason: 'saveOff' } as const satisfies ImportCheck);
 
   /** The new state in, then its one write (autosave writes it on `StateReplaced`; the saver shares that write). */
   const replaceAndWrite = async (state: GameState): Promise<TransferResult> => {

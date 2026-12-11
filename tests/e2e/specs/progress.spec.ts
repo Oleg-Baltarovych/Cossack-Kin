@@ -5,6 +5,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { resume } from '../../../src/core/offline.ts';
 import { type GameState } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
@@ -28,7 +29,7 @@ async function gameState(page: Page): Promise<GameState> {
 /** The save the page would load now (both slots through the core's own choice). */
 async function savedState(page: Page): Promise<GameState> {
   const [a, b] = await page.evaluate(() => [localStorage.getItem('ck.save_a'), localStorage.getItem('ck.save_b')]);
-  const choice = chooseSave(a ?? null, b ?? null);
+  const choice = chooseSave(a ?? null, b ?? null, MIGRATIONS);
   if (choice.kind !== 'loaded') throw new Error(`no loadable save: ${choice.kind}`);
   return choice.state;
 }

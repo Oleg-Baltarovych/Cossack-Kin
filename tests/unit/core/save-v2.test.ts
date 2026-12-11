@@ -7,7 +7,8 @@ import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsi
 import { advance } from '../../../src/core/advance.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
 import { createInitialState, STATE_VERSION } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 
@@ -75,7 +76,7 @@ describe('migration v1 → v2 (M2-22)', () => {
   });
 
   it('after loading, the beats marked seen never fire: no event, no reward', () => {
-    const r = decodeSave(v1Raw);
+    const r = decodeSave(v1Raw, MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     const a = advance(r.state, r.state.time.lastSeen + 60_000);
     // Only a beat v2 did not have fires: «Кобзар біля шинку» (tavern 21), with its hero (M4-08, SPEC §2.5).
@@ -87,12 +88,12 @@ describe('migration v1 → v2 (M2-22)', () => {
     const fresh = JSON.parse(JSON.stringify(createInitialState({ seed: 3, now: T0 }))) as Record<string, unknown>;
     const asV1 = { ...fresh, version: 1, stats: { taps: 0, purchases: 0 } };
     Reflect.deleteProperty(asV1, 'story');
-    const r = decodeSave(v1Save(asV1));
+    const r = decodeSave(v1Save(asV1), MIGRATIONS);
     expect(r.ok && r.state.story.seen).toEqual(['khortytsia.shore']);
 
     const p = v1Payload() as { village: { sichLevels: Record<string, number> } };
     p.village.sichLevels['church'] = 1;
-    const c = decodeSave(v1Save(p));
+    const c = decodeSave(v1Save(p), MIGRATIONS);
     expect(c.ok && c.state.story.seen).toEqual([
       'khortytsia.shore',
       'khortytsia.messenger',
@@ -104,7 +105,7 @@ describe('migration v1 → v2 (M2-22)', () => {
   it('a damaged v1 payload is refused as a migration failure, never thrown', () => {
     for (const bad of [null, 5, [], { village: 3 }, { village: { levels: null } }]) {
       expect(migrate(bad, 1)).toEqual({ ok: false });
-      expect(decodeSave(v1Save(bad))).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(v1Save(bad), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     }
   });
 
@@ -115,25 +116,25 @@ describe('migration v1 → v2 (M2-22)', () => {
       return p;
     };
     for (const bad of [-1, 2.5, '10', null])
-      expect(decodeSave(v1Save(withField(bad)))).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(v1Save(withField(bad)), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     const noArmy = v1Payload();
     Reflect.deleteProperty(noArmy, 'army');
-    expect(decodeSave(v1Save(noArmy))).toEqual({ ok: false, reason: 'migration' });
+    expect(decodeSave(v1Save(noArmy), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     // A whole number the migration can count, but past the level cap: the gate after the chain refuses it.
-    expect(decodeSave(v1Save(withField(101)))).toEqual({ ok: false, reason: 'invalid' });
+    expect(decodeSave(v1Save(withField(101)), MIGRATIONS)).toEqual({ ok: false, reason: 'invalid' });
   });
 
   it('a v1 envelope around a payload that is not v1 (here a v2 one) is refused, not migrated twice', () => {
     const v2Payload = JSON.parse(JSON.stringify(createInitialState({ seed: 4, now: T0 }))) as unknown;
     expect(migrate(v2Payload, 1)).toEqual({ ok: false });
-    expect(decodeSave(v1Save(v2Payload))).toEqual({ ok: false, reason: 'migration' });
+    expect(decodeSave(v1Save(v2Payload), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
   });
 
   it('a migrated v1 survives decode → encode → decode unchanged', () => {
-    const first = decodeSave(v1Raw);
+    const first = decodeSave(v1Raw, MIGRATIONS);
     if (!first.ok) throw new Error(first.reason);
     const again = encodeSave(first.state, first.seq);
-    const second = decodeSave(again);
+    const second = decodeSave(again, MIGRATIONS);
     if (!second.ok) throw new Error(second.reason);
     expect(encodeSave(second.state, second.seq)).toBe(again);
     expect(JSON.parse(JSON.stringify(second.state))).toEqual(JSON.parse(JSON.stringify(first.state)));
@@ -154,14 +155,17 @@ describe('decoding v2 saves (M2-22 review)', () => {
 
   it('a duplicate seen id is an invalid save', () => {
     const raw = v2Save({ ...game(), story: { seen: ['khortytsia.shore', 'khortytsia.shore'] } });
-    expect(decodeSave(raw)).toEqual({ ok: false, reason: 'invalid' });
+    expect(decodeSave(raw, MIGRATIONS)).toEqual({ ok: false, reason: 'invalid' });
   });
 
   it('a v2 game loads; a newer envelope (or payload) is a newer game: never loaded, never overwritten', () => {
-    expect(decodeSave(v2Save(game())).ok).toBe(true);
+    expect(decodeSave(v2Save(game()), MIGRATIONS).ok).toBe(true);
     const newer = STATE_VERSION + 1;
-    expect(decodeSave(v2Save({ ...game(), version: newer }, newer))).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(v2Save({ ...game(), version: newer }, 2))).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(v2Save({ ...game(), version: newer }, newer), MIGRATIONS)).toEqual({
+      ok: false,
+      reason: 'newer',
+    });
+    expect(decodeSave(v2Save({ ...game(), version: newer }, 2), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
   });
 });
 

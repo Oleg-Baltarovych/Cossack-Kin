@@ -39,7 +39,7 @@ import { dueBeats } from '../../core/systems/story.ts';
 import type { GameStore } from '../../core/store.ts';
 import { newSeed } from '../../platform/loop.ts';
 import type { Saver } from '../../platform/saves.ts';
-import { createTransfer, exportText, type TransferRefusal, type TransferResult } from '../../platform/transfer.ts';
+import type { Transfer, TransferRefusal, TransferResult } from '../../platform/transfer.ts';
 import { tier, type BuyMode } from '../../core/economy.ts';
 import { bestBuy } from '../../core/hint-selectors.ts';
 import { maxCossacks, sichUnlocked } from '../../core/modifiers.ts';
@@ -151,16 +151,18 @@ export interface GameDebugHandle {
   readonly prefs: { readonly get: () => Prefs; readonly set: (patch: PrefsPatch) => void };
   /**
    * Export / import / reset (UI-05) through the same `platform/transfer.ts` the settings page uses (UI-12; its own
-   * instance): the page's saver, so a normal page writes `ck.save_a/b` and a debug preset only memory.
+   * instance): the page's saver, so a normal page writes `ck.save_a/b` and a debug preset only memory. Async: the
+   * module is a lazy chunk loaded on the first call — it reads saves, and the save code is never in the start (ADR 023).
    */
   readonly transfer: {
-    readonly exportText: () => string;
+    readonly exportText: () => Promise<string>;
     /** The confirmation summary, ducats as their save string (JSON-safe for `page.evaluate`). */
     readonly checkImport: (
       text: string,
-    ) =>
+    ) => Promise<
       | { readonly ok: true; readonly land: string; readonly ducats: string; readonly lastSeen: number }
-      | { readonly ok: false; readonly reason: TransferRefusal };
+      | { readonly ok: false; readonly reason: TransferRefusal }
+    >;
     readonly importGame: (text: string) => Promise<TransferResult>;
     readonly resetGame: () => Promise<TransferResult>;
   };
@@ -184,7 +186,16 @@ export function installGameDebug(
   /** The land strings' loader (`i18n/lands.ts`), passed in for the same reason. */
   loadLand: (id: VillageId) => Promise<void>,
 ): () => void {
-  const transfer = createTransfer({ store, saver, loadLang, loadLand, newSeed, now });
+  // One `import()` for the module (ui.md: `__vite__mapDeps`); one instance, made on the first call.
+  let made: Promise<{
+    readonly module: typeof import('../../platform/transfer.ts');
+    readonly transfer: Transfer;
+  }> | null = null;
+  const load = () =>
+    (made ??= import('../../platform/transfer.ts').then((module) => ({
+      module,
+      transfer: module.createTransfer({ store, saver, loadLang, loadLand, newSeed, now }),
+    })));
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.run((s, n) => applyAny(s, action, n), now()).map((e) => e.type),
@@ -197,13 +208,13 @@ export function installGameDebug(
       },
     },
     transfer: {
-      exportText: () => exportText(store.getState()),
-      checkImport: (text) => {
-        const r = transfer.checkImport(text);
+      exportText: async () => (await load()).module.exportText(store.getState()),
+      checkImport: async (text) => {
+        const r = (await load()).transfer.checkImport(text);
         return r.ok ? { ok: true, ...r.summary, ducats: r.summary.ducats.toString() } : r;
       },
-      importGame: (text) => transfer.importGame(text),
-      resetGame: () => transfer.resetGame(),
+      importGame: async (text) => (await load()).transfer.importGame(text),
+      resetGame: async () => (await load()).transfer.resetGame(),
     },
   };
   window.__CK_GAME__ = handle;

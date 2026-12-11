@@ -15,7 +15,7 @@ import { SICH_BUILDING_IDS } from '../../../content/sich.ts';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../content/villages/khortytsia.ts';
 import type { Stats } from '../../state.ts';
 import { newQuests, type QuestFacts } from '../../systems/quests.ts';
-import type { Migration } from './index.ts';
+import type { Migration } from '../migrate.ts';
 
 type Obj = Record<string, unknown>;
 

@@ -1,10 +1,10 @@
-// Import guard for the lazy action groups (ADR 020, plan M5-08b AC 3): the start chunk is every module `src/main.tsx`
+// Import guard for the lazy action groups (ADR 020, plan M5-08b AC 3) and the save-reading chunks (ADR 023): the start chunk is every module `src/main.tsx`
 // reaches by static value imports (a module imported by the start goes into it whole); the reducers of the lazy groups
 // — `systems/prestige.ts`, `systems/village-mechanics/nets-actions.ts`, `systems/raids-actions.ts`,
 // `systems/culture-actions.ts` (M8-02) and the bot/debug dispatcher `action-groups.ts` — must never be in it. Their callers reach them
 // through a dynamic `import()` (lazy UI, the debug chunk) or from tools and tests. `import type` costs no bytes and is
 // not followed; `import { type A, b }` is (a value import).
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -20,6 +20,13 @@ const LAZY_REDUCERS = [
   // The land of the kin on view (M5-19): only its lazy chunk (components/LandView.tsx) reads it.
   'src/core/land-view.ts',
   'src/ui/landViewGame.ts',
+  // ADR 023: the code that reads a save is the `save-gate` chunk (decode, the slot choice, the gate, the chain walker)
+  // and the `save-migrations` chunk; boot imports them only when a slot holds something.
+  'src/core/save/gate.ts',
+  'src/core/save/decode.ts',
+  'src/core/save/load.ts',
+  'src/core/save/migrate.ts',
+  ...readdirSync('src/core/save/migrations').map((name) => `src/core/save/migrations/${name}`),
 ];
 /** Start-side modules named by ADR 020: they must be in the derived graph, or the scan has lost its way. */
 const START_ROOTS = [
@@ -32,6 +39,9 @@ const START_ROOTS = [
   'src/core/auto-buy.ts',
   'src/core/systems/village-mechanics/nets.ts',
   'src/ui/App.tsx',
+  // The saver's half of the save format (ADR 023).
+  'src/core/save/encode.ts',
+  'src/platform/saves.ts',
 ];
 
 const posix = (p: string): string => normalize(p).split('\\').join('/');
@@ -68,7 +78,7 @@ function graph(entry: string): Set<string> {
   return seen;
 }
 
-describe('the start chunk never imports a lazy action group (ADR 020)', () => {
+describe('the start chunk never imports a lazy action group (ADR 020) or the save-reading code (ADR 023)', () => {
   const start = graph(ENTRY);
 
   it('the scan sees the start: the ADR 020 start modules are in it', () => {

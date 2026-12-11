@@ -7,7 +7,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
-import { encodeSave, exportSave, IMPORT_MAX_CHARS } from '../../../src/core/save/serialize.ts';
+import { encodeSave, exportSave } from '../../../src/core/save/encode.ts';
+import { IMPORT_MAX_CHARS } from '../../../src/core/save/decode.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';

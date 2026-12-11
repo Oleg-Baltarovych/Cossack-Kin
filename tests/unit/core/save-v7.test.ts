@@ -20,7 +20,8 @@ import { RAID_TIERS, RAIDS } from '../../../src/content/raids.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
-import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
 import { createInitialState, STATE_VERSION } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import { tiersOf } from '../../../src/core/economy.ts';
@@ -136,7 +137,7 @@ describe('migration v6 → v7 (M8-04)', () => {
 
   it('a raid on the road keeps its success and loot (hurries 0), and comes back as rolled', () => {
     const before = payloadOf(raw('v6'));
-    const r = decodeSave(raw('v6'));
+    const r = decodeSave(raw('v6'), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     const old = at(before, 'raids')['slots'] as Json[];
     const away = r.state.raids.slots.filter((s) => s.kind !== 'idle');
@@ -165,14 +166,14 @@ describe('migration v6 → v7 (M8-04)', () => {
     expect(v7['village']).toEqual(v6['village']);
     // A land of nets offers the nets quests too; never the wind's.
     for (const id of at(quests(v7), 'weekly')['ids'] as string[]) expect(id).not.toBe('weekly.storms5');
-    const r = decodeSave(raw('v6-land2'));
+    const r = decodeSave(raw('v6-land2'), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     expect(r.state.village.id).toBe('velykyi-luh');
   });
 
   it('v1 … v6 → v7: every older fixture loads with the v7 fields fresh', () => {
     for (const name of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v6-land2']) {
-      const r = decodeSave(raw(name));
+      const r = decodeSave(raw(name), MIGRATIONS);
       if (!r.ok) throw new Error(`${name}: ${r.reason}`);
       expect(r.state.version, name).toBe(STATE_VERSION);
       expect(r.state.daily, name).toEqual({ step: 0, claimedDay: -1, doubledDay: -1 });
@@ -195,7 +196,7 @@ describe('migration v6 → v7 (M8-04)', () => {
       { ...v6, completedVillages: {} },
     ]) {
       expect(migrate(bad, 6)).toEqual({ ok: false });
-      expect(decodeSave(envelope(bad, 6))).toEqual({ ok: false, reason: 'migration' });
+      expect(decodeSave(envelope(bad, 6), MIGRATIONS)).toEqual({ ok: false, reason: 'migration' });
     }
   });
 });
@@ -203,9 +204,9 @@ describe('migration v6 → v7 (M8-04)', () => {
 describe('v7 saves: newer is never touched; a round trip loses nothing (M8-04)', () => {
   it('a v8 save (envelope or payload) is «newer»: refused and blocks both slots', () => {
     const v7 = game();
-    expect(decodeSave(envelope(v7, 8))).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(envelope({ ...v7, version: 8 }, 7))).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(envelope(v7, 7), envelope({ ...v7, version: 8 }, 8))).toEqual({ kind: 'newer' });
+    expect(decodeSave(envelope(v7, 8), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(envelope({ ...v7, version: 8 }, 7), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(chooseSave(envelope(v7, 7), envelope({ ...v7, version: 8 }, 8), MIGRATIONS)).toEqual({ kind: 'newer' });
   });
 
   it('decode → encode → decode: a migrated v6 game and a v7 game with every new field in use come back the same', () => {
@@ -226,9 +227,9 @@ describe('v7 saves: newer is never touched; a round trip loses nothing (M8-04)',
     );
     expect(reason(g)).toBe('ok');
     for (const p of [toV7(payloadOf(raw('v6'))), g]) {
-      const first = decodeSave(envelope(p, 7));
+      const first = decodeSave(envelope(p, 7), MIGRATIONS);
       if (!first.ok) throw new Error(first.reason);
-      const again = decodeSave(encodeSave(first.state, first.seq));
+      const again = decodeSave(encodeSave(first.state, first.seq), MIGRATIONS);
       if (!again.ok) throw new Error(again.reason);
       expect(again.state).toEqual(first.state);
       expect(json(again.state)).toEqual(p);
@@ -447,7 +448,7 @@ describe('validateState v7: the gate of ADR 022', () => {
 
 describe('the v7 fixture and the frozen shape (M8-04)', () => {
   it('v7.json (captured: seed 7, 8 days) is a played land-1 game: raids out, counters kept by play, held = earned − spent', () => {
-    const boot = chooseSave(raw('v7'), null);
+    const boot = chooseSave(raw('v7'), null, MIGRATIONS);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
     expect(s.version).toBe(7);

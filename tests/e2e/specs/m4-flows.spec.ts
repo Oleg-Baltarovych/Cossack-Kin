@@ -11,7 +11,7 @@ import { expect, test } from '../helpers/test.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import { Big } from '../../../src/core/big.ts';
-import { encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import type { RaidRoll } from '../../../src/core/systems/raids.ts';

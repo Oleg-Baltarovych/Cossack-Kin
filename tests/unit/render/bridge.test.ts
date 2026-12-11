@@ -24,7 +24,8 @@ import {
 } from '../../../src/ui/debug/gameDebug.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import { readFileSync } from 'node:fs';
-import { decodeSave } from '../../../src/core/save/serialize.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { withOwnLevels } from '../core/land1.ts';
 import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 
@@ -118,7 +119,7 @@ describe('connectWorld (M1-19)', () => {
     const store = createStore(rich());
     const f = fakeWorld();
     connectWorld(f.world, store);
-    const r = decodeSave(readFileSync('tests/fixtures/saves/v6-land2.json', 'utf8').trim());
+    const r = decodeSave(readFileSync('tests/fixtures/saves/v6-land2.json', 'utf8').trim(), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
     store.replace(r.state);
     store.dispatch({ type: 'buyBuilding', id: 'cattle', mode: 1 }, r.state.time.lastSeen + 1000);

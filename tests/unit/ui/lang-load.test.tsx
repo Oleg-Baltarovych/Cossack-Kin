@@ -68,7 +68,7 @@ describe('saved en whose table fails at start', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { createInitialState } = await fresh();
-    const { encodeSave } = await import('../../../src/core/save/serialize.ts');
+    const { encodeSave } = await import('../../../src/core/save/encode.ts');
     const saved = createInitialState({ seed: 3, now: T0 });
     const enGame = { ...saved, settings: { ...saved.settings, lang: 'en' as const } };
     localStorage.setItem('ck.save_a', encodeSave(enGame));
@@ -81,6 +81,7 @@ describe('saved en whose table fails at start', () => {
     const { Panel } = await import('../../../src/ui/components/Panel.tsx');
     const i18n = await import('../../../src/i18n/index.ts');
     const game = await initGame();
+    if (game === null) throw new Error('the save code did not load');
 
     expect(game.store.getState().settings.lang).toBe('en');
     expect(i18n.langLoaded('en')).toBe(false);
@@ -93,12 +94,12 @@ describe('saved en whose table fails at start', () => {
     expect(screen.getByRole('tab', { name: 'Ще' })).toBeTruthy();
     // The next autosave (into the other slot) writes en, not the uk on screen.
     game.saver.save(game.store.getState());
-    const { decodeSave } = await import('../../../src/core/save/serialize.ts');
+    const { decodeSave } = await import('../../../src/core/save/decode.ts');
     await vi.waitFor(() => {
       expect(localStorage.getItem('ck.save_b')).not.toBeNull();
     });
     const langs = ['ck.save_a', 'ck.save_b'].map((key) => {
-      const d = decodeSave(localStorage.getItem(key) ?? '');
+      const d = decodeSave(localStorage.getItem(key) ?? '', null);
       return d.ok ? d.state.settings.lang : null;
     });
     expect(langs).toEqual(['en', 'en']);

@@ -14,7 +14,9 @@ import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
-import { decodeSave, encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
 import { createInitialState, freshVillage, type GameState } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import { raidBoard, type RaidSlot } from '../../../src/core/systems/raids.ts';
@@ -524,7 +526,7 @@ describe('story, chain, raids and the save (plan M5-07 inputs)', () => {
 
   it('a net set in play passes the save gate; ducats above the tone at the richest water are refused', () => {
     const s = act(luh(22, { catchTotal: STEP2 }), set(1, 'h4')).state;
-    const back = decodeSave(encodeSave(s));
+    const back = decodeSave(encodeSave(s), MIGRATIONS);
     expect(back.ok && netsOf(back.state)).toEqual(netsOf(s));
     const ready = advance(s, s.time.lastSeen + 5 * HOUR).state;
     expect(validateState(JSON.parse(JSON.stringify(ready))).ok).toBe(true);

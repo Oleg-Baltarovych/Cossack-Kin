@@ -54,6 +54,19 @@ export function webStorage(open: () => KeyValue = () => localStorage): StorageSe
   };
 }
 
+/**
+ * Whether the web slots hold anything (synchronous, never throws: blocked storage = false). main.tsx asks it before
+ * anything else, to start fetching the `save-gate` chunk in parallel with the rest of the start (ADR 023).
+ */
+export function hasWebSave(open: () => Pick<Storage, 'getItem'> = () => localStorage): boolean {
+  try {
+    const s = open();
+    return s.getItem(KEY.a) !== null || s.getItem(KEY.b) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** In memory: debug presets (a screenshot state must not be saved over the player's game) and tests. */
 export function memoryStorage(): StorageService & { readonly backups: ReadonlyMap<Slot, string> } {
   const slots = new Map<Slot, string>();

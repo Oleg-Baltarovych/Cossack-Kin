@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { LEGACY_NODE_IDS } from '../../../src/content/legacy-tree.ts';
 import { NETS, TONE_IDS } from '../../../src/content/villages/velykyi-luh.ts';
 import type { ActionResult, NetsAction, PrestigeAction } from '../../../src/core/actions.ts';
-import { decodeSave } from '../../../src/core/save/serialize.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
 import { applyNets } from '../../../src/core/systems/village-mechanics/nets-actions.ts';
@@ -57,7 +58,7 @@ function states(): readonly (readonly [string, GameState])[] {
   for (let seed = 1; seed <= 25; seed++)
     out.push([`bloomed ${String(seed)}`, bloomed(seed, { report: seed % 4 === 0 })]);
   for (let seed = 1; seed <= 25; seed++) out.push([`land2 ${String(seed)}`, withNets(seed)]);
-  const fixture = decodeSave(readFileSync(FIXTURE, 'utf8').trim());
+  const fixture = decodeSave(readFileSync(FIXTURE, 'utf8').trim(), MIGRATIONS);
   if (!fixture.ok) throw new Error('test setup: v6-land2 fixture does not load');
   out.push(['fixture v6-land2', fixture.state]);
   return out;

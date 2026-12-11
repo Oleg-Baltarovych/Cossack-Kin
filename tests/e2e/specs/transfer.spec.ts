@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { type GameState } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
@@ -28,7 +29,7 @@ const stored = (page: Page) =>
 
 /** The game the next boot would load from the slots (the real choice, ADR 017: the last write). */
 function newestSaved(slots: { a: string | null; b: string | null }): GameState | null {
-  const choice = chooseSave(slots.a, slots.b);
+  const choice = chooseSave(slots.a, slots.b, MIGRATIONS);
   return choice.kind === 'loaded' ? choice.state : null;
 }
 

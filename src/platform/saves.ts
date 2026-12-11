@@ -3,8 +3,12 @@
 // good copy is never the one being replaced, and numbers its writes (`seq`) so a later save wins even with the same
 // `lastSeen`. Saving stays off when it could destroy something: a save from a newer game, or a storage that cannot be
 // read. Damaged saves are copied aside before a fresh game writes over them.
-import { chooseSave, type Slot } from '../core/save/load.ts';
-import { encodeSave } from '../core/save/serialize.ts';
+// The code that reads a save (decode, the gate, the migrations) is not in the start scripts (ADR 023): boot imports the
+// `save-gate` chunk only when a slot holds something, and the `save-migrations` chunk only for an older save. If that
+// code cannot be loaded there is no game at all (`null`): never a fresh game, never a write, over a save it could not read.
+import type { LoadChoice, Slot } from '../core/save/load.ts';
+import type { Migration } from '../core/save/migrate.ts';
+import { encodeSave } from '../core/save/encode.ts';
 import type { GameState } from '../core/state.ts';
 import type { StorageService } from './storage.ts';
 
@@ -100,7 +104,31 @@ export function createSaver(storage: StorageService, lastSlot: Slot | null, last
   };
 }
 
-export async function bootGame(storage: StorageService, fresh: () => GameState): Promise<Boot> {
+/** The two lazy save chunks (ADR 023), one `import()` loader each (ui.md: `__vite__mapDeps`). */
+export interface SaveCode {
+  readonly gate: () => Promise<{
+    readonly chooseSave: (a: string | null, b: string | null, chain: readonly Migration[] | null) => LoadChoice;
+  }>;
+  readonly migrations: () => Promise<{ readonly MIGRATIONS: readonly Migration[] }>;
+}
+
+let gateLoad: ReturnType<SaveCode['gate']> | null = null;
+/** The `save-gate` chunk, imported once: main.tsx starts it first thing when a slot exists, bootGame awaits it. */
+export const loadSaveGate: SaveCode['gate'] = () => (gateLoad ??= import('../core/save/load.ts'));
+const browserCode: SaveCode = {
+  gate: loadSaveGate,
+  migrations: () => import('../core/save/migrations/index.ts'),
+};
+
+/**
+ * The game from the slots, or `null` when the save code could not be loaded (boot state `unavailable`, ADR 023: the
+ * page offers a retry; nothing is written).
+ */
+export async function bootGame(
+  storage: StorageService,
+  fresh: () => GameState,
+  code: SaveCode = browserCode,
+): Promise<Boot | null> {
   let raw: [string | null, string | null];
   try {
     raw = await Promise.all([storage.load('a'), storage.load('b')]);
@@ -109,7 +137,17 @@ export async function bootGame(storage: StorageService, fresh: () => GameState):
     return { state: fresh(), notice: 'unavailable', saver: createSaver(storage, null, 0, false) };
   }
   const [a, b] = raw;
-  const choice = chooseSave(a, b);
+  // Nothing saved: a new game, no save code loaded.
+  if (a === null && b === null) return { state: fresh(), notice: 'none', saver: createSaver(storage, null) };
+  let choice: LoadChoice;
+  try {
+    const { chooseSave } = await code.gate();
+    choice = chooseSave(a, b, null);
+    if (choice.kind === 'needsChain') choice = chooseSave(a, b, (await code.migrations()).MIGRATIONS);
+  } catch (error) {
+    console.error('the save code failed to load', error);
+    return null;
+  }
   switch (choice.kind) {
     case 'loaded':
       return {
@@ -132,5 +170,8 @@ export async function bootGame(storage: StorageService, fresh: () => GameState):
       };
     case 'newer':
       return { state: fresh(), notice: 'newer', saver: createSaver(storage, null, 0, false) };
+    case 'needsChain':
+      // Unreachable: the chain was given (a step missing from it is a `migration` refusal, a corrupt slot). Never fresh.
+      return null;
   }
 }

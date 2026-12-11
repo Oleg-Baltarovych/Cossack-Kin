@@ -6,7 +6,7 @@
 // with the preset's builder and seeded into `ck.save_a` once (a reload must not seed again).
 import type { Page } from '@playwright/test';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
-import { encodeSave } from '../../../src/core/save/serialize.ts';
+import { encodeSave } from '../../../src/core/save/encode.ts';
 import { resettlePreview } from '../../../src/core/systems/prestige.ts';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { gameState } from '../helpers/gameState.ts';

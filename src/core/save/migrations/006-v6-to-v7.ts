@@ -19,7 +19,7 @@ import { tiersOf } from '../../economy.ts';
 import type { Stats } from '../../state.ts';
 import { freshDaily, freshWeekly, weekOfDay } from '../../systems/daily.ts';
 import { dayAt } from '../../systems/quests.ts';
-import type { Migration } from './index.ts';
+import type { Migration } from '../migrate.ts';
 
 type Obj = Record<string, unknown>;
 

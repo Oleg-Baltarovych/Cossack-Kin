@@ -3,9 +3,11 @@
 // from the loaded slot), equal `seq` (saves not written by the saver) → the later `lastSeen` (ADR 017: an import or a
 // clock set back gives the last write a smaller `lastSeen`); one damaged → the other, flagged; both damaged → a fresh
 // game, flagged for the UI; a save from a newer game (or one too large to read: it may be one) in either slot → stop:
-// nothing may overwrite it.
+// nothing may overwrite it; an older save and no migration chain given → `needsChain` (ADR 023: the platform loads the
+// `save-migrations` chunk and chooses again). Part of the `save-gate` chunk with decode.ts.
 import type { GameState } from '../state.ts';
-import { decodeSave, type DecodeResult } from './serialize.ts';
+import { decodeSave, type DecodeResult } from './decode.ts';
+import type { Migration } from './migrate.ts';
 
 export type Slot = 'a' | 'b';
 
@@ -19,14 +21,18 @@ export type LoadChoice =
       readonly seq: number;
     }
   | { readonly kind: 'fresh'; readonly reason: 'empty' | 'corrupt' }
-  | { readonly kind: 'newer' };
+  | { readonly kind: 'newer' }
+  /** A slot holds an older save and `chain` was null: choose again with the migration steps. */
+  | { readonly kind: 'needsChain' };
 
-export function chooseSave(a: string | null, b: string | null): LoadChoice {
-  const da = a === null ? null : decodeSave(a);
-  const db = b === null ? null : decodeSave(b);
+export function chooseSave(a: string | null, b: string | null, chain: readonly Migration[] | null): LoadChoice {
+  const da = a === null ? null : decodeSave(a, chain);
+  const db = b === null ? null : decodeSave(b, chain);
   const blocks = (d: DecodeResult | null): boolean =>
     d !== null && !d.ok && (d.reason === 'newer' || d.reason === 'tooLarge');
   if (blocks(da) || blocks(db)) return { kind: 'newer' };
+  const needs = (d: DecodeResult | null): boolean => d !== null && !d.ok && d.reason === 'needsChain';
+  if (needs(da) || needs(db)) return { kind: 'needsChain' };
   const okA = da?.ok ? da : null;
   const okB = db?.ok ? db : null;
   if (okA && okB) {

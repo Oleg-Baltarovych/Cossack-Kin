@@ -1,15 +1,17 @@
 // Production bundle guard (plan M0-05/06/08/12, security.md): debug params, the overlay, window.__CK__,
 // eval/Function, source maps and dev/test-only atlases must not reach `dist/`; dist/index.html must carry the
 // strict CSP; the start chunks (entry + modulepreloads) stay within 491 000 B (M2-04: the Pixi world is a lazy chunk;
-// M4.5 AC 7 ceiling) and are one entry chunk + one stylesheet (M5-02 `checkStartShape`).
+// M4.5 AC 7 ceiling) and are one entry chunk + one stylesheet (M5-02 `checkStartShape`); the save chunks exist once each
+// and the gate stays within its own ceiling (ADR 023 `checkSaveChunks`).
 // Every .js/.css/.html file under dist/ is scanned, lazy chunks included. Run after `pnpm build`: `pnpm check:dist`.
 // Positive control: a `vite build --mode test` bundle must FAIL this check.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative } from 'node:path';
+import { extname, join, relative, sep } from 'node:path';
 import {
   checkAtlasIndex,
   checkEntryChunks,
   checkIndexHtml,
+  checkSaveChunks,
   checkStartShape,
   findLeaks,
   isForbiddenFile,
@@ -28,6 +30,7 @@ function* files(dir: string): Generator<string> {
 }
 
 let problems = 0;
+const assets: string[] = [];
 let scanned = 0;
 let scripts = 0;
 const report = (file: string, problem: string): void => {
@@ -42,6 +45,7 @@ for (const file of files(DIST)) {
     continue;
   }
   if (!SCANNED.has(extname(file))) continue;
+  assets.push(relative(DIST, file).split(sep).join('/'));
   scanned += 1;
   if (extname(file) === '.js' || extname(file) === '.mjs') scripts += 1;
   for (const leak of findLeaks(readFileSync(file, 'utf8'))) {
@@ -58,6 +62,8 @@ const sizeInDist = (path: string): number | undefined => {
   const file = join(DIST, path);
   return existsSync(file) ? statSync(file).size : undefined;
 };
+for (const problem of checkSaveChunks(assets, sizeInDist)) report(join(DIST, 'assets'), problem);
+
 const required: readonly (readonly [string, (text: string) => string[]])[] = [
   [
     'index.html',

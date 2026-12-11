@@ -3,6 +3,8 @@ import { PROD_CSP } from '../../../tools/lib/csp.ts';
 import {
   checkAtlasIndex,
   checkEntryChunks,
+  checkSaveChunks,
+  SAVE_GATE_CEILING_BYTES,
   checkStartShape,
   PROD_START_CEILING_BYTES,
   checkIndexHtml,
@@ -224,6 +226,30 @@ describe('start shape (M5-02: one start chunk, one sheet)', () => {
     ]);
     expect(checkStartShape(head(runtime, sheet('index-7s')), { debug: false })).toEqual([
       'index.html has no entry script assets/index-<hash>.js',
+    ]);
+  });
+});
+
+describe('save chunks (ADR 023: the gate is budgeted, both have fixed names)', () => {
+  const files = ['assets/index-a1.js', 'assets/save-gate-b2.js', 'assets/save-migrations-c3.js', 'assets/x-d4.js'];
+  const sized = (gate: number) => (path: string) => (path.includes('save-gate') ? gate : 1000);
+
+  it('one gate chunk within its ceiling and one migrations chunk pass', () => {
+    expect(checkSaveChunks(files, sized(SAVE_GATE_CEILING_BYTES))).toEqual([]);
+  });
+
+  it('a gate over its ceiling fails', () => {
+    expect(checkSaveChunks(files, sized(SAVE_GATE_CEILING_BYTES + 1))).toEqual([
+      `save-gate chunk assets/save-gate-b2.js is ${String(SAVE_GATE_CEILING_BYTES + 1)} bytes > ${String(SAVE_GATE_CEILING_BYTES)} (ADR 023)`,
+    ]);
+  });
+
+  it('a missing or doubled chunk fails (the groups in vite.config were lost)', () => {
+    expect(checkSaveChunks(['assets/index-a1.js', 'assets/save-gate-b2.js'], sized(1))).toEqual([
+      'expected 1 save-migrations chunk, found 0 (vite.config SAVE_MIGRATIONS_CHUNK)',
+    ]);
+    expect(checkSaveChunks([...files, 'assets/save-gate-e5.js'], sized(1))).toEqual([
+      'expected 1 save-gate chunk, found 2 (vite.config SAVE_GATE_CHUNK)',
     ]);
   });
 });

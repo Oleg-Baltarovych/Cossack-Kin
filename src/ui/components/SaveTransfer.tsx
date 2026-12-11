@@ -7,7 +7,7 @@
 // nothing; with saving off (a newer save, unreadable storage) import and reset are disabled and say why. While an
 // action runs its buttons wait (`busy` in the transfer is the guard, this is the UX).
 import { useCallback, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { IMPORT_MAX_CHARS } from '../../core/save/serialize.ts';
+import { IMPORT_MAX_CHARS } from '../../core/save/decode.ts';
 import type { GameState } from '../../core/state.ts';
 import { loadLang } from '../../i18n/index.ts';
 import { loadLandStrings } from '../../i18n/lands.ts';

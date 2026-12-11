@@ -11,7 +11,8 @@ import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { applyOffline, tick } from '../../../src/core/offline.ts';
-import { decodeSave } from '../../../src/core/save/serialize.ts';
+import { decodeSave } from '../../../src/core/save/decode.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { fnv1a32 } from '../../../src/core/save/checksum.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
@@ -57,7 +58,7 @@ const KOBZAR = [{ beat: 'khortytsia.kobzar', granted: null }, { hero: 'kobzar' }
 const KHARAKTERNYK = [{ beat: 'khortytsia.kharakternyk', granted: null }, { hero: 'kharakternyk' }];
 
 function loaded(text: string): GameState {
-  const r = decodeSave(text);
+  const r = decodeSave(text, MIGRATIONS);
   if (!r.ok) throw new Error(r.reason);
   return r.state;
 }
