@@ -131,9 +131,14 @@ export function claimedPity(state: GameState, raid: RaidRoll): number {
   return Math.min(pity + 1, pityThreshold(heldOfLand(held, state.village.id)) - 1);
 }
 
-/** Grants the returned `raid` of `slot`: its loot exactly as rolled (shown = granted), its relic; the slot is free. */
-function grantRaid(state: GameState, slot: number, raid: RaidRoll): Claimed {
-  const { success, loot } = raid;
+/**
+ * Grants the returned `raid` of `slot`: its loot exactly as rolled (shown = granted), its relic; the slot is free.
+ * `mult` (the ×2 placement, M8-06) multiplies the ducats and glory rolled — pysanky and the relic stay as rolled.
+ */
+function grantRaid(state: GameState, slot: number, raid: RaidRoll, mult = 1): Claimed {
+  const { success } = raid;
+  const loot =
+    mult === 1 ? raid.loot : { ...raid.loot, ducats: raid.loot.ducats.mul(mult), glory: raid.loot.glory.mul(mult) };
   const c = state.currencies;
   const events: GameEvent[] = [
     {
@@ -175,13 +180,13 @@ function grantRaid(state: GameState, slot: number, raid: RaidRoll): Claimed {
   };
 }
 
-/** Claims the returned raid in `slot` (`grantRaid`). */
-export function claimRaid(state: GameState, slot: number): Claimed | 'range' | 'notReturned' {
+/** Claims the returned raid in `slot` (`grantRaid`; `mult` — the ad's ×2). */
+export function claimRaid(state: GameState, slot: number, mult = 1): Claimed | 'range' | 'notReturned' {
   // 'range' is «no such slot in the save» (the stored array, RAIDS.maxSlots long); a closed slot is always idle (the
   // save gate), so claiming it is 'notReturned', like any slot with nothing back.
   if (!Number.isInteger(slot) || slot < 0 || slot >= state.raids.slots.length) return 'range';
   const x = state.raids.slots[slot];
-  return x?.kind === 'returned' ? grantRaid(state, slot, x.raid) : 'notReturned';
+  return x?.kind === 'returned' ? grantRaid(state, slot, x.raid, mult) : 'notReturned';
 }
 
 /**
@@ -202,13 +207,13 @@ export function claimRaidAgain(state: GameState, slot: number, at: number): Clai
   return { state: started.state, events: [...claimed.events, ...started.events] };
 }
 
-/** «Забрати все» (Q17): every returned slot granted in slot order; 'notReturned' when none is back. */
-export function claimAllRaids(state: GameState): Claimed | 'notReturned' {
+/** «Забрати все» (Q17): every returned slot granted in slot order (`mult` — «Забрати все ×2»); 'notReturned' when none is back. */
+export function claimAllRaids(state: GameState, mult = 1): Claimed | 'notReturned' {
   let s = state;
   const events: GameEvent[] = [];
   for (const [slot, x] of state.raids.slots.entries()) {
     if (x.kind !== 'returned') continue;
-    const r = grantRaid(s, slot, x.raid);
+    const r = grantRaid(s, slot, x.raid, mult);
     s = r.state;
     events.push(...r.events);
   }

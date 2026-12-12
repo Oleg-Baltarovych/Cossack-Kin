@@ -26,6 +26,7 @@ import {
   cultureBranchOpen,
   cultureNodeOpen,
   farmIncomeRate,
+  fairMultAt,
   foldSources,
   heroBeat,
   heroLevel,
@@ -432,6 +433,8 @@ export interface ModifierBreakdown {
   readonly base: number;
   /** The wind of the moment on the wind's building; 1 elsewhere. */
   readonly wind: number;
+  /** The fair day's multiplier on `incomeMult` while it runs (M8-06: on top of the fold, like the wind); 1 elsewhere. */
+  readonly fair: number;
   /** The field the economy uses at `lastSeen` (= `collectModifiers`). */
   readonly value: number;
   /**
@@ -462,7 +465,8 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
     shownTotal: shown(unit, total),
   };
   if (typeof field === 'string') {
-    return { ...common, reducing: reducingField(field), base: bare[field], wind: 1, value: mods[field] };
+    const fair = field === 'incomeMult' ? fairMultAt(state, at) : 1;
+    return { ...common, reducing: reducingField(field), base: bare[field], wind: 1, fair, value: mods[field] };
   }
   const wind =
     isWindLand(land) && field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
@@ -471,6 +475,7 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
     reducing: false,
     base: buildingMultOf(bare, field.building),
     wind,
+    fair: 1,
     value: buildingMultOf(mods, field.building),
   };
 }
@@ -490,7 +495,8 @@ export type SourcesAmount =
  */
 export function sourcesAmount(state: GameState, field: AmountField): SourcesAmount {
   const mods = collectModifiers(state, state.time.lastSeen);
-  const bare: Modifiers = { ...mods, [field]: 1 };
+  // The fair day multiplies income on top of the sources (M8-06): «without these bonuses» keeps it.
+  const bare: Modifiers = { ...mods, [field]: field === 'incomeMult' ? fairMultAt(state, state.time.lastSeen) : 1 };
   switch (field) {
     case 'incomeMult':
       return { unit: 'ducatsPerSec', without: farmIncomeRate(state, bare), now: farmIncomeRate(state, mods) };

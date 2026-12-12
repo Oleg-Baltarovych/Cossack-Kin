@@ -11,6 +11,7 @@ import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { Big } from './big.ts';
 import type { BuildingId, VillageId } from '../content/lands.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
+import type { AdPlacement } from '../content/monetization.ts';
 import type { DailyQuestId, WeeklyQuestId } from '../content/quests.ts';
 import type { ReturnReport } from './state.ts';
 import type { QuestId, QuestKind } from './systems/quests.ts';
@@ -62,7 +63,15 @@ export type RejectReason =
   /** rerollDaily: fewer pysanky than the price. */
   | 'pysanky'
   /** rerollDaily: the quest is done — claim it instead. */
-  | 'done';
+  | 'done'
+  /** adReward: under 30 s since the last watched ad, the gift's 2 h, or the clock behind the last ad (M8-06). */
+  | 'cooldown'
+  /** adReward: a «Без реклами» proof without the live entitlement the platform passed in (ADR 021). */
+  | 'proof'
+  /** adReward `fair`: the fair day is already stacked to `fairMaxSec` ahead. */
+  | 'full'
+  /** adReward `raidDouble`: the raid brought no ducats nor glory — nothing to double. */
+  | 'nothing';
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
@@ -167,6 +176,20 @@ export type GameEvent =
   | { readonly type: 'WeeklyClaimed'; readonly i: number; readonly id: WeeklyQuestId }
   /** The weekly chest was opened (action only): what it credited. */
   | { readonly type: 'WeeklyChestOpened'; readonly granted: readonly Granted[] }
+  /** A rewarded placement paid (action only, M8-06): after the SDK's `rewarded`, or at once with «Без реклами». */
+  | { readonly type: 'AdRewarded'; readonly placement: AdPlacement; readonly proof: 'rewarded' | 'noAds' }
+  /** The fair day runs until `until` (ms; the ad action only — it stacks up to `fairMaxSec` ahead). */
+  | { readonly type: 'FairStarted'; readonly until: number }
+  /** The fair day ended at `at` (from time; render only — `advance` cut the income there). */
+  | { readonly type: 'FairEnded'; readonly at: number }
+  /** «Швидше» (ad action only): the raid in `slot` now comes back at `returnAt`, hurried `hurries` times. */
+  | { readonly type: 'RaidHurried'; readonly slot: number; readonly returnAt: number; readonly hurries: number }
+  /** The calendar's claimed `step` paid once more (ad action only): `pysanky` credited. */
+  | { readonly type: 'CalendarDoubled'; readonly step: number; readonly pysanky: number }
+  /** The weekly chest granted once more (ad action only): what it credited. */
+  | { readonly type: 'WeeklyChestDoubled'; readonly granted: readonly Granted[] }
+  /** «Дарунок» (ad action only): `pysanky` credited. */
+  | { readonly type: 'GiftReceived'; readonly pysanky: number }
   | { readonly type: 'ActionRejected'; readonly action: string; readonly reason: RejectReason }
   /** The whole state was replaced (a loaded save or a reset): listeners re-read it from scratch. */
   | { readonly type: 'StateReplaced' };
