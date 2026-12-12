@@ -7,8 +7,9 @@
 //           so. The save's `purchases.cache` is never read here (a hand-edited cache grants nothing).
 //   caps    the placement's own (a day's count in `ads.counts`, a raid's `hurries`, the calendar's `doubledDay`, the
 //           week's `doubled`, the daily set's `rerolls.ad`; a return and a raid's ×2 are once by their claim), then
-//           `ADS.dailyTotal` a day for all, then the cooldown: 30 s after a watched ad (none with «Без реклами», Q10),
-//           the gift's 2 h for both — blocked while the clock < lastAt + cooldown, and while it is behind `lastAt`.
+//           `ADS.dailyTotal` a day for all, then the cooldown: 30 s after the latest ad of any placement (`max(ads.at)`;
+//           none with «Без реклами», Q10), and for the gift also 2 h from the last gift (`ads.at.gift`; for both proofs)
+//           — blocked while the clock is before the later end (so also while it is behind either time).
 //   day     `max(ads.day, questDay)` — a clock set back or a zone moved west gives no new day.
 // Every pysanky gain goes through `earnPysanky`; the fair stacks up to `fairMaxSec` ahead of the action's time.
 import { ADS, CALENDAR, type AdPlacement } from '../../content/monetization.ts';
@@ -51,16 +52,26 @@ type Granted = { readonly state: GameState; readonly events: GameEvent[] };
 /** A counted grant: `n` rewards of the day. */
 type Counted = Granted & { readonly n: number };
 
-/** Today's ad ledger: the stored one, or a fresh one on a later day (`lastAt` spans midnight). */
+/** Today's ad ledger: the stored one, or a fresh one on a later day (the times `at` span midnight, the counts not). */
 function today(s: GameState): AdsState {
   const day = Math.max(s.ads.day, questDay(s));
-  return day === s.ads.day ? s.ads : { day, total: 0, lastAt: s.ads.lastAt, counts: {} };
+  return day === s.ads.day ? s.ads : { day, total: 0, at: s.ads.at, counts: {} };
 }
 
-/** The wait the last ad leaves at clock `t`: until `lastAt + sec` (and never before `lastAt` — a clock behind). */
-function cooling(ads: AdsState, t: number, sec: number): Refusal | null {
-  const until = ads.lastAt + sec * MS_PER_SEC;
-  return t < ads.lastAt || t < until ? { kind: 'cooldown', until } : null;
+/**
+ * The wait before `placement` at clock `t` (Q10, SPEC §4.3): `between` s after the latest ad of any placement, and the
+ * gift's own 2 h after the last gift; ready at the later end. A clock behind either time is before its end: blocked.
+ */
+function cooling(ads: AdsState, placement: AdPlacement, t: number, noAds: boolean): Refusal | null {
+  const times = Object.values(ads.at);
+  if (times.length === 0) return null;
+  const between = noAds ? ADS.cooldownSec.noAds : ADS.cooldownSec.watched;
+  const gift = placement === 'gift' ? ads.at.gift : undefined;
+  const until = Math.max(
+    Math.max(...times) + between * MS_PER_SEC,
+    gift === undefined ? -Infinity : gift + ADS.placements.gift.reward.cooldownSec * MS_PER_SEC,
+  );
+  return t < until ? { kind: 'cooldown', until } : null;
 }
 
 /** An action's refusal as the offer reads it: 'cap' is the placement's cap, anything else is nothing to act on. */
@@ -207,26 +218,18 @@ function grant(s: GameState, placement: AdPlacement, ref: number | undefined, at
   }
 }
 
-/** `s` with `n` rewards of `placement` counted today at `at`. */
-function counted(s: GameState, ads: AdsState, placement: AdPlacement, n: number, at: number): GameState {
+/** `s` with `n` rewards of `placement` counted today at `time`. */
+function counted(s: GameState, ads: AdsState, placement: AdPlacement, n: number, time: number): GameState {
   return {
     ...s,
     ads: {
       ...ads,
       total: ads.total + n,
-      lastAt: at,
+      at: { ...ads.at, [placement]: time },
       counts: { ...ads.counts, [placement]: (ads.counts[placement] ?? 0) + n },
     },
     stats: { ...s.stats, adsRewarded: s.stats.adsRewarded + n },
   };
-}
-
-/** The cooldown a proof leaves between two rewards (Q10), and the gift's own. */
-function cooldownSec(placement: AdPlacement, noAds: boolean): number {
-  const between = noAds ? ADS.cooldownSec.noAds : ADS.cooldownSec.watched;
-  // The gift's 2 h is measured from the last ad of any kind: the v7 ledger keeps one `lastAt` (stricter than «2 h
-  // since the last gift», never looser). M8-06b (save v8, `ads.at` per placement) measures it from the last gift.
-  return placement === 'gift' ? Math.max(between, ADS.placements.gift.reward.cooldownSec) : between;
 }
 
 /**
@@ -247,7 +250,7 @@ function place(
   const g = grant(s, placement, ref, at);
   if (typeof g === 'string') return refusal(g);
   if (ads.total >= ADS.dailyTotal) return { kind: 'capped' };
-  const wait = cooling(ads, t, cooldownSec(placement, noAds));
+  const wait = cooling(ads, placement, t, noAds);
   if (wait !== null) return wait;
   return { state: counted(g.state, ads, placement, 1, at), events: g.events, n: 1 };
 }
@@ -259,7 +262,7 @@ function placeAll(s: GameState, at: number, t: number): Counted | Refusal {
   const g = claimAllRaids(s, ADS.placements.raidDouble.reward.mult);
   if (typeof g === 'string') return refusal(g);
   if (ads.total + n > ADS.dailyTotal) return { kind: 'capped' };
-  const wait = cooling(ads, t, ADS.cooldownSec.noAds);
+  const wait = cooling(ads, 'raidDouble', t, true);
   if (wait !== null) return wait;
   return { state: counted(g.state, ads, 'raidDouble', n, at), events: g.events, n };
 }

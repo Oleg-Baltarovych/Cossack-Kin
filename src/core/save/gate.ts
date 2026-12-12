@@ -688,14 +688,20 @@ const AD_BOUNDS = AD_PLACEMENTS.map((id) => {
 
 function parseAds(value: unknown, maxSeen: number): AdsState {
   const p = '$.ads';
-  const a = object(value, p, ['day', 'total', 'lastAt', 'counts']);
+  const a = object(value, p, ['day', 'total', 'at', 'counts']);
   const total = int(a['total'], `${p}.total`, 0, ADS.dailyTotal);
   const counts = sparse(a['counts'], `${p}.counts`, AD_BOUNDS, 0);
   if (sum(counts) > total) fail('range', `${p}.counts`);
   return {
     day: int(a['day'], `${p}.day`, -1, lastDay(maxSeen)),
     total,
-    lastAt: int(a['lastAt'], `${p}.lastAt`, 0, maxSeen),
+    // v8: each placement's last reward, never after the latest time the game has seen.
+    at: sparse(
+      a['at'],
+      `${p}.at`,
+      AD_PLACEMENTS.map((id) => ({ id, max: maxSeen })),
+      0,
+    ),
     counts,
   };
 }

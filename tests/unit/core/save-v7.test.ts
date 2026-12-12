@@ -47,6 +47,12 @@ const toV7 = (payload: unknown): Json => {
   if (!m.ok) throw new Error('migration');
   return m.value as Json;
 };
+/** A v7 payload walked on to the current version (the gate reads only that — rules/save.md). */
+const toCurrent = (payload: unknown): Json => {
+  const m = migrate(payload, 7);
+  if (!m.ok) throw new Error('migration');
+  return m.value as Json;
+};
 const reason = (value: unknown): string => {
   const r = validateState(value);
   return r.ok ? 'ok' : `${r.error.reason} at ${r.error.path}`;
@@ -124,7 +130,7 @@ describe('migration v6 → v7 (M8-04)', () => {
       false,
       false,
     ]);
-    expect(reason(v7)).toBe('ok');
+    expect(reason(toCurrent(v7))).toBe('ok');
   });
 
   it('grants nothing else: every v6 field but the version, stats, quests and raids is untouched; chain and chores too', () => {
@@ -202,20 +208,26 @@ describe('migration v6 → v7 (M8-04)', () => {
   });
 });
 
-describe('v7 saves: newer is never touched; a round trip loses nothing (M8-04)', () => {
-  it('a v8 save (envelope or payload) is «newer»: refused and blocks both slots', () => {
-    const v7 = game();
-    expect(decodeSave(envelope(v7, 8), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(envelope({ ...v7, version: 8 }, 7), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(envelope(v7, 7), envelope({ ...v7, version: 8 }, 8), MIGRATIONS)).toEqual({ kind: 'newer' });
+describe('v7 fields in saves: newer is never touched; a round trip loses nothing (M8-04)', () => {
+  it('a save newer than this build (envelope or payload) is «newer»: refused and blocks both slots', () => {
+    const g = game();
+    const newer = STATE_VERSION + 1;
+    expect(decodeSave(envelope(g, newer), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(envelope({ ...g, version: newer }, STATE_VERSION), MIGRATIONS)).toEqual({
+      ok: false,
+      reason: 'newer',
+    });
+    expect(chooseSave(envelope(g, STATE_VERSION), envelope({ ...g, version: newer }, newer), MIGRATIONS)).toEqual({
+      kind: 'newer',
+    });
   });
 
-  it('decode → encode → decode: a migrated v6 game and a v7 game with every new field in use come back the same', () => {
+  it('decode → encode → decode: a migrated v6 game and a game with every v7 field in use come back the same', () => {
     const g = game(
       {
         currencies: { ...at(game(), 'currencies'), pysanky: 40 },
         daily: { step: 3, claimedDay: DAY, doubledDay: DAY },
-        ads: { day: DAY, total: 4, lastAt: T0 + HOUR, counts: { fair: 2, gift: 1 } },
+        ads: { day: DAY, total: 4, at: { gift: T0 + HOUR - MIN, fair: T0 + HOUR }, counts: { fair: 2, gift: 1 } },
         boosts: { fairUntil: T0 + 3 * HOUR },
         shop: {
           owned: ['raidSlot', 'offlineHour.1', 'khortytsia.banner'],
@@ -227,8 +239,8 @@ describe('v7 saves: newer is never touched; a round trip loses nothing (M8-04)',
       { pysankyEarned: 400, pysankySpent: 360, adsRewarded: 9, calendarClaims: 3 },
     );
     expect(reason(g)).toBe('ok');
-    for (const p of [toV7(payloadOf(raw('v6'))), g]) {
-      const first = decodeSave(envelope(p, 7), MIGRATIONS);
+    for (const p of [toCurrent(toV7(payloadOf(raw('v6')))), g]) {
+      const first = decodeSave(envelope(p, STATE_VERSION), MIGRATIONS);
       if (!first.ok) throw new Error(first.reason);
       const again = decodeSave(encodeSave(first.state, first.seq), MIGRATIONS);
       if (!again.ok) throw new Error(again.reason);
@@ -241,7 +253,7 @@ describe('v7 saves: newer is never touched; a round trip loses nothing (M8-04)',
 describe('validateState v7: the gate of ADR 022', () => {
   it('a new game: the v7 fields fresh and valid; the quests of its day and week', () => {
     const s = createInitialState({ seed: 1, now: T0 });
-    expect(s.version).toBe(7);
+    expect(s.version).toBe(STATE_VERSION);
     expect(s.quests.daily.day).toBe(dayAt(T0, 0));
     expect(s.quests.weekly.week).toBe(weekOfDay(dayAt(T0, 0)));
     expect(reason(json(s))).toBe('ok');
@@ -349,7 +361,7 @@ describe('validateState v7: the gate of ADR 022', () => {
 
   it('ads: the day total within ADS.dailyTotal, a daily placement within its cap, counts within the total, counted in stats', () => {
     const ads = (a: Json, stats: Json = { adsRewarded: 25 }): Json =>
-      game({ ads: { day: DAY, total: 0, lastAt: 0, counts: {}, ...a } }, stats);
+      game({ ads: { day: DAY, total: 0, at: {}, counts: {}, ...a } }, stats);
     expect(reason(ads({ total: ADS.dailyTotal, counts: { fair: ADS.placements.fair.cap.n } }))).toBe('ok');
     expect(reason(ads({ total: ADS.dailyTotal + 1 }))).toBe('range at ads.total');
     expect(reason(ads({ total: 25, counts: { gift: ADS.placements.gift.cap.n + 1 } }))).toBe(
@@ -357,7 +369,7 @@ describe('validateState v7: the gate of ADR 022', () => {
     );
     expect(reason(ads({ total: 2, counts: { fair: 2, gift: 1 } }))).toBe('range at ads.counts');
     expect(reason(ads({ total: 3 }, { adsRewarded: 2 }))).toBe('range at stats.adsRewarded');
-    expect(reason(ads({ lastAt: T0 + 3 * HOUR }))).toBe('range at ads.lastAt');
+    expect(reason(ads({ at: { gift: T0 + 3 * HOUR } }))).toBe('range at ads.at.gift');
     expect(reason(ads({ day: LAST_DAY + 1 }))).toBe('range at ads.day');
     // A placement this build does not know (an M6 one in a later build) is dropped, never refused.
     expect(reason(ads({ total: 1, counts: { stork: 1 } }))).toBe('ok');
@@ -445,7 +457,7 @@ describe('validateState v7: the gate of ADR 022', () => {
   it('every new object is exact: an unknown key is refused', () => {
     for (const [key, value] of [
       ['daily', { step: 0, claimedDay: -1, doubledDay: -1, streak: 1 }],
-      ['ads', { day: -1, total: 0, lastAt: 0, counts: {}, extra: 1 }],
+      ['ads', { day: -1, total: 0, at: {}, counts: {}, extra: 1 }],
       ['boosts', { fairUntil: 0, more: 1 }],
       ['shop', { owned: [], equipped: {}, sinks: { day: -1, counts: {} }, gold: 1 }],
     ] as const)
@@ -459,7 +471,7 @@ describe('the v7 fixture and the frozen shape (M8-04)', () => {
     const boot = chooseSave(raw('v7'), null, MIGRATIONS);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
-    expect(s.version).toBe(7);
+    expect(s.version).toBe(STATE_VERSION);
     expect(s.raids.slots.some((x) => x.kind === 'running' && x.raid.hurries === 0)).toBe(true);
     expect(s.stats.tiersReached).toBeGreaterThan(0);
     expect(s.stats.storms).toBe(s.village.mechanic.kind === 'wind' ? s.village.mechanic.stormsSurvived : 0);

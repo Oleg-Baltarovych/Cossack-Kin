@@ -14,12 +14,16 @@
 // v7 (M8-04): the same land-1 game — the play is unchanged; the counters it now keeps (pysanky earned, tiers, storms)
 // come from the real actions, the daily/weekly set of its first day (the roll-over is M8-05's).
 //   node tools/capture-save.ts --seed 7 --days 8 --out tests/fixtures/saves/v7.json
+// v8 (M8-06b): the same game, then two rewarded ads a minute apart through the real action — the gift and the fair —
+// so `ads.at` holds a time per placement (the gift's 2 h run from its own).
+//   node tools/capture-save.ts --seed 7 --days 8 --out tests/fixtures/saves/v8.json
 import { existsSync, writeFileSync } from 'node:fs';
 import { landOf } from '../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../src/content/legacy-tree.ts';
 import { RAIDS } from '../src/content/raids.ts';
 import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
 import { applyAction, type ActionResult, type CoreAction } from '../src/core/actions.ts';
+import { applyAds } from '../src/core/systems/ads.ts';
 import { applyPrestige } from '../src/core/systems/prestige.ts';
 import { applyNets } from '../src/core/systems/village-mechanics/nets-actions.ts';
 import { encodeSave } from '../src/core/save/encode.ts';
@@ -78,7 +82,13 @@ function toLand2(start: GameState): GameState {
   s = act(s, core({ type: 'buyBuilding', id: first, mode: 'max' }));
   return act(s, (x, now) => applyNets(x, { type: 'setNets', slot: 0, tone: TONE_IDS[0] }, now));
 }
-const final = claimAll(process.argv.includes('--land2') ? toLand2(played) : played);
+/** Two rewarded ads a minute apart (v8): the gift, then the fair day — each as the platform sends it after the SDK reward. */
+function watchAds(start: GameState): GameState {
+  const watched = (placement: 'gift' | 'fair') => (x: GameState, now: number) =>
+    applyAds(x, { type: 'adReward', placement, proof: 'rewarded' }, now, { noAds: false });
+  return act(act(start, watched('gift')), watched('fair'));
+}
+const final = process.argv.includes('--land2') ? claimAll(toLand2(played)) : watchAds(claimAll(played));
 // A fixture of a raiding game carries raids: the bot keeps every open slot busy at the end of a session.
 if (final.raids.slots.slice(0, RAIDS.slots).every((x) => x.kind === 'idle'))
   throw new Error('capture: the played game has no raid out — play more days');

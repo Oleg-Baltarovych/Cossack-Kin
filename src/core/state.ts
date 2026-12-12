@@ -24,7 +24,7 @@ import type { NetSlot, NetsState } from './systems/village-mechanics/nets.ts';
 import type { WindState } from './systems/village-mechanics/wind.ts';
 import type { RaidSlot, RaidsState } from './systems/raids.ts';
 
-export const STATE_VERSION = 7;
+export const STATE_VERSION = 8;
 export const LANGS = ['uk', 'en'] as const;
 export const NUMBER_FORMATS = ['words', 'short'] as const;
 export const RETURN_REASONS = ['normal', 'clockBack', 'forwardJump'] as const;
@@ -185,11 +185,15 @@ export interface CalendarState {
   readonly doubledDay: number;
 }
 
-/** v7: rewarded ads paid on local `day` (−1 none yet): all together, the last one (ms; 0 none), by placement (sparse). */
+/**
+ * v7: rewarded ads paid on local `day` (−1 none yet): all together and by placement (sparse). v8: `at` — each
+ * placement's last reward (ms, sparse; kept across midnight, the counts are not): the 30 s from the latest, the gift's
+ * 2 h from its own.
+ */
 export interface AdsState {
   readonly day: number;
   readonly total: number;
-  readonly lastAt: number;
+  readonly at: Readonly<Partial<Record<AdPlacement, number>>>;
   readonly counts: Readonly<Partial<Record<AdPlacement, number>>>;
 }
 
@@ -380,7 +384,7 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     completedVillages: [],
     tribute: { claimedAt: now },
     daily: { step: 0, claimedDay: -1, doubledDay: -1 },
-    ads: { day: -1, total: 0, lastAt: 0, counts: {} },
+    ads: { day: -1, total: 0, at: {}, counts: {} },
     boosts: { fairUntil: 0 },
     shop: { owned: [], equipped: {}, sinks: { day: -1, counts: {} } },
     purchases: { granted: [], cache: { noAds: false, starter: false, checkedAt: 0 } },
