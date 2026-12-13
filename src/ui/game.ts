@@ -4,6 +4,7 @@
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import { createInitialState, type GameState, type Lang } from '../core/state.ts';
 import { createStore, type GameStore } from '../core/store.ts';
+import { appAds, nativeBridge, rightsFromCache, type AdsMode, type AdsService } from '../platform/ads.ts';
 import { newSeed } from '../platform/loop.ts';
 import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
 import { bootGame, createSaver, type BootNotice, type RefusedBoot, type Saver } from '../platform/saves.ts';
@@ -22,6 +23,8 @@ export interface Game {
   readonly saver: Saver;
   /** The «загін повернувся» plan (M3-16): web/dev show nothing; the Capacitor service and the permission come in M6/M9. */
   readonly notifications: MockNotifications;
+  /** Rewarded ads (M8-07): the web mock (`off` in production), the lazy AdMob adapter on native. */
+  readonly ads: AdsService;
   /** What to tell the player about the save (damaged, restored, from a newer game). */
   readonly notice: BootNotice;
   /** Dev/test only (`?state=tiers`): the plots' tiers with unlock conditions ignored. */
@@ -81,10 +84,9 @@ export async function loadSavedLang(
 async function loadGame(): Promise<Game | RefusedBoot | null> {
   // Dev/test: main.tsx loaded the debug chunk before calling this.
   const debug = __CK_DEBUG__ ? debugModules() : null;
-  if (__CK_DEBUG__ && debug) {
-    const { FROZEN_NOW, noVariants, noVisitors, parseGameDebug, presetState, showcaseTiers, tiersIgnoringUnlocks } =
-      debug.game;
-    const d = parseGameDebug(window.location.search, import.meta.env.MODE);
+  const d = __CK_DEBUG__ && debug ? debug.game.parseGameDebug(window.location.search, import.meta.env.MODE) : null;
+  if (__CK_DEBUG__ && debug && d) {
+    const { FROZEN_NOW, noVariants, noVisitors, presetState, showcaseTiers, tiersIgnoringUnlocks } = debug.game;
     if (d.preset || d.frozen) {
       const seed = d.seed ?? newSeed();
       const now = d.frozen ? () => FROZEN_NOW : Date.now;
@@ -100,14 +102,16 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
             ? { sceneTiers: showcaseTiers, sceneVariants: noVariants, sceneVisitors: noVisitors }
             : {};
       const notifications = mockNotifications();
+      const store = createStore(state);
       return {
-        store: createStore(state),
+        store,
         now,
         live: !d.frozen,
         ui: d.ui,
         saver,
         notifications,
         notice: 'none',
+        ads: gameAds(store, now, d.ads),
         ...sceneTiers,
       };
     }
@@ -115,13 +119,23 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
   const now = Date.now;
   const boot = await bootGame(webStorage(), () => createInitialState({ seed: newSeed(), now: now() }));
   if (boot === null || 'kind' in boot) return boot;
+  const store = createStore(boot.state);
   return {
-    store: createStore(boot.state),
+    store,
     now,
     live: true,
     ui: true,
     saver: boot.saver,
     notifications: mockNotifications(),
     notice: boot.notice,
+    ads: gameAds(store, now, d?.ads ?? 'off'),
   };
+}
+
+/** Web vs native at runtime (ADR 021). */
+function gameAds(store: GameStore, now: () => number, mode: AdsMode): AdsService {
+  const cache = rightsFromCache(store);
+  return appAds(mode, cache, nativeBridge(), () =>
+    import('../platform/admobNative.ts').then((m) => m.nativeAds(store, now, cache)),
+  );
 }

@@ -85,6 +85,8 @@ export default defineConfig(
       'coverage/',
       'reports/',
       'public/',
+      // The Capacitor Android shell (M8-07): generated Gradle/Java plus the copied web build.
+      'android/',
       'test-results/',
       'playwright-report/',
       '.claude/',

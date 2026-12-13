@@ -272,6 +272,13 @@ const rolled = (s: GameState): GameState => rollPeriods(s, s.time.lastSeen, s.ti
 
 const offerOf = (r: Counted | Refusal): AdOffer => ('state' in r ? { kind: 'ready', events: r.events } : r);
 
+/** The refs `placement` can be offered on (`adOffer`'s `ref`): each raid slot, each daily quest, or none. */
+export function adRefs(state: GameState, placement: AdPlacement): readonly (number | undefined)[] {
+  if (placement === 'raidHurry' || placement === 'raidDouble') return state.raids.slots.map((_, i) => i);
+  if (placement === 'dailyReroll') return state.quests.daily.ids.map((_, i) => i);
+  return [undefined];
+}
+
 /** What `placement` (on `ref`) would grant now — read at the state's own time, the cooldown at the clock `now`. */
 export function adOffer(
   state: GameState,

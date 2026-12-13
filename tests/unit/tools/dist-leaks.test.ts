@@ -4,6 +4,9 @@ import {
   checkAtlasIndex,
   checkEntryChunks,
   checkSaveChunks,
+  nativeInStart,
+  releaseLeaks,
+  TEST_ADS_MARKER,
   SAVE_GATE_CEILING_BYTES,
   checkStartShape,
   PROD_START_CEILING_BYTES,
@@ -24,6 +27,11 @@ describe('findLeaks', () => {
     ['frames param read', 'frames:r(`frames`,Ft)', 'debug param key "frames"'],
     ['location.search', 'Bt(window.location.search,"test")', 'URL query parsing (debug params)'],
     ['URLSearchParams', 'new URLSearchParams(e)', 'URL query parsing (debug params)'],
+    ['URLSearchParams of the search', 'new URLSearchParams(location.search)', 'URL query parsing (debug params)'],
+    ['URLSearchParams as a value', 'let Q=URLSearchParams,q=new Q(e)', 'URL query parsing (debug params)'],
+    ['URL searchParams', 'let t=new URL(location.href).searchParams', 'URL query parsing (debug params)'],
+    ['URL searchParams (minified)', 'n=e.searchParams.get(`x`)', 'URL query parsing (debug params)'],
+    ['ads param read', 'ads:a.find(e=>e===t.get(`ads`))??`off`', 'debug param key "ads"'],
     ['warn format', 'console.warn("debug param %s=%o is invalid; using default %o",e,t,n)', 'debug param warning'],
     ['debug handle', 'window.__CK__={stats:e,settings:t}', 'window.__CK__ debug handle'],
     ['game debug handle', 'window.__CK_GAME__={state:()=>e}', 'window.__CK__ debug handle'],
@@ -56,6 +64,13 @@ describe('findLeaks', () => {
     ['tier as a property', 'tier:a(l,i),levelMax:50'],
     ['tier as a save key (M3-04 validator)', 'o=B(e,t,[`region`,`tier`,`startedAt`])'],
     ['unrelated strings', 'const a="frozen",b="overlay",c="seed";'],
+    // @capacitor/core's web CapacitorHttp (M8-07): an empty one only builds a form body.
+    [
+      'empty URLSearchParams (Capacitor form body)',
+      'let t=new URLSearchParams;for(let[n,r]of Object.entries(e))t.set(n,r)',
+    ],
+    ['empty URLSearchParams with parens', 'const t=new URLSearchParams();'],
+    ['ads as a property', 'ads:ph(n,e,`off`)'],
     // Pixi's bundled unsafe-eval probe after minification (never called: pixi.js/unsafe-eval replaces it).
     ['Pixi probe (minified)', 'try{E=Function(`param1`,`param2`,`param3`,`return param1[param2] === param3;`)'],
     [
@@ -251,5 +266,41 @@ describe('save chunks (ADR 023: the gate is budgeted, both have fixed names)', (
     expect(checkSaveChunks([...files, 'assets/save-gate-e5.js'], sized(1))).toEqual([
       'expected 1 save-gate chunk, found 2 (vite.config SAVE_GATE_CHUNK)',
     ]);
+  });
+});
+
+describe('nativeInStart (ADR 021, M8-07)', () => {
+  it.each([
+    ['Capacitor plugin registry', 'let e=registerPlugin(`AdMob`,{web:()=>null})'],
+    ['Capacitor HTTP plugin', 'var t=n(`CapacitorHttp`,{web:()=>new r})'],
+    ['AdMob reward event', 'e.addListener(`onRewardedVideoAdReward`,t)'],
+  ])('%s is found', (_name, text) => {
+    expect(nativeInStart(text)).not.toEqual([]);
+  });
+
+  it('the start-side native check is no Capacitor code', () => {
+    expect(
+      nativeInStart('var ah=()=>globalThis.Capacitor,oh=e=>e?.isNativePlatform?.()===!0;import(`./admobNative-x.js`)'),
+    ).toEqual([]);
+  });
+});
+
+describe('findLeaks in a start script (M8-07 review)', () => {
+  it('an empty URLSearchParams is a leak in a start script, not in a lazy chunk', () => {
+    const text = 'let t=new URLSearchParams;t.set(n,r)';
+    expect(findLeaks(text)).toEqual([]);
+    expect(findLeaks(text, { start: true }).map((l) => l.what)).toEqual(['URL query object in a start chunk']);
+  });
+});
+
+describe('releaseLeaks: a release carries no test-ads opt-in (M8-07 re-review)', () => {
+  it('the VITE_ADMOB_TEST=1 marker is a release leak', () => {
+    expect(releaseLeaks('console.warn(`__CK_ADS_TEST__: Google test ads`)')).toEqual([
+      `test-ads opt-in marker ${TEST_ADS_MARKER}`,
+    ]);
+  });
+
+  it('a chunk without the opt-in is clean', () => {
+    expect(releaseLeaks('var ke=`ca-app-pub-3940256099942544/5224354917`;window.__CK__')).toEqual([]);
   });
 });

@@ -26,6 +26,7 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+local.properties
 android/app/release/
 android/capacitor-cordova-android-plugins/
 android/app/src/main/assets/public/

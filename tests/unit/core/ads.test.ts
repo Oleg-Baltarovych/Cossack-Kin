@@ -20,7 +20,7 @@ import { applyOffline, tick } from '../../../src/core/offline.ts';
 import { createRng } from '../../../src/core/rng.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState, type Stats } from '../../../src/core/state.ts';
-import { adOffer, allRaidsDoubleOffer, applyAds, type AdRights } from '../../../src/core/systems/ads.ts';
+import { adOffer, adRefs, allRaidsDoubleOffer, applyAds, type AdRights } from '../../../src/core/systems/ads.ts';
 import { rerollPick } from '../../../src/core/systems/daily-actions.ts';
 import { dayAt, questDay } from '../../../src/core/systems/quests.ts';
 import { previewRaid, raidTier, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
@@ -601,5 +601,26 @@ describe('the fair day: a breakpoint of advance, outside steadyModifiers (ADR 02
     const plain = sourcesAmount(s, 'incomeMult');
     if (plain.unit !== 'ducatsPerSec') throw new Error(plain.unit);
     expect(rel(amount.without, plain.without.mul(FAIR.incomeMult))).toBeLessThan(1e-12);
+  });
+});
+
+describe('adRefs: what each placement is offered on (M8-07 review)', () => {
+  const NOW = 1_780_315_800_000;
+
+  it('raid placements: every raid slot; the reroll: every daily quest; the rest: no ref', () => {
+    const s = createInitialState({ seed: 1, now: NOW });
+    const slots = s.raids.slots.map((_, i) => i);
+    expect(adRefs(s, 'raidHurry')).toEqual(slots);
+    expect(adRefs(s, 'raidDouble')).toEqual(slots);
+    expect(adRefs(s, 'dailyReroll')).toEqual(s.quests.daily.ids.map((_, i) => i));
+    for (const p of ['return', 'fair', 'calendarDouble', 'weeklyDouble', 'gift'] as const)
+      expect(adRefs(s, p)).toEqual([undefined]);
+  });
+
+  it('a ref adRefs gives is one adOffer reads (a ready reroll on a fresh game)', () => {
+    const s = createInitialState({ seed: 1, now: NOW });
+    expect(adRefs(s, 'dailyReroll').some((ref) => adOffer(s, 'dailyReroll', ref, NOW, WATCHED).kind === 'ready')).toBe(
+      true,
+    );
   });
 });

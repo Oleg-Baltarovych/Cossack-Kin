@@ -27,6 +27,9 @@ export const CREDITS: readonly Credit[] = [
   { name: 'React DOM', pkg: 'react-dom', holder: 'Meta Platforms, Inc. and affiliates', license: 'MIT' },
   { name: 'PixiJS', pkg: 'pixi.js', holder: 'Mathew Groves, Chad Engler', license: 'MIT' },
   { name: 'break_eternity.js', pkg: 'break_eternity.js', holder: 'Timothy Stiles', license: 'MIT' },
+  { name: 'Capacitor', pkg: '@capacitor/core', holder: 'Drifty Co.', license: 'MIT' },
+  { name: 'Capacitor Android', pkg: '@capacitor/android', holder: 'Drifty Co.', license: 'MIT' },
+  { name: 'Capacitor AdMob', pkg: '@capacitor-community/admob', holder: 'Capacitor Community', license: 'MIT' },
   {
     name: 'pixi-filters',
     pkg: null,
