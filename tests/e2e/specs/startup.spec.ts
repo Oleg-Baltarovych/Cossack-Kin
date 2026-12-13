@@ -107,8 +107,8 @@ test.describe('ADR 023 save chunks', () => {
 
   for (const [boot, save, expected] of [
     ['a fresh boot', null, []],
-    ['a boot with a v7 save', 'v7', ['save-gate']],
-    ['a boot with a v6 save', 'v6', ['save-gate', 'save-migrations']],
+    ['a boot with a v8 save', 'v8', ['save-gate']],
+    ['a boot with a v7 save', 'v7', ['save-gate', 'save-migrations']],
   ] as const) {
     test(`${boot} fetches ${expected.length === 0 ? 'no save chunk' : expected.join(' + ')}`, async ({ page }) => {
       const fetched: string[] = [];
