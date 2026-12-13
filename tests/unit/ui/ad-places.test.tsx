@@ -38,7 +38,7 @@ function fakeAds({
   result?: AdResult;
   hold?: Promise<AdResult>;
 } = {}): Fake {
-  const show = vi.fn((_p: string) => hold ?? Promise.resolve(result));
+  const show = vi.fn(() => hold ?? Promise.resolve(result));
   return {
     show,
     isReady: () => ready,
@@ -199,7 +199,9 @@ describe('the return window’s «▶ ×2» (M8-08)', () => {
 
   it('ready: «▶ ×2» after the lazy chunk, «Забрати» stays the gold claim', async () => {
     mount(back(), fakeAds(), <ReturnModal />);
-    expect(await screen.findByRole('button', { name: 'Переглянути рекламу: подвоїти дохід за час відсутності' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Переглянути рекламу: подвоїти дохід за час відсутності' }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Забрати' })).toBeTruthy();
   });
 

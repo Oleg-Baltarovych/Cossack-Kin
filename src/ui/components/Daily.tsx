@@ -11,6 +11,7 @@
 // lazy group `applyDaily`. A claim is read out (role=status), its ducats and glory fly to the HUD (pysanky have no HUD
 // counter, Q12: the page's head shows them).
 import '../../i18n/areas/daily.ts';
+import '../../i18n/areas/ads.ts';
 import { useCallback, useId, useState, type ReactNode } from 'react';
 import { CALENDAR } from '../../content/monetization.ts';
 import { DAILY, WEEKLY } from '../../content/quests.ts';

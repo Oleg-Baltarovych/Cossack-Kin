@@ -1,5 +1,7 @@
 // Every string table of the game (M5-02): the start tables (`uk`, `en`) and each lazy area's own (`addStrings` in its
 // chunk: «Налаштування», the raids, «Культура», «Про гру»; a land's, ADR 019). Content tests read a key wherever it lives.
+import enAds from '../../../src/i18n/locales/ads.en.json';
+import ukAds from '../../../src/i18n/locales/ads.uk.json';
 import enDaily from '../../../src/i18n/locales/daily.en.json';
 import ukDaily from '../../../src/i18n/locales/daily.uk.json';
 import enAbout from '../../../src/i18n/locales/about.en.json';
@@ -36,6 +38,7 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   // M5-05 (ADR 018): the legacy tree and the resettle summary rows (the lazy «Край» tab).
   prestige: { uk: ukPrestige, en: enPrestige },
   // M8-03: daily/weekly quest titles (the lazy «Календар» and quest sections) and the lazy «Крамниця».
+  ads: { uk: ukAds, en: enAds },
   daily: { uk: ukDaily, en: enDaily },
   shop: { uk: ukShop, en: enShop },
   // M8-04b (ADR 024): the refused-save boot screen (the lazy `save-refused` chunk).
