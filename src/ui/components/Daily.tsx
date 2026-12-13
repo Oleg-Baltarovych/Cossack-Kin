@@ -13,7 +13,7 @@
 import '../../i18n/areas/daily.ts';
 import '../../i18n/areas/ads.ts';
 import { useCallback, useId, useState, type ReactNode } from 'react';
-import { CALENDAR } from '../../content/monetization.ts';
+import { ADS, CALENDAR } from '../../content/monetization.ts';
 import { DAILY, WEEKLY } from '../../content/quests.ts';
 import type { Reward } from '../../content/rewards.ts';
 import type { DailyAction } from '../../core/actions.ts';
@@ -24,7 +24,7 @@ import { applyDaily } from '../../core/systems/daily-actions.ts';
 import { poolDef } from '../../core/systems/daily.ts';
 import type { Granted } from '../../core/systems/reward.ts';
 import { usePlace } from '../adPlace.ts';
-import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
+import { sameView, useDispatchWith, useGame, useGameEvent, useGameEvents } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { grantedText, REWARD_ICON, rewardText } from '../rewards.ts';
 import { AdButton } from './AdButton.tsx';
@@ -96,9 +96,33 @@ function useDailyNews(): { readonly said: News | null; readonly coins: Coins } {
   return { said, coins };
 }
 
-/** What an event of this page credited (its coins fly). */
+/**
+ * The pysanky the calendar and the gift just credited (they fly no coins): one «+N» per batch — the ×2's
+ * `CalendarDoubled` carries the whole doubled amount, so it stands for its batch's `CalendarClaimed`.
+ */
+function usePysankyGain(): { readonly id: number; readonly n: number } | null {
+  const [gain, setGain] = useState<{ readonly id: number; readonly n: number } | null>(null);
+  useGameEvents((events) => {
+    let n = 0;
+    for (const e of events) {
+      if (e.type === 'CalendarDoubled') n = e.pysanky;
+      else if (
+        (e.type === 'CalendarClaimed' && !events.some((d) => d.type === 'CalendarDoubled')) ||
+        e.type === 'GiftReceived'
+      )
+        n += e.pysanky;
+    }
+    if (n > 0) setGain((prev) => ({ id: (prev?.id ?? 0) + 1, n }));
+  });
+  return gain;
+}
+
+/** What an event of this page credited (its coins fly; pysanky fly none — `usePysankyGain` shows them). */
 function grantedOf(e: GameEvent): readonly Granted[] {
   switch (e.type) {
+    case 'CalendarDoubled':
+    case 'GiftReceived':
+      return [{ currency: 'pysanky', amount: e.pysanky }];
     case 'DailyClaimed':
     case 'DailyBonusClaimed':
     case 'WeeklyChestOpened':
@@ -137,6 +161,7 @@ export function CalendarPage() {
   const daily = useDaily();
   const double = usePlace('calendarDouble');
   const { said } = useDailyNews();
+  const gain = usePysankyGain();
   const todayAmount = CALENDAR.pysanky[v.step] ?? 0;
   const today = text.t('reward.pysanky', { count: todayAmount });
   // «Без реклами» with its ×2 at hand: that one gold button is the claim.
@@ -144,8 +169,16 @@ export function CalendarPage() {
   return (
     <section className={styles.page} aria-label={text.t('ui.more.calendar')} tabIndex={-1} data-page="calendar">
       <p className={[styles.have, styles.pad].join(' ')} data-pysanky="">
-        <Icon id="pysanka" />
-        {text.t('ui.calendar.have', { count: text.num(pysanky) })}
+        {/* A gain remounts the counter (its hop) and the «+N» beside it; «менше руху»: no hop, the «+N» only fades. */}
+        <span key={gain?.id ?? 0} className={styles.count} data-hop={gain ? '' : undefined}>
+          <Icon id="pysanka" />
+          {text.t('ui.calendar.have', { count: text.num(pysanky) })}
+        </span>
+        {gain && (
+          <span key={gain.id} className={styles.gain} aria-hidden="true" data-gain="">
+            {text.t('ui.calendar.gain', { n: text.num(gain.n) })}
+          </span>
+        )}
       </p>
       <ol className={styles.cells} aria-label={text.t('ui.calendar.days')}>
         {v.cells.map((c, k) => {
@@ -230,12 +263,12 @@ function Gift() {
   const place = usePlace('gift');
   const titleId = useId();
   if (place.state.kind === 'hidden' && !place.failed) return null;
-  const reward = text.t('reward.pysanky', { count: 5 });
+  const reward = text.t('reward.pysanky', { count: ADS.placements.gift.reward.pysanky });
   return (
     <section className={styles.gift} aria-labelledby={titleId} data-gift="">
       <p id={titleId} className={styles.giftTitle}>
         <Icon id="pysanka" />
-        {text.t('ui.ads.gift.title')} · {reward}
+        {text.t('ui.ads.gift.heading', { reward })}
       </p>
       <p className={styles.quiet}>{text.t('ui.ads.gift.desc')}</p>
       <div className={styles.actions}>
@@ -386,7 +419,7 @@ function DailyLine({ i, coins }: { readonly i: number; readonly coins: Coins }) 
           {rerolls.left > 0 && (
             <button
               type="button"
-              className={styles.second}
+              className={[styles.second, styles.iconed].join(' ')}
               disabled={short}
               aria-label={text.t('ui.daily.rerollLabel', { title, count: rerolls.price })}
               aria-describedby={short ? shortId : undefined}

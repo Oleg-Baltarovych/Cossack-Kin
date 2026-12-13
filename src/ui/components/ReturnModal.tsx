@@ -12,14 +12,13 @@ import { raidSlotsView } from '../../core/raid-selectors.ts';
 import { returnNextView, type ReturnNextView } from '../../core/return-selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { formatReturnAt } from '../../i18n/index.ts';
-import { AD_PLACES, usePlacesReady } from '../adsHost.ts';
+import { AdSlot } from '../adsHost.ts';
 import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { regionName } from '../raidText.ts';
 import { useFlightOrigin } from './CoinFlight.tsx';
-import { LazySlot } from './LazySlot.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './ReturnModal.module.css';
@@ -96,7 +95,6 @@ function ReturnNext({ text, clockBack, onSich, claim, claimRef, raidsId }: NextP
   const next = useGame(returnNextView, sameNext);
   // «▶ ×2» (M8-08, a lazy chunk: shown only while an ad can show or «Без реклами» is owned); with «Без реклами» its
   // gold «Забрати ×2» takes the plain claim's place.
-  const ad = usePlacesReady();
   const [instant, setInstant] = useState(false);
   const leadRef = useRef<HTMLButtonElement>(null);
   const lead = onSich && next.lead === 'sich' ? onSich : null;
@@ -125,8 +123,8 @@ function ReturnNext({ text, clockBack, onSich, claim, claimRef, raidsId }: NextP
             {t('return.toSich')}
           </button>
         )}
-        {ad && <LazySlot of={AD_PLACES} props={{ place: 'return', onInstant: setInstant }} />}
-        {!(ad && instant) && (
+        <AdSlot place="return" onInstant={setInstant} />
+        {!instant && (
           <button
             ref={claimRef}
             type="button"

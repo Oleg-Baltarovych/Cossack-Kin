@@ -14,6 +14,8 @@ export interface Haptics {
   pulse(kind: HapticKind): void;
 }
 
+/** M8-08: a daily quest swapped for pysanky — a purchase pulse and an important save (autosave.ts). */
+export const DAY_SPENDS: readonly GameEvent['type'][] = ['DailyRerolled'];
 const BUY: ReadonlySet<GameEvent['type']> = new Set([
   'BuildingUpgraded',
   'SichUpgraded',
@@ -21,8 +23,7 @@ const BUY: ReadonlySet<GameEvent['type']> = new Set([
   'CultureBought',
   'HeroLevelled',
   'LegacyBought',
-  // M8-08: a daily quest swapped for pysanky.
-  'DailyRerolled',
+  ...DAY_SPENDS,
 ]);
 /**
  * The player's day-bound claims (M8-08): the calendar, the daily/weekly quests and their chest, any rewarded placement

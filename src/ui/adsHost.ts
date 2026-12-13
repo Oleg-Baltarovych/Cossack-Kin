@@ -2,9 +2,9 @@
 // placements read it (`ui/adPlace.ts`, lazy). Start code holds only the context and the one lazy chunk of the two
 // start-side places (the return window's «▶ ×2» and the fair row): the offers (`core/systems/ads.ts`), the service's
 // readiness and the buttons are lazy. A unit test without the context has no ads (every placement hidden).
-import { createContext, useEffect, useState } from 'react';
+import { createContext, createElement, useEffect, useState, type ReactElement } from 'react';
 import type { AdsService } from '../platform/ads.ts';
-import { retryable } from './components/LazySlot.tsx';
+import { LazySlot, retryable } from './components/LazySlot.tsx';
 import type { AdPlacesProps } from './components/AdButton.tsx';
 
 export const AdsContext = createContext<AdsService | null>(null);
@@ -19,7 +19,7 @@ export const AD_PLACES = retryable<AdPlacesProps>(() =>
  * loading line in a window's buttons — the «▶» comes a moment after the window, Q18). The chunk decides what shows:
  * nothing without ads or «Без реклами».
  */
-export function usePlacesReady(): boolean {
+function usePlacesReady(): boolean {
   const [, loaded] = useState(0);
   const ready = AD_PLACES.loaded() !== null;
   useEffect(() => {
@@ -29,4 +29,9 @@ export function usePlacesReady(): boolean {
       });
   }, [ready]);
   return ready;
+}
+
+/** A start-side place (the return window's «▶ ×2», the fair row's line): nothing until its chunk is here. */
+export function AdSlot(props: AdPlacesProps): ReactElement | null {
+  return usePlacesReady() ? createElement(LazySlot<AdPlacesProps>, { of: AD_PLACES, props }) : null;
 }

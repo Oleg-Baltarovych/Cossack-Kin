@@ -138,6 +138,7 @@
     "other": "Витягни {count} сіті"
   },
   "ui.calendar.have": "Писанок у тебе: {count}",
+  "ui.calendar.gain": "+{n}",
   "ui.calendar.closed": "Календар відкриється завтра: заходь щодня по писанки.",
   "ui.calendar.days": "Сім днів",
   "ui.calendar.day": "День {n}",

@@ -2,7 +2,7 @@
 // show; with «Без реклами» its instant words («Забрати ×2») and no «▶», gold where the host says so; capped or cooling
 // it stays, off (flat disabled), with the reason beside it in words — never by colour alone; the countdown runs on the
 // store's clock. Hidden (nothing rendered) when the placement offers nothing. After a failed show the line says «Реклама
-// недоступна, спробуй пізніше» (role=status); a dismissed one says nothing. Lazy: only lazy chunks import it.
+// недоступна, спробуй пізніше» (and an always-mounted status region says it); a dismissed one says nothing. Lazy: only lazy chunks import it.
 //
 // `AdPlaces` — the two placements whose hosts are start code (SPEC §4.3, §3.8): the return window's «▶ ×2» and the
 // fair building's row («Ярмарковий день»). This module is their lazy chunk (`AD_PLACES`, ui/adsHost.ts — one file with
@@ -19,6 +19,7 @@ import { countdownShown, formatCountdown } from '../../i18n/index.ts';
 import { usePlace, type Place } from '../adPlace.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
+import a11y from '../a11y.module.css';
 import raids from './Raids.module.css';
 import ret from './ReturnModal.module.css';
 import rows from './Rows.module.css';
@@ -65,9 +66,18 @@ export function AdButton({
 }: AdButtonProps) {
   const text = useText();
   const noteId = useId();
-  const { state, noAds, busy, failed } = place;
+  const { state, noAds, busy } = place;
+  // A failed show is the cause only while the offer itself is ready (or no ad is loaded now): a limit or a cooldown
+  // keeps its own words.
+  const failed = place.failed && (state.kind === 'ready' || state.kind === 'hidden');
+  const said = <Said failed={failed} />;
   if (state.kind === 'hidden' || (hideCapped && state.kind === 'capped'))
-    return failed ? <Note id={noteId} className={noteClass} failed /> : null;
+    return (
+      <>
+        {failed && <Note id={noteId} className={noteClass} failed />}
+        {said}
+      </>
+    );
   const off = state.kind !== 'ready' || busy;
   const visible = noAds ? (instant ?? words) : text.t('ui.ads.play', { what: words });
   const label = noAds ? visible : text.t('ui.ads.watchLabel', { what });
@@ -99,6 +109,7 @@ export function AdButton({
           {reason}
         </Note>
       )}
+      {said}
     </>
   );
 }
@@ -116,8 +127,18 @@ function Note({
 }) {
   const text = useText();
   return (
-    <span id={id} className={className} role={failed ? 'status' : undefined} data-ad-note="">
+    <span id={id} className={className} data-ad-note="">
       {failed ? text.t('ui.ads.unavailable') : children}
+    </span>
+  );
+}
+
+/** The failure's live region: always mounted (a region inserted with its text is not announced), its text swapped. */
+function Said({ failed }: { readonly failed: boolean }) {
+  const text = useText();
+  return (
+    <span className={a11y.srOnly} role="status">
+      {failed ? text.t('ui.ads.unavailable') : ''}
     </span>
   );
 }

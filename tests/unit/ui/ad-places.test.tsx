@@ -86,17 +86,23 @@ describe('a placement’s states (M8-08)', () => {
     expect(store.getState().stats.adsRewarded).toBe(1);
   });
 
-  it('one show at a time: a second press while an ad shows does nothing (every «▶» is off)', async () => {
+  it('one show at a time: another placement’s «▶» is off and shows nothing while an ad shows', async () => {
     let finish: (r: AdResult) => void = () => undefined;
     const ads = fakeAds({ hold: new Promise((r) => (finish = r)) });
     mount(daily(), ads, <CalendarPage />);
     const button = await doubleButton();
+    const gift = document.querySelector<HTMLButtonElement>('button[data-ad="gift"]');
+    expect(gift?.disabled).toBe(false);
     fireEvent.click(button);
+    // Another placement's «▶» while the first ad shows: off, and pressing it shows nothing (the flag is module-wide —
+    // a per-placement guard would let the gift's ad start over the calendar's).
+    await waitFor(() => {
+      expect(gift?.disabled).toBe(true);
+    });
+    if (gift) fireEvent.click(gift);
     fireEvent.click(button);
     expect(ads.show).toHaveBeenCalledTimes(1);
-    await waitFor(() => {
-      expect(button.hasAttribute('disabled')).toBe(true);
-    });
+    expect(ads.show).toHaveBeenCalledWith('calendarDouble');
     expect(button.getAttribute('aria-busy')).toBe('true');
     // Closed without a reward: the buttons come back (the show's flag is module-wide).
     await act(async () => {
@@ -160,9 +166,18 @@ describe('a placement’s states (M8-08)', () => {
     const ads = fakeAds({ result: 'failed' });
     const store = mount(daily(), ads, <CalendarPage />);
     const before = store.getState();
-    fireEvent.click(await doubleButton());
-    expect(await screen.findByText('Реклама недоступна, спробуй пізніше')).toBeTruthy();
-    expect(screen.getByText('Реклама недоступна, спробуй пізніше').getAttribute('role')).toBe('status');
+    const button = await doubleButton();
+    // The live region is there before the failure (an inserted region is not announced); only its words change.
+    const regions = screen.getAllByRole('status');
+    fireEvent.click(button);
+    const said = await waitFor(() => {
+      const r = screen.getAllByRole('status').find((e) => e.textContent === 'Реклама недоступна, спробуй пізніше');
+      expect(r).toBeDefined();
+      return r;
+    });
+    expect(regions).toContain(said);
+    // Seen too: the line under the button names the cause.
+    expect(screen.getAllByText('Реклама недоступна, спробуй пізніше')).toHaveLength(2);
     expect(store.getState().currencies.pysanky).toBe(before.currencies.pysanky);
     expect(store.getState().ads).toEqual(before.ads);
   });
@@ -227,5 +242,16 @@ describe('the return window’s «▶ ×2» (M8-08)', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText(/▶/)).toBeNull();
+  });
+
+  it('a calendar claim shows its pysanky: «+N» beside the counter, which hops (no coins fly for pysanky)', async () => {
+    const store = mount(daily(), fakeAds({ ready: false }), <CalendarPage />);
+    const before = store.getState().currencies.pysanky;
+    expect(document.querySelector('[data-gain]')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /^Забрати нагороду дня/u }));
+    const got = store.getState().currencies.pysanky - before;
+    expect(got).toBeGreaterThan(0);
+    expect(document.querySelector('[data-gain]')?.textContent).toBe(`+${String(got)}`);
+    expect(document.querySelector('[data-pysanky] [data-hop]')).not.toBeNull();
   });
 });

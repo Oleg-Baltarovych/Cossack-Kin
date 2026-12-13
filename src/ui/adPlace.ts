@@ -17,7 +17,7 @@ import { calendarDay } from '../core/systems/daily.ts';
 import type { AdsService } from '../platform/ads.ts';
 import { AdsContext } from './adsHost.ts';
 import { useFlightOrigin } from './components/CoinFlight.tsx';
-import { useDispatchWith, useGame } from './hooks/useGame.ts';
+import { sameView, useDispatchWith, useGame } from './hooks/useGame.ts';
 
 export type PlaceState =
   | { readonly kind: 'hidden' }
@@ -69,10 +69,15 @@ function availOf(ads: AdsService, p: AdPlacement): Avail {
   return ads.isReady(p) ? 'ads' : 'off';
 }
 
-/** The offer as a comparable key: `ready`, `capped`, `locked`, or `cooldown:<until>`. */
-function offerKey(s: GameState, p: AdPlacement, ref: number | undefined, ads: AdsService): string {
+const HIDDEN: PlaceState = { kind: 'hidden' };
+const READY: PlaceState = { kind: 'ready' };
+const CAPPED: PlaceState = { kind: 'capped' };
+
+/** Core's offer as the button's state (`locked` — nothing to act on — is hidden); compared by `sameView`. */
+function offerState(s: GameState, p: AdPlacement, ref: number | undefined, ads: AdsService): PlaceState {
   const o = adOffer(s, p, ref, s.time.lastSeen, ads.rights());
-  return o.kind === 'cooldown' ? `cooldown:${String(o.until)}` : o.kind;
+  if (o.kind === 'cooldown') return { kind: 'cooldown', until: o.until };
+  return o.kind === 'ready' ? READY : o.kind === 'capped' ? CAPPED : HIDDEN;
 }
 
 /** The game's second day or later (the calendar's gate, Q11): watched ads are offered from then (§4.5). */
@@ -84,23 +89,15 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
   const busy = useSyncExternalStore(onShowing, () => showing);
   const open = useGame(pastFirstDay);
   const select = useCallback(
-    (s: GameState) => (ads === null || avail === 'off' ? 'locked' : offerKey(s, placement, ref, ads)),
+    (s: GameState) => (ads === null || avail === 'off' ? HIDDEN : offerState(s, placement, ref, ads)),
     [ads, avail, placement, ref],
   );
-  const key = useGame(select);
+  const offer = useGame(select, sameView);
   const [failed, setFailed] = useState(false);
   const send = useDispatchWith();
   const withOrigin = useFlightOrigin();
   const shown = avail === 'noAds' || (avail === 'ads' && open);
-  const state: PlaceState = !shown
-    ? { kind: 'hidden' }
-    : key === 'ready'
-      ? { kind: 'ready' }
-      : key === 'capped'
-        ? { kind: 'capped' }
-        : key.startsWith('cooldown:')
-          ? { kind: 'cooldown', until: Number(key.slice('cooldown:'.length)) }
-          : { kind: 'hidden' };
+  const state = shown ? offer : HIDDEN;
   const run = (from: Element | null, then?: (events: readonly GameEvent[]) => void): void => {
     if (ads === null || showing) return;
     const grant = (proof: 'rewarded' | 'noAds'): void => {

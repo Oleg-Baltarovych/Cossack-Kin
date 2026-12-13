@@ -24,7 +24,7 @@
   "ui.ads.reroll.what": "another task instead of «{title}»",
   "ui.ads.calendar.what": "double today's reward",
   "ui.ads.weekly.what": "double the week's chest",
-  "ui.ads.gift.title": "Gift",
+  "ui.ads.gift.heading": "Gift · {reward}",
   "ui.ads.gift.desc": "Up to three a day, at least two hours apart.",
   "ui.ads.gift.open": "Open",
   "ui.ads.gift.what": "a gift, {reward}"

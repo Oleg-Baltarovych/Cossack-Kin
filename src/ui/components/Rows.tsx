@@ -13,10 +13,9 @@ import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import type { Big } from '../../core/big.ts';
 import type { UiIconId } from '../icons.ts';
-import { AD_PLACES, usePlacesReady } from '../adsHost.ts';
+import { AdSlot } from '../adsHost.ts';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
-import { LazySlot } from './LazySlot.tsx';
 import { ShortBy } from './ShortBy.tsx';
 import styles from './Rows.module.css';
 
@@ -230,13 +229,6 @@ interface BuildingRowProps<Id> {
   readonly nearest?: boolean;
 }
 
-const FAIR_PROPS = { place: 'fair' } as const;
-
-/** The fair day's line (M8-08): a lazy slot in the built fair's row; it shows while the fair runs or one can start. */
-function FairSlot() {
-  return usePlacesReady() ? <LazySlot of={AD_PLACES} props={FAIR_PROPS} /> : null;
-}
-
 export const FarmRow = memo(function FarmRow({
   id,
   mode,
@@ -280,7 +272,8 @@ export const FarmRow = memo(function FarmRow({
           )}
         </>
       }
-      extra={fair && v.level > 0 ? <FairSlot /> : null}
+      // The fair day's line (M8-08): a lazy slot in the built fair's row; it shows while the fair runs or one can start.
+      extra={fair && v.level > 0 ? <AdSlot place="fair" /> : null}
       note={blockText(text, v.blocked)}
       icon={short ? 'ducat' : undefined}
       live={short && nearest ? { price: v.price, currency: 'ducats' } : undefined}

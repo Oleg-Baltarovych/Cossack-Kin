@@ -32,10 +32,78 @@
   color: var(--ui-desc);
 }
 
-/* Seven days: four cells a row, the chest of day 7 two wide (360 holds four «День 1» words, not seven). */
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+}
+
+/* A gain (the calendar, its ×2, the gift): the counter's one hop, as a row turned affordable (Rows.module.css). */
+.count[data-hop] {
+  animation: hop var(--hop-ms) both;
+}
+
+@keyframes hop {
+  0% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  20% {
+    translate: 0 calc(-1 * var(--hop-y));
+    animation-timing-function: steps(1, end);
+  }
+  60% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  85%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+/* «+N» beside it: rises a little and fades, in whole steps (TapFeedback's float). */
+.gain {
+  color: var(--ui-gain);
+  animation: gain-up 900ms steps(9, end) forwards;
+}
+
+@keyframes gain-up {
+  0%,
+  60% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 calc(-6 * var(--px));
+    opacity: 0;
+  }
+}
+
+/* «Менше руху»: no hop, the «+N» fades where it stands. */
+:global([data-motion='reduced']) .count[data-hop] {
+  animation: none;
+}
+
+:global([data-motion='reduced']) .gain {
+  animation: gain-fade 900ms steps(3, end) forwards;
+}
+
+@keyframes gain-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Seven days, as many a row as hold the longest word («Сьогодні», 8 cells of the monospace font) with the cell's
+   padding and rim — three on 390 and 360, two with larger text on 360; the chest of day 7 a whole row. */
 .cells {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(calc(8ch + 10 * var(--px)), 1fr));
   gap: calc(4 * var(--px));
   margin: 0;
   padding: 0 calc(6 * var(--px));
@@ -48,7 +116,7 @@
   align-content: center;
   gap: calc(2 * var(--px));
   min-height: var(--tap, 44px);
-  padding: calc(3 * var(--px)) var(--px);
+  padding: calc(3 * var(--px)) calc(4 * var(--px));
   text-align: center;
   color: var(--ui-desc);
   background: var(--ui-disabled);
@@ -56,7 +124,7 @@
 }
 
 .cell:last-child {
-  grid-column: span 2;
+  grid-column: 1 / -1;
 }
 
 /* Taken this cycle: sunken, «Взято». */
@@ -126,6 +194,14 @@
   cursor: pointer;
 }
 
+/* A control with an icon before its words («🥚 Інше · 20»): 3 px between, as the price buttons. */
+.iconed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(3 * var(--px));
+}
+
 .claim:active:not(:disabled),
 .second:active:not(:disabled) {
   transform: translateY(var(--press-y));
@@ -191,7 +267,7 @@
 }
 
 /* The section titles stand in the rows' inset (the quest lines pad 6 px), not on the sheet's edge. */
-.heading {
+.section .heading {
   padding-inline: calc(6 * var(--px));
 }
 

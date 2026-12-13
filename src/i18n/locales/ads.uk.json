@@ -26,7 +26,7 @@
   "ui.ads.reroll.what": "інше завдання замість «{title}»",
   "ui.ads.calendar.what": "подвоїти нагороду дня",
   "ui.ads.weekly.what": "подвоїти скриню тижня",
-  "ui.ads.gift.title": "Дарунок",
+  "ui.ads.gift.heading": "Дарунок · {reward}",
   "ui.ads.gift.desc": "До трьох на день, щонайменше дві години між ними.",
   "ui.ads.gift.open": "Відкрити",
   "ui.ads.gift.what": "дарунок, {reward}"

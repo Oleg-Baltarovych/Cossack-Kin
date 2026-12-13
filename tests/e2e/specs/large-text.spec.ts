@@ -409,6 +409,37 @@ test.describe('UI-15 larger text: nothing cut', () => {
         expect(out).toEqual([]);
       });
     }
+
+  // M8-08: the calendar's cells hold their words («Сьогодні», «Взято», «Today») whole, both text sizes, every phone.
+  for (const lang of LANGS)
+    for (const text of TEXTS)
+      test(`«Календар»: every cell's words inside its rim (${lang}, ${text} text)`, async ({ page }) => {
+        await open(page, 'daily', lang, text);
+        const cal = await openMorePage(page, lang === 'uk' ? 'Ще' : 'More', lang === 'uk' ? 'Календар' : 'Calendar');
+        const out = await cal.evaluate((root) => {
+          const tol = 0.5;
+          const cut: string[] = [];
+          for (const cell of root.querySelectorAll<HTMLElement>('[data-cell]')) {
+            // The content box: inside the rim and the cell's own padding (a word on the rim reads as cut).
+            const r0 = cell.getBoundingClientRect();
+            const st = getComputedStyle(cell);
+            const b = {
+              left: r0.left + cell.clientLeft + parseFloat(st.paddingLeft) - 1,
+              right: r0.right - cell.clientLeft - parseFloat(st.paddingRight) + 1,
+            };
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+              const range = document.createRange();
+              range.selectNodeContents(n);
+              for (const r of range.getClientRects())
+                if (r.width > 0 && (r.left < b.left + 1 - tol || r.right > b.right - 1 + tol))
+                  cut.push(n.textContent ?? '');
+            }
+          }
+          return cut;
+        });
+        expect(out).toEqual([]);
+      });
 });
 
 test.describe('UI-15 larger text @screens', () => {
