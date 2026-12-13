@@ -6,8 +6,13 @@ apply plugin: 'com.android.application'
 def ADMOB_TEST_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
 def admobAppId = project.findProperty('admobAppId') ?: ADMOB_TEST_APP_ID
 gradle.taskGraph.whenReady { graph ->
-    if (admobAppId == ADMOB_TEST_APP_ID && graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
-        throw new GradleException('Release build without -PadmobAppId (the real AdMob app id; see .env.example)')
+    if (graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+        if (admobAppId == ADMOB_TEST_APP_ID) {
+            throw new GradleException('Release build without -PadmobAppId (the real AdMob app id; see .env.example)')
+        }
+        if (!(admobAppId ==~ /ca-app-pub-\d{16}~\d{10}/)) {
+            throw new GradleException('admobAppId is not an AdMob app id (ca-app-pub-<16 digits>~<10 digits>)')
+        }
     }
 }
 
