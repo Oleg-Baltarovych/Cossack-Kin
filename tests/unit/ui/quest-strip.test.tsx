@@ -151,8 +151,7 @@ describe('both quests on «Ще» (M2-25 review)', () => {
     fireEvent.click(count);
     expect(store.getState().quests.chores.n).toBe(before.quests.chores.n + 1);
     expect(store.getState().currencies.ducats.eq(before.currencies.ducats)).toBe(true);
-    // The chain/chore read-out is the region's first status (the daily/weekly sections have their own, M8-08).
-    expect(within(screen.getByRole('region', { name: 'Завдання' })).getAllByRole('status')[0]?.textContent).toBe('');
+    expect(within(screen.getByRole('region', { name: 'Завдання' })).getByRole('status').textContent).toBe('');
   });
 
   it('the limit note shows before the chore is done too (the warning comes first)', async () => {

@@ -78,7 +78,11 @@ test.describe('M8-08 daily and ads @screens', () => {
           .getByRole('list', { name: 'Сторінки «Ще»' })
           .getByRole('button', { name: 'Завдання', exact: true })
           .click();
-        const quests = page.getByRole('region', { name: 'Завдання', exact: true });
+        // The page: the story quests' region and, beside it, the «Щоденні» / «Тижневі» regions.
+        await expect(page.getByRole('region', { name: 'Завдання', exact: true })).toBeVisible();
+        const quests = page.locator('[data-page="quests"]');
+        await expect(quests.getByRole('region', { name: 'Щоденні' })).toBeVisible();
+        await expect(quests.getByRole('region', { name: 'Тижневі' })).toBeVisible();
         await expect(quests.locator('[data-daily]')).toBeVisible();
         await quests.locator('[data-daily]').scrollIntoViewIfNeeded();
         await shot(page, quests, `quests-daily-${ads}-${t}`);
