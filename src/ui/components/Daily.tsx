@@ -261,7 +261,7 @@ export function DailyWeekly() {
   return (
     <>
       <section className={styles.section} aria-labelledby={dailyId} data-daily="">
-        <SectionHeading id={dailyId} first>
+        <SectionHeading id={dailyId} className={styles.heading} first>
           {text.t('ui.daily.heading')}
         </SectionHeading>
         <ul className={q.list}>
@@ -272,7 +272,9 @@ export function DailyWeekly() {
         </ul>
       </section>
       <section className={styles.section} aria-labelledby={weeklyId} data-weekly="">
-        <SectionHeading id={weeklyId}>{text.t('ui.weekly.heading')}</SectionHeading>
+        <SectionHeading id={weeklyId} className={styles.heading}>
+          {text.t('ui.weekly.heading')}
+        </SectionHeading>
         <ul className={q.list}>
           {[0, 1, 2].map((i) => (
             <WeeklyLine key={i} i={i} />

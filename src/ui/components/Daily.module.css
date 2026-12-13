@@ -190,6 +190,11 @@
   display: grid;
 }
 
+/* The section titles stand in the rows' inset (the quest lines pad 6 px), not on the sheet's edge. */
+.heading {
+  padding-inline: calc(6 * var(--px));
+}
+
 .said {
   composes: srOnly from '../a11y.module.css';
 }
