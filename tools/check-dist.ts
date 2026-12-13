@@ -32,6 +32,12 @@ function* files(dir: string): Generator<string> {
   }
 }
 
+// The start scripts (index.html's entry chunks) get the start-only leak patterns too.
+const indexHtml = join(DIST, 'index.html');
+const startScripts = new Set(
+  existsSync(indexHtml) ? entryScripts(readFileSync(indexHtml, 'utf8')).map((p) => join(DIST, p)) : [],
+);
+
 let problems = 0;
 const assets: string[] = [];
 let scanned = 0;
@@ -51,7 +57,7 @@ for (const file of files(DIST)) {
   assets.push(relative(DIST, file).split(sep).join('/'));
   scanned += 1;
   if (extname(file) === '.js' || extname(file) === '.mjs') scripts += 1;
-  for (const leak of findLeaks(readFileSync(file, 'utf8'))) {
+  for (const leak of findLeaks(readFileSync(file, 'utf8'), { start: startScripts.has(file) })) {
     report(file, `${String(leak.index)} ${leak.what}: …${leak.context}…`);
   }
 }

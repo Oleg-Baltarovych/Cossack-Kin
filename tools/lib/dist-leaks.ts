@@ -43,11 +43,15 @@ export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
   // read("frames", …) (UI-06): the ui-frame review page is dev/test only.
   ['debug param key "frames"', /(["'`])frames\1/g],
   // An EMPTY `new URLSearchParams` reads no URL: @capacitor/core's web CapacitorHttp builds a form body with one (in
-  // the lazy native-ads chunk, M8-07). Any constructed from a value (`new URLSearchParams(e)`) is still a leak.
+  // the lazy native-ads chunk, M8-07) — allowed in lazy chunks only (`START_ONLY`). Any constructed from a value
+  // (`new URLSearchParams(e)`) or used as a value is a leak anywhere.
   [
     'URL query parsing (debug params)',
     /location\.search|(?<!new\s+)URLSearchParams|new\s+URLSearchParams(?!\s*(?:\(\s*\))?\s*[;,)])/g,
   ],
+  ['URL query parsing (debug params)', /\.searchParams\b/g],
+  // query.get("ads") of `?ads=off|ready|fail|noads` (M8-07): the web ads mock modes are dev/test only.
+  ['debug param key "ads"', /\.get\(\s*(["'`])ads\1\s*\)/g],
   ['debug param warning', /debug param/g],
   // window.__CK__ (render stats) and window.__CK_GAME__ (game state for e2e, M1-18).
   ['window.__CK__ debug handle', /__CK(?:_GAME)?__/g],
@@ -84,9 +88,15 @@ export function checkAtlasIndex(text: string): string[] {
     .map((e: unknown) => `atlases/index.json lists a dev/test-only or malformed atlas: ${JSON.stringify(e)}`);
 }
 
-export function findLeaks(text: string): Leak[] {
+/** Leaks only in a start script: lazy chunks may build an empty `URLSearchParams` (see FORBIDDEN). */
+export const START_ONLY: readonly (readonly [string, RegExp])[] = [
+  ['URL query object in a start chunk', /new\s+URLSearchParams/g],
+];
+
+/** `start`: the text is a start script (index.html loads it) — the `START_ONLY` patterns apply too. */
+export function findLeaks(text: string, { start = false }: { readonly start?: boolean } = {}): Leak[] {
   const leaks: Leak[] = [];
-  for (const [what, pattern] of FORBIDDEN) {
+  for (const [what, pattern] of start ? [...FORBIDDEN, ...START_ONLY] : FORBIDDEN) {
     for (const match of text.matchAll(pattern)) {
       const index = match.index;
       leaks.push({ what, index, context: text.slice(Math.max(0, index - 40), index + 40).replace(/\s+/g, ' ') });

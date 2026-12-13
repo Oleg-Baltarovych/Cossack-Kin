@@ -27,6 +27,9 @@ describe('findLeaks', () => {
     ['URLSearchParams', 'new URLSearchParams(e)', 'URL query parsing (debug params)'],
     ['URLSearchParams of the search', 'new URLSearchParams(location.search)', 'URL query parsing (debug params)'],
     ['URLSearchParams as a value', 'let Q=URLSearchParams,q=new Q(e)', 'URL query parsing (debug params)'],
+    ['URL searchParams', 'let t=new URL(location.href).searchParams', 'URL query parsing (debug params)'],
+    ['URL searchParams (minified)', 'n=e.searchParams.get(`x`)', 'URL query parsing (debug params)'],
+    ['ads param read', 'ads:a.find(e=>e===t.get(`ads`))??`off`', 'debug param key "ads"'],
     ['warn format', 'console.warn("debug param %s=%o is invalid; using default %o",e,t,n)', 'debug param warning'],
     ['debug handle', 'window.__CK__={stats:e,settings:t}', 'window.__CK__ debug handle'],
     ['game debug handle', 'window.__CK_GAME__={state:()=>e}', 'window.__CK__ debug handle'],
@@ -65,6 +68,7 @@ describe('findLeaks', () => {
       'let t=new URLSearchParams;for(let[n,r]of Object.entries(e))t.set(n,r)',
     ],
     ['empty URLSearchParams with parens', 'const t=new URLSearchParams();'],
+    ['ads as a property', 'ads:ph(n,e,`off`)'],
     // Pixi's bundled unsafe-eval probe after minification (never called: pixi.js/unsafe-eval replaces it).
     ['Pixi probe (minified)', 'try{E=Function(`param1`,`param2`,`param3`,`return param1[param2] === param3;`)'],
     [
@@ -276,5 +280,13 @@ describe('nativeInStart (ADR 021, M8-07)', () => {
     expect(
       nativeInStart('var ah=()=>globalThis.Capacitor,oh=e=>e?.isNativePlatform?.()===!0;import(`./admobNative-x.js`)'),
     ).toEqual([]);
+  });
+});
+
+describe('findLeaks in a start script (M8-07 review)', () => {
+  it('an empty URLSearchParams is a leak in a start script, not in a lazy chunk', () => {
+    const text = 'let t=new URLSearchParams;t.set(n,r)';
+    expect(findLeaks(text)).toEqual([]);
+    expect(findLeaks(text, { start: true }).map((l) => l.what)).toEqual(['URL query object in a start chunk']);
   });
 });

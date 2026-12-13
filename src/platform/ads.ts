@@ -47,7 +47,18 @@ export interface NativeBridge {
   isNativePlatform?: () => boolean;
 }
 
+// The cast: `Capacitor` is a global only the native shell injects (no typings without importing @capacitor/core,
+// which must stay out of the start); every member is optional and read through `?.`.
 export const nativeBridge = (): NativeBridge | undefined => (globalThis as { Capacitor?: NativeBridge }).Capacitor;
+
+/**
+ * `AdRights` from the save's entitlement cache (ADR 021: the rights while Play is out of reach). Until the Play check
+ * (M8-11) this is the only source; it is built here, never in UI or core.
+ */
+export const rightsFromCache =
+  (store: { getState(): { readonly purchases: { readonly cache: { readonly noAds: boolean } } } }) => (): AdRights => ({
+    noAds: store.getState().purchases.cache.noAds,
+  });
 
 export const isNative = (bridge: NativeBridge | undefined): boolean => bridge?.isNativePlatform?.() === true;
 

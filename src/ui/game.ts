@@ -4,7 +4,7 @@
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import { createInitialState, type GameState, type Lang } from '../core/state.ts';
 import { createStore, type GameStore } from '../core/store.ts';
-import { appAds, nativeBridge, type AdsMode, type AdsService } from '../platform/ads.ts';
+import { appAds, nativeBridge, rightsFromCache, type AdsMode, type AdsService } from '../platform/ads.ts';
 import { newSeed } from '../platform/loop.ts';
 import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
 import { bootGame, createSaver, type BootNotice, type RefusedBoot, type Saver } from '../platform/saves.ts';
@@ -132,9 +132,9 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
   };
 }
 
-/** Web vs native at runtime (ADR 021). Rights: the save's cache until the Play check (M8-11). */
+/** Web vs native at runtime (ADR 021). */
 function gameAds(store: GameStore, now: () => number, mode: AdsMode): AdsService {
-  const cache = () => ({ noAds: store.getState().purchases.cache.noAds });
+  const cache = rightsFromCache(store);
   return appAds(mode, cache, nativeBridge(), () =>
     import('../platform/admobNative.ts').then((m) => m.nativeAds(store, now, cache)),
   );

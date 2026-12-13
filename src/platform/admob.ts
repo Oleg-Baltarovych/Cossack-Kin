@@ -1,14 +1,18 @@
 // The AdMob adapter (plan M8-07, ADR 021, SPEC §4.3): one rewarded unit for every placement, over the subset of
 // `@capacitor-community/admob` it uses (`AdMobLike`, checked against the installed 8.5.x typings in admobNative.ts) —
 // so it runs on a fake plugin in unit tests. Lazy: only admobNative.ts imports it, and only on native.
-//   order    `prepare` → UMP consent info (+ the form when required) → `initialize` (once) → `prepareRewardVideoAd`.
-//            Nothing for a «Без реклами» owner (the SDK is never started, ADR 010) and nothing in the first session
-//            (Q13: no consent form in the onboarding) — `consentAllowed`.
-//   reward   `rewarded` only when the SDK's reward callback (`onRewardedVideoAdReward`) came during this show and the
-//            show ended; `REWARDED_AD_CANCELLED` (closed early, plugin ≥ 8.3.2) → `dismissed`; anything else → `failed`.
-import { AD_PLACEMENTS, type AdPlacement } from '../content/monetization.ts';
+//   order    `prepare` → UMP consent info (+ the form when required, at most once a session) → the listeners (once)
+//            → `initialize` (once) → `prepareRewardVideoAd`. Nothing for a «Без реклами» owner (the SDK is never
+//            started, ADR 010) and nothing in the first session (Q13: no consent form in the onboarding).
+//   reward   `rewarded` only when the SDK's reward callback (`onRewardedVideoAdReward`) came during THIS show: after
+//            the show resolved (grace `REWARD_GRACE_MS`), or before it rejected with anything — the SDK paid out, so
+//            the event, not the promise, is the proof. Otherwise `REWARDED_AD_CANCELLED` (closed early, plugin
+//            ≥ 8.3.2) → `dismissed`; anything else → `failed`.
+//   closing  8.5.x resolves the show at the reward, while the ad is still on screen: the next load waits for
+//            `onRewardedVideoAdDismissed` (or `CLOSE_WAIT_MS`), so no new ad loads under the one being watched.
+import { AD_PLACEMENTS } from '../content/monetization.ts';
 import type { GameStore } from '../core/store.ts';
-import { adOffer, type AdRights } from '../core/systems/ads.ts';
+import { adOffer, adRefs, type AdRights } from '../core/systems/ads.ts';
 import type { AdResult, AdsService } from './ads.ts';
 
 /** UMP's answer; the plugin's enums are these strings. */
@@ -31,9 +35,9 @@ export interface AdMobLike {
 
 export interface AdMobOptions {
   readonly unitId: string;
-  /** Google's test unit (dev, debug shell): requests are marked as test requests. */
+  /** Google's test unit (opt-in builds only, `adUnitConfig`): requests are marked as test requests. */
   readonly testing: boolean;
-  /** UMP debug geography (EEA = 1) for the device check of the consent form; never in a release. */
+  /** UMP debug geography (EEA = 1) for the device check of the consent form; opt-in builds only. */
   readonly debugGeography?: number;
   readonly rights: () => AdRights;
   /** Q13: false in the first session — no consent form, no SDK before the first return window. */
@@ -44,55 +48,99 @@ export interface AdMobOptions {
 
 /** After a failed consent or load, the next try waits this long (ms): no request storm on a bad network. */
 export const LOAD_RETRY_MS = 60_000;
-/** A show that ended before its reward callback arrived waits this long for it (ms), then counts as failed. */
+/** A show that resolved before its reward callback arrived waits this long for it (ms), then counts as failed. */
 export const REWARD_GRACE_MS = 1_000;
-const REWARD_EVENT = 'onRewardedVideoAdReward';
+/** A shown ad whose dismissal never arrives frees the adapter after this long (ms): never stuck without ads. */
+export const CLOSE_WAIT_MS = 120_000;
+export const REWARD_EVENT = 'onRewardedVideoAdReward';
+export const DISMISSED_EVENT = 'onRewardedVideoAdDismissed';
 const CANCELLED = 'REWARDED_AD_CANCELLED';
 
 export interface AdMobAds extends AdsService {
-  /** A placement became offerable: load the unit (consent and the SDK first). No-op when loading or loaded. */
+  /** A placement became offerable: load the unit (consent and the SDK first). No-op unless idle. */
   prepare(): void;
-  /** Nothing loaded and nothing on the way. */
+  /** Nothing loaded, nothing on the way, nothing on screen. */
   idle(): boolean;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+const errorCode = (error: unknown): unknown =>
+  typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+
 export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
-  let phase: 'idle' | 'busy' | 'loaded' | 'showing' = 'idle';
+  let phase: 'idle' | 'busy' | 'loaded' | 'showing' | 'closing' = 'idle';
   let started = false;
+  let formShown = false;
+  let listening: Promise<unknown> | null = null;
   let consent: ConsentInfo | null = null;
   let retryAt = 0;
-  // The reward callback of the current show; read through `earned()` — the listener sets it across the await.
+  // The reward callback of the current show; read through `earned()` — the listener sets it across an await.
   let rewarded = false;
   const earned = (): boolean => rewarded;
   let onReward: (() => void) | null = null;
-  const listeners = new Set<() => void>();
+  let onClosed: (() => void) | null = null;
+  const subscribers = new Set<() => void>();
   const set = (p: typeof phase): void => {
     phase = p;
-    for (const l of listeners) l();
+    for (const l of subscribers) l();
   };
+  const wait = o.wait ?? sleep;
   const geo = o.debugGeography === undefined ? {} : { debugGeography: o.debugGeography };
+
+  /** The two listeners, registered once for the page (a failed `initialize` never registers them again). */
+  function listen(): Promise<unknown> {
+    listening ??= Promise.all([
+      plugin.addListener(REWARD_EVENT, () => {
+        if (phase !== 'showing') return;
+        rewarded = true;
+        onReward?.();
+      }),
+      plugin.addListener(DISMISSED_EVENT, () => {
+        onClosed?.();
+      }),
+    ]).catch((error: unknown) => {
+      listening = null;
+      throw error;
+    });
+    return listening;
+  }
 
   async function start(): Promise<boolean> {
     if (started) return true;
     let info = await plugin.requestConsentInfo(geo);
-    if (info.status === 'REQUIRED' && info.isConsentFormAvailable === true) info = await plugin.showConsentForm();
+    // The form once a session: a player who closed it is not asked again on every retry.
+    if (info.status === 'REQUIRED' && info.isConsentFormAvailable === true && !formShown) {
+      formShown = true;
+      info = await plugin.showConsentForm();
+    }
     consent = info;
     if (!info.canRequestAds) return false;
-    await plugin.addListener(REWARD_EVENT, () => {
-      rewarded = true;
-      onReward?.();
-    });
+    await listen();
     await plugin.initialize();
     started = true;
     return true;
   }
 
-  const later = (): void => {
+  // A failed consent, listener, initialize or load: no «▶», the next `prepare` after the retry pause. The error
+  // itself is the plugin's (no fill, offline) and changes nothing here; dev builds show it.
+  const later = (error?: unknown): void => {
+    if (__CK_DEBUG__ && error !== undefined) console.warn('ads: load failed', error);
     retryAt = o.now() + LOAD_RETRY_MS;
     set('idle');
   };
+
+  /** After a shown ad: idle once it is dismissed (or `CLOSE_WAIT_MS` passed). */
+  function close(): void {
+    set('closing');
+    const done = (): void => {
+      if (phase !== 'closing') return;
+      onClosed = null;
+      set('idle');
+    };
+    onClosed = done;
+    void wait(CLOSE_WAIT_MS).then(done);
+  }
 
   return {
     prepare() {
@@ -113,24 +161,30 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
     isReady: () => phase === 'loaded' && !o.rights().noAds,
     async showRewarded(): Promise<AdResult> {
       if (phase !== 'loaded' || o.rights().noAds) return 'failed';
-      set('showing');
       rewarded = false;
+      set('showing');
+      let shown = false;
       try {
         await plugin.showRewardVideoAd();
+        shown = true;
         if (!earned())
           await Promise.race([
             new Promise<void>((r) => {
               onReward = r;
             }),
-            (o.wait ?? sleep)(REWARD_GRACE_MS),
+            wait(REWARD_GRACE_MS),
           ]);
         return earned() ? 'rewarded' : 'failed';
       } catch (error: unknown) {
-        const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-        return code === CANCELLED ? 'dismissed' : 'failed';
+        // The reward event came, then the show failed: the SDK paid out — the event is the proof (ADR 021).
+        if (earned()) return 'rewarded';
+        return errorCode(error) === CANCELLED ? 'dismissed' : 'failed';
       } finally {
         onReward = null;
-        set('idle');
+        rewarded = false;
+        // A resolved show may still be on screen (8.5.x resolves at the reward); a rejected one is closed or never was.
+        if (shown) close();
+        else set('idle');
       }
     },
     rights: () => o.rights(),
@@ -141,25 +195,18 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
       set(phase);
     },
     subscribe(l) {
-      listeners.add(l);
-      return () => listeners.delete(l);
+      subscribers.add(l);
+      return () => subscribers.delete(l);
     },
   };
-}
-
-/** The refs a placement can be offered on: raid slots, the three daily quests, or none. */
-function refsOf(state: ReturnType<GameStore['getState']>, p: AdPlacement): readonly (number | undefined)[] {
-  if (p === 'raidHurry' || p === 'raidDouble') return state.raids.slots.map((_, i) => i);
-  if (p === 'dailyReroll') return state.quests.daily.ids.map((_, i) => i);
-  return [undefined];
 }
 
 /** How often (ms of game clock) the watcher reads the offers while nothing is loaded. */
 export const OFFER_CHECK_MS = 5_000;
 
 /**
- * Preload (plan M8-07): while the adapter is idle, read core's offers at most every `OFFER_CHECK_MS`; any `ready`
- * placement → `prepare`. Returns the stop function.
+ * Preload (plan M8-07): while the adapter is idle and the player has no «Без реклами», read core's offers on store
+ * changes, at most every `OFFER_CHECK_MS`; any `ready` placement → `prepare`. Returns the stop function.
  */
 export function watchOffers(
   store: Pick<GameStore, 'getState' | 'subscribe'>,
@@ -170,12 +217,51 @@ export function watchOffers(
   const check = (): void => {
     const t = now();
     if (!ads.idle() || t < nextAt) return;
+    const rights = ads.rights();
+    if (rights.noAds) return;
     nextAt = t + OFFER_CHECK_MS;
     const s = store.getState();
-    const rights = ads.rights();
-    if (AD_PLACEMENTS.some((p) => refsOf(s, p).some((ref) => adOffer(s, p, ref, t, rights).kind === 'ready')))
+    if (AD_PLACEMENTS.some((p) => adRefs(s, p).some((ref) => adOffer(s, p, ref, t, rights).kind === 'ready')))
       ads.prepare();
   };
   check();
   return store.subscribe(check);
+}
+
+/** What the build gives the native ads (`import.meta.env`, read in admobNative.ts). */
+export interface AdUnitEnv {
+  /** The debug-shell opt-in (`VITE_ADMOB_TEST=1`, or a dev/test build): Google's test unit, test requests. */
+  readonly test: boolean;
+  /** `VITE_ADMOB_REWARDED_ID`: the real rewarded unit. */
+  readonly unit: string | undefined;
+  /** `VITE_UMP_DEBUG_GEOGRAPHY` — read only with the opt-in (compiled out without it). */
+  readonly geo: string | undefined;
+}
+
+export type AdUnitConfig =
+  | { readonly kind: 'on'; readonly unitId: string; readonly testing: boolean; readonly debugGeography?: number }
+  | { readonly kind: 'off'; readonly reason: string };
+
+/** Google's sample rewarded unit (developers.google.com/admob/android/test-ads): always test ads. */
+export const TEST_REWARDED_ID = 'ca-app-pub-3940256099942544/5224354917';
+const UNIT_ID = /^ca-app-pub-\d{16}\/\d{10}$/;
+/** UMP's `AdmobConsentDebugGeography.EEA`. */
+const EEA = 1;
+
+/**
+ * Release safety (M8-07 review): test ids and the UMP debug geography only with the explicit opt-in; a build without
+ * it needs a real unit id, else no ads at all (never Google's test unit in a release, never an empty id).
+ */
+export function adUnitConfig(env: AdUnitEnv): AdUnitConfig {
+  if (env.test)
+    return {
+      kind: 'on',
+      unitId: TEST_REWARDED_ID,
+      testing: true,
+      ...(env.geo === 'EEA' ? { debugGeography: EEA } : {}),
+    };
+  if (env.unit === undefined || env.unit === '') return { kind: 'off', reason: 'VITE_ADMOB_REWARDED_ID is not set' };
+  if (env.unit === TEST_REWARDED_ID) return { kind: 'off', reason: 'the test unit without VITE_ADMOB_TEST=1' };
+  if (!UNIT_ID.test(env.unit)) return { kind: 'off', reason: 'VITE_ADMOB_REWARDED_ID is not an AdMob unit id' };
+  return { kind: 'on', unitId: env.unit, testing: false };
 }
