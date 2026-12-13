@@ -327,7 +327,7 @@ function Line({
   const text = useText();
   const title = text.t(v.titleKey, { count: v.target });
   return (
-    <li className={q.line} data-quest={data} data-done={v.claimed ? '' : undefined}>
+    <li className={q.line} data-set={data} data-done={v.claimed ? '' : undefined}>
       <div className={q.text}>
         <span className={q.title}>
           <span className={q.socket}>
