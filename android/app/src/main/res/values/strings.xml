@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Козацький хутір</string>
+    <string name="title_activity_main">Козацький хутір</string>
+    <string name="package_name">com.cossackkin.game</string>
+    <string name="custom_url_scheme">com.cossackkin.game</string>
+</resources>
