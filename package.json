@@ -32,6 +32,7 @@
     "@capacitor/android": "8.6.3",
     "@capacitor/core": "8.6.3",
     "break_eternity.js": "2.2.2",
+    "capacitor-plugin-cdv-purchase": "13.20.0",
     "pixi.js": "8.23.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
