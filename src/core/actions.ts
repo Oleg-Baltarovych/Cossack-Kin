@@ -163,14 +163,7 @@ export type ShopAction =
 
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
 export type Action =
-  | CoreAction
-  | RaidAction
-  | CultureAction
-  | PrestigeAction
-  | NetsAction
-  | DailyAction
-  | AdAction
-  | ShopAction;
+  CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction | DailyAction | AdAction | ShopAction;
 
 export interface ActionResult {
   readonly state: GameState;
