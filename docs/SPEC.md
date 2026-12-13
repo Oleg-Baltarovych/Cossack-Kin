@@ -571,7 +571,7 @@ MVP (M4): герої Кошовий отаман, Кобзар, Характер
 - **SDK (ADR 021, перевірено 2026-12-10):** AdMob rewarded через `@capacitor-community/admob` лінії 8.x на Capacitor 8 (Q1; лінія 9.x — з Capacitor 9 у M9+), один rewarded-блок для всіх місць, адаптер вантажиться динамічно лише на native. Згода Google UMP — перед першим завантаженням реклами, не раніше S2 і ніколи для власника «Без реклами» (Q13); «Конфіденційність реклами» в налаштуваннях, коли UMP вимагає; аналітика поважає згоду (consent mode, M9).
 - **Web-збірка (prod, itch-демо; Q4):** `MockAds`/`MockStore` у режимі `off` — місця реклами сховані, у крамниці лише стоки за зароблені писанки й рядок «Покупки — у версії з Google Play». Сценарні моки (`?ads=`, `?store=`) — лише dev/test.
 - **Аудиторія:** не для дітей (Families policy не застосовується); IARC: шинок (згадка алкоголю), абстрактні походи, **внутрішньоігрові покупки**.
-- `AdsService` (§9.4): `AdMobAds`, `MockAds` у вебі й dev. Нагорода — **тільки** після колбеку `rewarded` або за активним правом `noAds`. Реклама не завантажилась → «Реклама недоступна, спробуй пізніше», нагороди немає.
+- `AdsService` (§9.4): `AdMobAds` (лінивий, лише native), `MockAds` у вебі й dev (prod — `off`). Як збудовано (M8-07): згода UMP і старт SDK — з першого готового місця після S1, форма згоди — щонайбільше раз за сесію; тестовий блок Google — лише з явним `VITE_ADMOB_TEST=1` (оболонка debug), без нього потрібен справжній id, інакше реклами нема. Нагорода — **тільки** після колбеку `rewarded` або за активним правом `noAds`. Реклама не завантажилась → «Реклама недоступна, спробуй пізніше», нагороди немає.
 
 ### 4.4 Покупки: техніка (деталі — §9.4, ADR 010)
 - **Google Play Billing** через `capacitor-plugin-cdv-purchase` (з `cordova-plugin-purchase` 13.20.x; MIT; з 13.17 — **Play Billing Library 9.0.0**; peer Capacitor 6–8; перевірено 2026-12-10, ADR 021). Дедлайни Play для нових застосунків і оновлень: PBL 7 — 31.08.2026 (минув), PBL 8 — 31.08.2027, PBL 9 — 31.08.2028. Відкинуто: Capawesome Purchases (платна ліцензія), RevenueCat (сторонній бекенд, комісія; запасний варіант).
@@ -916,7 +916,7 @@ cossack-kin/
 │  ├─ audio/  (synth.ts, songs/, sfx.ts, AudioManager.ts)
 │  ├─ platform/
 │  │  ├─ storage.ts         # Preferences / localStorage / IndexedDB
-│  │  ├─ ads.ts             # AdsService + AdMobAds + MockAds
+│  │  ├─ ads.ts             # AdsService + MockAds + вибір web/native; admob.ts + admobNative.ts — AdMobAds (лінивий)
 │  │  ├─ store.ts           # StoreService + PlayStore + MockStore (§4.4)
 │  │  ├─ analytics.ts
 │  │  ├─ notifications.ts
@@ -1073,11 +1073,16 @@ interface GameState {
 
 ### 9.4 Інтерфейси платформи
 ```ts
-interface AdsService {
-  init(): Promise<void>;                       // + UMP consent
-  isReady(p: AdPlacement): boolean;
+interface AdsService {                         // src/platform/ads.ts (M8-07); публічного init нема: згода UMP і старт SDK —
+                                               // ліниві, з першого готового місця після S1 і ніколи для `noAds` (Q13, ADR 021)
+  isReady(p: AdPlacement): boolean;            // «▶» лише тоді
   showRewarded(p: AdPlacement): Promise<'rewarded'|'dismissed'|'failed'>;
-}
+  rights(): AdRights;                          // { noAds } — єдине джерело `AdRights` (кеш сейва до перевірки Play, M8-11)
+  privacyOptionsRequired(): boolean;           // рядок «Конфіденційність реклами» в налаштуваннях (M8-08)
+  showPrivacyOptions(): Promise<void>;
+  subscribe(listener: () => void): () => void; // готовність змінилась
+}                                              // MockAds: `off` у web prod, `?ads=off|ready|fail|noads` у dev/test;
+                                               // AdMobAds (admob.ts + admobNative.ts) — лінивий чанк лише на native
 interface StorageService {                     // src/platform/storage.ts (M1): слоти замість одного рядка
   load(slot: 'a'|'b'): Promise<string|null>;   // null = порожньо; REJECT = не вдалося прочитати (≠ «нема збереження»)
   save(slot: 'a'|'b', data: string): Promise<void>;

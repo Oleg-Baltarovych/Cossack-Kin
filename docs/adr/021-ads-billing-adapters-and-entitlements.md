@@ -20,6 +20,8 @@
 - **Purchase protocol:** `PURCHASED` → core `grantPurchase { productId, tokenHash, purchaseTime }` (idempotent by `purchases.granted`; `tokenHash` = SHA-256 hex computed in platform) → `await saver.writeNow()` → `finish` (consume/acknowledge). `PENDING` grants nothing. Saving disabled → buying disabled. Boot (after the first frame): `owned()` → each unfinished purchase through the same path; `setEntitlements { noAds, starter, checkedAt }` from Play; a network failure keeps the cache. Import clears the cache. «Відновити покупки» re-runs the boot check (restores `noAds` and the starter cosmetics, never pysanky).
 - **Prices:** only `formattedPrice` from Play; no price literal in `src/`; a product without a price is not shown.
 
+- **As built (M8-07, review):** `AdsService` has no public `init` — consent and the SDK start lazily at the first offerable placement after the first session, never for `noAds`; the consent form at most once a session (retries only re-read the consent info); a failed consent/load retries after 60 s; `rewarded` needs the SDK reward event of that show (1 s grace after the show resolves); no new load until the shown ad is dismissed; Google's test unit, test requests and the UMP debug geography only with the explicit `VITE_ADMOB_TEST=1` opt-in (debug shell) — otherwise a real unit id or no ads; release Gradle tasks require a well-formed `admobAppId`.
+
 ## Alternatives considered
 - Capacitor 9 now — the billing plugin does not declare it yet; AdMob 9 is eight days old with an SDK switch.
 - RevenueCat — third-party backend and fee; Capawesome Purchases — paid licence (ADR 010).
