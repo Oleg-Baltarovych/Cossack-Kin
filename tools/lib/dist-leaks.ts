@@ -42,7 +42,12 @@ export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
   ['debug param key "lineup"', /(["'`])lineup\1/g],
   // read("frames", …) (UI-06): the ui-frame review page is dev/test only.
   ['debug param key "frames"', /(["'`])frames\1/g],
-  ['URL query parsing (debug params)', /location\.search|URLSearchParams/g],
+  // An EMPTY `new URLSearchParams` reads no URL: @capacitor/core's web CapacitorHttp builds a form body with one (in
+  // the lazy native-ads chunk, M8-07). Any constructed from a value (`new URLSearchParams(e)`) is still a leak.
+  [
+    'URL query parsing (debug params)',
+    /location\.search|(?<!new\s+)URLSearchParams|new\s+URLSearchParams(?!\s*(?:\(\s*\))?\s*[;,)])/g,
+  ],
   ['debug param warning', /debug param/g],
   // window.__CK__ (render stats) and window.__CK_GAME__ (game state for e2e, M1-18).
   ['window.__CK__ debug handle', /__CK(?:_GAME)?__/g],
@@ -109,6 +114,20 @@ export const PROD_START_CEILING_BYTES = 491_000;
  * its own: measured at the split (22 817 B, M8-04) + 2 KB. The migrations chunk has none (it loads once per version).
  */
 export const SAVE_GATE_CEILING_BYTES = 24_817;
+
+/**
+ * ADR 021 / M8-07: Capacitor and the AdMob plugin are a lazy chunk loaded only on native — never start code. Strings
+ * that survive minification: @capacitor/core's plugin registry and its built-in HTTP plugin, the AdMob reward event.
+ */
+const NATIVE_MARKERS: readonly (readonly [string, RegExp])[] = [
+  ['@capacitor/core', /registerPlugin|CapacitorHttp/],
+  ['@capacitor-community/admob', /onRewardedVideoAd|(["'`])AdMob/],
+];
+
+/** The native packages found in a start script's text (none expected). */
+export function nativeInStart(text: string): string[] {
+  return NATIVE_MARKERS.filter(([, re]) => re.test(text)).map(([name]) => `${name} in a start chunk (ADR 021: lazy)`);
+}
 
 const SAVE_CHUNKS = [
   ['save-gate', 'SAVE_GATE_CHUNK'],

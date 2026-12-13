@@ -46,6 +46,7 @@ import { maxCossacks, sichUnlocked } from '../../core/modifiers.ts';
 import { visualTiers, type VisualTiers } from '../../core/selectors.ts';
 import { applyOffline } from '../../core/offline.ts';
 import type { MockNotifications, PlannedNotification } from '../../platform/notifications.ts';
+import type { AdsMode } from '../../platform/ads.ts';
 import type { Prefs } from '../../platform/prefs.ts';
 import type { PrefsPatch, PrefsStore } from '../prefs.ts';
 import { isDebugMode } from '../../render/debug/modes.ts';
@@ -90,8 +91,11 @@ export interface GameDebug {
   readonly tier: number;
   /** `?land=<id>` (M5-14): the land of `fresh`, `rich` and `tiers`. */
   readonly land: VillageId;
+  /** `?ads=off|ready|fail|noads` (M8-07): the web ads mock; `off` (production's) when absent. */
+  readonly ads: AdsMode;
 }
 
+const ADS_MODES: readonly AdsMode[] = ['off', 'ready', 'fail', 'noads'];
 const TOP_TIER = TIER_LEVELS.farm.length;
 const NO_DEBUG: GameDebug = {
   preset: null,
@@ -101,6 +105,7 @@ const NO_DEBUG: GameDebug = {
   lang: null,
   tier: TOP_TIER,
   land: 'khortytsia',
+  ads: 'off',
 };
 
 export function parseGameDebug(search: string, mode: string): GameDebug {
@@ -126,6 +131,7 @@ export function parseGameDebug(search: string, mode: string): GameDebug {
     lang,
     tier: tier ?? TOP_TIER,
     land: render.land ?? 'khortytsia',
+    ads: ADS_MODES.find((m) => m === query.get('ads')) ?? 'off',
   };
 }
 

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VillageId } from '../../../src/content/lands.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
+import { mockAds } from '../../../src/platform/ads.ts';
 import { mockNotifications } from '../../../src/platform/notifications.ts';
 import type { Saver } from '../../../src/platform/saves.ts';
 import { App } from '../../../src/ui/App.tsx';
@@ -75,6 +76,7 @@ function mount(state: GameState): GameStore {
         saver,
         notifications: mockNotifications(),
         notice: 'none',
+        ads: mockAds('off', () => ({ noAds: false })),
       }}
     />,
   );
