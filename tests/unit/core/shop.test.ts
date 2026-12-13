@@ -3,12 +3,12 @@
 // (`buyCosmetic` a set, `equipCosmetic` per slot), Play purchases (`grantPurchase`: once per token hash, a
 // non-consumable once per product; `setEntitlements`: the cache, the starter cosmetics). Every state a step leaves
 // passes the save gate; an import clears the entitlement cache; resettling carries the shop and the purchases.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import {
-  ADS,
   COSMETIC_SETS,
   PRODUCTS,
   PURCHASES_GRANTED_MAX,
@@ -22,6 +22,7 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { foldSources, modifierSources, steadyModifiers } from '../../../src/core/modifiers.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
 import { exportSave } from '../../../src/core/save/export.ts';
+import { chooseSave } from '../../../src/core/save/load.ts';
 import { importSave } from '../../../src/core/save/decode.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
@@ -284,10 +285,16 @@ describe('grantPurchase (ADR 021: once per token hash)', () => {
   });
 
   it('refuses a malformed token hash or an unknown product', () => {
-    for (const tokenHash of ['', hash(1).toUpperCase().replace('0', 'A'), hash(1).slice(1), `${hash(1)}0`, 'g'.repeat(64)])
-      expect(rejected(run(fresh(), { type: 'grantPurchase', productId: 'basketS', tokenHash, purchaseTime: T0 }).events)).toBe(
-        'range',
-      );
+    for (const tokenHash of [
+      '',
+      hash(1).toUpperCase().replace('0', 'A'),
+      hash(1).slice(1),
+      `${hash(1)}0`,
+      'g'.repeat(64),
+    ])
+      expect(
+        rejected(run(fresh(), { type: 'grantPurchase', productId: 'basketS', tokenHash, purchaseTime: T0 }).events),
+      ).toBe('range');
     const unknown = { type: 'grantPurchase', productId: 'basketXL', tokenHash: hash(1), purchaseTime: T0 };
     expect(rejected(run(fresh(), unknown as unknown as ShopAction).events)).toBe('range'); // a malformed dispatch
   });
@@ -307,9 +314,7 @@ describe('setEntitlements (Play at each start; the save keeps a cache)', () => {
     const s = fresh();
     const r = run(s, { type: 'setEntitlements', noAds: true, starter: false }, T0 + MIN);
     expect(r.state.purchases.cache).toEqual({ noAds: true, starter: false, checkedAt: T0 + MIN });
-    expect(of(r.events, 'EntitlementsChanged')).toEqual([
-      { type: 'EntitlementsChanged', noAds: true, starter: false },
-    ]);
+    expect(of(r.events, 'EntitlementsChanged')).toEqual([{ type: 'EntitlementsChanged', noAds: true, starter: false }]);
     const same = run(r.state, { type: 'setEntitlements', noAds: true, starter: false }, T0 + 2 * MIN);
     expect(same.state.purchases.cache.checkedAt).toBe(T0 + 2 * MIN);
     expect(of(same.events, 'EntitlementsChanged')).toEqual([]);
@@ -380,6 +385,30 @@ describe('the save around the shop', () => {
     const moved = applyPrestige(s, { type: 'resettle' }, s.time.lastSeen).state;
     expect(rejected(run(moved, { type: 'buyCosmetic', set: 'velykyi-luh' }).events)).toBeUndefined();
     expect(rejected(run(moved, { type: 'buyCosmetic', set: 'khortytsia' }).events)).toBeUndefined();
-    expect(ADS.dailyTotal).toBeGreaterThan(0);
+  });
+});
+
+describe('the shop fixture (M8-10)', () => {
+  it('v8-shop.json (captured: seed 7, 8 days, then the shop through the real actions) loads with its purchases', () => {
+    const boot = chooseSave(readFileSync('tests/fixtures/saves/v8-shop.json', 'utf8').trim(), null, null);
+    if (boot.kind !== 'loaded') throw new Error(boot.kind);
+    const s = boot.state;
+    expect(openSlotCount(s)).toBe(SINKS.raidSlot.grant.slots);
+    expect(s.shop.owned).toEqual(
+      expect.arrayContaining(['raidSlot', 'offlineHour.1', ...COSMETIC_SETS.khortytsia.items]),
+    );
+    expect(s.shop.equipped).toEqual({ windmill: 'khortytsia.windmill', house: 'starter.rushnyk' });
+    expect(s.shop.sinks.counts).toEqual({ tailwind: 1 });
+    expect(s.purchases.granted).toHaveLength(2);
+    expect(s.purchases.cache).toMatchObject({ noAds: false, starter: true });
+    expect(s.stats.pysankyEarned - s.stats.pysankySpent).toBe(s.currencies.pysanky);
+    // A token the fixture holds grants nothing again.
+    const token = s.purchases.granted[0] ?? '';
+    const again = applyShop(
+      s,
+      { type: 'grantPurchase', productId: 'basketL', tokenHash: token, purchaseTime: T0 },
+      s.time.lastSeen,
+    );
+    expect(again.state).toEqual(s);
   });
 });
