@@ -3,17 +3,17 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-12 (M8-06: rewarded ads in core, on its branch).
+> Last updated: 2026-12-13 (M8-07: Capacitor 8 + Android debug shell, `AdsService`, on its branch).
 
 ## 1. Status
-- **M5 (Краї і престиж) accepted (M5-23, qa-lead 2026-12-10)** with one condition: the owner's manual web check (also M4.5's) and the phone fps/cold-start check. Plan `docs/plans/2026-12-04-m5-lands-prestige.md` (deferred items: «Відкладено після M5», under M5-22). Built: land registry, land 2 «Великий Луг» (nets, water, flood, island Sich), Bloom → resettle → regalia → legacy tree, lands of the kin, save v6, lazy action groups (ADR 020), «Край», «Сіті», land view. Owner 2026-12-10: «40/0» after a move — shortage mark, no start food; flood stays at catch 85; AC 8 wording: «Вивчити»/«Поставити»/«Витягти» are wood with a 1-px gold rim (SPEC §6.1).
-- **Budgets:** prod start 469 397 B after M8-06b (−3; `save-gate` 23 001, `save-migrations` 6 716); 469 400 after M8-06; M8-04 moved the save-reading code to lazy `save-gate` (≈ 23 KB, ceiling `SAVE_GATE_CEILING_BYTES` 24 817) and `save-migrations`; ceiling 491 000, M8 target ≤ 487 000. `pnpm balance --check` green — seeds 1/2/3: land 1 5/5/5 d, land 2 7/7/7 d (ratio 1.4), 60 days ≈ 3.4 s CPU. Land-2 days are session-quantized (±0.5 d); bot blind spots in SPEC §12.3.
-- **Earlier:** M0, M-ART, M1, M2a done; M2 accepted with open items (phone fps, cold start — plan M2-29); M3 accepted with open items (M3-20); M4 accepted with open items (M4-19, «Відкладено після M4»); M4.5 accepted 2026-12-04 (ADR 014/016/017).
-- **M8 🚧 (monetization + daily calendar/daily+weekly quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md` approved 2026-12-10 (Q1–Q18 defaults; Android debug shell in M8); M8-01…06 merged (SPEC, ADR 021–024; raid/culture actions lazy; content; save v7 + lazy save code; refused save; calendar, daily/weekly quests; ads core); M8-06b save v8 (`ads.at`, ADR 022 am. 1) on `feat/m8-06b-save-v8`. Then M7 and the rest of M6.
+- **M5 (Краї і престиж) accepted (M5-23, qa-lead 2026-12-10)** with one condition: the owner's manual web check (also M4.5's) and the phone fps/cold-start check. Plan `docs/plans/2026-12-04-m5-lands-prestige.md` (deferred items: «Відкладено після M5», under M5-22). Built: see §3.
+- **Budgets:** prod start 469 711 B after M8-07 (+314; `save-gate` 23 020, `save-migrations` 6 716, lazy `admobNative` 16.9 KB); save code lazy since M8-04 (gate ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 target ≤ 487 000. `pnpm balance --check` green — seeds 1/2/3: land 1 5/5/5 d, land 2 7/7/7 d (ratio 1.4), 60 days ≈ 3.4 s CPU. Land-2 days are session-quantized (±0.5 d); bot blind spots in SPEC §12.3.
+- **Earlier:** M0, M-ART, M1, M2a done; M2/M3/M4 accepted with open items (M2-29 phone fps + cold start, M3-20, M4-19); M4.5 accepted 2026-12-04.
+- **M8 🚧 (monetization + daily calendar/daily+weekly quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md` approved 2026-12-10 (Q1–Q18 defaults; Android debug shell in M8); M8-01…06 merged (SPEC, ADR 021–024; raid/culture actions lazy; content; save v7 + lazy save code; refused save; calendar, daily/weekly quests; ads core); M8-06b save v8 (`ads.at`, ADR 022 am. 1); M8-07 Capacitor 8.6.3 + AdMob 8.5.1, `android/` debug shell, `AdsService` on `feat/m8-07-android-ads`. Then M7 and the rest of M6.
 - **Order (owner's MVP):** M8, then M7 and the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
 
 ## 2. Repo map
-Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
+Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
 ```
 src/
   core/      pure logic: big, rng, state (GameState v8; gate in save/gate.ts), levels, economy, modifiers (modifierSources → fold),
@@ -33,7 +33,8 @@ src/
              pageWindow, alerts.ts (`AlertSource`s: raids, nets), resettleRows.ts (lazy), debug/{gameDebug,loader}
   platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab,
              chunkReload, notifications (mock; one planner over `AlertSource`s), haptics (`byPlayer` only), analytics (mock, lazy,
-             debug only), back, transfer + refusedSave (lazy); planned: ads, Capacitor
+             debug only), back, transfer + refusedSave (lazy), ads (`AdsService`, `MockAds`, runtime web/native pick),
+             admob + admobNative (lazy, native only: UMP → init → load, offer watcher)
   audio/     empty until M7
   i18n/      index.ts (t, formatBig, formatDuration, `loadLang`, `addStrings`), lands.ts (`loadLandStrings`), locales/{uk,en}.json,
              settings.*, area tables `<area>.{uk,en}.json` via areas/{raids,culture,about,prestige,land.velykyi-luh,daily,shop}.ts
@@ -46,7 +47,7 @@ tests/       unit/{core,content,render,tools,ui,i18n,lint,e2e-helpers} · e2e/sp
              fixtures/saves/v1–v8.json + v6-land2.json (immutable) · fixtures/golden
 docs/        SPEC.md · SPEC-REVIEW.md · CONTEXT.md · AI-WORKFLOW.md · adr/ · plans/ · art/ (ART-BIBLE, palette, LICENSES)
 .claude/     rules/ · agents/ · skills/ · hooks/ (guard-paths, core-purity, format)
-android/ ios/  Capacitor shells: android/ (debug, internal testing) in M8-07, release in M9; ios/ after Android
+android/     Capacitor 8 shell (debug, M8-07; generated by `cap add`, stock .gitignore); release in M9 · ios/ after Android
 ```
 Commands: see `CLAUDE.md` «Commands» (single source).
 
@@ -63,7 +64,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | lands & prestige: registry, land 2 (nets, water, flood, island Sich), Bloom, resettle, regalia, legacy tree, lands of the kin, save v6, «Край», «Сіті», land view | M5 | ✅ accepted M5-23 — `content/lands.ts`, `villages/velykyi-luh*`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets{,-actions}.ts`, `auto-buy.ts`, `kray-selectors.ts`, `land-view.ts`, `render/world.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx`, bot `legacy-policy.ts`; SPEC §3.6/§3.7 «Як збудовано в M5» |
 | meta: achievements, stork, real notifications, weather/seasons, news, visitors (daily calendar/quests moved to M8) | M6 | — |
 | audio | M7 | — |
-| daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | 🚧 M8-01…04b done — `content/monetization.ts`, pools + `CALENDAR` in `quests.ts`, save v7/v8 (migrations 006/007, save code lazy ADR 023/024); M8-05 core: `systems/{day-roll,daily,daily-actions,spend}.ts`, `daily-selectors.ts`; M8-06 ads core: `systems/ads.ts`, fair day (`fairMultAt`, `advance` cut) |
+| daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | 🚧 M8-01…04b done — `content/monetization.ts`, pools + `CALENDAR` in `quests.ts`, save v7/v8 (migrations 006/007, save code lazy ADR 023/024); M8-05 core: `systems/{day-roll,daily,daily-actions,spend}.ts`, `daily-selectors.ts`; M8-06 ads core: `systems/ads.ts`, fair day (`fairMultAt`, `advance` cut); M8-07 `platform/{ads,admob,admobNative}.ts`, `android/` |
 | polish, en, a11y, Android release | M9 | — |
 Legend: — not started · 🚧 in progress · ✅ done.
 
@@ -96,10 +97,11 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **`?freeze` ignores saves** (a frozen game is fresh/preset): reload/save flows use `page.clock.setFixedTime` + a save built in Node (`presetState`/`encodeSave`), seeded once (sessionStorage guard).
 - **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`. `document.body.dataset.ready` = `"1"` after the first frame, `"error"` on a failed atlas load.
 - **DOM pixel snap (UI-06):** icons and nine-slices share one layout watcher (`ui/hooks/observeLayout.ts`). `frameSnap` is measured on emulated DSF only — re-check on Android WebView (M9) and WKWebView. A box with a repeated piece has an even logical width (`repeatFits`).
-- **Cold start (ADR 023, opt-in):** `PERF=1 COLD_LABEL=<label> pnpm e2e --grep "cold start" --project 390x844@3 --workers=1` → `reports/perf/<date>/cold-start.md` (fresh / v7 / v6 boot, CPU ×4, new context per run). Laptop runs drift ×1.3 between sessions: compare builds only interleaved in one session (two `dist-*` dirs served in turn on :4317).
+- **Cold start (ADR 023, opt-in):** `PERF=1 COLD_LABEL=<label> pnpm e2e --grep "cold start" --project 390x844@3 --workers=1` → `reports/perf/<date>/cold-start.md`. Laptop runs drift ×1.3 between sessions: compare builds only interleaved in one session.
+- **Android shell (M8-07):** `pnpm build && pnpm exec cap sync android`, then `cd android && ./gradlew assembleDebug` (needs JDK 21 + Android SDK 36; not on the dev laptop yet). AdMob app id: Gradle `-PadmobAppId` (a release task fails without it; debug = Google's test id); rewarded unit `VITE_ADMOB_REWARDED_ID` in `.env.production.local` (unset = test unit); `VITE_UMP_DEBUG_GEOGRAPHY=EEA` for the consent check. Web ads: `?ads=off|ready|fail|noads` (dev/test; prod always `off`).
 - **Agents and skills** load only when the Claude Code session starts in this folder.
 - **CI shape:** push/PR → «Check, build» (typecheck → test → lint → format:check → sprites → build → `pnpm security`), «Secret scan (gitleaks)», «e2e (functional)» (no `@screens|@perf`; skipped for docs-only). `e2e-full` (7 jobs incl. `@screens`; 412 as 2 shards) nightly at 02:00 UTC if main changed, and on dispatch. Artifact `e2e-reports` (7 days).
-- **Culture and «Край» dots are derived:** a skipped rank-0 node keeps «Культура» lit while affordable; «Край» lights only for a reason bit not yet seen on the open tab this session (UI memory) — a persisted `seen` would be a save change.
+- **Culture and «Край» dots are derived** (UI memory for «Край»): a persisted `seen` would be a save change.
 - **Screenshot baselines (Linux only):** compared only on Linux, under `tests/e2e/__screenshots__/`. Regenerate: Actions → CI → Run workflow (branch, `update_snapshots`) → download every `screenshot-baselines-*` artifact → per file take the one copy that differs from the branch's base (`main`, not `HEAD`); never copy the artifacts over each other in turn (each shard holds the WHOLE folder; the last would revert the others, M5-15); stop if two shards differ → review → commit. With no PNG committed the run uses `--ignore-snapshots`.
 
 ## 7. SPEC index (`docs/SPEC.md`)
