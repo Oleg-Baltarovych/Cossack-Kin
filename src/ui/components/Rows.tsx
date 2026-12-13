@@ -13,6 +13,7 @@ import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import type { Big } from '../../core/big.ts';
 import type { UiIconId } from '../icons.ts';
+import { AdSlot } from '../adsHost.ts';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import { ShortBy } from './ShortBy.tsx';
@@ -74,6 +75,8 @@ interface RowProps {
   readonly level: string;
   /** The row's second line; null shows none (a closed row: its condition is the note). */
   readonly info: ReactNode | null;
+  /** A line under the info (the fair building's «Ярмарковий день», M8-08). */
+  readonly extra?: ReactNode;
   /** Why the button is off (null = it is on). */
   readonly note: string | null;
   readonly tone?: Tone;
@@ -115,6 +118,7 @@ function Row({
   name,
   level,
   info,
+  extra,
   note,
   tone = 'quiet',
   icon,
@@ -159,6 +163,7 @@ function Row({
           <span className={styles.level}>{level}</span>
         </p>
         {info !== null && <div className={styles.info}>{info}</div>}
+        {extra}
         {note !== null && (
           <p
             id={noteId}
@@ -231,9 +236,12 @@ export const FarmRow = memo(function FarmRow({
   current = false,
   nearest = false,
   best = false,
+  fair = false,
 }: BuildingRowProps<BuildingId> & {
   /** The row under «Найвигідніше» (core `bestBuy` for the picker's mode; the list says which). */
   readonly best?: boolean;
+  /** The land's fair building (`LandDef.fairBuilding`): its row carries the fair day's line. */
+  readonly fair?: boolean;
 }) {
   const select = useCallback((s: GameState) => farmRowView(s, id, mode), [id, mode]);
   const v = useGame(select, sameView);
@@ -264,6 +272,8 @@ export const FarmRow = memo(function FarmRow({
           )}
         </>
       }
+      // The fair day's line (M8-08): a lazy slot in the built fair's row; it shows while the fair runs or one can start.
+      extra={fair && v.level > 0 ? <AdSlot place="fair" /> : null}
       note={blockText(text, v.blocked)}
       icon={short ? 'ducat' : undefined}
       live={short && nearest ? { price: v.price, currency: 'ducats' } : undefined}

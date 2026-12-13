@@ -110,10 +110,14 @@ test.describe('UI-11 «Ще» menu', () => {
     await moreTab(page).click();
     await expect(moreMenu(page)).toBeVisible();
     await expect(moreBack(page)).toHaveCount(0);
-    // Claimed on the page: the dot goes from the entry too.
+    // Claimed on the page: the dot goes from the entry too — the chain's reward and every waiting daily/weekly one
+    // (M8-08: the entry's dot counts both).
     await quests().click();
-    const tasks = page.getByRole('region', { name: 'Завдання' });
-    await tasks.getByRole('button', { name: /^Забрати/ }).click();
+    // The whole page: the story quests' region and the «Щоденні» / «Тижневі» regions beside it.
+    const tasks = page.locator('[data-page="quests"]');
+    await expect(tasks.getByRole('region', { name: 'Тижневі' })).toBeVisible();
+    const waiting = tasks.getByRole('button', { name: /^(Забрати|Відмітити|Відкрити)/u });
+    while ((await waiting.count()) > 0) await waiting.first().click();
     await moreBack(page).click();
     await expect(quests().locator('[data-dot]')).toHaveCount(0);
   });

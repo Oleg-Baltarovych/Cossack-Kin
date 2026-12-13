@@ -4,6 +4,7 @@
 // A replaced state (an import or a reset, UI-05) is written at once too. Pausing the page saves (lifecycle.ts `onPause`).
 import type { GameEvent } from '../core/events.ts';
 import type { GameStore } from '../core/store.ts';
+import { DAY_CLAIMS, DAY_SPENDS } from './haptics.ts';
 import type { Saver } from './saves.ts';
 
 /** SPEC §9.5: every 10 s. */
@@ -23,6 +24,9 @@ const IMPORTANT: ReadonlySet<GameEvent['type']> = new Set([
   'TributeClaimed',
   'NetsSet',
   'NetsHauled',
+  // M8-08: the day-bound claims (haptics.ts) and a reroll paid in pysanky.
+  ...DAY_CLAIMS,
+  ...DAY_SPENDS,
 ]);
 
 /** Starts saving `store` through `saver`; returns the stop function. */

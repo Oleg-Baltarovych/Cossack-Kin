@@ -260,3 +260,19 @@
   outline: calc(2 * var(--px)) solid var(--ui-focus);
   outline-offset: var(--px);
 }
+
+/* The «▶ ×2» while it cannot show yet (a limit, the 30-s wait): the off recipe, its reason as a line under the row
+   (M8-08). */
+.lead:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+  cursor: default;
+  transform: none;
+}
+
+.adNote {
+  flex: 1 1 100%;
+  color: var(--ui-body);
+}

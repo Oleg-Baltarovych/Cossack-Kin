@@ -438,3 +438,23 @@
 .rate {
   white-space: nowrap;
 }
+
+/* The fair building's row (M8-08): «Ярмарковий день: дохід ×2 ще 25 хвилин» and its «▶ +30 хвилин», wrapping under
+   each other when narrow; a reason (limit, wait, «Реклама недоступна») as a line under both. */
+.fair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(3 * var(--px)) calc(6 * var(--px));
+  color: var(--ui-gain);
+}
+
+.fair > span:first-child {
+  flex: 1 1 auto;
+  min-width: min-content;
+}
+
+.fairNote {
+  flex: 1 1 100%;
+  color: var(--ui-calm);
+}

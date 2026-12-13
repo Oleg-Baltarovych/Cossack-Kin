@@ -33,3 +33,6 @@
 - Positive: a paid item is granted exactly once across repeats, PENDING and kills; refunds revoke `noAds` at the next online start; nothing native touches the start bundle.
 - Negative / trade-offs: device checks depend on the owner's Play Console/AdMob setup; consumable refunds stay undetected (accepted in ADR 010); a rewarded ad watched just before a kill is lost (no server-side verification).
 - Follow-ups: verify the UMP method names from the installed typings (M8-07); take the billing plugin's next release if it ships the «`finish()` hang without connection» fix, else a timeout in `PlayStore`; Capacitor 9 and `@capacitor/app` in M9; Data safety / IARC / privacy-policy drafts (M8-17).
+
+## Amendments
+- 2026-12-13 (owner, M8-08): the first ad offer comes from game day 2 — the calendar's gate (`CALENDAR.opensOnGameDay`), not «the second return window» (SPEC §4.5 before): an exact count of return windows would need a new save field, while the game day is already persisted. «Без реклами» is not gated.

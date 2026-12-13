@@ -90,5 +90,39 @@
   "quest.weekly.hauls20.title": {
     "one": "Haul in {count} net",
     "other": "Haul in {count} nets"
-  }
+  },
+  "ui.calendar.have": "Your pysanky: {count}",
+  "ui.calendar.gain": "+{n}",
+  "ui.calendar.closed": "The calendar opens tomorrow: come back every day for pysanky.",
+  "ui.calendar.days": "Seven days",
+  "ui.calendar.day": "Day {n}",
+  "ui.calendar.claimed": "Taken",
+  "ui.calendar.today": "Today",
+  "ui.calendar.tomorrow": "Tomorrow",
+  "ui.calendar.cellLabel": "Day {n}: {reward}. {state}",
+  "ui.calendar.claimLabel": "Collect today's reward: {reward}",
+  "ui.calendar.done": "Taken today. Tomorrow: {reward}.",
+  "ui.calendar.note": "A missed day never resets the calendar — it just waits.",
+  "ui.daily.heading": "Daily",
+  "ui.weekly.heading": "Weekly",
+  "ui.daily.claimed": "Done",
+  "ui.daily.claimLabel": "Collect the reward for «{title}»: {reward}",
+  "ui.daily.bonus": "For all three",
+  "ui.daily.bonusLabel": "Collect the reward for all three: {reward}",
+  "ui.daily.reroll": "Swap · {price}",
+  "ui.daily.rerollLabel": {
+    "one": "Another task instead of «{title}» for {count} pysanka",
+    "other": "Another task instead of «{title}» for {count} pysanky"
+  },
+  "ui.daily.rerollShort": "Not enough pysanky",
+  "ui.daily.rerolled": "Task swapped: {title}",
+  "ui.weekly.tick": "Tick off",
+  "ui.weekly.tickLabel": "Tick off: {title}",
+  "ui.weekly.ticked": "Ticked off",
+  "ui.weekly.chest": "The week's chest",
+  "ui.weekly.chestProgress": "Ticked off {progress} of {target}",
+  "ui.weekly.open": "Open",
+  "ui.weekly.openLabel": "Open the week's chest: {reward}",
+  "ui.weekly.opened": "Chest opened",
+  "ui.weekly.openDouble": "Open ×2"
 }

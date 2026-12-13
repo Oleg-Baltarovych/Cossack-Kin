@@ -40,6 +40,7 @@ import { WorldError } from './components/WorldError.tsx';
 import type { LandViewProps } from './components/LandView.tsx';
 import { debugModules } from './debug/loader.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
+import { AdsContext } from './adsHost.ts';
 import { loadSavedLang, type Game } from './game.ts';
 import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useGame.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
@@ -160,7 +161,9 @@ export function App({ game }: { game: Game }) {
       {failed && <WorldError onRetry={retry} />}
       {game.ui && (
         <TransferHostContext value={transferHost}>
-          <GameUi world={world} notice={game.notice} view={view} setView={setView} />
+          <AdsContext value={game.ads}>
+            <GameUi world={world} notice={game.notice} view={view} setView={setView} />
+          </AdsContext>
         </TransferHostContext>
       )}
     </GameProvider>

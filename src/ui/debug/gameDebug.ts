@@ -67,6 +67,8 @@ export const PRESETS = [
   'luh',
   'bloom',
   'moved',
+  'daily',
+  'return2',
 ] as const;
 export type Preset = (typeof PRESETS)[number];
 
@@ -398,6 +400,31 @@ function withCulture(seed: number, now: number): GameState {
   return s;
 }
 
+/**
+ * `?state=daily` (M8-08): the showcase village on its 3rd day — the calendar's day 2 taken yesterday, today's waiting;
+ * `purchases` buys this morning (the daily quests that count them move); squad 1 back from a 5-min scouting, squad 2
+ * on one; the fair built (no fair running). Ads are offered from the game's 2nd day (§4.5), so `?ads=ready` shows every
+ * «▶». `?state=return2`: the same game back after `AWAY_MS` — a return window past the first day («▶ ×2»).
+ */
+export const DAILY_PRESET = { purchases: 30, backMin: 3, leftMin: 3 } as const;
+
+function withDaily(seed: number, now: number): GameState {
+  const day = 24 * 60 * MIN_MS;
+  const m5 = 5 * MIN_MS;
+  let s = presetState('showcase', seed, now - 2 * day - 2 * 60 * MIN_MS);
+  const step = (action: Action, at: number): void => {
+    const r = applyAny(s, action, at);
+    if (r.events.some((e) => e.type === 'ActionRejected')) throw new Error(`state=daily: ${action.type} refused`);
+    s = r.state;
+  };
+  step({ type: 'claimCalendar' }, now - day);
+  const shopAt = now - 60 * MIN_MS;
+  for (let i = 0; i < DAILY_PRESET.purchases; i += 1) step({ type: 'buyBuilding', id: 'field', mode: 1 }, shopAt);
+  step({ type: 'startRaid', slot: 0, tier: 'm5' }, now - m5 - DAILY_PRESET.backMin * MIN_MS);
+  step({ type: 'startRaid', slot: 1, tier: 'm5' }, now - m5 + DAILY_PRESET.leftMin * MIN_MS);
+  return advance(s, now).state;
+}
+
 /** `?state=bloom` (M5-15): land 1 at its Bloom (the Bloom's own levels, the land's storm goal), the lifetime it earned. */
 export const BLOOM_PRESET = { lifetimeDucats: 1.2e13, ducats: 4e9, glory: 6e4 } as const;
 
@@ -514,6 +541,8 @@ export function presetState(
   if (preset === 'culture') return withCulture(seed, now);
   if (preset === 'luh') return withLuh(seed, now);
   if (preset === 'away') return applyOffline(presetState('mid', seed, now - AWAY_MS), now).state;
+  if (preset === 'daily') return withDaily(seed, now);
+  if (preset === 'return2') return applyOffline(withDaily(seed, now - AWAY_MS), now).state;
   const any = createInitialState({ seed, now });
   const s = preset === 'fresh' || preset === 'rich' || preset === 'tiers' ? inLand(any, land) : any;
   if (preset === 'fresh') return s;

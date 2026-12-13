@@ -71,14 +71,20 @@ const CULTURE_TAB = retryable<CultureTabProps>(() => import('./Culture.tsx').the
 // «Ще» (UI-11): the menu and each page a chunk of its own (the start chunk must not grow); which page, the «‹ Назад»
 // head and the back-stack entry stay here.
 const MORE_MENU = retryable<MoreMenuProps>(() => import('./MoreMenu.tsx').then((m) => ({ default: m.MoreMenu })));
-const QUESTS_PAGE = retryable<QuestsPageProps>(() =>
-  import('./QuestsPage.tsx').then((m) => ({ default: m.QuestsPage })),
-);
+// «Завдання» and «Календар» share a chunk (M8-08: one import, one file name in the start's dependency map).
+const questsChunk = () => import('./QuestsPage.tsx');
+const QUESTS_PAGE = retryable<QuestsPageProps>(() => questsChunk().then((m) => ({ default: m.QuestsPage })));
 const TREASURY_PAGE = retryable<object>(() => import('./Treasury.tsx').then((m) => ({ default: m.Treasury })));
 const SETTINGS_PAGE = retryable<object>(() => import('./SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })));
 const ABOUT_PAGE = retryable<object>(() => import('./AboutPage.tsx').then((m) => ({ default: m.AboutPage })));
+const CALENDAR_PAGE = retryable<object>(() => questsChunk().then((m) => ({ default: m.CalendarPage })));
 const NO_PROPS = {};
-const PAGE_CHUNKS = { treasury: TREASURY_PAGE, settings: SETTINGS_PAGE, about: ABOUT_PAGE } as const;
+const PAGE_CHUNKS = {
+  calendar: CALENDAR_PAGE,
+  treasury: TREASURY_PAGE,
+  settings: SETTINGS_PAGE,
+  about: ABOUT_PAGE,
+} as const;
 import styles from './Panel.module.css';
 
 const TABS = ['farm', 'sich', 'culture', 'kray', 'more'] as const;
@@ -368,12 +374,14 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const nearest = useGame((s) => nearestShort(s, mode, 'farm'));
   // «Найвигідніше» (UI-10, Q6/Q7): the balance bot's own pick for the picker's mode — one row, or none.
   const best = useGame((s) => bestBuy(s, mode));
+  const fair = useGame((s) => landOf(s.village.id).fairBuilding);
   return (
     <ul className={styles.list}>
       {ids.map((id) => (
         <FarmRow
           key={id}
           id={id}
+          fair={id === fair}
           mode={mode}
           nearest={id === nearest}
           best={id === best}

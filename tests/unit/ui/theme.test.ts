@@ -218,6 +218,16 @@ describe('contrast on the M4.5 shell (AC 6)', () => {
       ],
       AA,
     );
+    // M8-08: an ad's reason line («Ліміт вичерпано», the countdown, «Реклама недоступна») and the fair's line sit on
+    // the sheet's wood, a row and the gift's card.
+    check(
+      [
+        ['calm', 'frame'],
+        ['calm', 'panel'],
+        ['calm', 'card'],
+      ],
+      AA,
+    );
   });
 
   it('buy and claim words on gold (rest and pressed), the name-plate on brass, a disabled price on its flat face', () => {

@@ -19,7 +19,14 @@ import { applyOffline, tick } from '../../../src/core/offline.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState, type Stats } from '../../../src/core/state.ts';
 import { tabMarks } from '../../../src/core/tab-selectors.ts';
-import { periodsClaimable, pickPool, weekAt, weekOfDay } from '../../../src/core/systems/daily.ts';
+import {
+  calendarClaimable,
+  periodsClaimable,
+  pickPool,
+  setsClaimable,
+  weekAt,
+  weekOfDay,
+} from '../../../src/core/systems/daily.ts';
 import { applyDaily, poolReplacement } from '../../../src/core/systems/daily-actions.ts';
 import { poolNeeds, poolRoom } from '../../../src/core/systems/day-roll.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
@@ -425,6 +432,19 @@ describe('tabMarks.more: the calendar or a daily/weekly to claim lights «Ще»
       if (dailyView(after).quests[i]?.done) after = run(after, { type: 'claimDaily', i }, T0).state;
     if (after.quests.daily.claimed.every(Boolean)) after = run(after, { type: 'claimDailyBonus' }, T0).state;
     expect(periodsClaimable(after)).toBe(false);
+  });
+});
+
+describe('the «Ще» menu entries’ dots (M8-08): the calendar apart from the daily/weekly sets', () => {
+  it('calendarClaimable only for the calendar, setsClaimable only for the sets; the tab dot is either', () => {
+    const s = createInitialState({ seed: 13, now: T0 });
+    const day2 = at(s, T0 + DAY);
+    expect([calendarClaimable(day2), setsClaimable(day2), periodsClaimable(day2)]).toEqual([true, false, true]);
+    const taken = run(day2, { type: 'claimCalendar' }, T0 + DAY).state;
+    expect(calendarClaimable(taken)).toBe(false);
+    const done = finish(taken, 'daily', 0);
+    expect([calendarClaimable(done), setsClaimable(done), periodsClaimable(done)]).toEqual([false, true, true]);
+    expect(calendarClaimable(s)).toBe(false); // day 1: the calendar is closed (Q11)
   });
 });
 

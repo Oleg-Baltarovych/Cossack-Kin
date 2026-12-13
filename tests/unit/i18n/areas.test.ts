@@ -16,6 +16,7 @@ const AREAS = {
   about: () => import('../../../src/i18n/areas/about.ts'),
   'land.velykyi-luh': () => import('../../../src/i18n/areas/land.velykyi-luh.ts'),
   prestige: () => import('../../../src/i18n/areas/prestige.ts'),
+  ads: () => import('../../../src/i18n/areas/ads.ts'),
   daily: () => import('../../../src/i18n/areas/daily.ts'),
   shop: () => import('../../../src/i18n/areas/shop.ts'),
   saveRefused: () => import('../../../src/i18n/areas/saveRefused.ts'),

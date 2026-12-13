@@ -1,0 +1,33 @@
+{
+  "ui.ads.play": "▶ {what}",
+  "ui.ads.watchLabel": "Переглянути рекламу: {what}",
+  "ui.ads.unavailable": "Реклама недоступна, спробуй пізніше",
+  "ui.ads.capped": "Ліміт вичерпано",
+  "ui.ads.cooldown": "Ще {time} до наступної",
+  "ui.ads.double": "×2",
+  "ui.ads.claimDouble": "Забрати ×2",
+  "ui.ads.return.what": "подвоїти дохід за час відсутності",
+  "ui.ads.raidHurry": "Швидше",
+  "ui.ads.raidHurry.what": "скоротити решту дороги загону {n} вдвічі",
+  "ui.ads.raidDouble.what": "подвоїти здобич загону {n}",
+  "ui.ads.raidDouble.label": "Забрати здобич загону {n} ×2",
+  "ui.ads.claimAllDouble": "Забрати все ×2 · {count}",
+  "ui.ads.claimAllDoubleLabel": {
+    "one": "Забрати все ×2 · {count} загін",
+    "few": "Забрати все ×2 · {count} загони",
+    "many": "Забрати все ×2 · {count} загонів",
+    "other": "Забрати все ×2 · {count} загону"
+  },
+  "ui.ads.fair.on": "Ярмарковий день: дохід ×2 ще {time}",
+  "ui.ads.fair.off": "Ярмарковий день: дохід ×2 на {time}",
+  "ui.ads.fair.more": "+{time}",
+  "ui.ads.fair.what": "ярмарковий день, дохід ×2 на {time}",
+  "ui.ads.reroll": "Інше",
+  "ui.ads.reroll.what": "інше завдання замість «{title}»",
+  "ui.ads.calendar.what": "подвоїти нагороду дня",
+  "ui.ads.weekly.what": "подвоїти скриню тижня",
+  "ui.ads.gift.heading": "Дарунок · {reward}",
+  "ui.ads.gift.desc": "До трьох на день, щонайменше дві години між ними.",
+  "ui.ads.gift.open": "Відкрити",
+  "ui.ads.gift.what": "дарунок, {reward}"
+}

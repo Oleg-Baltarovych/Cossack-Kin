@@ -435,6 +435,8 @@
   "ui.more.menu": "«More» pages",
   "ui.more.quests": "Tasks",
   "ui.more.quests.desc": "The otaman's orders and chores",
+  "ui.more.calendar": "Calendar",
+  "ui.more.calendar.desc": "Pysanky every day",
   "ui.more.treasury": "Treasury",
   "ui.more.treasury.desc": "Relics found",
   "ui.more.settings": "Settings",

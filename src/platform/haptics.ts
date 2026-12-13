@@ -14,6 +14,8 @@ export interface Haptics {
   pulse(kind: HapticKind): void;
 }
 
+/** M8-08: a daily quest swapped for pysanky — a purchase pulse and an important save (autosave.ts). */
+export const DAY_SPENDS: readonly GameEvent['type'][] = ['DailyRerolled'];
 const BUY: ReadonlySet<GameEvent['type']> = new Set([
   'BuildingUpgraded',
   'SichUpgraded',
@@ -21,7 +23,20 @@ const BUY: ReadonlySet<GameEvent['type']> = new Set([
   'CultureBought',
   'HeroLevelled',
   'LegacyBought',
+  ...DAY_SPENDS,
 ]);
+/**
+ * The player's day-bound claims (M8-08): the calendar, the daily/weekly quests and their chest, any rewarded placement
+ * paid — a «Забрати» pulse, and an important save (autosave.ts) — they cannot be redone after a closed tab.
+ */
+export const DAY_CLAIMS: readonly GameEvent['type'][] = [
+  'CalendarClaimed',
+  'DailyClaimed',
+  'DailyBonusClaimed',
+  'WeeklyClaimed',
+  'WeeklyChestOpened',
+  'AdRewarded',
+];
 const CLAIM: ReadonlySet<GameEvent['type']> = new Set([
   'QuestClaimed',
   'RaidClaimed',
@@ -29,6 +44,7 @@ const CLAIM: ReadonlySet<GameEvent['type']> = new Set([
   'Resettled',
   'TributeClaimed',
   'NetsHauled',
+  ...DAY_CLAIMS,
 ]);
 /**
  * The one pulse a batch of events earns: a claim beats a purchase; nothing with a replaced state. An absence alone earns

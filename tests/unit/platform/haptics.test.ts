@@ -19,6 +19,9 @@ import {
 } from '../../../src/platform/haptics.ts';
 import { startHaptics } from '../../../src/platform/lifecycle.ts';
 import { moved } from '../core/prestige-states.ts';
+import { applyAds } from '../../../src/core/systems/ads.ts';
+import { applyDaily } from '../../../src/core/systems/daily-actions.ts';
+import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 
 const NOW = 1_780_315_800_000;
 
@@ -205,5 +208,39 @@ describe('startHaptics', () => {
     expect(h.kinds).toEqual([]);
     store.dispatch({ type: 'buyBuilding', id: 'hayfield', mode: 1 }, t + 100);
     expect(h.kinds).toEqual(['buy']);
+  });
+
+  it('M8-08: every calendar/daily/weekly claim and every ad grant pulses «claim» through store.run (the ▶ reroll too)', () => {
+    // `state=daily`: the calendar step waits, dailies 2 and 3 are done, weekly 1 is done, the gift and ×2 are ready.
+    const store = createStore(presetState('daily', 1, FROZEN_NOW));
+    const h = recorder();
+    const stop = startHaptics(store, h);
+    let at = FROZEN_NOW;
+    const day = (action: Parameters<typeof applyDaily>[1]) =>
+      store.run((s, now) => applyDaily(s, action, now), (at += 1_000));
+    const ad = (placement: 'gift' | 'raidDouble' | 'dailyReroll', ref?: number) =>
+      store.run(
+        (s, now) =>
+          applyAds(s, { type: 'adReward', placement, ...(ref === undefined ? {} : { ref }), proof: 'noAds' }, now, {
+            noAds: true,
+          }),
+        (at += 60_000),
+      );
+    const steps: [string, readonly GameEvent[]][] = [
+      ['calendar', day({ type: 'claimCalendar' })],
+      ['daily', day({ type: 'claimDaily', i: 1 })],
+      ['weekly', day({ type: 'claimWeekly', i: 0 })],
+      ['reroll ▶', ad('dailyReroll', 0)],
+      ['gift', ad('gift')],
+      ['×2', ad('raidDouble', 0)],
+    ];
+    stop();
+    // Each step was taken (a refusal would pulse nothing and hide a missing kind).
+    for (const [name, events] of steps)
+      expect(
+        events.some((e) => e.type === 'ActionRejected'),
+        name,
+      ).toBe(false);
+    expect(h.kinds).toEqual(['claim', 'claim', 'claim', 'claim', 'claim', 'claim']);
   });
 });
