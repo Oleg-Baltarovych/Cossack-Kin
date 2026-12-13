@@ -99,9 +99,14 @@ describe('sessions and novelty (M1-14, SPEC §2.3–2.4)', () => {
       raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
       nets: { sets: 0, hauls: 0 },
       auto: 0,
+      openSlots: 2,
+      ads: 0,
     }));
     const run = (empty: readonly number[]): SimResult => ({
       seed: 9,
+      profile: 'free',
+      spends: false,
+      sinks: [],
       days: 7,
       firstPurchaseSec: 0,
       firstRaidSec: 0,
@@ -252,10 +257,15 @@ describe('report-only pacing lines (M2-27)', () => {
     raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
     nets: { sets: 0, hauls: 0 },
     auto: 0,
+    openSlots: 2,
+    ads: 0,
   }));
   // S5 has only a chain step: new for the gate (Q6), empty without chain steps.
   const fake: SimResult = {
     seed: 9,
+    profile: 'free',
+    spends: false,
+    sinks: [],
     days: 7,
     firstPurchaseSec: 0,
     firstRaidSec: 0,
@@ -308,6 +318,9 @@ describe('S1 is onboarding (owner 2026-11-22, SPEC §2.3): the 5–15 corridor c
     const actions = [PACING.s1MaxActions + 10, 8, 20];
     const r: SimResult = {
       seed: 9,
+      profile: 'free',
+      spends: false,
+      sinks: [],
       days: 2,
       firstPurchaseSec: 0,
       firstRaidSec: 0,
@@ -326,6 +339,8 @@ describe('S1 is onboarding (owner 2026-11-22, SPEC §2.3): the 5–15 corridor c
         raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
         nets: { sets: 0, hauls: 0 },
         auto: 0,
+        openSlots: 2,
+        ads: 0,
       })),
       novelties: [],
       milestones: {},

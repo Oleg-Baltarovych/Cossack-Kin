@@ -195,6 +195,8 @@ describe('--check: the land-2 gates', () => {
     raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
     nets: { sets: 0, hauls: 0 },
     auto: 0,
+    openSlots: 2,
+    ads: 0,
   }));
   const land = (id: LandLog['id'], enteredSession: number, bloomSession: number | null, days: number): LandLog => ({
     id,
@@ -205,6 +207,9 @@ describe('--check: the land-2 gates', () => {
   });
   const run = (days1: number, days2: number): SimResult => ({
     seed: 5,
+    profile: 'free',
+    spends: false,
+    sinks: [],
     days: 30,
     firstPurchaseSec: 0,
     firstRaidSec: 0,
@@ -266,6 +271,8 @@ describe('land-2 calendar rows with a handmade run (windows counted from the ent
     raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
     nets: { sets: 0, hauls: 0 },
     auto: 0,
+    openSlots: 2,
+    ads: 0,
   }));
   const at = (session: number, ref: string) => ({
     session,
@@ -275,6 +282,9 @@ describe('land-2 calendar rows with a handmade run (windows counted from the ent
   });
   const run: SimResult = {
     seed: 5,
+    profile: 'free',
+    spends: false,
+    sinks: [],
     days: 30,
     firstPurchaseSec: 0,
     firstRaidSec: 0,

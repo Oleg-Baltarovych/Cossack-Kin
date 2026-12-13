@@ -145,11 +145,12 @@ describe('daily and weekly rewards (M8-03, SPEC §3.10, plan Q17)', () => {
     expect(WEEKLY_QUEST_IDS.filter((id) => daily.includes(id))).toEqual([]);
   });
 
-  it('each daily, the all-three bonus and the weekly chest pay scale-free rewards, pysanky among them', () => {
+  it('each daily, the all-three bonus and the weekly chest pay pysanky only (owner 2026-12-13: glory or income pushed the free pace over the corridor, M8-09)', () => {
     for (const rewards of [DAILY.reward, DAILY.bonus, WEEKLY.chest]) {
       expect(rewards.length).toBeGreaterThan(0);
       expect(rewards.every(scaleFree)).toBe(true);
-      expect(rewards.some((r) => r.kind === 'pysanky')).toBe(true);
+      const kinds: readonly string[] = rewards.map((r) => r.kind);
+      expect(kinds.every((k) => k === 'pysanky')).toBe(true);
     }
   });
 

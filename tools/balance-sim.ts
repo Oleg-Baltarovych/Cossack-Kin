@@ -5,11 +5,15 @@
 // because a parallel `pnpm test` on a throttled laptop inflates it — M2-22 review).
 // Measurement levers (M5-10): `--legacy none|best|glory,glory,chest` (the tree), `--no-steward` («Господар» off),
 // `--no-waited` (skip the «якби чекав день» runs).
+// Profiles (M8-09, SPEC §2.3): `--profile free,ads` (default both) — both spend their pysanky on the sinks (Q6), ads
+// also watches every placement as far as two sessions a day allow; `--check` gates free's corridor and ads ≤ free / 1.5 per land, and 60 days of
+// CPU per profile. Levers: `--no-daily` (no calendar/daily/weekly claims), `--no-sinks` (the bot keeps its pysanky).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { evaluate, renderCsv, renderReport } from './lib/balance/report.ts';
+import { evaluate, evaluateAds, renderAds, renderCsv, renderMonetization, renderReport } from './lib/balance/report.ts';
+import { PROFILES, type Profile } from './lib/balance/monetization-policy.ts';
 import { parseSeeds } from './lib/balance/seeds.ts';
-import { simulate, type SimResult } from './lib/balance/sim.ts';
+import { simulate, type SimOptions, type SimResult } from './lib/balance/sim.ts';
 import { LEGACY_NODE_IDS, type LegacyNodeId } from '../src/content/legacy-tree.ts';
 
 /** Land 1 (≈ 5 days) and land 2 (≈ 7 days) with room to spare. */
@@ -31,7 +35,7 @@ function arg(name: string): string | undefined {
 const check = process.argv.includes('--check');
 const days = Number(arg('--days') ?? DEFAULT_DAYS);
 const USAGE =
-  'usage: pnpm balance [--check] [--days N] [--seeds 1,2,3|1…12] [--land1] [--legacy none|best|<ids>] [--no-steward] [--no-waited]';
+  'usage: pnpm balance [--check] [--days N] [--seeds 1,2,3|1…12] [--profile free,ads] [--land1] [--legacy none|best|<ids>] [--no-steward] [--no-waited] [--no-daily] [--no-sinks]';
 const resettle = !process.argv.includes('--land1');
 const isNode = (x: string): x is LegacyNodeId => (LEGACY_NODE_IDS as readonly string[]).includes(x);
 const legacyArg = arg('--legacy') ?? 'best';
@@ -43,7 +47,11 @@ try {
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
 }
+const isProfile = (x: string): x is Profile => (PROFILES as readonly string[]).includes(x);
+const profileIds = (arg('--profile') ?? PROFILES.join(',')).split(',');
+const profiles = profileIds.filter(isProfile);
 if (
+  profiles.length !== profileIds.length ||
   !Number.isInteger(days) ||
   days < 1 ||
   seeds.length === 0 ||
@@ -53,19 +61,31 @@ if (
   process.exit(2);
 }
 const autoBuy = !process.argv.includes('--no-steward');
+const daily = !process.argv.includes('--no-daily');
+const sinks = !process.argv.includes('--no-sinks');
+const base: Omit<SimOptions, 'seed'> = { days, resettle, legacy, autoBuy, daily, sinks };
 
-const results = seeds.map((seed) => simulate({ seed, days, resettle, legacy, autoBuy }));
+const run = (profile: Profile): SimResult[] => seeds.map((seed) => simulate({ ...base, seed, profile }));
+const byProfile = new Map<Profile, SimResult[]>(profiles.map((p) => [p, run(p)]));
+const free = byProfile.get('free') ?? [];
+const ads = byProfile.get('ads') ?? [];
 const waited = new Map<number, SimResult>();
-if (resettle && !process.argv.includes('--no-waited'))
+if (resettle && free.length > 0 && !process.argv.includes('--no-waited'))
   for (const seed of seeds)
-    waited.set(seed, simulate({ seed, days, resettle, legacy, autoBuy, resettleDelaySessions: WAIT_SESSIONS }));
-const checks = evaluate(results);
-const report = renderReport(results, checks, undefined, waited);
+    waited.set(seed, simulate({ ...base, seed, profile: 'free', resettleDelaySessions: WAIT_SESSIONS }));
+const freeChecks = evaluate(free);
+const adsSpeedup = free.length > 0 ? evaluateAds(free, ads) : [];
+const adsChecks = evaluate(ads);
+const checks = [...freeChecks, ...adsSpeedup.map((c) => ({ ...c, id: `[ads] ${c.id}` }))];
+const report =
+  (free.length > 0 ? renderReport(free, freeChecks, undefined, waited) : '') +
+  (ads.length > 0 ? renderAds(ads, adsSpeedup, adsChecks) : '') +
+  renderMonetization(byProfile);
 
 const dir = join('reports', 'balance', new Date().toISOString().slice(0, 10));
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'report.md'), report);
-writeFileSync(join(dir, 'metrics.csv'), renderCsv(results));
+writeFileSync(join(dir, 'metrics.csv'), renderCsv(free.length > 0 ? free : ads));
 writeFileSync(join('reports', 'balance', 'latest.md'), report);
 
 const failed = checks.filter((c) => c.gate && !c.ok);
@@ -74,14 +94,23 @@ console.log(
   `${failed.length === 0 ? '✓ balance in corridor' : `✗ ${String(failed.length)} check(s) out of corridor`} — ${join(dir, 'report.md')}`,
 );
 let slow = false;
-if (check) {
-  const t = process.threadCpuUsage();
-  simulate({ seed: SIM_BUDGET_SEED, days: SIM_BUDGET_DAYS, resettle: true });
-  const { user, system } = process.threadCpuUsage(t);
-  const ms = Math.round((user + system) / US_PER_MS);
-  slow = ms > SIM_BUDGET_MS;
-  console.log(
-    `${slow ? '✗' : '✓'} ${String(SIM_BUDGET_DAYS)} days simulate in ${String(ms)} ms CPU (budget ${String(SIM_BUDGET_MS)} ms)`,
-  );
-}
+if (check)
+  for (const profile of profiles) {
+    const t = process.threadCpuUsage();
+    simulate({
+      seed: SIM_BUDGET_SEED,
+      days: SIM_BUDGET_DAYS,
+      resettle: true,
+      profile,
+      daily,
+      sinks,
+    });
+    const { user, system } = process.threadCpuUsage(t);
+    const ms = Math.round((user + system) / US_PER_MS);
+    const over = ms > SIM_BUDGET_MS;
+    slow ||= over;
+    console.log(
+      `${over ? '✗' : '✓'} ${profile}: ${String(SIM_BUDGET_DAYS)} days simulate in ${String(ms)} ms CPU (budget ${String(SIM_BUDGET_MS)} ms)`,
+    );
+  }
 if (check && (failed.length > 0 || slow)) process.exit(1);

@@ -506,15 +506,12 @@ const WEEKLY_POOL: readonly PoolQuestDef<WeeklyQuestId>[] = [
   },
 ];
 
-/** Dailies (SPEC §3.10, Q17): 2 pysanky + 3 min of glory each, 2 pysanky more for all three. Rerolls: `ADS`/`SINKS`. */
+/** Dailies (SPEC §3.10, Q17): 2 pysanky each (pysanky only, owner 2026-12-13), 2 pysanky more for all three. Rerolls: `ADS`/`SINKS`. */
 export const DAILY = {
   count: 3,
   /** Keys the `hash32` stream of the daily picks; frozen once shipped (a seed's schedule must stay). */
   salt: 0xda17,
-  reward: [
-    { kind: 'pysanky', n: 2 },
-    { kind: 'gloryMinutes', minutes: 3 },
-  ],
+  reward: [{ kind: 'pysanky', n: 2 }],
   bonus: [{ kind: 'pysanky', n: 2 }],
   pool: DAILY_POOL,
 } as const satisfies {
@@ -525,24 +522,21 @@ export const DAILY = {
   pool: unknown;
 };
 
-/** Weeklies (SPEC §3.10, Q17): the chest after all three — 30 pysanky + 60 min of income; «▶ ×2» once a week. */
+/** Weeklies (SPEC §3.10, Q17): the chest after all three — 30 pysanky (pysanky only); «▶ ×2» once a week. */
 export const WEEKLY = {
   count: 3,
   /** Keys the `hash32` stream of the weekly picks; frozen once shipped. */
   salt: 0x3eec,
   /** The week starts on Monday (`Date#getUTCDay` numbering of the local day; SPEC §3.10). */
   weekStartsOn: 1,
-  chest: [
-    { kind: 'pysanky', n: 30 },
-    { kind: 'incomeMinutes', minutes: 60 },
-  ],
+  chest: [{ kind: 'pysanky', n: 30 }],
   pool: WEEKLY_POOL,
 } as const satisfies { count: number; salt: number; weekStartsOn: number; chest: readonly Reward[]; pool: unknown };
 
 /** The 7-day calendar (SPEC §3.9, Q11; plan M8-03; re-exported by monetization.ts). */
 export const CALENDAR = {
   /** Pysanky of each step of the 7-day cycle; the 7th is the chest. A missed day does not reset the step. */
-  pysanky: [3, 3, 5, 5, 8, 8, 20],
+  pysanky: [4, 4, 6, 6, 10, 10, 25],
   /** The calendar opens on the game's 2nd local day (day 1 = the day of the first launch; no modal — Q11). */
   opensOnGameDay: 2,
 } as const satisfies { pysanky: readonly number[]; opensOnGameDay: number };
