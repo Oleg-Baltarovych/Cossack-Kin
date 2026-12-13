@@ -28,6 +28,8 @@ import {
   resettlePreview,
 } from '../../../src/core/systems/prestige.ts';
 import { newQuests } from '../../../src/core/systems/quests.ts';
+import { adOffer, applyAds } from '../../../src/core/systems/ads.ts';
+import { ADS } from '../../../src/content/monetization.ts';
 import { bloomed, moved } from './prestige-states.ts';
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -231,6 +233,21 @@ describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed gam
       expect(types.includes('ReturnClaimed')).toBe(report !== null);
       expect(p.events.at(-1)).toEqual({ type: 'Resettled', from: LAND1.id, to: LAND2.id, regalia });
     }
+  });
+
+  it('the ad times carry: a gift watched before the move still waits its 2 h after it (save v8 `ads.at`, M8-06b)', () => {
+    const watched = { noAds: false };
+    const s = bloomed(1);
+    const gift = s.time.lastSeen + 60 * 1000;
+    const g = applyAds(s, { type: 'adReward', placement: 'gift', proof: 'rewarded' }, gift, watched);
+    expect(rejected(g.events)).toEqual([]);
+    const after = applyPrestige(g.state, { type: 'resettle' }, gift + 60 * 1000);
+    expect(after.events.some((e) => e.type === 'Resettled')).toBe(true);
+    expect(after.state.village.id).toBe('velykyi-luh');
+    expect(after.state.ads.at).toEqual({ gift });
+    const until = gift + ADS.placements.gift.reward.cooldownSec * 1000;
+    expect(adOffer(after.state, 'gift', undefined, until - 1, watched)).toEqual({ kind: 'cooldown', until });
+    expect(adOffer(after.state, 'gift', undefined, until, watched).kind).toBe('ready');
   });
 
   it('preview = action; the game after the move passes the save gate (encode → decode)', () => {
