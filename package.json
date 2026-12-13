@@ -28,12 +28,16 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@capacitor-community/admob": "8.5.1",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "break_eternity.js": "2.2.2",
     "pixi.js": "8.23.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@playwright/test": "1.65.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
