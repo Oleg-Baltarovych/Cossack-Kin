@@ -3,11 +3,11 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-13 (M8-10: shop core `applyShop`, on its branch; ran before M8-09).
+> Last updated: 2026-12-13 (M8-09 bot side: daily claims, free sinks, `--profile ads`; retune pending).
 
 ## 1. Status
 - **M5 (Краї і престиж) accepted (M5-23, qa-lead 2026-12-10)** with one condition: the owner's manual web check (also M4.5's) and the phone fps/cold-start check. Plan `docs/plans/2026-12-04-m5-lands-prestige.md` (deferred items: «Відкладено після M5», under M5-22). Built: see §3.
-- **Budgets:** prod start 471 449 B after M8-10 (`save-gate` 23 211, `save-migrations` 6 716, lazy `admobNative` 17.9 KB, `AdButton` 6.7 KB); save code lazy since M8-04 (gate ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 target ≤ 487 000. `pnpm balance --check` green — seeds 1/2/3: land 1 5/5/5 d, land 2 7/7/7 d (ratio 1.4), 60 days ≈ 3.4 s CPU. Land-2 days are session-quantized (±0.5 d); bot blind spots in SPEC §12.3.
+- **Budgets:** prod start 471 449 B after M8-10 (`save-gate` 23 211, `save-migrations` 6 716, lazy `admobNative` 17.9 KB, `AdButton` 6.7 KB); save code lazy since M8-04 (gate ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 target ≤ 487 000. `pnpm balance --check` **red since M8-09's bot (17 gated rows, retune pending)** — free seeds 1/2/3: land 1 4.5/4.5/5 d, land 2 5.5/6.5/6.5 d, slot 3 day 17/never/17, pysanky ≈ 15/day; ads ≤ 1.25× free; 60 days ≈ 3.1 s CPU per profile (`--profile free --no-daily --no-sinks` = the pre-M8 run, metrics.csv byte for byte). Land-2 days are session-quantized (±0.5 d); bot blind spots in SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
 - **M8 🚧 (monetization + daily calendar/daily+weekly quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md` approved 2026-12-10 (Q1–Q18 defaults; Android debug shell in M8); M8-01…06 merged (SPEC, ADR 021–024, lazy raid/culture, content, save v7, refused save, daily/weekly, ads core); M8-06b save v8 (`ads.at`, ADR 022 am. 1); M8-07 Capacitor 8.6.3 + AdMob 8.5.1, `android/` debug shell, `AdsService`; M8-08 UI M8a; M8-10 shop core on `feat/m8-10-shop-core` (before M8-09: the bot needs the sinks). Then M7 and the rest of M6.
 - **Order (owner's MVP):** M8, then M7 and the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
@@ -42,7 +42,7 @@ assets-src/  palettes/master.json (+ land palettes `<land>.json`) · gen/lib (re
              (khortytsia, velykyi-luh, people, sky, ui, loot, culture, nav, map, ui-frame, debug) · luts/gen.ts
 public/      atlases/, luts/ — generated, git-ignored, never edited
 tools/       build-sprites, contact-sheet, anim-strip, land-preview (`sprites:land`), build-luts, check-dist, balance-sim +
-             lib/balance/{sim,report,culture-policy,legacy-policy,seeds}, capture-save (`--land2`, `--shop`), linux-e2e/, hello-core
+             lib/balance/{sim,report,culture-policy,legacy-policy,monetization-policy,seeds}, capture-save (`--land2`, `--shop`), linux-e2e/, hello-core
 tests/       unit/{core,content,render,tools,ui,i18n,lint,e2e-helpers} · e2e/specs · e2e/helpers · e2e/__screenshots__ (Linux) ·
              fixtures/saves/v1–v8.json + v6-land2, v8-shop (immutable) · fixtures/golden
 docs/        SPEC.md · SPEC-REVIEW.md · CONTEXT.md · AI-WORKFLOW.md · adr/ · plans/ · art/ (ART-BIBLE, palette, LICENSES)

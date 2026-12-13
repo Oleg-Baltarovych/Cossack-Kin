@@ -300,7 +300,7 @@ export function evaluate(
 /** The days up to the last land's Bloom (the run's every day without one). */
 function daysToLastBloom(r: SimResult): readonly DayLog[] {
   const last = r.lands.at(-1)?.bloomSession ?? r.bloomSession;
-  const end = last === null || last === undefined ? Infinity : Math.ceil(last / SESSIONS_PER_DAY);
+  const end = last === null ? Infinity : Math.ceil(last / SESSIONS_PER_DAY);
   return r.dayLog.filter((d) => d.day <= end);
 }
 
@@ -353,7 +353,7 @@ export function renderAds(ads: readonly SimResult[], speedup: readonly Check[], 
     '',
     '## Profile ads',
     '',
-    `Every rewarded placement at its limit (proof \`rewarded\`, no «Без реклами»; from the game's 2nd day, §4.5): the return window ×2 and a raid's ×2 at their claims, then ${'calendar ×2 → weekly ×2 → gift → fair → «Швидше» → reroll'}, as cooldowns (${String(ADS.cooldownSec.watched)} s) and the day's ${String(ADS.dailyTotal)} let it. Gate: each land's Bloom no sooner than free / ${String(PACING.adsMaxSpeedup)}; the corridor rows below are report only.`,
+    `Every rewarded placement at its limit (proof \`rewarded\`, no «Без реклами»; from the game's 2nd day, §4.5): the return window ×2 and a raid's ×2 at their claims, then calendar ×2 → weekly ×2 → gift → fair → «Швидше» → reroll, as cooldowns (${String(ADS.cooldownSec.watched)} s) and the day's ${String(ADS.dailyTotal)} let it. Gate: each land's Bloom no sooner than free / ${String(PACING.adsMaxSpeedup)}; the corridor rows below are report only.`,
     '',
     '| seed | metric | target | actual | |',
     '|---|---|---|---|---|',
