@@ -111,5 +111,11 @@ export function importSave(text: string, chain: readonly Migration[] | null): De
   } catch {
     return { ok: false, reason: 'json' };
   }
-  return decodeSave(raw, chain);
+  const r = decodeSave(raw, chain);
+  // Rights never travel in a file (SPEC §4.4, ADR 021): an imported game asks Play again; until then it has none.
+  if (!r.ok) return r;
+  return { ...r, state: { ...r.state, purchases: { ...r.state.purchases, cache: NO_CACHE } } };
 }
+
+/** The entitlement cache of a game Play has not answered for yet. */
+const NO_CACHE = { noAds: false, starter: false, checkedAt: 0 } as const;

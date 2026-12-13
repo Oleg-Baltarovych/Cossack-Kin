@@ -49,6 +49,8 @@ export function sourceName(text: Text, ref: ModSourceRef): string {
       return text.t('ui.sources.legacy');
     case 'lands':
       return text.t('ui.sources.lands');
+    case 'shop':
+      return text.t('ui.sources.shop');
   }
 }
 

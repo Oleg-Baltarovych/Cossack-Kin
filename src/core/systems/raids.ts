@@ -136,9 +136,14 @@ export function raidReady(state: GameState): boolean {
   return raidPower(state) >= RAIDS.minPowerShare * lowest;
 }
 
+/** How many raid slots are open: `RAIDS.slots`, or `RAIDS.slotsBought` once the sink is owned (M8-10). */
+export function openSlotCount(state: Pick<GameState, 'shop'>): number {
+  return state.shop.owned.includes('raidSlot') ? RAIDS.slotsBought : RAIDS.slots;
+}
+
 /** Whether a raid of `tier` can start in `slot` (the startRaid action applies it, M3-05). */
 export function canStart(state: GameState, slot: number, tier: RaidTierId): StartCheck {
-  if (!Number.isInteger(slot) || slot < 0 || slot >= RAIDS.slots) return { ok: false, reason: 'range' };
+  if (!Number.isInteger(slot) || slot < 0 || slot >= openSlotCount(state)) return { ok: false, reason: 'range' };
   if (state.raids.slots[slot]?.kind !== 'idle') return { ok: false, reason: 'slotBusy' };
   if (!powerEnough(raidPower(state), tier)) return { ok: false, reason: 'power' };
   return { ok: true };

@@ -7,7 +7,7 @@
 // Nothing sold touches the SPEC §4.2 «never sold» list (regalia, glory, levels, the legacy tree, relics, raid chance,
 // land access, the Bloom, a permanent income ×N, over-limits) — content test `monetization.test.ts`.
 // FROZEN ONCE SHIPPED: placement, sink, product, set and cosmetic ids (saves store them) — append only.
-import { FAIR_INCOME_MULT } from './economy.ts';
+import { FAIR_INCOME_MULT, OFFLINE } from './economy.ts';
 import type { BuildingId, VillageId } from './lands.ts';
 import { RAIDS } from './raids.ts';
 
@@ -151,12 +151,12 @@ export interface SinkDef {
 export const SINKS = {
   raidSlot: {
     limit: { kind: 'once', price: 300 },
-    grant: { kind: 'raidSlots', slots: RAIDS.slots + 1 },
+    grant: { kind: 'raidSlots', slots: RAIDS.slotsBought },
     nameKey: 'shop.sink.raidSlot.name',
   },
   offlineHour: {
     limit: { kind: 'ranked', prices: [200, 400, 800] },
-    grant: { kind: 'offlineCapSec', perRank: H },
+    grant: { kind: 'offlineCapSec', perRank: OFFLINE.shopRankSec },
     nameKey: 'shop.sink.offlineHour.name',
   },
   tailwind: {

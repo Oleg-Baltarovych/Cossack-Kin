@@ -11,7 +11,14 @@ import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { Big } from './big.ts';
 import type { BuildingId, VillageId } from '../content/lands.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
-import type { AdPlacement } from '../content/monetization.ts';
+import type {
+  AdPlacement,
+  CosmeticId,
+  CosmeticSetId,
+  CosmeticSlot,
+  ProductId,
+  SinkId,
+} from '../content/monetization.ts';
 import type { DailyQuestId, WeeklyQuestId } from '../content/quests.ts';
 import type { ReturnReport } from './state.ts';
 import type { QuestId, QuestKind } from './systems/quests.ts';
@@ -68,7 +75,10 @@ export type RejectReason =
   | 'cooldown'
   /** adReward: a «Без реклами» proof without the live entitlement the platform passed in (ADR 021). */
   | 'proof'
-  /** adReward `fair`: the fair day is already stacked to `fairMaxSec` ahead. */
+  /**
+   * adReward `fair`: the fair day is already stacked to `fairMaxSec` ahead; buySink `offlineHour`: the offline cap is
+   * at its 24-h ceiling already — a rank would add nothing (SPEC §3.8).
+   */
   | 'full'
   /** adReward `raidDouble`: the raid brought no ducats nor glory — nothing to double. */
   | 'nothing';
@@ -190,6 +200,16 @@ export type GameEvent =
   | { readonly type: 'WeeklyChestDoubled'; readonly granted: readonly Granted[] }
   /** «Дарунок» (ad action only): `pysanky` credited. */
   | { readonly type: 'GiftReceived'; readonly pysanky: number }
+  /** A pysanky sink was bought (action only, M8-10): its price; `ducats` credited by «Попутний вітер», else null. */
+  | { readonly type: 'SinkBought'; readonly id: SinkId; readonly pysanky: number; readonly ducats: Big | null }
+  /** A land's cosmetic set was bought for `pysanky` (action only); every item of it is owned now. */
+  | { readonly type: 'CosmeticSetBought'; readonly set: CosmeticSetId; readonly pysanky: number }
+  /** What `slot` wears changed (an action, or the starter set taken away with its entitlement): `id` null = nothing. */
+  | { readonly type: 'CosmeticChanged'; readonly slot: CosmeticSlot; readonly id: CosmeticId | null }
+  /** A Play purchase was granted (once per token): `pysanky` as credited (0 for a product already held). */
+  | { readonly type: 'PurchaseGranted'; readonly productId: ProductId; readonly pysanky: number }
+  /** The cached entitlements changed (`setEntitlements`, or a granted «Без реклами»/starter pack). */
+  | { readonly type: 'EntitlementsChanged'; readonly noAds: boolean; readonly starter: boolean }
   | { readonly type: 'ActionRejected'; readonly action: string; readonly reason: RejectReason }
   /** The whole state was replaced (a loaded save or a reset): listeners re-read it from scratch. */
   | { readonly type: 'StateReplaced' };

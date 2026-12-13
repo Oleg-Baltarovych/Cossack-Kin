@@ -107,6 +107,8 @@ export const RAIDS = {
   slots: 2,
   // Part of the save v4 shape (`V4_RAID_SLOTS`, test): changing it needs a save migration.
   maxSlots: 3,
+  /** Open once the «Третій слот походу» sink is bought (SPEC §3.4, §4.2; `shop.owned` holds `raidSlot`). */
+  slotsBought: 3,
   minPowerShare: 0.5,
   chanceMin: 0.35,
   failShare: 0.3,

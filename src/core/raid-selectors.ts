@@ -8,6 +8,7 @@ import { RELIC_DEFS, RELICS, relicOnTier, type RelicId } from '../content/relics
 import {
   heldRelics,
   MS_PER_SEC,
+  openSlotCount,
   powerEnough,
   previewRaid,
   raidDurationMs,
@@ -23,9 +24,9 @@ import { wholePercent } from './percent.ts';
 
 const PERCENT = 100;
 
-/** The open slots of the state (closed ones are always idle, the save gate; M4+ open more). */
+/** The open slots of the state (closed ones are always idle, the save gate; the shop's sink opens the 3rd). */
 function openSlots(state: GameState): readonly RaidSlot[] {
-  return state.raids.slots.slice(0, RAIDS.slots);
+  return state.raids.slots.slice(0, openSlotCount(state));
 }
 
 /** Why a slot card's button is off: too little power (no Cossack for the lowest tier, or for «Ще раз» of its tier). */

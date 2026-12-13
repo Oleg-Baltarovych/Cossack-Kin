@@ -61,7 +61,7 @@ import {
 } from '../systems/village-mechanics/nets.ts';
 import type { WindState } from '../systems/village-mechanics/wind.ts';
 import type { RaidHurries } from '../systems/raids.ts';
-import { type RaidLoot, type RaidRoll, type RaidSlot, type RaidsState } from '../systems/raids.ts';
+import { openSlotCount, type RaidLoot, type RaidRoll, type RaidSlot, type RaidsState } from '../systems/raids.ts';
 import {
   STATE_VERSION,
   LANGS,
@@ -440,6 +440,7 @@ function parseRaids(
   stats: Stats,
   time: GameState['time'],
   relics: readonly RelicId[],
+  open: number,
 ): RaidsState {
   // A squad on the road keeps going through a resettling (RESETTLE `raids: carry`): a region of a land the kin has left
   // is still a raid of this save; a land not reached yet is not (M5-04).
@@ -460,8 +461,8 @@ function parseRaids(
       object(v, at, ['kind']);
       return { kind };
     }
-    // Slots past the open ones (RAIDS.slots in M3) stay idle until content opens them.
-    if (i >= RAIDS.slots) fail('range', `${at}.kind`);
+    // Slots past the open ones (`openSlotCount`: RAIDS.slots, the 3rd once its sink is owned) stay idle.
+    if (i >= open) fail('range', `${at}.kind`);
     const s = object(v, at, ['kind', 'raid']);
     return { kind, raid: parseRoll(s['raid'], `${at}.raid`, kind, { time, rumorDay, regions }, held) };
   });
@@ -922,6 +923,8 @@ function parse(raw: unknown): GameState {
   const seen = beats(story['seen'], '$.story.seen', lands);
   heroesArrived(heroes, seen);
   const tribute = object(root['tribute'], '$.tribute', ['claimedAt']);
+  // Parsed before the raids: the open slot count follows the shop (the 3rd raid slot is a sink, M8-10).
+  const shop = parseShop(root['shop'], maxSeen);
   const state: GameState = {
     version: STATE_VERSION,
     seed: int(root['seed'], '$.seed', 0, UINT32_MAX),
@@ -941,7 +944,7 @@ function parse(raw: unknown): GameState {
     stats: counters,
     story: { seen },
     quests: parseQuests(root['quests'], landId, counters, maxSeen),
-    raids: parseRaids(root['raids'], lands, counters, time, relics),
+    raids: parseRaids(root['raids'], lands, counters, time, relics, openSlotCount({ shop })),
     relics,
     culture,
     heroes,
@@ -970,7 +973,7 @@ function parse(raw: unknown): GameState {
         maxSeen + ADS.placements.fair.reward.fairMaxSec * MS_PER_SEC,
       ),
     },
-    shop: parseShop(root['shop'], maxSeen),
+    shop,
     purchases: parsePurchases(root['purchases'], maxSeen),
   };
   netDucatsBound(state);
