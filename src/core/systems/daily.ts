@@ -158,17 +158,20 @@ function setReady<Id extends string>(
     : PLACES.some((i) => !set.claimed[i] && poolDone(pool, set.ids[i], set.base[i], stats));
 }
 
-/**
- * Something on the calendar or among the daily/weekly quests to take now (the «Ще» dot, `tabMarks.more`): the calendar
- * open and not taken today, a finished quest not claimed, the all-three reward or the chest ready. Reads the sets as
- * the last tick left them (a new day's roll-over comes with the next tick).
- */
-export function periodsClaimable(s: GameState): boolean {
+/** The calendar open and not taken today (the «Календар» entry's dot). */
+export function calendarClaimable(s: GameState): boolean {
   const [day, open] = calendarDay(s);
-  const { daily: d, weekly: w } = s.quests;
-  return (
-    (open && s.daily.claimedDay < day) ||
-    setReady(d, DAILY.pool, d.bonus, s.stats) ||
-    setReady(w, WEEKLY.pool, w.chest, s.stats)
-  );
+  return open && s.daily.claimedDay < day;
 }
+
+/** A finished daily or weekly quest not claimed, or the all-three reward / the chest ready (the «Завдання» entry's dot). */
+export function setsClaimable(s: GameState): boolean {
+  const { daily: d, weekly: w } = s.quests;
+  return setReady(d, DAILY.pool, d.bonus, s.stats) || setReady(w, WEEKLY.pool, w.chest, s.stats);
+}
+
+/**
+ * Something on the calendar or among the daily/weekly quests to take now (the «Ще» dot, `tabMarks.more`). Reads the
+ * sets as the last tick left them (a new day's roll-over comes with the next tick).
+ */
+export const periodsClaimable = (s: GameState): boolean => calendarClaimable(s) || setsClaimable(s);

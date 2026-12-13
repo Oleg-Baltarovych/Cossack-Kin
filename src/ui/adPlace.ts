@@ -1,0 +1,136 @@
+// One rewarded placement in the UI (plan M8-08; SPEC §4.3, §4.5; ADR 021) — lazy, with the pages and blocks that show
+// one. What it offers is core's `adOffer` (preview = grant); whether an ad can show is the platform's (`AdsService`):
+//   hidden    no ad loaded and no «Без реклами», the placement has nothing to act on (`locked`), or — for a watched ad —
+//             the game's first day (§4.5 «перша пропозиція — не раніше другого вікна повернення»: the persisted fact
+//             the game has is its day — the calendar's own Q11 gate; on native the SDK waits for a return window too);
+//   ready     «▶ …» (or the instant «… ×2» with «Без реклами»);
+//   capped    the placement's or the day's cap is used up; cooldown — ready again at `until`.
+// The reward is granted only after `showRewarded` resolves `rewarded` (`adReward { proof: 'rewarded' }`), or at once
+// with «Без реклами» (`proof: 'noAds'`, checked by core against the platform's live rights). `dismissed` gives nothing
+// and says nothing; `failed` says «Реклама недоступна». One ad at a time: every placement is off while one shows.
+import { useCallback, useContext, useState, useSyncExternalStore } from 'react';
+import type { AdPlacement } from '../content/monetization.ts';
+import type { GameEvent } from '../core/events.ts';
+import type { GameState } from '../core/state.ts';
+import { adOffer, applyAds } from '../core/systems/ads.ts';
+import { calendarDay } from '../core/systems/daily.ts';
+import type { AdsService } from '../platform/ads.ts';
+import { AdsContext } from './adsHost.ts';
+import { useFlightOrigin } from './components/CoinFlight.tsx';
+import { useDispatchWith, useGame } from './hooks/useGame.ts';
+
+export type PlaceState =
+  | { readonly kind: 'hidden' }
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'capped' }
+  | { readonly kind: 'cooldown'; readonly until: number };
+
+export interface Place {
+  readonly placement: AdPlacement;
+  readonly state: PlaceState;
+  /** «Без реклами»: the reward at once, no «▶». */
+  readonly noAds: boolean;
+  /** An ad shows now (this placement or another): every placement waits. */
+  readonly busy: boolean;
+  /** The last show of this placement failed: «Реклама недоступна, спробуй пізніше». */
+  readonly failed: boolean;
+  /**
+   * Shows the ad (or grants at once with «Без реклами»); `from`: where the coins of the grant take off; `then` gets
+   * the grant's events (a page launches the coins of what it credited).
+   */
+  readonly run: (from: Element | null, then?: (events: readonly GameEvent[]) => void) => void;
+}
+
+// One show at a time, across every placement on screen.
+let showing = false;
+const listeners = new Set<() => void>();
+const setShowing = (on: boolean): void => {
+  showing = on;
+  for (const l of listeners) l();
+};
+const onShowing = (l: () => void): (() => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+type Avail = 'off' | 'ads' | 'noAds';
+
+export const useAds = (): AdsService | null => useContext(AdsContext);
+
+/** A value read from the ads service, re-read when its readiness or rights change; `none` without a service. */
+export function useAdsValue<T extends string | boolean>(read: (ads: AdsService) => T, none: T): T {
+  const ads = useAds();
+  const subscribe = useCallback((l: () => void) => (ads === null ? () => undefined : ads.subscribe(l)), [ads]);
+  return useSyncExternalStore(subscribe, () => (ads === null ? none : read(ads)));
+}
+
+function availOf(ads: AdsService, p: AdPlacement): Avail {
+  if (ads.rights().noAds) return 'noAds';
+  return ads.isReady(p) ? 'ads' : 'off';
+}
+
+/** The offer as a comparable key: `ready`, `capped`, `locked`, or `cooldown:<until>`. */
+function offerKey(s: GameState, p: AdPlacement, ref: number | undefined, ads: AdsService): string {
+  const o = adOffer(s, p, ref, s.time.lastSeen, ads.rights());
+  return o.kind === 'cooldown' ? `cooldown:${String(o.until)}` : o.kind;
+}
+
+/** The game's second day or later (the calendar's gate, Q11): watched ads are offered from then (§4.5). */
+const pastFirstDay = (s: GameState): boolean => calendarDay(s)[1];
+
+export function usePlace(placement: AdPlacement, ref?: number): Place {
+  const ads = useAds();
+  const avail = useAdsValue<Avail>((a) => availOf(a, placement), 'off');
+  const busy = useSyncExternalStore(onShowing, () => showing);
+  const open = useGame(pastFirstDay);
+  const select = useCallback(
+    (s: GameState) => (ads === null || avail === 'off' ? 'locked' : offerKey(s, placement, ref, ads)),
+    [ads, avail, placement, ref],
+  );
+  const key = useGame(select);
+  const [failed, setFailed] = useState(false);
+  const send = useDispatchWith();
+  const withOrigin = useFlightOrigin();
+  const shown = avail === 'noAds' || (avail === 'ads' && open);
+  const state: PlaceState = !shown
+    ? { kind: 'hidden' }
+    : key === 'ready'
+      ? { kind: 'ready' }
+      : key === 'capped'
+        ? { kind: 'capped' }
+        : key.startsWith('cooldown:')
+          ? { kind: 'cooldown', until: Number(key.slice('cooldown:'.length)) }
+          : { kind: 'hidden' };
+  const run = (from: Element | null, then?: (events: readonly GameEvent[]) => void): void => {
+    if (ads === null || showing) return;
+    const grant = (proof: 'rewarded' | 'noAds'): void => {
+      let out: readonly GameEvent[] = [];
+      const dispatch = (): void => {
+        out = send((s, at) =>
+          applyAds(s, { type: 'adReward', placement, ...(ref === undefined ? {} : { ref }), proof }, at, ads.rights()),
+        );
+      };
+      if (from) withOrigin(from, dispatch);
+      else dispatch();
+      then?.(out);
+    };
+    setFailed(false);
+    if (ads.rights().noAds) {
+      grant('noAds');
+      return;
+    }
+    setShowing(true);
+    ads.showRewarded(placement).then(
+      (r) => {
+        setShowing(false);
+        if (r === 'rewarded') grant('rewarded');
+        else if (r === 'failed') setFailed(true);
+      },
+      () => {
+        setShowing(false);
+        setFailed(true);
+      },
+    );
+  };
+  return { placement, state, noAds: avail === 'noAds', busy, failed, run };
+}

@@ -307,3 +307,18 @@
   min-width: 0;
   white-space: normal;
 }
+
+/* «▶ Швидше» beside a running squad's words (M8-08): the button, its reason under it; no extra card height. */
+.adBox {
+  flex: none;
+  max-width: 50%;
+  display: grid;
+  justify-items: end;
+  gap: calc(2 * var(--px));
+  text-align: end;
+}
+
+/* A reason under a returned card's buttons (a limit, the 30-s wait, «Реклама недоступна»). */
+.actions > .adNote {
+  flex: 1 1 100%;
+}

@@ -14,6 +14,7 @@
 // One status line reads out a slot's change of state, a claim's loot (the chest window is M3-12) and a refused
 // «Ще раз» — never the countdown. Disabled buttons follow the rows (`disabled` + the reason as its description).
 import '../../i18n/areas/raids.ts';
+import '../../i18n/areas/ads.ts';
 import { memo, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { RaidTierId, RegionId } from '../../content/raids.ts';
 import type { GameEvent } from '../../core/events.ts';
@@ -22,6 +23,9 @@ import type { GameState } from '../../core/state.ts';
 import { raidPower } from '../../core/systems/raids.ts';
 import { countdownShown, formatCountdown, formatReturnAt } from '../../i18n/index.ts';
 import { applyRaids } from '../../core/systems/raids-actions.ts';
+import { allRaidsDoubleOffer, applyAds } from '../../core/systems/ads.ts';
+import { useAds, usePlace } from '../adPlace.ts';
+import { AdButton } from './AdButton.tsx';
 import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lootText, raidWhere } from '../raidLines.ts';
@@ -157,29 +161,32 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
     // A custom property is no CSSProperties key: React passes it through as is.
     const road = { '--p': String(v.progress) } as CSSProperties;
     body = (
-      <div className={styles.text}>
-        <p className={styles.head}>
-          <span id={titleId} className={styles.name}>
-            {title}
-          </span>
-          <span className={styles.left}>
-            {text.t('ui.raids.left', { time: formatCountdown(text.lang, v.leftSec) })}
-          </span>
-        </p>
-        <p className={styles.where}>{where(text, v.tier, v.region)}</p>
-        <p className={styles.quiet}>{formatReturnAt(text.lang, v.returnAt, now, tz)}</p>
-        <div
-          className={styles.bar}
-          role="progressbar"
-          aria-label={text.t('ui.raids.road')}
-          aria-valuemin={0}
-          aria-valuemax={PERCENT}
-          aria-valuenow={pct}
-          style={road}
-        >
-          <span className={styles.fill} />
+      <>
+        <div className={styles.text}>
+          <p className={styles.head}>
+            <span id={titleId} className={styles.name}>
+              {title}
+            </span>
+            <span className={styles.left}>
+              {text.t('ui.raids.left', { time: formatCountdown(text.lang, v.leftSec) })}
+            </span>
+          </p>
+          <p className={styles.where}>{where(text, v.tier, v.region)}</p>
+          <p className={styles.quiet}>{formatReturnAt(text.lang, v.returnAt, now, tz)}</p>
+          <div
+            className={styles.bar}
+            role="progressbar"
+            aria-label={text.t('ui.raids.road')}
+            aria-valuemin={0}
+            aria-valuemax={PERCENT}
+            aria-valuenow={pct}
+            style={road}
+          >
+            <span className={styles.fill} />
+          </div>
         </div>
-      </div>
+        <Hurry slot={v.slot} />
+      </>
     );
   } else {
     const again = v.again === 'power' ? text.t('ui.raids.againPower') : null;
@@ -206,17 +213,7 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
           )}
         </div>
         <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.button}
-            aria-label={text.t('ui.raids.claimLabel', { n })}
-            onClick={(e) => {
-              own(e.currentTarget);
-              send((st, at) => applyRaids(st, { type: 'claimRaid', slot: v.slot }, at));
-            }}
-          >
-            {text.t('ui.raids.claim')}
-          </button>
+          <Claim slot={v.slot} n={n} onPress={own} />
           <button
             type="button"
             className={[styles.button, styles.second].join(' ')}
@@ -252,6 +249,84 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
     </li>
   );
 });
+
+/** «▶ Швидше» on a running card (SPEC §4.3: −50 % of the road left, twice a raid). */
+function Hurry({ slot }: { readonly slot: number }) {
+  const text = useText();
+  const place = usePlace('raidHurry', slot);
+  if (place.state.kind === 'hidden' && !place.failed) return null;
+  return (
+    <span className={styles.adBox}>
+      <AdButton
+        place={place}
+        words={text.t('ui.ads.raidHurry')}
+        what={text.t('ui.ads.raidHurry.what', { n: slot + 1 })}
+        className={[styles.button, styles.second].join(' ')}
+        noteClass={styles.note}
+      />
+    </span>
+  );
+}
+
+/**
+ * A returned card's claim (M8-08): «Забрати» (gold) and «▶ ×2» (wood); with «Без реклами» one gold «Забрати ×2» in its
+ * place while the ×2 is at hand.
+ */
+function Claim({
+  slot,
+  n,
+  onPress,
+}: {
+  readonly slot: number;
+  readonly n: number;
+  readonly onPress: (b: HTMLElement) => void;
+}) {
+  const text = useText();
+  const send = useDispatchWith();
+  const place = usePlace('raidDouble', slot);
+  const instant = place.noAds && place.state.kind === 'ready';
+  return (
+    <>
+      {!instant && (
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={text.t('ui.raids.claimLabel', { n })}
+          onClick={(e) => {
+            onPress(e.currentTarget);
+            send((st, at) => applyRaids(st, { type: 'claimRaid', slot }, at));
+          }}
+        >
+          {text.t('ui.raids.claim')}
+        </button>
+      )}
+      <AdButton
+        place={place}
+        words={text.t('ui.ads.double')}
+        what={text.t('ui.ads.raidDouble.what', { n })}
+        instant={text.t('ui.ads.claimDouble')}
+        className={[styles.button, styles.second].join(' ')}
+        instantClass={styles.button}
+        noteClass={[styles.note, styles.adNote].join(' ')}
+        onGranted={(from) => {
+          if (from instanceof HTMLElement) onPress(from);
+        }}
+      />
+    </>
+  );
+}
+
+/** «Забрати все ×2» (Q14): with «Без реклами» only, while every returned raid's ×2 fits the day's limits. */
+function useAllDouble(): boolean {
+  const ads = useAds();
+  return useGame(
+    useCallback(
+      (s: GameState) =>
+        ads !== null && ads.rights().noAds && allRaidsDoubleOffer(s, s.time.lastSeen, ads.rights()).kind === 'ready',
+      [ads],
+    ),
+  );
+}
 
 /** What a claim brought, in words: «Отримано: +500 дук., +50 слави, реліквія «Пернач»». */
 function claimedText(text: Text, e: Extract<GameEvent, { type: 'RaidClaimed' }>): string {
@@ -315,6 +390,8 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
   const relics = useGame(selectRelics, sameRelics);
   const said = useRaidNews(cards);
   const returned = cards.filter((c) => c.v.kind === 'returned').length;
+  const adsService = useAds();
+  const allDouble = useAllDouble();
 
   // The player's own press took its focused button away (a claim, «Ще раз», «Забрати все»): the focus stays in the
   // block, without a scroll. A raid that comes back by itself never moves the focus.
@@ -377,13 +454,18 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
           <button
             type="button"
             className={styles.button}
-            aria-label={text.t('ui.raids.claimAllLabel', { count: returned })}
+            aria-label={text.t(allDouble ? 'ui.ads.claimAllDoubleLabel' : 'ui.raids.claimAllLabel', {
+              count: returned,
+            })}
             onClick={(e) => {
               if (document.activeElement === e.currentTarget) onOwnPress();
-              send((st, at) => applyRaids(st, { type: 'claimAllRaids' }, at));
+              const ads = adsService;
+              if (allDouble && ads !== null)
+                send((st, at) => applyAds(st, { type: 'claimAllRaidsDouble', proof: 'noAds' }, at, ads.rights()));
+              else send((st, at) => applyRaids(st, { type: 'claimAllRaids' }, at));
             }}
           >
-            {text.t('ui.raids.claimAll', { count: returned })}
+            {text.t(allDouble ? 'ui.ads.claimAllDouble' : 'ui.raids.claimAll', { count: returned })}
           </button>
         </div>
       )}

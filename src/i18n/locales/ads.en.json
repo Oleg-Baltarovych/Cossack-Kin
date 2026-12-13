@@ -1,0 +1,31 @@
+{
+  "ui.ads.play": "▶ {what}",
+  "ui.ads.watchLabel": "Watch an ad: {what}",
+  "ui.ads.unavailable": "No ad available, try again later",
+  "ui.ads.capped": "Limit reached",
+  "ui.ads.cooldown": "Next one in {time}",
+  "ui.ads.double": "×2",
+  "ui.ads.claimDouble": "Collect ×2",
+  "ui.ads.return.what": "double the income while you were away",
+  "ui.ads.raidHurry": "Faster",
+  "ui.ads.raidHurry.what": "halve the rest of squad {n}'s road",
+  "ui.ads.raidDouble.what": "double squad {n}'s loot",
+  "ui.ads.raidDouble.label": "Collect squad {n}'s loot ×2",
+  "ui.ads.claimAllDouble": "Collect all ×2 · {count}",
+  "ui.ads.claimAllDoubleLabel": {
+    "one": "Collect all ×2 · {count} squad",
+    "other": "Collect all ×2 · {count} squads"
+  },
+  "ui.ads.fair.on": "Fair day: income ×2 for {time} more",
+  "ui.ads.fair.off": "Fair day: income ×2 for {time}",
+  "ui.ads.fair.more": "+{time}",
+  "ui.ads.fair.what": "a fair day, income ×2 for {time}",
+  "ui.ads.reroll": "Swap",
+  "ui.ads.reroll.what": "another task instead of «{title}»",
+  "ui.ads.calendar.what": "double today's reward",
+  "ui.ads.weekly.what": "double the week's chest",
+  "ui.ads.gift.title": "Gift",
+  "ui.ads.gift.desc": "Up to three a day, at least two hours apart.",
+  "ui.ads.gift.open": "Open",
+  "ui.ads.gift.what": "a gift, {reward}"
+}

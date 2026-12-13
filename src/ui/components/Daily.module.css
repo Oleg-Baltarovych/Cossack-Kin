@@ -1,0 +1,210 @@
+/* «Ще › Календар» and the daily/weekly sections of «Завдання» (plan M8-08; ADR 014): the quest lines' look
+   (QuestStrip.module.css) plus the calendar's 7 cells, the wood «▶» controls and the reason lines. Gold only on the one
+   claim of a view; «▶», «Інше», «Відкрити» (the gift) are raised wood controls. Every state has its word, never colour
+   alone. */
+.page {
+  display: grid;
+  gap: calc(6 * var(--px));
+  padding: calc(6 * var(--px)) 0;
+}
+
+.page:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+.page p {
+  margin: 0;
+}
+
+.pad {
+  padding: 0 calc(6 * var(--px));
+}
+
+.have {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  color: var(--ui-name);
+}
+
+.quiet {
+  color: var(--ui-desc);
+}
+
+/* Seven days: four cells a row, the chest of day 7 two wide (360 holds four «День 1» words, not seven). */
+.cells {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(4 * var(--px));
+  margin: 0;
+  padding: 0 calc(6 * var(--px));
+  list-style: none;
+}
+
+.cell {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: calc(2 * var(--px));
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) var(--px);
+  text-align: center;
+  color: var(--ui-desc);
+  background: var(--ui-disabled);
+  border: var(--px) solid var(--ui-edge-off);
+}
+
+.cell:last-child {
+  grid-column: span 2;
+}
+
+/* Taken this cycle: sunken, «Взято». */
+.cell[data-cell='claimed'] {
+  color: var(--ui-gain);
+  background: var(--ui-card);
+  border-color: var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+/* The next to take: a 2-px gold rim (today's, or tomorrow's once today is taken) with its word. */
+.cell[data-cell='next'] {
+  color: var(--ui-name);
+  background: var(--ui-card);
+  border-color: var(--ui-edge);
+  box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--ui-buy);
+}
+
+.amount {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(2 * var(--px));
+  color: var(--ui-name);
+}
+
+.word {
+  white-space: nowrap;
+}
+
+/* A row of actions: the claim and the «▶», 4 px apart, equal halves that wrap when narrow (ui.md). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(4 * var(--px));
+  padding: 0 calc(6 * var(--px));
+}
+
+.actions > button {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.claim {
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-buy-text);
+  background: var(--ui-buy);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow:
+    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 var(--px) 0 var(--ui-buy-hi);
+  cursor: pointer;
+}
+
+.second {
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  font: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.claim:active:not(:disabled),
+.second:active:not(:disabled) {
+  transform: translateY(var(--press-y));
+}
+
+:global([data-motion='reduced']) .claim:active:not(:disabled),
+:global([data-motion='reduced']) .second:active:not(:disabled) {
+  transform: none;
+}
+
+.claim:disabled,
+.second:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+  cursor: default;
+}
+
+.claim:focus-visible,
+.second:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}
+
+/* A reason beside an off button (a limit, a countdown, «Реклама недоступна»): a whole line under the row. */
+.note {
+  flex: 1 1 100%;
+  color: var(--ui-calm);
+}
+
+/* «Дарунок»: a sunken card — the icon, the words, its button. */
+.gift {
+  display: grid;
+  gap: calc(3 * var(--px));
+  margin: 0 calc(6 * var(--px));
+  padding: calc(4 * var(--px));
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+.gift .actions {
+  padding: 0;
+}
+
+.giftTitle {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  color: var(--ui-name);
+}
+
+/* A quest line's off-state word («Взято», «Відмічено»): quiet, no button. */
+.done {
+  align-self: center;
+  white-space: nowrap;
+  color: var(--ui-desc);
+}
+
+.section {
+  display: grid;
+}
+
+.said {
+  composes: srOnly from '../a11y.module.css';
+}
+
+/* A quest line's actions: right-aligned after the text, dropping under it whole when narrow (as QuestStrip's group). */
+.lineActions {
+  flex: 0 1 auto;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: calc(4 * var(--px));
+}
+
+.lineActions > .note {
+  text-align: end;
+}

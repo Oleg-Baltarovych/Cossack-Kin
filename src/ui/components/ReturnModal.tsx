@@ -1,23 +1,25 @@
 // The return window (SPEC §3.8; plan M1-18): how long the player was away, whether the offline limit cut it, what the
-// farm earned, and «Забрати». The income waits in the core's `returnReport` until claimed; the ×2 ad button arrives
-// with ads (M8). A clock set back earns nothing and the window says why. Raids (M3-12, §0.1 П8) get one line, not a
+// farm earned, and «Забрати». The income waits in the core's `returnReport` until claimed; «▶ ×2» (M8-08) is a
+// lazy slot beside it (`AdPlaces`, AdButton.tsx). A clock set back earns nothing and the window says why. Raids (M3-12, §0.1 П8) get one line, not a
 // window of their own: how many squads are back with their regions — their chests wait on «Січ» — and, if some are
 // still on the road, how many and when the first comes home (`raidSlotsView`; the report itself has no raids).
 // UI-13 (ADR 014): a document window — the account on `parchment` in the oak frame; under it «Що далі»
 // (`returnNextView`): «До Січі» while a squad waits with its chest (a wood lead: it claims and opens the sheet on «Січ»)
 // and the offline limit as a plain fact.
-import { memo, useEffect, useId, useRef, type RefObject } from 'react';
+import { memo, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { RegionId } from '../../content/raids.ts';
 import { raidSlotsView } from '../../core/raid-selectors.ts';
 import { returnNextView, type ReturnNextView } from '../../core/return-selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { formatReturnAt } from '../../i18n/index.ts';
+import { AD_PLACES, usePlacesReady } from '../adsHost.ts';
 import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { regionName } from '../raidText.ts';
 import { useFlightOrigin } from './CoinFlight.tsx';
+import { LazySlot } from './LazySlot.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './ReturnModal.module.css';
@@ -92,6 +94,10 @@ interface NextProps {
  */
 function ReturnNext({ text, clockBack, onSich, claim, claimRef, raidsId }: NextProps) {
   const next = useGame(returnNextView, sameNext);
+  // «▶ ×2» (M8-08, a lazy chunk: shown only while an ad can show or «Без реклами» is owned); with «Без реклами» its
+  // gold «Забрати ×2» takes the plain claim's place.
+  const ad = usePlacesReady();
+  const [instant, setInstant] = useState(false);
   const leadRef = useRef<HTMLButtonElement>(null);
   const lead = onSich && next.lead === 'sich' ? onSich : null;
   const { t, dur } = text;
@@ -119,16 +125,19 @@ function ReturnNext({ text, clockBack, onSich, claim, claimRef, raidsId }: NextP
             {t('return.toSich')}
           </button>
         )}
-        <button
-          ref={claimRef}
-          type="button"
-          className={styles.claim}
-          onClick={() => {
-            claim(claimRef.current);
-          }}
-        >
-          {t('return.claim')}
-        </button>
+        {ad && <LazySlot of={AD_PLACES} props={{ place: 'return', onInstant: setInstant }} />}
+        {!(ad && instant) && (
+          <button
+            ref={claimRef}
+            type="button"
+            className={styles.claim}
+            onClick={() => {
+              claim(claimRef.current);
+            }}
+          >
+            {t('return.claim')}
+          </button>
+        )}
       </div>
     </>
   );
