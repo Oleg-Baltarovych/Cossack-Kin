@@ -9,6 +9,7 @@ import { applyCulture } from './systems/culture-actions.ts';
 import { applyDaily } from './systems/daily-actions.ts';
 import { applyPrestige } from './systems/prestige.ts';
 import { applyRaids } from './systems/raids-actions.ts';
+import { applyShop } from './systems/shop.ts';
 import { applyNets } from './systems/village-mechanics/nets-actions.ts';
 import type { GameState } from './state.ts';
 
@@ -43,6 +44,12 @@ export function applyAny(state: GameState, action: Action, now: number, rights: 
     case 'claimWeeklyChest':
     case 'rerollDaily':
       return applyDaily(state, action, now);
+    case 'buySink':
+    case 'buyCosmetic':
+    case 'equipCosmetic':
+    case 'grantPurchase':
+    case 'setEntitlements':
+      return applyShop(state, action, now);
     default:
       return applyAction(state, action, now);
   }

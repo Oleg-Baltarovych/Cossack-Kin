@@ -15,7 +15,14 @@ import type { CultureNodeId } from '../content/culture.ts';
 import { FARM, SICH, TAP } from '../content/economy.ts';
 import type { HeroId } from '../content/heroes.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
-import type { AdPlacement } from '../content/monetization.ts';
+import type {
+  AdPlacement,
+  CosmeticId,
+  CosmeticSetId,
+  CosmeticSlot,
+  ProductId,
+  SinkId,
+} from '../content/monetization.ts';
 import type { RaidTierId } from '../content/raids.ts';
 import type { ToneId } from '../content/villages/velykyi-luh.ts';
 import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
@@ -129,8 +136,38 @@ export type AdAction =
   /** «Забрати все ×2» (Q14): every returned raid ×2, each counted as a `raidDouble`; «Без реклами» only. */
   | { readonly type: 'claimAllRaidsDouble'; readonly proof: 'noAds' };
 
+/** The pysanky sinks the shop sells (the daily reroll for pysanky is `rerollDaily`). */
+export type ShopSinkId = Exclude<SinkId, 'reroll'>;
+
+/**
+ * The shop (SPEC §4.2, §4.4; M8-10), reduced by `applyShop` (systems/shop.ts). `grantPurchase` and `setEntitlements`
+ * come only from the platform's store (Play's answer, ADR 021), never from a button; `tokenHash` is the SHA-256 of the
+ * purchase token in lowercase hex.
+ */
+export type ShopAction =
+  /** Buy a sink for pysanky: the 3rd raid slot, the next offline hour, «Попутний вітер». */
+  | { readonly type: 'buySink'; readonly id: ShopSinkId }
+  /** Buy a land's cosmetic set for pysanky. */
+  | { readonly type: 'buyCosmetic'; readonly set: CosmeticSetId }
+  /** Wear an owned cosmetic in its slot, or take the slot's off (`id` null). */
+  | { readonly type: 'equipCosmetic'; readonly slot: CosmeticSlot; readonly id: CosmeticId | null }
+  /**
+   * A Play purchase in state PURCHASED: granted once per token hash (then the platform saves, then finishes). Only an
+   * unacknowledged one is new: an acknowledged one brings back its entitlements (and their cosmetics), never pysanky.
+   */
+  | {
+      readonly type: 'grantPurchase';
+      readonly productId: ProductId;
+      readonly tokenHash: string;
+      /** Play has acknowledged / consumed it (`finish` ran): already paid out — a restore, rights only. */
+      readonly acknowledged: boolean;
+    }
+  /** The entitlements Play reported now (at start, on «Відновити покупки»): the save's cache. */
+  | { readonly type: 'setEntitlements'; readonly noAds: boolean; readonly starter: boolean };
+
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
-export type Action = CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction | DailyAction | AdAction;
+export type Action =
+  CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction | DailyAction | AdAction | ShopAction;
 
 export interface ActionResult {
   readonly state: GameState;

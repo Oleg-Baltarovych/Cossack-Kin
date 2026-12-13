@@ -17,6 +17,11 @@
 // v8 (M8-06b): the same game, then two rewarded ads a minute apart through the real action — the gift and the fair —
 // so `ads.at` holds a time per placement (the gift's 2 h run from its own).
 //   node tools/capture-save.ts --seed 7 --days 8 --out tests/fixtures/saves/v8.json
+// `--shop` (M8-10; the plan's `v7-shop.json` — the save is v8 by then): the same game, then the shop through the real
+// actions — a basket and the starter pack granted by token (hashes of fixed strings), the 3rd raid slot, an offline
+// hour, the land's cosmetic set, two cosmetics worn, a «Попутний вітер», Play's entitlements set.
+//   node tools/capture-save.ts --seed 7 --days 8 --shop --out tests/fixtures/saves/v8-shop.json
+import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { landOf } from '../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../src/content/legacy-tree.ts';
@@ -25,6 +30,8 @@ import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
 import { applyAction, type ActionResult, type CoreAction } from '../src/core/actions.ts';
 import { applyAds } from '../src/core/systems/ads.ts';
 import { applyPrestige } from '../src/core/systems/prestige.ts';
+import { applyShop } from '../src/core/systems/shop.ts';
+import type { ShopAction } from '../src/core/actions.ts';
 import { applyNets } from '../src/core/systems/village-mechanics/nets-actions.ts';
 import { encodeSave } from '../src/core/save/encode.ts';
 import type { GameState } from '../src/core/state.ts';
@@ -88,7 +95,35 @@ function watchAds(start: GameState): GameState {
     applyAds(x, { type: 'adReward', placement, proof: 'rewarded' }, now, { noAds: false });
   return act(act(start, watched('gift')), watched('fair'));
 }
-const final = process.argv.includes('--land2') ? claimAll(toLand2(played)) : watchAds(claimAll(played));
+/** A purchase token's hash as the platform makes it (SHA-256, lowercase hex). */
+const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
+/** The shop, a minute between actions, as a player and Play would drive it (M8-10). */
+function shop(start: GameState): GameState {
+  const actions: readonly ShopAction[] = [
+    {
+      type: 'grantPurchase',
+      productId: 'basketL',
+      tokenHash: tokenHash('fixture-basket-l'),
+      acknowledged: false,
+    },
+    {
+      type: 'grantPurchase',
+      productId: 'starter',
+      tokenHash: tokenHash('fixture-starter'),
+      acknowledged: false,
+    },
+    { type: 'buySink', id: 'raidSlot' },
+    { type: 'buySink', id: 'offlineHour' },
+    { type: 'buyCosmetic', set: 'khortytsia' },
+    { type: 'equipCosmetic', slot: 'windmill', id: 'khortytsia.windmill' },
+    { type: 'equipCosmetic', slot: 'house', id: 'starter.rushnyk' },
+    { type: 'buySink', id: 'tailwind' },
+    { type: 'setEntitlements', noAds: false, starter: true },
+  ];
+  return actions.reduce((s, a) => act(s, (x, now) => applyShop(x, a, now)), start);
+}
+const base = process.argv.includes('--land2') ? claimAll(toLand2(played)) : watchAds(claimAll(played));
+const final = process.argv.includes('--shop') ? shop(base) : base;
 // A fixture of a raiding game carries raids: the bot keeps every open slot busy at the end of a session.
 if (final.raids.slots.slice(0, RAIDS.slots).every((x) => x.kind === 'idle'))
   throw new Error('capture: the played game has no raid out — play more days');

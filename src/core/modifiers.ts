@@ -95,7 +95,9 @@ export type ModSourceRef =
   /** A legacy node's ranks (M5-08). */
   | { readonly kind: 'legacy'; readonly id: LegacyNodeId }
   /** The lands of the kin: +`tributeIncomeShare` income each (M5-08). */
-  | { readonly kind: 'lands' };
+  | { readonly kind: 'lands' }
+  /** The shop's «+1 год офлайн-ліміту» ranks (M8-10). */
+  | { readonly kind: 'shop' };
 
 /** One contribution to one field: a share of a multiplier (0.03 = +3 %), seconds for the caps. Never 0. */
 export type ModSource = (
@@ -254,6 +256,11 @@ export function defence(state: GameState): number {
   return sichSum(state, (b) => b.effects.defencePerLevel);
 }
 
+/** The «+1 год офлайн-ліміту» ranks owned (`offlineHour.<rank>`; the gate keeps them a chain from rank 1). */
+export function offlineRanks(shop: Pick<GameState['shop'], 'owned'>): number {
+  return shop.owned.filter((id) => id.startsWith('offlineHour.')).length;
+}
+
 /**
  * Every share in force (SPEC §9.6, ADR 013) — the one list the engine folds and the UI breakdown reads. Order is
  * part of the result (float sums): farm, Sich, defence, relics, land, culture, heroes, content order within each —
@@ -351,6 +358,8 @@ export function modifierSources(state: GameState): ModSource[] {
     source: { kind: 'lands' },
     share: PRESTIGE.tributeIncomeShare * state.completedVillages.length,
   });
+  // M8-10, appended last: the offline hours bought for pysanky (`offlineHour.<rank>` owned).
+  add({ field: 'offlineCapSec', source: { kind: 'shop' }, share: offlineRanks(state.shop) * OFFLINE.shopRankSec });
   return out;
 }
 
@@ -398,6 +407,8 @@ export function foldSources(sources: readonly ModSource[], land: LandDef, windmi
     else fields[s.field] += REDUCING.has(s.field) ? -s.share : s.share;
   }
   for (const [field, floor] of FLOOR_LIST) fields[field] = Math.max(floor, fields[field]);
+  // SPEC §3.8 (Q9): no source lifts the offline cap past its 24-h ceiling.
+  fields.offlineCapSec = Math.min(OFFLINE.ceilingSec, fields.offlineCapSec);
   // The wind of the moment on its building (a land without the wind has none).
   const m = land.mechanic;
   if (m.kind === 'wind') buildingMult[m.building] = (buildingMult[m.building] ?? 1) * windmillMult;

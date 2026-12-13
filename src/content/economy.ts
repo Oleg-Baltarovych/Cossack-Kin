@@ -53,6 +53,8 @@ export const TAP = {
 export const OFFLINE = {
   capSec: 8 * 3600,
   ceilingSec: 24 * 3600,
+  /** What one rank of the «+1 год офлайн-ліміту» sink adds (source `shop`; SPEC §4.2, M8-10). */
+  shopRankSec: 3600,
   mult: 1,
   forwardJumpCapSec: 7 * 24 * 3600,
   returnMinSec: 60,

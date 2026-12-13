@@ -7,9 +7,10 @@
 // Nothing sold touches the SPEC §4.2 «never sold» list (regalia, glory, levels, the legacy tree, relics, raid chance,
 // land access, the Bloom, a permanent income ×N, over-limits) — content test `monetization.test.ts`.
 // FROZEN ONCE SHIPPED: placement, sink, product, set and cosmetic ids (saves store them) — append only.
-import { FAIR_INCOME_MULT } from './economy.ts';
+import { FAIR_INCOME_MULT, OFFLINE } from './economy.ts';
 import type { BuildingId, VillageId } from './lands.ts';
 import { RAIDS } from './raids.ts';
+import type { Reward } from './rewards.ts';
 
 const MIN = 60;
 const H = 3600;
@@ -137,8 +138,8 @@ export type SinkGrant =
   | { readonly kind: 'raidSlots'; readonly slots: number }
   /** + offline cap a rank (source `shop`); the fold clamps the cap to `OFFLINE.ceilingSec` (Q9, ADR 022). */
   | { readonly kind: 'offlineCapSec'; readonly perRank: number }
-  /** «Попутний вітер»: income of `sec` seconds at the steady rate, at once. */
-  | { readonly kind: 'steadyIncomeSec'; readonly sec: number }
+  /** «Попутний вітер»: a reward in minutes of steady income, at once — granted like any reward (with its floor). */
+  | { readonly kind: 'steadyIncome'; readonly reward: Extract<Reward, { readonly kind: 'incomeMinutes' }> }
   /** One daily quest swapped (the ad reroll is a placement). */
   | { readonly kind: 'reroll' };
 
@@ -151,17 +152,17 @@ export interface SinkDef {
 export const SINKS = {
   raidSlot: {
     limit: { kind: 'once', price: 300 },
-    grant: { kind: 'raidSlots', slots: RAIDS.slots + 1 },
+    grant: { kind: 'raidSlots', slots: RAIDS.slotsBought },
     nameKey: 'shop.sink.raidSlot.name',
   },
   offlineHour: {
     limit: { kind: 'ranked', prices: [200, 400, 800] },
-    grant: { kind: 'offlineCapSec', perRank: H },
+    grant: { kind: 'offlineCapSec', perRank: OFFLINE.shopRankSec },
     nameKey: 'shop.sink.offlineHour.name',
   },
   tailwind: {
     limit: { kind: 'daily', price: 40, perDay: 4 },
-    grant: { kind: 'steadyIncomeSec', sec: H },
+    grant: { kind: 'steadyIncome', reward: { kind: 'incomeMinutes', minutes: 60 } },
     nameKey: 'shop.sink.tailwind.name',
   },
   reroll: {
