@@ -5,6 +5,8 @@ import {
   checkEntryChunks,
   checkSaveChunks,
   nativeInStart,
+  releaseLeaks,
+  TEST_ADS_MARKER,
   SAVE_GATE_CEILING_BYTES,
   checkStartShape,
   PROD_START_CEILING_BYTES,
@@ -288,5 +290,17 @@ describe('findLeaks in a start script (M8-07 review)', () => {
     const text = 'let t=new URLSearchParams;t.set(n,r)';
     expect(findLeaks(text)).toEqual([]);
     expect(findLeaks(text, { start: true }).map((l) => l.what)).toEqual(['URL query object in a start chunk']);
+  });
+});
+
+describe('releaseLeaks: a release carries no test-ads opt-in (M8-07 re-review)', () => {
+  it('the VITE_ADMOB_TEST=1 marker is a release leak', () => {
+    expect(releaseLeaks('console.warn(`__CK_ADS_TEST__: Google test ads`)')).toEqual([
+      `test-ads opt-in marker ${TEST_ADS_MARKER}`,
+    ]);
+  });
+
+  it('a chunk without the opt-in is clean', () => {
+    expect(releaseLeaks('var ke=`ca-app-pub-3940256099942544/5224354917`;window.__CK__')).toEqual([]);
   });
 });

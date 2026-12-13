@@ -72,7 +72,11 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
   let phase: 'idle' | 'busy' | 'loaded' | 'showing' | 'closing' = 'idle';
   let started = false;
   let formShown = false;
-  let listening: Promise<unknown> | null = null;
+  let initialized = false;
+  // Each listener registered once for the page; a failed registration alone is tried again.
+  const listening = new Map<string, Promise<unknown>>();
+  // The current show's dismissal came (it may come before the show's promise settles).
+  let dismissed = false;
   let consent: ConsentInfo | null = null;
   let retryAt = 0;
   // The reward callback of the current show; read through `earned()` — the listener sets it across an await.
@@ -88,23 +92,32 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
   const wait = o.wait ?? sleep;
   const geo = o.debugGeography === undefined ? {} : { debugGeography: o.debugGeography };
 
-  /** The two listeners, registered once for the page (a failed `initialize` never registers them again). */
-  function listen(): Promise<unknown> {
-    listening ??= Promise.all([
-      plugin.addListener(REWARD_EVENT, () => {
+  function once(event: string, listener: () => void): Promise<unknown> {
+    let p = listening.get(event);
+    if (p === undefined) {
+      p = plugin.addListener(event, listener).catch((error: unknown) => {
+        listening.delete(event);
+        throw error;
+      });
+      listening.set(event, p);
+    }
+    return p;
+  }
+
+  /** The reward and dismissal listeners (a failed `initialize` never registers them again). */
+  const listen = (): Promise<unknown> =>
+    Promise.all([
+      once(REWARD_EVENT, () => {
         if (phase !== 'showing') return;
         rewarded = true;
         onReward?.();
       }),
-      plugin.addListener(DISMISSED_EVENT, () => {
+      once(DISMISSED_EVENT, () => {
+        if (phase !== 'showing' && phase !== 'closing') return;
+        dismissed = true;
         onClosed?.();
       }),
-    ]).catch((error: unknown) => {
-      listening = null;
-      throw error;
-    });
-    return listening;
-  }
+    ]);
 
   async function start(): Promise<boolean> {
     if (started) return true;
@@ -117,7 +130,8 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
     consent = info;
     if (!info.canRequestAds) return false;
     await listen();
-    await plugin.initialize();
+    if (!initialized) await plugin.initialize();
+    initialized = true;
     started = true;
     return true;
   }
@@ -132,6 +146,10 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
 
   /** After a shown ad: idle once it is dismissed (or `CLOSE_WAIT_MS` passed). */
   function close(): void {
+    if (dismissed) {
+      set('idle');
+      return;
+    }
     set('closing');
     const done = (): void => {
       if (phase !== 'closing') return;
@@ -162,6 +180,7 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
     async showRewarded(): Promise<AdResult> {
       if (phase !== 'loaded' || o.rights().noAds) return 'failed';
       rewarded = false;
+      dismissed = false;
       set('showing');
       let shown = false;
       try {
@@ -192,6 +211,12 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
     async showPrivacyOptions() {
       await plugin.showPrivacyOptionsForm();
       consent = await plugin.requestConsentInfo(geo);
+      // Consent withdrawn: drop the loaded ad; nothing loads until `start` passes the consent again.
+      if (!consent.canRequestAds) {
+        started = false;
+        if (phase === 'loaded') set('idle');
+        return;
+      }
       set(phase);
     },
     subscribe(l) {

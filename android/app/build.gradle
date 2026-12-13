@@ -13,6 +13,15 @@ gradle.taskGraph.whenReady { graph ->
         if (!(admobAppId ==~ /ca-app-pub-\d{16}~\d{10}/)) {
             throw new GradleException('admobAppId is not an AdMob app id (ca-app-pub-<16 digits>~<10 digits>)')
         }
+        // Google's sample publisher (every published test id): never in a release.
+        if (admobAppId.startsWith('ca-app-pub-3940256099942544')) {
+            throw new GradleException('admobAppId is a Google sample id; a release needs the real one')
+        }
+        // The web build synced into the shell must not carry the test-ads opt-in (VITE_ADMOB_TEST=1, M8-07).
+        def marked = fileTree('src/main/assets/public') { include '**/*.js' }.files.findAll { it.text.contains('__CK_ADS_TEST__') }
+        if (!marked.isEmpty()) {
+            throw new GradleException("Release build with the test-ads opt-in in ${marked*.name}: rebuild the web app without VITE_ADMOB_TEST, then cap sync")
+        }
     }
 }
 

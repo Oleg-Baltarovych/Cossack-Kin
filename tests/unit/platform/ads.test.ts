@@ -40,7 +40,7 @@ const CONSENT_NO: ConsentInfo = { ...CONSENT_OK, status: 'REQUIRED', canRequestA
  * `rewardThenError`: the event, then a non-cancel rejection; `cancel`/`error`: rejections; `resolveNoReward`: resolves
  * with no event (a late `emit(REWARD_EVENT)` may follow).
  */
-type ShowScript = 'reward' | 'rewardThenError' | 'cancel' | 'error' | 'resolveNoReward';
+type ShowScript = 'reward' | 'rewardDismissed' | 'rewardThenError' | 'cancel' | 'error' | 'resolveNoReward';
 
 /** A fake `@capacitor-community/admob`: records the calls in order, answers as scripted. */
 function fakePlugin(
@@ -50,6 +50,8 @@ function fakePlugin(
     load?: 'ok' | 'fail';
     show?: ShowScript;
     initFailsOnce?: boolean;
+    /** This listener's first registration fails. */
+    listenerFailsOnce?: string;
   } = {},
 ) {
   const calls: string[] = [];
@@ -58,10 +60,12 @@ function fakePlugin(
     for (const fn of listeners.get(event) ?? []) fn();
   };
   let initFails = opts.initFailsOnce === true;
+  let listenerFails = opts.listenerFailsOnce;
+  let consentNow = opts.consent ?? CONSENT_OK;
   const plugin: AdMobLike = {
     requestConsentInfo: () => {
       calls.push('requestConsentInfo');
-      return Promise.resolve(opts.consent ?? CONSENT_OK);
+      return Promise.resolve(consentNow);
     },
     showConsentForm: () => {
       calls.push('showConsentForm');
@@ -81,6 +85,10 @@ function fakePlugin(
     },
     addListener: (event, fn) => {
       calls.push(`addListener:${event}`);
+      if (event === listenerFails) {
+        listenerFails = undefined;
+        return Promise.reject(new Error('listener'));
+      }
       listeners.set(event, [...(listeners.get(event) ?? []), fn]);
       return Promise.resolve({ remove: () => Promise.resolve() });
     },
@@ -93,6 +101,10 @@ function fakePlugin(
       switch (opts.show ?? 'reward') {
         case 'reward':
           emit(REWARD_EVENT);
+          return Promise.resolve({ type: 'coins', amount: 1 });
+        case 'rewardDismissed':
+          emit(REWARD_EVENT);
+          emit(DISMISSED_EVENT);
           return Promise.resolve({ type: 'coins', amount: 1 });
         case 'rewardThenError':
           emit(REWARD_EVENT);
@@ -107,7 +119,10 @@ function fakePlugin(
       }
     },
   };
-  return { plugin, calls, emit, count: (name: string) => calls.filter((c) => c === name).length };
+  const setConsent = (info: ConsentInfo): void => {
+    consentNow = info;
+  };
+  return { plugin, calls, emit, setConsent, count: (name: string) => calls.filter((c) => c === name).length };
 }
 
 /** Lets the adapter's promise chains run to the end. */
@@ -249,6 +264,41 @@ describe('AdMobAds: consent before the SDK and the first load (ADR 021, Q13)', (
     expect(fake.count(`addListener:${DISMISSED_EVENT}`)).toBe(1);
   });
 
+  it('each listener is registered once: a failed one alone is tried again', async () => {
+    let now = NOW;
+    const fake = fakePlugin({ listenerFailsOnce: DISMISSED_EVENT });
+    const ads = await loaded(fake, { now: () => now });
+    expect(ads.isReady('gift')).toBe(false);
+    now += LOAD_RETRY_MS;
+    ads.prepare();
+    await settle();
+    expect(ads.isReady('gift')).toBe(true);
+    expect(fake.count(`addListener:${REWARD_EVENT}`)).toBe(1);
+    expect(fake.count(`addListener:${DISMISSED_EVENT}`)).toBe(2);
+  });
+
+  it('consent withdrawn in the privacy options: the loaded ad is dropped, no load until consent allows again', async () => {
+    let now = NOW;
+    const fake = fakePlugin();
+    const ads = await loaded(fake, { now: () => now });
+    expect(ads.isReady('gift')).toBe(true);
+    fake.setConsent({ ...CONSENT_OK, canRequestAds: false });
+    await ads.showPrivacyOptions();
+    expect(ads.isReady('gift')).toBe(false);
+    expect(await ads.showRewarded('gift')).toBe('failed');
+    ads.prepare();
+    await settle();
+    now += LOAD_RETRY_MS;
+    ads.prepare();
+    await settle();
+    expect(fake.count('prepareRewardVideoAd')).toBe(1);
+    fake.setConsent(CONSENT_OK);
+    now += LOAD_RETRY_MS;
+    ads.prepare();
+    await settle();
+    expect(fake.count('prepareRewardVideoAd')).toBe(2);
+  });
+
   it('privacy options: required when UMP says so; the form, then the consent is read again', async () => {
     const fake = fakePlugin({ consent: { ...CONSENT_OK, privacyOptionsRequirementStatus: 'REQUIRED' } });
     const ads = await loaded(fake);
@@ -349,6 +399,13 @@ describe('AdMobAds: a reward only on the SDK reward callback of this show', () =
     ads.prepare();
     await settle();
     expect(fake.count('prepareRewardVideoAd')).toBe(2);
+  });
+
+  it('a dismissal that came before the show resolved frees the adapter at once', async () => {
+    const fake = fakePlugin({ show: 'rewardDismissed' });
+    const ads = await loaded(fake);
+    expect(await ads.showRewarded('gift')).toBe('rewarded');
+    expect(ads.idle()).toBe(true);
   });
 
   it('a dismissal that never comes frees the adapter after CLOSE_WAIT_MS', async () => {

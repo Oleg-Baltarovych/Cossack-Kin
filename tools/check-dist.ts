@@ -16,12 +16,16 @@ import {
   checkStartShape,
   findLeaks,
   isForbiddenFile,
+  releaseLeaks,
   entryScripts,
   nativeInStart,
   PROD_START_CEILING_BYTES,
 } from './lib/dist-leaks.ts';
 
-const DIST = process.argv[2] ?? 'dist';
+// `--release`: also refuse what only a store release must not carry (the test-ads opt-in, `releaseLeaks`).
+const args = process.argv.slice(2);
+const RELEASE = args.includes('--release');
+const DIST = args.find((a) => !a.startsWith('--')) ?? 'dist';
 const SCANNED = new Set(['.js', '.mjs', '.css', '.html']);
 
 function* files(dir: string): Generator<string> {
@@ -57,9 +61,11 @@ for (const file of files(DIST)) {
   assets.push(relative(DIST, file).split(sep).join('/'));
   scanned += 1;
   if (extname(file) === '.js' || extname(file) === '.mjs') scripts += 1;
-  for (const leak of findLeaks(readFileSync(file, 'utf8'), { start: startScripts.has(file) })) {
+  const text = readFileSync(file, 'utf8');
+  for (const leak of findLeaks(text, { start: startScripts.has(file) })) {
     report(file, `${String(leak.index)} ${leak.what}: …${leak.context}…`);
   }
+  if (RELEASE) for (const problem of releaseLeaks(text)) report(file, `${problem} (release build)`);
 }
 
 if (scanned === 0) {

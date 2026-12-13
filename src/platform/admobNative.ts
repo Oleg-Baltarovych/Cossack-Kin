@@ -21,6 +21,9 @@ export function nativeAds(
   now: () => number,
   rights: () => AdRights,
 ): AdsService {
+  // The opt-in leaves a marker in this chunk, and only then (the branch is compiled out without it): the Android
+  // release tasks and `check:dist --release` refuse a build that carries it (tools/lib/dist-leaks `TEST_ADS_MARKER`).
+  if (import.meta.env.VITE_ADMOB_TEST === '1') console.warn('__CK_ADS_TEST__: Google test ads (debug shell)');
   const test = __CK_DEBUG__ || import.meta.env.VITE_ADMOB_TEST === '1';
   // Without the opt-in `geo` is the constant `undefined`: the debug geography is compiled out.
   const config = adUnitConfig({

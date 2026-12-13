@@ -139,6 +139,17 @@ export function nativeInStart(text: string): string[] {
   return NATIVE_MARKERS.filter(([, re]) => re.test(text)).map(([name]) => `${name} in a start chunk (ADR 021: lazy)`);
 }
 
+/**
+ * M8-07: a build with `VITE_ADMOB_TEST=1` (the debug shell's opt-in to Google's test ads) carries this string in the
+ * lazy native-ads chunk; no other build has it. A release (`check:dist --release`, the Android release tasks) must not.
+ */
+export const TEST_ADS_MARKER = '__CK_ADS_TEST__';
+
+/** Problems that only a release build has: the test-ads opt-in. */
+export function releaseLeaks(text: string): string[] {
+  return text.includes(TEST_ADS_MARKER) ? [`test-ads opt-in marker ${TEST_ADS_MARKER}`] : [];
+}
+
 const SAVE_CHUNKS = [
   ['save-gate', 'SAVE_GATE_CHUNK'],
   ['save-migrations', 'SAVE_MIGRATIONS_CHUNK'],
