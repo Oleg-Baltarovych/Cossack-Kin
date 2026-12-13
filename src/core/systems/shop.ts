@@ -25,14 +25,15 @@ import {
   type CosmeticSetId,
   type CosmeticSlot,
   type Entitlement,
+  type ProductGrant,
   type ShopItemId,
 } from '../../content/monetization.ts';
 import { applyWith, type ActionResult, type ShopAction, type ShopSinkId } from '../actions.ts';
 import type { GameEvent, RejectReason } from '../events.ts';
-import { steadyModifiers } from '../modifiers.ts';
+import { offlineRanks, steadyModifiers } from '../modifiers.ts';
 import type { GameState, ShopState } from '../state.ts';
 import { questDay } from './quests.ts';
-import { rewardRates, earnPysanky } from './reward.ts';
+import { earnPysanky, grantReward } from './reward.ts';
 import { spendPysanky } from './spend.ts';
 
 /** A sink now: its price and exactly the events buying it would send, or why not. */
@@ -97,7 +98,7 @@ function buySink(s: GameState, id: ShopSinkId): ActionResult | RejectReason {
     }
     case 'offlineHour': {
       const prices = SINKS.offlineHour.limit.prices;
-      const rank = s.shop.owned.filter((x) => x.startsWith('offlineHour.')).length + 1;
+      const rank = offlineRanks(s.shop) + 1;
       const item = SHOP_ITEM_IDS.find((x) => x === `offlineHour.${String(rank)}`);
       const price = prices[rank - 1];
       if (item === undefined || price === undefined) return 'max';
@@ -111,16 +112,13 @@ function buySink(s: GameState, id: ShopSinkId): ActionResult | RejectReason {
       const n = sinks.counts.tailwind ?? 0;
       const { price, perDay } = SINKS.tailwind.limit;
       if (n >= perDay) return 'cap';
-      // The steady rate (no wind of the moment, no fair): the same hour whenever it is bought.
-      const ducats = rewardRates(s).income.mul(SINKS.tailwind.grant.sec);
-      const c = s.currencies;
+      // A reward in minutes (steady rate, no wind of the moment, no fair; the `REWARD.minPerMinute` floor).
+      const g = grantReward(s, SINKS.tailwind.grant.reward);
       const next: GameState = {
-        ...s,
-        currencies: { ...c, ducats: c.ducats.add(ducats) },
-        village: { ...s.village, lifetimeDucats: s.village.lifetimeDucats.add(ducats) },
+        ...g.state,
         shop: { ...s.shop, sinks: { ...sinks, counts: { ...sinks.counts, tailwind: n + 1 } } },
       };
-      return paid(next, id, price, ducats);
+      return paid(next, id, price, g.granted.currency === 'ducats' ? g.granted.amount : null);
     }
     default:
       // The daily reroll for pysanky is `rerollDaily`; anything else is not a sink.
@@ -170,10 +168,9 @@ function unworn(s: GameState, slots: readonly CosmeticSlot[]): GameState {
 /** The cosmetic items an entitlement carries (the starter set with `starter`), from the products that grant both. */
 function entitledItems(id: Entitlement): CosmeticId[] {
   return PRODUCT_IDS.flatMap((p) => {
-    const grants: readonly { readonly kind: string; readonly id?: string; readonly set?: CosmeticSetId }[] =
-      PRODUCTS[p].grants;
+    const grants: readonly ProductGrant[] = PRODUCTS[p].grants;
     if (!grants.some((g) => g.kind === 'entitlement' && g.id === id)) return [];
-    return grants.flatMap((g) => (g.kind === 'cosmetics' && g.set !== undefined ? COSMETIC_SETS[g.set].items : []));
+    return grants.flatMap((g) => (g.kind === 'cosmetics' ? COSMETIC_SETS[g.set].items : []));
   });
 }
 
@@ -202,31 +199,31 @@ function grantPurchase(
   a: Extract<ShopAction, { type: 'grantPurchase' }>,
 ): ActionResult | null | RejectReason {
   const productId = PRODUCT_IDS.find((p) => p === a.productId);
-  if (productId === undefined || !TOKEN_HASH.test(a.tokenHash) || !Number.isFinite(a.purchaseTime)) return 'range';
+  if (productId === undefined || !TOKEN_HASH.test(a.tokenHash) || typeof a.acknowledged !== 'boolean') return 'range';
   // Once per token (ADR 021): a token already granted is no news — the platform just finishes it again.
   if (s.purchases.granted.includes(a.tokenHash)) return null;
   const granted = [...s.purchases.granted, a.tokenHash].slice(-PURCHASES_GRANTED_MAX);
-  let next: GameState = { ...s, purchases: { ...s.purchases, granted } };
+  const recorded: GameState = { ...s, purchases: { ...s.purchases, granted } };
   const def = PRODUCTS[productId];
-  const grants: readonly { readonly kind: string; readonly n?: number; readonly id?: Entitlement }[] = def.grants;
-  const rights = grants.flatMap((g) => (g.kind === 'entitlement' && g.id !== undefined ? [g.id] : []));
+  const grants: readonly ProductGrant[] = def.grants;
+  const rights = grants.flatMap((g) => (g.kind === 'entitlement' ? [g.id] : []));
   // A non-consumable is had once (by product, not only by token): held = its entitlements already in the cache.
-  const held = def.type === 'nonConsumable' && rights.length > 0 && rights.every((id) => s.purchases.cache[id]);
-  const events: GameEvent[] = [];
-  if (!held) {
-    for (const g of grants) if (g.kind === 'pysanky' && g.n !== undefined) next = earnPysanky(next, g.n);
-    if (rights.length > 0) {
-      const cache: Cache = { ...next.purchases.cache };
-      const r = withRights(
-        next,
-        rights.reduce((c, id) => ({ ...c, [id]: true }), cache),
-      );
-      next = r.state;
-      events.push(...r.events);
-    }
-  }
+  if (def.type === 'nonConsumable' && rights.length > 0 && rights.every((id) => s.purchases.cache[id]))
+    return { state: recorded, events: [] };
+  const r =
+    rights.length > 0
+      ? withRights(
+          recorded,
+          rights.reduce<Cache>((c, id) => ({ ...c, [id]: true }), recorded.purchases.cache),
+        )
+      : { state: recorded, events: [] };
+  // An acknowledged purchase was paid out when it was finished (on this device or another; an old save imported):
+  // a restore brings its rights back, never its pysanky (SPEC §4.4).
+  if (a.acknowledged) return r;
+  let next = r.state;
+  for (const g of grants) if (g.kind === 'pysanky') next = earnPysanky(next, g.n);
   const pysanky = next.currencies.pysanky - s.currencies.pysanky;
-  return { state: next, events: [{ type: 'PurchaseGranted', productId, pysanky }, ...events] };
+  return { state: next, events: [{ type: 'PurchaseGranted', productId, pysanky }, ...r.events] };
 }
 
 function setEntitlements(s: GameState, a: Extract<ShopAction, { type: 'setEntitlements' }>, at: number): ActionResult {

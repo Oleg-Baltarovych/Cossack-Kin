@@ -256,6 +256,11 @@ export function defence(state: GameState): number {
   return sichSum(state, (b) => b.effects.defencePerLevel);
 }
 
+/** The «+1 год офлайн-ліміту» ranks owned (`offlineHour.<rank>`; the gate keeps them a chain from rank 1). */
+export function offlineRanks(shop: Pick<GameState['shop'], 'owned'>): number {
+  return shop.owned.filter((id) => id.startsWith('offlineHour.')).length;
+}
+
 /**
  * Every share in force (SPEC §9.6, ADR 013) — the one list the engine folds and the UI breakdown reads. Order is
  * part of the result (float sums): farm, Sich, defence, relics, land, culture, heroes, content order within each —
@@ -354,8 +359,7 @@ export function modifierSources(state: GameState): ModSource[] {
     share: PRESTIGE.tributeIncomeShare * state.completedVillages.length,
   });
   // M8-10, appended last: the offline hours bought for pysanky (`offlineHour.<rank>` owned).
-  const ranks = state.shop.owned.filter((id) => id.startsWith('offlineHour.')).length;
-  add({ field: 'offlineCapSec', source: { kind: 'shop' }, share: ranks * OFFLINE.shopRankSec });
+  add({ field: 'offlineCapSec', source: { kind: 'shop' }, share: offlineRanks(state.shop) * OFFLINE.shopRankSec });
   return out;
 }
 

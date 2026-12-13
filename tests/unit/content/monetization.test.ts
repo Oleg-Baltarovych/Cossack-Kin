@@ -68,7 +68,16 @@ const NEVER_SOLD = [
   'heroLevel',
 ];
 /** What a sink, a product or a cosmetic set may grant (SPEC §4.2 «Що продається за писанки», the Play products). */
-const SOLD_KINDS = ['raidSlots', 'offlineCapSec', 'steadyIncomeSec', 'reroll', 'pysanky', 'entitlement', 'cosmetics'];
+const SOLD_KINDS = [
+  'raidSlots',
+  'offlineCapSec',
+  'steadyIncome',
+  'incomeMinutes',
+  'reroll',
+  'pysanky',
+  'entitlement',
+  'cosmetics',
+];
 
 /** Every `kind` string anywhere inside a value. */
 function kinds(value: unknown): string[] {

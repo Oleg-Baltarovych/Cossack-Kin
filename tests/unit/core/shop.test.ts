@@ -16,7 +16,11 @@ import {
   type ProductId,
 } from '../../../src/content/monetization.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
+import { REWARD } from '../../../src/content/rewards.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
+import { withLevels } from '../../../src/core/levels.ts';
+import { advance } from '../../../src/core/advance.ts';
+import { Big } from '../../../src/core/big.ts';
 import type { ShopAction } from '../../../src/core/actions.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { foldSources, modifierSources, steadyModifiers } from '../../../src/core/modifiers.ts';
@@ -28,7 +32,7 @@ import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
 import { canStart, openSlotCount } from '../../../src/core/systems/raids.ts';
-import { earnPysanky, rewardRates } from '../../../src/core/systems/reward.ts';
+import { earnPysanky, rewardAmount, rewardRates } from '../../../src/core/systems/reward.ts';
 import { applyShop, sinkOffer } from '../../../src/core/systems/shop.ts';
 import { bloomed } from './prestige-states.ts';
 
@@ -57,12 +61,18 @@ function run(s: GameState, action: ShopAction, now = s.time.lastSeen): ReturnTyp
 const fresh = (seed = 5): GameState => createInitialState({ seed, now: T0 });
 const rich = (s: GameState, n = 5000): GameState => earnPysanky(s, n);
 const hash = (i: number): string => i.toString(16).padStart(64, '0');
-const grant = (productId: ProductId, i: number): ShopAction => ({
+/** A Play purchase in state PURCHASED; `acknowledged` — finished already (a restore), so never new. */
+const grant = (productId: ProductId, i: number, acknowledged = false): ShopAction => ({
   type: 'grantPurchase',
   productId,
   tokenHash: hash(i),
-  purchaseTime: T0,
+  acknowledged,
 });
+const starterPysanky = (): number => {
+  const g = PRODUCTS.starter.grants.find((x) => x.kind === 'pysanky');
+  if (!g) throw new Error('test setup: the starter pack grants pysanky');
+  return g.n;
+};
 
 describe('buySink: the 3rd raid slot (SPEC §3.4)', () => {
   it('opens slot 3 for good for its price; a second buy is refused', () => {
@@ -137,6 +147,26 @@ describe('buySink: offline hours (SPEC §3.8, Q9)', () => {
     expect(back.state.returnReport?.countedSec).toBe(OFFLINE.ceilingSec);
   });
 
+  it('offline with 3 ranks: 3 days count min(base + ranks, ceiling); a 10-h absence equals ticking through it (0.1 %)', () => {
+    let s = rich(fresh());
+    for (let i = 0; i < SINKS.offlineHour.limit.prices.length; i += 1)
+      s = run(s, { type: 'buySink', id: 'offlineHour' }).state;
+    const ranks = SINKS.offlineHour.limit.prices.length;
+    s = { ...s, village: withLevels(s.village, { field: 25, garden: 10 }) };
+    const t = s.time.lastSeen;
+    const want = Math.min(OFFLINE.capSec + ranks * OFFLINE.shopRankSec, OFFLINE.ceilingSec);
+    expect(applyOffline(s, t + 3 * DAY).state.returnReport?.countedSec).toBe(want);
+    const away = 10 * HOUR;
+    expect(away / SEC).toBeLessThan(want);
+    const report = applyOffline(s, t + away).state.returnReport;
+    let ticked = s;
+    for (let at = t + MIN; at <= t + away; at += MIN) ticked = advance(ticked, at).state;
+    const gained = ticked.currencies.ducats.sub(s.currencies.ducats);
+    if (!report) throw new Error('no report');
+    expect(report.countedSec).toBe(away / SEC);
+    expect(Math.abs(report.ducats.sub(gained.mul(OFFLINE.mult)).div(gained).toNumber())).toBeLessThan(1e-3);
+  });
+
   it('a rank that adds nothing under the ceiling is refused (`full`), nothing spent', () => {
     const steward = LEGACY_NODES.find((n) => n.effect.kind === 'offlineCapSec');
     if (!steward) throw new Error('test setup');
@@ -153,7 +183,8 @@ describe('buySink: «Попутний вітер» (1 h of steady income, ≤ 4 
     const s0 = rich(fresh());
     const s: GameState = { ...s0, boosts: { fairUntil: s0.time.lastSeen + HOUR } };
     const offer = sinkOffer(s, 'tailwind');
-    const ducats = rewardRates(s).income.mul(SINKS.tailwind.grant.sec);
+    const ducats = rewardAmount(SINKS.tailwind.grant.reward, rewardRates(s), landOf(s.village.id)).amount;
+    if (typeof ducats === 'number') throw new Error('test setup: the wind grants ducats');
     const r = run(s, { type: 'buySink', id: 'tailwind' });
     const bought = of(r.events, 'SinkBought');
     expect(bought).toHaveLength(1);
@@ -162,6 +193,24 @@ describe('buySink: «Попутний вітер» (1 h of steady income, ≤ 4 
     expect(r.state.currencies.ducats.eq(s.currencies.ducats.add(ducats))).toBe(true);
     expect(r.state.village.lifetimeDucats.eq(s.village.lifetimeDucats.add(ducats))).toBe(true);
     expect(r.state.shop.sinks.counts.tailwind).toBe(1);
+  });
+
+  it('at a very low income it pays the reward floor (`REWARD.minPerMinute`), like any reward in minutes', () => {
+    const s = rich(fresh());
+    const minutes = SINKS.tailwind.grant.reward.minutes;
+    const floor = Big.from(minutes * REWARD.minPerMinute.ducats * landOf(s.village.id).scale);
+    expect(
+      rewardRates(s)
+        .income.mul(minutes * 60)
+        .lt(floor),
+    ).toBe(true);
+    const r = run(s, { type: 'buySink', id: 'tailwind' });
+    expect(r.state.currencies.ducats.sub(s.currencies.ducats).eq(floor)).toBe(true);
+    expect(sinkOffer(s, 'tailwind')).toEqual({
+      kind: 'ready',
+      price: SINKS.tailwind.limit.price,
+      events: of(r.events, 'SinkBought'),
+    });
   });
 
   it('every sink: the offer is what the action grants, or the reason it refuses', () => {
@@ -258,18 +307,50 @@ describe('grantPurchase (ADR 021: once per token hash)', () => {
     expect(twice.events).toEqual([]);
   });
 
-  it('the starter pack: pysanky, the entitlement and its cosmetics once; a new token for it later grants no more pysanky', () => {
+  it('an unacknowledged starter pack grants pysanky, the entitlement and its cosmetics once', () => {
     const r = run(fresh(), grant('starter', 2));
-    const n = PRODUCTS.starter.grants.find((g) => g.kind === 'pysanky')?.n;
+    const n = starterPysanky();
     expect(r.state.currencies.pysanky).toBe(n);
     expect(r.state.purchases.cache.starter).toBe(true);
     expect(r.state.shop.owned).toEqual([...COSMETIC_SETS.starter.items]);
-    const again = run(r.state, grant('starter', 3));
-    expect(again.state.currencies.pysanky).toBe(n);
+    expect(of(r.events, 'PurchaseGranted')).toEqual([{ type: 'PurchaseGranted', productId: 'starter', pysanky: n }]);
+  });
+
+  it('two tokens for the same non-consumable: the second keeps its token and grants nothing, with no event', () => {
+    const first = run(fresh(), grant('starter', 2)).state;
+    const again = run(first, grant('starter', 3));
+    expect(again.state.currencies).toEqual(first.currencies);
     expect(again.state.purchases.granted).toEqual([hash(2), hash(3)]);
-    expect(of(again.events, 'PurchaseGranted')).toEqual([
-      { type: 'PurchaseGranted', productId: 'starter', pysanky: 0 },
-    ]);
+    expect(again.events).toEqual([]);
+  });
+
+  it('a restore (acknowledged) with an empty `granted` and a cleared cache gives the rights and cosmetics, 0 pysanky', () => {
+    // An old export imported after the purchase: the token is not in `granted`, the cache is cleared.
+    const s = fresh();
+    const r = run(s, grant('starter', 2, true));
+    expect(r.state.currencies.pysanky).toBe(0);
+    expect(r.state.stats.pysankyEarned).toBe(0);
+    expect(r.state.purchases.cache.starter).toBe(true);
+    expect(r.state.shop.owned).toEqual([...COSMETIC_SETS.starter.items]);
+    expect(r.state.purchases.granted).toEqual([hash(2)]);
+    expect(of(r.events, 'PurchaseGranted')).toEqual([]);
+    expect(of(r.events, 'EntitlementsChanged')).toEqual([{ type: 'EntitlementsChanged', noAds: false, starter: true }]);
+    // Acknowledged baskets were paid out when they were finished: never again.
+    expect(run(s, grant('basketL', 3, true)).state.currencies.pysanky).toBe(0);
+  });
+
+  it('the ordering contract: entitlements set before an unfinished starter is granted would swallow its pysanky', () => {
+    const early = run(fresh(), { type: 'setEntitlements', noAds: false, starter: true }).state;
+    expect(run(early, grant('starter', 2)).state.currencies.pysanky).toBe(0);
+  });
+
+  it('a consumable token trimmed out of the latest 200 grants again if replayed (by design: Play never replays a consumed one)', () => {
+    let s = fresh();
+    for (let i = 1; i <= PURCHASES_GRANTED_MAX + 1; i += 1)
+      s = applyShop(s, grant('basketS', i), s.time.lastSeen).state;
+    expect(s.purchases.granted).not.toContain(hash(1));
+    const replay = run(s, grant('basketS', 1));
+    expect(replay.state.currencies.pysanky - s.currencies.pysanky).toBe(PRODUCTS.basketS.grants[0].n);
   });
 
   it('«Без реклами» sets only the cache: no pysanky, no shop item', () => {
@@ -293,9 +374,9 @@ describe('grantPurchase (ADR 021: once per token hash)', () => {
       'g'.repeat(64),
     ])
       expect(
-        rejected(run(fresh(), { type: 'grantPurchase', productId: 'basketS', tokenHash, purchaseTime: T0 }).events),
+        rejected(run(fresh(), { type: 'grantPurchase', productId: 'basketS', tokenHash, acknowledged: false }).events),
       ).toBe('range');
-    const unknown = { type: 'grantPurchase', productId: 'basketXL', tokenHash: hash(1), purchaseTime: T0 };
+    const unknown = { type: 'grantPurchase', productId: 'basketXL', tokenHash: hash(1), acknowledged: false };
     expect(rejected(run(fresh(), unknown as unknown as ShopAction).events)).toBe('range'); // a malformed dispatch
   });
 
@@ -406,7 +487,7 @@ describe('the shop fixture (M8-10)', () => {
     const token = s.purchases.granted[0] ?? '';
     const again = applyShop(
       s,
-      { type: 'grantPurchase', productId: 'basketL', tokenHash: token, purchaseTime: T0 },
+      { type: 'grantPurchase', productId: 'basketL', tokenHash: token, acknowledged: false },
       s.time.lastSeen,
     );
     expect(again.state).toEqual(s);

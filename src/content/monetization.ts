@@ -10,6 +10,7 @@
 import { FAIR_INCOME_MULT, OFFLINE } from './economy.ts';
 import type { BuildingId, VillageId } from './lands.ts';
 import { RAIDS } from './raids.ts';
+import type { Reward } from './rewards.ts';
 
 const MIN = 60;
 const H = 3600;
@@ -137,8 +138,8 @@ export type SinkGrant =
   | { readonly kind: 'raidSlots'; readonly slots: number }
   /** + offline cap a rank (source `shop`); the fold clamps the cap to `OFFLINE.ceilingSec` (Q9, ADR 022). */
   | { readonly kind: 'offlineCapSec'; readonly perRank: number }
-  /** «Попутний вітер»: income of `sec` seconds at the steady rate, at once. */
-  | { readonly kind: 'steadyIncomeSec'; readonly sec: number }
+  /** «Попутний вітер»: a reward in minutes of steady income, at once — granted like any reward (with its floor). */
+  | { readonly kind: 'steadyIncome'; readonly reward: Extract<Reward, { readonly kind: 'incomeMinutes' }> }
   /** One daily quest swapped (the ad reroll is a placement). */
   | { readonly kind: 'reroll' };
 
@@ -161,7 +162,7 @@ export const SINKS = {
   },
   tailwind: {
     limit: { kind: 'daily', price: 40, perDay: 4 },
-    grant: { kind: 'steadyIncomeSec', sec: H },
+    grant: { kind: 'steadyIncome', reward: { kind: 'incomeMinutes', minutes: 60 } },
     nameKey: 'shop.sink.tailwind.name',
   },
   reroll: {

@@ -151,12 +151,16 @@ export type ShopAction =
   | { readonly type: 'buyCosmetic'; readonly set: CosmeticSetId }
   /** Wear an owned cosmetic in its slot, or take the slot's off (`id` null). */
   | { readonly type: 'equipCosmetic'; readonly slot: CosmeticSlot; readonly id: CosmeticId | null }
-  /** A Play purchase in state PURCHASED: granted once per token hash (then the platform saves, then finishes). */
+  /**
+   * A Play purchase in state PURCHASED: granted once per token hash (then the platform saves, then finishes). Only an
+   * unacknowledged one is new: an acknowledged one brings back its entitlements (and their cosmetics), never pysanky.
+   */
   | {
       readonly type: 'grantPurchase';
       readonly productId: ProductId;
       readonly tokenHash: string;
-      readonly purchaseTime: number;
+      /** Play has acknowledged / consumed it (`finish` ran): already paid out — a restore, rights only. */
+      readonly acknowledged: boolean;
     }
   /** The entitlements Play reported now (at start, on «Відновити покупки»): the save's cache. */
   | { readonly type: 'setEntitlements'; readonly noAds: boolean; readonly starter: boolean };
