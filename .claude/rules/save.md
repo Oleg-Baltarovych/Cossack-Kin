@@ -15,6 +15,7 @@ paths:
 - Damage ≠ refusal (ADR 024): `json`/`envelope`/`checksum` is damage; `migration`/`invalid` (whole checksum) is a refusal and carries the envelope `seq`. A refused slot is the real game: `chooseSave` never answers `fresh` over it (`unreadable`, or `loaded.refused` beside a readable slot). A new decode failure must be classified as one or the other, with a `chooseSave` test. Tests assert a refusal with `toMatchObject({ reason })` (it has `seq`).
 - Save from a newer version (downgrade) → never overwrite it; tell the player to update.
 - A land's `buildingIds` (order and set) is frozen once a v6 save can hold that land in `completedVillages` (levels are positional arrays): appending or reordering a building needs a migration.
+- A bump moves the e2e rows that name «a save of this version» (`startup.spec` save chunks: current → `save-gate` only; `cold-start.spec`) to the new fixture; the old one becomes the migrated row.
 - Gate tests validate the current version only: an old-version test walks the rest of the chain first (`migrate(x, N)`), never `validateState` on a vN payload.
 
 ## Save code chunks (ADR 023)

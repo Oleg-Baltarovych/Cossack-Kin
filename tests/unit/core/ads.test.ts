@@ -157,7 +157,7 @@ describe('preview = grant on every placement (AC 1)', () => {
       ]);
       expect(r.state.ads.total, name).toBe(1);
       expect(r.state.ads.counts[action.placement], name).toBe(1);
-      expect(r.state.ads.lastAt, name).toBe(now);
+      expect(r.state.ads.at, name).toEqual({ [action.placement]: now });
       expect(r.state.stats.adsRewarded, name).toBe(s.stats.adsRewarded + 1);
       seen.add(action.placement);
     }
@@ -223,7 +223,7 @@ describe('«Без реклами»: the proof counts only with the live entitle
     // Not enough left of the day for both → refused whole (the per-slot ×2 still works).
     const tight: GameState = {
       ...s,
-      ads: { day: questDay(s), total: ADS.dailyTotal - 1, lastAt: 0, counts: { gift: 0, return: ADS.dailyTotal - 1 } },
+      ads: { day: questDay(s), total: ADS.dailyTotal - 1, at: {}, counts: { gift: 0, return: ADS.dailyTotal - 1 } },
       stats: { ...s.stats, adsRewarded: ADS.dailyTotal - 1 },
     };
     expect(allRaidsDoubleOffer(tight, now, NO_ADS).kind).toBe('capped');
@@ -234,7 +234,7 @@ describe('«Без реклами»: the proof counts only with the live entitle
 describe('caps at their edges (SPEC §4.3)', () => {
   const withAds = (s: GameState, ads: Partial<GameState['ads']>, rewarded: number): GameState => ({
     ...s,
-    ads: { day: questDay(s), total: 0, lastAt: 0, counts: {}, ...ads },
+    ads: { day: questDay(s), total: 0, at: {}, counts: {}, ...ads },
     stats: { ...s.stats, adsRewarded: rewarded },
   });
 
@@ -267,19 +267,56 @@ describe('caps at their edges (SPEC §4.3)', () => {
     expect(adOffer(west, 'fair', undefined, now, WATCHED).kind).toBe('capped');
   });
 
-  it('30 s between watched ads: blocked until lastAt + 30 s, and while the clock is behind lastAt', () => {
+  it('30 s between watched ads: blocked until the last ad + 30 s, and while the clock is behind it', () => {
     const { s, now } = ready();
-    const last = withAds(s, { total: 1, counts: { gift: 1 }, lastAt: now - 29_999 }, 1);
+    const last = withAds(s, { total: 1, counts: { gift: 1 }, at: { gift: now - 3 * HOUR, fair: now - 29_999 } }, 1);
     expect(adOffer(last, 'fair', undefined, now, WATCHED)).toEqual({ kind: 'cooldown', until: now + 1 });
     expect(rejected(run(last, reward('fair'), now).events)).toBe('cooldown');
     expect(adOffer(last, 'fair', undefined, now + 1, WATCHED).kind).toBe('ready');
     expect(rejected(run(last, reward('fair'), now + 1).events)).toBeUndefined();
     // The clock set back before the last ad: blocked (for «Без реклами» too), whatever the gap was.
-    const old = withAds(s, { total: 1, counts: { gift: 1 }, lastAt: now - HOUR }, 1);
+    const old = withAds(s, { total: 1, counts: { gift: 1 }, at: { fair: now - HOUR } }, 1);
     expect(adOffer(old, 'fair', undefined, now - HOUR - 1, WATCHED).kind).toBe('cooldown');
     expect(adOffer(old, 'fair', undefined, now - HOUR - 1, NO_ADS).kind).toBe('cooldown');
     expect(rejected(run(old, reward('fair'), now - HOUR - 1).events)).toBe('cooldown');
     expect(rejected(run(old, reward('fair', undefined, 'noAds'), now - HOUR - 1, NO_ADS).events)).toBe('cooldown');
+  });
+
+  it("the gift's 2 h run from the last gift only: another ad 30 s ago leaves it ready (M8-06b)", () => {
+    const { s, now } = ready();
+    const fair = run(s, reward('fair'), now).state;
+    expect(adOffer(fair, 'gift', undefined, now + 29 * SEC, WATCHED)).toEqual({
+      kind: 'cooldown',
+      until: now + 30 * SEC,
+    });
+    expect(adOffer(fair, 'gift', undefined, now + 30 * SEC, WATCHED).kind).toBe('ready');
+    const r = run(fair, reward('gift'), now + 30 * SEC);
+    expect(rejected(r.events)).toBeUndefined();
+    expect(r.state.ads.at).toEqual({ fair: now, gift: now + 30 * SEC });
+  });
+
+  it('a gift at T holds the next gift until T + 2 h; a fair at T + 1 min is not held and does not move it (M8-06b)', () => {
+    const { s, now } = ready();
+    const cd = ADS.placements.gift.reward.cooldownSec * SEC;
+    const gifted = run(s, reward('gift'), now).state;
+    expect(adOffer(gifted, 'fair', undefined, now + MIN, WATCHED).kind).toBe('ready');
+    const fair = run(gifted, reward('fair'), now + MIN).state;
+    expect(fair.ads.at).toEqual({ gift: now, fair: now + MIN });
+    expect(adOffer(fair, 'gift', undefined, now + cd - 1, WATCHED)).toEqual({ kind: 'cooldown', until: now + cd });
+    expect(rejected(run(fair, reward('gift'), now + cd - 1).events)).toBe('cooldown');
+    expect(adOffer(fair, 'gift', undefined, now + cd, WATCHED).kind).toBe('ready');
+    expect(rejected(run(fair, reward('gift'), now + cd).events)).toBeUndefined();
+  });
+
+  it('the clock behind the last gift blocks the gift, for «Без реклами» too (M8-06b)', () => {
+    const { s, now } = ready();
+    const cd = ADS.placements.gift.reward.cooldownSec * SEC;
+    const old = withAds(s, { total: 1, counts: { gift: 1 }, at: { gift: now - 3 * HOUR } }, 1);
+    expect(adOffer(old, 'gift', undefined, now, WATCHED).kind).toBe('ready');
+    const behind = now - 3 * HOUR - 1;
+    expect(adOffer(old, 'gift', undefined, behind, WATCHED)).toEqual({ kind: 'cooldown', until: now - 3 * HOUR + cd });
+    expect(adOffer(old, 'gift', undefined, behind, NO_ADS).kind).toBe('cooldown');
+    expect(rejected(run(old, reward('gift'), behind).events)).toBe('cooldown');
   });
 
   it('per-placement caps: fair 8, gift 3 a day (2 h apart), reroll 1, calendar and weekly once, hurry 2 a raid', () => {
