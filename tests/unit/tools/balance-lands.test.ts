@@ -84,13 +84,11 @@ describe('two lands in one run (seed 1)', () => {
   let waited: SimResult;
   const fixedPlan = ['chest', 'chest'] as const;
   beforeAll(() => {
-    // `daily: false` — the pre-M8 pace: two rows here (land-2 actions ≤ 15, the land-2 calendar windows) are corridor
-    // gates the daily/weekly rewards move out until the M8-09 retune (balance-designer); drop it with the retune.
-    r = simulate({ seed: 1, days: 16, resettle: true, daily: false });
-    none = simulate({ seed: 1, days: 8, resettle: true, daily: false, legacy: 'none' });
-    fixed = simulate({ seed: 1, days: 8, resettle: true, daily: false, legacy: fixedPlan });
-    steward = simulate({ seed: 1, days: 10, resettle: true, daily: false, legacy: ['steward'] });
-    waited = simulate({ seed: 1, days: 9, resettle: true, daily: false, resettleDelaySessions: PACING.sessionsPerDay });
+    r = simulate({ seed: 1, days: 16, resettle: true });
+    none = simulate({ seed: 1, days: 8, resettle: true, legacy: 'none' });
+    fixed = simulate({ seed: 1, days: 8, resettle: true, legacy: fixedPlan });
+    steward = simulate({ seed: 1, days: 10, resettle: true, legacy: ['steward'] });
+    waited = simulate({ seed: 1, days: 9, resettle: true, resettleDelaySessions: PACING.sessionsPerDay });
   }, 240_000);
 
   it('moves to land 2 in the session that has the Bloom, with the regalia of the formula', () => {
@@ -137,7 +135,7 @@ describe('two lands in one run (seed 1)', () => {
     expect(autos).toBeGreaterThan(0);
     // Off: the same run buys none; the default run (no «Господар» rank bought) buys none either.
     expect(r.sessions.reduce((a, s) => a + s.auto, 0)).toBe(0);
-    const off = simulate({ seed: 1, days: 7, resettle: true, daily: false, legacy: ['steward'], autoBuy: false });
+    const off = simulate({ seed: 1, days: 7, resettle: true, legacy: ['steward'], autoBuy: false });
     expect(off.sessions.reduce((a, s) => a + s.auto, 0)).toBe(0);
   });
 
@@ -170,7 +168,7 @@ describe('two lands in one run (seed 1)', () => {
   });
 
   it('is deterministic, byte for byte', () => {
-    const again = simulate({ seed: 1, days: 16, resettle: true, daily: false });
+    const again = simulate({ seed: 1, days: 16, resettle: true });
     expect(JSON.stringify(again.lands)).toBe(JSON.stringify(r.lands));
     expect(JSON.stringify(again.legacy)).toBe(JSON.stringify(r.legacy));
   });

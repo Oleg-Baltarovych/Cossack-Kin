@@ -41,6 +41,6 @@ paths:
 - The bot ignores chores whose `requires` it never does — such a chore stalls its chore claims.
 - Culture ranks and hero presses are economy actions (`SessionLog.culture` ⊂ `actions`); the bot's culture review runs a day of play per candidate (`applyOffline` ×2) — keep it off the per-press path (session open / asked quest only), or the sim blows the 10 s budget.
 - Raid starts/claims are raid actions (`SessionLog.raids`), not economy actions; quest claims are not «дії» (`SessionLog.claims`).
-- Bot profiles (M8-09): the corridor gates only `profile: 'free'`; sinks are free's only (`--profile ads` never spends); ads/sinks/daily claims are not «дії». The raid action gate is per session, `raidActionsMax / RAIDS.slots × openSlots`. `balance-lands.test.ts` pins `daily: false` (pre-M8 pace) until the M8-09 retune — drop it then.
+- Bot profiles (M8-09): the corridor gates only `profile: 'free'`; sinks are free's only (`--profile ads` never spends); ads/sinks/daily claims are not «дії». The raid action gate is per session, `raidActionsMax / RAIDS.slots × openSlots`. Daily/weekly rewards are pysanky only (M8-09: glory or income rewards lifted S2+ actions over the corridor).
 - Judge robustness on `pnpm balance --seeds 1,…,12` before trusting seeds 1–3; for the S2+ action median use seeds 1–36 (±2 between seeds is noise).
 - Tuning is touchy at the edges; offline is ~98 % of income at 2 × 7-min sessions/day (structural, no target). `--check` also gates sim speed (60 days ≤ 10 s CPU).

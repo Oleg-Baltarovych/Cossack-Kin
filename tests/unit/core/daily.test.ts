@@ -252,7 +252,7 @@ describe('daily quests (SPEC §3.10): DAILY.reward each, DAILY.bonus for all thr
       const r = run(x, { type: 'claimDaily', i }, T0);
       expect(rejected(r)).toBeNull();
       expect(r.state.currencies.pysanky - x.currencies.pysanky).toBe(pysankyOf(DAILY.reward));
-      expect(r.state.currencies.glory.gt(x.currencies.glory)).toBe(true);
+      // Pysanky only (owner 2026-12-13): the reward holds no glory or income.
       expect(rejected(run(r.state, { type: 'claimDaily', i }, T0))).toBe('claimed');
       x = r.state;
     }
@@ -302,7 +302,7 @@ describe('daily quests (SPEC §3.10): DAILY.reward each, DAILY.bonus for all thr
 });
 
 describe('weekly quests (SPEC §3.10): ticked off one by one, the chest after all three', () => {
-  it('a weekly claim pays nothing itself; the chest pays WEEKLY.chest (pysanky + income), once', () => {
+  it('a weekly claim pays nothing itself; the chest pays WEEKLY.chest (pysanky only), once', () => {
     const s = finishAll(createInitialState({ seed: 7, now: T0 }), 'weekly');
     let x = s;
     for (const i of PLACES) {
@@ -317,7 +317,6 @@ describe('weekly quests (SPEC §3.10): ticked off one by one, the chest after al
     expect(x.stats.weeklyClaims).toBe(3);
     const c = run(x, { type: 'claimWeeklyChest' }, T0);
     expect(c.state.currencies.pysanky - x.currencies.pysanky).toBe(pysankyOf(WEEKLY.chest));
-    expect(c.state.currencies.ducats.gt(x.currencies.ducats)).toBe(true);
     expect(rejected(run(c.state, { type: 'claimWeeklyChest' }, T0))).toBe('claimed');
     expect(weeklyView(c.state).chest).toMatchObject({ claimed: true, claimable: false });
     // Next Monday: a new week, the chest shut again.

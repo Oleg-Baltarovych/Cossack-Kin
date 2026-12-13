@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from '../../../src/core/state.ts';
+import { CALENDAR } from '../../../src/content/monetization.ts';
 import { calendarDay } from '../../../src/core/systems/daily.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { applyAds } from '../../../src/core/systems/ads.ts';
@@ -81,8 +82,8 @@ describe('a placement’s states (M8-08)', () => {
       finish('rewarded');
       await Promise.resolve();
     });
-    // Today's 3 claimed and doubled: +6.
-    expect(store.getState().currencies.pysanky).toBe(before + 6);
+    // Today's step claimed and doubled.
+    expect(store.getState().currencies.pysanky).toBe(before + 2 * CALENDAR.pysanky[0]);
     expect(store.getState().stats.adsRewarded).toBe(1);
   });
 
@@ -159,7 +160,7 @@ describe('a placement’s states (M8-08)', () => {
     const before = store.getState().currencies.pysanky;
     fireEvent.click(button);
     expect(ads.show).not.toHaveBeenCalled();
-    expect(store.getState().currencies.pysanky).toBe(before + 6);
+    expect(store.getState().currencies.pysanky).toBe(before + 2 * CALENDAR.pysanky[0]);
   });
 
   it('SDK failed: no reward, «Реклама недоступна, спробуй пізніше» read out', async () => {

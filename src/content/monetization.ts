@@ -151,7 +151,7 @@ export interface SinkDef {
 
 export const SINKS = {
   raidSlot: {
-    limit: { kind: 'once', price: 300 },
+    limit: { kind: 'once', price: 240 },
     grant: { kind: 'raidSlots', slots: RAIDS.slotsBought },
     nameKey: 'shop.sink.raidSlot.name',
   },
