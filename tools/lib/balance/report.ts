@@ -3,6 +3,9 @@
 import { CALENDAR_LAND1, CALENDAR_LAND2, PACING, type CalendarEntry } from '../../../src/content/pacing.ts';
 import type { DayLog, SimResult } from './sim.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
+import { AD_PLACEMENTS, ADS } from '../../../src/content/monetization.ts';
+import { RAIDS } from '../../../src/content/raids.ts';
+import { PYSANKY_SOURCES, SINK_ORDER, type Profile } from './monetization-policy.ts';
 
 const DAY_SEC = 86_400;
 const SESSIONS_PER_DAY = PACING.sessionsPerDay;
@@ -25,6 +28,9 @@ export interface Corridor {
   readonly firstRaidMaxSec: number;
   readonly raidActionsMax: number;
   readonly raidLootShare: Range;
+  readonly adsMaxSpeedup: number;
+  readonly pysankyPerDay: Range;
+  readonly raidSlotMaxDay: number;
   readonly novelty: {
     readonly week1Sessions: number;
     readonly maxSessionsWithoutNovelty: number;
@@ -120,8 +126,9 @@ export function evaluate(
 ): Check[] {
   const checks: Check[] = [];
   for (const r of results) {
+    // The corridor is the free profile's (SPEC §2.3): another profile's rows are reported, not gated.
     const add = (id: string, target: string, actual: string, ok: boolean, gate = true): void => {
-      checks.push({ seed: r.seed, id, target, actual, ok, gate });
+      checks.push({ seed: r.seed, id, target, actual, ok, gate: gate && r.profile === 'free' });
     };
     add(
       'firstPurchaseSec',
@@ -163,13 +170,21 @@ export function evaluate(
     const s1 = r.sessions[0]?.actions ?? null;
     add('s1Actions', `≤ ${String(pacing.s1MaxActions)}`, fmt(s1), s1 !== null && s1 <= pacing.s1MaxActions, false);
     // Gated (owner 2026-11-24, SPEC §2.3): raid starts + claims of every session from S2, apart from the economy's
-    // 5–15 (S1 is onboarding: the scouting may come back inside it).
-    const raidActs = Math.max(0, ...live.filter((s) => s.index > 1).map((s) => s.raids.starts + s.raids.claims));
+    // 5–15 (S1 is onboarding: the scouting may come back inside it). With the 3rd slot bought the gate is 2 × slots
+    // (plan M8 Q6): each session against its own slots.
+    const later2 = live.filter((s) => s.index > 1);
+    const perSlot = pacing.raidActionsMax / RAIDS.slots;
+    const acts = (s: (typeof live)[number]): number => s.raids.starts + s.raids.claims;
+    const raidActs = Math.max(0, ...later2.filter((s) => s.openSlots <= RAIDS.slots).map(acts));
+    const three = later2.filter((s) => s.openSlots > RAIDS.slots);
+    const raidOk = later2.every((s) => acts(s) <= perSlot * s.openSlots);
     add(
       'raidActions (max, S2+)',
-      `≤ ${String(pacing.raidActionsMax)}`,
-      String(raidActs),
-      raidActs <= pacing.raidActionsMax,
+      three.length === 0
+        ? `≤ ${String(pacing.raidActionsMax)}`
+        : `≤ ${String(pacing.raidActionsMax)} / ${String(perSlot * RAIDS.slotsBought)} with slot 3`,
+      three.length === 0 ? String(raidActs) : `${String(raidActs)} / ${String(Math.max(0, ...three.map(acts)))}`,
+      raidOk,
     );
     const share = raidLootShare(r);
     add(
@@ -250,6 +265,23 @@ export function evaluate(
         s !== null && s >= c.sessions.min && s <= c.sessions.max,
       );
     });
+    if (r.spends) {
+      const perDay = pysankyPerDay(r);
+      add(
+        'pysankyPerDay (earned, mean to the last Bloom)',
+        `${String(pacing.pysankyPerDay.min)}–${String(pacing.pysankyPerDay.max)}`,
+        fmt(perDay),
+        perDay !== null && perDay >= pacing.pysankyPerDay.min && perDay <= pacing.pysankyPerDay.max,
+      );
+      const slot = r.sinks.find((x) => x.id === 'raidSlot');
+      const slotDay = slot === undefined ? null : slot.sec / DAY_SEC;
+      add(
+        'raidSlotDay (3rd slot bought)',
+        `≤ ${String(pacing.raidSlotMaxDay)}`,
+        slotDay === null ? 'never' : fmt(slotDay),
+        slotDay !== null && slotDay <= pacing.raidSlotMaxDay,
+      );
+    }
     if (moved)
       calendarSessions(r, calendar2).forEach((s, i) => {
         const c = calendar2[i];
@@ -263,6 +295,144 @@ export function evaluate(
       });
   }
   return checks;
+}
+
+/** The days up to the last land's Bloom (the run's every day without one). */
+function daysToLastBloom(r: SimResult): readonly DayLog[] {
+  const last = r.lands.at(-1)?.bloomSession ?? r.bloomSession;
+  const end = last === null || last === undefined ? Infinity : Math.ceil(last / SESSIONS_PER_DAY);
+  return r.dayLog.filter((d) => d.day <= end);
+}
+
+/** Pysanky earned on `d` (its sources; the sinks are < 0). */
+const earnedOn = (d: DayLog): number => Object.values(d.pysankyBy).reduce((a, n) => a + Math.max(0, n), 0);
+
+/** Pysanky earned a day, the mean over the days up to the last Bloom (null: no day). */
+export function pysankyPerDay(r: SimResult): number | null {
+  const days = daysToLastBloom(r);
+  return days.length === 0 ? null : days.reduce((a, d) => a + earnedOn(d), 0) / days.length;
+}
+
+/**
+ * The ads profile against free, seed by seed (SPEC §2.3): each land's Bloom no sooner than free's days /
+ * `adsMaxSpeedup` — gated; a land either run did not bloom fails.
+ */
+export function evaluateAds(
+  free: readonly SimResult[],
+  ads: readonly SimResult[],
+  pacing: Pick<Corridor, 'adsMaxSpeedup'> = PACING,
+): Check[] {
+  const checks: Check[] = [];
+  for (const a of ads) {
+    const f = free.find((x) => x.seed === a.seed);
+    if (!f) continue;
+    const fd = landDays(f);
+    const ad = landDays(a);
+    fd.forEach((days, i) => {
+      const other = ad[i] ?? null;
+      const speedup = days !== null && other !== null && other > 0 ? days / other : null;
+      checks.push({
+        seed: a.seed,
+        id: `adsSpeedup land ${String(i + 1)} (free days / ads days)`,
+        target: `≤ ${String(pacing.adsMaxSpeedup)}`,
+        actual: speedup === null ? 'no Bloom' : `${fmt(speedup)} (${fmt(days)} / ${fmt(other)} d)`,
+        ok: speedup !== null && speedup <= pacing.adsMaxSpeedup,
+        gate: true,
+      });
+    });
+  }
+  return checks;
+}
+
+const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+const mean = (xs: readonly number[]): number | null => (xs.length === 0 ? null : sum(xs) / xs.length);
+
+/** «Profile ads» (M8-09): the gate against free, then the corridor rows of the ads run (report only). */
+export function renderAds(ads: readonly SimResult[], speedup: readonly Check[], checks: readonly Check[]): string {
+  const lines = [
+    '',
+    '## Profile ads',
+    '',
+    `Every rewarded placement at its limit (proof \`rewarded\`, no «Без реклами»; from the game's 2nd day, §4.5): the return window ×2 and a raid's ×2 at their claims, then ${'calendar ×2 → weekly ×2 → gift → fair → «Швидше» → reroll'}, as cooldowns (${String(ADS.cooldownSec.watched)} s) and the day's ${String(ADS.dailyTotal)} let it. Gate: each land's Bloom no sooner than free / ${String(PACING.adsMaxSpeedup)}; the corridor rows below are report only.`,
+    '',
+    '| seed | metric | target | actual | |',
+    '|---|---|---|---|---|',
+  ];
+  for (const c of [...speedup, ...checks])
+    lines.push(
+      `| ${String(c.seed)} | ${c.id} | ${c.target} | ${c.actual} | ${c.ok ? '✅' : c.gate ? '❌' : '⚠️ report'} |`,
+    );
+  lines.push(
+    '',
+    '| seed | land 1 days | land 2 days | ratio | offline share | ads/day (mean) |',
+    '|---|---|---|---|---|---|',
+  );
+  for (const r of ads) {
+    const [d1, d2] = landDays(r);
+    lines.push(
+      `| ${String(r.seed)} | ${fmt(d1 ?? null)} | ${fmt(d2 ?? null)} | ${fmt(nextLandRatio(r))} | ${fmt(r.offlineShare * 100)} % | ${fmt(mean(daysToLastBloom(r).map((d) => sum(Object.values(d.ads)))))} |`,
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * «Monetization» (M8-09): per profile, the pysanky by source and by sink a day (the mean over seeds), the sinks each
+ * seed bought, and the ad placements used against their caps.
+ */
+export function renderMonetization(byProfile: ReadonlyMap<Profile, readonly SimResult[]>): string {
+  const lines = ['', '## Monetization', ''];
+  for (const [profile, results] of byProfile) {
+    if (results.length === 0) continue;
+    const days = Math.max(...results.map((r) => r.dayLog.length));
+    const cols = [...PYSANKY_SOURCES, ...SINK_ORDER];
+    lines.push(
+      `### Profile ${profile} — pysanky by day (mean of ${String(results.length)} seeds; sinks < 0)`,
+      '',
+      `| day | ${cols.join(' | ')} | earned | held (end) | ads watched |`,
+      `|---|${cols.map(() => '---|').join('')}---|---|---|`,
+    );
+    for (let i = 0; i < days; i += 1) {
+      const ds = results.flatMap((r): DayLog[] => {
+        const d = r.dayLog[i];
+        return d ? [d] : [];
+      });
+      const m = (f: (d: DayLog) => number): string => fmt(mean(ds.map(f)));
+      lines.push(
+        `| ${String(i + 1)} | ${cols.map((k) => m((d) => d.pysankyBy[k] ?? 0)).join(' | ')} | ${m(earnedOn)} | ${m((d) => d.pysankyHeld)} | ${m((d) => sum(Object.values(d.ads)))} |`,
+      );
+    }
+    lines.push(
+      '',
+      '| seed | earned/day (to last Bloom) | 3rd slot (day) | offline ranks | tailwinds | pysanky spent | ads watched |',
+      '|---|---|---|---|---|---|---|',
+    );
+    for (const r of results) {
+      const slot = r.sinks.find((x) => x.id === 'raidSlot');
+      lines.push(
+        `| ${String(r.seed)} | ${fmt(pysankyPerDay(r))} | ${slot ? fmt(slot.sec / DAY_SEC) : 'never'} | ${
+          r.sinks
+            .filter((x) => x.id === 'offlineHour')
+            .map((x) => `${fmt(x.sec / DAY_SEC)} d`)
+            .join(', ') || '—'
+        } | ${String(r.sinks.filter((x) => x.id === 'tailwind').length)} | ${String(r.final.stats.pysankySpent)} | ${String(r.final.stats.adsRewarded)} |`,
+      );
+    }
+    if (results.some((r) => r.final.stats.adsRewarded > 0)) {
+      lines.push('', '| placement | cap | used/day (mean, to last Bloom) | total by seed |', '|---|---|---|---|');
+      for (const p of AD_PLACEMENTS) {
+        const cap = ADS.placements[p].cap;
+        const perDay = mean(results.flatMap((r) => daysToLastBloom(r).map((d) => d.ads[p] ?? 0)));
+        const totals = results.map((r) => String(sum(r.dayLog.map((d) => d.ads[p] ?? 0)))).join(' / ');
+        lines.push(`| ${p} | ${String(cap.n)}/${cap.per} | ${fmt(perDay)} | ${totals} |`);
+      }
+      lines.push(
+        `| all | ${String(ADS.dailyTotal)}/day | ${fmt(mean(results.flatMap((r) => daysToLastBloom(r).map((d) => sum(Object.values(d.ads))))))} | |`,
+      );
+    }
+    lines.push('');
+  }
+  return `${lines.join('\n')}\n`;
 }
 
 /**
@@ -280,7 +450,7 @@ export function renderReport(
       ? '# Balance — lands 1–2 (Хортиця, Великий Луг)'
       : '# Balance — land 1 (Хортиця)',
     '',
-    `Bot: greedy MAX (plan Q10), ${String(PACING.sessionsPerDay)} sessions/day × ${String(PACING.sessionSec / 60)} min, tap every ${String(PACING.tapEverySec)} s, claims every finished quest (not an action), buys the culture rank / hero level of the best payback in glory minutes within a day (asked ones at once; M4-09), claims returned raids and sends the best expected loot into each free slot (raid actions, counted apart from the economy actions; M3-08), free profile.`,
+    `Bot: greedy MAX (plan Q10), ${String(PACING.sessionsPerDay)} sessions/day × ${String(PACING.sessionSec / 60)} min, tap every ${String(PACING.tapEverySec)} s, claims every finished quest (not an action), buys the culture rank / hero level of the best payback in glory minutes within a day (asked ones at once; M4-09), claims returned raids and sends the best expected loot into each free slot (raid actions, counted apart from the economy actions; M3-08), profile free: claims the calendar and the daily/weekly sets as a session opens and closes, and spends its pysanky on the sinks by plan M8 Q6 (3rd raid slot → offline hours → «Попутний вітер»; M8-09).`,
     '',
   ];
   const failed = checks.filter((c) => c.gate && !c.ok).length;

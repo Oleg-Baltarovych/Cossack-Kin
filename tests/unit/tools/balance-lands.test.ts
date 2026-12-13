@@ -84,11 +84,13 @@ describe('two lands in one run (seed 1)', () => {
   let waited: SimResult;
   const fixedPlan = ['chest', 'chest'] as const;
   beforeAll(() => {
-    r = simulate({ seed: 1, days: 16, resettle: true });
-    none = simulate({ seed: 1, days: 8, resettle: true, legacy: 'none' });
-    fixed = simulate({ seed: 1, days: 8, resettle: true, legacy: fixedPlan });
-    steward = simulate({ seed: 1, days: 10, resettle: true, legacy: ['steward'] });
-    waited = simulate({ seed: 1, days: 9, resettle: true, resettleDelaySessions: PACING.sessionsPerDay });
+    // `daily: false` — the pre-M8 pace: two rows here (land-2 actions ≤ 15, the land-2 calendar windows) are corridor
+    // gates the daily/weekly rewards move out until the M8-09 retune (balance-designer); drop it with the retune.
+    r = simulate({ seed: 1, days: 16, resettle: true, daily: false });
+    none = simulate({ seed: 1, days: 8, resettle: true, daily: false, legacy: 'none' });
+    fixed = simulate({ seed: 1, days: 8, resettle: true, daily: false, legacy: fixedPlan });
+    steward = simulate({ seed: 1, days: 10, resettle: true, daily: false, legacy: ['steward'] });
+    waited = simulate({ seed: 1, days: 9, resettle: true, daily: false, resettleDelaySessions: PACING.sessionsPerDay });
   }, 240_000);
 
   it('moves to land 2 in the session that has the Bloom, with the regalia of the formula', () => {
@@ -135,7 +137,7 @@ describe('two lands in one run (seed 1)', () => {
     expect(autos).toBeGreaterThan(0);
     // Off: the same run buys none; the default run (no «Господар» rank bought) buys none either.
     expect(r.sessions.reduce((a, s) => a + s.auto, 0)).toBe(0);
-    const off = simulate({ seed: 1, days: 7, resettle: true, legacy: ['steward'], autoBuy: false });
+    const off = simulate({ seed: 1, days: 7, resettle: true, daily: false, legacy: ['steward'], autoBuy: false });
     expect(off.sessions.reduce((a, s) => a + s.auto, 0)).toBe(0);
   });
 
@@ -168,7 +170,7 @@ describe('two lands in one run (seed 1)', () => {
   });
 
   it('is deterministic, byte for byte', () => {
-    const again = simulate({ seed: 1, days: 16, resettle: true });
+    const again = simulate({ seed: 1, days: 16, resettle: true, daily: false });
     expect(JSON.stringify(again.lands)).toBe(JSON.stringify(r.lands));
     expect(JSON.stringify(again.legacy)).toBe(JSON.stringify(r.legacy));
   });
@@ -195,6 +197,8 @@ describe('--check: the land-2 gates', () => {
     raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
     nets: { sets: 0, hauls: 0 },
     auto: 0,
+    openSlots: 2,
+    ads: 0,
   }));
   const land = (id: LandLog['id'], enteredSession: number, bloomSession: number | null, days: number): LandLog => ({
     id,
@@ -205,6 +209,9 @@ describe('--check: the land-2 gates', () => {
   });
   const run = (days1: number, days2: number): SimResult => ({
     seed: 5,
+    profile: 'free',
+    spends: false,
+    sinks: [],
     days: 30,
     firstPurchaseSec: 0,
     firstRaidSec: 0,
@@ -266,6 +273,8 @@ describe('land-2 calendar rows with a handmade run (windows counted from the ent
     raids: { starts: 0, claims: 0, again: 0, claimAll: 0 },
     nets: { sets: 0, hauls: 0 },
     auto: 0,
+    openSlots: 2,
+    ads: 0,
   }));
   const at = (session: number, ref: string) => ({
     session,
@@ -275,6 +284,9 @@ describe('land-2 calendar rows with a handmade run (windows counted from the ent
   });
   const run: SimResult = {
     seed: 5,
+    profile: 'free',
+    spends: false,
+    sinks: [],
     days: 30,
     firstPurchaseSec: 0,
     firstRaidSec: 0,

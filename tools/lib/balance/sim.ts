@@ -20,6 +20,12 @@
 // It logs actions, «відчутні» purchases and novelties (SPEC §2.4: story beats, chain steps, plan Q6; the first raid,
 // each relic, each raid tier), milestone times, bloom and the raid ledger. Deterministic: the same options give the
 // same result, byte for byte.
+// Monetization (M8-09, plan Q6/Q16): with `daily` it claims the calendar and the daily/weekly sets (bonus, chest) as a
+// session opens and before it closes, through the real actions (not «дії»: claims). Profile `free` spends the pysanky
+// it earned on the sinks by Q6's order (`sinks`, monetization-policy.ts; `buySink`, so the preview is the grant);
+// profile `ads` watches every rewarded placement up to its limit (`adReward`, proof `rewarded`, rights `noAds: false`):
+// the return window's ×2 and a raid's ×2 at their claims, the rest one per step as cooldowns let it. Sink purchases and
+// ads are counted apart from every action corridor. The 3rd slot opens the raid action gate to 2 × slots (Q6).
 import { CULTURE_BRANCHES, CULTURE_NODES } from '../../../src/content/culture.ts';
 import { HEROES, type HeroId } from '../../../src/content/heroes.ts';
 import { FARM, SICH } from '../../../src/content/economy.ts';
@@ -27,7 +33,8 @@ import { landOf, nextLand, type VillageId } from '../../../src/content/lands.ts'
 import { LEGACY_NODES, legacyPrice, type LegacyNodeId } from '../../../src/content/legacy-tree.ts';
 import { NETS, type ToneId } from '../../../src/content/villages/velykyi-luh.ts';
 import { PACING, type NoveltyKind } from '../../../src/content/pacing.ts';
-import { RAID_TIER_IDS, RAIDS, type RaidTierId } from '../../../src/content/raids.ts';
+import { RAID_TIER_IDS, type RaidTierId } from '../../../src/content/raids.ts';
+import { ADS, type AdPlacement, type SinkId } from '../../../src/content/monetization.ts';
 import type { RelicId } from '../../../src/content/relics.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { autoBuyEveryMs, autoBuyStep } from '../../../src/core/auto-buy.ts';
@@ -54,7 +61,18 @@ import { bloomStatus } from '../../../src/core/systems/bloom.ts';
 import { chainQuest, choreQuest, questRef } from '../../../src/core/systems/quests.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
 import { regaliaLifetime } from '../../../src/core/systems/prestige.ts';
-import { canStart, previewRaid } from '../../../src/core/systems/raids.ts';
+import { canStart, openSlotCount, previewRaid } from '../../../src/core/systems/raids.ts';
+import {
+  BOT_RIGHTS,
+  DAILY_CLAIMS,
+  nextAd,
+  pysankyKey,
+  raidAdMode,
+  returnAdMode,
+  sinkChoice,
+  type PysankyKey,
+  type Profile,
+} from './monetization-policy.ts';
 import { isNetsVillage, netsStepAt } from '../../../src/core/systems/village-mechanics/nets.ts';
 import { isWindLand, stormStarts } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { levelOf } from '../../../src/core/levels.ts';
@@ -92,6 +110,12 @@ export interface SimOptions {
   readonly legacy?: 'best' | 'none' | readonly LegacyNodeId[];
   /** «Господар» buys while a session is open (default true; false = a measurement lever). */
   readonly autoBuy?: boolean;
+  /** Who plays (M8-09): `free` (default) or `ads` (every rewarded placement at its limit). */
+  readonly profile?: Profile;
+  /** Claim the calendar and the daily/weekly sets as sessions open and close (default true; false = a lever). */
+  readonly daily?: boolean;
+  /** Spend the pysanky on the sinks by Q6's order (default: profile free only; a lever either way). */
+  readonly sinks?: boolean;
 }
 
 export interface Novelty {
@@ -136,6 +160,10 @@ export interface SessionLog {
   readonly nets: { readonly sets: number; readonly hauls: number };
   /** Purchases of «Господар» (a store step while the session is open; not in `actions`). */
   readonly auto: number;
+  /** Raid slots open at the session's end (3 once the slot is bought: the raid action gate is 2 × slots, Q6). */
+  readonly openSlots: number;
+  /** Rewarded ads watched (profile `ads`); not in `actions`. */
+  readonly ads: number;
 }
 
 /** A land the run lived in. */
@@ -207,10 +235,27 @@ export interface DayLog {
   readonly glorySpent: { readonly culture: number; readonly heroes: number; readonly sich: number };
   /** Every scalar steady modifier at the end of the day (the M4 sources shown by day, SPEC §12.3). */
   readonly modifiers: Readonly<Record<ScalarField, number>>;
+  /** Pysanky by source (> 0) and by sink (< 0) that day (M8-09); `other` — story beats and the rest. */
+  readonly pysankyBy: Readonly<Partial<Record<PysankyKey, number>>>;
+  /** Pysanky held at the end of the day. */
+  readonly pysankyHeld: number;
+  /** Rewarded ads watched that day, by placement. */
+  readonly ads: Readonly<Partial<Record<AdPlacement, number>>>;
+}
+
+/** One sink bought (M8-09). */
+export interface SinkLog {
+  readonly session: number;
+  readonly sec: number;
+  readonly id: SinkId;
+  readonly pysanky: number;
 }
 
 export interface SimResult {
   readonly seed: number;
+  readonly profile: Profile;
+  /** Whether the bot spent its pysanky on the sinks (free with `sinks`): the pysanky gates hold only then. */
+  readonly spends: boolean;
   readonly days: number;
   readonly firstPurchaseSec: number | null;
   readonly firstRaidSec: number | null;
@@ -230,6 +275,8 @@ export interface SimResult {
   readonly resettles: readonly ResettleLog[];
   readonly legacy: readonly LegacyLog[];
   readonly tribute: readonly TributeLog[];
+  /** Every sink bought, in order (M8-09). */
+  readonly sinks: readonly SinkLog[];
   /** The game at the end of the run (save fixtures are captured from it: tools/capture-save.ts). */
   readonly final: GameState;
 }
@@ -364,6 +411,16 @@ export function netTone(catchTotal: number, untilNextMs: number): ToneId | null 
   return best?.id ?? null;
 }
 
+/** A raid's ×2 by an ad (its ducats and glory, logged as claimed). */
+const RAIDS_DOUBLE_MULT = ADS.placements.raidDouble.reward.mult;
+
+/** `by` with `other` = what the day's change `total` holds beyond the booked actions (ticks, «Господар», beats). */
+function withOther(by: Partial<Record<PysankyKey, number>>, total: number): Partial<Record<PysankyKey, number>> {
+  const booked = Object.values(by).reduce((a, b) => a + b, 0);
+  const other = total - booked + (by.other ?? 0);
+  return other === 0 ? by : { ...by, other };
+}
+
 /** The scalar fields of `mods` (all but the per-building multipliers). */
 function scalarFields(mods: Modifiers): Record<ScalarField, number> {
   // Rebuilt from the scalar fields' list, so a new field is a compile error here (per building: not a scalar).
@@ -432,6 +489,9 @@ export function simulate(options: SimOptions): SimResult {
   const sec = (t: number): number => Math.round((t - t0) / MS);
   const delaySessions = options.resettleDelaySessions ?? 0;
   const gapSec = DAY_MS / PACING.sessionsPerDay / MS;
+  const profile = options.profile ?? 'free';
+  const daily = options.daily ?? true;
+  const sinks = options.sinks ?? profile === 'free';
 
   const novelties: Novelty[] = [];
   const prices: PriceCache = new Map();
@@ -443,6 +503,12 @@ export function simulate(options: SimOptions): SimResult {
   const raidClaims: RaidClaimLog[] = [];
   const dayLog: DayLog[] = [];
   const day = { lifetime: state.village.lifetimeDucats.toNumber(), raidDucats: 0, claimed: 0, won: 0, pysanky: 0 };
+  // The day's pysanky ledger (by action), the pysanky held as it began, and the ads it watched.
+  let pysankyBy: Partial<Record<PysankyKey, number>> = {};
+  let pysankyAtDay = state.currencies.pysanky;
+  let adsBy: Partial<Record<AdPlacement, number>> = {};
+  let sessionAds = 0;
+  const sinkLog: SinkLog[] = [];
   const spent = { culture: 0, heroes: 0, sich: 0 };
   let bloom: number | null = null;
   let bloomSession: number | null = null;
@@ -588,11 +654,26 @@ export function simulate(options: SimOptions): SimResult {
     }
   };
 
+  /** The pysanky `next` holds over `state`, booked to `action`'s key. */
+  const book = (action: Action, next: GameState): void => {
+    const d = next.currencies.pysanky - state.currencies.pysanky;
+    if (d === 0) return;
+    const key = pysankyKey(action);
+    pysankyBy[key] = (pysankyBy[key] ?? 0) + d;
+  };
+
   const act = (action: Action, t: number): { ok: boolean; noticeable: number } => {
-    const r = applyAny(state, action, t);
+    const r = applyAny(state, action, t, BOT_RIGHTS);
     if (r.events.some((e) => e.type === 'ActionRejected')) return { ok: false, noticeable: 0 };
     logSpent(state, r.events);
+    book(action, r.state);
     state = r.state;
+    for (const e of r.events)
+      if (e.type === 'AdRewarded') {
+        adsBy[e.placement] = (adsBy[e.placement] ?? 0) + 1;
+        sessionAds += 1;
+      } else if (e.type === 'SinkBought')
+        sinkLog.push({ session: sessionOf(t, starts), sec: sec(t), id: e.id, pysanky: e.pysanky });
     return { ok: true, noticeable: record(r.events, t) };
   };
 
@@ -603,11 +684,11 @@ export function simulate(options: SimOptions): SimResult {
     claimAll: number;
   }
   /** Logs the claim of the returned raid in `slot` of `before` (the state the claim was made on). */
-  const logClaim = (before: GameState, slot: number, t: number): void => {
+  const logClaim = (before: GameState, slot: number, t: number, mult = 1): void => {
     const x = before.raids.slots[slot];
     if (x?.kind !== 'returned') return;
     const { success, loot, tier: tierId } = x.raid;
-    const ducats = loot.ducats.toNumber();
+    const ducats = loot.ducats.toNumber() * mult;
     raidClaims.push({
       session: sessionOf(t, starts),
       t: sec(t),
@@ -615,7 +696,7 @@ export function simulate(options: SimOptions): SimResult {
       tier: tierId,
       success,
       ducats,
-      glory: loot.glory.toNumber(),
+      glory: loot.glory.toNumber() * mult,
       pysanky: loot.pysanky,
       relic: loot.relic,
     });
@@ -640,8 +721,22 @@ export function simulate(options: SimOptions): SimResult {
    */
   const claimRaids = (t: number, counts: RaidCounts): void => {
     const back = new Map<number, RaidTierId>();
-    for (const [i, x] of state.raids.slots.slice(0, RAIDS.slots).entries())
+    for (const [i, x] of state.raids.slots.slice(0, openSlotCount(state)).entries())
       if (x.kind === 'returned') back.set(i, x.raid.tier);
+    // Profile `ads`: «Забрати ×2» by an ad where it is ready (then «Ще раз» as with a plain claim); a raid whose ad only
+    // cools down waits for a later step; the rest are claimed plainly below.
+    if (profile === 'ads')
+      for (const [slot, tierId] of [...back]) {
+        const mode = raidAdMode(state, slot, t);
+        if (mode === 'plain') continue;
+        back.delete(slot);
+        const before = state;
+        if (mode !== 'ad' || !act({ type: 'adReward', placement: 'raidDouble', ref: slot, proof: 'rewarded' }, t).ok)
+          continue;
+        counts.claims += 1;
+        logClaim(before, slot, t, RAIDS_DOUBLE_MULT);
+        if (bestRaid(state, slot) === tierId && sendRaid(slot, t, counts) !== null) counts.again += 1;
+      }
     const [only] = back.keys();
     if (only !== undefined) {
       const many = back.size > 1;
@@ -656,7 +751,7 @@ export function simulate(options: SimOptions): SimResult {
   };
   /** Fills every free open slot with the best raid, after the purchases (hires raise the power). */
   const sendRaids = (t: number, counts: RaidCounts): void => {
-    for (let slot = 0; slot < RAIDS.slots; slot += 1)
+    for (let slot = 0; slot < openSlotCount(state); slot += 1)
       if (state.raids.slots[slot]?.kind === 'idle') sendRaid(slot, t, counts);
   };
 
@@ -771,9 +866,11 @@ export function simulate(options: SimOptions): SimResult {
     // Ends: a claim starts the next chore with `base` = its counter now, so it is not done until more taps/levels/hires
     // come (no chore goal is n = 0, content test); a refused claim (none expected) breaks out too.
     while (choreQuest(state).done) {
-      const r = applyAction(state, { type: 'claimQuest', kind: 'chore' }, t);
+      const chore: Action = { type: 'claimQuest', kind: 'chore' };
+      const r = applyAction(state, chore, t);
       const claimed = r.events.find((e) => e.type === 'QuestClaimed');
       if (!claimed) break;
+      book(chore, r.state);
       state = r.state;
       record(r.events, t);
       claims.chore += 1;
@@ -797,12 +894,19 @@ export function simulate(options: SimOptions): SimResult {
     let autoBuys = 0;
     let lastAuto = start;
     const nextAt = starts[i + 1] ?? start + DAY_MS / PACING.sessionsPerDay;
+    sessionAds = 0;
     for (let t = start; t < start + sessionMs; t += stepMs) {
       let stepNoticeable = advanceTo(t);
+      const last = t + stepMs >= start + sessionMs;
       const report = state.returnReport;
       if (report) {
-        offlineDucats += report.ducats.toNumber();
-        act({ type: 'claimReturn' }, t);
+        // Profile `ads`: ×2 by an ad where it is ready; while the ad cools down the window stays open.
+        const mode = profile === 'ads' ? returnAdMode(state, t) : 'plain';
+        const claimed =
+          mode === 'ad'
+            ? act({ type: 'adReward', placement: 'return', proof: 'rewarded' }, t).ok
+            : mode === 'plain' && act({ type: 'claimReturn' }, t).ok;
+        if (claimed) offlineDucats += report.ducats.toNumber();
       }
       // «Забрати» the tribute of the lands of the kin as the session opens: free glory, the bot never leaves it (not an
       // economy action: a claim of the «Край» tab, like a raid claim or a quest claim).
@@ -812,9 +916,15 @@ export function simulate(options: SimOptions): SimResult {
           tribute.push({ session: i + 1, sec: sec(t), glory: state.currencies.glory.sub(before).toNumber() });
       }
       if (taps) act({ type: 'tap' }, t);
+      // The calendar and the daily/weekly sets: as the session opens and before it closes (claims, not «дії»).
+      if (daily && (t === start || last)) for (const a of DAILY_CLAIMS) act(a, t);
       claimRaids(t, raids);
       tendNets(t, nextAt, netCounts);
       claimAll(t, claims);
+      // Free: the pysanky go into the sinks by Q6's order as soon as they are enough (before the raids: the slot).
+      if (sinks)
+        for (let id = sinkChoice(state); id !== null; id = sinkChoice(state))
+          if (!act({ type: 'buySink', id }, t).ok) break;
       for (let p = 0; p < MAX_PRESSES_PER_STEP; p += 1) {
         const a = nextAction(state, t, prices, t === start || cultureAsked(state), heroesPressed);
         if (!a) break;
@@ -832,6 +942,11 @@ export function simulate(options: SimOptions): SimResult {
       // A start can finish the chain step `raid1` or a raid chore: claimed at once, like the rest.
       sendRaids(t, raids);
       claimAll(t, claims);
+      // Profile `ads`: the next placement ready now (after the starts: «Швидше» needs a raid on the road).
+      if (profile === 'ads') {
+        const ad = nextAd(state, t);
+        if (ad) act(ad, t);
+      }
       // «Господар»: a store step on its cadence while the session is open (never offline), not a player action.
       const every = options.autoBuy === false ? null : autoBuyEveryMs(state);
       if (every !== null && t - lastAuto >= every) {
@@ -869,6 +984,8 @@ export function simulate(options: SimOptions): SimResult {
       raids,
       nets: netCounts,
       auto: autoBuys,
+      openSlots: openSlotCount(state),
+      ads: sessionAds,
     });
     // The day closes at its last session, at the last session of the run, or at the bloom stop (a partial day).
     // bloom is set inside afterStep (a closure): read it through a function so TS does not narrow it to null here.
@@ -887,7 +1004,13 @@ export function simulate(options: SimOptions): SimResult {
         incomeMult: mods.incomeMult,
         glorySpent: { ...spent },
         modifiers: scalarFields(mods),
+        pysankyBy: withOther(pysankyBy, state.currencies.pysanky - pysankyAtDay),
+        pysankyHeld: state.currencies.pysanky,
+        ads: adsBy,
       });
+      pysankyBy = {};
+      adsBy = {};
+      pysankyAtDay = state.currencies.pysanky;
       Object.assign(day, { lifetime, raidDucats: 0, claimed: 0, won: 0, pysanky: 0 });
       Object.assign(spent, { culture: 0, heroes: 0, sich: 0 });
     }
@@ -897,6 +1020,8 @@ export function simulate(options: SimOptions): SimResult {
   const earned = earnedPrior + state.village.lifetimeDucats.toNumber() - landBase;
   return {
     seed: options.seed,
+    profile,
+    spends: sinks,
     days: options.days,
     firstPurchaseSec: firstPurchase,
     firstRaidSec: firstRaid,
@@ -912,6 +1037,7 @@ export function simulate(options: SimOptions): SimResult {
     resettles,
     legacy,
     tribute,
+    sinks: sinkLog,
     final: state,
   };
 }

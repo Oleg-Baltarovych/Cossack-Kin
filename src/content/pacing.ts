@@ -19,6 +19,12 @@ export const PACING = {
   firstRaidMaxSec: 180,
   /** Raid starts + claims per session, from S2 — a gate of its own, apart from `sessionActions` (owner 2026-11-24). */
   raidActionsMax: 4,
+  /** Profile `ads` (every rewarded placement at its limit): each land's Bloom no sooner than free's days / this (§2.3). */
+  adsMaxSpeedup: 1.5,
+  /** Profile free (M8, Q6): pysanky earned a day, the mean over the days up to the last Bloom (SPEC §2.3 «≈ 15–25»). */
+  pysankyPerDay: { min: 15, max: 25 },
+  /** Profile free: the 3rd raid slot bought by this day of the run (SPEC §2.3 «до дня ~14»). */
+  raidSlotMaxDay: 14,
   /** Report only: share of the ducats earned that came from raid loot (plan M3 §4: ≈ 5–15 %). */
   raidLootShare: { min: 0.05, max: 0.15 },
   /** The bot's day. */
