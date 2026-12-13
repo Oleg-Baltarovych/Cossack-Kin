@@ -5,9 +5,9 @@
 // because a parallel `pnpm test` on a throttled laptop inflates it — M2-22 review).
 // Measurement levers (M5-10): `--legacy none|best|glory,glory,chest` (the tree), `--no-steward` («Господар» off),
 // `--no-waited` (skip the «якби чекав день» runs).
-// Profiles (M8-09, SPEC §2.3): `--profile free,ads` (default both) — free spends its pysanky on the sinks (Q6), ads
-// watches every placement at its limit; `--check` gates free's corridor and ads ≤ free / 1.5 per land, and 60 days of
-// CPU per profile. Levers: `--no-daily` (no calendar/daily/weekly claims), `--no-sinks` (free keeps its pysanky).
+// Profiles (M8-09, SPEC §2.3): `--profile free,ads` (default both) — both spend their pysanky on the sinks (Q6), ads
+// also watches every placement as far as two sessions a day allow; `--check` gates free's corridor and ads ≤ free / 1.5 per land, and 60 days of
+// CPU per profile. Levers: `--no-daily` (no calendar/daily/weekly claims), `--no-sinks` (the bot keeps its pysanky).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluate, evaluateAds, renderAds, renderCsv, renderMonetization, renderReport } from './lib/balance/report.ts';
@@ -65,9 +65,7 @@ const daily = !process.argv.includes('--no-daily');
 const sinks = !process.argv.includes('--no-sinks');
 const base: Omit<SimOptions, 'seed'> = { days, resettle, legacy, autoBuy, daily, sinks };
 
-// The sinks are the free profile's (SPEC §2.3: ads = every placement; the payer's sinks are M8-15).
-const run = (profile: Profile): SimResult[] =>
-  seeds.map((seed) => simulate({ ...base, seed, profile, sinks: sinks && profile === 'free' }));
+const run = (profile: Profile): SimResult[] => seeds.map((seed) => simulate({ ...base, seed, profile }));
 const byProfile = new Map<Profile, SimResult[]>(profiles.map((p) => [p, run(p)]));
 const free = byProfile.get('free') ?? [];
 const ads = byProfile.get('ads') ?? [];
@@ -105,7 +103,7 @@ if (check)
       resettle: true,
       profile,
       daily,
-      sinks: sinks && profile === 'free',
+      sinks,
     });
     const { user, system } = process.threadCpuUsage(t);
     const ms = Math.round((user + system) / US_PER_MS);

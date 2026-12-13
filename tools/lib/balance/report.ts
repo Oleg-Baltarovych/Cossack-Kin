@@ -177,12 +177,14 @@ export function evaluate(
     const acts = (s: (typeof live)[number]): number => s.raids.starts + s.raids.claims;
     const raidActs = Math.max(0, ...later2.filter((s) => s.openSlots <= RAIDS.slots).map(acts));
     const three = later2.filter((s) => s.openSlots > RAIDS.slots);
+    // A session in which slot 3 is bought counts against 3 slots (`openSlots` is read at the session's end).
     const raidOk = later2.every((s) => acts(s) <= perSlot * s.openSlots);
+    const withSlot3 = perSlot * RAIDS.slotsBought;
     add(
       'raidActions (max, S2+)',
       three.length === 0
         ? `≤ ${String(pacing.raidActionsMax)}`
-        : `≤ ${String(pacing.raidActionsMax)} / ${String(perSlot * RAIDS.slotsBought)} with slot 3`,
+        : `≤ ${String(pacing.raidActionsMax)} / ${String(withSlot3)} with slot 3`,
       three.length === 0 ? String(raidActs) : `${String(raidActs)} / ${String(Math.max(0, ...three.map(acts)))}`,
       raidOk,
     );
@@ -353,7 +355,7 @@ export function renderAds(ads: readonly SimResult[], speedup: readonly Check[], 
     '',
     '## Profile ads',
     '',
-    `Every rewarded placement at its limit (proof \`rewarded\`, no «Без реклами»; from the game's 2nd day, §4.5): the return window ×2 and a raid's ×2 at their claims, then calendar ×2 → weekly ×2 → gift → fair → «Швидше» → reroll, as cooldowns (${String(ADS.cooldownSec.watched)} s) and the day's ${String(ADS.dailyTotal)} let it. Gate: each land's Bloom no sooner than free / ${String(PACING.adsMaxSpeedup)}; the corridor rows below are report only.`,
+    `Every rewarded placement as far as two sessions a day allow (the gift's 2-h cooldown; «Швидше» needs a raid on the road), the pysanky spent on the sinks like free's (proof \`rewarded\`, no «Без реклами»; from the game's 2nd day, §4.5): the return window ×2 and a raid's ×2 at their claims, then calendar ×2 → weekly ×2 → gift → fair → «Швидше» → reroll, as cooldowns (${String(ADS.cooldownSec.watched)} s) and the day's ${String(ADS.dailyTotal)} let it. Gate: each land's Bloom no sooner than free / ${String(PACING.adsMaxSpeedup)}; the corridor rows below are report only.`,
     '',
     '| seed | metric | target | actual | |',
     '|---|---|---|---|---|',

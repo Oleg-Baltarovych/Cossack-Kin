@@ -1,7 +1,8 @@
 // The bot's monetization policies and gates (plan M8-09, Q6, Q16; SPEC §2.3): the free sinks by Q6's order, the ads
 // profile through the core's own offers, the pysanky ledger, and the profile gates of `--check`.
 import { describe, expect, it } from 'vitest';
-import { ADS, AD_PLACEMENTS, SINKS } from '../../../src/content/monetization.ts';
+import { ADS, AD_PLACEMENTS, CALENDAR, SINKS } from '../../../src/content/monetization.ts';
+import { DAILY } from '../../../src/content/quests.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
@@ -15,7 +16,13 @@ import {
   returnAdMode,
   sinkChoice,
 } from '../../../tools/lib/balance/monetization-policy.ts';
-import { evaluate, evaluateAds, pysankyPerDay } from '../../../tools/lib/balance/report.ts';
+import {
+  evaluate,
+  evaluateAds,
+  pysankyPerDay,
+  renderAds,
+  renderMonetization,
+} from '../../../tools/lib/balance/report.ts';
 import { DEFAULT_EPOCH, simulate, type SimResult } from '../../../tools/lib/balance/sim.ts';
 
 const HOUR = 3600_000;
@@ -136,13 +143,35 @@ describe('the bot plays the profiles (short runs)', () => {
     expect(earned).toBeGreaterThan(0);
   });
 
-  it('the ledger adds up: each day’s sources and sinks are the change of the pysanky held', () => {
-    let held = 0;
-    for (const d of free.dayLog) {
-      const net = Object.values(d.pysankyBy).reduce((a, n) => a + n, 0);
-      expect(d.pysankyHeld - held).toBe(net);
-      held = d.pysankyHeld;
-    }
+  it('the ledger names every pysanka: nothing left to `other`, the claims pay the content amounts', () => {
+    // `other` takes what no booked action explains: in a free run of these days every pysanka has its source.
+    for (const d of free.dayLog) expect(d.pysankyBy.other, `day ${String(d.day)}`).toBeUndefined();
+    const sumPysanky = (rewards: readonly { readonly kind: string; readonly n?: number }[]): number =>
+      rewards.reduce((a, r) => a + (r.kind === 'pysanky' ? (r.n ?? 0) : 0), 0);
+    const fullSet = DAILY.count * sumPysanky(DAILY.reward) + sumPysanky(DAILY.bonus);
+    const [day1, day2] = free.dayLog;
+    // The calendar opens on the game's day 2 (Q11): its first claim is the first step.
+    expect(day1?.pysankyBy.calendar).toBeUndefined();
+    expect(day2?.pysankyBy.calendar).toBe(CALENDAR.pysanky[0]);
+    expect(day2?.pysankyBy.daily).toBe(fullSet);
+  });
+
+  it('the ads run is deterministic, its report sections byte for byte', () => {
+    const again = simulate({ seed: 1, days: 3, profile: 'ads' });
+    expect(JSON.stringify(again)).toBe(JSON.stringify(ads));
+    const render = (r: SimResult): string =>
+      renderAds([r], evaluateAds([free], [r]), evaluate([r])) + renderMonetization(new Map([['ads', [r]]]));
+    expect(render(again)).toBe(render(ads));
+  });
+
+  it('`daily: false` claims nothing of the calendar or the sets; `sinks: false` buys nothing', () => {
+    const rich = withPysanky(fresh(), SINKS.raidSlot.limit.price);
+    const r = simulate({ seed: 1, days: 3, initial: rich, daily: false, sinks: false });
+    expect(r.final.stats.calendarClaims).toBe(0);
+    expect(r.final.stats.dailyClaims).toBe(0);
+    expect(r.final.stats.weeklyClaims).toBe(0);
+    expect(r.sinks).toEqual([]);
+    expect(r.final.stats.pysankySpent).toBe(0);
   });
 
   it('ads: none on day 1, then within every cap — the day’s total, each placement’s day cap', () => {
@@ -191,7 +220,10 @@ describe('the profile gates of `--check`', () => {
     const six = perSlot * RAIDS.slotsBought;
     expect(raidRow(raidRun(six, RAIDS.slotsBought))).toMatchObject({ ok: true, gate: true });
     expect(raidRow(raidRun(six, RAIDS.slots))).toMatchObject({ ok: false, gate: true });
-    expect(raidRow(raidRun(PACING.raidActionsMax, RAIDS.slots))).toMatchObject({ ok: true, actual: '4' });
+    expect(raidRow(raidRun(PACING.raidActionsMax, RAIDS.slots))).toMatchObject({
+      ok: true,
+      actual: String(PACING.raidActionsMax),
+    });
   });
 
   it('another profile’s corridor rows are reported, never gated', () => {

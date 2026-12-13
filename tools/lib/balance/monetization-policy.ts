@@ -1,10 +1,11 @@
 // The bot's monetization policies (plan M8-09, Q6, Q16; SPEC §2.3, §4.2, §4.3). Pure: a state in, the bot's choice out,
 // read through the core's own previews (`sinkOffer`, `adOffer`) — so what the bot picks is exactly what the action
 // grants, with every cap, cooldown and day limit as core enforces them.
-//   free  spends the pysanky it earned by Q6's order: the 3rd raid slot → the offline hours, rank by rank →
+//   sinks both profiles spend the pysanky they earned by Q6's order (`sinkChoice`; ads: its worst case, SPEC §2.3): the 3rd raid slot → the offline hours, rank by rank →
 //         «Попутний вітер». It saves for the first item of the order it may still buy; one sold out or adding nothing
 //         (an offline rank past the 24-h ceiling) is passed over.
-//   ads   every rewarded placement up to its limit, `proof: 'rewarded'`, without «Без реклами» (rights `noAds: false`),
+//   ads   every rewarded placement as far as two sessions a day allow (the gift's 2 h cooldown, «Швидше» only on a
+//         raid on the road), `proof: 'rewarded'`, without «Без реклами» (rights `noAds: false`),
 //         offered from the game's second day like the UI (§4.5, `adPlace.ts`). The return window's ×2 and a raid's ×2
 //         are taken where the bot claims them (`returnAdMode`, `raidAdMode`); the rest by `nextAd`'s order.
 import { DAILY } from '../../../src/content/quests.ts';
@@ -15,7 +16,7 @@ import { calendarDay, poolDone } from '../../../src/core/systems/daily.ts';
 import { sinkOffer } from '../../../src/core/systems/shop.ts';
 import type { GameState } from '../../../src/core/state.ts';
 
-/** Who plays: no ads, no purchases (the corridor's profile), or every ad placement at its limit (SPEC §2.3). */
+/** Who plays: no ads, no purchases (the corridor's profile), or every ad placement as far as two sessions allow. */
 export type Profile = 'free' | 'ads';
 export const PROFILES: readonly Profile[] = ['free', 'ads'];
 

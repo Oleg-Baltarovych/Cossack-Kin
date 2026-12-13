@@ -21,9 +21,9 @@
 // each relic, each raid tier), milestone times, bloom and the raid ledger. Deterministic: the same options give the
 // same result, byte for byte.
 // Monetization (M8-09, plan Q6/Q16): with `daily` it claims the calendar and the daily/weekly sets (bonus, chest) as a
-// session opens and before it closes, through the real actions (not «дії»: claims). Profile `free` spends the pysanky
-// it earned on the sinks by Q6's order (`sinks`, monetization-policy.ts; `buySink`, so the preview is the grant);
-// profile `ads` watches every rewarded placement up to its limit (`adReward`, proof `rewarded`, rights `noAds: false`):
+// session opens and before it closes, through the real actions (not «дії»: claims). Both profiles spend the pysanky
+// they earned on the sinks by Q6's order (`sinks`, monetization-policy.ts; `buySink`, so the preview is the grant);
+// profile `ads` also watches every rewarded placement as far as two sessions a day allow (`adReward`, proof `rewarded`, rights `noAds: false`):
 // the return window's ×2 and a raid's ×2 at their claims, the rest one per step as cooldowns let it. Sink purchases and
 // ads are counted apart from every action corridor. The 3rd slot opens the raid action gate to 2 × slots (Q6).
 import { CULTURE_BRANCHES, CULTURE_NODES } from '../../../src/content/culture.ts';
@@ -114,7 +114,7 @@ export interface SimOptions {
   readonly profile?: Profile;
   /** Claim the calendar and the daily/weekly sets as sessions open and close (default true; false = a lever). */
   readonly daily?: boolean;
-  /** Spend the pysanky on the sinks by Q6's order (default: profile free only; a lever either way). */
+  /** Spend the pysanky on the sinks by Q6's order, in every profile (default true; false = a lever). */
   readonly sinks?: boolean;
 }
 
@@ -491,7 +491,7 @@ export function simulate(options: SimOptions): SimResult {
   const gapSec = DAY_MS / PACING.sessionsPerDay / MS;
   const profile = options.profile ?? 'free';
   const daily = options.daily ?? true;
-  const sinks = options.sinks ?? profile === 'free';
+  const sinks = options.sinks ?? true;
 
   const novelties: Novelty[] = [];
   const prices: PriceCache = new Map();
@@ -921,7 +921,7 @@ export function simulate(options: SimOptions): SimResult {
       claimRaids(t, raids);
       tendNets(t, nextAt, netCounts);
       claimAll(t, claims);
-      // Free: the pysanky go into the sinks by Q6's order as soon as they are enough (before the raids: the slot).
+      // The pysanky go into the sinks by Q6's order as soon as they are enough (before the raids: the slot).
       if (sinks)
         for (let id = sinkChoice(state); id !== null; id = sinkChoice(state))
           if (!act({ type: 'buySink', id }, t).ok) break;
