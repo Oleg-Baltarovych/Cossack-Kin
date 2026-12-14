@@ -31,6 +31,11 @@ export interface Game {
    * покупки» on a tap; the first load runs the start check. A failed load is tried again on the next call.
    */
   readonly purchases: () => Promise<Purchases>;
+  /**
+   * There is a store to check at start: native (Play) or a scripted `?store=` mock. The web build has none — its start
+   * never fetches the purchases chunk (nor the `save-gate` chunk it shares content with, ADR 023).
+   */
+  readonly play: boolean;
   /** What to tell the player about the save (damaged, restored, from a newer game). */
   readonly notice: BootNotice;
   /** Dev/test only (`?state=tiers`): the plots' tiers with unlock conditions ignored. */
@@ -145,8 +150,9 @@ function market(
   now: () => number,
   ads: AdsMode,
   mode: StoreMode,
-): Pick<Game, 'ads' | 'purchases'> {
+): Pick<Game, 'ads' | 'purchases' | 'play'> {
   const live = playRights(store);
+  const native = isNative(nativeBridge());
   let loading: Promise<Purchases> | undefined;
   const purchases = (): Promise<Purchases> =>
     (loading ??= import('../platform/store.ts').then(async (m) => {
@@ -155,7 +161,7 @@ function market(
         saver,
         now,
         heard: live.heard,
-        service: await m.storeService(mode, isNative(nativeBridge())),
+        service: await m.storeService(mode, native),
       });
       void p.reconcile();
       return p;
@@ -168,5 +174,6 @@ function market(
       import('../platform/admobNative.ts').then((m) => m.nativeAds(store, now, live.rights)),
     ),
     purchases,
+    play: native || mode !== 'off',
   };
 }

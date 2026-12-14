@@ -152,7 +152,7 @@ export function App({ game }: { game: Game }) {
 
   // Play's start check (M8-11) once the world is up (or after the fallback): its chunk never competes with the world's.
   useEffect(() => {
-    if (!game.live) return undefined;
+    if (!game.live || !game.play) return undefined;
     const check = (): void => void game.purchases().catch(() => undefined);
     if (world) {
       check();
