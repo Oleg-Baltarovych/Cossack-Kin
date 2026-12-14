@@ -7,9 +7,13 @@
 //   raid-slot     the Sich's корогва on its pole (a third squad marches under one).
 //   offline-hour  an hourglass in a turned-wood frame.
 //   tailwind      a boat's sail bellied by a fair wind, gust lines behind it.
-//   no-ads        a screen with its ▶ struck through in crimson.
-//   starter       an embroidered рушник hanging with a pysanka before it.
+//   no-ads        a screen with its ▶ struck through in crimson, in a wicker-gold frame like the baskets' (even weight
+//                 in the products' icon column, art-director M8-13).
+//   starter       a folded рушник, its red-banded end hanging over the front with a fringe, a crimson pennant beside it.
 //   basket-s/m/l  wicker baskets of pysanky: one and a half, three, five over the rim (L has a handle).
+//   set-*         the cosmetic sets' thumbnails: starter — a hanging рушник and the корогва on a gilt pole;
+//                 khortytsia — the festive wreath with its ribbons; velykyi-luh — a boat with ribbons off its stem post.
+// The products' and the sets' icons are shown ×2 (`Icon big`): drawn to read at that size.
 import type { RampName } from '../../lib/buffer.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 import { Icon, ICON_FRAME, ICON_MARGIN, ICON_SIZE, paint } from '../../ui/icon/index.ts';
@@ -24,6 +28,9 @@ export const SHOP_ICONS = [
   'basket-s',
   'basket-m',
   'basket-l',
+  'set-starter',
+  'set-khortytsia',
+  'set-velykyi-luh',
 ] as const;
 export type ShopIconId = (typeof SHOP_ICONS)[number];
 
@@ -165,15 +172,15 @@ function tailwind(i: Icon): void {
   );
 }
 
-/** Без реклами: a stone-framed screen, its pale ▶ struck through by a crimson bar from the top left. */
+/** Без реклами: a wicker-gold-framed screen, its pale ▶ struck through by a crimson bar from the top left. */
 function noAds(i: Icon): void {
   for (let x = 2; x <= 13; x++) {
-    i.set(x, 2, 'stone', 5, { flat: true });
-    i.set(x, 13, 'stone', 3, { flat: true });
+    i.set(x, 2, 'thatch', 5, { flat: true });
+    i.set(x, 13, 'thatch', 3, { flat: true });
   }
   for (let y = 3; y <= 12; y++) {
-    i.set(1, y, 'stone', 5, { flat: true });
-    i.set(14, y, 'stone', 3, { flat: true });
+    i.set(1, y, 'thatch', 4, { flat: true });
+    i.set(14, y, 'thatch', 2, { flat: true });
     for (let x = 2; x <= 13; x++) i.set(x, y, 'ink', 2, { flat: true });
   }
   // ▶: rows 4–11, widest (4 px) in the middle.
@@ -219,18 +226,136 @@ function basket(i: Icon, x0: number, x1: number, rim: number, bottom: number): v
   }
 }
 
-/** The starter pack: a рушник hanging (white linen, crimson bands, a fringe) with a crimson pysanka before it. */
+/** The starter pack: a folded рушник (white folds, its red-banded end over the front, a fringe) and a pennant. */
 function starter(i: Icon): void {
-  for (let y = 1; y <= 12; y++) {
-    for (let x = 2; x <= 7; x++) {
-      const bandRow = y === 3 || y === 8 || y === 10;
-      const diamond = (y === 5 || y === 6) && (x === 4 || x === 5);
-      const ramp: RampName = bandRow || diamond ? 'crimson' : 'plaster';
-      i.set(x, y, ramp, ramp === 'crimson' ? 3 : x === 2 ? 6 : 5, { flat: true });
+  paint(
+    i,
+    [
+      '................',
+      '..........d.....',
+      '..........dPP...',
+      '..........dPPPP.',
+      '..........dPPp..',
+      '..........dp....',
+      '..........d.....',
+      '.WWWWWWWW.d.....',
+      '.Wwwwwwww.d.....',
+      '.WWWWWWWW.d.....',
+      '.RRRRRRRR.d.....',
+      '.RkRRkRRk.d.....',
+      '.RRRRRRRR.d.....',
+      '.WWWWWWWW.dd....',
+      '.r.r.r.r........',
+      '................',
+    ],
+    {
+      W: ['plaster', 6],
+      w: ['plaster', 4],
+      R: ['crimson', 4],
+      k: ['crimson', 2],
+      r: ['crimson', 3],
+      P: ['crimson', 4],
+      p: ['crimson', 3],
+      d: ['wood', 4],
+    },
+  );
+}
+
+/** The starter set: a рушник hanging (white, red bands, a fringe) and the корогва with a gold cross on a gilt pole. */
+function setStarter(i: Icon): void {
+  paint(
+    i,
+    [
+      '................',
+      '........G.......',
+      '........gRRRRRR.',
+      '........gRRYRRR.',
+      '........gRYYYRR.',
+      '.WWWWW..gRRYRRR.',
+      '.WRRRW..gRRYRR..',
+      '.WWWWW..grrrrr..',
+      '.WRWRW..grr.rr..',
+      '.WWWWW..g.......',
+      '.WRRRW..g.......',
+      '.WWWWW..g.......',
+      '.WRRRW..g.......',
+      '.WWWWW..g.......',
+      '.r.r.r..gg......',
+      '................',
+    ],
+    {
+      W: ['plaster', 6],
+      R: ['crimson', 4],
+      r: ['crimson', 3],
+      Y: ['gold', 4],
+      G: ['gold', 5],
+      g: ['gold', 3],
+    },
+  );
+}
+
+/** «Святковий хутір»: the festive wreath — a leafy ring lit from the top-left, field flowers, ribbons under it. */
+function setKhortytsia(i: Icon): void {
+  // The ring: between radii 3 and 6 around (7.5, 5.5), in quarter-px units (× 4) so the test is whole numbers.
+  for (let y = 0; y <= 11; y++) {
+    for (let x = 0; x < 16; x++) {
+      const q = (2 * x - 15) * (2 * x - 15) + (2 * y - 11) * (2 * y - 11);
+      if (q < 36 || q > 144) continue;
+      const t = x + y;
+      const rim = q > 110 && t > 15;
+      i.set(x, y, 'grass', rim ? 1 : t < 9 ? 5 : t < 15 ? (t % 2 === 0 ? 4 : 3) : 2, { flat: true });
     }
   }
-  for (const x of [2, 4, 6]) i.set(x, 13, 'crimson', 2, { flat: true });
-  egg(i, 10, 9, 'crimson', 'plaster');
+  for (const [x, y, ramp, shade] of [
+    [4, 1, 'crimson', 4],
+    [9, 0, 'gold', 5],
+    [12, 3, 'crimson', 4],
+    [2, 6, 'gold', 4],
+    [13, 7, 'crimson', 3],
+    [4, 10, 'crimson', 4],
+    [10, 10, 'gold', 4],
+  ] as const)
+    i.set(x, y, ramp, shade, { flat: true });
+  // Ribbons from the ring's foot, drifting right.
+  for (let k = 0; k < 4; k++) {
+    const dx = k >= 2 ? 1 : 0;
+    i.set(6 + dx, 12 + k, 'crimson', k === 3 ? 3 : 4, { flat: true });
+    i.set(7 + dx, 12 + k, 'gold', k === 3 ? 3 : 4, { flat: true });
+    if (k < 3) i.set(9 + dx, 12 + k, 'crimson', 3, { flat: true });
+  }
+}
+
+/** «Рибальське свято»: a boat, crimson and gold ribbons streaming off its stem post. */
+function setVelykyiLuh(i: Icon): void {
+  paint(
+    i,
+    [
+      '................',
+      '................',
+      '..P.............',
+      '..PRRRR.........',
+      '..PYYYYYY.......',
+      '..P.RRRR.RR.....',
+      '..P..YYY..Y.....',
+      '..P.............',
+      '..P.............',
+      '.DPDDDDDDDDDDDD.',
+      '.ddddddddddddddd',
+      '..dddddddddddde.',
+      '...eeeeeeeeeee..',
+      '................',
+      '................',
+      '................',
+    ],
+    {
+      P: ['wood', 5],
+      D: ['wood', 5],
+      d: ['wood', 3],
+      e: ['wood', 1],
+      R: ['crimson', 4],
+      Y: ['gold', 4],
+    },
+  );
 }
 
 function basketS(i: Icon): void {
@@ -283,6 +408,9 @@ const DRAW: Readonly<Record<ShopIconId, (i: Icon) => void>> = {
   'basket-s': basketS,
   'basket-m': basketM,
   'basket-l': basketL,
+  'set-starter': setStarter,
+  'set-khortytsia': setKhortytsia,
+  'set-velykyi-luh': setVelykyiLuh,
 };
 
 const icon: SpriteGenerator = {

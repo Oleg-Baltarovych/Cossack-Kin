@@ -91,7 +91,18 @@ export type NavIconId = (typeof NAV_ICON_IDS)[number];
  * the lazy `shopIcons.ts` (only the shop and the «Ще» menu draw them), which passes the sheet to `Icon`.
  */
 export type ShopIconId =
-  'shop' | 'raid-slot' | 'offline-hour' | 'tailwind' | 'no-ads' | 'starter' | 'basket-s' | 'basket-m' | 'basket-l';
+  | 'shop'
+  | 'raid-slot'
+  | 'offline-hour'
+  | 'tailwind'
+  | 'no-ads'
+  | 'starter'
+  | 'basket-s'
+  | 'basket-m'
+  | 'basket-l'
+  | 'set-starter'
+  | 'set-khortytsia'
+  | 'set-velykyi-luh';
 /** An icon of a sheet the start knows: its sheet follows from its id. */
 export type StartIconId = UiIconId | LootIconId | CultureIconId | NavIconId;
 export type IconId = StartIconId | ShopIconId;

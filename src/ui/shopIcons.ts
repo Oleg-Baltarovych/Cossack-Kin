@@ -3,6 +3,7 @@
 // and its JSON is fetched the first time one of them draws an icon. Draw one with `ShopIcon` (components/ShopIcon.tsx):
 // the sheet, and the M8-12 start icon if the sheet never comes.
 import type { ShopSinkId } from '../core/actions.ts';
+import type { CosmeticSetId } from '../content/monetization.ts';
 import type { ProductId } from '../content/products.ts';
 import { iconSheet, type ShopIconId, type StartIconId } from './icons.ts';
 
@@ -17,6 +18,9 @@ export const SHOP_ICON_IDS: readonly ShopIconId[] = [
   'basket-s',
   'basket-m',
   'basket-l',
+  'set-starter',
+  'set-khortytsia',
+  'set-velykyi-luh',
 ];
 
 export const SHOP_SHEET = iconSheet('shop.json', 'shop', SHOP_ICON_IDS, 'shop-icon');
@@ -32,6 +36,9 @@ export const SHOP_FALLBACK: Readonly<Record<ShopIconId, StartIconId>> = {
   'basket-s': 'pysanka',
   'basket-m': 'pysanka',
   'basket-l': 'pysanka',
+  'set-starter': 'pysanka',
+  'set-khortytsia': 'pysanka',
+  'set-velykyi-luh': 'pysanka',
 };
 
 /** A sink's icon on its card. */
@@ -48,4 +55,11 @@ export const PRODUCT_ICON: Readonly<Record<ProductId, ShopIconId>> = {
   basketS: 'basket-s',
   basketM: 'basket-m',
   basketL: 'basket-l',
+};
+
+/** A cosmetic set's thumbnail on its card (what the set puts on the world). */
+export const SET_ICON: Readonly<Record<CosmeticSetId, ShopIconId>> = {
+  starter: 'set-starter',
+  khortytsia: 'set-khortytsia',
+  'velykyi-luh': 'set-velykyi-luh',
 };

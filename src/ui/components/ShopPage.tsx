@@ -37,7 +37,7 @@ import { changeLineParts } from '../effectText.ts';
 import { sameView, useDispatchWith, useGame, useGameEvents } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { grantedText } from '../rewards.ts';
-import { PRODUCT_ICON, SINK_ICON } from '../shopIcons.ts';
+import { PRODUCT_ICON, SET_ICON, SINK_ICON } from '../shopIcons.ts';
 import { useTransferHost } from '../transferHost.ts';
 import { AdButton } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
@@ -378,6 +378,9 @@ function SetCard({ set }: { readonly set: CosmeticSetId }) {
   const items: readonly CosmeticId[] = COSMETIC_SETS[set].items;
   return (
     <li className={[styles.card, styles.set].join(' ')} data-set={set} data-kind={v.kind}>
+      <span className={[styles.socket, styles.thumb].join(' ')}>
+        <ShopIcon id={SET_ICON[set]} big />
+      </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
         {v.kind !== 'owned' && (
@@ -609,8 +612,8 @@ function ProductCard({
   const note = order === undefined || order === 'idle' ? null : text.t(`ui.shop.${order}`);
   return (
     <li className={styles.card} data-product={id} data-order={order === 'idle' ? undefined : order}>
-      <span className={styles.socket}>
-        <ShopIcon id={PRODUCT_ICON[id]} />
+      <span className={[styles.socket, styles.thumb].join(' ')}>
+        <ShopIcon id={PRODUCT_ICON[id]} big />
       </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
