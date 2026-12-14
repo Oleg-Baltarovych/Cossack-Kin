@@ -1,14 +1,21 @@
 // `pnpm sprites:cosmetics` (plan M8-13): the contact sheet of the shop's cosmetics — every overlay on every tier of its
 // building, as the layout composes the building (its tier parts from `KHORTYTSIA_*` / `LUH_*`, frame 0 of every
-// animation) with the overlay at the layout's numbers (`KHATA_RUSHNYK`, `WINDMILL_WREATHS`, `TAVERN_RUSHNYKY`,
-// `BOATYARD_RIBBONS`, `FERRY_WREATHS`; banners swap `banner` / `luh-banner`, their `still` cloth over the gate at walls
-// I) — the placement M8-14 renders. One board per land and key (13:00, 23:00), written to
+// animation) with the cosmetic placed by its descriptor alone (`KHORTYTSIA_COSMETIC_ART`, `LUH_COSMETIC_ART`: overlay
+// parts at `OVERLAY_Z`; banners swap the stem they replace, their `still` cloth over the gate at walls I) — the
+// placement M8-14 renders. One board per land and key (13:00, 23:00), written to
 // reports/sprites/cosmetics-<land>-<time>.png: a row per cosmetic, the tiers left to right, each cell on the land's
 // ground under the key's sky, graded by the key's LUT, `@emissive` over it post-grade at the key's level, ×2.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PaletteColors } from '../assets-src/luts/gen.ts';
-import type { TierPart, TierSprite, ZoneScene } from '../src/content/villages/khortytsia.layout.ts';
+import type {
+  BannerArt,
+  CosmeticArt,
+  OverlayArt,
+  TierPart,
+  TierSprite,
+  ZoneScene,
+} from '../src/content/villages/khortytsia.layout.ts';
 import { allowJsonImports } from './lib/json-imports.ts';
 import { encodePng, type RgbaImage } from './lib/png.ts';
 import { renderGenerator, SpriteBuildError, type FrameImage } from './lib/sprites/atlas.ts';
@@ -42,6 +49,8 @@ interface Piece {
   readonly dground: number;
   readonly lift: number;
   readonly shadow: boolean;
+  /** Sort key from the cell's ground row (a lifted part + 0.5, an overlay `OVERLAY_Z`). */
+  readonly z: number;
 }
 type Cell = readonly Piece[];
 interface Row {
@@ -56,14 +65,13 @@ const piece = (p: TierPart, focus: number): Piece => ({
   dground: p.dground ?? 0,
   lift: p.lift ?? 0,
   shadow: p.shadow !== false,
+  z: (p.dground ?? 0) + (p.lift ? 0.5 : 0),
 });
-/** An overlay part (no shadow, sorted just in front of the building like a lifted part). */
-const over = (stem: string, [dx, lift]: readonly [number, number], focus = 0): Piece => ({
-  stem,
-  dx: dx - focus,
-  dground: 0,
-  lift,
-  shadow: false,
+/** A cosmetic's part, at the descriptor's draw order. */
+const over = (p: TierPart, z: number, focus = 0, anim?: string): Piece => ({
+  ...piece(p, focus),
+  z: (p.dground ?? 0) + z,
+  ...(anim === undefined ? {} : { anim }),
 });
 
 function building(scenes: readonly ZoneScene[], id: string): TierSprite {
@@ -82,100 +90,74 @@ function tierParts(b: TierSprite, i: number, focus = 0): Piece[] {
   return [];
 }
 
-/** The Sich walls and maidan with `stem` for the banner (`base` = the land's banner stem), at walls I its `still`. */
-function bannerRows(scenes: readonly ZoneScene[], base: string, stems: readonly string[]): Row[] {
+/** The Sich walls and maidan wearing banner `art`: its stem for the one it replaces, at walls I its `still` cloth. */
+function bannerRow(scenes: readonly ZoneScene[], art: BannerArt, ground: readonly string[]): Row {
   const walls = building(scenes, 'walls');
   const maidan = building(scenes, 'maidan');
-  const swap = (p: Piece, stem: string): Piece => (p.stem === base ? { ...p, stem } : p);
-  return stems.map((stem) => ({
-    label: stem,
-    ground: [],
+  const swap = (p: Piece): Piece => (p.stem === art.replaces ? { ...p, stem: art.stem } : p);
+  return {
+    label: art.stem,
+    ground,
     cells: [
       ...[0, 1, 2, 3].map((i) => [
-        ...tierParts(walls, i, 30).map((p) => swap(p, stem)),
-        ...(i === 0 ? [{ ...over(stem, [K.GATE_BANNER.dx, K.GATE_BANNER.lift], 30), anim: 'still' }] : []),
+        ...tierParts(walls, i, 30).map(swap),
+        ...(i === art.still.tier - 1 ? [over(art.still.part, 0.75, 30, art.still.anim)] : []),
       ]),
       // The flagpole stands 36 rows in front of the maidan's pivot: lift the cell to it.
-      ...[2, 3].map((i) => tierParts(maidan, i, 108).map((p) => ({ ...swap(p, stem), dground: p.dground - 36 }))),
+      ...[2, 3].map((i) => tierParts(maidan, i, 108).map((p) => ({ ...swap(p), dground: p.dground - 36 }))),
     ],
-  }));
+  };
+}
+
+/** An overlay on every tier of its building (the household's khata: bare, then wearing it). */
+function overlayRow(scenes: readonly ZoneScene[], art: OverlayArt, ground: readonly string[], focus = 0): Row {
+  if (art.on === 'household') {
+    const host = art.tiers[0]?.host ?? 'khata.t1';
+    const parts = art.tiers[0]?.parts ?? [];
+    return {
+      label: art.stem,
+      ground,
+      cells: [[piece({ sprite: host }, 0)], [piece({ sprite: host }, 0), ...parts.map((p) => over(p, art.z))]],
+    };
+  }
+  const b = building(scenes, art.on);
+  return {
+    label: art.stem,
+    ground,
+    cells: art.tiers.map((t, i) => [...tierParts(b, i, focus), ...t.parts.map((p) => over(p, art.z, focus))]),
+  };
+}
+
+function rowOf(scenes: readonly ZoneScene[], art: CosmeticArt, ground: readonly string[], focus = 0): Row {
+  return art.kind === 'banner' ? bannerRow(scenes, art, ground) : overlayRow(scenes, art, ground, focus);
 }
 
 function rowsOf(land: 'khortytsia' | 'velykyi-luh'): Row[] {
+  const k = K.KHORTYTSIA_COSMETIC_ART;
   if (land === 'khortytsia') {
     const scenes = [K.KHORTYTSIA_FARM, K.KHORTYTSIA_SUBURB, K.KHORTYTSIA_SICH];
-    const mill = building(scenes, 'windmill');
-    const tavern = building(scenes, 'tavern');
-    const art = K.KHORTYTSIA_COSMETIC_ART;
     const grass = ['ground.meadow', 'ground.grass'];
     return [
-      {
-        label: 'starter.rushnyk',
-        ground: grass,
-        cells: [
-          [piece({ sprite: 'khata.t1' }, 0)],
-          [piece({ sprite: 'khata.t1' }, 0), over(art['starter.rushnyk'], [K.KHATA_RUSHNYK.dx, K.KHATA_RUSHNYK.lift])],
-        ],
-      },
-      {
-        label: 'khortytsia.windmill',
-        ground: grass,
-        cells: [0, 1, 2, 3, 4, 5].map((i) => [
-          ...tierParts(mill, i),
-          over(art['khortytsia.windmill'], K.WINDMILL_WREATHS[i] ?? [0, 0]),
-        ]),
-      },
-      {
-        label: 'khortytsia.tavern',
-        ground: ['ground.grass', 'ground.trodden'],
-        cells: [0, 1, 2, 3, 4, 5].map((i) => [
-          ...tierParts(tavern, i),
-          ...(K.TAVERN_RUSHNYKY[i] ?? []).map((at) => over(art['khortytsia.tavern'], at)),
-        ]),
-      },
-      ...bannerRows(scenes, 'banner', [art['starter.banner'], art['khortytsia.banner']]).map((r) => ({
-        ...r,
-        ground: ['ground.grass'],
-      })),
+      rowOf(scenes, k['starter.rushnyk'], grass),
+      rowOf(scenes, k['khortytsia.windmill'], grass),
+      rowOf(scenes, k['khortytsia.tavern'], ['ground.grass', 'ground.trodden']),
+      rowOf(scenes, k['starter.banner'], ['ground.grass']),
+      rowOf(scenes, k['khortytsia.banner'], ['ground.grass']),
     ];
   }
   const scenes = [L.LUH_FARM, L.LUH_SUBURB, L.LUH_SICH];
-  const boatyard = building(scenes, 'boatyard');
-  const ferry = building(scenes, 'ferry');
-  const art = L.LUH_COSMETIC_ART;
+  const l = L.LUH_COSMETIC_ART;
   const meadow = ['luh-ground.meadow', 'luh-ground.luh'];
+  const island = ['luh-ground.island-edge', 'luh-ground.island'];
+  // The starter banner in land 2 swaps the island's banner: the same art over `luh-banner`.
+  const starter: BannerArt = { ...k['starter.banner'], replaces: 'luh-banner' };
   return [
-    {
-      label: 'starter.rushnyk',
-      ground: meadow,
-      cells: [
-        [piece({ sprite: 'khata.t1' }, 0)],
-        [
-          piece({ sprite: 'khata.t1' }, 0),
-          over(K.KHORTYTSIA_COSMETIC_ART['starter.rushnyk'], [K.KHATA_RUSHNYK.dx, K.KHATA_RUSHNYK.lift]),
-        ],
-      ],
-    },
-    {
-      label: 'velykyi-luh.boatyard',
-      ground: meadow,
-      cells: [0, 1, 2, 3, 4, 5].map((i) => [
-        ...tierParts(boatyard, i),
-        ...(L.BOATYARD_RIBBONS[i] ?? []).map((at) => over(art['velykyi-luh.boatyard'], at)),
-      ]),
-    },
-    {
-      label: 'velykyi-luh.ferry',
-      ground: meadow,
-      // The inn stands left of its frame's middle (pivot 66 of 168): the cell centres the whole yard.
-      cells: [0, 1, 2, 3, 4, 5].map((i) => [
-        ...tierParts(ferry, i, FERRY_FOCUS),
-        ...(L.FERRY_WREATHS[i] ?? []).map((at) => over(art['velykyi-luh.ferry'], at, FERRY_FOCUS)),
-      ]),
-    },
-    ...bannerRows(scenes, 'luh-banner', [art['velykyi-luh.banner'], K.KHORTYTSIA_COSMETIC_ART['starter.banner']]).map(
-      (r) => ({ ...r, ground: ['luh-ground.island-edge', 'luh-ground.island'] }),
-    ),
+    rowOf(scenes, k['starter.rushnyk'], meadow),
+    rowOf(scenes, l['velykyi-luh.boatyard'], meadow),
+    // The inn stands left of its frame's middle (pivot 66 of 168): the cell centres the whole yard.
+    rowOf(scenes, l['velykyi-luh.ferry'], meadow, FERRY_FOCUS),
+    rowOf(scenes, l['velykyi-luh.banner'], island),
+    rowOf(scenes, starter, island),
   ];
 }
 
@@ -229,7 +211,7 @@ function board(rows: readonly Row[], minutes: number, frames: ReadonlyMap<string
         }
       }
       // Back to front as the scene sorts: by ground row, a lifted part just in front of its row.
-      const order = [...cell].sort((a, b) => a.dground + (a.lift ? 0.5 : 0) - (b.dground + (b.lift ? 0.5 : 0)));
+      const order = [...cell].sort((a, b) => a.z - b.z);
       const at = (p: Piece): [number, number] => [CELL.w / 2 + p.dx, CELL.pivot + p.dground - p.lift];
       for (const p of order) {
         if (!p.shadow) continue;

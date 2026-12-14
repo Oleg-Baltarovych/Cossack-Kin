@@ -204,7 +204,8 @@ export interface Prop {
     | 'sorrel.a'
     | 'sorrel.b'
     | 'kurgan'
-    | LuhSprite;
+    | LuhSprite
+    | CosmeticSprite;
   /** Pivot (bottom-centre of the ground row the prop stands on), world x. */
   readonly x: number;
   /** Pivot y below the horizon; also the Y-sort key. */
@@ -247,6 +248,17 @@ export interface SmokeVent {
 /** Tier numbers of the farm generators' variants (`field.t1` … `field.t6`). */
 type TierNo = 1 | 2 | 3 | 4 | 5 | 6;
 type SichTierNo = 1 | 2 | 3 | 4;
+
+/** The shop's cosmetic sprites (plan M8-13; placed by `KHORTYTSIA_COSMETIC_ART` / `LUH_COSMETIC_ART`). */
+export type CosmeticSprite =
+  | `festive-banner.${'starter' | 'khortytsia'}`
+  | 'starter-rushnyk'
+  | `festive-rushnyk.${'window' | 'door'}`
+  | 'festive-wreath'
+  | 'luh-festive-banner'
+  | 'festive-ribbons'
+  | 'luh-festive-wreath'
+  | 'luh-festive-stake';
 
 /**
  * Land 2's sprites (atlas `velykyi-luh`, M5-11…13; placed by velykyi-luh.layout.ts, M5-14): its buildings by tier, the
@@ -1038,8 +1050,10 @@ const TAVERN: TierSprite = {
         { sprite: 'barrels', dx: -62, dground: 3 },
         { sprite: 'tavern.t6', smoke: { dx: 7, lift: 52 }, poolRx: 34 },
         { sprite: 'broom-sign', dx: -41, dground: 2 },
-        // The gilt jug on a stake left of the porch (not in front of the door); the pole off the painted eave band.
-        { sprite: 'gilt.jug', dx: -24, dground: 3, shadow: false, animate: GILT_SHIMMER },
+        // The gilt jug on a stake left of the porch (not in front of the door); the pole off the painted eave band;
+        // centred in the 6-px gap between the festive рушники of the first two windows (their ends at −25 and −18:
+        // only its 8-px-wide belly overlaps each by a column, art-director M8-13).
+        { sprite: 'gilt.jug', dx: -22, dground: 3, shadow: false, animate: GILT_SHIMMER },
         HITCHING_RAIL(52),
       ],
     },
@@ -1247,63 +1261,202 @@ export const GATE_BANNER = { dx: 30, lift: 108 } as const;
 /** Flagpole pivot → its hoist (flagpole generator: pivot (5, 63), hoist (6, 4)). */
 export const FLAGPOLE_BANNER = { dx: 1, lift: 59 } as const;
 
+/** A sprite of a cosmetic: a `TierPart` (pivot `dx`/`lift` from the building's pivot), never with a shadow. */
+export interface CosmeticPart extends TierPart {
+  readonly sprite: CosmeticSprite;
+  readonly shadow: false;
+  /** What its anchor px rests on: an opaque px of the tier's `host` frame, the stake the tier brings, or the ground. */
+  readonly on: 'host' | 'stake' | 'ground';
+}
+
+/** A cosmetic on one tier of its building. */
+export interface CosmeticTier {
+  /** The building's frame the hooks are measured on: its part at the building's pivot (dx 0) in this tier's look. */
+  readonly host: Prop['sprite'];
+  readonly parts: readonly CosmeticPart[];
+}
+
 /**
- * The shop's cosmetics in this land's atlas (plan M8-13; worn from `shop.equipped` in M8-14): the sprite stem of each.
- * A banner stem swaps `banner` (`luh-banner` in land 2) where it hangs — same canvas, anchor and 4 wind frames — and
- * at walls I its `still` frame lies at `GATE_BANNER` over the gate's painted корогва. The khata's рушник hangs on
- * `khata.t1` (both lands' farmstead) at `KHATA_RUSHNYK`; the wreath on the mill at `WINDMILL_WREATHS`, the рушники on
- * the tavern at `TAVERN_RUSHNYKY`. Overlays draw no shadow; the wreath's ribbons and the banners cycle at the wind's
- * rate. Land 2's set: `LUH_COSMETIC_ART`.
+ * Where a cosmetic frame's anchor px is: a banner's hoist (the cloth's top-left), a рушник's band top-left, a wreath's
+ * hook (its ring's top middle), a ribbon knot, a stake's foot.
  */
-export const KHORTYTSIA_COSMETIC_ART = {
-  'starter.banner': 'festive-banner.starter',
-  'starter.rushnyk': 'starter-rushnyk',
-  'khortytsia.banner': 'festive-banner.khortytsia',
-  'khortytsia.windmill': 'festive-wreath',
-  'khortytsia.tavern': 'festive-rushnyk',
-} as const satisfies Partial<Record<CosmeticId, string>>;
+export type CosmeticAnchor = 'hoist' | 'band' | 'hook' | 'knot' | 'foot';
+
+/**
+ * Draw order of an overlay: zIndex = the building's ground row + `OVERLAY_Z` — over every part of the building (its
+ * lifted add-ons — sails, a banner — sit at + 0.5; the wreath hangs on the axle in front of the sails), under what
+ * stands in front of it (`dground` > 0: the gilt jug, the hitching rail).
+ */
+export const OVERLAY_Z = 0.75;
+
+const WIND_CYCLE: Animate = { kind: 'cycle', frames: 4, fps: 'wind' };
+
+/**
+ * How a cosmetic is worn (plan M8-13; M8-14 renders `shop.equipped` from this alone):
+ * - `banner`: its stem replaces `replaces` wherever that hangs (the gate II–IV, the maidan's flagpole III–IV) — the same
+ *   canvas, anchor (the hoist) and 4 wind frames, the same draw order; at walls I, where the gate's корогва is painted
+ *   on, `still` lays its `still/00` cloth over it (it covers every px of it — tested).
+ * - `overlay`: per tier of `on` (`tiers[i]` = tier i + 1; `household` = the farmstead's `khata.t1`, a plain prop at
+ *   the same place in both lands' farms, one entry) the parts hung on its `host` frame, at `OVERLAY_Z`.
+ * Nothing casts a shadow; `animate` is every part's (frames cycle at the wind's rate, like the banners).
+ */
+export type CosmeticArt =
+  | {
+      readonly kind: 'banner';
+      readonly stem: CosmeticSprite;
+      readonly replaces: 'banner' | 'luh-banner';
+      readonly anchor: 'hoist';
+      readonly animate: Animate;
+      readonly shadow: false;
+      readonly still: {
+        readonly building: 'walls';
+        readonly tier: 1;
+        readonly anim: 'still';
+        readonly part: CosmeticPart;
+      };
+    }
+  | {
+      readonly kind: 'overlay';
+      /** The generator id (a part's `sprite` adds the variant: `festive-rushnyk.window`). */
+      readonly stem: string;
+      readonly on: PlotBuilding | 'household';
+      readonly anchor: CosmeticAnchor;
+      readonly animate: Animate | null;
+      readonly shadow: false;
+      readonly z: typeof OVERLAY_Z;
+      readonly tiers: readonly CosmeticTier[];
+    };
+export type BannerArt = Extract<CosmeticArt, { readonly kind: 'banner' }>;
+export type OverlayArt = Extract<CosmeticArt, { readonly kind: 'overlay' }>;
+
+/** A cosmetic part at `dx`/`lift` from the building's pivot. */
+export const cosmeticPart = (
+  sprite: CosmeticSprite,
+  dx: number,
+  lift: number,
+  animate: Animate | null,
+  on: CosmeticPart['on'] = 'host',
+): CosmeticPart => ({ sprite, dx, lift, shadow: false, on, ...(animate ? { animate } : {}) });
+
+/** A festive banner swapping `replaces`; its `still` cloth over the gate's painted one at walls I (`gate`: hoist). */
+export const festiveBanner = (
+  stem: CosmeticSprite,
+  replaces: 'banner' | 'luh-banner',
+  gate: { readonly dx: number; readonly lift: number },
+): BannerArt => ({
+  kind: 'banner',
+  stem,
+  replaces,
+  anchor: 'hoist',
+  animate: WIND_CYCLE,
+  shadow: false,
+  still: { building: 'walls', tier: 1, anim: 'still', part: cosmeticPart(stem, gate.dx, gate.lift, null) },
+});
+
 /** `khata.t1` pivot → the festive рушник's band top-left (generator `khataRushnyk`). */
 export const KHATA_RUSHNYK = { dx: -15, lift: 22 } as const;
-/** The windmill by tier (I `windmill`, II–VI `mill.tN`) → the wreath's hook over the back door (`windmillWreath`). */
+/** The windmill by tier (I `windmill`, II–VI `mill.tN`) → the wreath's hook under the sail hub (`windmillWreath`). */
 export const WINDMILL_WREATHS: readonly (readonly [number, number])[] = [
-  [-14, 44],
-  [-14, 44],
-  [-16, 44],
-  [-16, 44],
-  [-18, 43],
-  [-18, 43],
+  [0, 52],
+  [0, 52],
+  [0, 53],
+  [0, 53],
+  [0, 54],
+  [0, 54],
 ];
-/** The tavern by tier → each рушник's band top-left: the windows, then the door while no porch (`tavernRushnyky`). */
-export const TAVERN_RUSHNYKY: readonly (readonly (readonly [number, number])[])[] = [
+/** One рушник on the tavern: `window` (with the lit window's night spill) or `door`, its band's top-left. */
+export interface TavernRushnyk {
+  readonly variant: 'window' | 'door';
+  readonly dx: number;
+  readonly lift: number;
+}
+/** The tavern by tier → each рушник: the windows, then the door while no porch (generator `tavernRushnyky`). */
+export const TAVERN_RUSHNYKY: readonly (readonly TavernRushnyk[])[] = [
   [
-    [-18, 19],
-    [-5, 16],
+    { variant: 'window', dx: -18, lift: 19 },
+    { variant: 'door', dx: -5, lift: 16 },
   ],
   [
-    [-24, 19],
-    [5, 19],
-    [-4, 16],
+    { variant: 'window', dx: -24, lift: 19 },
+    { variant: 'window', dx: 5, lift: 19 },
+    { variant: 'door', dx: -4, lift: 16 },
   ],
   [
-    [-26, 19],
-    [8, 19],
+    { variant: 'window', dx: -26, lift: 19 },
+    { variant: 'window', dx: 8, lift: 19 },
   ],
   [
-    [-32, 19],
-    [-17, 19],
-    [13, 19],
+    { variant: 'window', dx: -32, lift: 19 },
+    { variant: 'window', dx: -17, lift: 19 },
+    { variant: 'window', dx: 13, lift: 19 },
   ],
   [
-    [-33, 19],
-    [-17, 19],
-    [14, 19],
+    { variant: 'window', dx: -33, lift: 19 },
+    { variant: 'window', dx: -17, lift: 19 },
+    { variant: 'window', dx: 14, lift: 19 },
   ],
   [
-    [-35, 19],
-    [-18, 19],
-    [16, 19],
+    { variant: 'window', dx: -35, lift: 19 },
+    { variant: 'window', dx: -18, lift: 19 },
+    { variant: 'window', dx: 16, lift: 19 },
   ],
 ];
+/** The windmill's and the tavern's frame by tier (the hosts of their overlays). */
+const MILL_HOSTS: readonly Prop['sprite'][] = ['windmill', 'mill.t2', 'mill.t3', 'mill.t4', 'mill.t5', 'mill.t6'];
+const TAVERN_HOSTS: readonly Prop['sprite'][] = [
+  'tavern.t1',
+  'tavern.t2',
+  'tavern.t3',
+  'tavern.t4',
+  'tavern.t5',
+  'tavern.t6',
+];
+
+/**
+ * The shop's cosmetics in this land's atlas (plan M8-13). The starter set and the banner of «Святковий хутір» are in
+ * the `khortytsia` atlas, which land 2 loads too: the khata's рушник is worn in both lands; land 2's set:
+ * `LUH_COSMETIC_ART`.
+ */
+export const KHORTYTSIA_COSMETIC_ART = {
+  'starter.banner': festiveBanner('festive-banner.starter', 'banner', GATE_BANNER),
+  'starter.rushnyk': {
+    kind: 'overlay',
+    stem: 'starter-rushnyk',
+    on: 'household',
+    anchor: 'band',
+    animate: null,
+    shadow: false,
+    z: OVERLAY_Z,
+    tiers: [{ host: 'khata.t1', parts: [cosmeticPart('starter-rushnyk', KHATA_RUSHNYK.dx, KHATA_RUSHNYK.lift, null)] }],
+  },
+  'khortytsia.banner': festiveBanner('festive-banner.khortytsia', 'banner', GATE_BANNER),
+  'khortytsia.windmill': {
+    kind: 'overlay',
+    stem: 'festive-wreath',
+    on: 'windmill',
+    anchor: 'hook',
+    animate: WIND_CYCLE,
+    shadow: false,
+    z: OVERLAY_Z,
+    tiers: MILL_HOSTS.map((host, i) => ({
+      host,
+      parts: [cosmeticPart('festive-wreath', ...(WINDMILL_WREATHS[i] ?? [0, 0]), WIND_CYCLE)],
+    })),
+  },
+  'khortytsia.tavern': {
+    kind: 'overlay',
+    stem: 'festive-rushnyk',
+    on: 'tavern',
+    anchor: 'band',
+    animate: null,
+    shadow: false,
+    z: OVERLAY_Z,
+    tiers: TAVERN_HOSTS.map((host, i) => ({
+      host,
+      parts: (TAVERN_RUSHNYKY[i] ?? []).map((r) => cosmeticPart(`festive-rushnyk.${r.variant}`, r.dx, r.lift, null)),
+    })),
+  },
+} as const satisfies Partial<Record<CosmeticId, CosmeticArt>>;
 /** Сторожова вежа (the land's special building) on the wall's left corner: the M1 tower, then gallery, beacon, gilt. */
 const WATCHTOWER: TierSprite = {
   building: 'special',

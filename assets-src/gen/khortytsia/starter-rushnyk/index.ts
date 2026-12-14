@@ -1,8 +1,9 @@
 // «Святковий рушник» (plan M8-13, cosmetic `starter.rushnyk` of the starter pack, slot `house`): a long festive рушник
 // over the window of the household's khata — `khata.t1`, the same frame in both lands' farms — its ornamented ends
-// hanging most of the way down to the pryzba, its middle sagging over the window's head (the land sets' рушники hang
-// straight). Anchor = the band's top-left px; `khataRushnyk()` is where that px sits
-// from the khata's pivot (content `KHATA_RUSHNYK`, tested equal).
+// hanging most of the way down to the pryzba, its middle sagging a row over the window frame's head (the land sets'
+// рушники hang straight), the lit window's warm spill on the ends' inner columns at night (`@emissive`). Anchor = the
+// band's top-left px; `khataRushnyk()` is where that px sits from the khata's pivot (content `KHATA_RUSHNYK`, tested
+// equal).
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { festiveRushnyk, RUSHNYK_BAND, RUSHNYK_END, rushnykSize } from '../../lib/recipes-festive.ts';
@@ -25,11 +26,17 @@ const starterRushnyk: SpriteGenerator = {
   id: 'starter-rushnyk',
   size: SIZE,
   frames: { idle: 1 },
+  layers: ['emissive'],
   anchor: { x: 0, y: 0 },
-  generate(_rng, { buffer, rampSize }) {
+  generate(_rng, { buffer, layers, rampSize }) {
     const p = new Plot();
-    festiveRushnyk(p, WINDOW.w, DROP, true);
-    compose(buffer, [p.part(1, 1)], rampSize, { light: false, occlusion: false });
+    const glow = new Plot();
+    festiveRushnyk(p, WINDOW.w, DROP, { swag: true, glow });
+    compose(buffer, [p.part(1, 1, glow)], rampSize, {
+      light: false,
+      occlusion: false,
+      ...(layers.emissive ? { emissive: layers.emissive } : {}),
+    });
   },
 };
 

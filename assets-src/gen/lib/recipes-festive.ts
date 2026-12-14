@@ -1,8 +1,9 @@
 // Festive cosmetics (plan M8-13, SPEC §4.2 «Набори косметики краю», §16): small overlays hung on the buildings the
 // player already has — never a redraw — so one piece fits every tier of its building. Each piece is drawn at its own
 // canvas origin; the generator that uses it exports where it hangs on each tier (`dx`/`lift` from the building's
-// pivot, the layout files keep the same numbers and a test holds them equal). Cloth and leaves only: no `@emissive`
-// (nothing here glows), no `@shadow` (it hangs on a wall or a post, inside the building's own shadow).
+// pivot, the layout files keep the same numbers and a test holds them equal). Cloth and leaves only, no `@shadow` (it
+// hangs on a wall or a post, inside the building's own shadow); the one glow is a рушник's inner column beside a lit
+// window (its `@emissive`: the window's warm spill on the linen, art-director M8-13), never over the glass itself.
 //   рушник   white linen with a red-and-black woven band and ornamented ends (ART-BIBLE §5: «вишивка» crimson + ink),
 //            a crimson fringe; the khata's own tier-III рушник is plainer and narrower, so this one covers it.
 //   вінок    a ring of green leaves with field flowers and ribbons falling from it, swaying with the wind (4 frames).
@@ -56,13 +57,24 @@ function endRows(drop: number): readonly (readonly [Px, Px])[] {
   return rows;
 }
 
+/** The glass rows of a `WINDOW` (recipes `windowRecipe`: rows 1–6 inside the frame, the mullion row 3 excluded). */
+const GLASS_ROWS = [1, 2, 4, 5, 6] as const;
+
+/** Options of a рушник: a swag over the window's head; `glow` takes the lit window's spill on the ends. */
+export interface RushnykStyle {
+  readonly swag?: boolean;
+  readonly glow?: Plot;
+}
+
 /**
  * Святковий рушник over an opening `w` px wide: a 3-row band across its top (white, a red-and-black woven row, white
  * with red stitches) reaching `RUSHNYK_END` px past both jambs, the two ends hanging `drop` rows down beside the
- * opening, a crimson fringe under each; with `swag` its middle sags in a red V over the window's head. Drawn at the
- * plot's origin (the band's top-left). The lit (left) end is a step lighter than the right one.
+ * opening, a crimson fringe under each. With `swag` its middle sags one red row over the window frame's head row — never
+ * down to the glass (the window's `@emissive` draws over anything there at night). With `glow`, each end's inner
+ * column (the one touching the window frame) beside the glass rows is a crimson-4 night spill. Drawn at the plot's
+ * origin (the band's top-left). The lit (left) end is a step lighter than the right one.
  */
-export function festiveRushnyk(plot: Plot, w: number, drop: number, swag = false): void {
+export function festiveRushnyk(plot: Plot, w: number, drop: number, style: RushnykStyle = {}): void {
   const { w: width } = rushnykSize(w, drop);
   for (let x = 0; x < width; x++) {
     plot.set(x, 0, ...(x === 0 ? W5 : W6));
@@ -71,13 +83,11 @@ export function festiveRushnyk(plot: Plot, w: number, drop: number, swag = false
     plot.set(x, 1, ...(m === 0 ? I1 : m === 2 ? W5 : C3));
     plot.set(x, 2, ...(x % 2 === 1 ? C2 : W4));
   }
-  if (swag) {
-    // The cloth's middle sags over the window's head in a shallow red V (2 rows at the middle, none at the jambs).
+  if (style.swag === true) {
+    // The cloth's middle sags one row over the frame's head (its top row, wood): the middle 3 px, red.
     const mid = (width - 1) / 2;
-    for (let x = RUSHNYK_END + 1; x < width - RUSHNYK_END - 1; x++) {
-      const depth = Math.max(0, 2 - Math.floor(Math.abs(x - mid) / 1.5));
-      for (let k = 1; k <= depth; k++) plot.set(x, 2 + k, ...(k === depth ? C2 : C3));
-    }
+    for (let x = RUSHNYK_END + 1; x < width - RUSHNYK_END - 1; x++)
+      if (Math.abs(x - mid) <= 1.5) plot.set(x, RUSHNYK_BAND, ...(Math.abs(x - mid) < 1 ? C2 : C3));
   }
   const rows = endRows(drop);
   for (const [x0, lit] of [
@@ -94,56 +104,120 @@ export function festiveRushnyk(plot: Plot, w: number, drop: number, swag = false
     });
     // The fringe: every other px of the row under the end.
     plot.set(x0 + (lit ? 0 : 1), RUSHNYK_BAND + drop, ...C2);
+    // The window's warm spill on the inner column, row for row with the glass beside it.
+    const inner = lit ? x0 + 1 : x0;
+    for (const r of GLASS_ROWS) if (r < drop) style.glow?.set(inner, RUSHNYK_BAND + r, 'crimson', 4);
   }
 }
 
 // ── вінок ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The wreath's ring (7×7, a 1-px hole in the middle) and the ribbons under it. */
-const RING = ['..xxx..', '.xxxxx.', 'xxx.xxx', 'xx...xx', 'xxx.xxx', '.xxxxx.', '..xxx..'] as const;
-export const WREATH_RING = 7;
-/** Ribbons: column under the ring, length, colour. */
-const WREATH_RIBBONS: readonly (readonly [number, number, Px])[] = [
-  [2, 6, ['crimson', 3]],
-  [3, 5, ['gold', 4]],
-  [4, 6, ['plaster', 5]],
-];
-/** The canvas a wreath needs: the ring, the longest ribbon, room for the sway to the right. */
-export const WREATH_SIZE = { w: WREATH_RING + 2, h: WREATH_RING + 6 } as const;
-/** The px the wreath hangs from (its ring's top middle): the canvas anchor of every wreath generator. */
-export const WREATH_HOOK = { x: 3, y: 0 } as const;
+/** A wreath's form: its ring (`x` = leaves), field flowers on it and the ribbons under it (column, length, colour). */
+interface WreathForm {
+  readonly ring: readonly string[];
+  readonly flowers: readonly (readonly [number, number, Px])[];
+  readonly ribbons: readonly (readonly [number, number, Px])[];
+}
 
-/** Field flowers on the ring (ring-local px): poppies, a cornflower-less steppe palette — crimson, gold, white. */
-const FLOWERS: readonly (readonly [number, number, Px])[] = [
-  [1, 1, ['crimson', 4]],
-  [4, 0, ['gold', 4]],
-  [6, 3, ['crimson', 4]],
-  [0, 4, ['plaster', 6]],
-  [4, 6, ['crimson', 3]],
-  [5, 1, ['plaster', 6]],
-];
+/** The small wreath (the ferry's posts): a 7×7 ring with a 1-px hole, ribbons of 5–6 px. */
+const SMALL: WreathForm = {
+  ring: ['..xxx..', '.xxxxx.', 'xxx.xxx', 'xx...xx', 'xxx.xxx', '.xxxxx.', '..xxx..'],
+  // Poppies, a steppe palette — crimson, gold, white.
+  flowers: [
+    [1, 1, ['crimson', 4]],
+    [4, 0, ['gold', 4]],
+    [6, 3, ['crimson', 4]],
+    [0, 4, ['plaster', 6]],
+    [4, 6, ['crimson', 3]],
+    [5, 1, ['plaster', 6]],
+  ],
+  ribbons: [
+    [2, 6, ['crimson', 3]],
+    [3, 5, ['gold', 4]],
+    [4, 6, ['plaster', 5]],
+  ],
+};
+
+/** The large wreath (the windmill's hub, art-director M8-13): a 9×9 ring round a 3×3 hole, ribbons of 7–8 px. */
+const LARGE: WreathForm = {
+  ring: [
+    '...xxx...',
+    '.xxxxxxx.',
+    '.xxxxxxx.',
+    'xxx...xxx',
+    'xxx...xxx',
+    'xxx...xxx',
+    '.xxxxxxx.',
+    '.xxxxxxx.',
+    '...xxx...',
+  ],
+  flowers: [
+    [2, 1, ['crimson', 4]],
+    [5, 0, ['gold', 4]],
+    [7, 2, ['plaster', 6]],
+    [1, 4, ['crimson', 4]],
+    [8, 4, ['crimson', 3]],
+    [2, 6, ['plaster', 6]],
+    [6, 7, ['crimson', 4]],
+    [4, 8, ['gold', 3]],
+  ],
+  ribbons: [
+    [3, 8, ['crimson', 3]],
+    [4, 7, ['gold', 4]],
+    [5, 8, ['plaster', 5]],
+  ],
+};
+
+export type WreathSize = 'small' | 'large';
+const FORMS: Readonly<Record<WreathSize, WreathForm>> = { small: SMALL, large: LARGE };
+
+/** The canvas a wreath needs (the ring, the longest ribbon, room for the drift and the sway to the right). */
+export function wreathSize(size: WreathSize): { readonly w: number; readonly h: number } {
+  const f = FORMS[size];
+  const ring = f.ring.length;
+  return { w: ring + 2, h: ring + Math.max(...f.ribbons.map(([, len]) => len)) };
+}
+/** The px a wreath hangs from (its ring's top middle): the canvas anchor of every wreath generator. */
+export function wreathHook(size: WreathSize): { readonly x: number; readonly y: number } {
+  return { x: (FORMS[size].ring.length - 1) / 2, y: 0 };
+}
 
 /**
- * Вінок at the plot's origin: the leafy ring lit from the top-left (grass 5 → 3 → 2, a grass-1 rim on its lower
- * right), field flowers in it, three ribbons falling from its bottom that drift right and sway with `frame`.
+ * Вінок at the plot's origin: the leafy ring lit from the top-left (grass 5 → 3 → 2), a grass-1 rim where its lower
+ * right meets the wall behind, field flowers in it, ribbons falling from its bottom that drift right and sway with
+ * `frame`.
  */
-export function wreath(plot: Plot, frame: number): void {
-  RING.forEach((row, y) => {
-    for (let x = 0; x < WREATH_RING; x++) {
+export function wreath(plot: Plot, frame: number, size: WreathSize = 'small'): void {
+  const { ring, flowers, ribbons: tails } = FORMS[size];
+  const n = ring.length;
+  const leaf = (x: number, y: number): boolean => ring[y]?.charAt(x) === 'x';
+  // The hole: a gap with leaves on all four sides along its row and column; anything else off the ring is outside.
+  const any = (from: number, to: number, at: (k: number) => boolean): boolean => {
+    for (let k = from; k < to; k++) if (at(k)) return true;
+    return false;
+  };
+  const hole = (x: number, y: number): boolean =>
+    any(0, x, (k) => leaf(k, y)) &&
+    any(x + 1, n, (k) => leaf(k, y)) &&
+    any(0, y, (k) => leaf(x, k)) &&
+    any(y + 1, n, (k) => leaf(x, k));
+  const outside = (x: number, y: number): boolean => !leaf(x, y) && !hole(x, y);
+  ring.forEach((row, y) => {
+    for (let x = 0; x < n; x++) {
       if (row.charAt(x) !== 'x') continue;
       const t = x + y;
-      const rim = (x >= 4 && y >= 4 && (x === 6 || y === 6 || row.charAt(x + 1) !== 'x')) || (x === 6 && y >= 3);
-      const shade = rim ? 1 : t <= 4 ? 5 : t <= 7 ? (t % 2 === 0 ? 4 : 3) : 2;
+      const rim = t >= n && (outside(x + 1, y) || outside(x, y + 1));
+      const shade = rim ? 1 : t <= n - 3 ? 5 : t <= n ? (t % 2 === 0 ? 4 : 3) : 2;
       plot.set(x, y, 'grass', shade);
     }
   });
-  for (const [x, y, px] of FLOWERS) plot.set(x, y, ...px);
+  for (const [x, y, px] of flowers) plot.set(x, y, ...px);
   const s = sway(frame);
-  for (const [col, len, [ramp, shade]] of WREATH_RIBBONS) {
+  for (const [col, len, [ramp, shade]] of tails) {
     for (let k = 0; k < len; k++) {
       // Hang straight for two rows, then lean right a px; the tip sways with the wind.
       const dx = (k >= 2 ? 1 : 0) + (k >= 4 ? s : 0);
-      plot.set(col + dx, WREATH_RING + k, ramp, k === len - 1 ? shade - 1 : shade);
+      plot.set(col + dx, n + k, ramp, k === len - 1 ? shade - 1 : shade);
     }
   }
 }
@@ -176,4 +250,20 @@ export function ribbons(plot: Plot, frame: number): void {
   }
   plot.set(RIBBONS_KNOT.x, RIBBONS_KNOT.y, 'gold', 3);
   plot.set(RIBBONS_KNOT.x, RIBBONS_KNOT.y + 1, 'gold', 2);
+}
+
+// ── стрічки на корогві ──────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A twisted pair of streamers — gold and white, two px each in turn — tied at a banner's finial (the hoist's top,
+ * canvas column 0) and streaming over the cloth with the wind along the banner's top free row, a row clear of the
+ * cloth at the hoist; its free half dips a row with `frame`. The festive banners' «bought» cue on the walls
+ * (art-director M8-13): the Sich banner has none.
+ */
+export function finialStreamers(plot: Plot, frame: number): void {
+  const s = sway(frame);
+  for (let k = 0; k < 7; k++) {
+    const px: Px = Math.floor(k / 2) % 2 === 0 ? ['gold', k === 6 ? 3 : 4] : W6;
+    plot.set(k, k >= 4 ? s : 0, ...px);
+  }
 }
