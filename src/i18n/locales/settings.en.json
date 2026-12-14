@@ -68,5 +68,13 @@
   "ui.settings.setAside.title": "Set-aside save",
   "ui.settings.setAside.desc": "A save the game once could not open. Save it as a file to import after an update or to send with a bug report.",
   "ui.settings.setAside.export": "Save as file",
-  "ui.settings.setAside.exportAt": "Copy of {date}"
+  "ui.settings.setAside.exportAt": "Copy of {date}",
+  "ui.settings.purchases": "Purchases",
+  "ui.settings.purchases.desc": "Brings back «No ads» and the starter set bought on Google Play. Pysanky are not restored.",
+  "ui.settings.restore": "Restore purchases",
+  "ui.settings.restore.checked": "Purchases checked with Google Play.",
+  "ui.settings.restore.offline": "Google Play did not answer. Try again later.",
+  "ui.settings.restore.unsaved": "Not done: saving is off.",
+  "ui.settings.restore.none": "Purchases are only in the Google Play version.",
+  "ui.settings.restore.failed": "Purchases failed to load. Try again."
 }

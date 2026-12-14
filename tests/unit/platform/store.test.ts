@@ -1,0 +1,331 @@
+// Play purchases (plan M8-11; ADR 021; SPEC §4.4): the protocol grant → awaited save → finish, the start check
+// (`reconcile`: unfinished purchases first, then the entitlements from Play's answer), the scripted mock's scenarios
+// across «killed» sessions (a deferred storage, platform.md M9 rule), and the live `noAds` right for the ads.
+import { describe, expect, it } from 'vitest';
+import type { GameEvent } from '../../../src/core/events.ts';
+import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { createStore, type GameStore } from '../../../src/core/store.ts';
+import { playRights, type PlayRights } from '../../../src/platform/ads.ts';
+import { bootGame, type Saver } from '../../../src/platform/saves.ts';
+import { memoryStorage, type StorageService } from '../../../src/platform/storage.ts';
+import {
+  mockPlay,
+  mockStore,
+  sha256Hex,
+  startPurchases,
+  type Purchases,
+  type StoreMode,
+  type StoreService,
+} from '../../../src/platform/store.ts';
+
+const NOW = Date.UTC(2026, 11, 14, 12);
+const now = (): number => NOW;
+const fresh = (): GameState => createInitialState({ seed: 7, now: NOW });
+
+/** A test hash: SHA-256-shaped lowercase hex, distinct per token. */
+const hash = (token: string): Promise<string> =>
+  Promise.resolve(
+    Array.from({ length: 64 }, (_, i) => ((token.charCodeAt(i % token.length) + i) % 16).toString(16)).join(''),
+  );
+
+/** A storage whose writes can hang forever (a page killed mid-write): nothing of a hung write lands. */
+function killable(inner: StorageService): StorageService & { hang: boolean; log: string[] } {
+  const s = {
+    ...inner,
+    hang: false,
+    log: [] as string[],
+    save: (slot: 'a' | 'b', data: string): Promise<void> =>
+      s.hang
+        ? new Promise<void>(() => undefined)
+        : inner.save(slot, data).then(() => {
+            s.log.push('saved');
+          }),
+  };
+  return s;
+}
+
+interface Session {
+  readonly store: GameStore;
+  readonly saver: Saver;
+  readonly purchases: Purchases;
+  readonly granted: GameEvent[];
+  /** The ads' right, hearing this session's Play answers (as game.ts wires it). */
+  readonly live: PlayRights;
+}
+
+/** One run of the game over `storage` and the shared Play side `play`. */
+async function session(
+  storage: StorageService,
+  service: StoreService,
+  opts: { enabled?: boolean } = {},
+): Promise<Session> {
+  const boot = await bootGame(storage, fresh);
+  if (boot === null || 'kind' in boot) throw new Error('boot failed');
+  const store = createStore(boot.state);
+  const saver: Saver = opts.enabled === false ? { ...boot.saver, enabled: false } : boot.saver;
+  const granted: GameEvent[] = [];
+  store.onEvents((events) => {
+    granted.push(...events.filter((e) => e.type === 'PurchaseGranted'));
+  });
+  const live = playRights(store);
+  const purchases = startPurchases({ store, saver, service, now, hash, heard: live.heard });
+  return { store, saver, purchases, granted, live };
+}
+
+const pysanky = (s: Session): number => s.store.getState().currencies.pysanky;
+
+/** Logs `finish` calls into `log` (and lets a test see the purchase). */
+function logged(service: StoreService, log: string[]): StoreService {
+  return {
+    ...service,
+    finish: (p) => {
+      log.push(`finish:${p.productId}`);
+      return service.finish(p);
+    },
+  };
+}
+
+describe('startPurchases: grant → save → finish (ADR 021)', () => {
+  it('ok: one grant, the save lands before finish, Play hears it finished', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('ok', play), storage.log));
+    expect(await s.purchases.buy('basketS')).toBe('sent');
+    await s.purchases.idle();
+    expect(s.granted).toHaveLength(1);
+    expect(pysanky(s)).toBe(100);
+    expect(storage.log).toEqual(['saved', 'finish:basketS']);
+    // A consumed basket is gone from Play.
+    expect(play.purchases).toEqual([]);
+    // Another start: nothing more.
+    const again = await session(storage, mockStore('ok', play));
+    expect(await again.purchases.reconcile()).toBe('checked');
+    expect(again.granted).toEqual([]);
+    expect(pysanky(again)).toBe(100);
+  });
+
+  it('pending → purchased: nothing while pending, one grant when it settles', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('pending', play), storage.log));
+    expect(await s.purchases.buy('starter')).toBe('sent');
+    await s.purchases.idle();
+    expect(s.granted).toEqual([]);
+    expect(storage.log).toEqual([]);
+    // A start while it is pending: no grant, no right.
+    expect(await s.purchases.reconcile()).toBe('checked');
+    expect(s.store.getState().purchases.cache.starter).toBe(false);
+    play.settle();
+    await s.purchases.idle();
+    expect(s.granted).toHaveLength(1);
+    expect(pysanky(s)).toBe(300);
+    expect(s.store.getState().purchases.cache.starter).toBe(true);
+    expect(storage.log).toEqual(['saved', 'finish:starter']);
+  });
+
+  it('fail: a failed order, an offline start, a failed finish — still exactly one grant', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, mockStore('fail', play));
+    expect(await s.purchases.buy('basketM')).toBe('failed');
+    await s.purchases.idle();
+    expect(s.granted).toEqual([]);
+    expect(await s.purchases.buy('basketM')).toBe('sent');
+    await s.purchases.idle();
+    expect(s.granted).toHaveLength(1);
+    // The first finish failed: Play still holds the basket.
+    expect(play.purchases).toHaveLength(1);
+    const offline = await session(storage, mockStore('fail', play));
+    expect(await offline.purchases.reconcile()).toBe('offline');
+    const back = await session(storage, mockStore('fail', play));
+    expect(await back.purchases.reconcile()).toBe('checked');
+    expect([...offline.granted, ...back.granted]).toEqual([]);
+    expect(pysanky(back)).toBe(550);
+    expect(play.purchases).toEqual([]);
+  });
+
+  it('refund: noAds granted once; Play takes it back — the next start removes the right', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, mockStore('refund', play));
+    await s.purchases.buy('noAds');
+    await s.purchases.idle();
+    expect(s.granted).toHaveLength(1);
+    expect(s.store.getState().purchases.cache.noAds).toBe(true);
+    expect(s.live.rights()).toEqual({ noAds: true });
+    const next = await session(storage, mockStore('refund', play));
+    // Before Play answers: the cache.
+    expect(next.live.rights()).toEqual({ noAds: true });
+    expect(await next.purchases.reconcile()).toBe('checked');
+    expect(next.granted).toEqual([]);
+    expect(next.store.getState().purchases.cache.noAds).toBe(false);
+    expect(next.live.rights()).toEqual({ noAds: false });
+  });
+
+  it('kill before the save: the grant is lost with the page, the next start grants it once and finishes', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('kill-before-save', play), storage.log));
+    storage.hang = true;
+    await s.purchases.buy('basketL');
+    await settle();
+    expect(s.granted).toHaveLength(1);
+    // The page dies with its write in flight: Play never heard finish.
+    expect(storage.log).toEqual([]);
+    expect(play.purchases[0]?.acknowledged).toBe(false);
+    storage.hang = false;
+    const next = await session(storage, logged(mockStore('kill-before-save', play), storage.log));
+    expect(pysanky(next)).toBe(0);
+    expect(await next.purchases.reconcile()).toBe('checked');
+    expect(next.granted).toHaveLength(1);
+    expect(pysanky(next)).toBe(1200);
+    expect(storage.log).toEqual(['saved', 'finish:basketL']);
+    expect(play.purchases).toEqual([]);
+  });
+
+  it('kill before finish: saved, never finished — the next start finishes it and grants nothing more', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, mockStore('kill-before-finish', play));
+    await s.purchases.buy('basketS');
+    await settle();
+    expect(s.granted).toHaveLength(1);
+    expect(play.purchases[0]?.acknowledged).toBe(false);
+    const next = await session(storage, mockStore('kill-before-finish', play));
+    expect(pysanky(next)).toBe(100);
+    expect(await next.purchases.reconcile()).toBe('checked');
+    expect(next.granted).toEqual([]);
+    expect(pysanky(next)).toBe(100);
+    expect(play.purchases).toEqual([]);
+  });
+
+  it('a failed write: never finished (Play keeps it unacknowledged), the next start grants nothing twice', async () => {
+    const inner = memoryStorage();
+    const failing: StorageService = { ...inner, save: () => Promise.reject(new Error('quota')) };
+    const play = mockPlay();
+    const s = await session(failing, mockStore('ok', play));
+    await s.purchases.buy('basketS');
+    await s.purchases.idle();
+    expect(s.granted).toHaveLength(1);
+    expect(play.purchases[0]?.acknowledged).toBe(false);
+  });
+
+  it('saving off: buying off, and the start check changes nothing in the game', async () => {
+    const storage = memoryStorage();
+    const play = mockPlay();
+    const seller = await session(storage, mockStore('ok', play));
+    await seller.purchases.buy('starter');
+    await seller.purchases.idle();
+    play.purchases.push({ productId: 'basketS', token: 'mock-late', pending: false, acknowledged: false });
+    const off = await session(storage, mockStore('ok', play), { enabled: false });
+    const before = off.store.getState();
+    expect(off.purchases.canBuy()).toBe(false);
+    expect(await off.purchases.buy('basketS')).toBe('unsaved');
+    expect(await off.purchases.reconcile()).toBe('unsaved');
+    expect(off.store.getState()).toBe(before);
+    // The ads still hear Play (no starter → no noAds).
+    expect(off.live.rights()).toEqual({ noAds: false });
+    expect(play.purchases.find((p) => p.token === 'mock-late')?.acknowledged).toBe(false);
+  });
+});
+
+describe('reconcile: one start check (ADR 021, M8-10 review)', () => {
+  it('grants every unfinished purchase BEFORE the entitlements: the starter set pays its pysanky', async () => {
+    const storage = memoryStorage();
+    const play = mockPlay();
+    // Bought on a page that died before its grant; the cache (another device's check) already says starter.
+    play.purchases.push({ productId: 'starter', token: 'mock-starter', pending: false, acknowledged: false });
+    const s = await session(storage, mockStore('ok', play));
+    const st = s.store.getState();
+    s.store.replace({ ...st, purchases: { ...st.purchases, cache: { ...st.purchases.cache, starter: false } } });
+    const order: string[] = [];
+    s.store.onEvents((events) => {
+      for (const e of events) if (e.type === 'PurchaseGranted' || e.type === 'EntitlementsChanged') order.push(e.type);
+    });
+    expect(await s.purchases.reconcile()).toBe('checked');
+    expect(order).toEqual(['PurchaseGranted', 'EntitlementsChanged']);
+    expect(pysanky(s)).toBe(300);
+    expect(s.store.getState().purchases.cache.starter).toBe(true);
+  });
+
+  it('an acknowledged purchase (restore, another device): rights and cosmetics back, never pysanky', async () => {
+    const play = mockPlay();
+    play.purchases.push(
+      { productId: 'starter', token: 'mock-a', pending: false, acknowledged: true },
+      { productId: 'noAds', token: 'mock-b', pending: false, acknowledged: true },
+    );
+    const s = await session(memoryStorage(), mockStore('ok', play));
+    expect(s.live.rights()).toEqual({ noAds: false });
+    expect(await s.purchases.reconcile()).toBe('checked');
+    expect(s.granted).toEqual([]);
+    expect(pysanky(s)).toBe(0);
+    expect(s.store.getState().purchases.cache).toMatchObject({ noAds: true, starter: true });
+    expect(s.store.getState().shop.owned.length).toBeGreaterThan(0);
+    expect(s.live.rights()).toEqual({ noAds: true });
+  });
+
+  it('offline start: the cache stays, the right is the cache', async () => {
+    const play = mockPlay();
+    const s = await session(memoryStorage(), { ...mockStore('ok', play), owned: () => Promise.resolve(null) });
+    const st = s.store.getState();
+    s.store.replace({ ...st, purchases: { ...st.purchases, cache: { ...st.purchases.cache, noAds: true } } });
+    expect(await s.purchases.reconcile()).toBe('offline');
+    expect(s.store.getState().purchases.cache.noAds).toBe(true);
+    expect(s.live.rights()).toEqual({ noAds: true });
+  });
+
+  it('the live right outlives an import that clears the cache', async () => {
+    const play = mockPlay();
+    play.purchases.push({ productId: 'noAds', token: 'mock-n', pending: false, acknowledged: true });
+    const s = await session(memoryStorage(), mockStore('ok', play));
+    await s.purchases.reconcile();
+    s.store.replace(fresh());
+    expect(s.store.getState().purchases.cache.noAds).toBe(false);
+    expect(s.live.rights()).toEqual({ noAds: true });
+  });
+});
+
+describe('mockStore modes', () => {
+  it.each<StoreMode>(['off', 'ok', 'pending', 'fail', 'refund', 'kill-before-save', 'kill-before-finish'])(
+    '%s: products carry no price literal of ours',
+    async (mode) => {
+      const products = await mockStore(mode, mockPlay()).products();
+      for (const p of products) expect(p.price).not.toMatch(/\d/);
+    },
+  );
+
+  it('off (the web build): no products, no Play, no order', async () => {
+    const off = mockStore('off', mockPlay());
+    expect(await off.products()).toEqual([]);
+    expect(await off.owned()).toBeNull();
+    expect(await off.order('noAds')).toBe('failed');
+    const s = await session(memoryStorage(), off);
+    expect(await s.purchases.reconcile()).toBe('none');
+  });
+});
+
+describe('sha256Hex (ADR 021: lowercase hex, secure context only)', () => {
+  it('hashes in a secure context', async () => {
+    const g = globalThis as { isSecureContext?: boolean | undefined };
+    const was = g.isSecureContext;
+    g.isSecureContext = true;
+    try {
+      expect(await sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    } finally {
+      g.isSecureContext = was;
+    }
+  });
+
+  it('refuses outside one (no grant without a hash)', async () => {
+    const g = globalThis as { isSecureContext?: boolean | undefined };
+    const was = g.isSecureContext;
+    g.isSecureContext = false;
+    try {
+      expect(await sha256Hex('abc')).toBeNull();
+    } finally {
+      g.isSecureContext = was;
+    }
+  });
+});
+
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));

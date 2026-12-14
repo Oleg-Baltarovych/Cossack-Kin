@@ -68,5 +68,13 @@
   "ui.settings.setAside.title": "Відкладене збереження",
   "ui.settings.setAside.desc": "Збереження, яке гра колись не змогла відкрити. Збережи його файлом, щоб імпортувати після оновлення або надіслати зі звітом про помилку.",
   "ui.settings.setAside.export": "Зберегти файлом",
-  "ui.settings.setAside.exportAt": "Копія за {date}"
+  "ui.settings.setAside.exportAt": "Копія за {date}",
+  "ui.settings.purchases": "Покупки",
+  "ui.settings.purchases.desc": "Повертає «Без реклами» і стартовий набір, куплені в Google Play. Писанки не повертаються.",
+  "ui.settings.restore": "Відновити покупки",
+  "ui.settings.restore.checked": "Покупки звірено з Google Play.",
+  "ui.settings.restore.offline": "Google Play не відповів. Спробуйте пізніше.",
+  "ui.settings.restore.unsaved": "Не виконано: запис збережень вимкнено.",
+  "ui.settings.restore.none": "Покупки — лише у версії з Google Play.",
+  "ui.settings.restore.failed": "Не вдалося завантажити покупки. Спробуйте ще раз."
 }

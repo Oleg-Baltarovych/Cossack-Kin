@@ -4,11 +4,12 @@
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import { createInitialState, type GameState, type Lang } from '../core/state.ts';
 import { createStore, type GameStore } from '../core/store.ts';
-import { appAds, nativeBridge, rightsFromCache, type AdsMode, type AdsService } from '../platform/ads.ts';
+import { appAds, isNative, nativeBridge, playRights, type AdsMode, type AdsService } from '../platform/ads.ts';
 import { newSeed } from '../platform/loop.ts';
 import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
 import { bootGame, createSaver, type BootNotice, type RefusedBoot, type Saver } from '../platform/saves.ts';
 import { memoryStorage, webStorage } from '../platform/storage.ts';
+import type { Purchases, StoreMode } from '../platform/store.ts';
 import { loadLang } from '../i18n/index.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
 import { debugModules } from './debug/loader.ts';
@@ -25,6 +26,11 @@ export interface Game {
   readonly notifications: MockNotifications;
   /** Rewarded ads (M8-07): the web mock (`off` in production), the lazy AdMob adapter on native. */
   readonly ads: AdsService;
+  /**
+   * Play purchases (M8-11): the lazy chunk, fetched once — App asks after the first frame, the settings' «Відновити
+   * покупки» on a tap; the first load runs the start check. A failed load is tried again on the next call.
+   */
+  readonly purchases: () => Promise<Purchases>;
   /** What to tell the player about the save (damaged, restored, from a newer game). */
   readonly notice: BootNotice;
   /** Dev/test only (`?state=tiers`): the plots' tiers with unlock conditions ignored. */
@@ -111,7 +117,7 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
         saver,
         notifications,
         notice: 'none',
-        ads: gameAds(store, now, d.ads),
+        ...market(store, saver, now, d.ads, d.store),
         ...sceneTiers,
       };
     }
@@ -128,14 +134,39 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
     saver: boot.saver,
     notifications: mockNotifications(),
     notice: boot.notice,
-    ads: gameAds(store, now, d?.ads ?? 'off'),
+    ...market(store, boot.saver, now, d?.ads ?? 'off', d?.store ?? 'off'),
   };
 }
 
-/** Web vs native at runtime (ADR 021). */
-function gameAds(store: GameStore, now: () => number, mode: AdsMode): AdsService {
-  const cache = rightsFromCache(store);
-  return appAds(mode, cache, nativeBridge(), () =>
-    import('../platform/admobNative.ts').then((m) => m.nativeAds(store, now, cache)),
-  );
+/** Ads and purchases, web vs native at runtime (ADR 021): both read `noAds` from Play's live answer. */
+function market(
+  store: GameStore,
+  saver: Saver,
+  now: () => number,
+  ads: AdsMode,
+  mode: StoreMode,
+): Pick<Game, 'ads' | 'purchases'> {
+  const live = playRights(store);
+  let loading: Promise<Purchases> | undefined;
+  const purchases = (): Promise<Purchases> =>
+    (loading ??= import('../platform/store.ts').then(async (m) => {
+      const p = m.startPurchases({
+        store,
+        saver,
+        now,
+        heard: live.heard,
+        service: await m.storeService(mode, isNative(nativeBridge())),
+      });
+      void p.reconcile();
+      return p;
+    })).catch((error: unknown) => {
+      loading = undefined;
+      throw error;
+    });
+  return {
+    ads: appAds(ads, live.rights, nativeBridge(), () =>
+      import('../platform/admobNative.ts').then((m) => m.nativeAds(store, now, live.rights)),
+    ),
+    purchases,
+  };
 }

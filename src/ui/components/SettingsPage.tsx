@@ -11,10 +11,12 @@ import enPage from '../../i18n/locales/settings.en.json';
 import ukPage from '../../i18n/locales/settings.uk.json';
 import { canVibrate } from '../../platform/haptics.ts';
 import type { MotionChoice } from '../../platform/prefs.ts';
+import type { CheckResult } from '../../platform/store.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import { appPrefs, usePrefs } from '../prefs.ts';
 import { useOpenSources } from '../sources.ts';
+import { useTransferHost } from '../transferHost.ts';
 import { SaveTransfer } from './SaveTransfer.tsx';
 import styles from './SettingsPage.module.css';
 import { SectionHeading } from './Rushnyk.tsx';
@@ -50,6 +52,51 @@ function OfflineLimit() {
         >
           {dur(cap)}
         </button>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * «Покупки» (M8-11, SPEC §4.4): «Відновити покупки» runs Play's check again — «Без реклами» and the starter set come
+ * back, pysanky never do. Saving off → nothing to restore into (the reason, as for import). The web has no Play.
+ */
+function RestorePurchases() {
+  const { t } = useText();
+  const host = useTransferHost();
+  const head = useId();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<CheckResult | 'failed' | null>(null);
+  const restore = (): void => {
+    const purchases = host?.purchases;
+    if (!purchases) {
+      setResult('none');
+      return;
+    }
+    setBusy(true);
+    setResult(null);
+    purchases()
+      .then((p) => p.reconcile())
+      .then(setResult, () => {
+        setResult('failed');
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  return (
+    <div className={styles.block} role="group" aria-labelledby={head}>
+      <SectionHeading id={head} className={styles.title}>
+        {t('ui.settings.purchases')}
+      </SectionHeading>
+      <p className={styles.note}>{t('ui.settings.purchases.desc')}</p>
+      <div className={styles.actions}>
+        <button type="button" className={styles.action} disabled={busy} onClick={restore}>
+          {t('ui.settings.restore')}
+        </button>
+      </div>
+      <p className={styles.status} role="status">
+        {result === null ? null : t(`ui.settings.restore.${result}`)}
       </p>
     </div>
   );
@@ -346,6 +393,7 @@ export function SettingsPage() {
       </div>
 
       <OfflineLimit />
+      <RestorePurchases />
       <SaveTransfer />
     </section>
   );
