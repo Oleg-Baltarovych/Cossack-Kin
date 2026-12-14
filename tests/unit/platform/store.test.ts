@@ -15,6 +15,7 @@ import {
   startPurchases,
   type Purchases,
   type StoreMode,
+  type StorePurchase,
   type StoreService,
 } from '../../../src/platform/store.ts';
 
