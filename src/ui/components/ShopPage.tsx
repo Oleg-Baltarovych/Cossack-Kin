@@ -10,47 +10,42 @@
 // Buying goes only through `Purchases.buy` (the platform grants by its protocol, the UI never does): an order shows its
 // PENDING, failure or «Куплено» (from `PurchaseGranted`); saving off → buying off with the reason. Several buys stand
 // at once: each is a compact wood control in a 1-px gold rim (ui.md), never solid gold; off = flat with the reason in
-// words. §4.5: nothing here pops up — the page shows only when the player opens it. Icons are placeholders (`pysanka`,
-// `cossack`, `wind-breeze`, `milestone`) until M8-13's shop sheet.
+// words. §4.5: nothing here pops up — the page shows only when the player opens it. The sinks' and products' icons come
+// from the shop's own lazy sheet (`ShopIcon`, M8-13); the pysanka beside counts and prices is the `ui` currency.
 import '../../i18n/areas/shop.ts';
 import '../../i18n/areas/ads.ts';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import {
-  ADS,
-  COSMETIC_SET_IDS,
-  COSMETICS,
-  SINK_IDS,
-  type CosmeticId,
-  type CosmeticSetId,
-} from '../../content/monetization.ts';
+import { ADS, COSMETIC_SET_IDS, COSMETICS, type CosmeticId, type CosmeticSetId } from '../../content/monetization.ts';
 import { landOf } from '../../content/lands.ts';
 import { COSMETIC_SETS, PRODUCT_IDS, PRODUCTS, SHOP_UI, type ProductId } from '../../content/products.ts';
 import type { ShopAction, ShopSinkId } from '../../core/actions.ts';
 import type { Big } from '../../core/big.ts';
 import type { GameEvent } from '../../core/events.ts';
 import type { GameState } from '../../core/state.ts';
-import { applyShop, productView, setView, sinkView, type SetView, type SinkView } from '../../core/systems/shop.ts';
+import {
+  applyShop,
+  productView,
+  setView,
+  SHOP_SINK_IDS,
+  sinkView,
+  type SetView,
+  type SinkView,
+} from '../../core/systems/shop.ts';
 import type { Purchases, StoreProduct } from '../../platform/store.ts';
 import { usePlace } from '../adPlace.ts';
 import { changeLineParts } from '../effectText.ts';
 import { sameView, useDispatchWith, useGame, useGameEvents } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
-import type { IconId } from '../icons.ts';
 import { grantedText } from '../rewards.ts';
+import { PRODUCT_ICON, SET_ICON, SINK_ICON } from '../shopIcons.ts';
 import { useTransferHost } from '../transferHost.ts';
 import { AdButton } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import { Icon } from './Icon.tsx';
+import { ShopIcon } from './ShopIcon.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import skin from '../skin.module.css';
 import styles from './ShopPage.module.css';
-
-const SHOP_SINKS: readonly ShopSinkId[] = SINK_IDS.filter((id): id is ShopSinkId => id !== 'reroll');
-const SINK_ICON: Readonly<Record<ShopSinkId, IconId>> = {
-  raidSlot: 'cossack',
-  offlineHour: 'milestone',
-  tailwind: 'wind-breeze',
-};
 
 const selectPysanky = (s: GameState): number => s.currencies.pysanky;
 
@@ -222,7 +217,7 @@ function Sinks() {
         {text.t('ui.shop.sinks')}
       </SectionHeading>
       <ul className={styles.list}>
-        {SHOP_SINKS.map((id) => (
+        {SHOP_SINK_IDS.map((id) => (
           <SinkCard key={id} id={id} />
         ))}
       </ul>
@@ -304,7 +299,7 @@ function SinkCard({ id }: { readonly id: ShopSinkId }) {
   return (
     <li className={styles.card} data-sink={id}>
       <span className={styles.socket}>
-        <Icon id={SINK_ICON[id]} />
+        <ShopIcon id={SINK_ICON[id]} />
       </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
@@ -383,6 +378,9 @@ function SetCard({ set }: { readonly set: CosmeticSetId }) {
   const items: readonly CosmeticId[] = COSMETIC_SETS[set].items;
   return (
     <li className={[styles.card, styles.set].join(' ')} data-set={set} data-kind={v.kind}>
+      <span className={[styles.socket, styles.thumb].join(' ')}>
+        <ShopIcon id={SET_ICON[set]} big />
+      </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
         {v.kind !== 'owned' && (
@@ -614,8 +612,8 @@ function ProductCard({
   const note = order === undefined || order === 'idle' ? null : text.t(`ui.shop.${order}`);
   return (
     <li className={styles.card} data-product={id} data-order={order === 'idle' ? undefined : order}>
-      <span className={styles.socket}>
-        <Icon id="pysanka" />
+      <span className={[styles.socket, styles.thumb].join(' ')}>
+        <ShopIcon id={PRODUCT_ICON[id]} big />
       </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>

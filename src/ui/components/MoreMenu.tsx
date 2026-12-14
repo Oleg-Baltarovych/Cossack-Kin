@@ -15,20 +15,19 @@ import { starterMention } from '../../core/systems/shop.ts';
 import { useTransferHost } from '../transferHost.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
-import type { IconId } from '../icons.ts';
+import type { StartIconId } from '../icons.ts';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
+import { ShopIcon } from './ShopIcon.tsx';
 import styles from './MoreMenu.module.css';
 
 export const MORE_PAGES = ['quests', 'calendar', 'shop', 'treasury', 'settings', 'about'] as const;
 export type MorePage = (typeof MORE_PAGES)[number];
 
-/** Q5: the menu reuses `quest` (ui), `chest` (loot) and the `nav` gear and medallion. */
-const PAGE_ICON: Readonly<Record<MorePage, IconId>> = {
+/** Q5: the menu reuses `quest` (ui), `chest` (loot) and the `nav` gear and medallion; the shop draws its own (`ShopIcon`). */
+const PAGE_ICON: Readonly<Record<Exclude<MorePage, 'shop'>, StartIconId>> = {
   quests: 'quest',
   calendar: 'pysanka',
-  // A placeholder until M8-13's shop icon (its own DOM sheet).
-  shop: 'ducat',
   treasury: 'chest',
   settings: 'gear',
   about: 'about',
@@ -94,7 +93,8 @@ export function MoreMenu({ onOpen, from }: MoreMenuProps) {
             >
               <span className={styles.socket}>
                 <FrameArt id="card" />
-                <Icon id={PAGE_ICON[page]} />
+                {/* The shop's own lazy sheet (M8-13): a fair stall. */}
+                {page === 'shop' ? <ShopIcon id="shop" /> : <Icon id={PAGE_ICON[page]} />}
               </span>
               <span className={styles.label}>
                 <span id={`${base}-${page}-name`} className={styles.name}>

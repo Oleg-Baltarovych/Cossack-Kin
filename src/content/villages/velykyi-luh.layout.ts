@@ -9,13 +9,19 @@
 // (`luh-` stems, same geometry) on land 1's rampart, moat and maidan bands, «Рибальські коші» as its own building.
 // Agents follow the append rule: the list is land 1's, so a later land-2-only spawn goes at its end.
 import type { NodeBuilding, PathNodeSpec, ZonePaths } from '../agents.ts';
+import type { CosmeticId } from '../monetization.ts';
 import type { LuhBuildingId } from './velykyi-luh.ts';
 import { LUH_FAR_PLANES } from './velykyi-luh.far.ts';
 import {
   composeWorld,
+  cosmeticPart,
+  festiveBanner,
+  GATE_BANNER,
   KHORTYTSIA_SICH,
+  OVERLAY_Z,
   isTierSprite,
   type Animate,
+  type CosmeticArt,
   type GroundRow,
   type Prop,
   type SceneProp,
@@ -189,6 +195,117 @@ export const FERRY_SIGNS: readonly number[] = [-28, -32, -36, -58, -60, -62];
 export const FISHMARKET_SCALES: readonly number[] = [-8, -16, -6, -6, -8, -8];
 /** The boatyard's canopy ridge by tier (generator `boatyardVane`): the boat vane at V–VI. */
 export const BOATYARD_VANES: readonly number[] = [0, 1, 5, 5, 10, 10];
+/** The boatyard by tier → each ribbon knot: the stem, the stern, the mast at V–VI (generator `boatyardRibbons`). */
+export const BOATYARD_RIBBONS: readonly (readonly (readonly [number, number])[])[] = [
+  [
+    [-15, 22],
+    [16, 22],
+  ],
+  [
+    [-15, 22],
+    [16, 22],
+  ],
+  [
+    [-13, 23],
+    [22, 23],
+  ],
+  [
+    [-13, 23],
+    [22, 23],
+  ],
+  [
+    [-15, 25],
+    [34, 25],
+    [49, 37],
+  ],
+  [
+    [-15, 25],
+    [34, 25],
+    [49, 37],
+  ],
+];
+/** A wreath on the ferry: its hook, on its own stake (planted at `dx`, I–II) or on the ferry's gear. */
+export interface FerryWreath {
+  readonly dx: number;
+  readonly lift: number;
+  readonly stake: boolean;
+}
+/**
+ * The ferry by tier → each wreath (generator `ferryWreaths`): on a stake beside the mooring post (I–II), then on the
+ * post or the cable posts' crossbar and the boat's stem (III–VI).
+ */
+export const FERRY_WREATHS: readonly (readonly FerryWreath[])[] = [
+  [{ dx: 39, lift: 21, stake: true }],
+  [{ dx: 67, lift: 21, stake: true }],
+  [
+    { dx: 77, lift: 12, stake: false },
+    { dx: 47, lift: 14, stake: false },
+  ],
+  [
+    { dx: 85, lift: 12, stake: false },
+    { dx: 51, lift: 14, stake: false },
+  ],
+  [
+    { dx: 86, lift: 29, stake: false },
+    { dx: 55, lift: 14, stake: false },
+  ],
+  [
+    { dx: 88, lift: 29, stake: false },
+    { dx: 57, lift: 14, stake: false },
+  ],
+];
+const WIND: Animate = { kind: 'cycle', frames: 4, fps: 'wind' };
+const BOATYARD_HOSTS: readonly Prop['sprite'][] = [
+  'boatyard.t1',
+  'boatyard.t2',
+  'boatyard.t3',
+  'boatyard.t4',
+  'boatyard.t5',
+  'boatyard.t6',
+];
+const FERRY_HOSTS: readonly Prop['sprite'][] = ['ferry.t1', 'ferry.t2', 'ferry.t3', 'ferry.t4', 'ferry.t5', 'ferry.t6'];
+
+/**
+ * Land 2's cosmetics (plan M8-13; `CosmeticArt`, worn in M8-14): the banner swaps `luh-banner` (the island gate hangs
+ * it where land 1's gate does: `GATE_BANNER`), the ribbons on the boat on the trestles, the wreaths on the ferry's gear.
+ * The starter set and land 1's banner live in the `khortytsia` atlas, which land 2 loads too (`KHORTYTSIA_COSMETIC_ART`).
+ */
+export const LUH_COSMETIC_ART = {
+  'velykyi-luh.banner': festiveBanner('luh-festive-banner', 'luh-banner', GATE_BANNER),
+  'velykyi-luh.boatyard': {
+    kind: 'overlay',
+    stem: 'festive-ribbons',
+    on: 'boatyard',
+    anchor: 'knot',
+    animate: WIND,
+    shadow: false,
+    z: OVERLAY_Z,
+    tiers: BOATYARD_HOSTS.map((host, i) => ({
+      host,
+      parts: (BOATYARD_RIBBONS[i] ?? []).map(([dx, lift]) => cosmeticPart('festive-ribbons', dx, lift, WIND)),
+    })),
+  },
+  'velykyi-luh.ferry': {
+    kind: 'overlay',
+    stem: 'luh-festive-wreath',
+    on: 'ferry',
+    anchor: 'hook',
+    animate: WIND,
+    shadow: false,
+    z: OVERLAY_Z,
+    tiers: FERRY_HOSTS.map((host, i) => ({
+      host,
+      parts: (FERRY_WREATHS[i] ?? []).flatMap((w) =>
+        w.stake
+          ? [
+              cosmeticPart('luh-festive-stake', w.dx, 0, null, 'ground'),
+              cosmeticPart('luh-festive-wreath', w.dx, w.lift, WIND, 'stake'),
+            ]
+          : [cosmeticPart('luh-festive-wreath', w.dx, w.lift, WIND)],
+      ),
+    })),
+  },
+} as const satisfies Partial<Record<CosmeticId, CosmeticArt>>;
 const VANE_LIFT = 30;
 const CATTLE_GATE_LIFT = 16;
 

@@ -21,7 +21,7 @@ import { useBackClose } from '../backStack.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
-import type { IconId } from '../icons.ts';
+import type { StartIconId } from '../icons.ts';
 import { lessMotion } from '../motion.ts';
 import { chestItems, revealTimes, type ChestClaim, type ChestItem, type ChestWindow } from '../raidReveal.ts';
 import { lootText, raidWhere } from '../raidLines.ts';
@@ -37,7 +37,7 @@ export interface RaidChestProps {
   readonly onClose: () => void;
 }
 
-const ITEM_ICON: Readonly<Record<'ducats' | 'glory' | 'pysanky', IconId>> = {
+const ITEM_ICON: Readonly<Record<'ducats' | 'glory' | 'pysanky', StartIconId>> = {
   ducats: 'ducat',
   glory: 'glory',
   pysanky: 'pysanka',

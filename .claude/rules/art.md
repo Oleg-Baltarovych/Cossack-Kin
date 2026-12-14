@@ -29,7 +29,7 @@ paths:
 ## Budgets and palette
 - Prop budget 16 colours / 4 ramps (`pnpm sprites:sheet` flags above); building bases are judged against 24 / 6 (busy bases: `composeOutlined(…, { drop: 1 })`). The brama and gate use 7 ramps (owner exception, tested). People tools use only ramps the outfit already has (≤ 6 per frame).
 - `people` atlas is at the 2048-px width cap: new frames grow it in height. Moving a frame between atlases can flip a nearest-sampling texel tie under non-integer scale — re-check squashed sprites (`low-cloud.test.ts`).
-- A DOM icon sheet of 7–9 icons packs 56×56 (10–18: 113×56) (shelf packer, min width 64, near-square): never promise a one-row size like 160×40 without changing the shared packer.
+- A DOM icon sheet of 7–9 icons packs 56×56 (12: 113×37 in a 128×64 PNG; up to 18: 113×56) (shelf packer, min width 64, near-square): never promise a one-row size like 160×40 without changing the shared packer.
 - Ground texture never uses thatch 4 / gold 4 (the golden curve keeps them bright: «confetti»; flecks = thatch 3). Night: suburb roofs keep thatch ≤ 4; white cloth/whitewash night half-tone = plaster remap `[1,1,1,2,3,4,4]`.
 - The farm's river band covers rows above 26: tall farm sprites (mill hub, sails) must stay under it (gen-farm test renders every sail frame).
 - Every people generator uses `PEOPLE_SELECTIVE` (warm contour). A kazan stands beside a fire, never over it (post-grade flames hide it).
@@ -41,6 +41,7 @@ paths:
 - Land-2 yards compose through `composeYard` (≤ 6 ramps: plaster, thatch, wood, ink, silt, crimson): no stone or earth in a yard prop (fish are plaster/thatch+wood), cloth goes in `bare` (an outline adds 2 dark crimsons → over 24 colours); `gen-luh-buildings.test.ts` holds the budget.
 - A tile laid in a ground row keeps stalks and tufts below its top row: a blade cut by the edge shows as a flat cut under the tile above (`gen-luh.test.ts`).
 - A prop's flood frames (`wet` anim) come from `wade` on the composed buffer (after the outline, so the cut gets no dark rim); its water-5 ripple counts toward the 4-ramp prop budget — drown a foot-only ramp (`plavni`: grass) to stay inside it.
+- Shop cosmetics are overlays, never a redrawn tier (M8-13): a hook's per-tier offset comes from a generator function, is copied into the layout table (`TAVERN_RUSHNYKY`, …) and worn only through the `CosmeticArt` descriptor (`*_COSMETIC_ART`) — `gen-cosmetics.test` holds them equal, every hook on an opaque px of its host (or its own stake), no piece over the host's `@emissive` (lit windows draw over anything at night: a рушник's swag stops at the frame's head row) and a рушник wholly on the wall; a banner cosmetic keeps `banner`'s canvas, anchor and 4 wind frames. A small gold emblem on a waving cloth rides ONE column's wave and must stay on the cloth in every frame; no stars on red (a state flag at game scale). Look at `pnpm sprites:cosmetics`.
 - Tile variants that meet any neighbour differ only mid-tile: fade the variant's own noise to the base at the tile's edges (`island-shore-b/-c`: `tent(x)`), never a different seed edge to edge.
 
 ## Checks

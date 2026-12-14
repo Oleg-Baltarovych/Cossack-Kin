@@ -5,7 +5,7 @@
 // it arrives — or if it never does — an icon is an empty box of its size: every icon stands next to its text
 // (SPEC §6.8), so nothing is lost but the picture.
 import type { CultureBranchId, CultureNodeId } from '../content/culture.ts';
-import { ATLAS_DIR, ATLAS_IMAGE, atlasSource, isCount, isRecord } from './atlasSource.ts';
+import { ATLAS_DIR, ATLAS_IMAGE, atlasSource, isCount, isRecord, type AtlasSource } from './atlasSource.ts';
 
 /** Icons of the atlas (the generator's `ICONS`; tests/unit/ui/icons.test.ts keeps the two lists equal). */
 export const ICON_IDS = [
@@ -86,7 +86,26 @@ export type UiIconId = (typeof ICON_IDS)[number];
 export type LootIconId = (typeof LOOT_ICON_IDS)[number];
 export type CultureIconId = (typeof CULTURE_ICON_IDS)[number];
 export type NavIconId = (typeof NAV_ICON_IDS)[number];
-export type IconId = UiIconId | LootIconId | CultureIconId | NavIconId;
+/**
+ * The `shop` atlas (plan M8-13; assets-src/gen/shop/icon): the «Крамниця»'s own icons. Its id list and sheet live in
+ * the lazy `shopIcons.ts` (only the shop and the «Ще» menu draw them), which passes the sheet to `Icon`.
+ */
+export type ShopIconId =
+  | 'shop'
+  | 'raid-slot'
+  | 'offline-hour'
+  | 'tailwind'
+  | 'no-ads'
+  | 'starter'
+  | 'basket-s'
+  | 'basket-m'
+  | 'basket-l'
+  | 'set-starter'
+  | 'set-khortytsia'
+  | 'set-velykyi-luh';
+/** An icon of a sheet the start knows: its sheet follows from its id. */
+export type StartIconId = UiIconId | LootIconId | CultureIconId | NavIconId;
+export type IconId = StartIconId | ShopIconId;
 
 /** The icon of a culture node or branch (exhaustive: a new node fails to compile until it has its icon). */
 export const CULTURE_ICON: Readonly<Record<CultureNodeId | CultureBranchId, CultureIconId>> = {
@@ -118,6 +137,9 @@ export interface IconAtlas {
   /** Only ids of the sheet's list whose frame is whole and inside the sheet; a missing one draws its text fallback. */
   readonly frames: ReadonlyMap<IconId, IconFrame>;
 }
+
+/** A DOM icon sheet's loader (`iconSheet`). */
+export type IconSheet = AtlasSource<IconAtlas>;
 
 /** What an icon can draw now: the atlas, nothing yet (`loading`), or never (`failed`: show the text fallback). */
 export type IconSource = IconAtlas | 'loading' | 'failed';
@@ -170,7 +192,7 @@ export function parseIconAtlas(
 }
 
 /** A DOM icon sheet; a gap means a stale or broken build: say so, and those icons fall back to their text. */
-const sheet = (file: string, name: string, ids: readonly IconId[], prefix: string) =>
+export const iconSheet = (file: string, name: string, ids: readonly IconId[], prefix: string): IconSheet =>
   atlasSource(
     file,
     (json, dir) => {
@@ -181,17 +203,26 @@ const sheet = (file: string, name: string, ids: readonly IconId[], prefix: strin
     `icons: the ${name} atlas did not load: %o`,
   );
 
-const ui = sheet('ui.json', 'UI', ICON_IDS, 'icon');
-const loot = sheet('loot.json', 'loot', LOOT_ICON_IDS, 'loot-icon');
-const culture = sheet('culture.json', 'culture', CULTURE_ICON_IDS, 'culture-icon');
-const nav = sheet('nav.json', 'nav', NAV_ICON_IDS, 'nav-icon');
-const isLoot = (id: IconId): id is LootIconId => (LOOT_ICON_IDS as readonly string[]).includes(id);
-const isCulture = (id: IconId): id is CultureIconId => (CULTURE_ICON_IDS as readonly string[]).includes(id);
-const isNav = (id: IconId): id is NavIconId => (NAV_ICON_IDS as readonly string[]).includes(id);
+const ui = iconSheet('ui.json', 'UI', ICON_IDS, 'icon');
+const loot = iconSheet('loot.json', 'loot', LOOT_ICON_IDS, 'loot-icon');
+const culture = iconSheet('culture.json', 'culture', CULTURE_ICON_IDS, 'culture-icon');
+const nav = iconSheet('nav.json', 'nav', NAV_ICON_IDS, 'nav-icon');
+const isLoot = (id: StartIconId): id is LootIconId => (LOOT_ICON_IDS as readonly string[]).includes(id);
+const isCulture = (id: StartIconId): id is CultureIconId => (CULTURE_ICON_IDS as readonly string[]).includes(id);
+const isNav = (id: StartIconId): id is NavIconId => (NAV_ICON_IDS as readonly string[]).includes(id);
 
-/** The sheet of `id`, `loading` until it arrives, or `failed`; the first call starts the load. */
-export function useIconAtlas(id: IconId): IconSource {
+/**
+ * Which icon to draw: a start icon (its sheet follows from its id) or a lazy sheet's icon together with that sheet —
+ * a shop icon without its sheet is a type error, never a silent miss in the `ui` sheet.
+ */
+export type IconRef =
+  { readonly id: StartIconId; readonly sheet?: undefined } | { readonly id: ShopIconId; readonly sheet: IconSheet };
+
+/** The sheet of `icon`, `loading` until it arrives, or `failed`; the first call starts the load. */
+export function useIconAtlas(icon: IconRef): IconSource {
   // Each sheet's `use` is the same hooks in the same order. An icon never changes sheets (chest → chest-open and
   // relic → silhouette stay in `loot`), so the load effect of the sheet it mounted with is the one it needs.
+  if (icon.sheet !== undefined) return icon.sheet.use();
+  const { id } = icon;
   return (isLoot(id) ? loot : isCulture(id) ? culture : isNav(id) ? nav : ui).use();
 }

@@ -181,6 +181,11 @@
   align-self: flex-start;
 }
 
+/* A product's or a set's picture: ×2 (whole device px, `Icon big`), centred on the name and its lines. */
+.thumb {
+  align-self: center;
+}
+
 .body {
   flex: 1 1 calc(120 * var(--px));
   display: grid;

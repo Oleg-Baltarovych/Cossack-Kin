@@ -1,6 +1,6 @@
 // Every DOM icon sheet samples whole device px (UI-09 review): a DOM icon is a CSS background scaled ×N by a transform,
 // and at dpr 3 a sheet of some heights split a glyph row (113×56 `nav`: one row 2 device px tall, the next 4). This
-// guard puts frames of each sheet (`ui`, `loot`, `culture`, `nav`: first, middle, last) into the HUD's snapped ducat
+// guard puts frames of each sheet (`ui`, `loot`, `culture`, `nav`, `shop`: first, middle, last) into the HUD's snapped ducat
 // box one by one and checks that every icon px is a solid block, at dpr 3 and 3.5. `map` is drawn by its own scale
 // (`--mpx`) and has its own pixel checks (raid-map.spec).
 import { expect, test } from '../helpers/test.ts';
@@ -8,7 +8,7 @@ import { decodePng } from '../../../tools/lib/png.ts';
 import { bestSplit, crop } from '../helpers/iconBlocks.ts';
 import { gotoReady } from '../helpers/world.ts';
 
-const SHEETS = ['ui', 'loot', 'culture', 'nav'] as const;
+const SHEETS = ['ui', 'loot', 'culture', 'nav', 'shop'] as const;
 
 interface SheetJson {
   readonly frames: Readonly<Record<string, { readonly frame: { x: number; y: number; w: number; h: number } }>>;

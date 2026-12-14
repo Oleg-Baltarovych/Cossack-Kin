@@ -3,10 +3,10 @@
 import type { Reward } from '../content/rewards.ts';
 import type { Granted } from '../core/systems/reward.ts';
 import type { Text } from './hooks/useText.ts';
-import type { IconId } from './icons.ts';
+import type { StartIconId } from './icons.ts';
 
 /** The icon of a reward's currency (always beside its words). */
-export const REWARD_ICON: Readonly<Record<Reward['kind'], IconId>> = {
+export const REWARD_ICON: Readonly<Record<Reward['kind'], StartIconId>> = {
   incomeMinutes: 'ducat',
   gloryMinutes: 'glory',
   pysanky: 'pysanka',

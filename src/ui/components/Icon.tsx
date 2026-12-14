@@ -1,23 +1,22 @@
 // A 16×16 icon from the UI atlas (plan M2-14), drawn as a CSS sprite at whole `--px`. Always decorative: the text next
 // to it says the same (SPEC §6.8 — never an icon or a colour alone), so it is hidden from assistive tech. While the
 // atlas loads it keeps its 16-px box (no layout jump); if the atlas (or this frame) never comes, it draws `fallback` as
-// short text (a price's currency) or nothing at all — never an empty hole before its text.
+// short text (a price's currency) or nothing at all — never an empty hole before its text. A lazy sheet's icon falls
+// back to a start icon in its own lazy wrapper (`ShopIcon`, M8-13).
 import { memo } from 'react';
 import { useDeviceSnap } from '../hooks/useDeviceSnap.ts';
-import { useIconAtlas, type IconId } from '../icons.ts';
+import { useIconAtlas, type IconRef } from '../icons.ts';
 import styles from './Icon.module.css';
 
-export const Icon = memo(function Icon({
-  id,
-  fallback,
-  big = false,
-}: {
-  readonly id: IconId;
+export type IconProps = IconRef & {
   readonly fallback?: string;
   /** Two logical px per icon px (the chest and the relics of M3-12, like the ×2 portraits): still whole px. */
   readonly big?: boolean;
-}) {
-  const atlas = useIconAtlas(id);
+};
+
+export const Icon = memo(function Icon(props: IconProps) {
+  const { id, fallback, big = false } = props;
+  const atlas = useIconAtlas(props);
   const snapRef = useDeviceSnap([atlas]);
   const box = big ? [styles.icon, styles.big].join(' ') : styles.icon;
   if (atlas === 'loading') return <span className={box} aria-hidden="true" data-icon={id} />;
