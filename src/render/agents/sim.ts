@@ -146,6 +146,11 @@ export interface AgentContext {
   readonly lessMotion?: boolean | undefined;
   /** The heroes as the scene shows them (M4-15, core `heroesSceneView` via the bridge); absent = no game: none. */
   readonly heroes?: HeroesScene | undefined;
+  /**
+   * The fair day runs (M8-14, the bridge's `fairRunning`): by day the household's fair-goers (`Agent.fair`) gather at
+   * their crowd spots. Absent = no fair (no game).
+   */
+  readonly fair?: boolean | undefined;
 }
 
 /**
@@ -240,6 +245,7 @@ const RANK_ANIM: Readonly<Record<DrillPhase, CossackAnim | 'idle'>> = {
 
 /** What an arriving walk turns into. */
 type Errand =
+  | 'fair'
   | 'build'
   | 'rest'
   | 'work'
@@ -336,6 +342,8 @@ export interface Agent {
   alpha: number;
   /** Where this villager greets a returning squad (px beside the Sich's threshold, facing); `null` = not greeting. */
   cheer: { readonly dx: number; readonly facing: 1 | -1 } | null;
+  /** This villager's spot in the fair day's crowd (M8-14; the first non-sellers by household order); `null` = none. */
+  readonly fair: Spot | null;
   /** The scaffold this villager is building at (M2-29 D): the node it stands by and px beside it; `null` = none. */
   crew: { readonly building: NodeBuilding; readonly at: string; readonly dx: number; readonly facing: 1 | -1 } | null;
   /** The last node reached. */
@@ -632,6 +640,10 @@ function arrive(ctx: AgentContext, pool: AgentPool, agent: Agent, then: Errand, 
   const node = nodeOf(pool.graph, agent.at);
   if (then === 'work' && day && node.work !== undefined && nodeOpen(ctx, node)) {
     setActivity(agent, { kind: 'work', ticksLeft: span(agent, VILLAGER_DAY.workS), anim: node.work, spot: node.id });
+  } else if (then === 'fair' && day && agent.fair) {
+    // At the fair (M8-14): facing the stalls or a neighbour, talking while the fair day lasts.
+    agent.facing = agent.fair.facing;
+    setActivity(agent, { kind: 'chat', ticksLeft: span(agent, VILLAGER_DAY.chatS) });
   } else if (then === 'chat' && day) {
     faceSpot(agent);
     setActivity(agent, { kind: 'chat', ticksLeft: span(agent, VILLAGER_DAY.chatS) });
@@ -688,6 +700,11 @@ function plan(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: VillagerS
     goTo(ctx, pool, agent, night.at, night.then, night.dx, t);
     return;
   }
+  const fair = fairSpot(ctx, pool, agent);
+  if (fair) {
+    goTo(ctx, pool, agent, fair.at, 'fair', fair.dx, t);
+    return;
+  }
   // Nobody works a building still under its scaffold (its builders do): the level is bought, the work starts after.
   const work = pick(
     agent,
@@ -697,8 +714,19 @@ function plan(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: VillagerS
   else chat(ctx, pool, agent, spawn, t);
 }
 
+/** This villager's crowd spot while the fair day runs by day and the fair stands (M8-14); else `null`. */
+const fairSpot = (ctx: AgentContext, pool: AgentPool, agent: Agent): Spot | null =>
+  agent.fair && ctx.fair === true && workingHours(ctx.minutes) && spotOpen(ctx, pool.graph, agent.fair)
+    ? agent.fair
+    : null;
+
 /** Off to talk at one of its open chat spots (another than where it stands, when it has one); else a pause. */
 function chat(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: VillagerSpawn, t: number): void {
+  const fair = fairSpot(ctx, pool, agent);
+  if (fair) {
+    goTo(ctx, pool, agent, fair.at, 'fair', fair.dx, t);
+    return;
+  }
   const open = openOf(ctx, pool.graph, spawn.chat).filter((id) => !crowded(pool, nodeOf(pool.graph, id)));
   const away = open.filter((id) => id !== agent.at);
   const target = pick(agent, away.length > 0 ? away : open);
@@ -794,6 +822,8 @@ function villagerTick(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: V
       return;
     }
     case 'chat':
+      // At its crowd spot while the fair day lasts: the talk goes on (M8-14).
+      if (day && a.ticksLeft <= 0 && fairSpot(ctx, pool, agent)?.at === agent.at) a.ticksLeft = span(agent, VILLAGER_DAY.chatS);
       if (!day || a.ticksLeft <= 0) rest(agent, span(agent, VILLAGER_DAY.idleS));
       else {
         a.ticksLeft -= 1;
@@ -942,6 +972,7 @@ function misplaced(ctx: AgentContext, graph: PathGraph, agent: Agent, spawn: Cos
     haunt: 'rest',
     work: 'work',
     chat: 'chat',
+    fair: 'chat',
     leave: 'absent',
     build: 'build',
     unload: 'unload',
@@ -2083,6 +2114,12 @@ function place(ctx: AgentContext, pool: AgentPool, agent: Agent): void {
     arrive(ctx, pool, agent, n.then, pool.ticks);
     return;
   }
+  const fair = fairSpot(ctx, pool, agent);
+  if (fair) {
+    at(fair.at, fair.dx);
+    arrive(ctx, pool, agent, 'fair', pool.ticks);
+    return;
+  }
   const work = pick(agent, openOf(ctx, graph, spawn.work));
   const talk = work === undefined ? pick(agent, openOf(ctx, graph, spawn.chat)) : undefined;
   if (work !== undefined) {
@@ -2120,8 +2157,12 @@ export function createAgents(
   seed: number,
   ctx: AgentContext = NOON,
   raid: RaidRoute | null = null,
+  crowd: readonly Spot[] = [],
 ): AgentPool {
   checkGraph(graph);
+  // The fair day's crowd (M8-14): one spot each to the first villagers in household order who do not sell there.
+  const fairAt = crowd[0] ? nodeOf(graph, crowd[0].at).building : undefined;
+  let goers = 0;
   const used: Record<AgentRole, number> = { villager: 0, cossack: 0, visitor: 0, cart: 0, hero: 0 };
   const pool: AgentPool = {
     graph,
@@ -2173,6 +2214,12 @@ export function createAgents(
       file: -1,
       alpha: 1,
       cheer: null,
+      fair:
+        spawn.routine === 'villager' &&
+        fairAt !== undefined &&
+        !spawn.work.some((w) => nodeOf(graph, w).building === fairAt)
+          ? (crowd[goers++] ?? null)
+          : null,
       at: home.id,
       goal: -1,
       x: home.x,

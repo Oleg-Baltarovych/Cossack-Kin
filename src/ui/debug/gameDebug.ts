@@ -17,12 +17,20 @@
 //                     storms weathered, ≈ 1.2e13 ducats earned (≈ 55 regalia on a move); its beats seen
 //   ?state=moved      — the legacy tree with regalia to spend (M5-16): `bloom` moved on by the real `resettle` — land 2
 //                     fresh, ≈ 55 regalia, Khortytsia a land of the kin; land 2's first beat seen
-//   ?land=<id>        — the land of `fresh`, `rich` and `tiers` (M5-14: `state=tiers&land=velykyi-luh`); others ignore it
+//   ?state=festive    — the M8-14 scene (land from `?land=`): the showcase village with the starter pack and a basket
+//                     bought, the land's cosmetic set bought, everything of the land worn, the third raid slot bought;
+//                     squads 1–2 back with their chests, squad 3 away and hurried (back ≈ 1 min after `now`), the fair
+//                     day running (real `grantPurchase`/`buyCosmetic`/`buySink`/`equipCosmetic`/`adReward` actions)
+//   ?state=starter    — the same village (land from `?land=`) with only the starter pack bought and worn
+//   ?land=<id>        — the land of `fresh`, `rich`, `tiers`, `festive` and `starter` (M5-14: `state=tiers&land=velykyi-luh`);
+//                     others ignore it
 //   ?freeze           — the game clock stands still (no loop) at FROZEN_NOW, so numbers and the wind are fixed
 //   ?seed=<n>         — the game seed (the same param seeds the cosmetic RNG)
 //   ?lang=uk|en       — the starting language
 //   ?ui=0             — no DOM UI: world-only screenshots (the e2e helper adds it unless a test asks for ui=1)
 import { BLOOM, TIER_LEVELS } from '../../content/economy.ts';
+import { COSMETICS } from '../../content/monetization.ts';
+import { COSMETIC_SETS } from '../../content/products.ts';
 import { applyAny } from '../../core/action-groups.ts';
 import type { Action } from '../../core/actions.ts';
 import { applyPrestige } from '../../core/systems/prestige.ts';
@@ -70,6 +78,8 @@ export const PRESETS = [
   'moved',
   'daily',
   'return2',
+  'festive',
+  'starter',
 ] as const;
 export type Preset = (typeof PRESETS)[number];
 
@@ -439,6 +449,44 @@ function withDaily(seed: number, now: number): GameState {
   return advance(s, now).state;
 }
 
+/**
+ * `?state=festive` / `?state=starter` (M8-14): the showcase village of `land` played on for an afternoon. `starter`:
+ * the starter pack bought and both its pieces worn. `festive`: also a basket of pysanky, the land's own set and the
+ * third raid slot bought; the starter рушник and the land's banner and overlays worn; squads 1–2 back from 5-min
+ * scoutings (two chests on the maidan), squad 3 sent `hurryMin` + 1 before `now` and hurried `hurryMin` before
+ * (back ≈ 1 min after `now`, live); the fair day started `fairMin` before `now`. Ads come with `proof: 'rewarded'`, as
+ * the platform sends them after the SDK's reward.
+ */
+export const FESTIVE_PRESET = { backMin: 10, fairMin: 5, hurryMin: 1 } as const;
+
+function withFestive(preset: 'festive' | 'starter', seed: number, now: number, land: VillageId): GameState {
+  const start = now - 60 * MIN_MS;
+  let s = played(showcase(inLand(createInitialState({ seed, now: start }), land)));
+  const step = (action: Action, at: number): void => {
+    const r = applyAny(s, action, at);
+    if (r.events.some((e) => e.type === 'ActionRejected'))
+      throw new Error(`state=${preset}: ${action.type} refused (${JSON.stringify(r.events)})`);
+    s = r.state;
+  };
+  step({ type: 'grantPurchase', productId: 'starter', tokenHash: `preset-starter-${String(seed)}`, acknowledged: false }, start);
+  step({ type: 'equipCosmetic', slot: 'house', id: 'starter.rushnyk' }, start);
+  if (preset === 'starter') {
+    step({ type: 'equipCosmetic', slot: 'banner', id: 'starter.banner' }, start);
+    return advance(s, now).state;
+  }
+  step({ type: 'grantPurchase', productId: 'basketL', tokenHash: `preset-basket-${String(seed)}`, acknowledged: false }, start);
+  step({ type: 'buyCosmetic', set: land }, start);
+  for (const id of COSMETIC_SETS[land].items) step({ type: 'equipCosmetic', slot: COSMETICS[id].slot, id }, start);
+  step({ type: 'buySink', id: 'raidSlot' }, start);
+  step({ type: 'startRaid', slot: 0, tier: 'm5' }, now - FESTIVE_PRESET.backMin * MIN_MS);
+  step({ type: 'startRaid', slot: 1, tier: 'm5' }, now - FESTIVE_PRESET.backMin * MIN_MS + MIN_MS);
+  step({ type: 'adReward', placement: 'fair', proof: 'rewarded' }, now - FESTIVE_PRESET.fairMin * MIN_MS);
+  const hurryAt = now - FESTIVE_PRESET.hurryMin * MIN_MS;
+  step({ type: 'startRaid', slot: 2, tier: 'm5' }, hurryAt - MIN_MS);
+  step({ type: 'adReward', placement: 'raidHurry', ref: 2, proof: 'rewarded' }, hurryAt);
+  return advance(s, now).state;
+}
+
 /** `?state=bloom` (M5-15): land 1 at its Bloom (the Bloom's own levels, the land's storm goal), the lifetime it earned. */
 export const BLOOM_PRESET = { lifetimeDucats: 1.2e13, ducats: 4e9, glory: 6e4 } as const;
 
@@ -557,6 +605,7 @@ export function presetState(
   if (preset === 'away') return applyOffline(presetState('mid', seed, now - AWAY_MS), now).state;
   if (preset === 'daily') return withDaily(seed, now);
   if (preset === 'return2') return applyOffline(withDaily(seed, now - AWAY_MS), now).state;
+  if (preset === 'festive' || preset === 'starter') return withFestive(preset, seed, now, land);
   const any = createInitialState({ seed, now });
   const s = preset === 'fresh' || preset === 'rich' || preset === 'tiers' ? inLand(any, land) : any;
   if (preset === 'fresh') return s;

@@ -94,7 +94,7 @@ describe('M3-14 a squad leaves', () => {
     const bearer = frames.flat().filter((p) => p.sprite === 'khorunzhyi.a');
     expect(bearer.length).toBeGreaterThan(0);
     expect(bearer.some((p) => p.anim === 'march')).toBe(true);
-    expect(squadPhases(pool)).toEqual(['away', 'home']);
+    expect(squadPhases(pool)).toEqual(['away', 'home', 'home']);
     const last = frames[frames.length - 1] ?? [];
     expect(last.some((p) => p.sprite === 'khorunzhyi.a' || p.sprite === 'otaman.a')).toBe(false);
   });
@@ -122,7 +122,7 @@ describe('M3-14 a squad leaves', () => {
     const pool = make([idle, idle]);
     const frames = run(pool, 60, ctxOf([idle, away(true)]));
     expect(frames.flat().some((p) => p.sprite === 'khorunzhyi.a')).toBe(true);
-    expect(squadPhases(pool)).toEqual(['home', 'away']);
+    expect(squadPhases(pool)).toEqual(['home', 'away', 'home']);
     // In every frame, far from the gate (his stand before the ranks), never fading.
     for (const f of frames) {
       const otaman = f.find((p) => p.sprite === 'otaman.a');
@@ -205,7 +205,7 @@ describe('M3-14 a squad returns', () => {
     // Then back to their duties: no banner, no carriers.
     const last = frames[frames.length - 1] ?? [];
     expect(last.some((p) => p.sprite === 'khorunzhyi.a' || p.sprite === 'nosii.a')).toBe(false);
-    expect(squadPhases(pool)).toEqual(['home', 'home']);
+    expect(squadPhases(pool)).toEqual(['home', 'home', 'home']);
   });
 
   it('a claim during the parade (in or halt) leaves no chest on the maidan', () => {
@@ -219,7 +219,7 @@ describe('M3-14 a squad returns', () => {
         frames[frames.length - 1]?.some((p) => p.sprite === CHEST_SPRITE),
         at,
       ).toBe(false);
-      expect(squadPhases(pool)).toEqual(['home', 'home']);
+      expect(squadPhases(pool)).toEqual(['home', 'home', 'home']);
     }
   });
 
@@ -229,7 +229,7 @@ describe('M3-14 a squad returns', () => {
     run(pool, 3, ctxOf([back(true), idle]));
     expect(squadPhases(pool)[0]).toBe('in');
     const frames = run(pool, 1, ctxOf([idle, idle]));
-    expect(squadPhases(pool)).toEqual(['home', 'home']);
+    expect(squadPhases(pool)).toEqual(['home', 'home', 'home']);
     expect(frames.flat().some((p) => p.sprite === 'nosii.a' || p.sprite === 'khorunzhyi.a')).toBe(false);
   });
 

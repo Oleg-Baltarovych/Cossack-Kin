@@ -12,11 +12,12 @@ import { SICH_BUILDING_IDS, type SichBuildingId } from '../sich.ts';
 import type { VariantPlot } from '../variants.ts';
 import type { BuildingId } from '../lands.ts';
 import type { CosmeticId } from '../monetization.ts';
-import type { AgentSpawn, PathGraph, RaidRoute, ZonePaths } from '../agents.ts';
+import type { AgentSpawn, PathGraph, RaidRoute, Spot, ZonePaths } from '../agents.ts';
 import {
   FARM_PATHS,
   KHORTYTSIA_AGENTS,
   KHORTYTSIA_LINKS,
+  FAIR_CROWD,
   KHORTYTSIA_RAID,
   SICH_PATHS,
   SUBURB_PATHS,
@@ -205,7 +206,8 @@ export interface Prop {
     | 'sorrel.b'
     | 'kurgan'
     | LuhSprite
-    | CosmeticSprite;
+    | CosmeticSprite
+    | FairGarlandSprite;
   /** Pivot (bottom-centre of the ground row the prop stands on), world x. */
   readonly x: number;
   /** Pivot y below the horizon; also the Y-sort key. */
@@ -248,6 +250,9 @@ export interface SmokeVent {
 /** Tier numbers of the farm generators' variants (`field.t1` … `field.t6`). */
 type TierNo = 1 | 2 | 3 | 4 | 5 | 6;
 type SichTierNo = 1 | 2 | 3 | 4;
+
+/** The fair day's garlands (plan M8-14, generator `fair-garland`): land 1's tall ones, land 2's low ones. */
+export type FairGarlandSprite = `fair-garland.${'short' | 'long' | 'low-short' | 'low-long'}`;
 
 /** The shop's cosmetic sprites (plan M8-13; placed by `KHORTYTSIA_COSMETIC_ART` / `LUH_COSMETIC_ART`). */
 export type CosmeticSprite =
@@ -547,6 +552,8 @@ export interface ZoneScene {
   readonly fireflies?: FireflyArea;
   /** Boats on the zone's stretch of the river; absent = none. */
   readonly boats?: readonly Boat[];
+  /** The fair day on this zone's fair (M8-14); absent = none here. */
+  readonly fair?: FairDay;
   /**
    * Haze band over the ground under the horizon (ART-08). Off where the near scene stands right at the horizon (the
    * Sich's rampart is near, not far meadow).
@@ -602,6 +609,16 @@ export interface NetSpot {
   readonly ground: number;
 }
 
+/**
+ * The fair day on the scene (plan M8-14, SPEC §4.3): while it runs (render reads `boosts.fairUntil`) the garlands of the
+ * fair building's tier stand over its stalls (a tier table like the building's own, never in `props`), and by day the
+ * first villagers of the household who do not sell there gather at the `crowd` spots, one each, and talk.
+ */
+export interface FairDay {
+  readonly garlands: TierSprite;
+  readonly crowd: readonly Spot[];
+}
+
 /** The whole settlement as one continuous world (plan M2-01, §0 «Неперервний світ»): world x everywhere. */
 export interface WorldLayout {
   /** World width in logical px (the camera's range). */
@@ -630,6 +647,8 @@ export interface WorldLayout {
   readonly farPlanes: readonly FarPlane[];
   /** The net slots' stakes on the water, by slot (land 2, M5-14); absent = a land without nets. */
   readonly nets?: readonly NetSpot[];
+  /** The fair day's garlands and crowd (M8-14), world x; `null` = a land without a fair on the scene. */
+  readonly fair: FairDay | null;
 }
 
 /** Bees over the hives: 4 frames @ 8 fps (SPEC §6.5 idle animation), in front of the hives, by day only. */
@@ -1143,6 +1162,33 @@ const FAIR: TierSprite = {
   ],
 };
 
+/** A fair-day garland (M8-14): behind the stalls (`GARLAND_DGROUND`), its flags fluttering at the wind's rate. */
+const GARLAND_DGROUND = -10;
+export const garland = (sprite: FairGarlandSprite, dx: number, dground = GARLAND_DGROUND): TierPart => ({
+  sprite,
+  dx,
+  dground,
+  shadow: false,
+  animate: { kind: 'cycle', frames: 4, fps: 'wind' },
+});
+/**
+ * The fair day's garlands over the fair by tier (M8-14): strung between two posts behind the stalls, spanning the
+ * stall row of each tier (I one stall, II–IV two, V–VI three), clear of the shop.
+ */
+const FAIR_GARLANDS: TierSprite = {
+  building: 'fair',
+  x: FAIR.x,
+  ground: FAIR.ground,
+  tiers: [
+    { parts: [garland('fair-garland.short', 0)] },
+    { parts: [garland('fair-garland.long', 4)] },
+    { parts: [garland('fair-garland.long', 4)] },
+    { parts: [garland('fair-garland.long', 5)] },
+    { parts: [garland('fair-garland.long', 20)] },
+    { parts: [garland('fair-garland.long', 16)] },
+  ],
+};
+
 /**
  * The suburb (передмістя, SPEC §3.0, ART-BIBLE §6; plan M2-08): the trade street between the khutir and the Sich. The
  * farm's meadow and grass run on; the path becomes the suburb road (hoofprints, straw: same ruts, clean seams) and the
@@ -1164,6 +1210,7 @@ const SUBURB_VARIANTS: readonly Prop[] = [
 ];
 
 export const KHORTYTSIA_SUBURB: ZoneScene = {
+  fair: { garlands: FAIR_GARLANDS, crowd: FAIR_CROWD },
   // A fisherman's dugout out on the river behind the tavern, swinging on the stream.
   boats: [{ sprite: 'boat.b', x: 132, ground: 15, drift: 6 }],
   width: 384,
@@ -1730,6 +1777,10 @@ export function composeWorld(
     fireflies: placed.flatMap(({ scene, x0: z }) =>
       scene.fireflies ? [{ ...scene.fireflies, x0: scene.fireflies.x0 + z, x1: scene.fireflies.x1 + z }] : [],
     ),
+    fair:
+      placed.flatMap(({ scene, x0: z }) =>
+        scene.fair ? [{ ...scene.fair, garlands: { ...scene.fair.garlands, x: scene.fair.garlands.x + z } }] : [],
+      )[0] ?? null,
   };
 }
 

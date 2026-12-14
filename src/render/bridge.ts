@@ -13,6 +13,9 @@
 // change came with an absence (`OfflineApplied`: the squad is simply home, its chest on the maidan, Q14).
 // M4-15: the heroes (`heroesSceneView`) the same way — one who came is `live` (walks out of his door) only when his
 // `HeroJoined` came in the batch with no absence and no replaced state; else he is simply at his place.
+// M8-14: the fair day (`FairStarted`/`FairEnded`, read as `boosts.fairUntil` against the state's clock) and the
+// cosmetics worn (`CosmeticChanged`, `shop.equipped`) go into the scene on any event, like the tiers. `RaidHurried`
+// needs nothing of its own: the squad stays away until `advance` returns the raid at its new `returnAt`.
 import { HERO_IDS } from '../content/heroes.ts';
 import { SHAKE } from '../content/juice.ts';
 import { heroesSceneView } from '../core/culture-selectors.ts';
@@ -24,6 +27,7 @@ import type { GameStore } from '../core/store.ts';
 import { windLevelOf } from '../core/systems/village-mechanics/wind.ts';
 import { netSlotView, netsView } from '../core/kray-selectors.ts';
 import { NETS } from '../content/villages/velykyi-luh.ts';
+import { fairRunning, wornCosmetics } from '../core/scene-selectors.ts';
 import type { HeroesScene, HeroScene, SquadScene } from './agents/sim.ts';
 import type { WorldApp, WorldTap } from './App.ts';
 import { WIND_STRENGTH } from './atmosphere/config.ts';
@@ -70,6 +74,8 @@ export function sceneOf(
     cossacks: people.cossacks,
     villagers: people.villagers,
     cartPeriodS: people.cartPeriodS,
+    fair: fairRunning(state),
+    worn: wornCosmetics(state),
   };
 }
 
@@ -167,6 +173,8 @@ export function connectWorld(
       next.raids === scene.raids &&
       next.heroes === scene.heroes &&
       next.water === scene.water &&
+      next.fair === scene.fair &&
+      sameList(next.worn, scene.worn) &&
       sameList(next.nets, scene.nets) &&
       sameRecord(next.tiers, scene.tiers) &&
       sameRecord(next.variants, scene.variants)

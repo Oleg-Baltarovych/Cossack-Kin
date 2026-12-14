@@ -27,6 +27,7 @@ import { createGrading, gradeCycle, loadLuts } from './atmosphere/grading.ts';
 import { createLightMap } from './lightMap.ts';
 import { frame, frameLookup, loadAtlases, unloadAtlases, type Atlases } from './atlases.ts';
 import type { LandWorld } from './world.ts';
+import { worldPieces } from './pieces.ts';
 import { framedY, layerOffset, levelView, revealY, skyShift, split } from './camera.ts';
 import { skyPixel } from './atmosphere/skyPaint.ts';
 import {
@@ -288,6 +289,8 @@ export async function createWorldApp(
       graded.destroy();
     });
     const layout = land.layout;
+    // The world's conditional pieces (M8-14): the cosmetics it can wear and the fair day's garlands.
+    const pieces = worldPieces(layout, land.worn);
     // One seed for the cosmetic RNG and the agents (`?seed` in dev/test, else random): frozen frames repeat.
     const seed = settings.seed ?? Math.floor(Math.random() * 2 ** 32);
     /**
@@ -302,7 +305,7 @@ export async function createWorldApp(
     // once per world: a resize (`applyViewport`) only re-lays the layers and never touches the driver, so nobody
     // jumps; a move to another land (M5-14) tears the whole app down and builds the next land's.
     const agents = createAgentDriver(
-      (ctx) => createAgents(layout.paths, layout.agents, AGENT_BUDGET, seed, ctx, layout.raid),
+      (ctx) => createAgents(layout.paths, layout.agents, AGENT_BUDGET, seed, ctx, layout.raid, layout.fair?.crowd),
       stepCap(settings.frozenAt !== null),
     );
     /** The agents' context, rewritten in place each frame (the pool reads it during `advance`, never keeps it). */
@@ -317,6 +320,7 @@ export async function createWorldApp(
       raids: undefined,
       lessMotion,
       heroes: undefined,
+      fair: undefined,
     };
     // The visitors' timetable (M2-21): the core's, on the game's seed and time, read through the scene's feed.
     const visits = createVisitClock(settings.frozenAt !== null);
@@ -333,6 +337,7 @@ export async function createWorldApp(
       frame: findFrame,
       quality: settings.quality ?? AUTO_QUALITY.start,
       lessMotion: stillNow,
+      pieces,
       swatch: __CK_DEBUG__ && !settings.noSwatch ? frame(atlases, 'debug', 'swatch/idle/00') : undefined,
     });
     disposers.push(() => {
@@ -348,6 +353,7 @@ export async function createWorldApp(
     const layers = createWorldLayers({
       figures,
       outlines,
+      pieces,
       layout,
       frame: sceneFrame,
       weather: settings.weather,
@@ -557,6 +563,7 @@ export async function createWorldApp(
       agentCtx.builds = build.scaffolds();
       agentCtx.raids = scene.raids;
       agentCtx.heroes = scene.heroes;
+      agentCtx.fair = scene.fair;
       agentCtx.lessMotion = lessMotion;
       agents.advance(seconds, agentCtx);
       // A finished work spell sparks a glint over the worker (M2-18, decoration only — never the coin; at most

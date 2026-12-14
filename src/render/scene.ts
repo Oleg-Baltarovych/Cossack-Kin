@@ -5,6 +5,7 @@
 import { isVariantPlot } from '../content/variants.ts';
 import type { Plot, PlotBuilding } from '../content/villages/khortytsia.layout.ts';
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
+import type { CosmeticId } from '../content/monetization.ts';
 import type { WaterLevel } from '../content/villages/velykyi-luh.ts';
 import { WIND } from './atmosphere/config.ts';
 import type { HeroesScene, SquadScene } from './agents/sim.ts';
@@ -52,6 +53,16 @@ export interface SceneState {
    * then (M5-07), and the scene never hints at more. Absent = none.
    */
   readonly nets?: readonly NetLook[];
+  /**
+   * The fair day runs (M8-14, core `fairRunning`): the garlands over the fair building and, by day, its crowd. Absent =
+   * no fair (no game).
+   */
+  readonly fair?: boolean;
+  /**
+   * The cosmetics worn (M8-14, core `wornCosmetics`, sorted); the world shows those it has art for (render/pieces.ts).
+   * Absent = none (no game).
+   */
+  readonly worn?: readonly CosmeticId[];
   /**
    * Buildings popping in right now (plan M2-12, Q5): their props are drawn at this scale about their pivots, in whole
    * px. Set by render/fx/build.ts for one frame at a time, never by the bridge.

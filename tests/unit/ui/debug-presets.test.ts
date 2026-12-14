@@ -5,6 +5,9 @@ import { levelOf as levelOfBuilding } from '../../../src/core/levels.ts';
 import { describe, expect, it } from 'vitest';
 import { TIER_LEVELS } from '../../../src/content/economy.ts';
 import type { QuestGoal } from '../../../src/content/quests.ts';
+import { COSMETIC_SETS } from '../../../src/content/products.ts';
+import { RAID_TIERS } from '../../../src/content/raids.ts';
+import { fairRunning, wornCosmetics } from '../../../src/core/scene-selectors.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
 import { maxCossacks, sichUnlocked } from '../../../src/core/modifiers.ts';
@@ -27,7 +30,12 @@ const CASES: readonly Case[] = PRESETS.flatMap((p: Preset): Case[] =>
         `tiers@${String(n)}`,
         presetState(p, 1, FROZEN_NOW, n),
       ])
-    : [[p, presetState(p, 1, FROZEN_NOW)]],
+    : p === 'festive' || p === 'starter'
+      ? [
+          [p, presetState(p, 1, FROZEN_NOW)],
+          [`${p}@luh`, presetState(p, 1, FROZEN_NOW, TIER_LEVELS.farm.length, 'velykyi-luh')],
+        ]
+      : [[p, presetState(p, 1, FROZEN_NOW)]],
 );
 
 describe.each(CASES)('debug preset %s is a state play can reach (M2-30)', (name, s) => {
@@ -141,5 +149,27 @@ describe('state=culture (M4-12): every hero come, a few nodes learned — on eve
     expect(s.culture['music.dumy']).toBe(2);
     expect(s.culture['customs.vechornytsi']).toBe(1);
     expect(s.time.lastSeen).toBe(FROZEN_NOW);
+  });
+});
+
+describe('state=festive / state=starter (M8-14): the shop scene, bought and worn by play', () => {
+  it.each(['khortytsia', 'velykyi-luh'] as const)('%s festive: every land cosmetic worn, fair on, squad 3 hurried', (land) => {
+    const s = presetState('festive', 1, FROZEN_NOW, TIER_LEVELS.farm.length, land);
+    expect(s.village.id).toBe(land);
+    expect(wornCosmetics(s)).toEqual([...COSMETIC_SETS[land].items, 'starter.rushnyk'].sort());
+    expect(fairRunning(s)).toBe(true);
+    const [a, b, c] = s.raids.slots;
+    expect([a?.kind, b?.kind, c?.kind]).toEqual(['returned', 'returned', 'running']);
+    // Hurried: back sooner than the tier's own time from its start, and still on the road at `now`.
+    const run = c?.kind === 'running' ? c.raid : null;
+    const m5 = RAID_TIERS.find((t) => t.id === 'm5');
+    expect(run?.returnAt).toBeGreaterThan(FROZEN_NOW);
+    expect((run?.returnAt ?? 0) - (run?.startedAt ?? 0)).toBeLessThan((m5?.durationSec ?? 0) * 1000);
+    expect(s.time.lastSeen).toBe(FROZEN_NOW);
+  });
+  it.each(['khortytsia', 'velykyi-luh'] as const)('%s starter: only the starter pack worn, no fair', (land) => {
+    const s = presetState('starter', 1, FROZEN_NOW, TIER_LEVELS.farm.length, land);
+    expect(wornCosmetics(s)).toEqual(['starter.banner', 'starter.rushnyk']);
+    expect(fairRunning(s)).toBe(false);
   });
 });

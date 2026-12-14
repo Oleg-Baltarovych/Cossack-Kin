@@ -2,7 +2,8 @@
 // in the render chunk as before (its frames byte for byte); every other land's layout is its own lazy chunk, imported
 // only when a game in that land starts the world (a land-1 player never downloads land 2's world).
 import type { VillageId } from '../content/lands.ts';
-import { KHORTYTSIA_WORLD, type WorldLayout } from '../content/villages/khortytsia.layout.ts';
+import { KHORTYTSIA_COSMETIC_ART, KHORTYTSIA_WORLD, type WorldLayout } from '../content/villages/khortytsia.layout.ts';
+import type { WornArt } from './pieces.ts';
 import { WORLD_ATLASES } from './atlases.ts';
 
 export interface LandWorld {
@@ -10,6 +11,8 @@ export interface LandWorld {
   readonly layout: WorldLayout;
   /** The atlases the world loads (render/atlases.ts `loadAtlases`); released with the world. */
   readonly atlases: readonly string[];
+  /** What the world can wear (M8-14): the land's cosmetic set and the starter set, each by its `CosmeticArt`. */
+  readonly worn: WornArt;
 }
 
 /**
@@ -26,10 +29,10 @@ export const LAND_ATLASES: Readonly<Record<VillageId, readonly string[]>> = {
 export async function worldOf(land: VillageId): Promise<LandWorld> {
   switch (land) {
     case 'khortytsia':
-      return { land, layout: KHORTYTSIA_WORLD, atlases: LAND_ATLASES[land] };
+      return { land, layout: KHORTYTSIA_WORLD, atlases: LAND_ATLASES[land], worn: KHORTYTSIA_COSMETIC_ART };
     case 'velykyi-luh': {
-      const { LUH_WORLD } = await import('../content/villages/velykyi-luh.layout.ts');
-      return { land, layout: LUH_WORLD, atlases: LAND_ATLASES[land] };
+      const { LUH_WORLD, LUH_WORN } = await import('../content/villages/velykyi-luh.layout.ts');
+      return { land, layout: LUH_WORLD, atlases: LAND_ATLASES[land], worn: LUH_WORN };
     }
   }
 }

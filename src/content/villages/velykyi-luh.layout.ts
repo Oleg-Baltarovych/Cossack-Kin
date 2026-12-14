@@ -16,7 +16,9 @@ import {
   composeWorld,
   cosmeticPart,
   festiveBanner,
+  garland,
   GATE_BANNER,
+  KHORTYTSIA_COSMETIC_ART,
   KHORTYTSIA_SICH,
   OVERLAY_Z,
   isTierSprite,
@@ -32,6 +34,7 @@ import {
   type ZoneScene,
 } from './khortytsia.layout.ts';
 import {
+  FAIR_CROWD,
   FARM_PATHS,
   KHORTYTSIA_AGENTS,
   KHORTYTSIA_LINKS,
@@ -306,6 +309,16 @@ export const LUH_COSMETIC_ART = {
     })),
   },
 } as const satisfies Partial<Record<CosmeticId, CosmeticArt>>;
+/**
+ * What land 2's world can wear (M8-14, rendered from `shop.equipped`): its own set and the starter set, which is worn
+ * in every land (its sprites are in the `khortytsia` atlas, which land 2 loads). A banner swaps the land's own Sich
+ * banner (`luh-banner`) whichever land's stem its descriptor names. Land 1's set is not shown here.
+ */
+export const LUH_WORN = {
+  'starter.rushnyk': KHORTYTSIA_COSMETIC_ART['starter.rushnyk'],
+  'starter.banner': KHORTYTSIA_COSMETIC_ART['starter.banner'],
+  ...LUH_COSMETIC_ART,
+} as const satisfies Partial<Record<CosmeticId, CosmeticArt>>;
 const VANE_LIFT = 30;
 const CATTLE_GATE_LIFT = 16;
 
@@ -390,6 +403,21 @@ const FISHMARKET: TierSprite = {
   x: 150,
   ground: 236,
   tiers: tiers6((i) => [base('fishmarket', i), ...(i === 5 ? [gilt('scales', FISHMARKET_SCALES[i] ?? -8, 12)] : [])]),
+};
+/** The fair day's garlands over the fish market by tier (M8-14): low, over the stall row, clear of the fish store. */
+const GARLAND_DGROUND = -8;
+const FISHMARKET_GARLANDS: TierSprite = {
+  building: 'fishmarket',
+  x: FISHMARKET.x,
+  ground: FISHMARKET.ground,
+  tiers: [
+    { parts: [garland('fair-garland.low-short', 0, GARLAND_DGROUND)] },
+    { parts: [garland('fair-garland.low-short', 2, GARLAND_DGROUND)] },
+    { parts: [garland('fair-garland.low-short', 15, GARLAND_DGROUND)] },
+    { parts: [garland('fair-garland.low-short', 15, GARLAND_DGROUND)] },
+    { parts: [garland('fair-garland.low-long', 22, GARLAND_DGROUND)] },
+    { parts: [garland('fair-garland.low-long', 22, GARLAND_DGROUND)] },
+  ],
 };
 /** Човнярня on the smithy's plot: the boat vane on its canopy at V–VI. */
 const BOATYARD: TierSprite = {
@@ -487,6 +515,7 @@ export const LUH_SUBURB: ZoneScene = {
   ).map(inFlood),
   foreground: LUH_FOREGROUND([40, 190, 320]),
   paths: luhPaths(SUBURB_PATHS),
+  fair: { garlands: FISHMARKET_GARLANDS, crowd: FAIR_CROWD },
   puddles: [
     { x: 40, ground: 144, w: 10 },
     { x: 205, ground: 150, w: 12 },

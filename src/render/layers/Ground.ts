@@ -9,6 +9,7 @@ import {
   GROUND_TILE,
   type BandPlot,
   type GroundTile,
+  type Prop,
   type WorldLayout,
 } from '../../content/villages/khortytsia.layout.ts';
 import { cullByX } from '../cull.ts';
@@ -27,6 +28,7 @@ import { rampColor } from '../palette.ts';
 import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import { popSize } from '../fx/construction.ts';
 import { plotShown } from '../scene.ts';
+import { bannerSwapped, pieceShown, type ScenePiece, type WorldPieces } from '../pieces.ts';
 import type { VisualTiers } from '../../core/selectors.ts';
 import type { WaterLevel } from '../../content/villages/velykyi-luh.ts';
 import { cloudShadowLevel, emissiveLevel, keyLevel } from '../atmosphere/emissive.ts';
@@ -64,6 +66,8 @@ export interface GroundLayerOptions {
   readonly outlines?: Outlines | undefined;
   /** Where each agent's figure is drawn, by agent id (M4-15a: the light map lights each figure as a whole). */
   readonly figures?: Map<number, Figure> | undefined;
+  /** The world's conditional pieces (M8-14: cosmetics worn, the fair's garlands), drawn after the layout's props. */
+  readonly pieces?: WorldPieces | undefined;
 }
 
 /** An agent's sprites in the props: the body and a bearer's корогва (the light map copies their silhouettes). */
@@ -187,6 +191,7 @@ export function createGroundLayer({
   quality,
   outlines,
   figures,
+  pieces,
 }: GroundLayerOptions): WorldLayer {
   return createLayer('ground', PARALLAX, (container) => {
     const tiles = new Container({ label: 'ground-tiles' });
@@ -221,7 +226,8 @@ export function createGroundLayer({
 
     const frameList = (stem: string, anim: string, count: number): Texture[] =>
       Array.from({ length: count }, (_, i) => frame(`${stem}/${anim}/${String(i).padStart(2, '0')}`));
-    const placed = layout.props.map((p) => {
+    // The layout's props, then the conditional pieces (M8-14) after them: nothing older moves in the draw order.
+    const make = (p: Prop, piece: ScenePiece | null) => {
       const names = propFrames(p.sprite);
       // Animated props cycle (windmill sails) or sway (trees) over `<sprite>/idle/NN` frames; others show frame 00.
       const count = p.animate
@@ -230,7 +236,8 @@ export function createGroundLayer({
           : SWAY.frames
         : 0;
       const anim = frameList(p.sprite, 'idle', count);
-      const sprite = new Sprite({ texture: frame(names.base), roundPixels: true });
+      const base = piece && piece.anim !== 'idle' ? `${p.sprite}/${piece.anim}/00` : names.base;
+      const sprite = new Sprite({ texture: frame(base), roundPixels: true });
       // Atlas anchors put the pivot at the bottom-centre of the ground row (or the hub, for lifted props).
       sprite.anchor.copyFrom(sprite.texture.defaultAnchor ?? { x: 0.5, y: 1 });
       let shadow: Sprite | null = null;
@@ -243,8 +250,12 @@ export function createGroundLayer({
       // A prop that wades in the flood (land 2, M5-21 Б3): the same frames with the foot under the water (`wet`), the
       // same count and frame size as `idle` (gen-luh.test) — so the pop's `popSize` from the texture on show holds.
       const wet = p.flood === 'wade' ? frameList(p.sprite, 'wet', Math.max(1, count)) : null;
-      return { prop: p, sprite, shadow, anim, wet, still: sprite.texture };
-    });
+      return { prop: p, piece, sprite, shadow, anim, wet, still: sprite.texture };
+    };
+    const placed = [
+      ...layout.props.map((p) => make(p, null)),
+      ...(pieces?.pieces ?? []).map((piece) => make(piece.prop, piece)),
+    ];
     /** A building's own sprites (not its variant add-ons or day-only life): what an outline wraps. */
     const ownerOf = new Map<Sprite, PlotBuilding>();
     for (const { prop, sprite } of placed)
@@ -465,12 +476,13 @@ export function createGroundLayer({
         }
       }
       for (const { decal, sprite } of placedDecals) sprite.position.set(decal.x, horizon + decal.ground);
-      for (const { prop, sprite, shadow } of placed) {
+      for (const { prop, piece, sprite, shadow } of placed) {
         const y = horizon + prop.ground;
-        // A lifted prop (sails on a hub) hangs `lift` px above its ground row but sorts just in front of it.
+        // A lifted prop (sails on a hub) hangs `lift` px above its ground row but sorts just in front of it; a piece
+        // sorts by its own `z` (a cosmetic overlay over its whole building).
         sprite.position.set(prop.x, y - (prop.lift ?? 0));
         shadow?.position.set(prop.x, y);
-        sprite.zIndex = y + (prop.lift ? 0.5 : 0);
+        sprite.zIndex = y + (piece ? piece.z : prop.lift ? 0.5 : 0);
       }
       for (const { spot, sprite } of nets) {
         sprite.position.set(spot.x, horizon + spot.ground);
@@ -533,10 +545,16 @@ export function createGroundLayer({
         const still = lessMotion();
         const daylight = !still && emissiveLevel(cycle) < DAYTIME_PROPS.maxEmissive;
         const flooded = water === 'flood';
-        for (const { prop, sprite, shadow, anim, wet, still: rest } of placed) {
+        // A banner cosmetic worn (M8-14): its stem hangs instead of the land's own Sich banner.
+        const swapped = pieces ? bannerSwapped(pieces, scene.worn) : false;
+        for (const { prop, piece, sprite, shadow, anim, wet, still: rest } of placed) {
           const drowned = flooded && prop.flood === 'under';
-          const shown =
-            !drowned && plotShown(prop.plot, scene.tiers, scene.variants) && (prop.daytime !== true || daylight);
+          const shown = piece
+            ? pieceShown(piece, scene)
+            : !drowned &&
+              plotShown(prop.plot, scene.tiers, scene.variants) &&
+              (prop.daytime !== true || daylight) &&
+              !(swapped && prop.sprite === pieces?.banner);
           sprite.visible = shown;
           // No cast shadow on the water (M5-21 Б3).
           if (shadow) shadow.visible = shown && !(flooded && prop.flood !== undefined);
