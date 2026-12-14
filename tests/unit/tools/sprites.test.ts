@@ -291,7 +291,7 @@ describe('composeAtlas', () => {
 
   it('a DOM sheet keeps power-of-two sides (transparent padding); a world sheet is cropped (UI-09 review)', () => {
     // Every sheet the DOM alone reads; none Pixi loads.
-    expect([...DOM_ATLASES].sort()).toEqual(['culture', 'loot', 'map', 'nav', 'ui']);
+    expect([...DOM_ATLASES].sort()).toEqual(['culture', 'loot', 'map', 'nav', 'shop', 'ui']);
     for (const a of WORLD_ATLASES) expect(DOM_ATLASES).not.toContain(a);
     const frames = [
       frame('a/idle/00', solid(18, 18, opaque(GRASS_3))),

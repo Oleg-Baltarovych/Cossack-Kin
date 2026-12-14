@@ -4,20 +4,23 @@
 // short text (a price's currency) or nothing at all — never an empty hole before its text.
 import { memo } from 'react';
 import { useDeviceSnap } from '../hooks/useDeviceSnap.ts';
-import { useIconAtlas, type IconId } from '../icons.ts';
+import { useIconAtlas, type IconId, type IconSheet } from '../icons.ts';
 import styles from './Icon.module.css';
 
 export const Icon = memo(function Icon({
   id,
   fallback,
   big = false,
+  sheet,
 }: {
   readonly id: IconId;
   readonly fallback?: string;
   /** Two logical px per icon px (the chest and the relics of M3-12, like the ×2 portraits): still whole px. */
   readonly big?: boolean;
+  /** A lazy page's own sheet (the shop's, `shopIcons.ts`); otherwise the start's sheet of `id`. */
+  readonly sheet?: IconSheet;
 }) {
-  const atlas = useIconAtlas(id);
+  const atlas = useIconAtlas(id, sheet);
   const snapRef = useDeviceSnap([atlas]);
   const box = big ? [styles.icon, styles.big].join(' ') : styles.icon;
   if (atlas === 'loading') return <span className={box} aria-hidden="true" data-icon={id} />;

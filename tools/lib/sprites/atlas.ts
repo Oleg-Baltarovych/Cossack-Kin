@@ -28,7 +28,7 @@ export const DEBUG_ATLASES: readonly string[] = ['debug'];
  * normalised by a non-power-of-two height rounds into the neighbour texel. `people` is a world atlas too (portraits
  * share it) and stays cropped.
  */
-export const DOM_ATLASES: readonly string[] = ['ui', 'loot', 'culture', 'nav', 'map'];
+export const DOM_ATLASES: readonly string[] = ['ui', 'loot', 'culture', 'nav', 'map', 'shop'];
 
 const nextPow2 = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 const PADDING = 1;
