@@ -7,9 +7,9 @@
 
 ## 1. Status
 - **M5 accepted (M5-23, 2026-12-10)** on condition of the owner's manual web check (also M4.5's) and the phone fps/cold-start check. Deferred: «Відкладено після M5» in `docs/plans/2026-12-04-m5-lands-prestige.md`.
-- **Budgets:** prod start 473 264 B after M8-12 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (gate ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 target ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25× free; 60 days ≈ 3.1 s CPU per profile. Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 473 227 B after M8-12 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (gate ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 target ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25× free; 60 days ≈ 3.1 s CPU per profile. Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
-- **M8 🚧 (monetization + daily calendar/daily+weekly quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md` approved 2026-12-10; M8-01…10 merged (ADR 021–024, save v8, daily/weekly, ads core + UI, shop core, balance; Capacitor 8.6.3, AdMob 8.5.1, `android/` debug shell); M8-11 Play Billing (cdv-purchase 13.20.0); M8-12 «Крамниця» (in the quests chunk). Then M7 and the rest of M6.
+- **M8 🚧 (monetization + daily calendar/daily+weekly quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md` approved 2026-12-10; M8-01…10 merged (ADR 021–024, save v8, daily/weekly, ads core + UI, shop core, balance; Capacitor 8.6.3, AdMob 8.5.1, `android/` debug shell); M8-11 Play Billing (cdv-purchase 13.20.0); M8-12 «Крамниця» (behind `pysankyPages`). Then M7 and the rest of M6.
 - **Order (owner's MVP):** M8, then M7 and the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
 
 ## 2. Repo map
