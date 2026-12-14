@@ -4,19 +4,22 @@ import { describe, expect, it } from 'vitest';
 import {
   GATE_BANNER,
   KHATA_RUSHNYK,
+  KHORTYTSIA_BANNER,
   KHORTYTSIA_COSMETIC_ART,
   KHORTYTSIA_WORLD,
   OVERLAY_Z,
   WINDMILL_WREATHS,
   type WorldLayout,
 } from '../../../src/content/villages/khortytsia.layout.ts';
-import { LUH_WORLD, LUH_WORN } from '../../../src/content/villages/velykyi-luh.layout.ts';
+import { LUH_BANNER, LUH_WORLD, LUH_WORN } from '../../../src/content/villages/velykyi-luh.layout.ts';
 import { TIER_LEVELS } from '../../../src/content/economy.ts';
-import { pieceShown, worldPieces, type ScenePiece } from '../../../src/render/pieces.ts';
+import { BUILDING_IDS } from '../../../src/content/lands.ts';
+import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
+import { bannerSwapped, pieceShown, propSwappedOut, worldPieces, type ScenePiece } from '../../../src/render/pieces.ts';
 import type { VisualTiers } from '../../../src/core/selectors.ts';
 
-const L1 = worldPieces(KHORTYTSIA_WORLD, KHORTYTSIA_COSMETIC_ART);
-const L2 = worldPieces(LUH_WORLD, LUH_WORN);
+const L1 = worldPieces(KHORTYTSIA_WORLD, KHORTYTSIA_COSMETIC_ART, KHORTYTSIA_BANNER);
+const L2 = worldPieces(LUH_WORLD, LUH_WORN, LUH_BANNER);
 const tierOf = (layout: WorldLayout, building: string) => {
   const t = layout.tierSprites.find((x) => x.building === building);
   if (!t) throw new Error(building);
@@ -24,8 +27,13 @@ const tierOf = (layout: WorldLayout, building: string) => {
 };
 const worn = (w: ReturnType<typeof worldPieces>, id: string): ScenePiece[] =>
   w.pieces.filter((p) => p.when.kind === 'worn' && p.when.id === id);
-/** Every building of a land at one tier (the plot test reads only the ones a piece names). */
-const allAt = (n: number): VisualTiers => new Proxy({}, { get: () => n }) as VisualTiers;
+/** Every building of every land and the Sich at tier `n`. */
+function allAt(n: number): VisualTiers {
+  const out: Record<string, number> = {};
+  for (const id of [...BUILDING_IDS, ...SICH_BUILDING_IDS]) out[id] = n;
+  // Every farm id of every land and every Sich id was written above.
+  return out as VisualTiers;
+}
 
 describe('worldPieces (M8-14)', () => {
   it("names each land's own Sich banner as the one a banner cosmetic swaps", () => {
@@ -157,5 +165,33 @@ describe('pieceShown (M8-14)', () => {
     expect(pieceShown(garland1, { tiers: allAt(1), variants: null, fair: false })).toBe(false);
     expect(pieceShown(garland1, { tiers: allAt(0), variants: null, fair: true })).toBe(false);
     expect(pieceShown(garland1, { tiers: null, variants: null })).toBe(false);
+  });
+});
+
+describe('the land banner steps aside for a worn banner (M8-14)', () => {
+  it('bannerSwapped: only a banner cosmetic of this world swaps it', () => {
+    expect(bannerSwapped(L1, ['starter.banner'])).toBe(true);
+    expect(bannerSwapped(L1, ['khortytsia.banner', 'starter.rushnyk'])).toBe(true);
+    expect(bannerSwapped(L1, ['khortytsia.windmill'])).toBe(false);
+    expect(bannerSwapped(L2, ['velykyi-luh.banner'])).toBe(true);
+    expect(bannerSwapped(L2, ['starter.banner'])).toBe(true);
+    // Land 1's banner is not worn in land 2 (not in its world).
+    expect(bannerSwapped(L2, ['khortytsia.banner'])).toBe(false);
+    expect(bannerSwapped(L1, undefined)).toBe(false);
+    expect(bannerSwapped(L1, [])).toBe(false);
+  });
+
+  it('propSwappedOut hides only the land banner, and only while swapped', () => {
+    expect(propSwappedOut(L1, true, 'banner')).toBe(true);
+    expect(propSwappedOut(L1, false, 'banner')).toBe(false);
+    expect(propSwappedOut(L2, true, 'luh-banner')).toBe(true);
+    // Another land's banner stem, the gate, the windmill: never.
+    expect(propSwappedOut(L2, true, 'banner')).toBe(false);
+    expect(propSwappedOut(L1, true, 'gate')).toBe(false);
+    expect(propSwappedOut(undefined, true, 'banner')).toBe(false);
+  });
+
+  it('refuses a world without its banner', () => {
+    expect(() => worldPieces(KHORTYTSIA_WORLD, KHORTYTSIA_COSMETIC_ART, LUH_BANNER)).toThrow(/luh-banner/u);
   });
 });

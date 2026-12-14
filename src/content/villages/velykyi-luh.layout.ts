@@ -27,6 +27,7 @@ import {
   type GroundRow,
   type Prop,
   type SceneProp,
+  type SichBanner,
   type TierLook,
   type TierPart,
   type TierSprite,
@@ -274,7 +275,7 @@ const FERRY_HOSTS: readonly Prop['sprite'][] = ['ferry.t1', 'ferry.t2', 'ferry.t
  * The starter set and land 1's banner live in the `khortytsia` atlas, which land 2 loads too (`KHORTYTSIA_COSMETIC_ART`).
  */
 export const LUH_COSMETIC_ART = {
-  'velykyi-luh.banner': festiveBanner('luh-festive-banner', 'luh-banner', GATE_BANNER),
+  'velykyi-luh.banner': festiveBanner('luh-festive-banner', GATE_BANNER),
   'velykyi-luh.boatyard': {
     kind: 'overlay',
     stem: 'festive-ribbons',
@@ -311,14 +312,16 @@ export const LUH_COSMETIC_ART = {
 } as const satisfies Partial<Record<CosmeticId, CosmeticArt>>;
 /**
  * What land 2's world can wear (M8-14, rendered from `shop.equipped`): its own set and the starter set, which is worn
- * in every land (its sprites are in the `khortytsia` atlas, which land 2 loads). A banner swaps the land's own Sich
- * banner (`luh-banner`) whichever land's stem its descriptor names. Land 1's set is not shown here.
+ * in every land (its sprites are in the `khortytsia` atlas, which land 2 loads). A banner swaps `LUH_BANNER`. Land 1's
+ * set is not shown here.
  */
 export const LUH_WORN = {
   'starter.rushnyk': KHORTYTSIA_COSMETIC_ART['starter.rushnyk'],
   'starter.banner': KHORTYTSIA_COSMETIC_ART['starter.banner'],
   ...LUH_COSMETIC_ART,
 } as const satisfies Partial<Record<CosmeticId, CosmeticArt>>;
+/** Land 2's Sich banner (the island gate II–IV, the flagpole III–IV): the one a worn banner cosmetic swaps. */
+export const LUH_BANNER: SichBanner = 'luh-banner';
 const VANE_LIFT = 30;
 const CATTLE_GATE_LIFT = 16;
 

@@ -10,6 +10,7 @@ import type {
   Plot,
   PlotBuilding,
   Prop,
+  SichBanner,
   TierPart,
   WorldLayout,
 } from '../content/villages/khortytsia.layout.ts';
@@ -34,14 +35,14 @@ export interface ScenePiece {
 
 export interface WorldPieces {
   readonly pieces: readonly ScenePiece[];
-  /** The land's own Sich banner stem, hidden while a banner cosmetic is worn; `null` = no banner art for this land. */
-  readonly banner: Prop['sprite'] | null;
+  /** The land's own Sich banner stem (`LandWorld.banner`), hidden while a banner cosmetic of this world is worn. */
+  readonly banner: SichBanner;
   /** The banner cosmetics this world wears (any one of them worn hides `banner`). */
   readonly bannerIds: ReadonlySet<CosmeticId>;
 }
 
-/** The z of a lifted add-on (render: a prop with `lift` sorts this far in front of its ground row). */
-const LIFTED_Z = 0.5;
+/** The z of a lifted add-on: a prop with `lift` sorts this far in front of its ground row (Ground's `zIndex`). */
+export const LIFTED_Z = 0.5;
 
 /** `parts` at a building pivot, each with `plot` (the parts' own `dx`/`dground` from the pivot). */
 function placed(
@@ -79,7 +80,7 @@ function overlayPieces(layout: WorldLayout, id: CosmeticId, art: OverlayArt): Sc
   return art.tiers.flatMap((t, i) => placed(t.parts, building, tierPlot(on, i)).map(piece));
 }
 
-function bannerPieces(layout: WorldLayout, id: CosmeticId, art: BannerArt, banner: Prop['sprite']): ScenePiece[] {
+function bannerPieces(layout: WorldLayout, id: CosmeticId, art: BannerArt, banner: SichBanner): ScenePiece[] {
   const when: PieceWhen = { kind: 'worn', id };
   const hung = layout.props
     .filter((p) => p.sprite === banner)
@@ -98,24 +99,23 @@ function bannerPieces(layout: WorldLayout, id: CosmeticId, art: BannerArt, banne
 
 /**
  * The pieces of a world: every cosmetic of `worn` (its land's set and the starter set) and the fair day's garlands.
- * A banner swaps the land's OWN Sich banner — the one stem any banner descriptor names that this layout hangs — so the
- * starter banner (drawn for land 1's `banner`) swaps land 2's `luh-banner` too.
+ * A banner swaps the land's own Sich banner `banner` (`LandWorld.banner`), so the starter banner swaps land 2's
+ * `luh-banner` as it swaps land 1's `banner`.
  */
-export function worldPieces(layout: WorldLayout, worn: WornArt): WorldPieces {
+export function worldPieces(layout: WorldLayout, worn: WornArt, banner: SichBanner): WorldPieces {
+  if (!layout.props.some((p) => p.sprite === banner)) throw new Error(`no "${banner}" in this world`);
+  // `Object.keys` types keys as string; `WornArt` is built only from the `*_COSMETIC_ART` literal tables, whose keys
+  // are CosmeticIds (`satisfies`, gen-cosmetics test). Not `COSMETIC_IDS`: a value import of monetization.ts would
+  // pull the save-gate chunk into render.
   const entries = (Object.keys(worn) as CosmeticId[]).flatMap((id) => {
     const art = worn[id];
     return art ? [[id, art] as const] : [];
   });
   const banners = entries.filter((e): e is readonly [CosmeticId, BannerArt] => e[1].kind === 'banner');
-  const stems = [...new Set(banners.map(([, a]) => a.replaces))].filter((s) =>
-    layout.props.some((p) => p.sprite === s),
-  );
-  if (stems.length > 1) throw new Error(`two Sich banners in one world: ${stems.join(', ')}`);
-  const banner = stems[0] ?? null;
   const pieces: ScenePiece[] = [];
   for (const [id, art] of entries) {
     if (art.kind === 'overlay') pieces.push(...overlayPieces(layout, id, art));
-    else if (banner) pieces.push(...bannerPieces(layout, id, art, banner));
+    else pieces.push(...bannerPieces(layout, id, art, banner));
   }
   const garlands = layout.fair?.garlands;
   if (garlands) {
@@ -125,7 +125,7 @@ export function worldPieces(layout: WorldLayout, worn: WornArt): WorldPieces {
         pieces.push({ prop, anim: 'idle', z: 0, when: { kind: 'fair' } });
     });
   }
-  return { pieces, banner, bannerIds: new Set(banner ? banners.map(([id]) => id) : []) };
+  return { pieces, banner, bannerIds: new Set(banners.map(([id]) => id)) };
 }
 
 /** Whether a piece stands in `scene`: its condition holds and its plot stands; never without a game (`tiers` null). */
@@ -141,3 +141,10 @@ export function pieceShown(
 /** Whether the land's own banner is swapped now (a banner cosmetic of this world is worn). */
 export const bannerSwapped = (w: WorldPieces, worn: readonly CosmeticId[] | undefined): boolean =>
   (worn ?? []).some((id) => w.bannerIds.has(id));
+
+/**
+ * Whether a layout prop of `sprite` steps aside for a piece now: the land's own banner while `swapped` (the frame's
+ * `bannerSwapped`, computed once). Every other prop stands as its plot says.
+ */
+export const propSwappedOut = (w: WorldPieces | undefined, swapped: boolean, sprite: Prop['sprite']): boolean =>
+  swapped && w !== undefined && sprite === w.banner;

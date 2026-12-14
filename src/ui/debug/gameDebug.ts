@@ -453,18 +453,27 @@ function withDaily(seed: number, now: number): GameState {
  * `?state=festive` / `?state=starter` (M8-14): the showcase village of `land` played on for an afternoon. `starter`:
  * the starter pack bought and both its pieces worn. `festive`: also a basket of pysanky, the land's own set and the
  * third raid slot bought; the starter рушник and the land's banner and overlays worn; squads 1–2 back from 5-min
- * scoutings (two chests on the maidan), squad 3 sent `hurryMin` + 1 before `now` and hurried `hurryMin` before
+ * scoutings (two chests on the maidan), squad 3 sent `hurryMin + apartMin` before `now` and hurried `hurryMin` before
  * (back ≈ 1 min after `now`, live); the fair day started `fairMin` before `now`. Ads come with `proof: 'rewarded'`, as
  * the platform sends them after the SDK's reward.
  */
-export const FESTIVE_PRESET = { backMin: 10, fairMin: 5, hurryMin: 1 } as const;
+export const FESTIVE_PRESET = {
+  /** The village is bought and dressed this long before `now`. */
+  shopMin: 60,
+  /** Squad 1 leaves this long before `now`; squad 2 `apartMin` later (both 5-min scoutings, back before `now`). */
+  backMin: 10,
+  apartMin: 1,
+  fairMin: 5,
+  /** Squad 3 is hurried this long before `now`, `apartMin` after it left. */
+  hurryMin: 1,
+} as const;
 
 /** A purchase token hash of the preset (64 hex, as the platform's SHA-256): `kind` and the seed, zero-padded. */
 const presetToken = (kind: number, seed: number): string =>
   `${kind.toString(16)}${(seed >>> 0).toString(16)}`.padStart(64, '0');
 
 function withFestive(preset: 'festive' | 'starter', seed: number, now: number, land: VillageId): GameState {
-  const start = now - 60 * MIN_MS;
+  const start = now - FESTIVE_PRESET.shopMin * MIN_MS;
   let s = played(showcase(inLand(createInitialState({ seed, now: start }), land)));
   const step = (action: Action, at: number): void => {
     const r = applyAny(s, action, at);
@@ -483,10 +492,10 @@ function withFestive(preset: 'festive' | 'starter', seed: number, now: number, l
   for (const id of COSMETIC_SETS[land].items) step({ type: 'equipCosmetic', slot: COSMETICS[id].slot, id }, start);
   step({ type: 'buySink', id: 'raidSlot' }, start);
   step({ type: 'startRaid', slot: 0, tier: 'm5' }, now - FESTIVE_PRESET.backMin * MIN_MS);
-  step({ type: 'startRaid', slot: 1, tier: 'm5' }, now - FESTIVE_PRESET.backMin * MIN_MS + MIN_MS);
+  step({ type: 'startRaid', slot: 1, tier: 'm5' }, now - (FESTIVE_PRESET.backMin - FESTIVE_PRESET.apartMin) * MIN_MS);
   step({ type: 'adReward', placement: 'fair', proof: 'rewarded' }, now - FESTIVE_PRESET.fairMin * MIN_MS);
   const hurryAt = now - FESTIVE_PRESET.hurryMin * MIN_MS;
-  step({ type: 'startRaid', slot: 2, tier: 'm5' }, hurryAt - MIN_MS);
+  step({ type: 'startRaid', slot: 2, tier: 'm5' }, hurryAt - FESTIVE_PRESET.apartMin * MIN_MS);
   step({ type: 'adReward', placement: 'raidHurry', ref: 2, proof: 'rewarded' }, hurryAt);
   return advance(s, now).state;
 }

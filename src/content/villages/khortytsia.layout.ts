@@ -1172,20 +1172,23 @@ export const garland = (sprite: FairGarlandSprite, dx: number, dground = GARLAND
   animate: { kind: 'cycle', frames: 4, fps: 'wind' },
 });
 /**
- * The fair day's garlands over the fair by tier (M8-14): strung between two posts behind the stalls, spanning the
- * stall row of each tier (I one stall, II–IV two, V–VI three), clear of the shop.
+ * The fair day's garlands over the fair by tier (M8-14): strung between two posts behind the stalls, clear of the shop,
+ * each post ≥ 12 px off the two trodden tracks from the road (≈ x 121 and 188; art-director M8-14: a post on a track
+ * read as a mast). A long garland (75 px between its posts) cannot straddle both tracks, so one post stands between
+ * them: I over the first stall, II–IV over the first (its post out in the grass on the left), V–VI over the second and
+ * third.
  */
 const FAIR_GARLANDS: TierSprite = {
   building: 'fair',
   x: FAIR.x,
   ground: FAIR.ground,
   tiers: [
-    { parts: [garland('fair-garland.short', 0)] },
-    { parts: [garland('fair-garland.long', 4)] },
-    { parts: [garland('fair-garland.long', 4)] },
-    { parts: [garland('fair-garland.long', 5)] },
-    { parts: [garland('fair-garland.long', 20)] },
-    { parts: [garland('fair-garland.long', 16)] },
+    { parts: [garland('fair-garland.short', 4)] },
+    { parts: [garland('fair-garland.long', -14)] },
+    { parts: [garland('fair-garland.long', -14)] },
+    { parts: [garland('fair-garland.long', -14)] },
+    { parts: [garland('fair-garland.long', 22)] },
+    { parts: [garland('fair-garland.long', 22)] },
   ],
 };
 
@@ -1340,8 +1343,8 @@ const WIND_CYCLE: Animate = { kind: 'cycle', frames: 4, fps: 'wind' };
 
 /**
  * How a cosmetic is worn (plan M8-13; M8-14 renders `shop.equipped` from this alone):
- * - `banner`: its stem replaces `replaces` wherever that hangs (the gate II–IV, the maidan's flagpole III–IV) — the same
- *   canvas, anchor (the hoist) and 4 wind frames, the same draw order; at walls I, where the gate's корогва is painted
+ * - `banner`: its stem swaps the land's own Sich banner (`SichBanner`, named once per land: `KHORTYTSIA_BANNER`,
+ *   `LUH_BANNER`) wherever that hangs (the gate II–IV, the maidan's flagpole III–IV) — the same canvas, anchor (the hoist) and 4 wind frames, the same draw order; at walls I, where the gate's корогва is painted
  *   on, `still` lays its `still/00` cloth over it (it covers every px of it — tested).
  * - `overlay`: per tier of `on` (`tiers[i]` = tier i + 1; `household` = the farmstead's `khata.t1`, a plain prop at
  *   the same place in both lands' farms, one entry) the parts hung on its `host` frame, at `OVERLAY_Z`.
@@ -1351,7 +1354,6 @@ export type CosmeticArt =
   | {
       readonly kind: 'banner';
       readonly stem: CosmeticSprite;
-      readonly replaces: 'banner' | 'luh-banner';
       readonly anchor: 'hoist';
       readonly animate: Animate;
       readonly shadow: false;
@@ -1385,15 +1387,18 @@ export const cosmeticPart = (
   on: CosmeticPart['on'] = 'host',
 ): CosmeticPart => ({ sprite, dx, lift, shadow: false, on, ...(animate ? { animate } : {}) });
 
-/** A festive banner swapping `replaces`; its `still` cloth over the gate's painted one at walls I (`gate`: hoist). */
+/** A land's own Sich banner stem: the one a worn banner cosmetic swaps (M8-14). */
+export type SichBanner = 'banner' | 'luh-banner';
+/** Land 1's Sich banner (gate II–IV, flagpole III–IV). */
+export const KHORTYTSIA_BANNER: SichBanner = 'banner';
+
+/** A festive banner (it swaps the land's `SichBanner`); its `still` cloth over the gate's painted one at walls I. */
 export const festiveBanner = (
   stem: CosmeticSprite,
-  replaces: 'banner' | 'luh-banner',
   gate: { readonly dx: number; readonly lift: number },
 ): BannerArt => ({
   kind: 'banner',
   stem,
-  replaces,
   anchor: 'hoist',
   animate: WIND_CYCLE,
   shadow: false,
@@ -1404,12 +1409,12 @@ export const festiveBanner = (
 export const KHATA_RUSHNYK = { dx: -15, lift: 22 } as const;
 /** The windmill by tier (I `windmill`, II–VI `mill.tN`) → the wreath's hook under the sail hub (`windmillWreath`). */
 export const WINDMILL_WREATHS: readonly (readonly [number, number])[] = [
+  [0, 50],
+  [0, 50],
+  [0, 51],
+  [0, 51],
   [0, 52],
   [0, 52],
-  [0, 53],
-  [0, 53],
-  [0, 54],
-  [0, 54],
 ];
 /** One рушник on the tavern: `window` (with the lit window's night spill) or `door`, its band's top-left. */
 export interface TavernRushnyk {
@@ -1465,7 +1470,7 @@ const TAVERN_HOSTS: readonly Prop['sprite'][] = [
  * `LUH_COSMETIC_ART`.
  */
 export const KHORTYTSIA_COSMETIC_ART = {
-  'starter.banner': festiveBanner('festive-banner.starter', 'banner', GATE_BANNER),
+  'starter.banner': festiveBanner('festive-banner.starter', GATE_BANNER),
   'starter.rushnyk': {
     kind: 'overlay',
     stem: 'starter-rushnyk',
@@ -1476,7 +1481,7 @@ export const KHORTYTSIA_COSMETIC_ART = {
     z: OVERLAY_Z,
     tiers: [{ host: 'khata.t1', parts: [cosmeticPart('starter-rushnyk', KHATA_RUSHNYK.dx, KHATA_RUSHNYK.lift, null)] }],
   },
-  'khortytsia.banner': festiveBanner('festive-banner.khortytsia', 'banner', GATE_BANNER),
+  'khortytsia.banner': festiveBanner('festive-banner.khortytsia', GATE_BANNER),
   'khortytsia.windmill': {
     kind: 'overlay',
     stem: 'festive-wreath',

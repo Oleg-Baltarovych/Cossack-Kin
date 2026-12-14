@@ -534,3 +534,49 @@ describe('builders at a scaffold (M2-29 D, SPEC §6.5; owner 2026-11-23: builder
     expect(driver.crew('potter')).toBe('coming');
   });
 });
+
+describe('the fair day crowd (M8-14)', () => {
+  /** V with a fair: the seller's stall m and the square q before it (the crowd's spot). */
+  const F: PathGraph = {
+    nodes: [
+      ...V.nodes,
+      { id: 'q', kind: 'way', x: 100, ground: 140, zone: 'farm', building: 'fair' },
+      { id: 'm', kind: 'work', x: 60, ground: 140, zone: 'farm', building: 'fair', work: 'work-fair' },
+    ],
+    edges: [...V.edges, ['c', 'q'], ['q', 'm']],
+  };
+  const seller: VillagerSpawn = { ...villager, sprite: 'selianka.a', work: ['m'], chat: ['c'] };
+  const CROWD = [{ at: 'q', dx: 6, facing: -1 as const }];
+  const FAIR_TIERS = tiers({ field: 1, apiary: 1, potter: 1, fair: 1 });
+  const fairDay = (fair: boolean, minutes = 12 * 60): AgentContext => ({ ...day(FAIR_TIERS, minutes), fair });
+  const SPOT = { x: 106, ground: 140 };
+  /** Whether agent `i` stands at the crowd spot at any tick of `sec` s. */
+  function reaches(pool: AgentPool, i: number, sec: number, ctx: AgentContext): boolean {
+    for (let t = 0; t < s(sec); t++) {
+      stepInPlace(pool, 1, ctx);
+      const p = pose(pool, i);
+      if (p && p.x === SPOT.x && p.ground === SPOT.ground && p.anim === 'talk') return true;
+    }
+    return false;
+  }
+
+  it('by day, while the fair runs, a household villager who does not sell goes to the crowd spot and talks there', () => {
+    for (const seed of [1, 2, 3]) {
+      const pool = createAgents(F, [seller, villager], AGENT_BUDGET, seed, fairDay(true), null, CROWD);
+      expect(reaches(pool, 1, 120, fairDay(true)), `seed ${String(seed)}`).toBe(true);
+      expect(pose(pool, 1)?.facing).toBe(-1);
+    }
+  });
+
+  it('nobody goes there without the fair, or at night; the seller never gets a spot', () => {
+    for (const seed of [1, 2, 3]) {
+      const off = createAgents(F, [seller, villager], AGENT_BUDGET, seed, fairDay(false), null, CROWD);
+      expect(reaches(off, 1, 120, fairDay(false))).toBe(false);
+      const late = fairDay(true, 23 * 60);
+      const dark = createAgents(F, [seller, villager], AGENT_BUDGET, seed, late, null, CROWD);
+      expect(reaches(dark, 1, 60, late)).toBe(false);
+      const sellerOnly = createAgents(F, [seller], AGENT_BUDGET, seed, fairDay(true), null, CROWD);
+      expect(reaches(sellerOnly, 0, 120, fairDay(true))).toBe(false);
+    }
+  });
+});

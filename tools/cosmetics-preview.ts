@@ -12,6 +12,7 @@ import type {
   BannerArt,
   CosmeticArt,
   OverlayArt,
+  SichBanner,
   TierPart,
   TierSprite,
   ZoneScene,
@@ -90,11 +91,11 @@ function tierParts(b: TierSprite, i: number, focus = 0): Piece[] {
   return [];
 }
 
-/** The Sich walls and maidan wearing banner `art`: its stem for the one it replaces, at walls I its `still` cloth. */
-function bannerRow(scenes: readonly ZoneScene[], art: BannerArt, ground: readonly string[]): Row {
+/** The Sich walls and maidan wearing banner `art`: its stem for the land's `banner`, at walls I its `still` cloth. */
+function bannerRow(scenes: readonly ZoneScene[], art: BannerArt, ground: readonly string[], banner: SichBanner): Row {
   const walls = building(scenes, 'walls');
   const maidan = building(scenes, 'maidan');
-  const swap = (p: Piece): Piece => (p.stem === art.replaces ? { ...p, stem: art.stem } : p);
+  const swap = (p: Piece): Piece => (p.stem === banner ? { ...p, stem: art.stem } : p);
   return {
     label: art.stem,
     ground,
@@ -128,8 +129,15 @@ function overlayRow(scenes: readonly ZoneScene[], art: OverlayArt, ground: reado
   };
 }
 
-function rowOf(scenes: readonly ZoneScene[], art: CosmeticArt, ground: readonly string[], focus = 0): Row {
-  return art.kind === 'banner' ? bannerRow(scenes, art, ground) : overlayRow(scenes, art, ground, focus);
+/** A cosmetic's row; a banner swaps the land's own Sich `banner` (`KHORTYTSIA_BANNER`, `LUH_BANNER`). */
+function rowOf(
+  scenes: readonly ZoneScene[],
+  art: CosmeticArt,
+  ground: readonly string[],
+  banner: SichBanner,
+  focus = 0,
+): Row {
+  return art.kind === 'banner' ? bannerRow(scenes, art, ground, banner) : overlayRow(scenes, art, ground, focus);
 }
 
 function rowsOf(land: 'khortytsia' | 'velykyi-luh'): Row[] {
@@ -138,26 +146,25 @@ function rowsOf(land: 'khortytsia' | 'velykyi-luh'): Row[] {
     const scenes = [K.KHORTYTSIA_FARM, K.KHORTYTSIA_SUBURB, K.KHORTYTSIA_SICH];
     const grass = ['ground.meadow', 'ground.grass'];
     return [
-      rowOf(scenes, k['starter.rushnyk'], grass),
-      rowOf(scenes, k['khortytsia.windmill'], grass),
-      rowOf(scenes, k['khortytsia.tavern'], ['ground.grass', 'ground.trodden']),
-      rowOf(scenes, k['starter.banner'], ['ground.grass']),
-      rowOf(scenes, k['khortytsia.banner'], ['ground.grass']),
+      rowOf(scenes, k['starter.rushnyk'], grass, K.KHORTYTSIA_BANNER),
+      rowOf(scenes, k['khortytsia.windmill'], grass, K.KHORTYTSIA_BANNER),
+      rowOf(scenes, k['khortytsia.tavern'], ['ground.grass', 'ground.trodden'], K.KHORTYTSIA_BANNER),
+      rowOf(scenes, k['starter.banner'], ['ground.grass'], K.KHORTYTSIA_BANNER),
+      rowOf(scenes, k['khortytsia.banner'], ['ground.grass'], K.KHORTYTSIA_BANNER),
     ];
   }
   const scenes = [L.LUH_FARM, L.LUH_SUBURB, L.LUH_SICH];
   const l = L.LUH_COSMETIC_ART;
+  const b = L.LUH_BANNER;
   const meadow = ['luh-ground.meadow', 'luh-ground.luh'];
   const island = ['luh-ground.island-edge', 'luh-ground.island'];
-  // The starter banner in land 2 swaps the island's banner: the same art over `luh-banner`.
-  const starter: BannerArt = { ...k['starter.banner'], replaces: 'luh-banner' };
   return [
-    rowOf(scenes, k['starter.rushnyk'], meadow),
-    rowOf(scenes, l['velykyi-luh.boatyard'], meadow),
+    rowOf(scenes, k['starter.rushnyk'], meadow, b),
+    rowOf(scenes, l['velykyi-luh.boatyard'], meadow, b),
     // The inn stands left of its frame's middle (pivot 66 of 168): the cell centres the whole yard.
-    rowOf(scenes, l['velykyi-luh.ferry'], meadow, FERRY_FOCUS),
-    rowOf(scenes, l['velykyi-luh.banner'], island),
-    rowOf(scenes, starter, island),
+    rowOf(scenes, l['velykyi-luh.ferry'], meadow, b, FERRY_FOCUS),
+    rowOf(scenes, l['velykyi-luh.banner'], island, b),
+    rowOf(scenes, k['starter.banner'], island, b),
   ];
 }
 

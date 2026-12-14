@@ -534,3 +534,72 @@ describe('raid squads in the scene (M3-14)', () => {
     expect(f.shakes.n).toBe(0);
   });
 });
+
+describe('M8-14: the fair day and the cosmetics worn reach the scene', () => {
+  /** A game the test drives by hand: a state and the events that say it changed, as the store delivers them. */
+  function fakeGame(initial: GameState) {
+    let state = initial;
+    const one: ((e: GameEvent) => void)[] = [];
+    const batch: ((events: readonly GameEvent[], byPlayer: boolean) => void)[] = [];
+    const game: GameView = {
+      getState: () => state,
+      onEvent: (l) => {
+        one.push(l);
+        return () => undefined;
+      },
+      onEvents: (l) => {
+        batch.push(l);
+        return () => undefined;
+      },
+    };
+    const change = (next: GameState, events: readonly GameEvent[]): void => {
+      state = next;
+      for (const e of events) for (const l of one) l(e);
+      for (const l of batch) l(events, false);
+    };
+    return { game, change, state: () => state };
+  }
+  const at = (s: GameState, now: number): GameState => ({ ...s, time: { ...s.time, lastSeen: now } });
+  const last = (f: ReturnType<typeof fakeWorld>): SceneState | undefined => f.scenes[f.scenes.length - 1];
+
+  it('FairStarted shows the fair, FairEnded at fairUntil takes it away — no other event needed', () => {
+    const g = fakeGame(rich());
+    const f = fakeWorld();
+    connectWorld(f.world, g.game);
+    expect(last(f)?.fair).toBe(false);
+    const s0 = g.state();
+    const until = s0.time.lastSeen + 60_000;
+    g.change({ ...s0, boosts: { ...s0.boosts, fairUntil: until } }, [{ type: 'FairStarted', until }]);
+    expect(last(f)?.fair).toBe(true);
+    const shown = f.scenes.length;
+    // The app stays open: the clock passes `fairUntil`, the core's tick says only FairEnded.
+    g.change(at(g.state(), until), [{ type: 'FairEnded', at: until }]);
+    expect(last(f)?.fair).toBe(false);
+    expect(f.scenes).toHaveLength(shown + 1);
+  });
+
+  it('CosmeticChanged puts a cosmetic on and takes it off; the same set in another order is no new scene', () => {
+    const g = fakeGame(rich());
+    const f = fakeWorld();
+    connectWorld(f.world, g.game);
+    expect(last(f)?.worn).toEqual([]);
+    const shop = (equipped: GameState['shop']['equipped']): GameState => ({
+      ...g.state(),
+      shop: { ...g.state().shop, equipped },
+    });
+    g.change(shop({ banner: 'starter.banner' }), [{ type: 'CosmeticChanged', slot: 'banner', id: 'starter.banner' }]);
+    expect(last(f)?.worn).toEqual(['starter.banner']);
+    g.change(shop({ banner: 'starter.banner', house: 'starter.rushnyk' }), [
+      { type: 'CosmeticChanged', slot: 'house', id: 'starter.rushnyk' },
+    ]);
+    expect(last(f)?.worn).toEqual(['starter.banner', 'starter.rushnyk']);
+    const shown = f.scenes.length;
+    // Any later event (here a stale FairEnded): nothing shows differently, so no new scene.
+    g.change(shop({ house: 'starter.rushnyk', banner: 'starter.banner' }), [
+      { type: 'FairEnded', at: g.state().time.lastSeen },
+    ]);
+    expect(f.scenes).toHaveLength(shown);
+    g.change(shop({ house: 'starter.rushnyk' }), [{ type: 'CosmeticChanged', slot: 'banner', id: null }]);
+    expect(last(f)?.worn).toEqual(['starter.rushnyk']);
+  });
+});

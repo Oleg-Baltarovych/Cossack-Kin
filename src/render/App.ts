@@ -290,7 +290,7 @@ export async function createWorldApp(
     });
     const layout = land.layout;
     // The world's conditional pieces (M8-14): the cosmetics it can wear and the fair day's garlands.
-    const pieces = worldPieces(layout, land.worn);
+    const pieces = worldPieces(layout, land.worn, land.banner);
     // One seed for the cosmetic RNG and the agents (`?seed` in dev/test, else random): frozen frames repeat.
     const seed = settings.seed ?? Math.floor(Math.random() * 2 ** 32);
     /**

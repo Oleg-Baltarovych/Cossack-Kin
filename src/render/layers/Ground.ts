@@ -28,7 +28,7 @@ import { rampColor } from '../palette.ts';
 import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import { popSize } from '../fx/construction.ts';
 import { plotShown } from '../scene.ts';
-import { bannerSwapped, pieceShown, type ScenePiece, type WorldPieces } from '../pieces.ts';
+import { bannerSwapped, LIFTED_Z, pieceShown, propSwappedOut, type ScenePiece, type WorldPieces } from '../pieces.ts';
 import type { VisualTiers } from '../../core/selectors.ts';
 import type { WaterLevel } from '../../content/villages/velykyi-luh.ts';
 import { cloudShadowLevel, emissiveLevel, keyLevel } from '../atmosphere/emissive.ts';
@@ -482,7 +482,7 @@ export function createGroundLayer({
         // sorts by its own `z` (a cosmetic overlay over its whole building).
         sprite.position.set(prop.x, y - (prop.lift ?? 0));
         shadow?.position.set(prop.x, y);
-        sprite.zIndex = y + (piece ? piece.z : prop.lift ? 0.5 : 0);
+        sprite.zIndex = y + (piece ? piece.z : prop.lift ? LIFTED_Z : 0);
       }
       for (const { spot, sprite } of nets) {
         sprite.position.set(spot.x, horizon + spot.ground);
@@ -554,7 +554,7 @@ export function createGroundLayer({
             : !drowned &&
               plotShown(prop.plot, scene.tiers, scene.variants) &&
               (prop.daytime !== true || daylight) &&
-              !(swapped && prop.sprite === pieces?.banner);
+              !propSwappedOut(pieces, swapped, prop.sprite);
           sprite.visible = shown;
           // No cast shadow on the water (M5-21 Б3).
           if (shadow) shadow.visible = shown && !(flooded && prop.flood !== undefined);
