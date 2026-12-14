@@ -10,7 +10,7 @@
 //   khortytsia  «Святковий хутір»: a gold hoist edge, the cross between a gold sun (at the hoist) and a crescent, horns
 //               up (above the swallowtail), a twisted gold-and-white streamer at the finial.
 //   velykyi-luh «Рибальське свято» (`luh-festive-banner`, its own atlas, this painter): a gold river wave under the
-//               cross, the same streamer.
+//               cross, the same streamer, the upper tail cut short so the gold-tipped lower tail flies longer (M8-14).
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { finialStreamers } from '../../lib/recipes-festive.ts';
@@ -18,6 +18,9 @@ import type { SpriteGenerator } from '../../lib/types.ts';
 import banner, { BANNER_CLOTH, BANNER_CROSS, BANNER_PAD, bannerOffset } from '../banner/index.ts';
 
 export type FestiveBannerKind = 'starter' | 'khortytsia' | 'velykyi-luh';
+
+/** Columns the land-2 banner's upper tail is cut short by (its lower tail flies longer). */
+const LUH_TAIL_CUT = 2;
 
 /** A small rigid emblem (cloth-local px) riding one column's wave, so it never breaks across a fold. */
 function emblem(
@@ -48,6 +51,9 @@ export function paintFestiveBanner(
     const slope = wave(c + 1) - dy;
     for (let r = 0; r < h; r++) {
       if (inNotch(c, r)) continue;
+      // «Рибальське свято» (art-director M8-14: at phone scale it read as the starter's): the upper tail cut 2 columns
+      // short, so the lower tail flies longer, its end gold-tipped — a silhouette the starter's square fly lacks.
+      if (kind === 'velykyi-luh' && c >= w - LUH_TAIL_CUT && r < h / 2 - 1) continue;
       const fold = slope < 0 ? 4 : slope > 0 ? 2 : 3;
       let shade = r === h - 1 ? 2 : c === 0 ? 4 : fold;
       let ramp: 'crimson' | 'gold' = 'crimson';
@@ -58,6 +64,7 @@ export function paintFestiveBanner(
       if (kind === 'starter' && r === h - 1 && c % 2 === 1) [ramp, shade] = ['gold', 2];
       // Land 2: a river wave across the cloth's lower third, under the cross.
       if (kind === 'velykyi-luh' && r === h - 3 + (c % 4 < 2 ? 0 : 1)) [ramp, shade] = ['gold', 3];
+      if (kind === 'velykyi-luh' && c === w - 1 && r > h / 2) [ramp, shade] = ['gold', 4];
       cloth.set(c, BANNER_PAD + r + dy, ramp, shade);
     }
   }

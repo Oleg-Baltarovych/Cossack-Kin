@@ -309,13 +309,15 @@ export const KHORTYTSIA_RAID: RaidRoute<KhortytsiaNode> = {
 
 /**
  * The fair day's crowd (M8-14; land 2 walks the same nodes at the fish market): before the stalls on the square, one
- * villager to a spot, facing the stall or a neighbour.
+ * villager to a spot, ≥ 16 px apart and clear of the sellers (`suburb.fair`, `.fair.b`) and of a visitor's spot
+ * (`suburb.fair.c` + 12), so no two bodies overlap (art-director M8-14). Facing: a pair talking to each other left of
+ * the first stall; the rest turned to the second stall's seller.
  */
 export const FAIR_CROWD: readonly Spot<KhortytsiaNode>[] = [
+  { at: 'suburb.fair', dx: -36, facing: 1 },
+  { at: 'suburb.fair', dx: -20, facing: -1 },
+  { at: 'suburb.fair.b', dx: -18, facing: 1 },
   { at: 'suburb.fair.c', dx: -8, facing: -1 },
-  { at: 'suburb.fair.c', dx: 8, facing: -1 },
-  { at: 'suburb.fair', dx: -18, facing: 1 },
-  { at: 'suburb.fair.b', dx: 10, facing: -1 },
   { at: 'suburb.square', dx: 12, facing: -1 },
 ];
 

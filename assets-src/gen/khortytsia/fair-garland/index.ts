@@ -1,17 +1,17 @@
 // Ярмаркові прапорці — the fair day's garland (plan M8-14, SPEC §4.3 «Ярмарковий день», §6.5 «прапорці на ярмарку»):
 // two thin posts behind the stalls and a sagging cord between their tops with small triangular flags in crimson, gold
-// and green (§16: no state symbols — plain cloth). Shown only while the fair day runs (render), in both lands (this
+// and white linen (§16: no state symbols — plain cloth). Shown only while the fair day runs (render), in both lands (this
 // atlas is land 2's shared one too). The flags' tips flutter 1 px in turn: 4 frames at the wind's rate. Variants by
 // span and post height: `short`/`long` over land 1's tall stalls, `low-short`/`low-long` over land 2's low fish stalls.
-// Ramps: wood, crimson, gold, grass (prop budget ≤ 4). Pivot at the base centre, between the posts; no shadow.
+// Ramps: wood, crimson, gold, plaster (prop budget ≤ 4). Pivot at the base centre, between the posts; no shadow.
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import type { RampName, SpriteGenerator } from '../../lib/types.ts';
 
 /** Span between the posts (px, outer edges) and post height by variant. */
 export const GARLAND_SIZES = {
-  short: { w: 44, h: 50 },
-  long: { w: 76, h: 50 },
+  short: { w: 44, h: 44 },
+  long: { w: 76, h: 44 },
   'low-short': { w: 44, h: 34 },
   'low-long': { w: 76, h: 34 },
 } as const satisfies Readonly<Record<string, { readonly w: number; readonly h: number }>>;
@@ -31,7 +31,8 @@ const FLUTTER = [0, 1, 0, -1] as const;
 const FLAGS: readonly { readonly ramp: RampName; readonly body: number; readonly top: number }[] = [
   { ramp: 'crimson', body: 3, top: 4 },
   { ramp: 'gold', body: 3, top: 4 },
-  { ramp: 'grass', body: 4, top: 6 },
+  // Bleached linen, the рушник's cloth (`plaster` 5/6): green flags vanished against the grass (art-director M8-14).
+  { ramp: 'plaster', body: 5, top: 6 },
 ];
 
 const garland: SpriteGenerator = {
