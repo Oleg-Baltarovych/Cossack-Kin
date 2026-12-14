@@ -259,7 +259,7 @@ describe('the shop’s one reminder (SPEC §4.5)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Ще' }));
     const entry = await menuEntry('Крамниця');
     expect(document.getElementById(entry.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(
-      /^Стартовий набір — тут/,
+      /^Стартовий набір тут/,
     );
     expect(entry.querySelector('[data-dot]')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();

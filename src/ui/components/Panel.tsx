@@ -71,14 +71,15 @@ const CULTURE_TAB = retryable<CultureTabProps>(() => import('./Culture.tsx').the
 // «Ще» (UI-11): the menu and each page a chunk of its own (the start chunk must not grow); which page, the «‹ Назад»
 // head and the back-stack entry stay here.
 const MORE_MENU = retryable<MoreMenuProps>(() => import('./MoreMenu.tsx').then((m) => ({ default: m.MoreMenu })));
-// «Завдання» and «Календар» share a chunk (M8-08: one import, one file name in the start's dependency map).
+// «Завдання», «Календар» and «Крамниця» share a chunk (M8-08, M8-12: one import, one file name in the start's
+// dependency map — the pysanky pages).
 const questsChunk = () => import('./QuestsPage.tsx');
 const QUESTS_PAGE = retryable<QuestsPageProps>(() => questsChunk().then((m) => ({ default: m.QuestsPage })));
 const TREASURY_PAGE = retryable<object>(() => import('./Treasury.tsx').then((m) => ({ default: m.Treasury })));
 const SETTINGS_PAGE = retryable<object>(() => import('./SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })));
 const ABOUT_PAGE = retryable<object>(() => import('./AboutPage.tsx').then((m) => ({ default: m.AboutPage })));
 const CALENDAR_PAGE = retryable<object>(() => questsChunk().then((m) => ({ default: m.CalendarPage })));
-const SHOP_PAGE = retryable<object>(() => import('./ShopPage.tsx').then((m) => ({ default: m.ShopPage })));
+const SHOP_PAGE = retryable<object>(() => questsChunk().then((m) => ({ default: m.ShopPage })));
 const NO_PROPS = {};
 const PAGE_CHUNKS = {
   calendar: CALENDAR_PAGE,
