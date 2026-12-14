@@ -459,6 +459,10 @@ function withDaily(seed: number, now: number): GameState {
  */
 export const FESTIVE_PRESET = { backMin: 10, fairMin: 5, hurryMin: 1 } as const;
 
+/** A purchase token hash of the preset (64 hex, as the platform's SHA-256): `kind` and the seed, zero-padded. */
+const presetToken = (kind: number, seed: number): string =>
+  `${kind.toString(16)}${(seed >>> 0).toString(16)}`.padStart(64, '0');
+
 function withFestive(preset: 'festive' | 'starter', seed: number, now: number, land: VillageId): GameState {
   const start = now - 60 * MIN_MS;
   let s = played(showcase(inLand(createInitialState({ seed, now: start }), land)));
@@ -468,13 +472,13 @@ function withFestive(preset: 'festive' | 'starter', seed: number, now: number, l
       throw new Error(`state=${preset}: ${action.type} refused (${JSON.stringify(r.events)})`);
     s = r.state;
   };
-  step({ type: 'grantPurchase', productId: 'starter', tokenHash: `preset-starter-${String(seed)}`, acknowledged: false }, start);
+  step({ type: 'grantPurchase', productId: 'starter', tokenHash: presetToken(1, seed), acknowledged: false }, start);
   step({ type: 'equipCosmetic', slot: 'house', id: 'starter.rushnyk' }, start);
   if (preset === 'starter') {
     step({ type: 'equipCosmetic', slot: 'banner', id: 'starter.banner' }, start);
     return advance(s, now).state;
   }
-  step({ type: 'grantPurchase', productId: 'basketL', tokenHash: `preset-basket-${String(seed)}`, acknowledged: false }, start);
+  step({ type: 'grantPurchase', productId: 'basketL', tokenHash: presetToken(2, seed), acknowledged: false }, start);
   step({ type: 'buyCosmetic', set: land }, start);
   for (const id of COSMETIC_SETS[land].items) step({ type: 'equipCosmetic', slot: COSMETICS[id].slot, id }, start);
   step({ type: 'buySink', id: 'raidSlot' }, start);

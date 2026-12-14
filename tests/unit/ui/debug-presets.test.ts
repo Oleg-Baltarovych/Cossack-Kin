@@ -153,20 +153,23 @@ describe('state=culture (M4-12): every hero come, a few nodes learned — on eve
 });
 
 describe('state=festive / state=starter (M8-14): the shop scene, bought and worn by play', () => {
-  it.each(['khortytsia', 'velykyi-luh'] as const)('%s festive: every land cosmetic worn, fair on, squad 3 hurried', (land) => {
-    const s = presetState('festive', 1, FROZEN_NOW, TIER_LEVELS.farm.length, land);
-    expect(s.village.id).toBe(land);
-    expect(wornCosmetics(s)).toEqual([...COSMETIC_SETS[land].items, 'starter.rushnyk'].sort());
-    expect(fairRunning(s)).toBe(true);
-    const [a, b, c] = s.raids.slots;
-    expect([a?.kind, b?.kind, c?.kind]).toEqual(['returned', 'returned', 'running']);
-    // Hurried: back sooner than the tier's own time from its start, and still on the road at `now`.
-    const run = c?.kind === 'running' ? c.raid : null;
-    const m5 = RAID_TIERS.find((t) => t.id === 'm5');
-    expect(run?.returnAt).toBeGreaterThan(FROZEN_NOW);
-    expect((run?.returnAt ?? 0) - (run?.startedAt ?? 0)).toBeLessThan((m5?.durationSec ?? 0) * 1000);
-    expect(s.time.lastSeen).toBe(FROZEN_NOW);
-  });
+  it.each(['khortytsia', 'velykyi-luh'] as const)(
+    '%s festive: every land cosmetic worn, fair on, squad 3 hurried',
+    (land) => {
+      const s = presetState('festive', 1, FROZEN_NOW, TIER_LEVELS.farm.length, land);
+      expect(s.village.id).toBe(land);
+      expect(wornCosmetics(s)).toEqual([...COSMETIC_SETS[land].items, 'starter.rushnyk'].sort());
+      expect(fairRunning(s)).toBe(true);
+      const [a, b, c] = s.raids.slots;
+      expect([a?.kind, b?.kind, c?.kind]).toEqual(['returned', 'returned', 'running']);
+      // Hurried: back sooner than the tier's own time from its start, and still on the road at `now`.
+      const run = c?.kind === 'running' ? c.raid : null;
+      const m5 = RAID_TIERS.find((t) => t.id === 'm5');
+      expect(run?.returnAt).toBeGreaterThan(FROZEN_NOW);
+      expect((run?.returnAt ?? 0) - (run?.startedAt ?? 0)).toBeLessThan((m5?.durationSec ?? 0) * 1000);
+      expect(s.time.lastSeen).toBe(FROZEN_NOW);
+    },
+  );
   it.each(['khortytsia', 'velykyi-luh'] as const)('%s starter: only the starter pack worn, no fair', (land) => {
     const s = presetState('starter', 1, FROZEN_NOW, TIER_LEVELS.farm.length, land);
     expect(wornCosmetics(s)).toEqual(['starter.banner', 'starter.rushnyk']);
