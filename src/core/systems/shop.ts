@@ -23,12 +23,23 @@ import {
   type CosmeticSlot,
   type ShopItemId,
 } from '../../content/monetization.ts';
-import { COSMETIC_SETS, PRODUCT_IDS, PRODUCTS, type Entitlement, type ProductGrant } from '../../content/products.ts';
+import { landOf, type VillageId } from '../../content/lands.ts';
+import {
+  COSMETIC_SETS,
+  PRODUCT_IDS,
+  PRODUCTS,
+  type CosmeticSetDef,
+  type Entitlement,
+  type ProductDef,
+  type ProductGrant,
+  type ProductId,
+} from '../../content/products.ts';
 import { applyWith, type ActionResult, type ShopAction, type ShopSinkId } from '../actions.ts';
 import type { GameEvent, RejectReason } from '../events.ts';
 import { offlineRanks, steadyModifiers } from '../modifiers.ts';
 import type { GameState, ShopState } from '../state.ts';
 import { questDay } from './quests.ts';
+import { openSlotCount } from './raids.ts';
 import { earnPysanky, grantReward } from './reward.ts';
 import { spendPysanky } from './spend.ts';
 
@@ -79,18 +90,30 @@ const withOwned = (s: GameState, items: readonly ShopItemId[]): GameState => ({
 });
 
 /** `s` with `price` spent and the `SinkBought` event, or 'pysanky'. */
-function paid(s: GameState, id: ShopSinkId, price: number, ducats: SinkDucats = null): ActionResult | RejectReason {
-  const spent = spendPysanky(s, price);
+function paid(s: GameState, id: ShopSinkId, step: SinkStep): ActionResult | RejectReason {
+  const spent = spendPysanky(step.next, step.price);
   if (spent === null) return 'pysanky';
-  return { state: spent, events: [{ type: 'SinkBought', id, pysanky: price, ducats }] };
+  return { state: spent, events: [{ type: 'SinkBought', id, pysanky: step.price, ducats: step.ducats }] };
 }
 type SinkDucats = Extract<GameEvent, { type: 'SinkBought' }>['ducats'];
 
+/** A sink bought, before it is paid for: its price, the state it leaves, the ducats it grants. */
+interface SinkStep {
+  readonly price: number;
+  readonly next: GameState;
+  readonly ducats: SinkDucats;
+}
+
 function buySink(s: GameState, id: ShopSinkId): ActionResult | RejectReason {
+  const step = sinkStep(s, id);
+  return typeof step === 'string' ? step : paid(s, id, step);
+}
+
+function sinkStep(s: GameState, id: ShopSinkId): SinkStep | RejectReason {
   switch (id) {
     case 'raidSlot': {
       if (s.shop.owned.includes('raidSlot')) return 'max';
-      return paid(withOwned(s, ['raidSlot']), id, SINKS.raidSlot.limit.price);
+      return { price: SINKS.raidSlot.limit.price, next: withOwned(s, ['raidSlot']), ducats: null };
     }
     case 'offlineHour': {
       const prices = SINKS.offlineHour.limit.prices;
@@ -101,7 +124,7 @@ function buySink(s: GameState, id: ShopSinkId): ActionResult | RejectReason {
       const next = withOwned(s, [item]);
       // SPEC §3.8: a rank past the 24-h ceiling adds nothing — not sold.
       if (steadyModifiers(next).offlineCapSec <= steadyModifiers(s).offlineCapSec) return 'full';
-      return paid(next, id, price);
+      return { price, next, ducats: null };
     }
     case 'tailwind': {
       const sinks = today(s);
@@ -114,13 +137,88 @@ function buySink(s: GameState, id: ShopSinkId): ActionResult | RejectReason {
         ...g.state,
         shop: { ...s.shop, sinks: { ...sinks, counts: { ...sinks.counts, tailwind: n + 1 } } },
       };
-      return paid(next, id, price, g.granted.currency === 'ducats' ? g.granted.amount : null);
+      return { price, next, ducats: g.granted.currency === 'ducats' ? g.granted.amount : null };
     }
     default:
       // The daily reroll for pysanky is `rerollDaily`; anything else is not a sink.
       return 'range';
   }
 }
+
+// --- the shop page's views (M8-12): read at the state's own time, by the same steps the actions run ---------------
+
+/** A sink's price and the pysanky still missing (0: affordable), or why it is not sold any more. */
+export type SinkBuy =
+  | { readonly kind: 'offer'; readonly price: number; readonly short: number }
+  | { readonly kind: 'done'; readonly reason: 'max' | 'full' | 'cap' };
+
+/** A sink on the page: «зараз → після» (slots, offline seconds) or the ducats «Попутний вітер» grants and today's left. */
+export type SinkView =
+  | { readonly id: 'raidSlot' | 'offlineHour'; readonly buy: SinkBuy; readonly now: number; readonly after: number }
+  | {
+      readonly id: 'tailwind';
+      readonly buy: SinkBuy;
+      readonly ducats: SinkDucats;
+      readonly left: number;
+      readonly perDay: number;
+    };
+
+const doneReason = (r: RejectReason): 'max' | 'full' | 'cap' => (r === 'full' || r === 'cap' ? r : 'max');
+
+export function sinkView(s: GameState, id: ShopSinkId): SinkView {
+  const step = sinkStep(s, id);
+  const buy: SinkBuy =
+    typeof step === 'string'
+      ? { kind: 'done', reason: doneReason(step) }
+      : { kind: 'offer', price: step.price, short: Math.max(0, step.price - s.currencies.pysanky) };
+  const next = typeof step === 'string' ? s : step.next;
+  switch (id) {
+    case 'raidSlot':
+      return { id, buy, now: openSlotCount(s), after: openSlotCount(next) };
+    case 'offlineHour':
+      return { id, buy, now: steadyModifiers(s).offlineCapSec, after: steadyModifiers(next).offlineCapSec };
+    case 'tailwind': {
+      const { perDay } = SINKS.tailwind.limit;
+      const left = Math.max(0, perDay - (today(s).counts.tailwind ?? 0));
+      return { id, buy, ducats: typeof step === 'string' ? null : step.ducats, left, perDay };
+    }
+  }
+}
+
+/** A cosmetic set on the page: owned, for pysanky (short by…), not before its land, or only with a Play product. */
+export type SetView =
+  | { readonly kind: 'owned' }
+  | { readonly kind: 'offer'; readonly price: number; readonly short: number }
+  | { readonly kind: 'locked'; readonly land: VillageId }
+  | { readonly kind: 'product' };
+
+export function setView(s: GameState, set: CosmeticSetId): SetView {
+  const def: CosmeticSetDef = COSMETIC_SETS[set];
+  if (def.items.every((x) => s.shop.owned.includes(x))) return { kind: 'owned' };
+  const src = def.source;
+  if (src.kind !== 'pysanky') return { kind: 'product' };
+  if (s.village.id !== src.land && !s.completedVillages.some((c) => c.id === src.land))
+    return { kind: 'locked', land: src.land };
+  return { kind: 'offer', price: src.pysanky, short: Math.max(0, src.pysanky - s.currencies.pysanky) };
+}
+
+/**
+ * A Play product's place on the page: offered, owned (a non-consumable's rights in the cache — «Куплено»), or gone
+ * (the starter set once its land has begun, SPEC §4.2: no timer).
+ */
+export type ProductView = 'offer' | 'owned' | 'gone';
+
+export function productView(s: GameState, id: ProductId): ProductView {
+  const def: ProductDef = PRODUCTS[id];
+  const rights = def.grants.flatMap((g) => (g.kind === 'entitlement' ? [g.id] : []));
+  if (def.type === 'nonConsumable' && rights.length > 0 && rights.every((r) => s.purchases.cache[r])) return 'owned';
+  if (def.untilLand !== undefined && landOf(s.village.id).number >= def.untilLand) return 'gone';
+  return 'offer';
+}
+
+/** SPEC §4.5: the starter set is mentioned after the first Bloom (the kin has moved on) while it is still offered. */
+export const starterMention = (s: GameState): boolean =>
+  s.completedVillages.length > 0 && productView(s, 'starter') === 'offer';
 
 // --- cosmetics -----------------------------------------------------------------------------------------------------
 
