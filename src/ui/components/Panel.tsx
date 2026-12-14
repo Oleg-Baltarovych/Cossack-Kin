@@ -78,9 +78,11 @@ const TREASURY_PAGE = retryable<object>(() => import('./Treasury.tsx').then((m) 
 const SETTINGS_PAGE = retryable<object>(() => import('./SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })));
 const ABOUT_PAGE = retryable<object>(() => import('./AboutPage.tsx').then((m) => ({ default: m.AboutPage })));
 const CALENDAR_PAGE = retryable<object>(() => questsChunk().then((m) => ({ default: m.CalendarPage })));
+const SHOP_PAGE = retryable<object>(() => import('./ShopPage.tsx').then((m) => ({ default: m.ShopPage })));
 const NO_PROPS = {};
 const PAGE_CHUNKS = {
   calendar: CALENDAR_PAGE,
+  shop: SHOP_PAGE,
   treasury: TREASURY_PAGE,
   settings: SETTINGS_PAGE,
   about: ABOUT_PAGE,

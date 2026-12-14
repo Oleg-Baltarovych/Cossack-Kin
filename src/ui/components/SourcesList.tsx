@@ -70,6 +70,13 @@ export function SourcesList({ field }: SourcesListProps) {
             <span className={styles.value}>{shareText(text, b, s.shown)}</span>
           </li>
         ))}
+        {/* The offline limit past its 24-h ceiling (SPEC §3.8): «Разом» is the ceiling, not the sum (M8-10). */}
+        {b.cut !== null && (
+          <li className={styles.row} data-row="ceiling">
+            <span>{text.t('ui.sources.ceiling')}</span>
+            <span className={styles.amount}>{text.dur(b.cut)}</span>
+          </li>
+        )}
       </ul>
       {!any && <p className={styles.none}>{text.t('ui.sources.none')}</p>}
       {any && (

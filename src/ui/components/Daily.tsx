@@ -2,8 +2,7 @@
 // «Тижневі» sections of «Завдання». One lazy chunk: Panel loads the page from here, QuestsPage the sections.
 //   Календар  seven cells (taken · today's in a gold rim · later, each with its word); today's «Забрати» (gold) and
 //             «▶ ×2»; with «Без реклами» one gold «Забрати ×2». From the game's 2nd day (Q11) — before it, the cells
-//             and a line that it opens tomorrow. Under it «Дарунок» (5 pysanky, 3 a day, 2 h apart — its countdown
-//             from core's `adOffer`), only while an ad can show or with «Без реклами» (the shop takes it in M8-12).
+//             and a line that it opens tomorrow. («Дарунок» moved to «Крамниця» in M8-12, SPEC §4.3.)
 //   Щоденні  three lines: title, progress, reward; done → «Забрати»; unfinished → «▶ Інше» (1 a day) and «Інше · 20»
 //             (pysanky, ≤ 2 a day); then «За всі три». Тижневі: three lines ticked off one by one («Відмітити»), then
 //             the chest «Відкрити» with «▶ ×2» (once a week).
@@ -13,7 +12,7 @@
 import '../../i18n/areas/daily.ts';
 import '../../i18n/areas/ads.ts';
 import { useCallback, useId, useState, type ReactNode } from 'react';
-import { ADS, CALENDAR } from '../../content/monetization.ts';
+import { CALENDAR } from '../../content/monetization.ts';
 import { DAILY, WEEKLY } from '../../content/quests.ts';
 import type { Reward } from '../../content/rewards.ts';
 import type { DailyAction } from '../../core/actions.ts';
@@ -67,7 +66,6 @@ function useDailyNews(): { readonly said: News | null; readonly coins: Coins } {
     switch (e.type) {
       case 'CalendarClaimed':
       case 'CalendarDoubled':
-      case 'GiftReceived':
         say(grantedNews(text, [{ currency: 'pysanky', amount: e.pysanky }]));
         return;
       case 'DailyClaimed':
@@ -97,7 +95,7 @@ function useDailyNews(): { readonly said: News | null; readonly coins: Coins } {
 }
 
 /**
- * The pysanky the calendar and the gift just credited (they fly no coins): one «+N» per batch — the ×2's
+ * The pysanky the calendar just credited (they fly no coins): one «+N» per batch — the ×2's
  * `CalendarDoubled` carries the whole doubled amount, so it stands for its batch's `CalendarClaimed`.
  */
 function usePysankyGain(): { readonly id: number; readonly n: number } | null {
@@ -106,11 +104,7 @@ function usePysankyGain(): { readonly id: number; readonly n: number } | null {
     let n = 0;
     for (const e of events) {
       if (e.type === 'CalendarDoubled') n = e.pysanky;
-      else if (
-        (e.type === 'CalendarClaimed' && !events.some((d) => d.type === 'CalendarDoubled')) ||
-        e.type === 'GiftReceived'
-      )
-        n += e.pysanky;
+      else if (e.type === 'CalendarClaimed' && !events.some((d) => d.type === 'CalendarDoubled')) n += e.pysanky;
     }
     if (n > 0) setGain((prev) => ({ id: (prev?.id ?? 0) + 1, n }));
   });
@@ -121,7 +115,6 @@ function usePysankyGain(): { readonly id: number; readonly n: number } | null {
 function grantedOf(e: GameEvent): readonly Granted[] {
   switch (e.type) {
     case 'CalendarDoubled':
-    case 'GiftReceived':
       return [{ currency: 'pysanky', amount: e.pysanky }];
     case 'DailyClaimed':
     case 'DailyBonusClaimed':
@@ -251,35 +244,7 @@ export function CalendarPage() {
         </>
       )}
       <p className={[styles.quiet, styles.pad].join(' ')}>{text.t('ui.calendar.note')}</p>
-      <Gift />
       <Said said={said} />
-    </section>
-  );
-}
-
-/** «Дарунок» (SPEC §4.3): only while an ad can show for it or with «Без реклами». */
-function Gift() {
-  const text = useText();
-  const place = usePlace('gift');
-  const titleId = useId();
-  if (place.state.kind === 'hidden' && !place.failed) return null;
-  const reward = text.t('reward.pysanky', { count: ADS.placements.gift.reward.pysanky });
-  return (
-    <section className={styles.gift} aria-labelledby={titleId} data-gift="">
-      <p id={titleId} className={styles.giftTitle}>
-        <Icon id="pysanka" />
-        {text.t('ui.ads.gift.heading', { reward })}
-      </p>
-      <p className={styles.quiet}>{text.t('ui.ads.gift.desc')}</p>
-      <div className={styles.actions}>
-        <AdButton
-          place={place}
-          words={text.t('ui.ads.gift.open')}
-          what={text.t('ui.ads.gift.what', { reward })}
-          className={styles.second}
-          noteClass={styles.note}
-        />
-      </div>
     </section>
   );
 }

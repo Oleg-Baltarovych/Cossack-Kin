@@ -59,7 +59,8 @@ function OfflineLimit() {
 
 /**
  * «Покупки» (M8-11, SPEC §4.4): «Відновити покупки» runs Play's check again — «Без реклами» and the starter set come
- * back, pysanky never do. Saving off → nothing to restore into (the reason, as for import). The web has no Play.
+ * back, pysanky never do. Saving off → nothing to restore into (the reason, as for import). The web build has no Play:
+ * no block at all (M8-12; the shop says where purchases are).
  */
 function RestorePurchases() {
   const { t } = useText();
@@ -67,8 +68,9 @@ function RestorePurchases() {
   const head = useId();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CheckResult | 'failed' | null>(null);
+  if (host?.play !== true) return null;
   const restore = (): void => {
-    const purchases = host?.purchases;
+    const purchases = host.purchases;
     if (!purchases) {
       setResult('none');
       return;

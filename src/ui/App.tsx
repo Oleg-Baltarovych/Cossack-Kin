@@ -166,7 +166,7 @@ export function App({ game }: { game: Game }) {
 
   // The settings page's export / import / reset (UI-12) run on the page's saver; «Відновити покупки» on its purchases.
   const transferHost = useMemo<TransferHost>(
-    () => ({ saver: game.saver, notice: game.notice, purchases: game.purchases }),
+    () => ({ saver: game.saver, notice: game.notice, purchases: game.purchases, play: game.play }),
     [game],
   );
 

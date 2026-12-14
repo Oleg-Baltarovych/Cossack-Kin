@@ -549,7 +549,9 @@ describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
   const restoreIn = (purchases?: () => Promise<Purchases>) => {
     const saver = createSaver(memoryStorage(), null);
     const store = createStore(game());
-    const host = purchases ? { saver, notice: 'none' as const, purchases } : { saver, notice: 'none' as const };
+    const host = purchases
+      ? { saver, notice: 'none' as const, purchases, play: true }
+      : { saver, notice: 'none' as const, play: true };
     render(
       <GameProvider store={store} now={() => T0}>
         <TransferHostContext value={host}>
@@ -566,6 +568,7 @@ describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
       canBuy: () => true,
       products: () => Promise.resolve([]),
       idle: () => Promise.resolve(),
+      onReport: () => () => undefined,
     };
     return () => Promise.resolve(p);
   };
@@ -597,5 +600,18 @@ describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
     const group = restoreIn();
     fireEvent.click(group.getByRole('button', { name: 'Відновити покупки' }));
     expect(group.getByRole('status').textContent).toMatch(/лише у версії з Google Play/);
+  });
+
+  it('the web build (no store): no «Покупки» block at all (M8-12)', () => {
+    render(
+      <GameProvider store={createStore(game())} now={() => T0}>
+        <TransferHostContext value={{ saver: createSaver(memoryStorage(), null), notice: 'none', play: false }}>
+          <SettingsPage />
+        </TransferHostContext>
+      </GameProvider>,
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Мова' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Покупки' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Відновити покупки' })).toBeNull();
   });
 });
