@@ -33,11 +33,17 @@ describe('wornCosmetics (M8-14)', () => {
     const s = fresh();
     const a: GameState = {
       ...s,
-      shop: { ...s.shop, equipped: { windmill: 'khortytsia.windmill', banner: 'starter.banner', house: 'starter.rushnyk' } },
+      shop: {
+        ...s.shop,
+        equipped: { windmill: 'khortytsia.windmill', banner: 'starter.banner', house: 'starter.rushnyk' },
+      },
     };
     const b: GameState = {
       ...s,
-      shop: { ...s.shop, equipped: { house: 'starter.rushnyk', banner: 'starter.banner', windmill: 'khortytsia.windmill' } },
+      shop: {
+        ...s.shop,
+        equipped: { house: 'starter.rushnyk', banner: 'starter.banner', windmill: 'khortytsia.windmill' },
+      },
     };
     expect(wornCosmetics(a)).toEqual(['khortytsia.windmill', 'starter.banner', 'starter.rushnyk']);
     expect(wornCosmetics(b)).toEqual(wornCosmetics(a));

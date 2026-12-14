@@ -64,6 +64,16 @@ describe('worldPieces (M8-14)', () => {
     });
   });
 
+  it("in land 2 the starter banner's still cloth lies where the land's own set lays it, on the island gate", () => {
+    const walls = tierOf(LUH_WORLD, 'walls');
+    for (const id of ['starter.banner', 'velykyi-luh.banner'] as const) {
+      const still = worn(L2, id).filter((p) => p.anim === 'still');
+      expect(still.map((p) => [p.prop.x, p.prop.ground, p.prop.lift, p.prop.plot])).toEqual([
+        [walls.x + GATE_BANNER.dx, walls.ground, GATE_BANNER.lift, { building: 'walls', from: 1, until: 2 }],
+      ]);
+    }
+  });
+
   it('an overlay follows its host by tier: each tier its parts at the building pivot, at OVERLAY_Z', () => {
     const mill = tierOf(KHORTYTSIA_WORLD, 'windmill');
     const wreaths = worn(L1, 'khortytsia.windmill');
@@ -101,8 +111,20 @@ describe('worldPieces (M8-14)', () => {
   it("shows only the land's own set and the starter set", () => {
     const ids = (w: ReturnType<typeof worldPieces>) =>
       [...new Set(w.pieces.flatMap((p) => (p.when.kind === 'worn' ? [p.when.id] : [])))].sort();
-    expect(ids(L1)).toEqual(['khortytsia.banner', 'khortytsia.tavern', 'khortytsia.windmill', 'starter.banner', 'starter.rushnyk']);
-    expect(ids(L2)).toEqual(['starter.banner', 'starter.rushnyk', 'velykyi-luh.banner', 'velykyi-luh.boatyard', 'velykyi-luh.ferry']);
+    expect(ids(L1)).toEqual([
+      'khortytsia.banner',
+      'khortytsia.tavern',
+      'khortytsia.windmill',
+      'starter.banner',
+      'starter.rushnyk',
+    ]);
+    expect(ids(L2)).toEqual([
+      'starter.banner',
+      'starter.rushnyk',
+      'velykyi-luh.banner',
+      'velykyi-luh.boatyard',
+      'velykyi-luh.ferry',
+    ]);
   });
 
   it("strings one garland per tier of the land's fair building for the fair day", () => {

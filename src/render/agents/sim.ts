@@ -823,7 +823,8 @@ function villagerTick(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: V
     }
     case 'chat':
       // At its crowd spot while the fair day lasts: the talk goes on (M8-14).
-      if (day && a.ticksLeft <= 0 && fairSpot(ctx, pool, agent)?.at === agent.at) a.ticksLeft = span(agent, VILLAGER_DAY.chatS);
+      if (day && a.ticksLeft <= 0 && fairSpot(ctx, pool, agent)?.at === agent.at)
+        a.ticksLeft = span(agent, VILLAGER_DAY.chatS);
       if (!day || a.ticksLeft <= 0) rest(agent, span(agent, VILLAGER_DAY.idleS));
       else {
         a.ticksLeft -= 1;

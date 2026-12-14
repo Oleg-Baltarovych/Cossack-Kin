@@ -70,7 +70,8 @@ function overlayPieces(layout: WorldLayout, id: CosmeticId, art: OverlayArt): Sc
     const host = art.tiers[0]?.host;
     const homes = layout.props.filter((p) => p.sprite === host && p.plot === undefined);
     const home = homes[0];
-    if (!home || homes.length !== 1) throw new Error(`${id}: ${String(homes.length)} household "${String(host)}" props`);
+    if (!home || homes.length !== 1)
+      throw new Error(`${id}: ${String(homes.length)} household "${String(host)}" props`);
     return art.tiers.flatMap((t) => placed(t.parts, home, undefined).map(piece));
   }
   const building = layout.tierSprites.find((t) => t.building === on);
@@ -106,7 +107,9 @@ export function worldPieces(layout: WorldLayout, worn: WornArt): WorldPieces {
     return art ? [[id, art] as const] : [];
   });
   const banners = entries.filter((e): e is readonly [CosmeticId, BannerArt] => e[1].kind === 'banner');
-  const stems = [...new Set(banners.map(([, a]) => a.replaces))].filter((s) => layout.props.some((p) => p.sprite === s));
+  const stems = [...new Set(banners.map(([, a]) => a.replaces))].filter((s) =>
+    layout.props.some((p) => p.sprite === s),
+  );
   if (stems.length > 1) throw new Error(`two Sich banners in one world: ${stems.join(', ')}`);
   const banner = stems[0] ?? null;
   const pieces: ScenePiece[] = [];

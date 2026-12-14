@@ -14,7 +14,5 @@ export const fairRunning = (s: Pick<GameState, 'time' | 'boosts'>): boolean => s
  * were put on (the bridge compares lists). Which of them a land's world can show is the world's business (render).
  */
 export function wornCosmetics(s: Pick<GameState, 'shop'>): readonly CosmeticId[] {
-  return Object.values(s.shop.equipped)
-    .filter((id): id is CosmeticId => id !== undefined)
-    .sort();
+  return Object.values(s.shop.equipped).sort();
 }
