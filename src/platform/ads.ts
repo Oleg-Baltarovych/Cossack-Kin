@@ -53,9 +53,9 @@ export const nativeBridge = (): NativeBridge | undefined => (globalThis as { Cap
 
 /** «Без реклами» for the ads (ADR 021, M8-11): `rights` reads it, the Play check (`platform/store.ts`) tells it. */
 export interface PlayRights {
-  rights(): AdRights;
+  readonly rights: () => AdRights;
   /** Play answered: `noAds` held or not (a refund takes it away). */
-  heard(noAds: boolean): void;
+  readonly heard: (noAds: boolean) => void;
 }
 
 /**

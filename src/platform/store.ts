@@ -80,7 +80,8 @@ const grants = (id: ProductId, e: Entitlement): boolean =>
 
 /** SHA-256 in lowercase hex; `null` outside a secure context (no `crypto.subtle` there): such a purchase waits. */
 export async function sha256Hex(text: string): Promise<string | null> {
-  if (globalThis.isSecureContext !== true || !('crypto' in globalThis)) return null;
+  // Node (tests, tools) has no `isSecureContext`: undefined is no secure context either.
+  if (!globalThis.isSecureContext || !('crypto' in globalThis)) return null;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -160,7 +161,7 @@ interface MockPurchase {
 export interface MockPlay {
   readonly purchases: MockPurchase[];
   /** PENDING → PURCHASED, reported to the listening stores. */
-  settle(): void;
+  readonly settle: () => void;
 }
 
 interface PlaySide extends MockPlay {

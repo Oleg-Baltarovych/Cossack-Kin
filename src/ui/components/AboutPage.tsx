@@ -31,6 +31,12 @@ export const CREDITS: readonly Credit[] = [
   { name: 'Capacitor Android', pkg: '@capacitor/android', holder: 'Drifty Co.', license: 'MIT' },
   { name: 'Capacitor AdMob', pkg: '@capacitor-community/admob', holder: 'Capacitor Community', license: 'MIT' },
   {
+    name: 'In-App Purchases (cdv-purchase)',
+    pkg: 'capacitor-plugin-cdv-purchase',
+    holder: 'Jean-Christophe Hoelt',
+    license: 'MIT',
+  },
+  {
     name: 'pixi-filters',
     pkg: null,
     holder: 'the pixi-filters contributors',

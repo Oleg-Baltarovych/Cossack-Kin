@@ -154,7 +154,10 @@ export function App({ game }: { game: Game }) {
   useEffect(() => {
     if (!game.live) return undefined;
     const check = (): void => void game.purchases().catch(() => undefined);
-    if (world) return check();
+    if (world) {
+      check();
+      return undefined;
+    }
     const timer = setTimeout(check, RAID_UI_PRELOAD.fallbackMs);
     return () => {
       clearTimeout(timer);
