@@ -11,14 +11,8 @@ import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { Big } from './big.ts';
 import type { BuildingId, VillageId } from '../content/lands.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
-import type {
-  AdPlacement,
-  CosmeticId,
-  CosmeticSetId,
-  CosmeticSlot,
-  ProductId,
-  SinkId,
-} from '../content/monetization.ts';
+import type { AdPlacement, CosmeticId, CosmeticSetId, CosmeticSlot, SinkId } from '../content/monetization.ts';
+import type { ProductId } from '../content/products.ts';
 import type { DailyQuestId, WeeklyQuestId } from '../content/quests.ts';
 import type { ReturnReport } from './state.ts';
 import type { QuestId, QuestKind } from './systems/quests.ts';

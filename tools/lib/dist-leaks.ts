@@ -126,12 +126,16 @@ export const PROD_START_CEILING_BYTES = 491_000;
 export const SAVE_GATE_CEILING_BYTES = 24_817;
 
 /**
- * ADR 021 / M8-07: Capacitor and the AdMob plugin are a lazy chunk loaded only on native — never start code. Strings
- * that survive minification: @capacitor/core's plugin registry and its built-in HTTP plugin, the AdMob reward event.
+ * ADR 021 / M8-07, M8-11: Capacitor, the AdMob plugin and Play Billing are lazy chunks — never start code. Strings
+ * that survive minification: @capacitor/core's plugin registry and its built-in HTTP plugin, the AdMob reward event and
+ * plugin name, cdv-purchase's namespace and native plugin name, the purchase protocol's action (sent only from
+ * platform/store.ts).
  */
 const NATIVE_MARKERS: readonly (readonly [string, RegExp])[] = [
   ['@capacitor/core', /registerPlugin|CapacitorHttp/],
-  ['@capacitor-community/admob', /onRewardedVideoAd|(["'`])AdMob/],
+  ['@capacitor-community/admob', /onRewardedVideoAd|(["'`])AdMob\1/],
+  ['capacitor-plugin-cdv-purchase', /CdvPurchase|PurchasePlugin/],
+  ['the purchase protocol (platform/store.ts)', /(["'`])grantPurchase\1/],
 ];
 
 /** The native packages found in a start script's text (none expected). */

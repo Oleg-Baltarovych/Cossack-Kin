@@ -8,13 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
-import {
-  COSMETIC_SETS,
-  PRODUCTS,
-  PURCHASES_GRANTED_MAX,
-  SINKS,
-  type ProductId,
-} from '../../../src/content/monetization.ts';
+import { PURCHASES_GRANTED_MAX, SINKS } from '../../../src/content/monetization.ts';
+import { COSMETIC_SETS, PRODUCTS, type ProductId } from '../../../src/content/products.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { REWARD } from '../../../src/content/rewards.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';

@@ -23,7 +23,7 @@ import {
   type AdMobOptions,
   type ConsentInfo,
 } from '../../../src/platform/admob.ts';
-import { appAds, deferredAds, isNative, mockAds, rightsFromCache, type AdsService } from '../../../src/platform/ads.ts';
+import { appAds, deferredAds, isNative, mockAds, playRights, type AdsService } from '../../../src/platform/ads.ts';
 
 const NOW = 1_780_315_800_000;
 
@@ -550,13 +550,16 @@ describe('MockAds (web): modes', () => {
     expect(await ads.showRewarded('gift')).toBe('failed');
   });
 
-  it('rightsFromCache: the save cache, read live', () => {
+  it('playRights: the save cache until Play answers, then Play (M8-11)', () => {
     const store = createStore(createInitialState({ seed: 1, now: NOW }));
-    const rights = rightsFromCache(store);
-    expect(rights()).toEqual({ noAds: false });
+    const live = playRights(store);
+    expect(live.rights()).toEqual({ noAds: false });
     const s = store.getState();
     store.replace({ ...s, purchases: { ...s.purchases, cache: { ...s.purchases.cache, noAds: true } } });
-    expect(rights()).toEqual({ noAds: true });
+    expect(live.rights()).toEqual({ noAds: true });
+    // Play: refunded — the right goes though the cache still says so.
+    live.heard(false);
+    expect(live.rights()).toEqual({ noAds: false });
   });
 });
 

@@ -150,8 +150,25 @@ export function App({ game }: { game: Game }) {
     });
   }, [world]);
 
-  // The settings page's export / import / reset (UI-12) run on the page's saver.
-  const transferHost = useMemo<TransferHost>(() => ({ saver: game.saver, notice: game.notice }), [game]);
+  // Play's start check (M8-11) once the world is up (or after the fallback): its chunk never competes with the world's.
+  useEffect(() => {
+    if (!game.live || !game.play) return undefined;
+    const check = (): void => void game.purchases().catch(() => undefined);
+    if (world) {
+      check();
+      return undefined;
+    }
+    const timer = setTimeout(check, RAID_UI_PRELOAD.fallbackMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [game, world]);
+
+  // The settings page's export / import / reset (UI-12) run on the page's saver; «Відновити покупки» on its purchases.
+  const transferHost = useMemo<TransferHost>(
+    () => ({ saver: game.saver, notice: game.notice, purchases: game.purchases }),
+    [game],
+  );
 
   return (
     <GameProvider store={game.store} now={game.now}>

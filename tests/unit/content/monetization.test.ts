@@ -13,15 +13,17 @@ import {
   CALENDAR,
   COSMETICS,
   COSMETIC_IDS,
-  COSMETIC_SETS,
   COSMETIC_SET_IDS,
+  SINKS,
+  SINK_IDS,
+} from '../../../src/content/monetization.ts';
+import {
+  COSMETIC_SETS,
   PRODUCTS,
   PRODUCT_IDS,
   type ProductDef,
   type ProductGrant,
-  SINKS,
-  SINK_IDS,
-} from '../../../src/content/monetization.ts';
+} from '../../../src/content/products.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 

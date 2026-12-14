@@ -14,6 +14,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
 import { createSaver, type BootNotice } from '../../../src/platform/saves.ts';
+import type { CheckResult, Purchases } from '../../../src/platform/store.ts';
 import { memoryStorage, webStorage, type StorageService } from '../../../src/platform/storage.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
 import { SettingsPage } from '../../../src/ui/components/SettingsPage.tsx';
@@ -542,4 +543,59 @@ describe('settings windows in the game UI (UI-12)', () => {
         expect(screen.queryByRole('alertdialog')).toBeNull();
         expect(document.activeElement).toBe(screen.getByRole('button', { name: opener }));
       });
+});
+
+describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
+  const restoreIn = (purchases?: () => Promise<Purchases>) => {
+    const saver = createSaver(memoryStorage(), null);
+    const store = createStore(game());
+    const host = purchases ? { saver, notice: 'none' as const, purchases } : { saver, notice: 'none' as const };
+    render(
+      <GameProvider store={store} now={() => T0}>
+        <TransferHostContext value={host}>
+          <SettingsPage />
+        </TransferHostContext>
+      </GameProvider>,
+    );
+    return within(screen.getByRole('group', { name: 'Покупки' }));
+  };
+  const purchasesSaying = (answer: CheckResult): (() => Promise<Purchases>) => {
+    const p: Purchases = {
+      reconcile: () => Promise.resolve(answer),
+      buy: () => Promise.resolve('failed'),
+      canBuy: () => true,
+      products: () => Promise.resolve([]),
+      idle: () => Promise.resolve(),
+    };
+    return () => Promise.resolve(p);
+  };
+
+  it.each<[CheckResult, RegExp]>([
+    ['checked', /звірено з Google Play/],
+    ['offline', /Google Play не відповів/],
+    ['unsaved', /запис збережень вимкнено/],
+    ['none', /лише у версії з Google Play/],
+  ])('Play says %s: the line says so', async (answer, line) => {
+    const group = restoreIn(purchasesSaying(answer));
+    fireEvent.click(group.getByRole('button', { name: 'Відновити покупки' }));
+    await waitFor(() => {
+      expect(group.getByRole('status').textContent).toMatch(line);
+    });
+  });
+
+  it('the purchases chunk fails to load: a retry line, the button works again', async () => {
+    const group = restoreIn(() => Promise.reject(new Error('chunk')));
+    const button = group.getByRole('button', { name: 'Відновити покупки' });
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(group.getByRole('status').textContent).toMatch(/Спробуйте ще раз/);
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a page without the game purchases (no host): no Play here', () => {
+    const group = restoreIn();
+    fireEvent.click(group.getByRole('button', { name: 'Відновити покупки' }));
+    expect(group.getByRole('status').textContent).toMatch(/лише у версії з Google Play/);
+  });
 });

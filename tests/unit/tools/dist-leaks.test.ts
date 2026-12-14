@@ -274,6 +274,10 @@ describe('nativeInStart (ADR 021, M8-07)', () => {
     ['Capacitor plugin registry', 'let e=registerPlugin(`AdMob`,{web:()=>null})'],
     ['Capacitor HTTP plugin', 'var t=n(`CapacitorHttp`,{web:()=>new r})'],
     ['AdMob reward event', 'e.addListener(`onRewardedVideoAdReward`,t)'],
+    ['AdMob plugin name (M8-11: its back-reference was a control byte)', 'var t=n("AdMob",{})'],
+    ['cdv-purchase namespace', 'var CdvPurchase;(function(e){e.store=1})(CdvPurchase||={})'],
+    ['cdv-purchase native plugin', 'let t=n(`PurchasePlugin`)'],
+    ['the purchase protocol', 'e.run((t,n)=>r(t,{type:`grantPurchase`,productId:i},n),a())'],
   ])('%s is found', (_name, text) => {
     expect(nativeInStart(text)).not.toEqual([]);
   });

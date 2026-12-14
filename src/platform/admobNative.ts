@@ -13,7 +13,7 @@ import { mockAds, type AdsService } from './ads.ts';
 const plugin: AdMobLike = AdMob;
 
 /**
- * `rights`: the entitlement (`rightsFromCache` until the Play check, M8-11). Consent only past the first session —
+ * `rights`: the entitlement (`playRights`: Play's live answer, the save's cache until it comes, M8-11). Consent only past the first session —
  * once a return window has been seen (Q13).
  */
 export function nativeAds(

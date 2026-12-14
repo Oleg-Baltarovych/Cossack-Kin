@@ -14,20 +14,16 @@
 //              purchase before it sets the entitlements (M8-11), so a held product is one already paid out.
 import {
   COSMETIC_IDS,
-  COSMETIC_SETS,
   COSMETICS,
-  PRODUCT_IDS,
-  PRODUCTS,
   PURCHASES_GRANTED_MAX,
   SHOP_ITEM_IDS,
   SINKS,
   type CosmeticId,
   type CosmeticSetId,
   type CosmeticSlot,
-  type Entitlement,
-  type ProductGrant,
   type ShopItemId,
 } from '../../content/monetization.ts';
+import { COSMETIC_SETS, PRODUCT_IDS, PRODUCTS, type Entitlement, type ProductGrant } from '../../content/products.ts';
 import { applyWith, type ActionResult, type ShopAction, type ShopSinkId } from '../actions.ts';
 import type { GameEvent, RejectReason } from '../events.ts';
 import { offlineRanks, steadyModifiers } from '../modifiers.ts';

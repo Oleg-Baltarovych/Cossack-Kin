@@ -74,6 +74,8 @@ function mount(state: GameState): GameStore {
         live: false,
         ui: true,
         saver,
+        purchases: () => Promise.reject(new Error('no purchases in this test')),
+        play: false,
         notifications: mockNotifications(),
         notice: 'none',
         ads: mockAds('off', () => ({ noAds: false })),

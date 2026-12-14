@@ -51,14 +51,28 @@ export interface NativeBridge {
 // which must stay out of the start); every member is optional and read through `?.`.
 export const nativeBridge = (): NativeBridge | undefined => (globalThis as { Capacitor?: NativeBridge }).Capacitor;
 
+/** «Без реклами» for the ads (ADR 021, M8-11): `rights` reads it, the Play check (`platform/store.ts`) tells it. */
+export interface PlayRights {
+  readonly rights: () => AdRights;
+  /** Play answered: `noAds` held or not (a refund takes it away). */
+  readonly heard: (noAds: boolean) => void;
+}
+
 /**
- * `AdRights` from the save's entitlement cache (ADR 021: the rights while Play is out of reach). Until the Play check
- * (M8-11) this is the only source; it is built here, never in UI or core.
+ * `AdRights` from Play's live answer; the save's entitlement cache only while Play has not answered at start (offline,
+ * billing unavailable, the web build). Built here, never in UI or core.
  */
-export const rightsFromCache =
-  (store: { getState(): { readonly purchases: { readonly cache: { readonly noAds: boolean } } } }) => (): AdRights => ({
-    noAds: store.getState().purchases.cache.noAds,
-  });
+export function playRights(store: {
+  getState(): { readonly purchases: { readonly cache: { readonly noAds: boolean } } };
+}): PlayRights {
+  let play: boolean | null = null;
+  return {
+    rights: () => ({ noAds: play ?? store.getState().purchases.cache.noAds }),
+    heard: (noAds) => {
+      play = noAds;
+    },
+  };
+}
 
 export const isNative = (bridge: NativeBridge | undefined): boolean => bridge?.isNativePlatform?.() === true;
 

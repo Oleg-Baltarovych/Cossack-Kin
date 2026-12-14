@@ -47,6 +47,7 @@ import { visualTiers, type VisualTiers } from '../../core/selectors.ts';
 import { applyOffline } from '../../core/offline.ts';
 import type { MockNotifications, PlannedNotification } from '../../platform/notifications.ts';
 import type { AdsMode } from '../../platform/ads.ts';
+import type { StoreMode } from '../../platform/store.ts';
 import type { Prefs } from '../../platform/prefs.ts';
 import type { PrefsPatch, PrefsStore } from '../prefs.ts';
 import { isDebugMode } from '../../render/debug/modes.ts';
@@ -95,9 +96,20 @@ export interface GameDebug {
   readonly land: VillageId;
   /** `?ads=off|ready|fail|noads` (M8-07): the web ads mock; `off` (production's) when absent. */
   readonly ads: AdsMode;
+  /** `?store=off|ok|pending|fail|refund|kill-before-save|kill-before-finish` (M8-11): the web store mock; `off` when absent. */
+  readonly store: StoreMode;
 }
 
 const ADS_MODES: readonly AdsMode[] = ['off', 'ready', 'fail', 'noads'];
+const STORE_MODES: readonly StoreMode[] = [
+  'off',
+  'ok',
+  'pending',
+  'fail',
+  'refund',
+  'kill-before-save',
+  'kill-before-finish',
+];
 const TOP_TIER = TIER_LEVELS.farm.length;
 const NO_DEBUG: GameDebug = {
   preset: null,
@@ -108,6 +120,7 @@ const NO_DEBUG: GameDebug = {
   tier: TOP_TIER,
   land: 'khortytsia',
   ads: 'off',
+  store: 'off',
 };
 
 export function parseGameDebug(search: string, mode: string): GameDebug {
@@ -134,6 +147,7 @@ export function parseGameDebug(search: string, mode: string): GameDebug {
     tier: tier ?? TOP_TIER,
     land: render.land ?? 'khortytsia',
     ads: ADS_MODES.find((m) => m === query.get('ads')) ?? 'off',
+    store: STORE_MODES.find((m) => m === query.get('store')) ?? 'off',
   };
 }
 
