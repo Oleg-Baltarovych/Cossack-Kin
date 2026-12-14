@@ -234,12 +234,14 @@ function Sinks() {
 function Dots({ items, className }: { readonly items: readonly ReactNode[]; readonly className: string | undefined }) {
   return (
     <span className={[className, skin.dotList].join(' ')}>
-      {items.map((item, i) => (
-        <span key={i} className={skin.dotItem} data-dot-item="">
-          {i > 0 && <span className={skin.dotSep}> · </span>}
-          {item}
-        </span>
-      ))}
+      <span className={skin.dotRow}>
+        {items.map((item, i) => (
+          <span key={i} className={skin.dotItem} data-dot-item="">
+            {i > 0 && <span className={skin.dotSep}> · </span>}
+            {item}
+          </span>
+        ))}
+      </span>
     </span>
   );
 }
@@ -281,7 +283,7 @@ function SinkCard({ id }: { readonly id: ShopSinkId }) {
   const line =
     id === 'tailwind' ? (
       <Dots
-        className={styles.desc}
+        className={[styles.desc, styles.flowing].join(' ')}
         items={
           v.ducats === null
             ? [left]

@@ -167,7 +167,7 @@
 .card {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: calc(4 * var(--px));
   padding: calc(4 * var(--px));
   background: var(--ui-card);
@@ -194,6 +194,12 @@
 
 .desc {
   color: var(--ui-desc);
+}
+
+/* The tailwind's gain is a sentence, longer than a 360-px line with larger text: it wraps inside its token (a skin
+   token is nowrap), so the card never grows past the page. «Сьогодні ще: N з M» stays whole after it. */
+.flowing [data-dot-item]:first-child {
+  white-space: normal;
 }
 
 /* «2 → 3»: the change never breaks before its arrow. */
