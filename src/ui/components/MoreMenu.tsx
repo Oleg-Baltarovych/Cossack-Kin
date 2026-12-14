@@ -7,7 +7,7 @@
 // «Завдання» carries the red dot whenever a quest waits to be
 // claimed, with «Нагорода чекає» over its line (the «Ще» tab's own dot follows core `tabMarks`: only while the sheet
 // is down). A lazy chunk like the pages (the start chunk must not grow, UI-11 AC).
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { questClaimable } from '../../core/selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { calendarClaimable, setsClaimable } from '../../core/systems/daily.ts';
@@ -60,8 +60,14 @@ export function MoreMenu({ onOpen, from }: MoreMenuProps) {
   const calendar = useGame(calendarClaimable);
   const play = useTransferHost()?.play === true;
   const starter = useGame(starterMention) && play;
-  if (starter && mentionBy === null) mentionBy = base;
-  const mention = starter && mentionBy === base;
+  // The first menu that may show the mention claims it (after commit, never in render).
+  const [claimed, setClaimed] = useState(false);
+  useEffect(() => {
+    if (!starter || mentionBy !== null) return;
+    mentionBy = base;
+    setClaimed(true);
+  }, [starter, base]);
+  const mention = starter && claimed && mentionBy === base;
   const list = useRef<HTMLUListElement>(null);
   // Back from a page: the focus that was in the page (now gone) lands on the page's entry, never elsewhere.
   useEffect(() => {

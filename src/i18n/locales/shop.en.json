@@ -50,7 +50,7 @@
   "ui.shop.sink.tailwind": "An hour of steady income at once: {value}",
   "ui.shop.left": "Left today: {left} of {perDay}",
   "ui.shop.done.max": "Already yours",
-  "ui.shop.done.full": "The 24 h ceiling is reached",
+  "ui.shop.done.full": "Ceiling reached: {time}",
   "ui.shop.done.cap": "That is all for today — again tomorrow",
   "ui.shop.set.locked": "Opens in the land «{land}»",
   "ui.shop.set.product": "Only with the starter pack",
@@ -61,5 +61,7 @@
   "ui.shop.takeOffLabel": "Take off: {name}",
   "ui.shop.product.noAds.desc": "Every ad reward at once, without watching, under the same limits.",
   "ui.shop.product.starter.desc": "{pysanky}, a festive rushnyk on the house and a crimson banner.",
-  "ui.shop.product.basket.desc": "{pysanky}"
+  "ui.shop.product.basket.desc": "{pysanky}",
+  "ui.shop.busy": "Please wait…",
+  "ui.shop.retry": "Try again"
 }

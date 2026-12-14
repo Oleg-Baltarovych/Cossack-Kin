@@ -10,9 +10,8 @@ import { useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import { DailyWeekly } from './Daily.tsx';
 
-// «Ще › Календар» and «Ще › Крамниця» live in this chunk (Panel loads the pages through one import).
+// «Ще › Календар» lives in this chunk (Panel loads both pages through one import).
 export { CalendarPage } from './Daily.tsx';
-export { ShopPage } from './ShopPage.tsx';
 import { ClaimNews, QuestLine, useClaimNews } from './QuestStrip.tsx';
 import styles from './QuestStrip.module.css';
 

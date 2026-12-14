@@ -27,6 +27,7 @@
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));
+  font-size: var(--font-m);
   color: var(--ui-name);
 }
 
@@ -36,7 +37,16 @@
   color: var(--ui-desc);
 }
 
-.line {
+.line,
+.fact {
+  padding: 0 calc(6 * var(--px));
+}
+
+/* Play gave no products (or did not answer): the line and «Спробувати ще раз» (a raised wood control, never gold). */
+.retry {
+  display: grid;
+  justify-items: start;
+  gap: calc(3 * var(--px));
   padding: 0 calc(6 * var(--px));
 }
 
@@ -168,6 +178,7 @@
 .socket {
   flex: none;
   display: inline-flex;
+  align-self: flex-start;
 }
 
 .body {
@@ -224,6 +235,7 @@
 }
 
 .second {
+  min-width: var(--tap, 44px);
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(6 * var(--px));
   font: inherit;
@@ -274,13 +286,18 @@
   color: var(--ui-meta);
 }
 
+.gift .actions > button {
+  flex: none;
+}
+
 .gift .note {
   max-width: none;
   text-align: start;
 }
 
 /* An owned set: its items, each with «Вдягнути» / «Зняти». */
-.set {
+/* An owned set lists its items under the name: top-aligned; an offer stays centred like the other cards. */
+.set[data-kind='owned'] {
   align-items: flex-start;
 }
 
@@ -303,11 +320,17 @@
 
 .itemName {
   flex: 1 1 calc(120 * var(--px));
+  display: grid;
+  justify-items: start;
+  gap: calc(2 * var(--px));
   color: var(--ui-desc);
 }
 
+/* «Вдягнено»: a badge of its own line under the name (a word, not a colour alone). */
 .worn {
+  padding: 0 calc(2 * var(--px));
   color: var(--ui-gain);
+  border: var(--px) solid var(--ui-edge);
 }
 
 .said {

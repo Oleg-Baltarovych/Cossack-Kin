@@ -109,3 +109,12 @@ export const PRODUCTS = {
     nameKey: 'shop.product.basketL.name',
   },
 } as const satisfies { readonly [P in ProductId]: ProductDef };
+
+// ── The shop page's timings (M8-12; lazy-only, so here and not in `juice.ts`, a start module) ──────────────────────
+
+export const SHOP_UI = {
+  /** Play's products not here by then: the page says they are unavailable, with «Спробувати ще раз». */
+  productsWaitMs: 15_000,
+  /** A sink's button ignores a second tap this soon (a double tap buys once). */
+  tapGuardMs: 400,
+} as const;

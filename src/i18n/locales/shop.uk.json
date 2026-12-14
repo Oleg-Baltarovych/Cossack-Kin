@@ -54,7 +54,7 @@
   "ui.shop.sink.tailwind": "Одразу година сталого доходу: {value}",
   "ui.shop.left": "Сьогодні ще: {left} з {perDay}",
   "ui.shop.done.max": "Уже твоє",
-  "ui.shop.done.full": "Стеля 24 год досягнута",
+  "ui.shop.done.full": "Стеля досягнута: {time}",
   "ui.shop.done.cap": "На сьогодні все — завтра знову",
   "ui.shop.set.locked": "Відкриється в краї «{land}»",
   "ui.shop.set.product": "Лише зі стартовим набором",
@@ -65,5 +65,7 @@
   "ui.shop.takeOffLabel": "Зняти: {name}",
   "ui.shop.product.noAds.desc": "Кожна нагорода за рекламу — одразу, без перегляду, з тими самими лімітами.",
   "ui.shop.product.starter.desc": "{pysanky}, святковий рушник на хаті й малинова корогва.",
-  "ui.shop.product.basket.desc": "{pysanky}"
+  "ui.shop.product.basket.desc": "{pysanky}",
+  "ui.shop.busy": "Зачекайте…",
+  "ui.shop.retry": "Спробувати ще раз"
 }

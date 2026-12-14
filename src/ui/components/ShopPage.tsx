@@ -14,7 +14,7 @@
 // `cossack`, `wind-breeze`, `milestone`) until M8-13's shop sheet.
 import '../../i18n/areas/shop.ts';
 import '../../i18n/areas/ads.ts';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ADS,
   COSMETIC_SET_IDS,
@@ -24,7 +24,7 @@ import {
   type CosmeticSetId,
 } from '../../content/monetization.ts';
 import { landOf } from '../../content/lands.ts';
-import { COSMETIC_SETS, PRODUCT_IDS, PRODUCTS, type ProductId } from '../../content/products.ts';
+import { COSMETIC_SETS, PRODUCT_IDS, PRODUCTS, SHOP_UI, type ProductId } from '../../content/products.ts';
 import type { ShopAction, ShopSinkId } from '../../core/actions.ts';
 import type { Big } from '../../core/big.ts';
 import type { GameEvent } from '../../core/events.ts';
@@ -42,6 +42,7 @@ import { AdButton } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import { Icon } from './Icon.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
+import skin from '../skin.module.css';
 import styles from './ShopPage.module.css';
 
 const SHOP_SINKS: readonly ShopSinkId[] = SINK_IDS.filter((id): id is ShopSinkId => id !== 'reroll');
@@ -115,7 +116,7 @@ function newsOf(text: Text, e: GameEvent): { readonly line: string; readonly pys
 
 function Said({ said }: { readonly said: News | null }) {
   return (
-    <p className={styles.said} role="status">
+    <p className={styles.said} role="status" data-said="">
       {said && <span key={said.id}>{said.text}</span>}
     </p>
   );
@@ -146,12 +147,15 @@ export function ShopPage() {
             </span>
           )}
         </p>
-        <p className={styles.fact}>{text.t('ui.shop.fact')}</p>
       </div>
       <Gift />
       <Sinks />
       <Cosmetics />
       <PlayProducts play={host?.play === true} purchases={host?.purchases} />
+      {/* The craft's fact (§16) closes the page: the sinks stand on the first screen. */}
+      <p className={styles.fact} data-fact="">
+        {text.t('ui.shop.fact')}
+      </p>
       <Said said={said} />
     </section>
   );
@@ -226,6 +230,20 @@ function Sinks() {
   );
 }
 
+/** Tokens joined by « · » through the skin's dot list (the dot never starts or ends a line, ui.md). */
+function Dots({ items, className }: { readonly items: readonly ReactNode[]; readonly className: string | undefined }) {
+  return (
+    <span className={[className, skin.dotList].join(' ')}>
+      {items.map((item, i) => (
+        <span key={i} className={skin.dotItem} data-dot-item="">
+          {i > 0 && <span className={skin.dotSep}> · </span>}
+          {item}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** «Загони: 2 → 3» — the change one atomic box, never broken before the arrow. */
 function Change({
   text,
@@ -256,14 +274,23 @@ function SinkCard({ id }: { readonly id: ShopSinkId }) {
   const shop = useShop();
   const launch = useCoinLaunch();
   const noteId = useId();
+  // A double tap buys once (a daily sink would take two of today's four).
+  const guard = useRef(false);
   const name = text.t(`shop.sink.${id}.name`);
+  const left = text.t('ui.shop.left', { left: v.left, perDay: v.perDay });
   const line =
     id === 'tailwind' ? (
-      <span className={styles.desc}>
-        {v.ducats === null
-          ? text.t('ui.shop.left', { left: v.left, perDay: v.perDay })
-          : `${text.t('ui.shop.sink.tailwind', { value: grantedText(text, { currency: 'ducats', amount: v.ducats }) })} · ${text.t('ui.shop.left', { left: v.left, perDay: v.perDay })}`}
-      </span>
+      <Dots
+        className={styles.desc}
+        items={
+          v.ducats === null
+            ? [left]
+            : [
+                text.t('ui.shop.sink.tailwind', { value: grantedText(text, { currency: 'ducats', amount: v.ducats }) }),
+                left,
+              ]
+        }
+      />
     ) : (
       <Change
         text={text}
@@ -283,7 +310,7 @@ function SinkCard({ id }: { readonly id: ShopSinkId }) {
       </span>
       {v.kind === 'done' ? (
         <span className={styles.done} data-done={v.reason ?? ''}>
-          {text.t(`ui.shop.done.${v.reason ?? 'max'}`)}
+          {text.t(`ui.shop.done.${v.reason ?? 'max'}`, { time: text.dur(v.now) })}
         </span>
       ) : (
         <span className={styles.buyBox}>
@@ -295,6 +322,11 @@ function SinkCard({ id }: { readonly id: ShopSinkId }) {
             aria-describedby={v.short > 0 ? noteId : undefined}
             data-buy={id}
             onClick={(e) => {
+              if (guard.current) return;
+              guard.current = true;
+              setTimeout(() => {
+                guard.current = false;
+              }, SHOP_UI.tapGuardMs);
               const from = e.currentTarget;
               for (const ev of shop({ type: 'buySink', id }))
                 if (ev.type === 'SinkBought' && ev.ducats !== null)
@@ -348,9 +380,12 @@ function SetCard({ set }: { readonly set: CosmeticSetId }) {
   const name = text.t(COSMETIC_SETS[set].nameKey);
   const items: readonly CosmeticId[] = COSMETIC_SETS[set].items;
   return (
-    <li className={[styles.card, styles.set].join(' ')} data-set={set}>
+    <li className={[styles.card, styles.set].join(' ')} data-set={set} data-kind={v.kind}>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
+        {v.kind !== 'owned' && (
+          <Dots className={styles.desc} items={items.map((id) => text.t(COSMETICS[id].nameKey))} />
+        )}
         {v.kind === 'locked' && (
           <span className={styles.desc}>{text.t('ui.shop.set.locked', { land: text.t(landOf(v.land).nameKey) })}</span>
         )}
@@ -399,8 +434,12 @@ function ItemLine({ id }: { readonly id: CosmeticId }) {
   return (
     <li className={styles.item} data-item={id} data-worn={on ? '' : undefined}>
       <span className={styles.itemName}>
-        {name}
-        {on && <span className={styles.worn}>{` · ${text.t('ui.shop.worn')}`}</span>}
+        <span>{name}</span>
+        {on && (
+          <span className={styles.worn} data-worn-badge="">
+            {text.t('ui.shop.worn')}
+          </span>
+        )}
       </span>
       <button
         type="button"
@@ -436,30 +475,42 @@ function PlayProducts({
   const text = useText();
   const head = useId();
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
+  // «Спробувати ще раз» asks again (the effect re-runs on a new attempt).
+  const [attempt, setAttempt] = useState(0);
   const [orders, setOrders] = useState<Readonly<Partial<Record<ProductId, OrderState>>>>({});
   const mark = useCallback((id: ProductId, st: OrderState | null) => {
     setOrders((o) => ({ ...o, [id]: st ?? 'idle' }));
   }, []);
   useEffect(() => {
     if (!play || !purchases) return undefined;
-    let live = true;
+    // Read through a call: the checks after an `await` see the cleanup's flip (a plain read is narrowed to true).
+    const run = { live: true };
+    const alive = (): boolean => run.live;
     let stop = (): void => undefined;
+    setListing({ kind: 'loading' });
+    // No answer in time (Play hangs): say so, with the retry — never a loading line for good.
+    const timer = setTimeout(() => {
+      if (alive()) setListing((l) => (l.kind === 'loading' ? { kind: 'none' } : l));
+    }, SHOP_UI.productsWaitMs);
     purchases()
       .then(async (p) => {
+        // Closed before the chunk came: subscribe nothing (the cleanup already ran).
+        if (!alive()) return;
         stop = p.onReport((id, pending) => {
-          if (live) mark(id, pending ? 'pending' : null);
+          if (alive()) mark(id, pending ? 'pending' : null);
         });
         const products = await p.products();
-        if (live) setListing(products.length === 0 ? { kind: 'none' } : { kind: 'ready', purchases: p, products });
+        if (alive()) setListing(products.length === 0 ? { kind: 'none' } : { kind: 'ready', purchases: p, products });
       })
       .catch(() => {
-        if (live) setListing({ kind: 'none' });
+        if (alive()) setListing({ kind: 'none' });
       });
     return () => {
-      live = false;
+      run.live = false;
+      clearTimeout(timer);
       stop();
     };
-  }, [play, purchases, mark]);
+  }, [play, purchases, mark, attempt]);
   useGameEvents((events) => {
     for (const e of events) if (e.type === 'PurchaseGranted') mark(e.productId, null);
   });
@@ -470,9 +521,18 @@ function PlayProducts({
   ) : listing.kind === 'loading' ? (
     <p className={styles.line}>{text.t('ui.shop.loading')}</p>
   ) : listing.kind === 'none' ? (
-    <p className={styles.line} data-none="">
-      {text.t('ui.shop.none')}
-    </p>
+    <div className={styles.retry} data-none="">
+      <p className={styles.quiet}>{text.t('ui.shop.none')}</p>
+      <button
+        type="button"
+        className={styles.second}
+        onClick={() => {
+          setAttempt((n) => n + 1);
+        }}
+      >
+        {text.t('ui.shop.retry')}
+      </button>
+    </div>
   ) : (
     <ul className={styles.list}>
       {PRODUCT_IDS.map((id) => {
@@ -521,8 +581,7 @@ function PlayProducts({
   );
 }
 
-const productDesc = (text: Text, id: ProductId): string => {
-  const n = PRODUCTS[id].grants.reduce((sum, g) => sum + (g.kind === 'pysanky' ? g.n : 0), 0);
+const productDesc = (text: Text, id: ProductId, n: number): string => {
   const pysanky = text.t('reward.pysanky', { count: n });
   return id === 'noAds'
     ? text.t('ui.shop.product.noAds.desc')
@@ -544,10 +603,13 @@ function ProductCard({
 }) {
   const text = useText();
   const noteId = useId();
-  const view = useGame(useCallback((s: GameState) => productView(s, id), [id]));
-  if (view === 'gone') return null;
+  const view = useGame(
+    useCallback((s: GameState) => productView(s, id), [id]),
+    sameView,
+  );
+  if (view.kind === 'gone') return null;
   const name = text.t(PRODUCTS[id].nameKey);
-  const note = order === 'pending' || order === 'failed' || order === 'unsaved' ? text.t(`ui.shop.${order}`) : null;
+  const note = order === undefined || order === 'idle' ? null : text.t(`ui.shop.${order}`);
   return (
     <li className={styles.card} data-product={id} data-order={order === 'idle' ? undefined : order}>
       <span className={styles.socket}>
@@ -555,9 +617,9 @@ function ProductCard({
       </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
-        <span className={styles.desc}>{productDesc(text, id)}</span>
+        <span className={styles.desc}>{productDesc(text, id, view.pysanky)}</span>
       </span>
-      {view === 'owned' ? (
+      {view.kind === 'owned' ? (
         <span className={styles.done} data-owned="">
           {text.t('ui.shop.owned')}
         </span>
@@ -575,11 +637,10 @@ function ProductCard({
           >
             {price}
           </button>
-          {note !== null && (
-            <span id={noteId} className={styles.note} data-note={order}>
-              {note}
-            </span>
-          )}
+          {/* Always mounted: an inserted region is not announced (PENDING, a failure, saving off, «Зачекайте…»). */}
+          <span id={noteId} className={note === null ? styles.said : styles.note} role="status" data-note={order}>
+            {note}
+          </span>
         </span>
       )}
     </li>

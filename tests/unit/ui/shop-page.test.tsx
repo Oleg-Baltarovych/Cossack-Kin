@@ -35,6 +35,8 @@ interface FakePlay {
   readonly purchases: Purchases;
   /** Play reports a purchase of `id` (PENDING or PURCHASED). */
   readonly report: (id: ProductId, pending: boolean) => void;
+  /** Report listeners still subscribed. */
+  readonly listening: () => number;
 }
 
 function fakePlay(
@@ -58,6 +60,7 @@ function fakePlay(
     report: (id, pending) => {
       for (const l of listeners) l(id, pending);
     },
+    listening: () => listeners.size,
   };
 }
 
@@ -75,6 +78,9 @@ function mount(state: GameState, host: Partial<TransferHost> | null, ui: ReactNo
 
 const withPlay = (state: GameState, play: FakePlay): GameStore =>
   mount(state, { play: true, purchases: () => Promise.resolve(play.purchases) });
+
+/** The page's own read-out (the cards' order lines are their own status regions). */
+const pageSaid = (): string | null => document.querySelector('[data-said]')?.textContent ?? null;
 
 const card = (sel: string): HTMLElement => {
   const el = document.querySelector<HTMLElement>(sel);
@@ -132,6 +138,8 @@ describe('«Крамниця»: the head and Play products (M8-12)', () => {
     });
     const note = document.getElementById(buy.getAttribute('aria-describedby') ?? '');
     expect(note?.textContent).toMatch(/^Очікує оплати/);
+    // Announced: the order line is an always-mounted status region of its card.
+    expect(note?.getAttribute('role')).toBe('status');
     // The UI granted nothing: the pysanky come only with the platform's `grantPurchase`.
     expect(store.getState().currencies.pysanky).toBe(0);
     act(() => {
@@ -146,9 +154,54 @@ describe('«Крамниця»: the head and Play products (M8-12)', () => {
         T0,
       );
     });
+    // Back to idle: on, no order line left.
     expect(buy.hasAttribute('disabled')).toBe(false);
-    expect(screen.getByRole('status').textContent).toMatch(/^Куплено: Кошик писанок\. \+100/);
+    expect(buy.hasAttribute('aria-describedby')).toBe(false);
+    expect(card('[data-product="basketS"] [role="status"]').textContent).toBe('');
+    expect(pageSaid()).toMatch(/^Куплено: Кошик писанок\. \+100/);
     expect(document.querySelector('[data-gain]')?.textContent).toBe('+100');
+  });
+
+  it('an order in flight: off, «Зачекайте…» beside it', async () => {
+    let send: (r: OrderResult) => void = () => undefined;
+    const play = fakePlay();
+    const held: Purchases = { ...play.purchases, buy: () => new Promise((r) => (send = r)) };
+    mount(fresh(), { play: true, purchases: () => Promise.resolve(held) });
+    const buy = await screen.findByRole('button', { name: /^Купити: Без реклами/ });
+    fireEvent.click(buy);
+    expect(buy.hasAttribute('disabled')).toBe(true);
+    expect(document.getElementById(buy.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Зачекайте…');
+    await act(async () => {
+      send('cancelled');
+      await Promise.resolve();
+    });
+    expect(buy.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('the purchases chunk fails: the «none» line and «Спробувати ще раз», which loads the products', async () => {
+    const play = fakePlay();
+    let fail = true;
+    mount(fresh(), {
+      play: true,
+      purchases: () => (fail ? Promise.reject(new Error('chunk')) : Promise.resolve(play.purchases)),
+    });
+    expect(await screen.findByText(/Товари Google Play зараз недоступні/)).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Спробувати ще раз' }));
+    expect(await screen.findByRole('button', { name: /^Купити: Кошик писанок/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Спробувати ще раз' })).toBeNull();
+  });
+
+  it('a page closed before Play answered leaves no report listener behind', async () => {
+    const play = fakePlay();
+    let answer: (p: Purchases) => void = () => undefined;
+    mount(fresh(), { play: true, purchases: () => new Promise((r) => (answer = r)) });
+    cleanup();
+    await act(async () => {
+      answer(play.purchases);
+      await Promise.resolve();
+    });
+    expect(play.listening()).toBe(0);
   });
 
   it('an order that fails: a retry line, the button works again', async () => {
@@ -195,8 +248,26 @@ describe('«Крамниця»: sinks for pysanky (M8-12)', () => {
     expect(c.textContent).toMatch(/Уже твоє/);
     expect(within(c).queryByRole('button')).toBeNull();
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toBe('Куплено: Третій загін у похід.');
+      expect(pageSaid()).toBe('Куплено: Третій загін у похід.');
     });
+  });
+
+  it('two quick taps on «Попутний вітер» buy it once', () => {
+    const store = mount(earnPysanky(fresh(), 5000), { play: false });
+    const bought: string[] = [];
+    store.onEvents((events) => {
+      for (const e of events) if (e.type === 'SinkBought') bought.push(e.id);
+    });
+    const buy = within(card('[data-sink="tailwind"]')).getByRole('button');
+    fireEvent.click(buy);
+    fireEvent.click(buy);
+    expect(bought).toEqual(['tailwind']);
+  });
+
+  it('the tailwind line joins its parts with the skin’s dots (never a dot at a line end)', () => {
+    mount(earnPysanky(fresh(), 5000), { play: false });
+    const c = card('[data-sink="tailwind"]');
+    expect(c.querySelectorAll('[data-dot-item]')).toHaveLength(2);
   });
 
   it('not affordable: off, «Бракує N писанок» as its description (words, not colour)', () => {
@@ -231,9 +302,19 @@ describe('«Крамниця»: cosmetics (M8-12)', () => {
     fireEvent.click(wear);
     expect(store.getState().shop.equipped.windmill).toBe('khortytsia.windmill');
     const item = card('[data-item="khortytsia.windmill"]');
-    expect(item.textContent).toContain('Вдягнено');
+    // «Вдягнено» is a badge of its own, not glued to the name.
+    expect(item.querySelector('[data-worn-badge]')?.textContent).toBe('Вдягнено');
     fireEvent.click(within(item).getByRole('button', { name: 'Зняти: Вінок на вітряку' }));
     expect(store.getState().shop.equipped.windmill).toBeUndefined();
+  });
+
+  it('a set not owned lists what is in it, so nobody buys blind', () => {
+    mount(fresh(), { play: false });
+    for (const set of ['khortytsia', 'velykyi-luh', 'starter'] as const) {
+      const c = card(`[data-set="${set}"]`);
+      expect(c.querySelectorAll('[data-dot-item]')).toHaveLength(COSMETIC_SETS[set].items.length);
+    }
+    expect(card('[data-set="khortytsia"]').textContent).toContain('Вінок на вітряку');
   });
 
   it('a set before its land: locked with the land named; the starter set only with its product', () => {
