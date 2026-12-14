@@ -41,6 +41,7 @@ paths:
 - Land-2 yards compose through `composeYard` (≤ 6 ramps: plaster, thatch, wood, ink, silt, crimson): no stone or earth in a yard prop (fish are plaster/thatch+wood), cloth goes in `bare` (an outline adds 2 dark crimsons → over 24 colours); `gen-luh-buildings.test.ts` holds the budget.
 - A tile laid in a ground row keeps stalks and tufts below its top row: a blade cut by the edge shows as a flat cut under the tile above (`gen-luh.test.ts`).
 - A prop's flood frames (`wet` anim) come from `wade` on the composed buffer (after the outline, so the cut gets no dark rim); its water-5 ripple counts toward the 4-ramp prop budget — drown a foot-only ramp (`plavni`: grass) to stay inside it.
+- Shop cosmetics are overlays, never a redrawn tier (M8-13): a hook's per-tier offset comes from a generator function and is copied into the layout table (`*_COSMETIC_ART`, `TAVERN_RUSHNYKY`, …) — `gen-cosmetics.test` holds them equal and every hook on an opaque building px; a banner cosmetic keeps `banner`'s canvas, anchor and 4 wind frames. Look at `pnpm sprites:cosmetics`.
 - Tile variants that meet any neighbour differ only mid-tile: fade the variant's own noise to the base at the tile's edges (`island-shore-b/-c`: `tent(x)`), never a different seed edge to edge.
 
 ## Checks
