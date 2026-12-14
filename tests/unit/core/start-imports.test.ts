@@ -38,6 +38,7 @@ const LAZY_REDUCERS = [
   // ADR 024: the refused-save screen and its way out, the export format (only lazy chunks export).
   'src/ui/components/SaveRefused.tsx',
   'src/platform/refusedSave.ts',
+  'src/content/products.ts',
   'src/platform/store.ts',
   'src/platform/playStore.ts',
   'src/core/save/export.ts',

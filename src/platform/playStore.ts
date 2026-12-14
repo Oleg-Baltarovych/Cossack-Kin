@@ -4,7 +4,7 @@
 // once acknowledged or consumed, `isPending` for PENDING; a refunded purchase drops out of Play's list (CANCELLED).
 // `finish` acknowledges a non-consumable and consumes a consumable (the product's registered type).
 import { CdvPurchase, ErrorCode, Platform, ProductType, store, type Transaction } from 'capacitor-plugin-cdv-purchase';
-import { PRODUCT_IDS, PRODUCTS, type ProductId } from '../content/monetization.ts';
+import { PRODUCT_IDS, PRODUCTS, type ProductId } from '../content/products.ts';
 import type { StorePurchase, StoreService } from './store.ts';
 
 /**

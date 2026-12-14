@@ -8,7 +8,7 @@
 //              (offline, billing unavailable, the web) changes nothing: the save's cache stays the right.
 //   saving off nothing is granted, bought or finished (a grant that cannot be saved must not be finished).
 // `PlayStore` (`playStore.ts`, the cdv-purchase plugin) is its own lazy chunk, loaded only on native.
-import { PRODUCT_IDS, PRODUCTS, type Entitlement, type ProductId } from '../content/monetization.ts';
+import { PRODUCT_IDS, PRODUCTS, type Entitlement, type ProductId } from '../content/products.ts';
 import type { GameStore } from '../core/store.ts';
 import { applyShop } from '../core/systems/shop.ts';
 import type { Saver } from './saves.ts';

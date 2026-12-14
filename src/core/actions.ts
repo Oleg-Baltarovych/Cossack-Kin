@@ -15,14 +15,8 @@ import type { CultureNodeId } from '../content/culture.ts';
 import { FARM, SICH, TAP } from '../content/economy.ts';
 import type { HeroId } from '../content/heroes.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
-import type {
-  AdPlacement,
-  CosmeticId,
-  CosmeticSetId,
-  CosmeticSlot,
-  ProductId,
-  SinkId,
-} from '../content/monetization.ts';
+import type { AdPlacement, CosmeticId, CosmeticSetId, CosmeticSlot, SinkId } from '../content/monetization.ts';
+import type { ProductId } from '../content/products.ts';
 import type { RaidTierId } from '../content/raids.ts';
 import type { ToneId } from '../content/villages/velykyi-luh.ts';
 import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
