@@ -76,6 +76,28 @@ export function tavernDoor(variant: string): number {
   return w0 + Math.round(front * 0.62);
 }
 
+/**
+ * The tavern's windows (in their wall order) and door on tier `variant`, in frame px: windows spread over the front
+ * face, clear of the door. The festive рушники (`festive-rushnyk`, M8-13) hang over these.
+ */
+export function tavernOpenings(variant: string): { readonly windows: readonly Rect[]; readonly door: Rect } {
+  const t = TAVERN_TIERS[variant] ?? { wall: [-22, 22], rise: 21, windows: 1 };
+  const x0 = TAVERN_PIVOT_X + t.wall[0];
+  const frontW = TAVERN_PIVOT_X + t.wall[1] - x0 - SIDE;
+  const doorX = TAVERN_PIVOT_X + tavernDoor(variant) - Math.floor(DOOR.w / 2);
+  const winY = WALL_TOP + 4;
+  const slots = Array.from(
+    { length: t.windows + 1 },
+    (_, i) => x0 + Math.round(((i + 0.5) * frontW) / (t.windows + 1)),
+  );
+  const windows: Rect[] = slots
+    .map((sx) => sx - Math.floor(WINDOW.w / 2))
+    .filter((wx) => wx + WINDOW.w + 2 <= doorX || wx >= doorX + DOOR.w + 2)
+    .slice(0, t.windows)
+    .map((wx) => ({ x: wx, y: winY, w: WINDOW.w, h: WINDOW.h + 1 }));
+  return { windows, door: { x: doorX, y: TAVERN_GROUND - DOOR.h + 1, w: DOOR.w, h: DOOR.h } };
+}
+
 const tavern: SpriteGenerator = {
   atlas: 'khortytsia',
   id: 'tavern',
@@ -93,20 +115,8 @@ const tavern: SpriteGenerator = {
     const x0 = cx + t.wall[0];
     const x1 = cx + t.wall[1];
     const frontW = x1 - x0 - SIDE;
-    const doorX = cx + tavernDoor(v) - Math.floor(DOOR.w / 2);
-
-    // Windows spread over the front face, clear of the door.
-    const winY = WALL_TOP + 4;
-    const slots = Array.from(
-      { length: t.windows + 1 },
-      (_, i) => x0 + Math.round(((i + 0.5) * frontW) / (t.windows + 1)),
-    );
-    const windows: Rect[] = slots
-      .map((sx) => sx - Math.floor(WINDOW.w / 2))
-      .filter((wx) => wx + WINDOW.w + 2 <= doorX || wx >= doorX + DOOR.w + 2)
-      .slice(0, t.windows)
-      .map((wx) => ({ x: wx, y: winY, w: WINDOW.w, h: WINDOW.h + 1 }));
-    const door: Rect = { x: doorX, y: g - DOOR.h + 1, w: DOOR.w, h: DOOR.h };
+    const { windows, door } = tavernOpenings(v);
+    const doorX = door.x;
 
     const body = new Plot();
     const glow = new Plot();

@@ -9,6 +9,7 @@
 // (`luh-` stems, same geometry) on land 1's rampart, moat and maidan bands, «Рибальські коші» as its own building.
 // Agents follow the append rule: the list is land 1's, so a later land-2-only spawn goes at its end.
 import type { NodeBuilding, PathNodeSpec, ZonePaths } from '../agents.ts';
+import type { CosmeticId } from '../monetization.ts';
 import type { LuhBuildingId } from './velykyi-luh.ts';
 import { LUH_FAR_PLANES } from './velykyi-luh.far.ts';
 import {
@@ -189,6 +190,69 @@ export const FERRY_SIGNS: readonly number[] = [-28, -32, -36, -58, -60, -62];
 export const FISHMARKET_SCALES: readonly number[] = [-8, -16, -6, -6, -8, -8];
 /** The boatyard's canopy ridge by tier (generator `boatyardVane`): the boat vane at V–VI. */
 export const BOATYARD_VANES: readonly number[] = [0, 1, 5, 5, 10, 10];
+/**
+ * Land 2's cosmetics (plan M8-13; worn in M8-14): the sprite stem of each — the banner swaps `luh-banner` (its `still`
+ * at walls I over the gate's painted cloth), the ribbons hang at `BOATYARD_RIBBONS`, the wreaths at `FERRY_WREATHS`.
+ * The starter set and land 1's banner live in the `khortytsia` atlas, which land 2 loads too (`KHORTYTSIA_COSMETIC_ART`).
+ */
+export const LUH_COSMETIC_ART = {
+  'velykyi-luh.banner': 'luh-festive-banner',
+  'velykyi-luh.boatyard': 'festive-ribbons',
+  'velykyi-luh.ferry': 'luh-festive-wreath',
+} as const satisfies Partial<Record<CosmeticId, string>>;
+/** The boatyard by tier → each ribbon knot: the stem, the stern, the mast at V–VI (generator `boatyardRibbons`). */
+export const BOATYARD_RIBBONS: readonly (readonly (readonly [number, number])[])[] = [
+  [
+    [-15, 22],
+    [16, 22],
+  ],
+  [
+    [-15, 22],
+    [16, 22],
+  ],
+  [
+    [-13, 23],
+    [22, 23],
+  ],
+  [
+    [-13, 23],
+    [22, 23],
+  ],
+  [
+    [-15, 25],
+    [34, 25],
+    [49, 37],
+  ],
+  [
+    [-15, 25],
+    [34, 25],
+    [49, 37],
+  ],
+];
+/** The ferry by tier → each wreath's hook: the mooring post or the cable posts, then the boat's stem (`ferryWreaths`). */
+export const FERRY_WREATHS: readonly (readonly (readonly [number, number])[])[] = [
+  [[35, 12]],
+  [
+    [63, 12],
+    [31, 14],
+  ],
+  [
+    [77, 12],
+    [47, 14],
+  ],
+  [
+    [85, 12],
+    [51, 14],
+  ],
+  [
+    [86, 29],
+    [55, 14],
+  ],
+  [
+    [88, 29],
+    [57, 14],
+  ],
+];
 const VANE_LIFT = 30;
 const CATTLE_GATE_LIFT = 16;
 

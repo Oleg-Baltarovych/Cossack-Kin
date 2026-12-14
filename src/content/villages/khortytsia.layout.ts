@@ -11,6 +11,7 @@ import { TIER_LEVELS } from '../economy.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../sich.ts';
 import type { VariantPlot } from '../variants.ts';
 import type { BuildingId } from '../lands.ts';
+import type { CosmeticId } from '../monetization.ts';
 import type { AgentSpawn, PathGraph, RaidRoute, ZonePaths } from '../agents.ts';
 import {
   FARM_PATHS,
@@ -1245,6 +1246,64 @@ const banner = (dx: number, lift: number, dground = 0): TierPart => ({
 export const GATE_BANNER = { dx: 30, lift: 108 } as const;
 /** Flagpole pivot → its hoist (flagpole generator: pivot (5, 63), hoist (6, 4)). */
 export const FLAGPOLE_BANNER = { dx: 1, lift: 59 } as const;
+
+/**
+ * The shop's cosmetics in this land's atlas (plan M8-13; worn from `shop.equipped` in M8-14): the sprite stem of each.
+ * A banner stem swaps `banner` (`luh-banner` in land 2) where it hangs — same canvas, anchor and 4 wind frames — and
+ * at walls I its `still` frame lies at `GATE_BANNER` over the gate's painted корогва. The khata's рушник hangs on
+ * `khata.t1` (both lands' farmstead) at `KHATA_RUSHNYK`; the wreath on the mill at `WINDMILL_WREATHS`, the рушники on
+ * the tavern at `TAVERN_RUSHNYKY`. Overlays draw no shadow; the wreath's ribbons and the banners cycle at the wind's
+ * rate. Land 2's set: `LUH_COSMETIC_ART`.
+ */
+export const KHORTYTSIA_COSMETIC_ART = {
+  'starter.banner': 'festive-banner.starter',
+  'starter.rushnyk': 'starter-rushnyk',
+  'khortytsia.banner': 'festive-banner.khortytsia',
+  'khortytsia.windmill': 'festive-wreath',
+  'khortytsia.tavern': 'festive-rushnyk',
+} as const satisfies Partial<Record<CosmeticId, string>>;
+/** `khata.t1` pivot → the festive рушник's band top-left (generator `khataRushnyk`). */
+export const KHATA_RUSHNYK = { dx: -15, lift: 22 } as const;
+/** The windmill by tier (I `windmill`, II–VI `mill.tN`) → the wreath's hook over the back door (`windmillWreath`). */
+export const WINDMILL_WREATHS: readonly (readonly [number, number])[] = [
+  [-14, 44],
+  [-14, 44],
+  [-16, 44],
+  [-16, 44],
+  [-18, 43],
+  [-18, 43],
+];
+/** The tavern by tier → each рушник's band top-left: the windows, then the door while no porch (`tavernRushnyky`). */
+export const TAVERN_RUSHNYKY: readonly (readonly (readonly [number, number])[])[] = [
+  [
+    [-18, 19],
+    [-5, 16],
+  ],
+  [
+    [-24, 19],
+    [5, 19],
+    [-4, 16],
+  ],
+  [
+    [-26, 19],
+    [8, 19],
+  ],
+  [
+    [-32, 19],
+    [-17, 19],
+    [13, 19],
+  ],
+  [
+    [-33, 19],
+    [-17, 19],
+    [14, 19],
+  ],
+  [
+    [-35, 19],
+    [-18, 19],
+    [16, 19],
+  ],
+];
 /** Сторожова вежа (the land's special building) on the wall's left corner: the M1 tower, then gallery, beacon, gilt. */
 const WATCHTOWER: TierSprite = {
   building: 'special',

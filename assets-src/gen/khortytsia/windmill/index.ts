@@ -24,14 +24,14 @@ export interface MillGeometry {
   readonly roofH: number;
 }
 
-const TIER1: MillGeometry = { cx: 30, ground: WINDMILL_GROUND, cabin: CABIN, roofH: 16 };
+export const WINDMILL_TIER1: MillGeometry = { cx: 30, ground: WINDMILL_GROUND, cabin: CABIN, roofH: 16 };
 
 /** Hub (axle end) of a mill: under the gable, 6 rows below the cabin top. */
 export const millHub = (g: MillGeometry): { x: number; y: number } => ({ x: g.cx, y: g.cabin.top + 6 });
 
 /**
  * Paints the mill — ladder and tail pole, trestle, plank cabin with a window and the back door, gable plank roof,
- * hub boss — into `p`. Tier I (`TIER1`) is the M-ART frame; the write order is that frame's.
+ * hub boss — into `p`. Tier I (`WINDMILL_TIER1`) is the M-ART frame; the write order is that frame's.
  */
 export function paintMill(p: Plot, g: MillGeometry): void {
   const { cx, ground } = g;
@@ -126,14 +126,14 @@ const windmill: SpriteGenerator = {
   anchor: { x: 30 / W, y: (WINDMILL_GROUND + 1) / H },
   generate(_rng, { buffer, layers, rampSize }) {
     const p = new Plot();
-    paintMill(p, TIER1);
+    paintMill(p, WINDMILL_TIER1);
     compose(buffer, [p.part(1, 1)], rampSize, {
       light: false,
       occlusion: false,
       outline: { mode: 'outer', drop: 2 },
       selective: { lit: 'vanish' },
     });
-    if (layers.shadow) millShadow(layers.shadow, TIER1);
+    if (layers.shadow) millShadow(layers.shadow, WINDMILL_TIER1);
   },
 };
 
