@@ -7,7 +7,7 @@
 //              from the same answer (the other order would make a held starter «already paid»: no pysanky). No answer
 //              (offline, billing unavailable, the web) changes nothing: the save's cache stays the right.
 //   saving off nothing is granted, bought or finished (a grant that cannot be saved must not be finished).
-// `PlayStore` (`playStore.ts`, the cdv-purchase plugin) is its own lazy chunk, loaded only on native.
+// `PlayStore` (`playStore.ts` + `playBilling.ts`, the cdv-purchase plugin) is its own lazy chunk, loaded only on native.
 import { PRODUCT_IDS, PRODUCTS, type Entitlement, type ProductId } from '../content/products.ts';
 import type { GameStore } from '../core/store.ts';
 import { applyShop } from '../core/systems/shop.ts';
@@ -73,7 +73,20 @@ export interface PurchaseDeps {
   readonly heard: (noAds: boolean) => void;
   /** The token's hash (tests); `sha256Hex` by default. */
   readonly hash?: (token: string) => Promise<string | null>;
+  /** Waits before trying a failed `finish` again in the session (ms); `FINISH_RETRY_MS` by default. */
+  readonly retryMs?: readonly number[];
 }
+
+/**
+ * A failed acknowledge / consume is tried again in the session: until it lands Play refuses a repurchase of the
+ * product (ITEM_ALREADY_OWNED). The next start tries it anyway (the purchase is still unfinished in `owned()`).
+ */
+export const FINISH_RETRY_MS: readonly number[] = [2_000, 10_000];
+
+const pause = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 const grants = (id: ProductId, e: Entitlement): boolean =>
   PRODUCTS[id].grants.some((g) => g.kind === 'entitlement' && g.id === e);
@@ -98,9 +111,28 @@ export function startPurchases(d: PurchaseDeps): Purchases {
     return run;
   };
 
-  /** The protocol for one purchase: grant → awaited save → finish. */
+  const retries = d.retryMs ?? FINISH_RETRY_MS;
+  /** Tokens finished this session (Play may report one again: nothing more to do). */
+  const finished = new Set<string>();
+  /** Tokens queued from Play's reports and not yet through (its `approved` fires repeatedly). */
+  const queued = new Set<string>();
+
+  const finish = async (p: StorePurchase): Promise<void> => {
+    for (const wait of [0, ...retries]) {
+      if (wait > 0) await pause(wait);
+      if (await d.service.finish(p)) {
+        finished.add(p.token);
+        return;
+      }
+    }
+  };
+
+  /**
+   * The protocol for one purchase: grant → awaited save → finish. An acknowledged purchase never reaches
+   * `grantPurchase` from here: it was paid out when it was finished, and its rights come with `setEntitlements`.
+   */
   const deliver = async (p: StorePurchase): Promise<void> => {
-    if (p.pending || p.acknowledged || !d.saver.enabled) return;
+    if (p.pending || p.acknowledged || !d.saver.enabled || finished.has(p.token)) return;
     const tokenHash = await hash(p.token);
     if (tokenHash === null) return;
     d.store.run(
@@ -108,11 +140,17 @@ export function startPurchases(d: PurchaseDeps): Purchases {
       d.now(),
     );
     if (grants(p.productId, 'noAds')) d.heard(true);
-    if (await d.saver.writeNow(d.store.getState())) await d.service.finish(p);
+    if (await d.saver.writeNow(d.store.getState())) await finish(p);
   };
 
   d.service.onPurchase((p) => {
-    void queue(() => deliver(p));
+    if (queued.has(p.token)) return;
+    queued.add(p.token);
+    void queue(() => deliver(p))
+      .catch(() => undefined) // the queue logged it
+      .finally(() => {
+        queued.delete(p.token);
+      });
   });
 
   const reconcile = (): Promise<CheckResult> =>
@@ -123,7 +161,13 @@ export function startPurchases(d: PurchaseDeps): Purchases {
       const held = (e: Entitlement): boolean => owned.some((p) => !p.pending && grants(p.productId, e));
       d.heard(held('noAds'));
       if (!d.saver.enabled) return 'unsaved';
-      for (const p of owned) await deliver(p);
+      for (const p of owned)
+        try {
+          await deliver(p);
+        } catch (error) {
+          // One purchase that cannot be delivered now waits for the next check; the others and the rights go on.
+          console.error('purchase %s not delivered', p.productId, error);
+        }
       d.store.run(
         (s, n) => applyShop(s, { type: 'setEntitlements', noAds: held('noAds'), starter: held('starter') }, n),
         d.now(),

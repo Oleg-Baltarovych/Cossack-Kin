@@ -57,7 +57,7 @@ interface Session {
 async function session(
   storage: StorageService,
   service: StoreService,
-  opts: { enabled?: boolean } = {},
+  opts: { enabled?: boolean; retryMs?: readonly number[] } = {},
 ): Promise<Session> {
   const boot = await bootGame(storage, fresh);
   if (boot === null || 'kind' in boot) throw new Error('boot failed');
@@ -68,7 +68,16 @@ async function session(
     granted.push(...events.filter((e) => e.type === 'PurchaseGranted'));
   });
   const live = playRights(store);
-  const purchases = startPurchases({ store, saver, service, now, hash, heard: live.heard });
+  // No retry of a failed finish unless a test asks: a session's finish fails or works once.
+  const purchases = startPurchases({
+    store,
+    saver,
+    service,
+    now,
+    hash,
+    heard: live.heard,
+    retryMs: opts.retryMs ?? [],
+  });
   return { store, saver, purchases, granted, live };
 }
 
@@ -226,6 +235,60 @@ describe('startPurchases: grant → save → finish (ADR 021)', () => {
     // The ads still hear Play (no starter → no noAds).
     expect(off.live.rights()).toEqual({ noAds: false });
     expect(play.purchases.find((p) => p.token === 'mock-late')?.acknowledged).toBe(false);
+  });
+});
+
+describe('startPurchases: retries, repeats, one bad purchase (M8-11 review)', () => {
+  it('a failed finish is tried again in the session (Play would block a repurchase: ITEM_ALREADY_OWNED)', async () => {
+    const play = mockPlay();
+    const s = await session(memoryStorage(), mockStore('fail', play), { retryMs: [0] });
+    await s.purchases.buy('basketM'); // the first order fails in `fail`
+    await s.purchases.buy('basketM');
+    await s.purchases.idle();
+    expect(s.granted).toHaveLength(1);
+    expect(play.purchases).toEqual([]);
+  });
+
+  it('Play reporting the same purchase again (its approved fires repeatedly): one grant, one finish', async () => {
+    const play = mockPlay();
+    const log: string[] = [];
+    const base = mockStore('ok', play);
+    const repeat: StoreService = {
+      ...base,
+      onPurchase: (l) =>
+        base.onPurchase((p) => {
+          l(p);
+          l(p);
+        }),
+    };
+    const s = await session(memoryStorage(), logged(repeat, log));
+    await s.purchases.buy('starter');
+    await s.purchases.idle();
+    expect(s.granted).toHaveLength(1);
+    expect(log).toEqual(['finish:starter']);
+  });
+
+  it('one purchase that fails to deliver does not stop the others nor the entitlements', async () => {
+    const play = mockPlay();
+    play.purchases.push(
+      { productId: 'basketS', token: 'mock-bad', pending: false, acknowledged: false },
+      { productId: 'starter', token: 'mock-good', pending: false, acknowledged: false },
+    );
+    const s = await session(memoryStorage(), mockStore('ok', play));
+    const bad = startPurchases({
+      store: s.store,
+      saver: s.saver,
+      service: mockStore('ok', play),
+      now,
+      heard: s.live.heard,
+      hash: (token) => (token === 'mock-bad' ? Promise.reject(new Error('digest')) : hash(token)),
+      retryMs: [],
+    });
+    expect(await bad.reconcile()).toBe('checked');
+    expect(pysanky(s)).toBe(300);
+    expect(s.store.getState().purchases.cache.starter).toBe(true);
+    expect(play.purchases.map((p) => p.token)).toEqual(['mock-bad', 'mock-good']);
+    expect(play.purchases.find((p) => p.token === 'mock-good')?.acknowledged).toBe(true);
   });
 });
 

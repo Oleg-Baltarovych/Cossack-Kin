@@ -41,6 +41,7 @@ const LAZY_REDUCERS = [
   'src/content/products.ts',
   'src/platform/store.ts',
   'src/platform/playStore.ts',
+  'src/platform/playBilling.ts',
   'src/core/save/export.ts',
   'src/ui/download.ts',
 ];

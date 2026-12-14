@@ -163,7 +163,9 @@ function market(
         heard: live.heard,
         service: await m.storeService(mode, native),
       });
-      void p.reconcile();
+      p.reconcile().catch((error: unknown) => {
+        console.error('the start check of purchases failed', error);
+      });
       return p;
     })).catch((error: unknown) => {
       loading = undefined;

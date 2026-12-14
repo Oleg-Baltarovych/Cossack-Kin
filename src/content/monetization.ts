@@ -8,7 +8,7 @@
 // land access, the Bloom, a permanent income ×N, over-limits) — content test `monetization.test.ts`.
 // FROZEN ONCE SHIPPED: placement, sink, product, set and cosmetic ids (saves store them) — append only.
 import { FAIR_INCOME_MULT, OFFLINE } from './economy.ts';
-import type { BuildingId, VillageId } from './lands.ts';
+import type { BuildingId } from './lands.ts';
 import { RAIDS } from './raids.ts';
 import type { Reward } from './rewards.ts';
 
