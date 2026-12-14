@@ -203,22 +203,27 @@ export function setView(s: GameState, set: CosmeticSetId): SetView {
 }
 
 /**
- * A Play product's place on the page: offered, owned (a non-consumable's rights in the cache — «Куплено»), or gone
- * (the starter set once its land has begun, SPEC §4.2: no timer).
+ * A Play product on the page: offered, owned (a non-consumable's rights in the cache — «Куплено»), or gone (the starter
+ * set once its land has begun, SPEC §4.2: no timer); `pysanky`: what a new purchase of it grants.
  */
-export type ProductView = 'offer' | 'owned' | 'gone';
+export interface ProductView {
+  readonly kind: 'offer' | 'owned' | 'gone';
+  readonly pysanky: number;
+}
 
 export function productView(s: GameState, id: ProductId): ProductView {
   const def: ProductDef = PRODUCTS[id];
+  const pysanky = def.grants.reduce((n, g) => n + (g.kind === 'pysanky' ? g.n : 0), 0);
   const rights = def.grants.flatMap((g) => (g.kind === 'entitlement' ? [g.id] : []));
-  if (def.type === 'nonConsumable' && rights.length > 0 && rights.every((r) => s.purchases.cache[r])) return 'owned';
-  if (def.untilLand !== undefined && landOf(s.village.id).number >= def.untilLand) return 'gone';
-  return 'offer';
+  if (def.type === 'nonConsumable' && rights.length > 0 && rights.every((r) => s.purchases.cache[r]))
+    return { kind: 'owned', pysanky };
+  if (def.untilLand !== undefined && landOf(s.village.id).number >= def.untilLand) return { kind: 'gone', pysanky };
+  return { kind: 'offer', pysanky };
 }
 
 /** SPEC §4.5: the starter set is mentioned after the first Bloom (the kin has moved on) while it is still offered. */
 export const starterMention = (s: GameState): boolean =>
-  s.completedVillages.length > 0 && productView(s, 'starter') === 'offer';
+  s.completedVillages.length > 0 && productView(s, 'starter').kind === 'offer';
 
 // --- cosmetics -----------------------------------------------------------------------------------------------------
 

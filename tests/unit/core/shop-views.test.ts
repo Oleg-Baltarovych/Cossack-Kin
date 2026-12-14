@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { SINKS } from '../../../src/content/monetization.ts';
-import { COSMETIC_SETS } from '../../../src/content/products.ts';
+import { COSMETIC_SETS, PRODUCT_IDS, PRODUCTS } from '../../../src/content/products.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { modifierBreakdown } from '../../../src/core/culture-selectors.ts';
 import { steadyModifiers } from '../../../src/core/modifiers.ts';
@@ -124,13 +124,23 @@ describe('setView (cosmetic sets)', () => {
 describe('productView and the starter mention (SPEC §4.2, §4.5)', () => {
   it('baskets always offer; «Без реклами» and the starter set: owned once Play says so', () => {
     const s = fresh();
-    expect(productView(s, 'basketS')).toBe('offer');
-    expect(productView(s, 'noAds')).toBe('offer');
-    expect(productView(s, 'starter')).toBe('offer');
+    expect(productView(s, 'basketS').kind).toBe('offer');
+    expect(productView(s, 'noAds').kind).toBe('offer');
+    expect(productView(s, 'starter').kind).toBe('offer');
     const held = applyShop(s, { type: 'setEntitlements', noAds: true, starter: true }, T0).state;
-    expect(productView(held, 'noAds')).toBe('owned');
-    expect(productView(held, 'starter')).toBe('owned');
-    expect(productView(held, 'basketL')).toBe('offer');
+    expect(productView(held, 'noAds').kind).toBe('owned');
+    expect(productView(held, 'starter').kind).toBe('owned');
+    expect(productView(held, 'basketL').kind).toBe('offer');
+  });
+
+  it('carries the pysanky a purchase grants (the page never sums grants itself)', () => {
+    const s = fresh();
+    for (const id of PRODUCT_IDS) {
+      const want = PRODUCTS[id].grants.reduce((n, g) => n + (g.kind === 'pysanky' ? g.n : 0), 0);
+      expect(productView(s, id).pysanky, id).toBe(want);
+    }
+    expect(productView(s, 'noAds').pysanky).toBe(0);
+    expect(productView(s, 'basketM').pysanky).toBeGreaterThan(productView(s, 'basketS').pysanky);
   });
 
   it('mentioned only after the first Bloom (the kin has moved on), while it is still offered', () => {
