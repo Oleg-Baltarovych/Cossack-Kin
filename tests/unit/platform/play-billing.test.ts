@@ -142,3 +142,44 @@ describe('playBilling.products', () => {
     expect(products).toEqual([{ productId: 'noAds', price: 'formatted by Play' }]);
   });
 });
+
+describe('playBilling: the plugin keeps one pending call per kind (M8-11 re-review N2, N3)', () => {
+  it('a late answer to a timed-out acknowledge never finishes the next one', async () => {
+    const f = fake();
+    const pending: (() => void)[] = [];
+    const calls: string[] = [];
+    f.deps.native.acknowledgePurchase = ({ purchaseToken }) => {
+      calls.push(purchaseToken);
+      return new Promise<void>((resolve) => {
+        pending.push(resolve);
+      });
+    };
+    const play = playBilling(f.deps, FAST);
+    const a: StorePurchase = { productId: 'noAds', token: 'A', pending: false, acknowledged: false };
+    const b: StorePurchase = { productId: 'starter', token: 'B', pending: false, acknowledged: false };
+    expect(await play.finish(a)).toBe(false); // timed out, still pending natively
+    expect(await play.finish(b)).toBe(false); // not started while A's call is open
+    expect(calls).toEqual(['A']);
+    pending[0]?.(); // A's late result
+    await new Promise((r) => setTimeout(r, 0));
+    const next = play.finish(b);
+    expect(calls).toEqual(['A', 'B']);
+    pending[1]?.();
+    expect(await next).toBe(true);
+  });
+
+  it('a consume in flight does not hold an acknowledge back (one call per kind)', async () => {
+    const f = fake();
+    f.deps.native.consumePurchase = () => new Promise<void>(() => undefined);
+    const play = playBilling(f.deps, FAST);
+    expect(await play.finish({ productId: 'basketS', token: 'C', pending: false, acknowledged: false })).toBe(false);
+    expect(await play.finish({ productId: 'noAds', token: 'D', pending: false, acknowledged: false })).toBe(true);
+  });
+
+  it('a setPurchases before owned() was asked is not its answer', async () => {
+    const f = fake({ answer: null });
+    const play = playBilling(f.deps, FAST);
+    f.emit('setPurchases', [raw('noAds', 'old', true)]);
+    expect(await play.owned()).toBeNull();
+  });
+});

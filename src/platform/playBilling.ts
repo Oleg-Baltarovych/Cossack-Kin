@@ -2,11 +2,17 @@
 // it: `playStore.ts` binds cdv-purchase 13.20.0. A lazy chunk, native only.
 // Why the raw native events and not the plugin's JS receipts (review M8-11, checked in its 13.20.0 sources):
 //   - `getPurchases` resolves at once (PurchasePlugin.java); Play's list arrives later as a `setPurchases` event, and a
-//     failed query sends nothing. So an answer is only a `setPurchases` that came after our query; none in time → null.
+//     failed query sends nothing. So an answer is only a `setPurchases` that came while `owned()` waited (none in time →
+//     null); an earlier one is never taken. It may be the plugin's own query (at its start, every 24 h) rather than
+//     ours — still Play's full list at that moment. It may also be partial (the subscriptions' answer when the in-app
+//     query failed: `[]`), so `reconcile` revokes a right only on two agreeing answers.
 //   - `purchasesUpdated` carries only one purchase flow's purchases; the JS plugin then marks every other receipt
 //     removed (`isConsumed`, CANCELLED) for good. Owned = the latest full list, never the JS receipts.
 //   - `finish` = `acknowledgePurchase` / `consumePurchase` by type, whose promises settle on Play's result (the JS
 //     `transaction.finish()` resolves whatever happened), each raced against a timeout (13.20.0 may hang offline).
+//     The plugin keeps ONE pending call per kind (`mPendingAcknowledgeCall`/`mPendingConsumeCall`): a late result of
+//     a timed-out call would settle the next one. So no new call of a kind starts while an earlier one is unsettled
+//     (timed out or not): that finish is «not finished» now, and the next try or start runs it.
 import { PRODUCT_IDS, PRODUCTS, type ProductId } from '../content/products.ts';
 import type { OrderResult, StorePurchase, StoreService } from './store.ts';
 
@@ -106,6 +112,8 @@ export function playBilling(d: BillingDeps, t: BillingTiming = BILLING_TIMING): 
     for (const p of mapped(listOf(data) ?? [])) for (const l of listeners) l(p);
   });
   const ready = (): Promise<boolean> => within(d.started(), t.readyMs, false);
+  /** Native calls of each kind not yet settled (even past our timeout). */
+  const open = { consume: false, acknowledge: false };
   return {
     available: true,
     products: async () =>
@@ -133,15 +141,21 @@ export function playBilling(d: BillingDeps, t: BillingTiming = BILLING_TIMING): 
     order: async (id) => ((await ready()) ? d.order(PRODUCTS[id].playId) : 'failed'),
     finish: (p) => {
       const purchaseToken = p.token;
-      const call =
-        PRODUCTS[p.productId].type === 'consumable'
+      const kind = PRODUCTS[p.productId].type === 'consumable' ? 'consume' : 'acknowledge';
+      if (open[kind]) return Promise.resolve(false);
+      open[kind] = true;
+      const call = (
+        kind === 'consume'
           ? d.native.consumePurchase({ purchaseToken })
-          : d.native.acknowledgePurchase({ purchaseToken });
-      return within(
-        call.then(() => true),
-        t.finishMs,
-        false,
+          : d.native.acknowledgePurchase({ purchaseToken })
+      ).then(
+        () => true,
+        () => false,
       );
+      void call.finally(() => {
+        open[kind] = false;
+      });
+      return within(call, t.finishMs, false);
     },
     onPurchase: (l) => {
       listeners.add(l);

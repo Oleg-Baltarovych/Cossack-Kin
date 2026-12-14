@@ -78,8 +78,10 @@ export interface PurchaseDeps {
 }
 
 /**
- * A failed acknowledge / consume is tried again in the session: until it lands Play refuses a repurchase of the
- * product (ITEM_ALREADY_OWNED). The next start tries it anyway (the purchase is still unfinished in `owned()`).
+ * A failed acknowledge is tried again in the session: until it lands Play refuses a repurchase of the product
+ * (ITEM_ALREADY_OWNED). A failed consume is not: cdv-purchase 13.20.0 keeps its token «in progress» until the app
+ * restarts (`mTokensToBeConsumed`), so a retry only reads ITEM_ALREADY_CONSUMED. The next start tries both anyway (the
+ * purchase is still unfinished in `owned()`).
  */
 export const FINISH_RETRY_MS: readonly number[] = [2_000, 10_000];
 
@@ -118,7 +120,8 @@ export function startPurchases(d: PurchaseDeps): Purchases {
   const queued = new Set<string>();
 
   const finish = async (p: StorePurchase): Promise<void> => {
-    for (const wait of [0, ...retries]) {
+    const waits = PRODUCTS[p.productId].type === 'consumable' ? [0] : [0, ...retries];
+    for (const wait of waits) {
       if (wait > 0) await pause(wait);
       if (await d.service.finish(p)) {
         finished.add(p.token);
@@ -156,9 +159,20 @@ export function startPurchases(d: PurchaseDeps): Purchases {
   const reconcile = (): Promise<CheckResult> =>
     queue(async () => {
       if (!d.service.available) return 'none';
-      const owned = await d.service.owned();
-      if (owned === null) return 'offline';
-      const held = (e: Entitlement): boolean => owned.some((p) => !p.pending && grants(p.productId, e));
+      const first = await d.service.owned();
+      if (first === null) return 'offline';
+      const has = (list: readonly StorePurchase[], e: Entitlement): boolean =>
+        list.some((p) => !p.pending && grants(p.productId, e));
+      // A revoke needs two agreeing answers: Play's list may come back partial (13.20.0 sends the subscriptions'
+      // answer when the in-app query failed — an empty list). Grants and unchanged rights apply at once.
+      const cache = d.store.getState().purchases.cache;
+      const revokes = (['noAds', 'starter'] as const).some((e) => cache[e] && !has(first, e));
+      const second = revokes ? await d.service.owned() : first;
+      const held = (e: Entitlement): boolean => has(first, e) || (second === null ? cache[e] : has(second, e));
+      const owned =
+        second === null || second === first
+          ? first
+          : [...first, ...second.filter((p) => !first.some((q) => q.token === p.token))];
       d.heard(held('noAds'));
       if (!d.saver.enabled) return 'unsaved';
       for (const p of owned)

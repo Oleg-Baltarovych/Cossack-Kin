@@ -239,14 +239,14 @@ describe('startPurchases: grant → save → finish (ADR 021)', () => {
 });
 
 describe('startPurchases: retries, repeats, one bad purchase (M8-11 review)', () => {
-  it('a failed finish is tried again in the session (Play would block a repurchase: ITEM_ALREADY_OWNED)', async () => {
+  it('a failed acknowledge is tried again in the session (Play would block a repurchase: ITEM_ALREADY_OWNED)', async () => {
     const play = mockPlay();
     const s = await session(memoryStorage(), mockStore('fail', play), { retryMs: [0] });
-    await s.purchases.buy('basketM'); // the first order fails in `fail`
-    await s.purchases.buy('basketM');
+    await s.purchases.buy('noAds'); // the first order fails in `fail`
+    await s.purchases.buy('noAds');
     await s.purchases.idle();
     expect(s.granted).toHaveLength(1);
-    expect(play.purchases).toEqual([]);
+    expect(play.purchases.map((p) => p.acknowledged)).toEqual([true]);
   });
 
   it('Play reporting the same purchase again (its approved fires repeatedly): one grant, one finish', async () => {
@@ -289,6 +289,88 @@ describe('startPurchases: retries, repeats, one bad purchase (M8-11 review)', ()
     expect(s.store.getState().purchases.cache.starter).toBe(true);
     expect(play.purchases.map((p) => p.token)).toEqual(['mock-bad', 'mock-good']);
     expect(play.purchases.find((p) => p.token === 'mock-good')?.acknowledged).toBe(true);
+  });
+});
+
+describe('reconcile: a revoke needs two agreeing answers (M8-11 re-review N1)', () => {
+  /** Play answers `answers` in turn (then the last again); `null` = no answer. */
+  const scripted = (answers: (StorePurchase[] | null)[]): StoreService & { asked: number } => {
+    const base = mockStore('ok', mockPlay());
+    const svc = {
+      ...base,
+      asked: 0,
+      owned: () => {
+        const a = answers[Math.min(svc.asked, answers.length - 1)] ?? null;
+        svc.asked += 1;
+        return Promise.resolve(a);
+      },
+    };
+    return svc;
+  };
+  const noAds: StorePurchase = { productId: 'noAds', token: 'mock-n', pending: false, acknowledged: true };
+  const starter: StorePurchase = { productId: 'starter', token: 'mock-s', pending: false, acknowledged: true };
+
+  /** A session whose cache (and Play's last word) holds noAds and the starter set. */
+  async function holding(service: StoreService & { asked: number }): Promise<Session> {
+    const s = await session(memoryStorage(), service);
+    const st = s.store.getState();
+    s.store.replace({
+      ...st,
+      purchases: { ...st.purchases, cache: { ...st.purchases.cache, noAds: true, starter: true } },
+    });
+    return s;
+  }
+
+  it('one empty answer (the in-app query failed, subs answered) revokes nothing', async () => {
+    const svc = scripted([[], [noAds, starter]]);
+    const s = await holding(svc);
+    expect(await s.purchases.reconcile()).toBe('checked');
+    expect(svc.asked).toBe(2);
+    expect(s.store.getState().purchases.cache).toMatchObject({ noAds: true, starter: true });
+    expect(s.live.rights()).toEqual({ noAds: true });
+  });
+
+  it('an empty answer, then none: nothing revoked', async () => {
+    const s = await holding(scripted([[], null]));
+    await s.purchases.reconcile();
+    expect(s.store.getState().purchases.cache).toMatchObject({ noAds: true, starter: true });
+    expect(s.live.rights()).toEqual({ noAds: true });
+  });
+
+  it('two agreeing answers revoke (a refund of noAds; the starter still held)', async () => {
+    const svc = scripted([[starter], [starter]]);
+    const s = await holding(svc);
+    expect(await s.purchases.reconcile()).toBe('checked');
+    expect(s.store.getState().purchases.cache).toMatchObject({ noAds: false, starter: true });
+    expect(s.live.rights()).toEqual({ noAds: false });
+  });
+
+  it('nothing to revoke: one answer is enough, grants apply at once', async () => {
+    const svc = scripted([[noAds]]);
+    const s = await session(memoryStorage(), svc);
+    await s.purchases.reconcile();
+    expect(svc.asked).toBe(1);
+    expect(s.store.getState().purchases.cache.noAds).toBe(true);
+  });
+});
+
+describe('finish retries (M8-11 re-review N4)', () => {
+  it('a failed consume is not retried in the session (the plugin keeps its token «in progress»); acknowledge is', async () => {
+    const play = mockPlay();
+    const log: string[] = [];
+    const base = mockStore('ok', play);
+    const refusing: StoreService = {
+      ...base,
+      finish: (p) => {
+        log.push(`finish:${p.productId}`);
+        return Promise.resolve(false);
+      },
+    };
+    const s = await session(memoryStorage(), refusing, { retryMs: [0, 0] });
+    await s.purchases.buy('basketS');
+    await s.purchases.buy('noAds');
+    await s.purchases.idle();
+    expect(log).toEqual(['finish:basketS', 'finish:noAds', 'finish:noAds', 'finish:noAds']);
   });
 });
 
