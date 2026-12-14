@@ -17,6 +17,7 @@ import {
   COSMETICS,
   PURCHASES_GRANTED_MAX,
   SHOP_ITEM_IDS,
+  SINK_IDS,
   SINKS,
   type CosmeticId,
   type CosmeticSetId,
@@ -164,6 +165,9 @@ export type SinkView =
     };
 
 const doneReason = (r: RejectReason): 'max' | 'full' | 'cap' => (r === 'full' || r === 'cap' ? r : 'max');
+
+/** The sinks the shop sells, in content order (the daily reroll for pysanky is `rerollDaily`, on its quest). */
+export const SHOP_SINK_IDS: readonly ShopSinkId[] = SINK_IDS.filter((id): id is ShopSinkId => id !== 'reroll');
 
 export function sinkView(s: GameState, id: ShopSinkId): SinkView {
   const step = sinkStep(s, id);

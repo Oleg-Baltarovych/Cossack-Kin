@@ -16,6 +16,7 @@ import { useCounter } from '../hooks/useCounter.ts';
 import { useText } from '../hooks/useText.ts';
 import { useOpenExplain, useOpenSources, type SourceField } from '../sources.ts';
 import { FrameArt } from './FrameArt.tsx';
+import type { StartIconId } from '../icons.ts';
 import { Icon } from './Icon.tsx';
 import { Rushnyk } from './Rushnyk.tsx';
 import styles from './Hud.module.css';
@@ -82,7 +83,7 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
   );
 }
 
-type IconName = Parameters<typeof Icon>[0]['id'];
+type IconName = StartIconId;
 
 /**
  * A row-2 stat that opens its window (UI-09 + review): one button per stat — each number a raised face, its icon beside

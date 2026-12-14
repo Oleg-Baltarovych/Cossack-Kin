@@ -92,7 +92,9 @@ export type NavIconId = (typeof NAV_ICON_IDS)[number];
  */
 export type ShopIconId =
   'shop' | 'raid-slot' | 'offline-hour' | 'tailwind' | 'no-ads' | 'starter' | 'basket-s' | 'basket-m' | 'basket-l';
-export type IconId = UiIconId | LootIconId | CultureIconId | NavIconId | ShopIconId;
+/** An icon of a sheet the start knows: its sheet follows from its id. */
+export type StartIconId = UiIconId | LootIconId | CultureIconId | NavIconId;
+export type IconId = StartIconId | ShopIconId;
 
 /** The icon of a culture node or branch (exhaustive: a new node fails to compile until it has its icon). */
 export const CULTURE_ICON: Readonly<Record<CultureNodeId | CultureBranchId, CultureIconId>> = {
@@ -194,16 +196,22 @@ const ui = iconSheet('ui.json', 'UI', ICON_IDS, 'icon');
 const loot = iconSheet('loot.json', 'loot', LOOT_ICON_IDS, 'loot-icon');
 const culture = iconSheet('culture.json', 'culture', CULTURE_ICON_IDS, 'culture-icon');
 const nav = iconSheet('nav.json', 'nav', NAV_ICON_IDS, 'nav-icon');
-const isLoot = (id: IconId): id is LootIconId => (LOOT_ICON_IDS as readonly string[]).includes(id);
-const isCulture = (id: IconId): id is CultureIconId => (CULTURE_ICON_IDS as readonly string[]).includes(id);
-const isNav = (id: IconId): id is NavIconId => (NAV_ICON_IDS as readonly string[]).includes(id);
+const isLoot = (id: StartIconId): id is LootIconId => (LOOT_ICON_IDS as readonly string[]).includes(id);
+const isCulture = (id: StartIconId): id is CultureIconId => (CULTURE_ICON_IDS as readonly string[]).includes(id);
+const isNav = (id: StartIconId): id is NavIconId => (NAV_ICON_IDS as readonly string[]).includes(id);
 
 /**
- * The sheet of `id` (or the lazy sheet `of`, e.g. the shop's), `loading` until it arrives, or `failed`; the first call
- * starts the load.
+ * Which icon to draw: a start icon (its sheet follows from its id) or a lazy sheet's icon together with that sheet —
+ * a shop icon without its sheet is a type error, never a silent miss in the `ui` sheet.
  */
-export function useIconAtlas(id: IconId, of?: IconSheet): IconSource {
+export type IconRef =
+  { readonly id: StartIconId; readonly sheet?: undefined } | { readonly id: ShopIconId; readonly sheet: IconSheet };
+
+/** The sheet of `icon`, `loading` until it arrives, or `failed`; the first call starts the load. */
+export function useIconAtlas(icon: IconRef): IconSource {
   // Each sheet's `use` is the same hooks in the same order. An icon never changes sheets (chest → chest-open and
   // relic → silhouette stay in `loot`), so the load effect of the sheet it mounted with is the one it needs.
-  return (of ?? (isLoot(id) ? loot : isCulture(id) ? culture : isNav(id) ? nav : ui)).use();
+  if (icon.sheet !== undefined) return icon.sheet.use();
+  const { id } = icon;
+  return (isLoot(id) ? loot : isCulture(id) ? culture : isNav(id) ? nav : ui).use();
 }

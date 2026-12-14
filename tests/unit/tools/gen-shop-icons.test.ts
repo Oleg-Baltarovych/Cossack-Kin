@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import shop, { SHOP_ICONS } from '../../../assets-src/gen/shop/icon/index.ts';
 import { ICON_FRAME } from '../../../assets-src/gen/ui/icon/index.ts';
-import { SINK_IDS } from '../../../src/content/monetization.ts';
+import { SHOP_SINK_IDS } from '../../../src/core/systems/shop.ts';
 import { PRODUCT_IDS } from '../../../src/content/products.ts';
 import { WORLD_ATLASES } from '../../../src/render/atlases.ts';
 import { PRODUCT_ICON, SHOP_ICON_IDS, SINK_ICON } from '../../../src/ui/shopIcons.ts';
@@ -50,8 +50,7 @@ describe('shop icons (M8-13)', () => {
   });
 
   it('every sink sold in the shop and every Play product has its own icon', () => {
-    const sinks = SINK_IDS.filter((id) => id !== 'reroll');
-    expect(Object.keys(SINK_ICON).sort()).toEqual([...sinks].sort());
+    expect(Object.keys(SINK_ICON).sort()).toEqual([...SHOP_SINK_IDS].sort());
     expect(Object.keys(PRODUCT_ICON).sort()).toEqual([...PRODUCT_IDS].sort());
     const used = [...Object.values(SINK_ICON), ...Object.values(PRODUCT_ICON)];
     expect(new Set(used).size).toBe(used.length);
