@@ -48,7 +48,7 @@
   "ui.shop.sink.offlineHour": "Offline limit: {value}",
   "ui.shop.sink.offlineHour.change": "Offline limit: {now} → {after}",
   "ui.shop.sink.tailwind": "An hour of steady income at once: {value}",
-  "ui.shop.left": "Today: {left} of {perDay}",
+  "ui.shop.left": "Left today: {left} of {perDay}",
   "ui.shop.done.max": "Already yours",
   "ui.shop.done.full": "The 24 h ceiling is reached",
   "ui.shop.done.cap": "That is all for today — again tomorrow",

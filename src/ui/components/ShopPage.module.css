@@ -269,6 +269,11 @@
   color: var(--ui-calm);
 }
 
+/* Short of pysanky: quiet `meta` (not a shortage the player must act on, ADR 014). */
+.note[data-short] {
+  color: var(--ui-meta);
+}
+
 .gift .note {
   max-width: none;
   text-align: start;

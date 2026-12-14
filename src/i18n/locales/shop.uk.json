@@ -52,7 +52,7 @@
   "ui.shop.sink.offlineHour": "Офлайн-ліміт: {value}",
   "ui.shop.sink.offlineHour.change": "Офлайн-ліміт: {now} → {after}",
   "ui.shop.sink.tailwind": "Одразу година сталого доходу: {value}",
-  "ui.shop.left": "Сьогодні: {left} з {perDay}",
+  "ui.shop.left": "Сьогодні ще: {left} з {perDay}",
   "ui.shop.done.max": "Уже твоє",
   "ui.shop.done.full": "Стеля 24 год досягнута",
   "ui.shop.done.cap": "На сьогодні все — завтра знову",

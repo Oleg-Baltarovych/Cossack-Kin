@@ -217,7 +217,7 @@ describe('«Крамниця»: sinks for pysanky (M8-12)', () => {
     const c = card('[data-sink="tailwind"]');
     expect(within(c).queryByRole('button')).toBeNull();
     expect(c.textContent).toMatch(/На сьогодні все/);
-    expect(c.textContent).toContain(`Сьогодні: 0 з ${String(SINKS.tailwind.limit.perDay)}`);
+    expect(c.textContent).toContain(`Сьогодні ще: 0 з ${String(SINKS.tailwind.limit.perDay)}`);
   });
 });
 
