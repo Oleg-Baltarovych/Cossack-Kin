@@ -1,0 +1,344 @@
+/* «Ще › Крамниця» (plan M8-12; ADR 014): the head (pysanky + the craft's fact), «Дарунок», then three sections of
+   sunken cards on wood 0. Several buys stand at once: each is a compact right-hand wood control in a 1-px gold rim
+   (ui.md «Gold where several buys…»), never solid gold; off — flat, the reason under it in words. «Вдягнути» / «Зняти»
+   are raised wood controls (no buy). Every state has its word, never colour alone. */
+.page {
+  display: grid;
+  gap: calc(6 * var(--px));
+  padding: calc(6 * var(--px)) 0;
+}
+
+.page:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+.page p {
+  margin: 0;
+}
+
+.head {
+  display: grid;
+  gap: calc(3 * var(--px));
+  padding: 0 calc(6 * var(--px));
+}
+
+.have {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  font-size: var(--font-m);
+  color: var(--ui-name);
+}
+
+.fact,
+.quiet,
+.line {
+  color: var(--ui-desc);
+}
+
+.line,
+.fact {
+  padding: 0 calc(6 * var(--px));
+}
+
+/* Play gave no products (or did not answer): the line and «Спробувати ще раз» (a raised wood control, never gold). */
+.retry {
+  display: grid;
+  justify-items: start;
+  gap: calc(3 * var(--px));
+  padding: 0 calc(6 * var(--px));
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+}
+
+/* A gain (the gift, a basket): the counter's one hop, as the calendar's. */
+.count[data-hop] {
+  animation: hop var(--hop-ms) both;
+}
+
+@keyframes hop {
+  0% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  20% {
+    translate: 0 calc(-1 * var(--hop-y));
+    animation-timing-function: steps(1, end);
+  }
+  60% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  85%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+.gain {
+  color: var(--ui-gain);
+  animation: gain-up 900ms steps(9, end) forwards;
+}
+
+@keyframes gain-up {
+  0%,
+  60% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 calc(-6 * var(--px));
+    opacity: 0;
+  }
+}
+
+:global([data-motion='reduced']) .count[data-hop] {
+  animation: none;
+}
+
+:global([data-motion='reduced']) .gain {
+  animation: gain-fade 900ms steps(3, end) forwards;
+}
+
+@keyframes gain-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* «Дарунок»: a sunken card — the icon, the words, its button. */
+.gift {
+  display: grid;
+  gap: calc(3 * var(--px));
+  margin: 0 calc(6 * var(--px));
+  padding: calc(4 * var(--px));
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+.giftTitle {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  color: var(--ui-name);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(4 * var(--px));
+}
+
+.actions > button {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.section {
+  display: grid;
+  gap: calc(4 * var(--px));
+}
+
+/* The section titles stand in the cards' inset, not on the sheet's edge. */
+.section .heading {
+  padding-inline: calc(6 * var(--px));
+}
+
+.list {
+  display: grid;
+  gap: calc(4 * var(--px));
+  margin: 0;
+  padding: 0 calc(6 * var(--px));
+  list-style: none;
+}
+
+/* A card: the icon in its socket, the name and its line, the buy (or its word) on the right; wraps under when narrow. */
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(4 * var(--px));
+  padding: calc(4 * var(--px));
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-sunken);
+}
+
+.socket {
+  flex: none;
+  display: inline-flex;
+  align-self: flex-start;
+}
+
+.body {
+  flex: 1 1 calc(120 * var(--px));
+  display: grid;
+  gap: calc(2 * var(--px));
+  min-width: min-content;
+}
+
+.name {
+  color: var(--ui-name);
+}
+
+.desc {
+  color: var(--ui-desc);
+}
+
+/* The tailwind's gain is a sentence, longer than a 360-px line with larger text: it wraps inside its token (a skin
+   token is nowrap), so the card never grows past the page. «Сьогодні ще: N з M» stays whole after it. */
+.flowing [data-dot-item]:first-child {
+  white-space: normal;
+}
+
+/* «2 → 3»: the change never breaks before its arrow. */
+.change {
+  white-space: nowrap;
+}
+
+/* A sold-out or owned card: its word, quiet, where the button would stand. */
+.done {
+  flex: none;
+  margin-left: auto;
+  color: var(--ui-gain);
+}
+
+.buyBox {
+  flex: none;
+  margin-left: auto;
+  display: grid;
+  justify-items: end;
+  gap: calc(2 * var(--px));
+}
+
+.buy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(3 * var(--px));
+  min-width: calc(64 * var(--px));
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  font: inherit;
+  font-variant-ligatures: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-buy);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.second {
+  min-width: var(--tap, 44px);
+  min-height: var(--tap, 44px);
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  font: inherit;
+  font-variant-ligatures: inherit;
+  word-spacing: inherit;
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  box-shadow: var(--ui-raised);
+  cursor: pointer;
+}
+
+.buy:active:not(:disabled),
+.second:active:not(:disabled) {
+  transform: translateY(var(--press-y));
+}
+
+:global([data-motion='reduced']) .buy:active:not(:disabled),
+:global([data-motion='reduced']) .second:active:not(:disabled) {
+  transform: none;
+}
+
+.buy:disabled,
+.second:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+  cursor: default;
+}
+
+.buy:focus-visible,
+.second:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: var(--px);
+}
+
+/* A reason by an off button (short of pysanky, PENDING, a failure, a countdown): quiet words on wood 0. */
+.note {
+  flex: 1 1 100%;
+  max-width: calc(160 * var(--px));
+  text-align: end;
+  color: var(--ui-calm);
+}
+
+/* Short of pysanky: quiet `meta` (not a shortage the player must act on, ADR 014). */
+.note[data-short] {
+  color: var(--ui-meta);
+}
+
+.gift .actions > button {
+  flex: none;
+}
+
+.gift .note {
+  max-width: none;
+  text-align: start;
+}
+
+/* An owned set: its items, each with «Вдягнути» / «Зняти». */
+/* An owned set lists its items under the name: top-aligned; an offer stays centred like the other cards. */
+.set[data-kind='owned'] {
+  align-items: flex-start;
+}
+
+.items {
+  flex: 1 1 100%;
+  display: grid;
+  gap: calc(3 * var(--px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(4 * var(--px));
+}
+
+.itemName {
+  flex: 1 1 calc(120 * var(--px));
+  display: grid;
+  justify-items: start;
+  gap: calc(2 * var(--px));
+  color: var(--ui-desc);
+}
+
+/* «Вдягнено»: a badge of its own line under the name (a word, not a colour alone). */
+.worn {
+  padding: 0 calc(2 * var(--px));
+  color: var(--ui-gain);
+  border: var(--px) solid var(--ui-edge);
+}
+
+.said {
+  composes: srOnly from '../a11y.module.css';
+}

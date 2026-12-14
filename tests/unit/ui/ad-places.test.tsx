@@ -16,6 +16,7 @@ import type { AdResult, AdsService } from '../../../src/platform/ads.ts';
 import { AdsContext } from '../../../src/ui/adsHost.ts';
 import { AdPlaces } from '../../../src/ui/components/AdButton.tsx';
 import { CalendarPage } from '../../../src/ui/components/Daily.tsx';
+import { ShopPage } from '../../../src/ui/components/ShopPage.tsx';
 import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { RaidsBlock } from '../../../src/ui/components/Raids.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
@@ -90,7 +91,14 @@ describe('a placement’s states (M8-08)', () => {
   it('one show at a time: another placement’s «▶» is off and shows nothing while an ad shows', async () => {
     let finish: (r: AdResult) => void = () => undefined;
     const ads = fakeAds({ hold: new Promise((r) => (finish = r)) });
-    mount(daily(), ads, <CalendarPage />);
+    mount(
+      daily(),
+      ads,
+      <>
+        <CalendarPage />
+        <ShopPage />
+      </>,
+    );
     const button = await doubleButton();
     const gift = document.querySelector<HTMLButtonElement>('button[data-ad="gift"]');
     expect(gift?.disabled).toBe(false);
@@ -128,7 +136,7 @@ describe('a placement’s states (M8-08)', () => {
     const at = s0.time.lastSeen;
     const s = applyAds(s0, { type: 'adReward', placement: 'gift', proof: 'rewarded' }, at, { noAds: false }).state;
     // Ten minutes later on the store's clock.
-    const store = mount({ ...s, time: { ...s.time, lastSeen: at + 10 * MIN } }, fakeAds(), <CalendarPage />);
+    const store = mount({ ...s, time: { ...s.time, lastSeen: at + 10 * MIN } }, fakeAds(), <ShopPage />);
     const button = await screen.findByRole('button', { name: /^Переглянути рекламу: дарунок/ });
     expect(button.hasAttribute('disabled')).toBe(true);
     const note = () => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;

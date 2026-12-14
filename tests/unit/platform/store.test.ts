@@ -133,6 +133,19 @@ describe('startPurchases: grant → save → finish (ADR 021)', () => {
     expect(storage.log).toEqual(['saved', 'finish:starter']);
   });
 
+  it('the shop hears what Play reports for an order (M8-12): PENDING first, then PURCHASED, by product', async () => {
+    const play = mockPlay();
+    const s = await session(killable(memoryStorage()), mockStore('pending', play));
+    const heard: string[] = [];
+    const stop = s.purchases.onReport((id, pending) => heard.push(`${id}:${pending ? 'pending' : 'purchased'}`));
+    await s.purchases.buy('noAds');
+    play.settle();
+    await s.purchases.idle();
+    stop();
+    await s.purchases.buy('basketS');
+    expect(heard).toEqual(['noAds:pending', 'noAds:purchased']);
+  });
+
   it('fail: a failed order, an offline start, a failed finish — still exactly one grant', async () => {
     const storage = killable(memoryStorage());
     const play = mockPlay();

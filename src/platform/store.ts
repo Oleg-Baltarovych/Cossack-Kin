@@ -62,6 +62,8 @@ export interface Purchases {
   products(): Promise<readonly StoreProduct[]>;
   /** Resolves once every purchase reported so far has run its protocol. */
   idle(): Promise<void>;
+  /** What Play reports for a product (the shop's PENDING line, M8-12): never a grant. Returns the unsubscribe. */
+  onReport(listener: (id: ProductId, pending: boolean) => void): () => void;
 }
 
 export interface PurchaseDeps {
@@ -195,6 +197,10 @@ export function startPurchases(d: PurchaseDeps): Purchases {
     canBuy: () => d.saver.enabled,
     products: () => d.service.products(),
     idle: () => queue(() => Promise.resolve()),
+    onReport: (listener) =>
+      d.service.onPurchase((p) => {
+        listener(p.productId, p.pending);
+      }),
   };
 }
 

@@ -45,7 +45,7 @@ const moreTab = () => screen.getByRole('tab', { name: 'Ще' });
 afterEach(cleanup);
 
 describe('«Ще» menu (UI-11)', () => {
-  it('Завдання · Календар · Скарбниця · Налаштування · Про гру first, each with its line; the offline limit is in Settings', async () => {
+  it('Завдання · Календар · Крамниця · Скарбниця · Налаштування · Про гру first, each with its line; the offline limit is in Settings', async () => {
     mount(game());
     fireEvent.click(moreTab());
     const list = await menu();
@@ -53,12 +53,13 @@ describe('«Ще» menu (UI-11)', () => {
     expect(entries.map((b) => b.getAttribute('data-more'))).toEqual([
       'quests',
       'calendar',
+      'shop',
       'treasury',
       'settings',
       'about',
     ]);
     // Each entry is named by its page alone; its quiet line is the description.
-    for (const name of ['Завдання', 'Календар', 'Скарбниця', 'Налаштування', 'Про гру'])
+    for (const name of ['Завдання', 'Календар', 'Крамниця', 'Скарбниця', 'Налаштування', 'Про гру'])
       expect(within(list).getByRole('button', { name })).toBeTruthy();
     const about = within(list).getByRole('button', { name: 'Про гру' });
     expect(document.getElementById(about.getAttribute('aria-describedby') ?? '')?.textContent).toBe(

@@ -1,6 +1,6 @@
 /* «Ще › Календар» and the daily/weekly sections of «Завдання» (plan M8-08; ADR 014): the quest lines' look
    (QuestStrip.module.css) plus the calendar's 7 cells, the wood «▶» controls and the reason lines. Gold only on the one
-   claim of a view; «▶», «Інше», «Відкрити» (the gift) are raised wood controls. Every state has its word, never colour
+   claim of a view; «▶», «Інше», «Відкрити» are raised wood controls. Every state has its word, never colour
    alone. */
 .page {
   display: grid;
@@ -38,7 +38,7 @@
   gap: calc(3 * var(--px));
 }
 
-/* A gain (the calendar, its ×2, the gift): the counter's one hop, as a row turned affordable (Rows.module.css). */
+/* A gain (the calendar, its ×2): the counter's one hop, as a row turned affordable (Rows.module.css). */
 .count[data-hop] {
   animation: hop var(--hop-ms) both;
 }
@@ -231,28 +231,6 @@
 .note {
   flex: 1 1 100%;
   color: var(--ui-calm);
-}
-
-/* «Дарунок»: a sunken card — the icon, the words, its button. */
-.gift {
-  display: grid;
-  gap: calc(3 * var(--px));
-  margin: 0 calc(6 * var(--px));
-  padding: calc(4 * var(--px));
-  background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
-}
-
-.gift .actions {
-  padding: 0;
-}
-
-.giftTitle {
-  display: flex;
-  align-items: center;
-  gap: calc(3 * var(--px));
-  color: var(--ui-name);
 }
 
 /* A quest line's off-state word («Взято», «Відмічено»): quiet, no button. */

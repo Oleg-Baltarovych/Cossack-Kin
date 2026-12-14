@@ -444,6 +444,8 @@ export interface ModifierBreakdown {
   readonly sources: readonly BreakdownSource[];
   /** Σ shares as shown (the bonus or reduction the sources make together). */
   readonly shownTotal: number;
+  /** The offline limit's 24-h ceiling when base + Σ shares pass it (SPEC §3.8: «Разом» is then the ceiling); else null. */
+  readonly cut: number | null;
 }
 
 export function modifierBreakdown(state: GameState, field: BreakdownField): ModifierBreakdown {
@@ -463,10 +465,13 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
       .map((s) => ({ source: s.source, share: s.share, shown: shown(unit, s.share) }))
       .filter((s) => s.shown !== 0),
     shownTotal: shown(unit, total),
+    cut: null,
   };
   if (typeof field === 'string') {
     const fair = field === 'incomeMult' ? fairMultAt(state, at) : 1;
-    return { ...common, reducing: reducingField(field), base: bare[field], wind: 1, fair, value: mods[field] };
+    const base = bare[field];
+    const cut = field === 'offlineCapSec' && base + total > mods[field] ? mods[field] : null;
+    return { ...common, cut, reducing: reducingField(field), base, wind: 1, fair, value: mods[field] };
   }
   const wind =
     isWindLand(land) && field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
