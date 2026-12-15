@@ -157,9 +157,18 @@ export function nativeInStart(text: string): string[] {
  */
 export const TEST_ADS_MARKER = '__CK_ADS_TEST__';
 
-/** Problems that only a release build has: the test-ads opt-in. */
+/**
+ * M8-17b: the placeholder privacy-policy address (`src/content/links.ts`, TODO(owner)) carries this string; a release
+ * must link the hosted policy. Keep in sync with `POLICY_PLACEHOLDER_MARKER` and `android/app/build.gradle`.
+ */
+export const POLICY_TODO_MARKER = '__CK_POLICY_TODO__';
+
+/** Problems that only a release build has: the test-ads opt-in, the placeholder privacy-policy address. */
 export function releaseLeaks(text: string): string[] {
-  return text.includes(TEST_ADS_MARKER) ? [`test-ads opt-in marker ${TEST_ADS_MARKER}`] : [];
+  return [
+    ...(text.includes(TEST_ADS_MARKER) ? [`test-ads opt-in marker ${TEST_ADS_MARKER}`] : []),
+    ...(text.includes(POLICY_TODO_MARKER) ? [`placeholder privacy-policy URL ${POLICY_TODO_MARKER}`] : []),
+  ];
 }
 
 const SAVE_CHUNKS = [

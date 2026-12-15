@@ -76,5 +76,11 @@
   "ui.settings.restore.offline": "Google Play не відповів. Спробуйте пізніше.",
   "ui.settings.restore.unsaved": "Не виконано: запис збережень вимкнено.",
   "ui.settings.restore.none": "Покупки — лише у версії з Google Play.",
-  "ui.settings.restore.failed": "Не вдалося завантажити покупки. Спробуйте ще раз."
+  "ui.settings.restore.failed": "Не вдалося завантажити покупки. Спробуйте ще раз.",
+  "ui.settings.privacy": "Конфіденційність",
+  "ui.settings.policy": "Політика конфіденційності",
+  "ui.settings.policy.desc": "Відкриється в браузері.",
+  "ui.settings.adPrivacy": "Конфіденційність реклами",
+  "ui.settings.adPrivacy.desc": "Змінити згоду на рекламу у формі Google.",
+  "ui.settings.adPrivacy.failed": "Не вдалося відкрити форму. Спробуйте пізніше."
 }

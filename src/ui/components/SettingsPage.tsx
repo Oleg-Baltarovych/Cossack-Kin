@@ -1,9 +1,11 @@
 // «Ще › Налаштування» (plan M4.5 UI-12, SPEC §10.5 / §6.8, Q1/Q2/Q9/Q10/Q11): a lazy page of the «Ще» menu; the HUD's
 // gear leads here (its region takes the focus, `data-target`). The game's own settings — language and number format —
 // are `GameState.settings` (actions); the device's — less motion, larger text, vibration, volumes — are `ck.prefs`
-// (ADR 016, `ui/prefs.ts`) and take effect live. Then the offline limit (a tap opens its sources, M4-14), the save's
-// export / import and the reset (SaveTransfer). The page's strings ship in this chunk (`addStrings`), not at start.
-import { useId, useRef, useState, type CSSProperties } from 'react';
+// (ADR 016, `ui/prefs.ts`) and take effect live. Then the offline limit (a tap opens its sources, M4-14), «Покупки»,
+// «Конфіденційність» (the privacy policy, ad privacy — M8-17b), then the save's export / import and the reset last
+// (SaveTransfer). The page's strings ship in this chunk (`addStrings`), not at start.
+import { useCallback, useContext, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { PRIVACY_POLICY_URL } from '../../content/links.ts';
 import { modifierBreakdown } from '../../core/culture-selectors.ts';
 import { LANGS, NUMBER_FORMATS, type GameState, type Lang } from '../../core/state.ts';
 import { addStrings, langLoaded, loadLang } from '../../i18n/index.ts';
@@ -12,6 +14,7 @@ import ukPage from '../../i18n/locales/settings.uk.json';
 import { canVibrate } from '../../platform/haptics.ts';
 import type { MotionChoice } from '../../platform/prefs.ts';
 import type { CheckResult } from '../../platform/store.ts';
+import { AdsContext } from '../adsHost.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import { appPrefs, usePrefs } from '../prefs.ts';
@@ -99,6 +102,77 @@ function RestorePurchases() {
       </div>
       <p className={styles.status} role="status">
         {result === null ? null : t(`ui.settings.restore.${result}`)}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * «Конфіденційність» (M8-17b; SPEC §4.3, ADR 021, plan M8 AC 2; Play User Data policy). The privacy policy: a plain link
+ * to the hosted page (`content/links.ts`), a new tab on the web; in the Android shell Capacitor hands any address off
+ * its own origin to the system browser (`Bridge.launchIntent`, no `allowNavigation`) — the app never leaves its bundle,
+ * and the CSP has nothing to allow for a navigation. «Конфіденційність реклами» opens UMP's privacy options form and
+ * shows ONLY while UMP says the entry is required (`privacyOptionsRequired`; Google: «If a privacy entry point is not
+ * required, configure your UI element to be not visible») — so never on the web (the mock says no), never before the
+ * adapter asked UMP (not in S1, never for «Без реклами», ADR 021): this page itself calls no consent API to find out.
+ */
+function Privacy() {
+  const { t } = useText();
+  const ads = useContext(AdsContext);
+  const head = useId();
+  const policyNote = useId();
+  const adNote = useId();
+  const subscribe = useCallback((l: () => void) => (ads === null ? () => undefined : ads.subscribe(l)), [ads]);
+  const required = useSyncExternalStore(subscribe, () => ads?.privacyOptionsRequired() === true);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const open = (): void => {
+    if (ads === null) return;
+    setBusy(true);
+    setFailed(false);
+    ads
+      .showPrivacyOptions()
+      .catch((error: unknown) => {
+        console.warn('ad privacy options failed', error);
+        setFailed(true);
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  return (
+    <div className={styles.block} role="group" aria-labelledby={head}>
+      <SectionHeading id={head} className={styles.title}>
+        {t('ui.settings.privacy')}
+      </SectionHeading>
+      <div className={styles.actions}>
+        <a
+          className={styles.action}
+          href={PRIVACY_POLICY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-describedby={policyNote}
+        >
+          {t('ui.settings.policy')}
+        </a>
+      </div>
+      <p id={policyNote} className={styles.note}>
+        {t('ui.settings.policy.desc')}
+      </p>
+      {required && (
+        <>
+          <div className={styles.actions}>
+            <button type="button" className={styles.action} disabled={busy} aria-describedby={adNote} onClick={open}>
+              {t('ui.settings.adPrivacy')}
+            </button>
+          </div>
+          <p id={adNote} className={styles.note}>
+            {t('ui.settings.adPrivacy.desc')}
+          </p>
+        </>
+      )}
+      <p className={styles.status} role="status">
+        {failed ? t('ui.settings.adPrivacy.failed') : null}
       </p>
     </div>
   );
@@ -396,6 +470,7 @@ export function SettingsPage() {
 
       <OfflineLimit />
       <RestorePurchases />
+      <Privacy />
       <SaveTransfer />
     </section>
   );

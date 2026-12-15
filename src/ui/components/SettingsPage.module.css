@@ -364,3 +364,11 @@
   composes: tapNumber from '../skin.module.css';
   color: var(--ui-name);
 }
+
+/* The privacy-policy link (M8-17b) wears the action's raised look; it stays a link (`role=link`), its words centred. */
+a.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}

@@ -76,5 +76,11 @@
   "ui.settings.restore.offline": "Google Play did not answer. Try again later.",
   "ui.settings.restore.unsaved": "Not done: saving is off.",
   "ui.settings.restore.none": "Purchases are only in the Google Play version.",
-  "ui.settings.restore.failed": "Purchases failed to load. Try again."
+  "ui.settings.restore.failed": "Purchases failed to load. Try again.",
+  "ui.settings.privacy": "Privacy",
+  "ui.settings.policy": "Privacy policy",
+  "ui.settings.policy.desc": "Opens in the browser.",
+  "ui.settings.adPrivacy": "Ad privacy",
+  "ui.settings.adPrivacy.desc": "Change your ad consent in Google’s form.",
+  "ui.settings.adPrivacy.failed": "The form failed to open. Try again later."
 }

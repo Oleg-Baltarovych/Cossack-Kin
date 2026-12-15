@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PROD_CSP } from '../../../tools/lib/csp.ts';
 import {
@@ -7,6 +8,7 @@ import {
   nativeInStart,
   releaseLeaks,
   TEST_ADS_MARKER,
+  POLICY_TODO_MARKER,
   SAVE_GATE_CEILING_BYTES,
   checkStartShape,
   PROD_START_CEILING_BYTES,
@@ -315,6 +317,19 @@ describe('releaseLeaks: a release carries no test-ads opt-in (M8-07 re-review)',
     expect(releaseLeaks('console.warn(`__CK_ADS_TEST__: Google test ads`)')).toEqual([
       `test-ads opt-in marker ${TEST_ADS_MARKER}`,
     ]);
+  });
+
+  it('the TODO(owner) privacy-policy placeholder is a release leak (M8-17b)', () => {
+    expect(releaseLeaks('href:`https://privacy-policy.invalid/__CK_POLICY_TODO__`')).toEqual([
+      `placeholder privacy-policy URL ${POLICY_TODO_MARKER}`,
+    ]);
+    expect(releaseLeaks('href:`https://example.org/privacy`')).toEqual([]);
+  });
+
+  it('the release markers stay in sync with the Android release tasks (build.gradle)', () => {
+    const gradle = readFileSync('android/app/build.gradle', 'utf8');
+    expect(gradle).toContain(`it.text.contains('${TEST_ADS_MARKER}')`);
+    expect(gradle).toContain(`it.text.contains('${POLICY_TODO_MARKER}')`);
   });
 
   it('a chunk without the opt-in is clean', () => {
