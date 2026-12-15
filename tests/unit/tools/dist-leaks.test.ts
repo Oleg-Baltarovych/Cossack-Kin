@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { POLICY_PLACEHOLDER_MARKER, PRIVACY_POLICY_URL } from '../../../src/content/links.ts';
 import { PROD_CSP } from '../../../tools/lib/csp.ts';
 import {
   checkAtlasIndex,
@@ -7,6 +9,7 @@ import {
   nativeInStart,
   releaseLeaks,
   TEST_ADS_MARKER,
+  POLICY_TODO_MARKER,
   SAVE_GATE_CEILING_BYTES,
   checkStartShape,
   PROD_START_CEILING_BYTES,
@@ -315,6 +318,24 @@ describe('releaseLeaks: a release carries no test-ads opt-in (M8-07 re-review)',
     expect(releaseLeaks('console.warn(`__CK_ADS_TEST__: Google test ads`)')).toEqual([
       `test-ads opt-in marker ${TEST_ADS_MARKER}`,
     ]);
+  });
+
+  it('the TODO(owner) privacy-policy placeholder is a release leak (M8-17b)', () => {
+    expect(releaseLeaks('href:`https://privacy-policy.invalid/__CK_POLICY_TODO__`')).toEqual([
+      `placeholder privacy-policy URL ${POLICY_TODO_MARKER}`,
+    ]);
+    expect(releaseLeaks('href:`https://example.org/privacy`')).toEqual([]);
+  });
+
+  it('the release markers stay in sync: the app (links.ts, admobNative.ts) and the Android release tasks (build.gradle)', () => {
+    expect(POLICY_PLACEHOLDER_MARKER).toBe(POLICY_TODO_MARKER);
+    expect(PRIVACY_POLICY_URL.includes(POLICY_TODO_MARKER) === releaseLeaks(PRIVACY_POLICY_URL).length > 0).toBe(true);
+    expect(readFileSync('src/platform/admobNative.ts', 'utf8')).toContain(`'${TEST_ADS_MARKER}:`);
+    const gradle = readFileSync('android/app/build.gradle', 'utf8');
+    expect(gradle).toContain(`it.text.contains('${TEST_ADS_MARKER}')`);
+    expect(gradle).toContain(`it.text.contains('${POLICY_TODO_MARKER}')`);
+    // An empty synced tree would pass both scans: the release tasks refuse it first.
+    expect(gradle).toContain("new File(web, 'index.html').isFile()");
   });
 
   it('a chunk without the opt-in is clean', () => {

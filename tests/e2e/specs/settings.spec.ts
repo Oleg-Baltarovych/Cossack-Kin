@@ -5,6 +5,7 @@
 // leave `ck.prefs` byte for byte; a second tab never writes `ck.prefs`; uk and en.
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import { PRIVACY_POLICY_URL } from '../../../src/content/links.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { SAVE_VERSION } from '../../../src/core/save/encode.ts';
@@ -109,6 +110,41 @@ test.describe('UI-12 settings page', () => {
     await settings.getByRole('radiogroup', { name: 'Less motion' }).getByRole('radio', { name: 'System' }).click();
     await settings.getByRole('switch', { name: 'Larger text' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-text', 'normal');
+  });
+
+  test('privacy (M8-17b): the policy opens in a new tab; no «Конфіденційність реклами» on the web', async ({
+    page,
+  }) => {
+    const settings = await settingsPage(page);
+    const privacy = settings.getByRole('group', { name: 'Конфіденційність', exact: true });
+    const link = privacy.getByRole('link', { name: 'Політика конфіденційності' });
+    await expect(link).toHaveAttribute('href', PRIVACY_POLICY_URL);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // The web mock never requires the UMP entry (Google: hidden unless required).
+    await expect(privacy.getByRole('button', { name: 'Конфіденційність реклами' })).toHaveCount(0);
+    // A tap opens a new tab (the placeholder host never resolves: the request is stopped) and leaves the game here.
+    let asked = '';
+    await page.context().route('**/*.invalid/**', (route) => {
+      asked = route.request().url();
+      return route.abort();
+    });
+    const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+    await expect.poll(() => asked).toBe(PRIVACY_POLICY_URL);
+    await popup.close();
+    await expect(privacy).toBeVisible();
+  });
+
+  test('privacy (M8-17b): `?ads=privacy` (UMP requires the entry) shows «Конфіденційність реклами»; a tap keeps the focus', async ({
+    page,
+  }) => {
+    const settings = await settingsPage(page, `${URL}&ads=privacy`);
+    const row = settings
+      .getByRole('group', { name: 'Конфіденційність', exact: true })
+      .getByRole('button', { name: 'Конфіденційність реклами' });
+    await row.click();
+    await expect(row).toBeFocused();
+    await expect(row).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('a second tab (the game runs elsewhere) never writes ck.prefs', async ({ page, context }) => {

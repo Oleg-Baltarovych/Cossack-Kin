@@ -1,6 +1,8 @@
 // The AdMob adapter (plan M8-07, ADR 021, SPEC §4.3): one rewarded unit for every placement, over the subset of
 // `@capacitor-community/admob` it uses (`AdMobLike`, checked against the installed 8.5.x typings in admobNative.ts) —
 // so it runs on a fake plugin in unit tests. Lazy: only admobNative.ts imports it, and only on native.
+//   privacy  `refreshConsent` (once a session, at launch once consent is allowed): UMP's consent info only — no form,
+//            no SDK, no load — so «Конфіденційність реклами» is offered before the first ad (Google: every launch).
 //   order    `prepare` → UMP consent info (+ the form when required, at most once a session) → the listeners (once)
 //            → `initialize` (once) → `prepareRewardVideoAd`. Nothing for a «Без реклами» owner (the SDK is never
 //            started, ADR 010) and nothing in the first session (Q13: no consent form in the onboarding).
@@ -72,6 +74,7 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
   let phase: 'idle' | 'busy' | 'loaded' | 'showing' | 'closing' = 'idle';
   let started = false;
   let formShown = false;
+  let refreshed = false;
   let initialized = false;
   // Each listener registered once for the page; a failed registration alone is tried again.
   const listening = new Map<string, Promise<unknown>>();
@@ -207,6 +210,20 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
       }
     },
     rights: () => o.rights(),
+    refreshConsent() {
+      if (refreshed || o.rights().noAds || !o.consentAllowed()) return;
+      refreshed = true;
+      plugin.requestConsentInfo(geo).then(
+        (info) => {
+          consent = info;
+          set(phase);
+        },
+        (error: unknown) => {
+          // Offline or UMP down: no entry now; `start` asks again before any ad.
+          if (__CK_DEBUG__) console.warn('ads: consent info failed', error);
+        },
+      );
+    },
     privacyOptionsRequired: () => consent?.privacyOptionsRequirementStatus === 'REQUIRED',
     async showPrivacyOptions() {
       await plugin.showPrivacyOptionsForm();

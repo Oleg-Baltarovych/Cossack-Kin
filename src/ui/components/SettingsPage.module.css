@@ -130,7 +130,7 @@
 }
 
 .switch:active:not(:disabled),
-.action:active:not(:disabled) {
+.action:active:not(:disabled, [aria-disabled='true']) {
   transform: translateY(var(--press-y));
 }
 
@@ -142,9 +142,11 @@
   outline-offset: calc(-2 * var(--px));
 }
 
-/* Disabled (ADR 014): flat wood 1 in an `edge-off` rim, its words dim; the reason is a line of its own. */
+/* Disabled (ADR 014): flat wood 1 in an `edge-off` rim, its words dim; the reason is a line of its own. A button busy
+   with its own job is `aria-disabled` (it keeps the focus) and looks the same. */
 .switch:disabled,
-.action:disabled {
+.action:disabled,
+.action[aria-disabled='true'] {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
   border-color: var(--ui-edge-off);
@@ -247,7 +249,8 @@
   line-height: 1.5;
 }
 
-/* A section's result line (`role=status`): no height while empty. */
+/* A section's result line (`role=status`): no height while empty, but still in the accessibility tree (visually hidden,
+   never `display: none`), so the live region exists before its first message. */
 .status {
   margin: 0;
   color: var(--ui-name);
@@ -256,7 +259,11 @@
 }
 
 .status:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* A confirmation window's buttons: «Скасувати» first, the dangerous one last with 4 px more above it (art review).
@@ -363,4 +370,12 @@
 .value {
   composes: tapNumber from '../skin.module.css';
   color: var(--ui-name);
+}
+
+/* The privacy-policy link (M8-17b) wears the action's raised look; it stays a link (`role=link`), its words centred. */
+a.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }

@@ -110,7 +110,7 @@ export interface GameDebug {
   readonly store: StoreMode;
 }
 
-const ADS_MODES: readonly AdsMode[] = ['off', 'ready', 'fail', 'noads'];
+const ADS_MODES: readonly AdsMode[] = ['off', 'ready', 'fail', 'noads', 'privacy'];
 const STORE_MODES: readonly StoreMode[] = [
   'off',
   'ok',

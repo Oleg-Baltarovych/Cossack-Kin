@@ -37,11 +37,6 @@ export function nativeAds(
   }
   // Latched on every store change: a return window claimed between two offer reads still counts.
   let returned = false;
-  const seen = (): void => {
-    returned ||= store.getState().returnReport !== null;
-  };
-  seen();
-  store.subscribe(seen);
   const ads = adMobAds(plugin, {
     unitId: config.unitId,
     testing: config.testing,
@@ -50,6 +45,14 @@ export function nativeAds(
     consentAllowed: () => returned,
     now,
   });
+  // UMP's consent info once a session, as soon as consent is allowed (M8-17b): the Settings privacy entry needs it
+  // before the first ad; the adapter keeps it to one request and skips «Без реклами».
+  const seen = (): void => {
+    returned ||= store.getState().returnReport !== null;
+    if (returned) ads.refreshConsent();
+  };
+  seen();
+  store.subscribe(seen);
   watchOffers(store, now, ads);
   return ads;
 }

@@ -27,15 +27,13 @@ The game is made and published by **TODO(owner): developer name as shown on the 
 
 **Export / import.** In Settings you can export your progress as a text code (copied to the clipboard or saved as a file) and import it later. This happens only when you choose to, and the code goes only where you put it. The code contains your progress, your time-zone offset and the purchase-token hashes above — no name, no contact data, no payment data. Purchases themselves are not moved by an import: they are always re-checked with Google Play.
 
-**Android backup.** TODO(owner) — choose one and delete the other:
-- *(if `allowBackup` stays on)* Android may include the game's data in your device's own backup to your Google account, as it does for most apps. That backup is controlled by you and Google under Android's settings; we have no access to it.
-- *(if `allowBackup` is turned off)* The game's data is not included in Android backups. To move your progress to a new device, use Export / Import.
+**Android backup.** Android may include your game progress and device preferences in your device's own backup to your Google account (and in a transfer to a new phone). Only the app's web storage (localStorage) is included — your progress and preferences; it may also hold small entries the ad provider keeps there. Caches and the ad provider's own files are not included. That backup is controlled by you and Google under Android's settings; we have no access to it.
 
 ## 4. Advertising (Google AdMob) — Android app only
 - Ads are **rewarded only and shown only when you tap a «▶» button** to get a bonus. There are no banners and no ads that interrupt play. The web demo shows no ads.
 - The ad service is provided by **Google** (Google Mobile Ads SDK and the User Messaging Platform). It starts only after your first play session, and **never if you own «No ads»**.
 - When it runs, Google's SDK collects and shares with Google, for advertising, analytics and fraud prevention: your device's **advertising ID** and **app set ID**, your **IP address** (which can be used to estimate your **approximate location**), **interactions with ads** (app launch, taps, video views) and **diagnostic data** (crash logs, performance). This data is encrypted in transit. How Google uses it: [How Google uses information from sites or apps that use our services](https://policies.google.com/technologies/partner-sites) and [Google Privacy Policy](https://policies.google.com/privacy).
-- **Consent.** Where the law requires it (for example in the EEA, the UK and Switzerland), the game asks for your consent through Google's consent form **before any ad is requested**, and ads are not loaded without the choice the law requires. You can change your choice later in **Settings › Ad privacy** (shown where required). **GAP — this Settings entry is not yet in the app; it must ship before this sentence is published.**
+- **Consent.** Where the law requires it (for example in the EEA, the UK and Switzerland), the game asks for your consent through Google's consent form **before any ad is requested**, and ads are not loaded without the choice the law requires. You can change your choice later in **Settings › Privacy › Ad privacy** (shown where the law requires it).
 - **Your controls on Android:** you can reset or delete your advertising ID in your device's settings (Settings › Privacy › Ads, or Google › Ads, depending on the device).
 
 ## 5. Purchases (Google Play)

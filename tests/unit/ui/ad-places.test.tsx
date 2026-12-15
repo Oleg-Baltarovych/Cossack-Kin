@@ -46,6 +46,7 @@ function fakeAds({
     isReady: () => ready,
     showRewarded: show,
     rights: () => ({ noAds }),
+    refreshConsent: () => undefined,
     privacyOptionsRequired: () => false,
     showPrivacyOptions: () => Promise.resolve(),
     subscribe: () => () => undefined,

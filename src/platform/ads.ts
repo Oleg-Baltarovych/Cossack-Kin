@@ -14,15 +14,23 @@ export interface AdsService {
   showRewarded(p: AdPlacement): Promise<AdResult>;
   /** «Без реклами» as the platform knows it (ADR 021): the proof `noAds` is checked against this. */
   rights(): AdRights;
-  /** UMP asks for a «Конфіденційність реклами» entry in Settings (M8-08 shows the row). */
+  /**
+   * UMP's consent info alone, at most once a session (M8-17b): no form, no SDK start, no load — never in the first
+   * session nor for «Без реклами» (Q13). Lets `privacyOptionsRequired` answer before the first ad; failures are quiet.
+   */
+  refreshConsent(): void;
+  /** UMP asks for a «Конфіденційність реклами» entry in Settings (M8-17b shows the row). */
   privacyOptionsRequired(): boolean;
   showPrivacyOptions(): Promise<void>;
   /** Readiness or rights changed: re-read. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
 
-/** `?ads=` (dev/test): `off` — the web production behaviour and the test-build default (baselines stay put). */
-export type AdsMode = 'off' | 'ready' | 'fail' | 'noads';
+/**
+ * `?ads=` (dev/test): `off` — the web production behaviour and the test-build default (baselines stay put); `privacy` —
+ * UMP requires the privacy entry (the Settings row shows; its form does nothing).
+ */
+export type AdsMode = 'off' | 'ready' | 'fail' | 'noads' | 'privacy';
 
 const NO_ADS: AdRights = { noAds: true };
 
@@ -36,7 +44,8 @@ export function mockAds(mode: AdsMode, cache: () => AdRights): AdsService {
     isReady: () => ready,
     showRewarded: () => Promise.resolve(__CK_DEBUG__ && mode === 'ready' ? 'rewarded' : 'failed'),
     rights: __CK_DEBUG__ && mode === 'noads' ? () => NO_ADS : cache,
-    privacyOptionsRequired: () => false,
+    refreshConsent: () => undefined,
+    privacyOptionsRequired: () => __CK_DEBUG__ && mode === 'privacy',
     showPrivacyOptions: () => Promise.resolve(),
     subscribe: () => () => undefined,
   };
@@ -97,6 +106,9 @@ export function deferredAds(idle: AdsService, load: Promise<AdsService>): AdsSer
     isReady: (p) => cur.isReady(p),
     showRewarded: (p) => cur.showRewarded(p),
     rights: () => cur.rights(),
+    refreshConsent: () => {
+      cur.refreshConsent();
+    },
     privacyOptionsRequired: () => cur.privacyOptionsRequired(),
     showPrivacyOptions: () => cur.showPrivacyOptions(),
     subscribe: (l) => {
