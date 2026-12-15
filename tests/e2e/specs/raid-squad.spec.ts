@@ -88,7 +88,7 @@ async function round(page: Page, time: string, shoot: boolean): Promise<void> {
 
   // Loaded with both squads back: two chests on the maidan, no parade.
   const loaded = await shot('0-loaded');
-  expect(loaded.squads).toEqual(['home', 'home']);
+  expect(loaded.squads).toEqual(['home', 'home', 'home']);
 
   // Claim the chest, send the squad again: it musters, then marches into the gate.
   expect(await dispatch(page, { type: 'claimRaid', slot: 0 })).toContain('RaidClaimed');

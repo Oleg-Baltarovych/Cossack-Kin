@@ -16,6 +16,7 @@ import {
   GATE_BANNER,
   isTierSprite,
   KHATA_RUSHNYK,
+  KHORTYTSIA_BANNER,
   KHORTYTSIA_COSMETIC_ART,
   KHORTYTSIA_FARM,
   KHORTYTSIA_SICH,
@@ -32,10 +33,12 @@ import {
 import {
   BOATYARD_RIBBONS,
   FERRY_WREATHS,
+  LUH_BANNER,
   LUH_COSMETIC_ART,
   LUH_FARM,
   LUH_SICH,
   LUH_SUBURB,
+  LUH_WORN,
 } from '../../../src/content/villages/velykyi-luh.layout.ts';
 import type { RgbaImage } from '../../../tools/lib/png.ts';
 import { renderGenerator, type FrameImage } from '../../../tools/lib/sprites/atlas.ts';
@@ -86,6 +89,22 @@ const ART: readonly (readonly [string, CosmeticArt])[] = [
   ...Object.entries(KHORTYTSIA_COSMETIC_ART),
   ...Object.entries(LUH_COSMETIC_ART),
 ];
+/**
+ * Every banner a land's world can wear (`*_WORN`: the starter banner in both lands) with the land's own banner stem it
+ * swaps (`KHORTYTSIA_BANNER`, `LUH_BANNER`) and the gate whose painted cloth its `still` covers.
+ */
+interface LandBanner {
+  readonly banner: string;
+  readonly gate: string;
+}
+const bannersOf = (land: LandBanner, worn: Readonly<Record<string, CosmeticArt>>) =>
+  Object.entries(worn).flatMap(([id, art]) =>
+    art.kind === 'banner' ? [[land, `${land.banner} ${id}`, art] as const] : [],
+  );
+const LAND_BANNERS = [
+  ...bannersOf({ banner: KHORTYTSIA_BANNER, gate: 'gate' }, KHORTYTSIA_COSMETIC_ART),
+  ...bannersOf({ banner: LUH_BANNER, gate: 'luh-gate' }, LUH_WORN),
+];
 const OVERLAYS = ART.filter((e): e is [string, OverlayArt] => e[1].kind === 'overlay');
 const SCENES: readonly ZoneScene[] = [
   KHORTYTSIA_FARM,
@@ -128,10 +147,9 @@ describe('cosmetic art (M8-13)', () => {
     }
   });
 
-  it('banners swap the Sich banner: its canvas, anchor and 4 wind frames, each frame different', () => {
-    for (const [id, art] of ART) {
-      if (art.kind !== 'banner') continue;
-      const base = frame(`${art.replaces}/idle/00`);
+  it("banners swap each land's Sich banner: its canvas, anchor and 4 wind frames, each frame different", () => {
+    for (const [land, id, art] of LAND_BANNERS) {
+      const base = frame(`${land.banner}/idle/00`);
       const seen = new Set<string>();
       for (let n = 0; n < 4; n++) {
         const f = frame(`${art.stem}/idle/0${String(n)}`);
@@ -147,9 +165,8 @@ describe('cosmetic art (M8-13)', () => {
   });
 
   it("a banner's `still` cloth at walls I covers every px of the gate's painted корогва", () => {
-    for (const [id, art] of ART) {
-      if (art.kind !== 'banner') continue;
-      const g = frame(`${art.replaces === 'banner' ? 'gate' : 'luh-gate'}/idle/00`);
+    for (const [land, id, art] of LAND_BANNERS) {
+      const g = frame(`${land.gate}/idle/00`);
       const s = frame(`${art.stem}/still/00`);
       const gp = pivot(g);
       const sp = pivot(s);

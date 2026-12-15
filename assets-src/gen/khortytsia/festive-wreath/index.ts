@@ -14,13 +14,19 @@ import { millHub, WINDMILL_GROUND, WINDMILL_TIER1 } from '../windmill/index.ts';
 const SIZE = wreathSize('large');
 const HOOK = wreathHook('large');
 
-/** The hook from the mill's pivot on tier `t1`…`t6`: `[dx, lift]` — the row under the hub boss, its right column. */
+/**
+ * Rows the hook hangs below the hub boss: on the plank under the hub, so the ribbons clear the lower sail
+ * (art-director M8-14).
+ */
+const WREATH_DROP = 2;
+
+/** The hook from the mill's pivot on tier `t1`…`t6`: `[dx, lift]` — `WREATH_DROP` rows under the hub boss. */
 export function windmillWreath(tier: string): readonly [number, number] {
   const mill = MILL_TIERS[tier];
   const g = tier === 't1' || !mill ? WINDMILL_TIER1 : millGeometry(mill);
   const ground = tier === 't1' || !mill ? WINDMILL_GROUND : MILL_GROUND;
   const hub = millHub(g);
-  return [0, ground + 1 - (hub.y + 1)];
+  return [0, ground + 1 - (hub.y + 1) - WREATH_DROP];
 }
 
 const festiveWreath: SpriteGenerator = {

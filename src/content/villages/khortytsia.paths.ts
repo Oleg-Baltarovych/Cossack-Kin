@@ -301,9 +301,25 @@ export const KHORTYTSIA_RAID: RaidRoute<KhortytsiaNode> = {
   chests: [
     { at: 'sich.raid.chest.a', dx: 0, facing: -1 },
     { at: 'sich.raid.chest.b', dx: 0, facing: 1 },
+    // The third slot (M8-14, the «+1 похід» sink): below the drill block's east file, its halt line running east.
+    { at: 'sich.maidan', dx: 56, facing: 1 },
   ],
   cheer: 'sich.gate',
 };
+
+/**
+ * The fair day's crowd (M8-14; land 2 walks the same nodes at the fish market): before the stalls on the square, one
+ * villager to a spot, ≥ 16 px apart and clear of the sellers (`suburb.fair`, `.fair.b`) and of a visitor's spot
+ * (`suburb.fair.c` + 12), so no two bodies overlap (art-director M8-14). Facing: a pair talking to each other left of
+ * the first stall; the rest turned to the second stall's seller.
+ */
+export const FAIR_CROWD: readonly Spot<KhortytsiaNode>[] = [
+  { at: 'suburb.fair', dx: -36, facing: 1 },
+  { at: 'suburb.fair', dx: -20, facing: -1 },
+  { at: 'suburb.fair.b', dx: -18, facing: 1 },
+  { at: 'suburb.fair.c', dx: -8, facing: -1 },
+  { at: 'suburb.square', dx: 12, facing: -1 },
+];
 
 /** Where the zones meet: the road crosses from the farm into the suburb and from the suburb to the Sich gate. */
 export const KHORTYTSIA_LINKS: readonly PathEdge<KhortytsiaNode>[] = [

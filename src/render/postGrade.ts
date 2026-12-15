@@ -7,7 +7,8 @@
 // - dev/test only: the `debug/swatch` (M0-08) at the bottom-left, under the future bottom sheet and away from the
 //   scene. Ungraded, so every palette color reaches the canvas unchanged (the @screens swatch check).
 import { Container, Sprite, Texture } from 'pixi.js';
-import type { WorldLayout } from '../content/villages/khortytsia.layout.ts';
+import type { Prop, WorldLayout } from '../content/villages/khortytsia.layout.ts';
+import { pieceShown, type ScenePiece, type WorldPieces } from './pieces.ts';
 import { plotShown, type SceneState } from './scene.ts';
 import { FIRE, QUALITY_TIERS } from './atmosphere/config.ts';
 import { sparks } from './atmosphere/nightLights.ts';
@@ -34,6 +35,8 @@ export interface PostGradeOptions {
   readonly quality: Quality;
   /** «Менше руху»: no sparks (the flame holds one frame through the still `ambient` time). */
   readonly lessMotion: LessMotion;
+  /** The world's conditional pieces (M8-14): a worn рушник's window spill shows only while it is worn. */
+  readonly pieces?: WorldPieces | undefined;
 }
 
 export interface PostGrade {
@@ -51,11 +54,16 @@ export interface PostGrade {
   destroy(): void;
 }
 
-export function createPostGrade({ layout, frame, swatch, quality, lessMotion }: PostGradeOptions): PostGrade {
+export function createPostGrade({ layout, frame, swatch, quality, lessMotion, pieces }: PostGradeOptions): PostGrade {
   const container = new Container({ label: 'post-grade' });
   const emissive = new Container({ label: 'emissive' });
   container.addChild(emissive);
-  const masks = layout.props.flatMap((prop) => {
+  const sources: readonly { readonly prop: Prop; readonly piece: ScenePiece | null }[] = [
+    ...layout.props.map((prop) => ({ prop, piece: null })),
+    ...(pieces?.pieces ?? []).map((piece) => ({ prop: piece.prop, piece })),
+  ];
+  const masks = sources.flatMap(({ prop, piece }) => {
+    if (piece && piece.anim !== 'idle') return [];
     const stem = propFrames(prop.sprite).emissive.replace(/\/idle\/00$/, '');
     const a = prop.animate;
     const count = a?.kind === 'cycle' ? a.frames : 1;
@@ -66,7 +74,7 @@ export function createPostGrade({ layout, frame, swatch, quality, lessMotion }: 
     sprite.anchor.copyFrom(first.defaultAnchor ?? { x: 0.5, y: 1 });
     emissive.addChild(sprite);
     const fps = a?.kind === 'cycle' && typeof a.fps === 'number' ? a.fps : 0;
-    return [{ prop, sprite, frames: frames.filter((f): f is Texture => f !== null), fps }];
+    return [{ prop, piece, sprite, frames: frames.filter((f): f is Texture => f !== null), fps }];
   });
   // Land 2's island Sich has its own campfire (M5-14): the same sparks.
   const fires = layout.props.filter((p) => p.sprite === 'campfire' || p.sprite === 'luh-campfire');
@@ -150,8 +158,8 @@ export function createPostGrade({ layout, frame, swatch, quality, lessMotion }: 
         const s = torchSprites[i];
         if (s) s.visible = false;
       }
-      for (const { prop, sprite, frames, fps } of masks) {
-        sprite.visible = plotShown(prop.plot, scene.tiers, scene.variants);
+      for (const { prop, piece, sprite, frames, fps } of masks) {
+        sprite.visible = piece ? pieceShown(piece, scene) : plotShown(prop.plot, scene.tiers, scene.variants);
         if (frames.length < 2 || fps <= 0) continue;
         const texture = frames[Math.floor(seconds * fps) % frames.length];
         if (texture) sprite.texture = texture;
