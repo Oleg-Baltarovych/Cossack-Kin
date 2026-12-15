@@ -20,6 +20,19 @@ const TIMES = ['13:00', '23:00'] as const;
 const url = (state: string, land: string, zone: string, time: string): string =>
   `/?seed=1&freeze&noswatch&state=${state}&land=${land}&zone=${zone}&time=${time}`;
 
+/** Runs the paused clock for `ms`, then waits for one native frame: the world is drawn at the new moment (as raid-squad). */
+async function step(page: Page, ms: number): Promise<void> {
+  await page.clock.runFor(ms);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      }),
+  );
+}
+
 async function within(page: Page, name: string): Promise<WorldStats> {
   const s = await readStats(page);
   expect(s.drawCalls, `${name}: draw calls`).toBeGreaterThan(0);
@@ -48,7 +61,7 @@ test.describe('M8-14 festive scene', () => {
     await page.clock.install({ time: t0 });
     await page.clock.pauseAt(t0 + 60_000);
     await gotoReadyPaused(page, '/?seed=1&time=13:00&zone=sich&state=festive');
-    await page.clock.runFor(48);
+    await step(page, 48);
     const back = await page.evaluate(() => {
       const s = JSON.parse(window.__CK_GAME__?.state() ?? 'null') as {
         raids: { slots: { kind: string; raid?: { startedAt: number; returnAt: number } }[] };
@@ -60,16 +73,16 @@ test.describe('M8-14 festive scene', () => {
     expect(back.returnAt - back.startedAt).toBeLessThan(300_000);
     expect((await within(page, 'loaded')).squads[2]).toBe('away');
     // A second before the hurried return it is still away; then it comes in through the gate.
-    await page.clock.runFor(Math.max(0, back.returnAt - back.now - 1000));
+    await step(page, Math.max(0, back.returnAt - back.now - 1000));
     expect((await readStats(page)).squads[2]).toBe('away');
     let phase = 'away';
     for (let ms = 0; ms <= 10_000 && phase === 'away'; ms += 500) {
-      await page.clock.runFor(500);
+      await step(page, 500);
       phase = (await readStats(page)).squads[2] ?? 'none';
     }
     expect(phase).not.toBe('away');
     for (let ms = 0; ms < 20_000; ms += 2000) {
-      await page.clock.runFor(2000);
+      await step(page, 2000);
       const s = await within(page, `return +${String(ms)} ms`);
       expect(s.agents.cossack).toBeLessThanOrEqual(AGENT_BUDGET.cossack);
     }
