@@ -22,6 +22,11 @@ gradle.taskGraph.whenReady { graph ->
         if (!marked.isEmpty()) {
             throw new GradleException("Release build with the test-ads opt-in in ${marked*.name}: rebuild the web app without VITE_ADMOB_TEST, then cap sync")
         }
+        // The placeholder privacy-policy URL (src/content/links.ts, TODO(owner); M8-17b): a release links the hosted one.
+        def placeholder = fileTree('src/main/assets/public') { include '**/*.js' }.files.findAll { it.text.contains('__CK_POLICY_TODO__') }
+        if (!placeholder.isEmpty()) {
+            throw new GradleException("Release build with the placeholder privacy-policy URL in ${placeholder*.name}: set PRIVACY_POLICY_URL in src/content/links.ts, rebuild, then cap sync")
+        }
     }
 }
 
