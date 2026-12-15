@@ -4,8 +4,9 @@ paths:
 ---
 # Audio rules — SPEC §7
 
-- `AudioManager` is the only owner of `AudioContext`; created after the first user gesture; suspended on `App.pause` / `visibilitychange`, resumed on resume.
-- Audio reacts to store events and scene state only; it never changes game state.
+- `AudioManager` is the only owner of the live `AudioContext` (the debug `OfflineAudioContext` render hook, `__CK_AUDIO__.render`, is the one exception); created after the first user gesture; suspended on `visibilitychange`/`pagehide` (fade first), resumed on `pageshow`/visible; both volumes 0 → suspended and the chunk not loaded (`@capacitor/app` only if the device pass needs it — M7 Q8).
+- ADR 025: plucked strings (Karplus–Strong) are computed in JS into seeded note buffers (a `DelayNode` in a cycle is clamped to ≥ 128 samples); sopilka, drone, percussion are live nodes. All audio code is the lazy `audio` chunk loaded on the first gesture (+ one song chunk per land) — never import `src/audio/` from start code (`check:dist` `audioInStart`). No `Math.random` — seeded noise.
+- Audio reads only: store batches via `onEvents` (no sound from `OfflineApplied`/`StateReplaced` batches), `WorldApp.soundScene()`, `WorldApp.onCue`; it never changes game state. Mix, tempo and ramp numbers live in `src/audio/config.ts`.
 - Polyphony limit: max 3 identical SFX at once; SFX names are a typed union matching SPEC §7.3.
 - Crossfade 1.5 s for village / day-night / holiday changes. Ambience volume follows what the camera sees.
 - Music: public-domain folk melodies or original compositions only — no modern recordings or other people's arrangements. Record sources in `docs/content-sources.md`; sample libraries need a license entry in `docs/art/LICENSES.md`.

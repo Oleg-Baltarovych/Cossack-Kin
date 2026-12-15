@@ -1,6 +1,6 @@
 # 005. Music and ambience synthesized by code (physical modelling)
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [025](025-audio-note-cache-lazy-chunk.md) (2026-12-15: Karplus–Strong in JS note buffers, not node graphs; pre-render only as a fallback)
 - Date: 2026-11-16
 
 ## Context
