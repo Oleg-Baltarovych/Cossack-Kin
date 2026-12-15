@@ -6,6 +6,9 @@ import {
   checkAtlasIndex,
   checkEntryChunks,
   checkSaveChunks,
+  audioInStart,
+  checkAudioChunk,
+  AUDIO_CHUNK_CEILING_BYTES,
   nativeInStart,
   releaseLeaks,
   TEST_ADS_MARKER,
@@ -340,5 +343,38 @@ describe('releaseLeaks: a release carries no test-ads opt-in (M8-07 re-review)',
 
   it('a chunk without the opt-in is clean', () => {
     expect(releaseLeaks('var ke=`ca-app-pub-3940256099942544/5224354917`;window.__CK__')).toEqual([]);
+  });
+});
+
+describe('audio (ADR 025, M7-03): Web Audio never in the start, one lazy chunk within its ceiling', () => {
+  it.each([
+    ['the live context', 'let t=new AudioContext;'],
+    ['the webkit context', 'new webkitAudioContext()'],
+    ['the limiter', 'let n=e.createDynamicsCompressor();'],
+  ])('%s in a start script is found', (_name, text) => {
+    expect(audioInStart(text)).not.toEqual([]);
+  });
+
+  it('the gesture loader is no Web Audio code', () => {
+    expect(audioInStart('function Rm(e,t=()=>H(()=>import(`./audio-A1.js`),[])){let r=!1}')).toEqual([]);
+  });
+
+  const sized = (n: number) => () => n;
+  const files = ['assets/index-a1.js', 'assets/audio-c3.js'];
+
+  it('one audio chunk within its ceiling passes; over it fails', () => {
+    expect(checkAudioChunk(files, sized(AUDIO_CHUNK_CEILING_BYTES))).toEqual([]);
+    expect(checkAudioChunk(files, sized(AUDIO_CHUNK_CEILING_BYTES + 1))).toEqual([
+      `audio chunk assets/audio-c3.js is ${String(AUDIO_CHUNK_CEILING_BYTES + 1)} bytes > ${String(AUDIO_CHUNK_CEILING_BYTES)} (ADR 025)`,
+    ]);
+  });
+
+  it('a missing or doubled audio chunk fails (the entry src/audio/audio.ts was renamed or split)', () => {
+    expect(checkAudioChunk(['assets/index-a1.js'], sized(1))).toEqual([
+      'expected 1 audio chunk, found 0 (entry src/audio/audio.ts)',
+    ]);
+    expect(checkAudioChunk([...files, 'assets/audio-d4.js'], sized(1))).toEqual([
+      'expected 1 audio chunk, found 2 (entry src/audio/audio.ts)',
+    ]);
   });
 });

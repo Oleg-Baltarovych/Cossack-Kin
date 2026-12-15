@@ -8,6 +8,27 @@ export const T60_LN = Math.log(1000);
 export const MIX = {
   /** The shortest gain change on a sounding node (AC 4 «no clicks»): every `ramp` lasts at least this long. */
   minRampMs: 25,
+  /** A slider step: the bus gain falls this many dB per step below 10 (10 → 0 dB, 7 → −9 dB, 1 → −27 dB; 0 = off). */
+  sliderDbPerStep: 3,
+  /** The master level under the limiter (headroom for the buses' sum). */
+  master: 0.8,
+  /** A slider move: the bus glides to its new level. */
+  volumeRampMs: 80,
+  /** The first sound after the gesture: the master grows from silence (SPEC §7.4, Q5: music grows 3 s). */
+  startFadeMs: 3_000,
+  /** Back from the background or a hush: the master grows from silence again. */
+  resumeFadeMs: 600,
+  /** Into the background, both sliders 0 or a hush: the master fades to silence before the context is suspended. */
+  pauseFadeMs: 250,
+} as const;
+
+/** The master limiter (a `DynamicsCompressor` set hard), so the mix never clips (AC 5). */
+export const LIMITER = {
+  thresholdDb: -6,
+  kneeDb: 0,
+  ratio: 20,
+  attackSec: 0.002,
+  releaseSec: 0.1,
 } as const;
 
 /** Karplus–Strong note cache (ADR 025): mono buffers, played by `AudioBufferSourceNode` with `playbackRate`. */

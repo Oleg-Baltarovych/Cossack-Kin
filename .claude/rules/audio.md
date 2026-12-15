@@ -11,3 +11,5 @@ paths:
 - Crossfade 1.5 s for village / day-night / holiday changes. Ambience volume follows what the camera sees.
 - Music: public-domain folk melodies or original compositions only — no modern recordings or other people's arrangements. Record sources in `docs/content-sources.md`; sample libraries need a license entry in `docs/art/LICENSES.md`.
 - No clicks (gain ramps, never jump gain to 0) and no clipping (master limiter).
+- The `audio` chunk's fixed name comes from its entry file `src/audio/audio.ts` — never a vite `codeSplitting` group for it (a group wraps the chunk in the bundler runtime: +~50 B start and a `__vite__mapDeps` entry); `ui/audioHost.ts` is start code under the M7 Δ ≤ 400 B (399 used at M7-03), so its additions need bytes found first.
+- Gain changes go through the manager's `glide` (cancel → `setValueAtTime(value now)` → ramp): the value now comes from its own line tracker, never `param.value` (what it reads mid-automation differs between engines). `.value` is written only on a new node before it sounds.

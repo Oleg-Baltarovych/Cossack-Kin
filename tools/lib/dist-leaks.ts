@@ -171,6 +171,35 @@ export function releaseLeaks(text: string): string[] {
   ];
 }
 
+/**
+ * ADR 025 / M7-03: Web Audio is the lazy `audio` chunk (entry `src/audio/audio.ts`, loaded on the first gesture) —
+ * never start code. Names that survive minification: the context constructors (globals) and the limiter's factory.
+ */
+const AUDIO_MARKERS = /\b(?:webkit)?AudioContext\b|createDynamicsCompressor/;
+
+/** Web Audio found in a start script's text (none expected). */
+export function audioInStart(text: string): string[] {
+  return AUDIO_MARKERS.test(text) ? ['Web Audio in a start chunk (ADR 025: the lazy audio chunk)'] : [];
+}
+
+/**
+ * ADR 025: the `audio` chunk has a ceiling of its own — measured at M7-03 (2 693 B) + 2 KB; each M7 task that grows the
+ * chunk measures it again and moves the ceiling with the reason (plan M7 AC 9).
+ */
+export const AUDIO_CHUNK_CEILING_BYTES = 4_693;
+
+/** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
+export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
+  const found = files.filter((p) => /^assets\/audio-[\w-]+\.js$/.test(p));
+  const [path] = found;
+  if (found.length !== 1 || path === undefined)
+    return [`expected 1 audio chunk, found ${String(found.length)} (entry src/audio/audio.ts)`];
+  const size = sizeOf(path);
+  return size !== undefined && size > AUDIO_CHUNK_CEILING_BYTES
+    ? [`audio chunk ${path} is ${String(size)} bytes > ${String(AUDIO_CHUNK_CEILING_BYTES)} (ADR 025)`]
+    : [];
+}
+
 const SAVE_CHUNKS = [
   ['save-gate', 'SAVE_GATE_CHUNK'],
   ['save-migrations', 'SAVE_MIGRATIONS_CHUNK'],

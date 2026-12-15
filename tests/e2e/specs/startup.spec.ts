@@ -148,3 +148,49 @@ test.describe('ADR 023 save chunks', () => {
     ]);
   });
 });
+
+/** The lazy audio chunk (ADR 025, M7-03): entry `src/audio/audio.ts`, fetched only after a gesture. */
+const AUDIO_CHUNK = /^assets\/audio-[\w-]+\.js$/;
+const PREFS_0_0 = JSON.stringify({ v: 1, motion: 'system', text: 'normal', vibration: true, music: 0, sfx: 0 });
+
+test.describe('ADR 025 audio chunk', () => {
+  test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
+
+  for (const [name, query, prefs, expected] of [
+    ['a fresh start (the test build is silent by default, Q12)', '', null, [0, 0]],
+    ['?audio=on: nothing before a gesture, one chunk after', '&audio=on', null, [0, 1]],
+    ['?audio=on with both sliders at 0: no chunk even after a gesture', '&audio=on', PREFS_0_0, [0, 0]],
+  ] as const) {
+    test(name, async ({ page }) => {
+      const fetched: string[] = [];
+      const problems: string[] = [];
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname.replace(/^\/+/, '');
+        if (AUDIO_CHUNK.test(path)) fetched.push(path);
+      });
+      page.on('pageerror', (error) => problems.push(error.message));
+      if (prefs !== null)
+        await page.addInitScript((text) => {
+          localStorage.setItem('ck.prefs', text);
+        }, prefs);
+      await page.goto(`/?seed=1&ui=1&still${query}`);
+      await waitReady(page);
+      await expect(page.getByRole('banner')).toBeVisible();
+      expect(fetched, 'before any gesture').toHaveLength(expected[0]);
+      // A key press is a user gesture that touches nothing in the game.
+      await page.keyboard.press('Shift');
+      if (expected[1] > 0) await expect.poll(() => fetched.length).toBe(expected[1]);
+      else
+        await page.evaluate(
+          () =>
+            new Promise((done) =>
+              requestAnimationFrame(() => {
+                done(null);
+              }),
+            ),
+        );
+      expect(fetched).toHaveLength(expected[1]);
+      expect(problems).toEqual([]);
+    });
+  }
+});

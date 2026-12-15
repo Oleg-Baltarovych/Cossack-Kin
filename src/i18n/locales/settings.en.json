@@ -17,7 +17,6 @@
   "ui.settings.music": "Music",
   "ui.settings.sfx": "Effects",
   "ui.settings.volume": "{value} of 10",
-  "ui.settings.soundLater": "There is no sound in the game yet. The volume is remembered.",
   "ui.settings.save": "Save",
   "ui.settings.save.desc": "Copy the save or keep it as a file to move the game or send it with a bug report.",
   "ui.settings.copy": "Copy",

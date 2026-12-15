@@ -108,6 +108,11 @@ export interface GameDebug {
   readonly ads: AdsMode;
   /** `?store=off|ok|pending|fail|refund|kill-before-save|kill-before-finish` (M8-11): the web store mock; `off` when absent. */
   readonly store: StoreMode;
+  /**
+   * `?audio=on|off` (M7-03, Q12): load the audio chunk on the first gesture. Default on in development, off in the test
+   * build (the e2e never load it unless a spec asks); production has no param and always loads it.
+   */
+  readonly audio: boolean;
 }
 
 const ADS_MODES: readonly AdsMode[] = ['off', 'ready', 'fail', 'noads', 'privacy'];
@@ -131,6 +136,7 @@ const NO_DEBUG: GameDebug = {
   land: 'khortytsia',
   ads: 'off',
   store: 'off',
+  audio: true,
 };
 
 export function parseGameDebug(search: string, mode: string): GameDebug {
@@ -158,6 +164,7 @@ export function parseGameDebug(search: string, mode: string): GameDebug {
     land: render.land ?? 'khortytsia',
     ads: ADS_MODES.find((m) => m === query.get('ads')) ?? 'off',
     store: STORE_MODES.find((m) => m === query.get('store')) ?? 'off',
+    audio: query.get('audio') === 'on' || (query.get('audio') !== 'off' && mode !== 'test'),
   };
 }
 
