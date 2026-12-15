@@ -2,7 +2,7 @@
 // profile through the core's own offers, the pysanky ledger, and the profile gates of `--check`.
 import { describe, expect, it } from 'vitest';
 import { ADS, AD_PLACEMENTS, CALENDAR, SINKS } from '../../../src/content/monetization.ts';
-import { PRODUCTS, PRODUCT_IDS } from '../../../src/content/products.ts';
+import { PRODUCTS } from '../../../src/content/products.ts';
 import { DAILY } from '../../../src/content/quests.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
@@ -134,6 +134,9 @@ describe('pysankyKey: the ledger of the report', () => {
     // A raid's ×2: its pysanky are the roll's, not the ad's.
     expect(pysankyKey({ type: 'adReward', placement: 'raidDouble', ref: 0, proof: 'rewarded' })).toBe('raids');
     expect(pysankyKey({ type: 'buySink', id: 'raidSlot' })).toBe('raidSlot');
+    expect(
+      pysankyKey({ type: 'grantPurchase', productId: 'basketM', tokenHash: '0'.repeat(64), acknowledged: false }),
+    ).toBe('purchases');
     expect(pysankyKey({ type: 'tap' })).toBe('other');
   });
 });
@@ -161,6 +164,15 @@ describe('the bot plays the profiles (short runs)', () => {
     expect(day1?.pysankyBy.calendar).toBeUndefined();
     expect(day2?.pysankyBy.calendar).toBe(CALENDAR.pysanky[0]);
     expect(day2?.pysankyBy.daily).toBe(fullSet);
+  });
+
+  it('golden: free’s 3-day pysanky ledger is pinned (M8-15 must not move free or ads)', () => {
+    // Recorded on ed05f7b (before the payer profile): a deliberate retune re-records it.
+    expect(free.dayLog.map((d) => d.pysankyBy)).toEqual([
+      { daily: 8 },
+      { calendar: 4, daily: 8 },
+      { calendar: 4, quests: 2, daily: 8 },
+    ]);
   });
 
   it('the ads run is deterministic, its report sections byte for byte', () => {
@@ -299,13 +311,16 @@ describe('the payer profile (M8-15): ads, the starter set once, basket M monthly
   });
 
   it('never buys anything but the starter set and basket M (no «Казна», no «Без реклами»)', () => {
-    expect(PRODUCT_IDS.filter((p) => p !== 'starter' && p !== PAYER_BASKET && p !== 'noAds')).toEqual([
-      'basketS',
-      'basketL',
-    ]);
     const run = simulate({ seed: 1, days: 33, profile: 'payer' });
     // The starter and one basket on day 2, the next basket a month on; each a distinct token.
     expect(run.final.purchases.granted).toHaveLength(3);
+    const day2State = tick(fresh(), T0 + DAY).state;
+    const emitted = [null, 0, BASKET_PERIOD_MS].flatMap((last) =>
+      payerPurchases(day2State, day2State.time.lastSeen + (last ?? 0), last === null ? null : day2State.time.lastSeen),
+    );
+    const ids = emitted.flatMap((a) => (a.type === 'grantPurchase' ? [a.productId] : []));
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) expect(['starter', 'basketM']).toContain(id);
     expect(new Set(run.final.purchases.granted).size).toBe(3);
     expect(run.final.purchases.cache.noAds).toBe(false);
     const bought = run.dayLog.map((d) => d.pysankyBy.purchases ?? 0);
@@ -344,13 +359,20 @@ describe('the payer profile (M8-15): ads, the starter set once, basket M monthly
       },
     ];
     const free = { ...base, lands: lands(7, 8) };
-    const at = (d1: number, d2: number): boolean[] =>
-      evaluatePayer([free], [{ ...base, profile: 'payer', lands: lands(d1, d2) }]).map((c) => c.ok);
-    expect(at(4.5, 6)).toEqual([true, true]);
-    expect(at(3.5, 4)).toEqual([false, false]);
-    // Ads' bound is 1.5, the payer's is looser: 7 / 4.4 = 1.59 passes for the payer only.
-    expect(evaluateAds([free], [{ ...base, profile: 'ads', lands: lands(4.4, 8) }])[0]?.ok).toBe(false);
-    expect(at(4.4, 8)[0]).toBe(true);
+    // Land days that make each land `ratio` times faster than free's.
+    const faster = (ratio: number): SimResult['lands'] => lands(7 / ratio, 8 / ratio);
+    const payerAt = (ratio: number): boolean[] =>
+      evaluatePayer([free], [{ ...base, profile: 'payer', lands: faster(ratio) }]).map((c) => c.ok);
+    const adsAt = (ratio: number): boolean[] =>
+      evaluateAds([free], [{ ...base, profile: 'ads', lands: faster(ratio) }]).map((c) => c.ok);
+    const inside = PACING.adsMaxSpeedup * 0.9;
+    const between = (PACING.adsMaxSpeedup + PACING.payerMaxSpeedup) / 2;
+    const beyond = PACING.payerMaxSpeedup * 1.1;
+    expect(payerAt(inside)).toEqual([true, true]);
+    expect(payerAt(beyond)).toEqual([false, false]);
+    // Ads' bound is tighter than the payer's: a speedup between the two fails ads only.
+    expect(adsAt(between)).toEqual([false, false]);
+    expect(payerAt(between)).toEqual([true, true]);
     expect(evaluatePayer([free], [{ ...base, profile: 'payer', lands: lands(4, 8).slice(0, 1) }])[1]).toMatchObject({
       actual: 'no Bloom',
       ok: false,

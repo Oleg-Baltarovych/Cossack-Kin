@@ -120,7 +120,7 @@ export const DAILY_CLAIMS: readonly Action[] = [
 ];
 
 const DAY_MS = 86_400_000;
-/** Basket M is bought once per game month (30 days). */
+/** Basket M is bought once per game month, 30 days (SPEC §2.3: «кошик M щомісяця»). */
 export const BASKET_PERIOD_MS = 30 * DAY_MS;
 /** The basket the payer buys monthly (SPEC §2.3: «кошик M щомісяця»). */
 export const PAYER_BASKET: ProductId = 'basketM';
@@ -142,6 +142,7 @@ export function payerPurchases(s: GameState, now: number, lastBasketAt: number |
   if (productView(s, 'starter').kind === 'offer')
     out.push(
       { type: 'grantPurchase', productId: 'starter', tokenHash: tokenOf('starter', now), acknowledged: false },
+      // Play's rights after the grants, as the store's `reconcile` sends them.
       { type: 'setEntitlements', noAds: false, starter: true },
     );
   if (lastBasketAt === null || now - lastBasketAt >= BASKET_PERIOD_MS)

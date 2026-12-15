@@ -104,7 +104,7 @@ const report =
 const dir = join('reports', 'balance', new Date().toISOString().slice(0, 10));
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'report.md'), report);
-writeFileSync(join(dir, 'metrics.csv'), renderCsv(free.length > 0 ? free : ads));
+writeFileSync(join(dir, 'metrics.csv'), renderCsv(free.length > 0 ? free : ads.length > 0 ? ads : payer));
 writeFileSync(join('reports', 'balance', 'latest.md'), report);
 
 const failed = checks.filter((c) => c.gate && !c.ok);

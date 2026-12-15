@@ -5,9 +5,11 @@ import type { DayLog, SimResult } from './sim.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { AD_PLACEMENTS, ADS } from '../../../src/content/monetization.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
-import { PYSANKY_SOURCES, SINK_ORDER, type Profile } from './monetization-policy.ts';
+import { PRODUCTS } from '../../../src/content/products.ts';
+import { BASKET_PERIOD_MS, PYSANKY_SOURCES, SINK_ORDER, type Profile } from './monetization-policy.ts';
 
 const DAY_SEC = 86_400;
+const DAY_MS = DAY_SEC * 1000;
 const SESSIONS_PER_DAY = PACING.sessionsPerDay;
 const DIGITS = 2;
 
@@ -453,11 +455,12 @@ export function renderMonetization(byProfile: ReadonlyMap<Profile, readonly SimR
 
 /** «Profile payer» (M8-15): the gate against free, the corridor rows (report only) and the land table. */
 export function renderPayer(payer: readonly SimResult[], speedup: readonly Check[], checks: readonly Check[]): string {
+  const starterPysanky = PRODUCTS.starter.grants.reduce((n, g) => n + (g.kind === 'pysanky' ? g.n : 0), 0);
   const lines = [
     '',
     '## Profile payer',
     '',
-    `The ads profile's ads and sinks, plus the starter set (once, from the game's 2nd day; 300 pysanky), basket M every 30 days and every pysanka into the sinks by Q6's order. No «Казна» (Q3). Gate: each land's Bloom no sooner than free / ${String(PACING.payerMaxSpeedup)}; the corridor rows below are report only. «Увесь v1 ≥ ~2 міс.»: **n/a** — only 2 lands exist (SPEC §14, M10+).`,
+    `The ads profile's ads and sinks, plus the starter set (once, from the game's 2nd day; ${String(starterPysanky)} pysanky), basket M every ${String(BASKET_PERIOD_MS / DAY_MS)} days and every pysanka into the sinks by Q6's order. No «Казна» (Q3). Gate: each land's Bloom no sooner than free / ${String(PACING.payerMaxSpeedup)}; the corridor rows below are report only. «Увесь v1 ≥ ~2 міс.»: **n/a** — only 2 lands exist (SPEC §14, M10+).`,
     '',
     '| seed | metric | target | actual | |',
     '|---|---|---|---|---|',
