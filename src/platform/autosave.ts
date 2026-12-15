@@ -2,6 +2,8 @@
 // reached a milestone), a hired Cossack, a claimed return, a raid started or claimed (M3-16), a hero joined (M4-04, SPEC
 // §9.2: he may come with time, from a beat — the one important event that is not an action).
 // A replaced state (an import or a reset, UI-05) is written at once too. Pausing the page saves (lifecycle.ts `onPause`).
+// M8 (M8-08, M8-16): the day-bound claims, an ad's reward, pysanky spent and a Play grant — `writeNow` shares the
+// write of one state object, so the purchase protocol's own awaited write (store.ts) is this one: grant → save → finish.
 import type { GameEvent } from '../core/events.ts';
 import type { GameStore } from '../core/store.ts';
 import { DAY_CLAIMS, DAY_SPENDS } from './haptics.ts';
@@ -27,6 +29,15 @@ const IMPORTANT: ReadonlySet<GameEvent['type']> = new Set([
   // M8-08: the day-bound claims (haptics.ts) and a reroll paid in pysanky.
   ...DAY_CLAIMS,
   ...DAY_SPENDS,
+  // M8-16: a Play grant (store.ts awaits its own `writeNow` of the same state — one write, shared), pysanky spent (every
+  // `spendPysanky` caller's event: `DailyRerolled` above, `SinkBought`, `CosmeticSetBought`), and what an ad bought
+  // beside its `AdRewarded`.
+  'PurchaseGranted',
+  'EntitlementsChanged',
+  'SinkBought',
+  'CosmeticSetBought',
+  'RaidHurried',
+  'FairStarted',
 ]);
 
 /** Starts saving `store` through `saver`; returns the stop function. */

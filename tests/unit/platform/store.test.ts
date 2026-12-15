@@ -6,6 +6,7 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { playRights, type PlayRights } from '../../../src/platform/ads.ts';
+import { startAutosave } from '../../../src/platform/autosave.ts';
 import { bootGame, type Saver } from '../../../src/platform/saves.ts';
 import { memoryStorage, type StorageService } from '../../../src/platform/storage.ts';
 import {
@@ -58,7 +59,13 @@ interface Session {
 async function session(
   storage: StorageService,
   service: StoreService,
-  opts: { enabled?: boolean; retryMs?: readonly number[] } = {},
+  opts: {
+    enabled?: boolean;
+    retryMs?: readonly number[];
+    autosave?: boolean;
+    /** Runs between the grant and the protocol's own write (through the `heard` hook of a «Без реклами» grant). */
+    between?: (store: GameStore) => void;
+  } = {},
 ): Promise<Session> {
   const boot = await bootGame(storage, fresh);
   if (boot === null || 'kind' in boot) throw new Error('boot failed');
@@ -69,6 +76,7 @@ async function session(
     granted.push(...events.filter((e) => e.type === 'PurchaseGranted'));
   });
   const live = playRights(store);
+  if (opts.autosave === true) startAutosave(store, saver);
   // No retry of a failed finish unless a test asks: a session's finish fails or works once.
   const purchases = startPurchases({
     store,
@@ -76,7 +84,10 @@ async function session(
     service,
     now,
     hash,
-    heard: live.heard,
+    heard: (noAds) => {
+      live.heard(noAds);
+      opts.between?.(store);
+    },
     retryMs: opts.retryMs ?? [],
   });
   return { store, saver, purchases, granted, live };
@@ -112,6 +123,43 @@ describe('startPurchases: grant → save → finish (ADR 021)', () => {
     expect(await again.purchases.reconcile()).toBe('checked');
     expect(again.granted).toEqual([]);
     expect(pysanky(again)).toBe(100);
+  });
+
+  // A real saver (bootGame → createSaver) over a storage that logs every `save`: autosave's write on `PurchaseGranted`
+  // and the protocol's awaited `writeNow` of the same state object are one storage write.
+  it('with autosave running (PurchaseGranted is IMPORTANT, M8-16): exactly one storage write, before finish', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('ok', play), storage.log), { autosave: true });
+    expect(await s.purchases.buy('basketS')).toBe('sent');
+    await s.purchases.idle();
+    expect(pysanky(s)).toBe(100);
+    expect(storage.log).toEqual(['saved', 'finish:basketS']);
+  });
+
+  it('with autosave running, a tick between the grant and the protocol write: two writes, then finish', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('ok', play), storage.log), {
+      autosave: true,
+      between: (store) => store.tick(NOW + 60_000),
+    });
+    expect(await s.purchases.buy('noAds')).toBe('sent');
+    await s.purchases.idle();
+    expect(storage.log).toEqual(['saved', 'saved', 'finish:noAds']);
+    expect(play.purchases[0]?.acknowledged).toBe(true);
+  });
+
+  it('with autosave running, a write that never lands still never finishes (kill before the save)', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('ok', play), storage.log), { autosave: true });
+    storage.hang = true;
+    await s.purchases.buy('basketS');
+    await settle();
+    expect(s.granted).toHaveLength(1);
+    expect(storage.log).toEqual([]);
+    expect(play.purchases[0]?.acknowledged).toBe(false);
   });
 
   it('pending → purchased: nothing while pending, one grant when it settles', async () => {

@@ -20,6 +20,7 @@ import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState, type Stats } from '../../../src/core/state.ts';
 import { tabMarks } from '../../../src/core/tab-selectors.ts';
 import {
+  calendarAlerts,
   calendarClaimable,
   periodsClaimable,
   pickPool,
@@ -191,6 +192,30 @@ describe('the finite gate («є що лишилось»): a goal is offered only
         if (s.quests.weekly.week > week0) expect(s.quests.weekly.ids).not.toContain('weekly.tiers20');
       }
     }
+  });
+});
+
+describe('calendarAlerts: «Щоденна нагорода чекає» (SPEC §3.9; the source M6 switches on, M8-16)', () => {
+  /** The start of local day `d` in the zone `tz` (minutes east of UTC). */
+  const startOf = (d: number, tz: number): number => d * DAY - tz * MIN;
+
+  it('a new game: the start of the day the calendar opens (game day 2), in the player zone', () => {
+    for (const tz of [0, 120, -300]) {
+      const s0 = createInitialState({ seed: 1, now: T0 });
+      const s = applyAction(s0, { type: 'setSettings', tzOffsetMin: tz }, T0).state;
+      const day = dayAt(T0, tz);
+      expect(calendarAlerts(s), `tz ${String(tz)}`).toEqual([{ at: startOf(day + CALENDAR.opensOnGameDay - 1, tz) }]);
+    }
+  });
+
+  it('the calendar open: the start of tomorrow, whether today is taken or not (a step stands until taken)', () => {
+    const open = at(createInitialState({ seed: 1, now: T0 }), T0 + DAY);
+    const today = open.quests.daily.day;
+    expect(calendarClaimable(open)).toBe(true);
+    expect(calendarAlerts(open)).toEqual([{ at: startOf(today + 1, 0) }]);
+    const taken = run(open, { type: 'claimCalendar' }, T0 + DAY).state;
+    expect(calendarAlerts(taken)).toEqual([{ at: startOf(today + 1, 0) }]);
+    expect(calendarAlerts(taken)[0]?.at).toBeGreaterThan(T0 + DAY);
   });
 });
 

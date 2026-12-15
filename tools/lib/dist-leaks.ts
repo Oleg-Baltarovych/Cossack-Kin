@@ -56,6 +56,12 @@ export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
   // window.__CK__ (render stats) and window.__CK_GAME__ (game state for e2e, M1-18).
   ['window.__CK__ debug handle', /__CK(?:_GAME)?__/g],
   ['debug overlay', /debug-overlay/g],
+  // The mock analytics (platform/analytics.ts, M5-18/M8-16) is a dev/test-only lazy chunk until the M9 SDK: an event
+  // name as a quoted string in dist/ means `trackedOf` was bundled into production.
+  [
+    'mock analytics event name',
+    /(["'`])(?:village_bloom|village_move|legacy_buy|tribute_claim|ad_rewarded|ad_reward_skipped_noads|daily_claim|quest_claim|iap_completed|pysanky_earned|pysanky_spent)\1/g,
+  ],
   ['source map reference', /sourceMappingURL/g],
   // Tripwires (M0-12; the CSP blocks these at runtime, ESLint no-eval/no-new-func at source level).
   // `eval(…)` and indirect `(0,eval)(…)`; a property such as `x.eval(` or `evaluate(` is not eval.

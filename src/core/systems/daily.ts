@@ -10,7 +10,7 @@
 import { CALENDAR, DAILY, WEEKLY, type PoolNeed, type PoolQuestDef, type StatId } from '../../content/quests.ts';
 import { hash32 } from '../rng.ts';
 import type { DailyQuestsState, GameState, Stats, WeeklyQuestsState } from '../state.ts';
-import { dayAt } from './quests.ts';
+import { dayAt, dayStart } from './quests.ts';
 
 /** Three of a kind: the save shape stores exactly `DAILY.count` = `WEEKLY.count` = 3 (content test). */
 export type Triple<T> = readonly [T, T, T];
@@ -162,6 +162,17 @@ function setReady<Id extends string>(
 export function calendarClaimable(s: GameState): boolean {
   const [day, open] = calendarDay(s);
   return open && s.daily.claimedDay < day;
+}
+
+/**
+ * «Щоденна нагорода чекає» (SPEC §3.9): the start of the first local day after today with a calendar step to take —
+ * the day the calendar opens, or tomorrow (a step stands until taken, so every day after has one). The timer of the
+ * notification source `ui/dailyAlert.ts` (off until M6). The calendar cycles for good, so there is always a next step.
+ */
+export function calendarAlerts(s: GameState): readonly { readonly at: number }[] {
+  const tz = s.settings.tzOffsetMin;
+  const opens = dayAt(s.time.created, tz) + CALENDAR.opensOnGameDay - 1;
+  return [{ at: dayStart(Math.max(s.quests.daily.day + 1, opens), tz) }];
 }
 
 /** A finished daily or weekly quest not claimed, or the all-three reward / the chest ready (the «Завдання» entry's dot). */

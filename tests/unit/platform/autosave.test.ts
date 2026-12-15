@@ -130,6 +130,47 @@ describe('autosave (SPEC §9.5)', () => {
   });
 });
 
+describe('autosave on the M8 steps (M8-08, M8-16)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const state = createInitialState({ seed: 1, now: NOW });
+  /** Each a step the player cannot redo after a closed tab: a purchase, pysanky spent, a day-bound claim, an ad paid. */
+  const STEPS: readonly GameEvent[] = [
+    { type: 'PurchaseGranted', productId: 'basketS', pysanky: 100 },
+    { type: 'EntitlementsChanged', noAds: true, starter: false },
+    { type: 'SinkBought', id: 'offlineHour', pysanky: 40, ducats: null },
+    { type: 'CosmeticSetBought', set: 'khortytsia', pysanky: 120 },
+    { type: 'CalendarClaimed', step: 0, pysanky: 4 },
+    { type: 'DailyClaimed', i: 0, id: 'daily.taps100', granted: [] },
+    { type: 'WeeklyClaimed', i: 0, id: 'weekly.levels300' },
+    { type: 'AdRewarded', placement: 'gift', proof: 'rewarded' },
+    { type: 'RaidHurried', slot: 0, returnAt: NOW, hurries: 1 },
+    { type: 'FairStarted', until: NOW },
+  ];
+
+  it.each(STEPS.map((e) => [e.type, e] as const))('%s saves at once', (_, e) => {
+    const store = fakeStore(state);
+    const saver = spySaver();
+    startAutosave(store, saver);
+    store.emit(e);
+    expect(saver.saved).toEqual([state]);
+  });
+
+  it('what only shows or comes with time (the fair ending, a cosmetic worn) waits for the interval', () => {
+    const store = fakeStore(state);
+    const saver = spySaver();
+    startAutosave(store, saver);
+    store.emitByTime({ type: 'FairEnded', at: NOW });
+    store.emit({ type: 'CosmeticChanged', slot: 'banner', id: null });
+    expect(saver.saved).toHaveLength(0);
+  });
+});
+
 describe('autosave on a hero (M4-04, SPEC §9.2)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
