@@ -429,6 +429,9 @@ test.describe('UI-15 larger text: nothing cut', () => {
             };
             const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
             for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+              // The screen-reader label (M8-19) is clipped to nothing on purpose: only the shown words count.
+              const host = n.parentElement;
+              if (host && getComputedStyle(host).clipPath === 'inset(50%)') continue;
               const range = document.createRange();
               range.selectNodeContents(n);
               for (const r of range.getClientRects())
