@@ -393,7 +393,10 @@ function SetCard({ set }: { readonly set: CosmeticSetId }) {
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
         {v.kind !== 'owned' && (
-          <Dots className={styles.desc} items={items.map((id) => text.t(COSMETICS[id].nameKey))} />
+          <Dots
+            className={[styles.desc, styles.names].join(' ')}
+            items={items.map((id) => text.t(COSMETICS[id].nameKey))}
+          />
         )}
         {v.kind === 'locked' && (
           <span className={styles.desc}>{text.t('ui.shop.set.locked', { land: text.t(landOf(v.land).nameKey) })}</span>
@@ -675,10 +678,13 @@ function ProductCard({
           >
             {price}
           </button>
-          {/* Always mounted: an inserted region is not announced (PENDING, a failure, saving off, «Зачекай…»). */}
-          <span id={noteId} className={note === null ? styles.said : styles.note} role="status" data-note={order}>
-            {note}
-          </span>
+        </span>
+      )}
+      {/* Always mounted: an inserted region is not announced (PENDING, a failure, saving off, «Зачекай…»). A sentence:
+          its own line across the card, never a narrow column under the price (M8-19). */}
+      {view.kind !== 'owned' && (
+        <span id={noteId} className={note === null ? styles.said : styles.orderNote} role="status" data-note={order}>
+          {note}
         </span>
       )}
     </li>

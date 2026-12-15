@@ -203,6 +203,12 @@
   white-space: normal;
 }
 
+/* A set's item names are phrases: each may wrap inside itself (en «Festive rushnyk on the house» is wider than a
+   360-px card with larger text, M8-19); the dot still never starts or ends a line. */
+.names [data-dot-item] {
+  white-space: normal;
+}
+
 /* «2 → 3»: the change never breaks before its arrow. */
 .change {
   white-space: nowrap;
@@ -284,6 +290,13 @@
 .note {
   flex: 1 1 100%;
   max-width: calc(160 * var(--px));
+  text-align: end;
+  color: var(--ui-calm);
+}
+
+/* An order's line (PENDING, a failure, saving off, «Зачекай…»): a sentence across the card under its row. */
+.orderNote {
+  flex: 1 1 100%;
   text-align: end;
   color: var(--ui-calm);
 }

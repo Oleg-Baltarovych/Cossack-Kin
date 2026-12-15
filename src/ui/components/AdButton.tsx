@@ -75,7 +75,7 @@ export function AdNote({
   const text = useText();
   if (!useContext(AdShown)) return null;
   return (
-    <p className={className} style={style} data-ad-disclosure="">
+    <p className={className} style={{ margin: 0, ...style }} data-ad-disclosure="">
       {text.t('ui.ads.disclosure')}
     </p>
   );
@@ -221,14 +221,18 @@ export function AdPlaces(props: AdPlacesProps) {
 }
 
 /** The return window's lines go under its row of buttons (the row wraps; `order` puts them after «Забрати»). */
-const AFTER_ROW: CSSProperties = { order: 1 };
+const AFTER_ROW: CSSProperties = { order: 1, margin: 0 };
 
-/** What the ×2 would credit in all (preview = grant: core's offer, capped by `returnDoubleCapSec`). */
-function returnTotal(text: Text, events: readonly GameEvent[]): string | null {
+/**
+ * What the ×2 would credit in all (preview = grant: core's offer, capped by `returnDoubleCapSec`); glory only when the
+ * ×2 adds some (its offline store may be full).
+ */
+function returnTotal(text: Text, events: readonly GameEvent[], s: GameState): string | null {
   for (const e of events)
     if (e.type === 'ReturnClaimed') {
       const parts = [grantedText(text, { currency: 'ducats', amount: e.ducats })];
-      if (!e.glory.isZero()) parts.push(grantedText(text, { currency: 'glory', amount: e.glory }));
+      if (s.returnReport !== null && e.glory.gt(s.returnReport.glory))
+        parts.push(grantedText(text, { currency: 'glory', amount: e.glory }));
       return parts.join(', ');
     }
   return null;
@@ -238,7 +242,7 @@ function ReturnDouble({ onInstant }: { readonly onInstant: (on: boolean) => void
   const text = useText();
   const place = usePlace('return');
   const instant = place.noAds && place.state.kind === 'ready';
-  const read = useCallback((events: readonly GameEvent[]) => returnTotal(text, events), [text]);
+  const read = useCallback((events: readonly GameEvent[], s: GameState) => returnTotal(text, events, s), [text]);
   const total = useAdPreview('return', undefined, read);
   useEffect(() => {
     onInstant(instant);
