@@ -66,10 +66,13 @@ import {
   BOT_RIGHTS,
   DAILY_CLAIMS,
   nextAd,
+  PAYER_BASKET,
+  payerPurchases,
   pysankyKey,
   raidAdMode,
   returnAdMode,
   sinkChoice,
+  watchesAds,
   type PysankyKey,
   type Profile,
 } from './monetization-policy.ts';
@@ -110,7 +113,7 @@ export interface SimOptions {
   readonly legacy?: 'best' | 'none' | readonly LegacyNodeId[];
   /** «Господар» buys while a session is open (default true; false = a measurement lever). */
   readonly autoBuy?: boolean;
-  /** Who plays (M8-09): `free` (default) or `ads` (every rewarded placement at its limit). */
+  /** Who plays (M8-09, M8-15): `free` (default), `ads` (every rewarded placement at its limit) or `payer` (ads + purchases). */
   readonly profile?: Profile;
   /** Claim the calendar and the daily/weekly sets as sessions open and close (default true; false = a lever). */
   readonly daily?: boolean;
@@ -222,6 +225,8 @@ export interface RaidClaimLog {
 /** One day of the run (its sessions and the offline time before them), sampled at the end of its last session. */
 export interface DayLog {
   readonly day: number;
+  /** The land the day closed in (a move day counts to the land entered). */
+  readonly land: VillageId;
   /** Ducats earned that day (lifetime: income, offline returns, rewards, loot). */
   readonly earnedDucats: number;
   readonly raidDucats: number;
@@ -492,6 +497,9 @@ export function simulate(options: SimOptions): SimResult {
   const profile = options.profile ?? 'free';
   const daily = options.daily ?? true;
   const sinks = options.sinks ?? true;
+  const ads = watchesAds(profile);
+  const spendAll = profile === 'payer';
+  let lastBasketAt: number | null = null;
 
   const novelties: Novelty[] = [];
   const prices: PriceCache = new Map();
@@ -725,7 +733,7 @@ export function simulate(options: SimOptions): SimResult {
       if (x.kind === 'returned') back.set(i, x.raid.tier);
     // Profile `ads`: «Забрати ×2» by an ad where it is ready (then «Ще раз» as with a plain claim); a raid whose ad only
     // cools down waits for a later step; the rest are claimed plainly below.
-    if (profile === 'ads')
+    if (ads)
       for (const [slot, tierId] of [...back]) {
         const mode = raidAdMode(state, slot, t);
         if (mode === 'plain') continue;
@@ -901,7 +909,7 @@ export function simulate(options: SimOptions): SimResult {
       const report = state.returnReport;
       if (report) {
         // Profile `ads`: ×2 by an ad where it is ready; while the ad cools down the window stays open.
-        const mode = profile === 'ads' ? returnAdMode(state, t) : 'plain';
+        const mode = ads ? returnAdMode(state, t) : 'plain';
         const claimed =
           mode === 'ad'
             ? act({ type: 'adReward', placement: 'return', proof: 'rewarded' }, t).ok
@@ -918,12 +926,18 @@ export function simulate(options: SimOptions): SimResult {
       if (taps) act({ type: 'tap' }, t);
       // The calendar and the daily/weekly sets: as the session opens and before it closes (claims, not «дії»).
       if (daily && (t === start || last)) for (const a of DAILY_CLAIMS) act(a, t);
+      // The payer's purchases as the session opens (the store's reconcile: grant, then the rights), by the real actions.
+      if (profile === 'payer' && t === start) {
+        const bought = payerPurchases(state, t, lastBasketAt);
+        for (const a of bought)
+          if (act(a, t).ok && a.type === 'grantPurchase' && a.productId === PAYER_BASKET) lastBasketAt = t;
+      }
       claimRaids(t, raids);
       tendNets(t, nextAt, netCounts);
       claimAll(t, claims);
       // The pysanky go into the sinks by Q6's order as soon as they are enough (before the raids: the slot).
       if (sinks)
-        for (let id = sinkChoice(state); id !== null; id = sinkChoice(state))
+        for (let id = sinkChoice(state, spendAll); id !== null; id = sinkChoice(state, spendAll))
           if (!act({ type: 'buySink', id }, t).ok) break;
       for (let p = 0; p < MAX_PRESSES_PER_STEP; p += 1) {
         const a = nextAction(state, t, prices, t === start || cultureAsked(state), heroesPressed);
@@ -942,8 +956,8 @@ export function simulate(options: SimOptions): SimResult {
       // A start can finish the chain step `raid1` or a raid chore: claimed at once, like the rest.
       sendRaids(t, raids);
       claimAll(t, claims);
-      // Profile `ads`: the next placement ready now (after the starts: «Швидше» needs a raid on the road).
-      if (profile === 'ads') {
+      // Profiles with ads: the next placement ready now (after the starts: «Швидше» needs a raid on the road).
+      if (ads) {
         const ad = nextAd(state, t);
         if (ad) act(ad, t);
       }
@@ -995,6 +1009,7 @@ export function simulate(options: SimOptions): SimResult {
       const mods = steadyModifiers(state);
       dayLog.push({
         day: Math.floor(i / PACING.sessionsPerDay) + 1,
+        land: state.village.id,
         earnedDucats: lifetime - day.lifetime,
         raidDucats: day.raidDucats,
         raidsClaimed: day.claimed,

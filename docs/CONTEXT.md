@@ -7,7 +7,7 @@
 
 ## 1. Status
 - **M5 accepted (M5-23, 2026-12-10)** pending the owner's manual web check (also M4.5's) and the phone fps/cold-start check. Deferred: «Відкладено після M5» in `docs/plans/2026-12-04-m5-lands-prestige.md`.
-- **Budgets:** prod start 473 328 B after M8-14 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 aim ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25× free; 60 d ≈ 3.1 s CPU/profile. Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 473 328 B after M8-14 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 aim ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
 - **M8 🚧 (monetization + daily calendar/quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md`; M8-01…13 merged (ADR 021–024, save v8, daily/weekly, ads, shop, balance, Capacitor/AdMob `android/` shell, Play Billing, «Крамниця», cosmetic art); M8-14 scene.
 - **Order (owner's MVP):** M8, then M7 and the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
@@ -43,7 +43,7 @@ assets-src/  palettes/master.json (+ land palettes `<land>.json`) · gen/lib (re
              (khortytsia, velykyi-luh, people, sky, ui, loot, culture, nav, map, ui-frame, shop, debug) · luts/gen.ts
 public/      atlases/, luts/ — generated, git-ignored, never edited
 tools/       build-sprites, contact-sheet, anim-strip, land-preview (`sprites:land`), cosmetics-preview, build-luts, check-dist, balance-sim +
-             lib/balance/{sim,report,culture-policy,legacy-policy,monetization-policy,seeds}, capture-save (`--land2`, `--shop`), linux-e2e/, hello-core
+             lib/balance/{sim,report (+ payer, pysanky sections),culture-policy,legacy-policy,monetization-policy (+ payerPurchases),seeds}, capture-save (`--land2`, `--shop`), linux-e2e/, hello-core
 tests/       unit/{core,content,render,tools,ui,i18n,lint,e2e-helpers} · e2e/specs · e2e/helpers · e2e/__screenshots__ (Linux) ·
              fixtures/saves/v1–v8.json + v6-land2, v8-shop (immutable) · fixtures/golden
 docs/        SPEC.md · SPEC-REVIEW.md · CONTEXT.md · AI-WORKFLOW.md · adr/ · plans/ · art/ (ART-BIBLE, palette, LICENSES)

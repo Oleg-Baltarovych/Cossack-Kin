@@ -29,6 +29,7 @@ export interface Corridor {
   readonly raidActionsMax: number;
   readonly raidLootShare: Range;
   readonly adsMaxSpeedup: number;
+  readonly payerMaxSpeedup: number;
   readonly pysankyPerDay: Range;
   readonly raidSlotMaxDay: number;
   readonly novelty: {
@@ -308,6 +309,8 @@ function daysToLastBloom(r: SimResult): readonly DayLog[] {
 
 /** Pysanky earned on `d` (its sources; the sinks are < 0). */
 const earnedOn = (d: DayLog): number => Object.values(d.pysankyBy).reduce((a, n) => a + Math.max(0, n), 0);
+/** Pysanky spent on `d` (the sinks, as a positive number). */
+const spentOn = (d: DayLog): number => Object.values(d.pysankyBy).reduce((a, n) => a + Math.max(0, -n), 0);
 
 /** Pysanky earned a day, the mean over the days up to the last Bloom (null: no day). */
 export function pysankyPerDay(r: SimResult): number | null {
@@ -315,35 +318,46 @@ export function pysankyPerDay(r: SimResult): number | null {
   return days.length === 0 ? null : days.reduce((a, d) => a + earnedOn(d), 0) / days.length;
 }
 
-/**
- * The ads profile against free, seed by seed (SPEC §2.3): each land's Bloom no sooner than free's days /
- * `adsMaxSpeedup` — gated; a land either run did not bloom fails.
- */
-export function evaluateAds(
-  free: readonly SimResult[],
-  ads: readonly SimResult[],
-  pacing: Pick<Corridor, 'adsMaxSpeedup'> = PACING,
-): Check[] {
+/** One profile against free, seed by seed: each land's Bloom no sooner than free's days / `max`; no Bloom fails. */
+function evaluateSpeedup(free: readonly SimResult[], other: readonly SimResult[], name: string, max: number): Check[] {
   const checks: Check[] = [];
-  for (const a of ads) {
+  for (const a of other) {
     const f = free.find((x) => x.seed === a.seed);
     if (!f) continue;
     const fd = landDays(f);
     const ad = landDays(a);
     fd.forEach((days, i) => {
-      const other = ad[i] ?? null;
-      const speedup = days !== null && other !== null && other > 0 ? days / other : null;
+      const o = ad[i] ?? null;
+      const speedup = days !== null && o !== null && o > 0 ? days / o : null;
       checks.push({
         seed: a.seed,
-        id: `adsSpeedup land ${String(i + 1)} (free days / ads days)`,
-        target: `≤ ${String(pacing.adsMaxSpeedup)}`,
-        actual: speedup === null ? 'no Bloom' : `${fmt(speedup)} (${fmt(days)} / ${fmt(other)} d)`,
-        ok: speedup !== null && speedup <= pacing.adsMaxSpeedup,
+        id: `${name}Speedup land ${String(i + 1)} (free days / ${name} days)`,
+        target: `≤ ${String(max)}`,
+        actual: speedup === null ? 'no Bloom' : `${fmt(speedup)} (${fmt(days)} / ${fmt(o)} d)`,
+        ok: speedup !== null && speedup <= max,
         gate: true,
       });
     });
   }
   return checks;
+}
+
+/** The ads profile against free (SPEC §2.3): each land's Bloom no sooner than free's days / `adsMaxSpeedup` — gated. */
+export function evaluateAds(
+  free: readonly SimResult[],
+  ads: readonly SimResult[],
+  pacing: Pick<Corridor, 'adsMaxSpeedup'> = PACING,
+): Check[] {
+  return evaluateSpeedup(free, ads, 'ads', pacing.adsMaxSpeedup);
+}
+
+/** The payer profile against free (SPEC §2.3, M8-15): no sooner than free's days / `payerMaxSpeedup` — gated. */
+export function evaluatePayer(
+  free: readonly SimResult[],
+  payer: readonly SimResult[],
+  pacing: Pick<Corridor, 'payerMaxSpeedup'> = PACING,
+): Check[] {
+  return evaluateSpeedup(free, payer, 'payer', pacing.payerMaxSpeedup);
 }
 
 const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
@@ -430,6 +444,70 @@ export function renderMonetization(byProfile: ReadonlyMap<Profile, readonly SimR
       }
       lines.push(
         `| all | ${String(ADS.dailyTotal)}/day | ${fmt(mean(results.flatMap((r) => daysToLastBloom(r).map((d) => sum(Object.values(d.ads))))))} | |`,
+      );
+    }
+    lines.push('');
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/** «Profile payer» (M8-15): the gate against free, the corridor rows (report only) and the land table. */
+export function renderPayer(payer: readonly SimResult[], speedup: readonly Check[], checks: readonly Check[]): string {
+  const lines = [
+    '',
+    '## Profile payer',
+    '',
+    `The ads profile's ads and sinks, plus the starter set (once, from the game's 2nd day; 300 pysanky), basket M every 30 days and every pysanka into the sinks by Q6's order. No «Казна» (Q3). Gate: each land's Bloom no sooner than free / ${String(PACING.payerMaxSpeedup)}; the corridor rows below are report only. «Увесь v1 ≥ ~2 міс.»: **n/a** — only 2 lands exist (SPEC §14, M10+).`,
+    '',
+    '| seed | metric | target | actual | |',
+    '|---|---|---|---|---|',
+  ];
+  for (const c of [...speedup, ...checks])
+    lines.push(
+      `| ${String(c.seed)} | ${c.id} | ${c.target} | ${c.actual} | ${c.ok ? '✅' : c.gate ? '❌' : '⚠️ report'} |`,
+    );
+  lines.push('', '| seed | land 1 days | land 2 days | ratio | offline share |', '|---|---|---|---|---|');
+  for (const r of payer) {
+    const [d1, d2] = landDays(r);
+    lines.push(
+      `| ${String(r.seed)} | ${fmt(d1 ?? null)} | ${fmt(d2 ?? null)} | ${fmt(nextLandRatio(r))} | ${fmt(r.offlineShare * 100)} % |`,
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * «Pysanky» (M8-15): per profile and per land, the premium currency's sources and sinks a day (mean over seeds of the
+ * land's total over its days; a move day counts to the land entered), then what is held when the land is left.
+ */
+export function renderPysanky(byProfile: ReadonlyMap<Profile, readonly SimResult[]>): string {
+  const lines = ['', '## Pysanky — sources and sinks', ''];
+  const keys = [...PYSANKY_SOURCES, ...SINK_ORDER];
+  for (const [profile, results] of byProfile) {
+    if (results.length === 0) continue;
+    lines.push(
+      `### Profile ${profile} — per day of each land (mean of ${String(results.length)} seeds; sinks < 0)`,
+      '',
+      `| land | days | ${keys.join(' | ')} | earned | spent | held (end) |`,
+      `|---|---|${keys.map(() => '---|').join('')}---|---|---|`,
+    );
+    const lands = [...new Set(results.flatMap((r) => r.lands.map((l) => l.id)))];
+    for (const land of lands) {
+      const per = results.map((r) => {
+        const bloom = r.lands.find((l) => l.id === land)?.bloomSession;
+        const last = bloom === null || bloom === undefined ? Infinity : Math.ceil(bloom / SESSIONS_PER_DAY);
+        return r.dayLog.filter((d) => d.land === land && d.day <= last);
+      });
+      const days = mean(per.map((ds) => ds.length)) ?? 0;
+      const perDay = (f: (ds: readonly DayLog[]) => number): string =>
+        fmt(mean(per.map((ds) => (ds.length === 0 ? 0 : f(ds) / ds.length))));
+      const of =
+        (f: (d: DayLog) => number) =>
+        (ds: readonly DayLog[]): number =>
+          sum(ds.map(f));
+      const cells = [...keys.map((k) => of((d) => d.pysankyBy[k] ?? 0)), of(earnedOn), of((d) => -spentOn(d))];
+      lines.push(
+        `| ${land} | ${fmt(days)} | ${cells.map((c) => perDay(c)).join(' | ')} | ${fmt(mean(per.map((ds) => ds.at(-1)?.pysankyHeld ?? 0)))} |`,
       );
     }
     lines.push('');

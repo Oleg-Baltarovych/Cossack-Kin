@@ -2,6 +2,7 @@
 // profile through the core's own offers, the pysanky ledger, and the profile gates of `--check`.
 import { describe, expect, it } from 'vitest';
 import { ADS, AD_PLACEMENTS, CALENDAR, SINKS } from '../../../src/content/monetization.ts';
+import { PRODUCTS, PRODUCT_IDS } from '../../../src/content/products.ts';
 import { DAILY } from '../../../src/content/quests.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
@@ -9,8 +10,11 @@ import { applyAny } from '../../../src/core/action-groups.ts';
 import { tick } from '../../../src/core/offline.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import {
+  BASKET_PERIOD_MS,
   BOT_RIGHTS,
   nextAd,
+  PAYER_BASKET,
+  payerPurchases,
   pysankyKey,
   raidAdMode,
   returnAdMode,
@@ -19,9 +23,12 @@ import {
 import {
   evaluate,
   evaluateAds,
+  evaluatePayer,
   pysankyPerDay,
   renderAds,
   renderMonetization,
+  renderPayer,
+  renderPysanky,
 } from '../../../tools/lib/balance/report.ts';
 import { DEFAULT_EPOCH, simulate, type SimResult } from '../../../tools/lib/balance/sim.ts';
 
@@ -260,5 +267,104 @@ describe('the profile gates of `--check`', () => {
     expect(fast.map((c) => c.ok)).toEqual([false, true]);
     const none = evaluateAds([free], [{ ...base, profile: 'ads', lands: lands(4, 6).slice(0, 1) }]);
     expect(none[1]).toMatchObject({ actual: 'no Bloom', ok: false, gate: true });
+  });
+});
+
+describe('the payer profile (M8-15): ads, the starter set once, basket M monthly, every pysanka into the sinks', () => {
+  const day2 = (): GameState => tick(fresh(), T0 + DAY).state;
+  const starter = PRODUCTS.starter.grants.find((g) => g.kind === 'pysanky')?.n ?? 0;
+  const basket = PRODUCTS.basketM.grants.reduce((a, g) => a + g.n, 0);
+
+  it('buys nothing before the game’s day 2', () => {
+    expect(payerPurchases(fresh(), T0, null)).toEqual([]);
+  });
+
+  it('from day 2: the starter set (grant, then Play’s rights) and basket M, through the real actions', () => {
+    const s = day2();
+    const t = s.time.lastSeen;
+    const bought = payerPurchases(s, t, null);
+    expect(bought.flatMap((a) => (a.type === 'grantPurchase' ? [a.productId] : []))).toEqual(['starter', PAYER_BASKET]);
+    let state = s;
+    for (const a of bought) {
+      const r = applyAny(state, a, t, BOT_RIGHTS);
+      expect(r.events.some((e) => e.type === 'ActionRejected')).toBe(false);
+      state = r.state;
+    }
+    expect(state.currencies.pysanky - s.currencies.pysanky).toBe(starter + basket);
+    expect(state.purchases.cache.starter).toBe(true);
+    expect(state.purchases.cache.noAds).toBe(false);
+    // The starter is had once: only the basket is due again, a month after the last one.
+    expect(payerPurchases(state, t + BASKET_PERIOD_MS, t).map((a) => a.type)).toEqual(['grantPurchase']);
+    expect(payerPurchases(state, t + BASKET_PERIOD_MS - 1, t)).toEqual([]);
+  });
+
+  it('never buys anything but the starter set and basket M (no «Казна», no «Без реклами»)', () => {
+    expect(PRODUCT_IDS.filter((p) => p !== 'starter' && p !== PAYER_BASKET && p !== 'noAds')).toEqual([
+      'basketS',
+      'basketL',
+    ]);
+    const run = simulate({ seed: 1, days: 33, profile: 'payer' });
+    // The starter and one basket on day 2, the next basket a month on; each a distinct token.
+    expect(run.final.purchases.granted).toHaveLength(3);
+    expect(new Set(run.final.purchases.granted).size).toBe(3);
+    expect(run.final.purchases.cache.noAds).toBe(false);
+    const bought = run.dayLog.map((d) => d.pysankyBy.purchases ?? 0);
+    expect(bought[1]).toBe(starter + basket);
+    expect(bought.filter((n) => n > 0)).toEqual([starter + basket, basket]);
+  });
+
+  it('spends the pysanky on the sinks (ads watched too), and never leaves one it can pay for', () => {
+    const run = simulate({ seed: 1, days: 6, profile: 'payer' });
+    expect(run.sinks.length).toBeGreaterThan(0);
+    expect(run.sinks[0]?.id).toBe('raidSlot');
+    expect(run.final.stats.adsRewarded).toBeGreaterThan(0);
+    expect(run.final.stats.pysankySpent).toBeGreaterThan(0);
+    // Whatever is held is short of every sink still for sale.
+    expect(sinkChoice(run.final, true)).toBeNull();
+  });
+
+  it('spendAll goes down Q6’s order past an item it cannot pay for; free saves for it', () => {
+    const [first] = SINKS.offlineHour.limit.prices;
+    const s = withPysanky(owning(fresh(), 'raidSlot'), SINKS.tailwind.limit.price);
+    expect(SINKS.tailwind.limit.price).toBeLessThan(first);
+    expect(sinkChoice(s)).toBeNull();
+    expect(sinkChoice(s, true)).toBe('tailwind');
+  });
+
+  it('the payer gate: ≤ free / payerMaxSpeedup per land, seed by seed', () => {
+    const base = simulate({ seed: 1, days: 1 });
+    const lands = (d1: number, d2: number): SimResult['lands'] => [
+      { id: 'khortytsia', enteredSec: 0, enteredSession: 1, bloomSec: d1 * 86_400, bloomSession: 10 },
+      {
+        id: 'velykyi-luh',
+        enteredSec: d1 * 86_400,
+        enteredSession: 10,
+        bloomSec: (d1 + d2) * 86_400,
+        bloomSession: 24,
+      },
+    ];
+    const free = { ...base, lands: lands(7, 8) };
+    const at = (d1: number, d2: number): boolean[] =>
+      evaluatePayer([free], [{ ...base, profile: 'payer', lands: lands(d1, d2) }]).map((c) => c.ok);
+    expect(at(4.5, 6)).toEqual([true, true]);
+    expect(at(3.5, 4)).toEqual([false, false]);
+    // Ads' bound is 1.5, the payer's is looser: 7 / 4.4 = 1.59 passes for the payer only.
+    expect(evaluateAds([free], [{ ...base, profile: 'ads', lands: lands(4.4, 8) }])[0]?.ok).toBe(false);
+    expect(at(4.4, 8)[0]).toBe(true);
+    expect(evaluatePayer([free], [{ ...base, profile: 'payer', lands: lands(4, 8).slice(0, 1) }])[1]).toMatchObject({
+      actual: 'no Bloom',
+      ok: false,
+      gate: true,
+    });
+  });
+
+  it('the report: payer section says the 2-month criterion is n/a; pysanky by land, per profile', () => {
+    const run = simulate({ seed: 1, days: 5, profile: 'payer' });
+    const text = renderPayer([run], [], []) + renderPysanky(new Map([['payer', [run]]]));
+    expect(text).toContain('**n/a**');
+    expect(text).toContain('| khortytsia |');
+    expect(text).toContain('purchases');
+    expect(text).toContain('raidSlot');
+    expect(renderPysanky(new Map([['payer', [run]]]))).toBe(renderPysanky(new Map([['payer', [run]]])));
   });
 });
