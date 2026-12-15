@@ -3,13 +3,13 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-14 (M8-14 scene).
+> Last updated: 2026-12-15 (M8-16).
 
 ## 1. Status
 - **M5 accepted (M5-23, 2026-12-10)** pending the owner's manual web check (also M4.5's) and the phone fps/cold-start check. Deferred: «Відкладено після M5» in `docs/plans/2026-12-04-m5-lands-prestige.md`.
-- **Budgets:** prod start 473 328 B after M8-14 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 aim ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 472 683 B after M8-16 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 aim ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
-- **M8 🚧 (monetization + daily calendar/quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md`; M8-01…13 merged (ADR 021–024, save v8, daily/weekly, ads, shop, balance, Capacitor/AdMob `android/` shell, Play Billing, «Крамниця», cosmetic art); M8-14 scene.
+- **M8 🚧 (monetization + daily calendar/quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md`; M8-01…15 merged (ADR 021–024, save v8, daily/weekly, ads, shop, balance, `android/` shell, Play Billing, «Крамниця», cosmetics, scene, payer); M8-16 autosave/analytics.
 - **Order (owner's MVP):** M8, then M7 and the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
 
 ## 2. Repo map
@@ -30,7 +30,7 @@ src/
   ui/        React DOM: App.tsx (+ GameUi), Hud (+ lazy hudFit/HudExplain), Panel (5 tabs + sheet), Rows, QuestStrip, StoryModal, windows;
              lazy chunks: Raids + RaidChest (`raidChunks.ts`, preloaded), RaidMap, Culture/CultureTree, Sources, MoreMenu + pages,
              Kray + KrayLegacy, Nets, LandView (`landView.ts`); frames.ts + FrameArt, icons/atlasSource, prefs, backStack, motion,
-             pageWindow, alerts.ts (`AlertSource`s: raids, nets), resettleRows.ts (lazy), debug/{gameDebug,loader}
+             pageWindow, alerts.ts (`AlertSource`s: raids, nets; daily in `dailyAlert.ts`, off until M6), resettleRows.ts (lazy), debug/{gameDebug,loader}
   platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab,
              chunkReload, notifications (mock; one planner over `AlertSource`s), haptics (`byPlayer` only), analytics (mock, lazy,
              debug only), back, transfer + refusedSave (lazy), ads (`AdsService`, `MockAds`, runtime web/native pick),
@@ -65,7 +65,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | lands & prestige: land 2, Bloom, resettle, regalia, legacy tree, save v6, «Край», «Сіті», land view | M5 | ✅ M5-23 — `content/lands.ts`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets*`, `kray-selectors.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx`; SPEC §3.6/§3.7 «Як збудовано в M5» |
 | meta: achievements, stork, real notifications, weather/seasons, news, visitors (calendar/quests → M8) | M6 | — |
 | audio | M7 | — |
-| daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | 🚧 M8-01…04b: `content/monetization.ts`, save v7/v8 (ADR 023/024); M8-05 core: `systems/{day-roll,daily,daily-actions,spend}.ts`, `daily-selectors.ts`; M8-06 ads core: `systems/ads.ts`, fair day (`fairMultAt`, `advance` cut); M8-07 `platform/{ads,admob,admobNative}.ts`, `android/`; M8-08 `ui/{adsHost,adPlace}.ts`, `components/{AdButton,Daily}.tsx`; M8-10 `systems/shop.ts`; M8-11 `platform/{store,playStore}.ts`; M8-12 `components/ShopPage.tsx` (views `sinkView`/`setView`/`productView`); M8-13 `CosmeticArt` in layouts, `ShopIcon.tsx`; M8-14 `render/pieces.ts`, `core/scene-selectors.ts` |
+| daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | 🚧 M8-01…16: `content/monetization.ts`, save v7/v8 (ADR 023/024); core `systems/{day-roll,daily,daily-actions,spend,ads,shop}.ts`, `{daily,scene}-selectors.ts`; `platform/{ads,admob,admobNative,store,playStore}.ts`, `android/`; `ui/{adsHost,adPlace,dailyAlert}.ts`, `components/{AdButton,Daily,ShopPage,ShopIcon}.tsx`; `render/pieces.ts`, `CosmeticArt` |
 | polish, en, a11y, Android release | M9 | — |
 Legend: — not started · 🚧 in progress · ✅ done.
 
