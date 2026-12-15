@@ -136,7 +136,7 @@ describe('settings › privacy: «Конфіденційність реклам�
     const block = mount(ads);
     fireEvent.click(block.getByRole('button', { name: 'Конфіденційність реклами' }));
     await waitFor(() => {
-      expect(block.getByRole('status').textContent).toBe('Не вдалося відкрити форму. Спробуйте пізніше.');
+      expect(block.getByRole('status').textContent).toBe('Не вдалося відкрити форму. Спробуй пізніше.');
     });
     fail = false;
     fireEvent.click(block.getByRole('button', { name: 'Конфіденційність реклами' }));

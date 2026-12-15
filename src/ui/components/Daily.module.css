@@ -267,3 +267,9 @@
 .lineActions > .note {
   text-align: end;
 }
+
+/* A section's quiet line under its heading («▶ — …», the weekly chest's rule): the quest lines' inset. */
+.section > .quiet {
+  margin: 0;
+  padding-bottom: calc(3 * var(--px));
+}

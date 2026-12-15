@@ -6,10 +6,10 @@
 // its sources window.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { SINKS } from '../../../src/content/monetization.ts';
-import { COSMETIC_SETS, PRODUCT_IDS, type ProductId } from '../../../src/content/products.ts';
+import { COSMETIC_SETS, PRODUCT_IDS, SHOP_UI, type ProductId } from '../../../src/content/products.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
@@ -162,7 +162,7 @@ describe('«Крамниця»: the head and Play products (M8-12)', () => {
     expect(document.querySelector('[data-gain]')?.textContent).toBe('+100');
   });
 
-  it('an order in flight: off, «Зачекайте…» beside it', async () => {
+  it('an order in flight: off, «Зачекай…» beside it', async () => {
     let send: (r: OrderResult) => void = () => undefined;
     const play = fakePlay();
     const held: Purchases = { ...play.purchases, buy: () => new Promise((r) => (send = r)) };
@@ -170,12 +170,48 @@ describe('«Крамниця»: the head and Play products (M8-12)', () => {
     const buy = await screen.findByRole('button', { name: /^Купити: Без реклами/ });
     fireEvent.click(buy);
     expect(buy.hasAttribute('disabled')).toBe(true);
-    expect(document.getElementById(buy.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Зачекайте…');
+    expect(document.getElementById(buy.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Зачекай…');
     await act(async () => {
       send('cancelled');
       await Promise.resolve();
     });
     expect(buy.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('an order Play never answers: after `orderWaitMs` the failure line, the button on again (M8-19)', async () => {
+    const play = fakePlay();
+    const hung: Purchases = { ...play.purchases, buy: () => new Promise<OrderResult>(() => undefined) };
+    mount(fresh(), { play: true, purchases: () => Promise.resolve(hung) });
+    const buy = await screen.findByRole('button', { name: /^Купити: Без реклами/ });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(buy);
+      const note = () => document.getElementById(buy.getAttribute('aria-describedby') ?? '')?.textContent;
+      expect(note()).toBe('Зачекай…');
+      act(() => {
+        vi.advanceTimersByTime(SHOP_UI.orderWaitMs - 1);
+      });
+      expect(buy.hasAttribute('disabled')).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(buy.hasAttribute('disabled')).toBe(false);
+      expect(note()).toBe('Покупка не вдалася. Спробуй ще раз.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Play gives the restore pointer; the products load in a live region', async () => {
+    let answer: (p: Purchases) => void = () => undefined;
+    mount(fresh(), { play: true, purchases: () => new Promise((r) => (answer = r)) });
+    const page = await screen.findByRole('region', { name: 'Крамниця' });
+    expect(within(page).getByText('Завантаження товарів…').getAttribute('role')).toBe('status');
+    expect(within(page).getByText(/«Відновити покупки» — у Налаштуваннях/)).toBeTruthy();
+    await act(async () => {
+      answer(fakePlay().purchases);
+      await Promise.resolve();
+    });
   });
 
   it('the purchases chunk fails: the «none» line and «Спробувати ще раз», which loads the products', async () => {

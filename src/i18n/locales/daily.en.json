@@ -122,7 +122,7 @@
   "ui.weekly.tickLabel": "Tick off: {title}",
   "ui.weekly.ticked": "Ticked off",
   "ui.weekly.chest": "The week's chest",
-  "ui.weekly.chestProgress": "Ticked off {progress} of {target}",
+  "ui.weekly.desc": "Tick off all three to open the week's chest.",
   "ui.weekly.open": "Open",
   "ui.weekly.openLabel": "Open the week's chest: {reward}",
   "ui.weekly.opened": "Chest opened",

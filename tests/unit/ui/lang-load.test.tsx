@@ -148,7 +148,7 @@ describe('Settings language switch with a lazy en table', () => {
     const store = await mount(m);
     chunk.mode = 'fail';
     fireEvent.click(screen.getByRole('radio', { name: 'English' }));
-    expect(await screen.findByText('Мову не завантажено. Спробуйте ще раз.')).toBeTruthy();
+    expect(await screen.findByText('Мову не завантажено. Спробуй ще раз.')).toBeTruthy();
     expect(store.getState().settings.lang).toBe('uk');
 
     chunk.mode = 'ok';

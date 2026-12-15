@@ -24,7 +24,7 @@
   "ui.shop.fact": "A pysanka is written with hot wax and dyed layer by layer, from the lightest colour to the darkest. Every sign on it means something: the sun, a wheat ear, the endless line.",
   "ui.shop.sinks": "For pysanky",
   "ui.shop.cosmetics": "Decorations",
-  "ui.shop.play": "Google Play",
+  "ui.shop.play": "Purchases",
   "ui.shop.web": "Purchases are in the Google Play version.",
   "ui.shop.loading": "Loading the products…",
   "ui.shop.none": "Google Play products are not available now. Try again later.",
@@ -63,5 +63,6 @@
   "ui.shop.product.starter.desc": "{pysanky}, a festive rushnyk on the house and a crimson banner.",
   "ui.shop.product.basket.desc": "{pysanky}",
   "ui.shop.busy": "Please wait…",
-  "ui.shop.retry": "Try again"
+  "ui.shop.retry": "Try again",
+  "ui.shop.restoreHint": "Bought before? «Restore purchases» is in Settings."
 }

@@ -59,7 +59,7 @@ describe('the section рушник: a stamp on the first heading of a page only 
     expect(headingsOf(page).headings[0]?.textContent).toBe('Мова');
   });
 
-  it('«Ще › Крамниця»: «За писанки» stamped, «Прикраси» and «Google Play» plain (M8-12)', async () => {
+  it('«Ще › Крамниця»: «За писанки» stamped, «Прикраси» and «Покупки» plain (M8-12, M8-19)', async () => {
     mountPanel(createInitialState({ seed: 5, now: T0 }), T0);
     const page = await openMorePage('Крамниця');
     expectStampOnFirstOnly(page, 3);

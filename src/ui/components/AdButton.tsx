@@ -10,15 +10,29 @@
 //   return  «▶ ×2» beside «Забрати» (a wood control; the claim stays gold); with «Без реклами» one gold «Забрати ×2»
 //           in its place (`onInstant` hides the plain one; Esc / «Назад» stays «Забрати» ×1).
 //   fair    the time the fair still runs (from `boosts.fairUntil`, never only from `FairEnded`) and «▶ +30 хвилин».
+//
+// The «▶» keeps its short words (owner 2026-12-15, M8-19): each window, page or block with ad buttons wraps them in
+// one `AdScope` and shows one quiet `AdNote` «▶ — перегляд реклами, нагорода після неї» while any of them shows its «▶»
+// (none with «Без реклами»: its rewards come at once). A button's name starts with its visible words (label-in-name).
 import '../../i18n/areas/ads.ts';
-import { useCallback, useEffect, useId, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { ADS } from '../../content/monetization.ts';
 import type { GameEvent } from '../../core/events.ts';
 import type { GameState } from '../../core/state.ts';
 import { countdownShown, formatCountdown } from '../../i18n/index.ts';
-import { usePlace, type Place } from '../adPlace.ts';
+import { useAdPreview, usePlace, type Place } from '../adPlace.ts';
+import { grantedText } from '../rewards.ts';
 import { useGame } from '../hooks/useGame.ts';
-import { useText } from '../hooks/useText.ts';
+import { useText, type Text } from '../hooks/useText.ts';
 import a11y from '../a11y.module.css';
 import raids from './Raids.module.css';
 import ret from './ReturnModal.module.css';
@@ -26,11 +40,65 @@ import rows from './Rows.module.css';
 
 const MS_PER_SEC = 1000;
 
+/** A scope's buttons say whether they show their «▶» now (by `useId` key). */
+const AdMarks = createContext<((key: string, on: boolean) => void) | null>(null);
+/** Whether any button of the scope shows its «▶». */
+const AdShown = createContext(false);
+
+/** One window, page or block of ad buttons: its `AdNote` shows while any of them shows a «▶». */
+export function AdScope({ children }: { readonly children: ReactNode }) {
+  const [on, setOn] = useState<ReadonlySet<string>>(() => new Set());
+  const mark = useCallback((key: string, shown: boolean) => {
+    setOn((prev) => {
+      if (prev.has(key) === shown) return prev;
+      const next = new Set(prev);
+      if (shown) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  return (
+    <AdMarks.Provider value={mark}>
+      <AdShown.Provider value={on.size > 0}>{children}</AdShown.Provider>
+    </AdMarks.Provider>
+  );
+}
+
+/** The scope's one quiet line «▶ — перегляд реклами, нагорода після неї»; nothing while no «▶» shows. */
+export function AdNote({
+  className,
+  style,
+}: {
+  readonly className?: string | undefined;
+  readonly style?: CSSProperties | undefined;
+}) {
+  const text = useText();
+  if (!useContext(AdShown)) return null;
+  return (
+    <p className={className} style={style} data-ad-disclosure="">
+      {text.t('ui.ads.disclosure')}
+    </p>
+  );
+}
+
+/** Tells the scope (if any) whether this button shows its «▶». */
+function useMarkShown(shown: boolean): void {
+  const mark = useContext(AdMarks);
+  const key = useId();
+  useEffect(() => {
+    if (mark === null) return undefined;
+    mark(key, shown);
+    return () => {
+      mark(key, false);
+    };
+  }, [mark, key, shown]);
+}
+
 export interface AdButtonProps {
   readonly place: Place;
   /** The visible words after «▶» («×2», «Швидше»). */
   readonly words: string;
-  /** What the reward is, for readers: «Переглянути рекламу: {what}». */
+  /** What the reward is, for readers: «{words}: реклама, {what}». */
   readonly what: string;
   /** «Без реклами»: the visible words instead (default `words`), and its accessible name. */
   readonly instant?: string;
@@ -71,6 +139,8 @@ export function AdButton({
   // keeps its own words.
   const failed = place.failed && (state.kind === 'ready' || state.kind === 'hidden');
   const said = <Said failed={failed} />;
+  const absent = state.kind === 'hidden' || (hideCapped && state.kind === 'capped');
+  useMarkShown(!absent && !noAds);
   if (state.kind === 'hidden' || (hideCapped && state.kind === 'capped'))
     return (
       <>
@@ -80,7 +150,7 @@ export function AdButton({
     );
   const off = state.kind !== 'ready' || busy;
   const visible = noAds ? (instant ?? words) : text.t('ui.ads.play', { what: words });
-  const label = noAds ? visible : text.t('ui.ads.watchLabel', { what });
+  const label = noAds ? visible : text.t('ui.ads.watchLabel', { words, what });
   const reason =
     state.kind === 'capped' ? (
       text.t('ui.ads.capped')
@@ -150,23 +220,47 @@ export function AdPlaces(props: AdPlacesProps) {
   return props.place === 'return' ? <ReturnDouble onInstant={props.onInstant} /> : <FairLine />;
 }
 
+/** The return window's lines go under its row of buttons (the row wraps; `order` puts them after «Забрати»). */
+const AFTER_ROW: CSSProperties = { order: 1 };
+
+/** What the ×2 would credit in all (preview = grant: core's offer, capped by `returnDoubleCapSec`). */
+function returnTotal(text: Text, events: readonly GameEvent[]): string | null {
+  for (const e of events)
+    if (e.type === 'ReturnClaimed') {
+      const parts = [grantedText(text, { currency: 'ducats', amount: e.ducats })];
+      if (!e.glory.isZero()) parts.push(grantedText(text, { currency: 'glory', amount: e.glory }));
+      return parts.join(', ');
+    }
+  return null;
+}
+
 function ReturnDouble({ onInstant }: { readonly onInstant: (on: boolean) => void }) {
   const text = useText();
   const place = usePlace('return');
   const instant = place.noAds && place.state.kind === 'ready';
+  const read = useCallback((events: readonly GameEvent[]) => returnTotal(text, events), [text]);
+  const total = useAdPreview('return', undefined, read);
   useEffect(() => {
     onInstant(instant);
   }, [instant, onInstant]);
   return (
-    <AdButton
-      place={place}
-      words={text.t('ui.ads.double')}
-      what={text.t('ui.ads.return.what')}
-      instant={text.t('ui.ads.claimDouble')}
-      className={ret.lead}
-      instantClass={ret.claim}
-      noteClass={ret.adNote}
-    />
+    <AdScope>
+      <AdButton
+        place={place}
+        words={text.t('ui.ads.double')}
+        what={text.t('ui.ads.return.what')}
+        instant={text.t('ui.ads.claimDouble')}
+        className={ret.lead}
+        instantClass={ret.claim}
+        noteClass={ret.adNote}
+      />
+      {place.state.kind === 'ready' && total !== null && (
+        <p className={ret.adNote} style={AFTER_ROW} data-ad-preview="">
+          {text.t('ui.ads.return.preview', { granted: total })}
+        </p>
+      )}
+      <AdNote className={ret.adNote} style={AFTER_ROW} />
+    </AdScope>
   );
 }
 
@@ -187,13 +281,16 @@ function FairLine() {
           ? text.t('ui.ads.fair.on', { time: formatCountdown(text.lang, left) })
           : text.t('ui.ads.fair.off', { time: add })}
       </span>
-      <AdButton
-        place={place}
-        words={text.t('ui.ads.fair.more', { time: add })}
-        what={text.t('ui.ads.fair.what', { time: add })}
-        className={[raids.button, raids.second].join(' ')}
-        noteClass={rows.fairNote}
-      />
+      <AdScope>
+        <AdButton
+          place={place}
+          words={text.t('ui.ads.fair.more', { time: add })}
+          what={text.t('ui.ads.fair.what', { time: add })}
+          className={[raids.button, raids.second].join(' ')}
+          noteClass={rows.fairNote}
+        />
+        <AdNote className={rows.fairNote} />
+      </AdScope>
     </div>
   );
 }

@@ -126,10 +126,10 @@
     "other": "Підвищ героїв на {count} рівня"
   },
   "quest.weekly.storms5.title": {
-    "one": "Пережий {count} бурю",
-    "few": "Пережий {count} бурі",
-    "many": "Пережий {count} бур",
-    "other": "Пережий {count} бурі"
+    "one": "Переживи {count} бурю",
+    "few": "Переживи {count} бурі",
+    "many": "Переживи {count} бур",
+    "other": "Переживи {count} бурі"
   },
   "quest.weekly.hauls20.title": {
     "one": "Витягни {count} сіть",
@@ -170,7 +170,7 @@
   "ui.weekly.tickLabel": "Відмітити: {title}",
   "ui.weekly.ticked": "Відмічено",
   "ui.weekly.chest": "Скриня тижня",
-  "ui.weekly.chestProgress": "Відмічено {progress} з {target}",
+  "ui.weekly.desc": "Відміть усі три — і скриня тижня відкриється.",
   "ui.weekly.open": "Відкрити",
   "ui.weekly.openLabel": "Відкрити скриню тижня: {reward}",
   "ui.weekly.opened": "Скриню відкрито",

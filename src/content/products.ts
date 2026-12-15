@@ -115,6 +115,11 @@ export const PRODUCTS = {
 export const SHOP_UI = {
   /** Play's products not here by then: the page says they are unavailable, with «Спробувати ще раз». */
   productsWaitMs: 15_000,
+  /**
+   * An order still «Зачекай…» this long (Play never answered): the failure line, the button on again (M8-19). Longer
+   * than `productsWaitMs`: the order's promise spans Play's own purchase sheet, where the player may take a while.
+   */
+  orderWaitMs: 120_000,
   /** A sink's button ignores a second tap this soon (a double tap buys once). */
   tapGuardMs: 400,
 } as const;

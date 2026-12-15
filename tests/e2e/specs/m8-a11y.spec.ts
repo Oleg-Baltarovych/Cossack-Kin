@@ -75,9 +75,10 @@ test.describe('M8-18 a11y: calendar', () => {
     const cal = await openMorePage(page, 'Ще', 'Календар');
     const days = cal.getByRole('list', { name: 'Сім днів' });
     await expect(days.getByRole('listitem')).toHaveCount(7);
+    // Each cell's words for readers are its visually hidden span (an `aria-label` on a list item is not read, M8-19).
     const labels = await days
       .getByRole('listitem')
-      .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+      .evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent ?? ''));
     // «День N: N писанок. Взято / Сьогодні / …»: every cell has day + reward, claimed and today say it in words.
     for (const [k, label] of labels.entries())
       expect(label, `day ${String(k + 1)}`).toMatch(new RegExp(`^День ${String(k + 1)}: `, 'u'));
@@ -86,7 +87,8 @@ test.describe('M8-18 a11y: calendar', () => {
 
     const names = await expectNamedButtons(cal);
     expect(names.some((n) => n.startsWith('Забрати нагороду дня'))).toBe(true);
-    expect(names.some((n) => n.startsWith('Переглянути рекламу'))).toBe(true);
+    // Label in name: the ad's name starts with its visible words («▶ ×2» → «×2: реклама, …»).
+    expect(names.some((n) => n.startsWith('×2: реклама'))).toBe(true);
 
     // Tab walks «‹ Назад» → the claim → «▶ ×2», in the page's order.
     await page.getByRole('button', { name: /^Назад до меню/u }).focus();
@@ -100,7 +102,7 @@ test.describe('M8-18 a11y: calendar', () => {
       );
     }
     const claim = seen.findIndex((n) => n.startsWith('Забрати нагороду дня'));
-    const ad = seen.findIndex((n) => n.startsWith('Переглянути рекламу'));
+    const ad = seen.findIndex((n) => n.startsWith('×2: реклама'));
     expect(claim, `Tab order ${seen.join(' | ')}`).toBeGreaterThanOrEqual(0);
     expect(ad).toBeGreaterThan(claim);
   });
@@ -145,7 +147,7 @@ test.describe('M8-18 a11y: quests page', () => {
     const names = await expectNamedButtons(quests.locator('[data-daily]'));
     // A claim says WHICH quest and WHAT it pays, a reroll which quest it swaps.
     expect(names.some((n) => /^Забрати нагороду за «.+»: /u.test(n))).toBe(true);
-    expect(names.some((n) => /^Переглянути рекламу: інше завдання замість «.+»/u.test(n))).toBe(true);
+    expect(names.some((n) => /^Інше: реклама, інше завдання замість «.+»/u.test(n))).toBe(true);
 
     // The ad fails: the always-mounted status next to the button says it, the button points at the same words.
     const line = quests
@@ -186,7 +188,7 @@ test.describe('M8-18 a11y: return window', () => {
         ),
       );
     }
-    expect([...seen].some((n) => n === 'Переглянути рекламу: подвоїти дохід за час відсутності')).toBe(true);
+    expect([...seen].some((n) => n === '×2: реклама, подвоїти дохід за час відсутності')).toBe(true);
     expect([...seen].some((n) => n === 'Забрати')).toBe(true);
     await expectRing(page, 'return ▶', dialog.locator('[data-ad="return"]'));
   });

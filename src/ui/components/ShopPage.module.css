@@ -27,7 +27,6 @@
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));
-  font-size: var(--font-m);
   color: var(--ui-name);
 }
 
@@ -181,10 +180,7 @@
   align-self: flex-start;
 }
 
-/* A product's or a set's picture: ×2 (whole device px, `Icon big`), centred on the name and its lines. */
-.thumb {
-  align-self: center;
-}
+/* A product's or a set's picture: ×2 (whole device px, `Icon big`), at the top beside the name like a sink's icon. */
 
 .body {
   flex: 1 1 calc(120 * var(--px));
@@ -306,31 +302,27 @@
   text-align: start;
 }
 
-/* An owned set: its items, each with «Вдягнути» / «Зняти». */
-/* An owned set lists its items under the name: top-aligned; an offer stays centred like the other cards. */
-.set[data-kind='owned'] {
-  align-items: flex-start;
-}
-
+/* An owned set: its items under the name, each with «Вдягнути» / «Зняти» in one column — both buttons as wide as the
+   wider word (a subgrid: every item shares the list's button column). */
 .items {
   flex: 1 1 100%;
   display: grid;
-  gap: calc(3 * var(--px));
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: calc(3 * var(--px)) calc(4 * var(--px));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .item {
-  display: flex;
-  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  justify-content: space-between;
-  gap: calc(4 * var(--px));
 }
 
 .itemName {
-  flex: 1 1 calc(120 * var(--px));
+  min-width: 0;
   display: grid;
   justify-items: start;
   gap: calc(2 * var(--px));

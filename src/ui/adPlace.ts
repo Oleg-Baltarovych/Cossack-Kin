@@ -131,3 +131,24 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
   };
   return { placement, state, noAds: avail === 'noAds', busy, failed, run };
 }
+
+/**
+ * What `placement` (on `ref`) would grant now, read by `read` from the offer's events (preview = grant: the doubled
+ * amount a «×2» shows); null while it offers nothing or without ads. `read` must be stable and return a primitive.
+ */
+export function useAdPreview<T extends string | number>(
+  placement: AdPlacement,
+  ref: number | undefined,
+  read: (events: readonly GameEvent[]) => T | null,
+): T | null {
+  const ads = useAds();
+  const select = useCallback(
+    (s: GameState): T | null => {
+      if (ads === null) return null;
+      const o = adOffer(s, placement, ref, s.time.lastSeen, ads.rights());
+      return o.kind === 'ready' ? read(o.events) : null;
+    },
+    [ads, placement, ref, read],
+  );
+  return useGame(select);
+}

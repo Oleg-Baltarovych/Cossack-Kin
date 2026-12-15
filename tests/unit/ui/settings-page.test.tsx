@@ -469,7 +469,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Імпортувати' }));
     fireEvent.click(screen.getByRole('button', { name: 'Так, імпортувати' }));
     await waitFor(() => {
-      expect(status('Збереження')).toBe('Зачекайте: попередня дія ще триває.');
+      expect(status('Збереження')).toBe('Зачекай: попередня дія ще триває.');
     });
     expect(levelOf(store.getState().village, 'field')).toBe(7);
 
@@ -591,7 +591,7 @@ describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
     const button = group.getByRole('button', { name: 'Відновити покупки' });
     fireEvent.click(button);
     await waitFor(() => {
-      expect(group.getByRole('status').textContent).toMatch(/Спробуйте ще раз/);
+      expect(group.getByRole('status').textContent).toMatch(/Спробуй ще раз/);
     });
     expect((button as HTMLButtonElement).disabled).toBe(false);
   });
