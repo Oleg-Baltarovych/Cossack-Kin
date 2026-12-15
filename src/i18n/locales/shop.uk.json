@@ -24,14 +24,14 @@
   "ui.shop.fact": "Писанку пишуть гарячим воском і фарбують шар за шаром, від світлої фарби до темної. Кожен знак на ній щось означає: сонце, колос, безконечник.",
   "ui.shop.sinks": "За писанки",
   "ui.shop.cosmetics": "Прикраси",
-  "ui.shop.play": "Google Play",
+  "ui.shop.play": "Покупки",
   "ui.shop.web": "Покупки — у версії з Google Play.",
   "ui.shop.loading": "Завантаження товарів…",
-  "ui.shop.none": "Товари Google Play зараз недоступні. Спробуйте пізніше.",
+  "ui.shop.none": "Товари Google Play зараз недоступні. Спробуй пізніше.",
   "ui.shop.unsaved": "Купівля вимкнена: запис збережень вимкнено.",
   "ui.shop.buyLabel": "Купити: {name}, {price}",
   "ui.shop.pending": "Очікує оплати: нагорода прийде, щойно Google Play підтвердить.",
-  "ui.shop.failed": "Покупка не вдалася. Спробуйте ще раз.",
+  "ui.shop.failed": "Покупка не вдалася. Спробуй ще раз.",
   "ui.shop.owned": "Куплено",
   "ui.shop.bought": "Куплено: {name}.",
   "ui.shop.boughtWith": "Куплено: {name}. {granted}",
@@ -66,6 +66,7 @@
   "ui.shop.product.noAds.desc": "Кожна нагорода за рекламу — одразу, без перегляду, з тими самими лімітами.",
   "ui.shop.product.starter.desc": "{pysanky}, святковий рушник на хаті й малинова корогва.",
   "ui.shop.product.basket.desc": "{pysanky}",
-  "ui.shop.busy": "Зачекайте…",
-  "ui.shop.retry": "Спробувати ще раз"
+  "ui.shop.busy": "Зачекай…",
+  "ui.shop.retry": "Спробувати ще раз",
+  "ui.shop.restoreHint": "Купував раніше? «Відновити покупки» — у Налаштуваннях."
 }

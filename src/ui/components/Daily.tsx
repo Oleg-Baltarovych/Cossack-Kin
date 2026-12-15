@@ -22,14 +22,15 @@ import type { GameState } from '../../core/state.ts';
 import { applyDaily } from '../../core/systems/daily-actions.ts';
 import { poolDef } from '../../core/systems/daily.ts';
 import type { Granted } from '../../core/systems/reward.ts';
-import { usePlace } from '../adPlace.ts';
+import { useAdPreview, usePlace } from '../adPlace.ts';
 import { sameView, useDispatchWith, useGame, useGameEvent, useGameEvents } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { grantedText, REWARD_ICON, rewardText } from '../rewards.ts';
-import { AdButton } from './AdButton.tsx';
+import { AdButton, AdNote, AdScope } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import { Icon } from './Icon.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
+import a11y from '../a11y.module.css';
 import q from './QuestStrip.module.css';
 import styles from './Daily.module.css';
 
@@ -95,17 +96,14 @@ function useDailyNews(): { readonly said: News | null; readonly coins: Coins } {
 }
 
 /**
- * The pysanky the calendar just credited (they fly no coins): one «+N» per batch — the ×2's
- * `CalendarDoubled` carries the whole doubled amount, so it stands for its batch's `CalendarClaimed`.
+ * The pysanky the calendar just credited (they fly no coins): one «+N» per batch — a ×2 before the claim is both
+ * events (`CalendarClaimed` today's step, `CalendarDoubled` the same once more), so the «+N» is their sum.
  */
 function usePysankyGain(): { readonly id: number; readonly n: number } | null {
   const [gain, setGain] = useState<{ readonly id: number; readonly n: number } | null>(null);
   useGameEvents((events) => {
     let n = 0;
-    for (const e of events) {
-      if (e.type === 'CalendarDoubled') n = e.pysanky;
-      else if (e.type === 'CalendarClaimed' && !events.some((d) => d.type === 'CalendarDoubled')) n += e.pysanky;
-    }
+    for (const e of events) if (e.type === 'CalendarDoubled' || e.type === 'CalendarClaimed') n += e.pysanky;
     if (n > 0) setGain((prev) => ({ id: (prev?.id ?? 0) + 1, n }));
   });
   return gain;
@@ -146,13 +144,28 @@ function useDaily(): (action: DailyAction) => readonly GameEvent[] {
   return useCallback((action: DailyAction) => send((s, at) => applyDaily(s, action, at)), [send]);
 }
 
+/** What the calendar ×2 adds to today's step (`CalendarDoubled`: preview = grant). */
+function doubledPysanky(events: readonly GameEvent[]): number | null {
+  for (const e of events) if (e.type === 'CalendarDoubled') return e.pysanky;
+  return null;
+}
+
 /** «Ще › Календар». */
 export function CalendarPage() {
+  return (
+    <AdScope>
+      <Calendar />
+    </AdScope>
+  );
+}
+
+function Calendar() {
   const text = useText();
   const v = useGame(calendarView, sameCalendar);
   const pysanky = useGame(selectPysanky);
   const daily = useDaily();
   const double = usePlace('calendarDouble');
+  const doubled = useAdPreview('calendarDouble', undefined, doubledPysanky);
   const { said } = useDailyNews();
   const gain = usePysankyGain();
   const todayAmount = CALENDAR.pysanky[v.step] ?? 0;
@@ -183,16 +196,15 @@ export function CalendarPage() {
                 : '';
           const day = text.t('ui.calendar.day', { n: k + 1 });
           return (
-            <li
-              key={k}
-              className={styles.cell}
-              data-cell={c.state === 'next' && !v.open ? 'later' : c.state}
-              aria-label={text.t('ui.calendar.cellLabel', {
-                n: k + 1,
-                reward: text.t('reward.pysanky', { count: c.pysanky }),
-                state: word,
-              })}
-            >
+            <li key={k} className={styles.cell} data-cell={c.state === 'next' && !v.open ? 'later' : c.state}>
+              {/* A list item is no labelled element: its words for readers are a hidden span (M8-19). */}
+              <span className={a11y.srOnly}>
+                {text.t('ui.calendar.cellLabel', {
+                  n: k + 1,
+                  reward: text.t('reward.pysanky', { count: c.pysanky }),
+                  state: word,
+                })}
+              </span>
               <span className={styles.word} aria-hidden="true">
                 {day}
               </span>
@@ -241,6 +253,15 @@ export function CalendarPage() {
               hideCapped
             />
           </div>
+          {double.state.kind === 'ready' && doubled !== null && (
+            <p className={[styles.quiet, styles.pad].join(' ')} data-ad-preview="">
+              {text.t('ui.ads.calendar.preview', {
+                from: text.num(todayAmount),
+                to: text.t('reward.pysanky', { count: todayAmount + doubled }),
+              })}
+            </p>
+          )}
+          <AdNote className={[styles.quiet, styles.pad].join(' ')} />
         </>
       )}
       <p className={[styles.quiet, styles.pad].join(' ')}>{text.t('ui.calendar.note')}</p>
@@ -257,11 +278,13 @@ export function DailyWeekly() {
   const quests = useGame(selectDailyCount);
   const news = useDailyNews();
   return (
-    <>
+    <AdScope>
       <section className={styles.section} aria-labelledby={dailyId} data-daily="">
         <SectionHeading id={dailyId} className={styles.heading} first>
           {text.t('ui.daily.heading')}
         </SectionHeading>
+        {/* The page's one «▶» line (the rerolls' and the chest's), while any of them shows. */}
+        <AdNote className={[styles.quiet, styles.pad].join(' ')} />
         <ul className={q.list}>
           {Array.from({ length: quests }, (_, i) => (
             <DailyLine key={i} i={i} coins={news.coins} />
@@ -273,6 +296,7 @@ export function DailyWeekly() {
         <SectionHeading id={weeklyId} className={styles.heading}>
           {text.t('ui.weekly.heading')}
         </SectionHeading>
+        <p className={[styles.quiet, styles.pad].join(' ')}>{text.t('ui.weekly.desc')}</p>
         <ul className={q.list}>
           {[0, 1, 2].map((i) => (
             <WeeklyLine key={i} i={i} />
@@ -281,7 +305,7 @@ export function DailyWeekly() {
         </ul>
       </section>
       <Said said={news.said} />
-    </>
+    </AdScope>
   );
 }
 
@@ -466,9 +490,10 @@ function WeeklyLine({ i }: { readonly i: number }) {
         <span className={styles.done}>{text.t('ui.weekly.ticked')}</span>
       ) : (
         v.done && (
+          // A tick grants nothing (the chest does): a raised control, never gold (ADR 014).
           <button
             type="button"
-            className={styles.claim}
+            className={styles.second}
             data-claim=""
             aria-label={text.t('ui.weekly.tickLabel', { title })}
             onClick={() => {

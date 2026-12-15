@@ -3,13 +3,13 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-15 (M8-17b).
+> Last updated: 2026-12-15 (M8-19).
 
 ## 1. Status
 - **M5 accepted (M5-23, 2026-12-10)** pending the owner's manual web check (also M4.5's) and the phone fps/cold-start check. Deferred: «Відкладено після M5» in `docs/plans/2026-12-04-m5-lands-prestige.md`.
-- **Budgets:** prod start 472 769 B after M8-17b (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 aim ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 472 765 B after M8-19 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 aim ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
-- **M8 🚧 (monetization + daily calendar/quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md`; M8-01…15 merged (ADR 021–024, save v8, daily/weekly, ads, shop, balance, `android/` shell, Play Billing, «Крамниця», cosmetics, scene, payer); M8-16 autosave/analytics; M8-17(b) `docs/release/`, Settings privacy, backup; M8-18 e2e `m8-{flows,a11y,budgets,screens}`.
+- **M8 🚧 (monetization + daily calendar/quests from M6):** plan `docs/plans/2026-12-10-m8-monetization.md`; M8-01…15 merged (ADR 021–024, save v8, daily/weekly, ads, shop, balance, `android/` shell, Play Billing, «Крамниця», cosmetics, scene, payer); M8-16 autosave/analytics; M8-17(b) `docs/release/`, Settings privacy, backup; M8-18 e2e `m8-{flows,a11y,budgets,screens}`; M8-19 UX/art fixes.
 - **Order (owner's MVP):** M8, then M7 and the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
 
 ## 2. Repo map

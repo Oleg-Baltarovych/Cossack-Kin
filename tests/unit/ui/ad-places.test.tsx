@@ -64,7 +64,7 @@ function mount(state: GameState, ads: AdsService, ui: ReactNode): GameStore {
 }
 
 const daily = (): GameState => presetState('daily', 1, FROZEN_NOW);
-const doubleButton = () => screen.findByRole('button', { name: 'Переглянути рекламу: подвоїти нагороду дня' });
+const doubleButton = () => screen.findByRole('button', { name: '×2: реклама, подвоїти нагороду дня' });
 
 afterEach(cleanup);
 
@@ -126,7 +126,7 @@ describe('a placement’s states (M8-08)', () => {
     const s = daily();
     const capped = { ...s, ads: { ...s.ads, day: s.quests.daily.day, counts: { fair: 8 } } };
     mount(capped, fakeAds(), <AdPlaces place="fair" />);
-    const button = await screen.findByRole('button', { name: /^Переглянути рекламу: ярмарковий день/ });
+    const button = await screen.findByRole('button', { name: /^\+.+: реклама, ярмарковий день/u });
     expect(button.hasAttribute('disabled')).toBe(true);
     const note = document.getElementById(button.getAttribute('aria-describedby') ?? '');
     expect(note?.textContent).toBe('Ліміт вичерпано');
@@ -138,7 +138,7 @@ describe('a placement’s states (M8-08)', () => {
     const s = applyAds(s0, { type: 'adReward', placement: 'gift', proof: 'rewarded' }, at, { noAds: false }).state;
     // Ten minutes later on the store's clock.
     const store = mount({ ...s, time: { ...s.time, lastSeen: at + 10 * MIN } }, fakeAds(), <ShopPage />);
-    const button = await screen.findByRole('button', { name: /^Переглянути рекламу: дарунок/ });
+    const button = await screen.findByRole('button', { name: /^Відкрити: реклама, дарунок/ });
     expect(button.hasAttribute('disabled')).toBe(true);
     const note = () => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;
     expect(note()).toBe(`Ще 1${NBSP}година 50${NBSP}хвилин до наступної`);
@@ -224,9 +224,7 @@ describe('the return window’s «▶ ×2» (M8-08)', () => {
 
   it('ready: «▶ ×2» after the lazy chunk, «Забрати» stays the gold claim', async () => {
     mount(back(), fakeAds(), <ReturnModal />);
-    expect(
-      await screen.findByRole('button', { name: 'Переглянути рекламу: подвоїти дохід за час відсутності' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '×2: реклама, подвоїти дохід за час відсутності' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Забрати' })).toBeTruthy();
   });
 

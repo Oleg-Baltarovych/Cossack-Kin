@@ -25,7 +25,7 @@ import { countdownShown, formatCountdown, formatReturnAt } from '../../i18n/inde
 import { applyRaids } from '../../core/systems/raids-actions.ts';
 import { allRaidsDoubleOffer, applyAds } from '../../core/systems/ads.ts';
 import { useAds, usePlace } from '../adPlace.ts';
-import { AdButton } from './AdButton.tsx';
+import { AdButton, AdNote, AdScope } from './AdButton.tsx';
 import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { lootText, raidWhere } from '../raidLines.ts';
@@ -379,7 +379,18 @@ export interface RaidsBlockProps {
   readonly current?: number | null;
 }
 
-export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockProps) {
+/** The block's «▶» line under its cards: inline (Raids.module.css is start CSS — a class there costs the start). */
+const AD_NOTE_STYLE: CSSProperties = { padding: 'calc(3 * var(--px)) calc(6 * var(--px))' };
+
+export function RaidsBlock(props: RaidsBlockProps) {
+  return (
+    <AdScope>
+      <Block {...props} />
+    </AdScope>
+  );
+}
+
+function Block({ onChoose, lit = null, current = null }: RaidsBlockProps) {
   const text = useText();
   const send = useDispatchWith();
   const headingId = useId();
@@ -481,6 +492,7 @@ export function RaidsBlock({ onChoose, lit = null, current = null }: RaidsBlockP
           />
         ))}
       </ul>
+      <AdNote className={styles.quiet} style={AD_NOTE_STYLE} />
       <p className={styles.said} role="status">
         {said && <span key={said.id}>{said.text}</span>}
       </p>
