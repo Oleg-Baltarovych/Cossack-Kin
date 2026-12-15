@@ -21,6 +21,8 @@ export const PACING = {
   raidActionsMax: 4,
   /** Profile `ads` (every rewarded placement at its limit): each land's Bloom no sooner than free's days / this (§2.3). */
   adsMaxSpeedup: 1.5,
+  /** Profile `payer` (ads + starter + basket M monthly + every pysanka into the sinks): the same bound, 1.75 (§2.3, M8-15). */
+  payerMaxSpeedup: 1.75,
   /** Profile free (M8, Q6): pysanky earned a day, the mean over the days up to the last Bloom (SPEC §2.3 «≈ 15–25»). */
   pysankyPerDay: { min: 15, max: 25 },
   /** Profile free: the 3rd raid slot bought by this day of the run (SPEC §2.3 «до дня ~14»). */

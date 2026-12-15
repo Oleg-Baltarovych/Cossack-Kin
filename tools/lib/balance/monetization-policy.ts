@@ -13,26 +13,37 @@ import type { AdPlacement } from '../../../src/content/monetization.ts';
 import type { Action, ShopSinkId } from '../../../src/core/actions.ts';
 import { adOffer, type AdRights } from '../../../src/core/systems/ads.ts';
 import { calendarDay, poolDone } from '../../../src/core/systems/daily.ts';
-import { sinkOffer } from '../../../src/core/systems/shop.ts';
+import { productView, sinkOffer } from '../../../src/core/systems/shop.ts';
+import { PRODUCT_IDS, type ProductId } from '../../../src/content/products.ts';
 import type { GameState } from '../../../src/core/state.ts';
 
-/** Who plays: no ads, no purchases (the corridor's profile), or every ad placement as far as two sessions allow. */
-export type Profile = 'free' | 'ads';
-export const PROFILES: readonly Profile[] = ['free', 'ads'];
+/**
+ * Who plays: no ads, no purchases (the corridor's profile); every ad placement as far as two sessions allow; or the
+ * payer (M8-15): `ads`' ads plus the starter set, basket M every month and every pysanka into the sinks. No «Казна» (Q3).
+ */
+export type Profile = 'free' | 'ads' | 'payer';
+export const PROFILES: readonly Profile[] = ['free', 'ads', 'payer'];
 
-/** The bot never owns «Без реклами» (the payer profile is M8-15). */
+/** Whether the profile watches rewarded ads (the payer keeps ads on: it never buys «Без реклами» in this bot). */
+export const watchesAds = (p: Profile): boolean => p !== 'free';
+
+/** The bot never owns «Без реклами»: ads are the payer's worst case too (every ad on top of the purchases). */
 export const BOT_RIGHTS: AdRights = { noAds: false };
 
 /** Q6: the free bot's order of the sinks. */
 export const SINK_ORDER: readonly ShopSinkId[] = ['raidSlot', 'offlineHour', 'tailwind'];
 
-/** The sink the free bot buys now (null: it saves, or nothing is left to buy). */
-export function sinkChoice(s: GameState): ShopSinkId | null {
+/**
+ * The sink the bot buys now (null: it saves, or nothing is left to buy). By default it saves for the first item of the
+ * order it may still buy (free, ads); `spendAll` (the payer: money is no object, nothing is left unspent) takes the
+ * first item in the order it can pay for now, so an item it cannot afford yet never holds the pysanky back.
+ */
+export function sinkChoice(s: GameState, spendAll = false): ShopSinkId | null {
   for (const id of SINK_ORDER) {
     const offer = sinkOffer(s, id);
     if (offer.kind === 'ready') return id;
-    // Not enough pysanky for the first item still for sale: save for it.
-    if (offer.reason === 'pysanky') return null;
+    // Not enough pysanky for the first item still for sale: save for it (the payer goes on down the order).
+    if (offer.reason === 'pysanky' && !spendAll) return null;
   }
   return null;
 }
@@ -108,8 +119,45 @@ export const DAILY_CLAIMS: readonly Action[] = [
   { type: 'claimWeeklyChest' },
 ];
 
+const DAY_MS = 86_400_000;
+/** Basket M is bought once per game month, 30 days (SPEC §2.3: «кошик M щомісяця»). */
+export const BASKET_PERIOD_MS = 30 * DAY_MS;
+/** The basket the payer buys monthly (SPEC §2.3: «кошик M щомісяця»). */
+export const PAYER_BASKET: ProductId = 'basketM';
+
+/** A purchase token's hash, unique per product and time (the bot's stand-in for Play's SHA-256 of the token). */
+export function tokenOf(product: ProductId, at: number): string {
+  return `${String(PRODUCT_IDS.indexOf(product)).padStart(2, '0')}${at.toString(16).padStart(62, '0')}`;
+}
+
+/**
+ * What the payer buys at `now` (§4.5: the shop is in from the first session, nothing is pushed before the game's day 2,
+ * so the bot buys from day 2 — its worst case): the starter set once, while the shop offers it (`productView`), and
+ * basket M when a month has passed since the last one (`lastBasketAt`, null: none yet). Real `grantPurchase`, as the
+ * store's reconcile sends it (new, unacknowledged), then Play's rights.
+ */
+export function payerPurchases(s: GameState, now: number, lastBasketAt: number | null): Action[] {
+  if (!adsOpen(s)) return [];
+  const out: Action[] = [];
+  if (productView(s, 'starter').kind === 'offer')
+    out.push(
+      { type: 'grantPurchase', productId: 'starter', tokenHash: tokenOf('starter', now), acknowledged: false },
+      // Play's rights after the grants, as the store's `reconcile` sends them.
+      { type: 'setEntitlements', noAds: false, starter: true },
+    );
+  if (lastBasketAt === null || now - lastBasketAt >= BASKET_PERIOD_MS)
+    out.push({
+      type: 'grantPurchase',
+      productId: PAYER_BASKET,
+      tokenHash: tokenOf(PAYER_BASKET, now),
+      acknowledged: false,
+    });
+  return out;
+}
+
 /** Where the pysanky of an action came from (> 0) or went (< 0), for the report's ledger. */
-export type PysankyKey = 'calendar' | 'daily' | 'weekly' | 'raids' | 'quests' | 'ads' | ShopSinkId | 'other';
+export type PysankyKey =
+  'calendar' | 'daily' | 'weekly' | 'raids' | 'quests' | 'ads' | 'purchases' | ShopSinkId | 'other';
 export const PYSANKY_SOURCES: readonly PysankyKey[] = [
   'calendar',
   'daily',
@@ -117,6 +165,7 @@ export const PYSANKY_SOURCES: readonly PysankyKey[] = [
   'raids',
   'quests',
   'ads',
+  'purchases',
   'other',
 ];
 
@@ -138,6 +187,8 @@ export function pysankyKey(action: Action): PysankyKey {
       return 'quests';
     case 'adReward':
       return action.placement === 'raidDouble' ? 'raids' : 'ads';
+    case 'grantPurchase':
+      return 'purchases';
     case 'buySink':
       return action.id;
     default:

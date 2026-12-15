@@ -5,12 +5,22 @@
 // because a parallel `pnpm test` on a throttled laptop inflates it — M2-22 review).
 // Measurement levers (M5-10): `--legacy none|best|glory,glory,chest` (the tree), `--no-steward` («Господар» off),
 // `--no-waited` (skip the «якби чекав день» runs).
-// Profiles (M8-09, SPEC §2.3): `--profile free,ads` (default both) — both spend their pysanky on the sinks (Q6), ads
-// also watches every placement as far as two sessions a day allow; `--check` gates free's corridor and ads ≤ free / 1.5 per land, and 60 days of
+// Profiles (M8-09, M8-15, SPEC §2.3): `--profile free,ads,payer` (default all) — all spend their pysanky on the sinks (Q6), ads
+// also watches every placement as far as two sessions a day allow, payer adds the starter set and basket M monthly; `--check` gates free's corridor, ads ≤ free / 1.5 and payer ≤ free / 1.75 per land, and 60 days of
 // CPU per profile. Levers: `--no-daily` (no calendar/daily/weekly claims), `--no-sinks` (the bot keeps its pysanky).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { evaluate, evaluateAds, renderAds, renderCsv, renderMonetization, renderReport } from './lib/balance/report.ts';
+import {
+  evaluate,
+  evaluateAds,
+  evaluatePayer,
+  renderAds,
+  renderCsv,
+  renderMonetization,
+  renderPayer,
+  renderPysanky,
+  renderReport,
+} from './lib/balance/report.ts';
 import { PROFILES, type Profile } from './lib/balance/monetization-policy.ts';
 import { parseSeeds } from './lib/balance/seeds.ts';
 import { simulate, type SimOptions, type SimResult } from './lib/balance/sim.ts';
@@ -35,7 +45,7 @@ function arg(name: string): string | undefined {
 const check = process.argv.includes('--check');
 const days = Number(arg('--days') ?? DEFAULT_DAYS);
 const USAGE =
-  'usage: pnpm balance [--check] [--days N] [--seeds 1,2,3|1…12] [--profile free,ads] [--land1] [--legacy none|best|<ids>] [--no-steward] [--no-waited] [--no-daily] [--no-sinks]';
+  'usage: pnpm balance [--check] [--days N] [--seeds 1,2,3|1…12] [--profile free,ads,payer] [--land1] [--legacy none|best|<ids>] [--no-steward] [--no-waited] [--no-daily] [--no-sinks]';
 const resettle = !process.argv.includes('--land1');
 const isNode = (x: string): x is LegacyNodeId => (LEGACY_NODE_IDS as readonly string[]).includes(x);
 const legacyArg = arg('--legacy') ?? 'best';
@@ -69,6 +79,7 @@ const run = (profile: Profile): SimResult[] => seeds.map((seed) => simulate({ ..
 const byProfile = new Map<Profile, SimResult[]>(profiles.map((p) => [p, run(p)]));
 const free = byProfile.get('free') ?? [];
 const ads = byProfile.get('ads') ?? [];
+const payer = byProfile.get('payer') ?? [];
 const waited = new Map<number, SimResult>();
 if (resettle && free.length > 0 && !process.argv.includes('--no-waited'))
   for (const seed of seeds)
@@ -76,16 +87,24 @@ if (resettle && free.length > 0 && !process.argv.includes('--no-waited'))
 const freeChecks = evaluate(free);
 const adsSpeedup = free.length > 0 ? evaluateAds(free, ads) : [];
 const adsChecks = evaluate(ads);
-const checks = [...freeChecks, ...adsSpeedup.map((c) => ({ ...c, id: `[ads] ${c.id}` }))];
+const payerSpeedup = free.length > 0 ? evaluatePayer(free, payer) : [];
+const payerChecks = evaluate(payer);
+const checks = [
+  ...freeChecks,
+  ...adsSpeedup.map((c) => ({ ...c, id: `[ads] ${c.id}` })),
+  ...payerSpeedup.map((c) => ({ ...c, id: `[payer] ${c.id}` })),
+];
 const report =
   (free.length > 0 ? renderReport(free, freeChecks, undefined, waited) : '') +
   (ads.length > 0 ? renderAds(ads, adsSpeedup, adsChecks) : '') +
-  renderMonetization(byProfile);
+  (payer.length > 0 ? renderPayer(payer, payerSpeedup, payerChecks) : '') +
+  renderMonetization(byProfile) +
+  renderPysanky(byProfile);
 
 const dir = join('reports', 'balance', new Date().toISOString().slice(0, 10));
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'report.md'), report);
-writeFileSync(join(dir, 'metrics.csv'), renderCsv(free.length > 0 ? free : ads));
+writeFileSync(join(dir, 'metrics.csv'), renderCsv(free.length > 0 ? free : ads.length > 0 ? ads : payer));
 writeFileSync(join('reports', 'balance', 'latest.md'), report);
 
 const failed = checks.filter((c) => c.gate && !c.ok);
