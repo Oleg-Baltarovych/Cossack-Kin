@@ -6,8 +6,10 @@
 //    reload needs a real `ck.save_a`), `?store=<scenario>`; the page is reloaded to see what the save kept.
 // The web store mock's Play record is kept in the tab (`keptPlay`, `sessionStorage`, dev/test only): a reload meets
 // Play as a restart does — an unfinished purchase is delivered again, a PENDING one still waits. So a reload proves both
-// halves: Play's record (unfinished → finished) and the slot (a grant exactly once). `kill-before-save` kills the page's
-// slot writes (they throw) after the order, as a page dying in its write; `kill-before-finish` is the mock's own hang.
+// halves: Play's record (unfinished → finished) and the slot (a grant exactly once). `kill-before-save` here is a save
+// write that FAILS (the page's slot writes throw after the order), not a torn or hung write: the real kill model — a
+// write that never settles — is the unit suite's `storage.hang` («kill before the save», `store.test.ts`).
+// `kill-before-finish` is the mock's own hang in `finish`.
 import type { Locator, Page } from '@playwright/test';
 import { ADS } from '../../../src/content/monetization.ts';
 import { PRODUCTS } from '../../../src/content/products.ts';
@@ -352,6 +354,14 @@ const basket = PRODUCTS.basketS.grants[0].n;
 /** What the slots hold (the game the next boot would load). */
 const saved = async (page: Page): Promise<GameState | null> => newestSaved(await stored(page));
 
+/** What the slots hold, which must be a game (a «never saved» check on no slot at all would pass vacuously). */
+async function slot(page: Page): Promise<GameState> {
+  const s = await saved(page);
+  expect(s, 'the slots hold the seeded game').not.toBeNull();
+  if (s === null) throw new Error('no saved game');
+  return s;
+}
+
 /** Play's side of the tab's mock (`keptPlay`): what a restart's Play check will list. */
 const playRecord = async (page: Page): Promise<readonly StorePurchase[]> => {
   const text = await page.evaluate((key) => sessionStorage.getItem(key), MOCK_PLAY_KEY);
@@ -404,7 +414,7 @@ test.describe('M8-18 purchases, exactly once (AC 4)', () => {
     const waiting = await gameState(page);
     expect(waiting.currencies.pysanky).toBe(start);
     expect(waiting.purchases.granted).toHaveLength(0);
-    expect((await saved(page))?.purchases.granted ?? []).toHaveLength(0);
+    expect((await slot(page)).purchases.granted).toHaveLength(0);
 
     // The mock settles it a few seconds later (PENDING → PURCHASED): then, and only then, the grant.
     await expect(shop.locator('[data-said]')).toContainText('Куплено: Кошик писанок', { timeout: 15_000 });
@@ -463,7 +473,7 @@ test.describe('M8-18 purchases, exactly once (AC 4)', () => {
     expect(again.purchases.granted).toHaveLength(1);
   });
 
-  test('kill-before-save: paid, never saved — the restart delivers it again and grants it exactly once', async ({
+  test('kill-before-save (save write fails): paid, never saved — the restart delivers it again, grants it once', async ({
     page,
   }) => {
     await boot(page, fresh(), 'store=kill-before-save&ads=ready');
@@ -474,7 +484,7 @@ test.describe('M8-18 purchases, exactly once (AC 4)', () => {
     await expect(shop.locator('[data-said]')).toContainText('Куплено: Кошик писанок');
     // Granted in the dying page only: the slot never got it, and Play was never told it is finished.
     expect((await gameState(page)).currencies.pysanky - start).toBe(basket);
-    expect((await saved(page))?.purchases.granted ?? []).toHaveLength(0);
+    expect((await slot(page)).purchases.granted).toHaveLength(0);
     expect(await playRecord(page)).toMatchObject([{ productId: 'basketS', acknowledged: false }]);
 
     await restart(page);
@@ -577,6 +587,25 @@ test.describe('M8-18 rights come from Play only (AC 5)', () => {
     await boot(page, withCache(true), 'store=refund&ads=ready');
     await expect.poll(async () => (await gameState(page)).purchases.cache.noAds).toBe(false);
     await expect.poll(async () => (await saved(page))?.purchases.cache.noAds).toBe(false);
+    await expect(await calendarDouble(page)).toHaveText(/▶/u);
+  });
+
+  test('refund after a reload: «Без реклами» bought, Play takes it back — the next start removes the right', async ({
+    page,
+  }) => {
+    await boot(page, fresh(), 'store=refund&ads=ready');
+    const shop = await shopWithProducts(page);
+    await shop.locator('[data-buy="noAds"]').click();
+    await expect(shop.locator('[data-product="noAds"] [data-owned]')).toBeVisible();
+    await expect.poll(async () => (await saved(page))?.purchases.cache.noAds).toBe(true);
+    // Finished, then refunded: Play no longer lists it.
+    await expect.poll(async () => playRecord(page)).toEqual([]);
+
+    await restart(page);
+    await expect.poll(async () => (await gameState(page)).purchases.cache.noAds).toBe(false);
+    await expect.poll(async () => (await saved(page))?.purchases.cache.noAds).toBe(false);
+    // The grant stays in the history (a token pays once), the right is gone: the ad is back on the calendar ×2.
+    expect((await gameState(page)).purchases.granted).toHaveLength(1);
     await expect(await calendarDouble(page)).toHaveText(/▶/u);
   });
 
