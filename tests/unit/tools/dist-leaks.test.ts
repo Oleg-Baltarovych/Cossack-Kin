@@ -41,6 +41,17 @@ describe('findLeaks', () => {
       'window.__CK__ debug handle',
     ],
     ['overlay testid', 'e.dataset.testid="debug-overlay"', 'debug overlay'],
+    [
+      'analytics iap_completed',
+      'case`PurchaseGranted`:return[{name:`iap_completed`,props:{productId:e.productId}}]',
+      'mock analytics event name',
+    ],
+    [
+      'analytics pysanky_earned',
+      'n>0?[{name:"pysanky_earned",props:{source:e,count:n}}]:[]',
+      'mock analytics event name',
+    ],
+    ['analytics village_move', "{name:'village_move',props:t}", 'mock analytics event name'],
     ['source map', '//# sourceMappingURL=index-abc.js.map', 'source map reference'],
     ['eval call', 'x=eval(s)', 'eval call'],
     ['indirect eval', '(0,eval)(s)', 'eval call'],
@@ -64,6 +75,7 @@ describe('findLeaks', () => {
     ['tier as a property', 'tier:a(l,i),levelMax:50'],
     ['tier as a save key (M3-04 validator)', 'o=B(e,t,[`region`,`tier`,`startedAt`])'],
     ['unrelated strings', 'const a="frozen",b="overlay",c="seed";'],
+    ['an analytics-like name inside a longer string', 'const k="ui.pysanky_earned_total"'],
     // @capacitor/core's web CapacitorHttp (M8-07): an empty one only builds a form body.
     [
       'empty URLSearchParams (Capacitor form body)',

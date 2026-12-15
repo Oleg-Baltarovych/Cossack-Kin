@@ -167,7 +167,7 @@ export function calendarClaimable(s: GameState): boolean {
 /**
  * «Щоденна нагорода чекає» (SPEC §3.9): the start of the first local day after today with a calendar step to take —
  * the day the calendar opens, or tomorrow (a step stands until taken, so every day after has one). The timer of the
- * notification source `ui/dailyAlert.ts`, which M6 switches on (permission, ≤ 2 a day, quiet hours).
+ * notification source `ui/dailyAlert.ts` (off until M6). The calendar cycles for good, so there is always a next step.
  */
 export function calendarAlerts(s: GameState): readonly { readonly at: number }[] {
   const tz = s.settings.tzOffsetMin;

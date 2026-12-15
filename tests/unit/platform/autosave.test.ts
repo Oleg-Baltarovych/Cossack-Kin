@@ -144,6 +144,7 @@ describe('autosave on the M8 steps (M8-08, M8-16)', () => {
     { type: 'PurchaseGranted', productId: 'basketS', pysanky: 100 },
     { type: 'EntitlementsChanged', noAds: true, starter: false },
     { type: 'SinkBought', id: 'offlineHour', pysanky: 40, ducats: null },
+    { type: 'CosmeticSetBought', set: 'khortytsia', pysanky: 120 },
     { type: 'CalendarClaimed', step: 0, pysanky: 4 },
     { type: 'DailyClaimed', i: 0, id: 'daily.taps100', granted: [] },
     { type: 'WeeklyClaimed', i: 0, id: 'weekly.levels300' },

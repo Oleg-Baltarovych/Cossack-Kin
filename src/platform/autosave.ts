@@ -29,11 +29,13 @@ const IMPORTANT: ReadonlySet<GameEvent['type']> = new Set([
   // M8-08: the day-bound claims (haptics.ts) and a reroll paid in pysanky.
   ...DAY_CLAIMS,
   ...DAY_SPENDS,
-  // M8-16: a Play grant (store.ts awaits its own `writeNow` of the same state — one write, shared), pysanky spent, and
-  // what an ad bought beside its `AdRewarded`.
+  // M8-16: a Play grant (store.ts awaits its own `writeNow` of the same state — one write, shared), pysanky spent (every
+  // `spendPysanky` caller's event: `DailyRerolled` above, `SinkBought`, `CosmeticSetBought`), and what an ad bought
+  // beside its `AdRewarded`.
   'PurchaseGranted',
   'EntitlementsChanged',
   'SinkBought',
+  'CosmeticSetBought',
   'RaidHurried',
   'FairStarted',
 ]);

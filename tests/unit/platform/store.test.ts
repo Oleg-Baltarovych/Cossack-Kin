@@ -59,7 +59,13 @@ interface Session {
 async function session(
   storage: StorageService,
   service: StoreService,
-  opts: { enabled?: boolean; retryMs?: readonly number[]; autosave?: boolean } = {},
+  opts: {
+    enabled?: boolean;
+    retryMs?: readonly number[];
+    autosave?: boolean;
+    /** Runs between the grant and the protocol's own write (through the `heard` hook of a «Без реклами» grant). */
+    between?: (store: GameStore) => void;
+  } = {},
 ): Promise<Session> {
   const boot = await bootGame(storage, fresh);
   if (boot === null || 'kind' in boot) throw new Error('boot failed');
@@ -78,7 +84,10 @@ async function session(
     service,
     now,
     hash,
-    heard: live.heard,
+    heard: (noAds) => {
+      live.heard(noAds);
+      opts.between?.(store);
+    },
     retryMs: opts.retryMs ?? [],
   });
   return { store, saver, purchases, granted, live };
@@ -116,7 +125,9 @@ describe('startPurchases: grant → save → finish (ADR 021)', () => {
     expect(pysanky(again)).toBe(100);
   });
 
-  it('with autosave running (PurchaseGranted is IMPORTANT, M8-16): still one write, and it lands before finish', async () => {
+  // A real saver (bootGame → createSaver) over a storage that logs every `save`: autosave's write on `PurchaseGranted`
+  // and the protocol's awaited `writeNow` of the same state object are one storage write.
+  it('with autosave running (PurchaseGranted is IMPORTANT, M8-16): exactly one storage write, before finish', async () => {
     const storage = killable(memoryStorage());
     const play = mockPlay();
     const s = await session(storage, logged(mockStore('ok', play), storage.log), { autosave: true });
@@ -124,6 +135,19 @@ describe('startPurchases: grant → save → finish (ADR 021)', () => {
     await s.purchases.idle();
     expect(pysanky(s)).toBe(100);
     expect(storage.log).toEqual(['saved', 'finish:basketS']);
+  });
+
+  it('with autosave running, a tick between the grant and the protocol write: two writes, then finish', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('ok', play), storage.log), {
+      autosave: true,
+      between: (store) => store.tick(NOW + 60_000),
+    });
+    expect(await s.purchases.buy('noAds')).toBe('sent');
+    await s.purchases.idle();
+    expect(storage.log).toEqual(['saved', 'saved', 'finish:noAds']);
+    expect(play.purchases[0]?.acknowledged).toBe(true);
   });
 
   it('with autosave running, a write that never lands still never finishes (kill before the save)', async () => {

@@ -31,7 +31,7 @@ describe('trackedOf', () => {
     ]);
   });
 
-  it('everything else (another beat, a purchase, nets, raids) tracks nothing in M5', () => {
+  it('a beat that is no Bloom and grants nothing, a building bought, a net back and a replaced state track nothing', () => {
     const events: GameEvent[] = [
       { type: 'StoryBeatReached', id: 'khortytsia.shore', granted: null },
       { type: 'BuildingUpgraded', id: 'field', from: 1, to: 2 },
