@@ -210,7 +210,8 @@ export function startPurchases(d: PurchaseDeps): Purchases {
  * `off`: no Play (the web build). Scripted (dev/test): `ok`; `pending` (PURCHASED after `MockPlay.settle`); `fail` —
  * the first order, Play check and finish each fail once; `refund` — Play takes a purchase back once it is finished;
  * `kill-before-finish` — the first finish never answers (the page died there); `kill-before-save` — Play as `ok`,
- * the page dies in the save write (the harness's storage: a unit test hangs it, M8-18 reloads).
+ * the page dies in the save write (the harness's storage: a unit test hangs it; e2e makes the page's slot writes throw,
+ * then reloads — `keptPlay` delivers it again, M8-18).
  */
 export type StoreMode = 'off' | 'ok' | 'pending' | 'fail' | 'refund' | 'kill-before-save' | 'kill-before-finish';
 
@@ -221,7 +222,10 @@ interface MockPurchase {
   acknowledged: boolean;
 }
 
-/** Play's side of the mock: its purchases outlive a «killed» page (one record across sessions). */
+/**
+ * Play's side of the mock: its purchases outlive a «killed» page — one record across sessions (`mockPlay`), or across
+ * reloads of a dev/test tab (`keptPlay`).
+ */
 export interface MockPlay {
   readonly purchases: MockPurchase[];
   /** PENDING → PURCHASED, reported to the listening stores. */
@@ -233,22 +237,28 @@ interface PlaySide extends MockPlay {
   /** The calls that have failed once (`fail`, `kill-before-finish`). */
   readonly tried: Set<string>;
   n: number;
+  /** Writes the record where it outlives the page (`keptPlay`); nothing for `mockPlay`. */
+  readonly keep: () => void;
 }
 
 const report = (play: PlaySide, p: MockPurchase): void => {
   for (const l of play.listeners) l({ ...p });
 };
 
-export function mockPlay(): MockPlay {
+export function mockPlay(keep: (play: MockRecord) => void = () => undefined): MockPlay {
   const play: PlaySide = {
     purchases: [],
     listeners: new Set(),
     tried: new Set(),
     n: 0,
+    keep: () => {
+      keep(play);
+    },
     settle: () => {
       for (const p of play.purchases)
         if (p.pending) {
           p.pending = false;
+          play.keep();
           report(play, p);
         }
     },
@@ -256,8 +266,68 @@ export function mockPlay(): MockPlay {
   return play;
 }
 
+/** Play's purchases and the mock's script state (failed-once calls, the token counter); `keptPlay` adds its mode. */
+interface MockRecord {
+  readonly purchases: readonly MockPurchase[];
+  readonly tried: ReadonlySet<string>;
+  readonly n: number;
+}
+
+/** The tab's key of `keptPlay` (dev/test only: `check:dist` fails on it in `dist/`). */
+export const MOCK_PLAY_KEY = 'ck.debug.mockPlay';
+
+/** The number of a mock token (`mock-token-N`), 0 for any other. */
+const tokenNumber = (token: string): number => Number(/^mock-token-(\d+)$/u.exec(token)?.[1] ?? 0);
+
+const isPurchase = (x: unknown): x is MockPurchase => {
+  if (typeof x !== 'object' || x === null) return false;
+  const p = x as Partial<Record<keyof MockPurchase, unknown>>;
+  return (
+    PRODUCT_IDS.some((id) => id === p.productId) &&
+    typeof p.token === 'string' &&
+    typeof p.pending === 'boolean' &&
+    typeof p.acknowledged === 'boolean'
+  );
+};
+
+/**
+ * Dev/test (M8-18): the mock Play kept in the tab's `sessionStorage`, so a reload meets Play as a restart would — an
+ * unfinished purchase is delivered again, a PENDING one still waits, a failed-once call stays answered. The record
+ * belongs to one `?store=` mode: one kept for another mode (a manual `ok` run before a `refund` one) is an empty Play,
+ * as is a record that cannot be read; a storage that throws leaves the record in memory. Only `storeService` under
+ * `__CK_DEBUG__` builds one (never in production).
+ */
+export function keptPlay(tab: Pick<Storage, 'getItem' | 'setItem'>, mode: StoreMode): MockPlay {
+  const play = mockPlay((r) => {
+    try {
+      tab.setItem(MOCK_PLAY_KEY, JSON.stringify({ mode, purchases: r.purchases, tried: [...r.tried], n: r.n }));
+    } catch {
+      // A blocked storage: this page's Play is memory only.
+    }
+  }) as PlaySide;
+  try {
+    const raw: unknown = JSON.parse(tab.getItem(MOCK_PLAY_KEY) ?? 'null');
+    if (typeof raw !== 'object' || raw === null) return play;
+    const r = raw as Partial<Record<keyof MockRecord | 'mode', unknown>>;
+    if (r.mode !== mode || !Array.isArray(r.purchases) || !r.purchases.every(isPurchase)) return play;
+    play.purchases.push(...r.purchases);
+    if (Array.isArray(r.tried)) for (const t of r.tried) if (typeof t === 'string') play.tried.add(t);
+    // Never below a token already held: a stale counter must not mint a duplicate.
+    const kept = typeof r.n === 'number' && Number.isInteger(r.n) ? r.n : 0;
+    play.n = Math.max(kept, ...play.purchases.map((p) => tokenNumber(p.token)));
+  } catch {
+    // Broken text or a blocked storage: an empty Play.
+  }
+  return play;
+}
+
 /** The mock's first `what` call in a failing mode: true once (then it behaves). */
-const once = (play: PlaySide, what: string): boolean => !play.tried.has(what) && Boolean(play.tried.add(what));
+const once = (play: PlaySide, what: string): boolean => {
+  if (play.tried.has(what)) return false;
+  play.tried.add(what);
+  play.keep();
+  return true;
+};
 
 /** The web store: `off` whatever it is given in production (Q4). `later` settles a PENDING one (dev/test pages). */
 export function mockStore(given: StoreMode, record: MockPlay, later?: (settle: () => void) => void): StoreService {
@@ -265,6 +335,8 @@ export function mockStore(given: StoreMode, record: MockPlay, later?: (settle: (
   // The cast: `mockPlay` builds every record with its side.
   const play = record as PlaySide;
   const fails = (what: string): boolean => mode === 'fail' && once(play, what);
+  // A PENDING purchase met at the start (a reload, `keptPlay`) settles later in this page.
+  if (mode === 'pending' && play.purchases.some((p) => p.pending)) later?.(play.settle);
   return {
     available: mode !== 'off',
     // The mock's «price» is a word: no price of ours anywhere in src (SPEC §4.4).
@@ -281,6 +353,7 @@ export function mockStore(given: StoreMode, record: MockPlay, later?: (settle: (
         acknowledged: false,
       };
       play.purchases.push(p);
+      play.keep();
       report(play, p);
       if (p.pending) later?.(play.settle);
       return Promise.resolve('sent');
@@ -292,6 +365,7 @@ export function mockStore(given: StoreMode, record: MockPlay, later?: (settle: (
       held.acknowledged = true;
       const gone = PRODUCTS[held.productId].type === 'consumable' || mode === 'refund';
       if (gone) play.purchases.splice(play.purchases.indexOf(held), 1);
+      play.keep();
       return Promise.resolve(true);
     },
     onPurchase: (l) => {
@@ -304,7 +378,10 @@ export function mockStore(given: StoreMode, record: MockPlay, later?: (settle: (
 /** Waits before a dev page's PENDING purchase turns PURCHASED (ms). */
 const PENDING_MS = 3_000;
 
-/** The running game's store: Play on native (its lazy chunk; a failed load → no Play), else the web mock. */
+/**
+ * The running game's store: Play on native (its lazy chunk; a failed load → no Play), else the web mock — in dev/test
+ * kept in the tab across reloads (`keptPlay`), so e2e meets Play's redelivery at the next start.
+ */
 export async function storeService(mode: StoreMode, native: boolean): Promise<StoreService> {
   if (native)
     try {
@@ -312,5 +389,19 @@ export async function storeService(mode: StoreMode, native: boolean): Promise<St
     } catch (error) {
       console.error('billing failed to load', error);
     }
-  return mockStore(native ? 'off' : mode, mockPlay(), (settle) => setTimeout(settle, PENDING_MS));
+  return mockStore(native ? 'off' : mode, __CK_DEBUG__ && !native ? tabPlay(mode) : mockPlay(), (settle) =>
+    setTimeout(settle, PENDING_MS),
+  );
+}
+
+/** Dev/test: `keptPlay` over the tab's `sessionStorage`; a tab whose storage cannot even be touched → memory only. */
+function tabPlay(mode: StoreMode): MockPlay {
+  let tab: Storage;
+  try {
+    // Reading the global itself throws a SecurityError in a sandboxed iframe or with storage blocked.
+    tab = sessionStorage;
+  } catch {
+    return mockPlay();
+  }
+  return keptPlay(tab, mode);
 }

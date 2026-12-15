@@ -56,6 +56,8 @@ export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
   // window.__CK__ (render stats) and window.__CK_GAME__ (game state for e2e, M1-18).
   ['window.__CK__ debug handle', /__CK(?:_GAME)?__/g],
   ['debug overlay', /debug-overlay/g],
+  // The mock Play kept in the tab across reloads (platform/store.ts `keptPlay`, M8-18): dev/test only.
+  ['mock Play record key', /ck\.debug\.mockPlay/g],
   // The mock analytics (platform/analytics.ts, M5-18/M8-16) is a dev/test-only lazy chunk until the M9 SDK: an event
   // name as a quoted string in dist/ means `trackedOf` was bundled into production.
   [

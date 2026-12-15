@@ -10,10 +10,13 @@ import { startAutosave } from '../../../src/platform/autosave.ts';
 import { bootGame, type Saver } from '../../../src/platform/saves.ts';
 import { memoryStorage, type StorageService } from '../../../src/platform/storage.ts';
 import {
+  keptPlay,
+  MOCK_PLAY_KEY,
   mockPlay,
   mockStore,
   sha256Hex,
   startPurchases,
+  storeService,
   type Purchases,
   type StoreMode,
   type StorePurchase,
@@ -508,6 +511,154 @@ describe('mockStore modes', () => {
     expect(await off.order('noAds')).toBe('failed');
     const s = await session(memoryStorage(), off);
     expect(await s.purchases.reconcile()).toBe('none');
+  });
+});
+
+describe('keptPlay: the dev/test mock Play outlives a reload (M8-18)', () => {
+  /** `sessionStorage` as a page sees it: one tab's record, across reloads. */
+  function tabSession(): Pick<Storage, 'getItem' | 'setItem'> & { readonly keys: Map<string, string> } {
+    const keys = new Map<string, string>();
+    return {
+      keys,
+      getItem: (k) => keys.get(k) ?? null,
+      setItem: (k, v) => {
+        keys.set(k, v);
+      },
+    };
+  }
+
+  it('kill before finish: the reloaded page finds the purchase unfinished, finishes it, grants nothing more', async () => {
+    const storage = killable(memoryStorage());
+    const tab = tabSession();
+    const s = await session(storage, mockStore('kill-before-finish', keptPlay(tab, 'kill-before-finish')));
+    await s.purchases.buy('basketS');
+    await settle();
+    expect(s.granted).toHaveLength(1);
+    // A reload: a new page, a new record read from the tab.
+    const play = keptPlay(tab, 'kill-before-finish');
+    expect(play.purchases).toMatchObject([{ productId: 'basketS', acknowledged: false }]);
+    const next = await session(storage, mockStore('kill-before-finish', play));
+    expect(await next.purchases.reconcile()).toBe('checked');
+    expect(next.granted).toEqual([]);
+    expect(pysanky(next)).toBe(100);
+    // Finished: the consumed basket is gone from Play, in the tab too.
+    expect(play.purchases).toEqual([]);
+    expect(keptPlay(tab, 'kill-before-finish').purchases).toEqual([]);
+  });
+
+  it('kill before the save: the reloaded page grants the paid purchase exactly once and finishes it', async () => {
+    const storage = killable(memoryStorage());
+    const tab = tabSession();
+    const s = await session(storage, mockStore('kill-before-save', keptPlay(tab, 'kill-before-save')));
+    storage.hang = true;
+    await s.purchases.buy('basketL');
+    await settle();
+    storage.hang = false;
+    const next = await session(storage, mockStore('kill-before-save', keptPlay(tab, 'kill-before-save')));
+    expect(pysanky(next)).toBe(0);
+    expect(await next.purchases.reconcile()).toBe('checked');
+    expect(next.granted).toHaveLength(1);
+    expect(pysanky(next)).toBe(1200);
+    const third = await session(storage, mockStore('kill-before-save', keptPlay(tab, 'kill-before-save')));
+    expect(await third.purchases.reconcile()).toBe('checked');
+    expect(third.granted).toEqual([]);
+    expect(pysanky(third)).toBe(1200);
+    expect(keptPlay(tab, 'kill-before-save').purchases).toEqual([]);
+  });
+
+  it('pending: still pending after a reload, settles in the new page (its timer re-armed), granted once', async () => {
+    const storage = killable(memoryStorage());
+    const tab = tabSession();
+    const s = await session(
+      storage,
+      mockStore('pending', keptPlay(tab, 'pending'), () => undefined),
+    );
+    await s.purchases.buy('starter');
+    await s.purchases.idle();
+    expect(s.granted).toEqual([]);
+    const timers: (() => void)[] = [];
+    const next = await session(
+      storage,
+      mockStore('pending', keptPlay(tab, 'pending'), (settleIt) => timers.push(settleIt)),
+    );
+    expect(timers).toHaveLength(1);
+    expect(await next.purchases.reconcile()).toBe('checked');
+    expect(next.granted).toEqual([]);
+    timers[0]?.();
+    await next.purchases.idle();
+    expect(next.granted).toHaveLength(1);
+    expect(pysanky(next)).toBe(300);
+    expect(keptPlay(tab, 'pending').purchases).toMatchObject([
+      { productId: 'starter', pending: false, acknowledged: true },
+    ]);
+  });
+
+  it('a mode that failed once stays answered after a reload; tokens never repeat', async () => {
+    const tab = tabSession();
+    const first = mockStore('fail', keptPlay(tab, 'fail'));
+    expect(await first.order('basketS')).toBe('failed');
+    expect(await first.order('basketS')).toBe('sent');
+    const second = mockStore('fail', keptPlay(tab, 'fail'));
+    expect(await second.order('basketM')).toBe('sent');
+    const tokens = keptPlay(tab, 'fail').purchases.map((p) => p.token);
+    expect(tokens).toHaveLength(2);
+    expect(new Set(tokens).size).toBe(2);
+  });
+
+  it('a record kept for another ?store= mode is an empty Play (a manual ok run never leaks into refund)', async () => {
+    const tab = tabSession();
+    await mockStore('ok', keptPlay(tab, 'ok')).order('noAds');
+    expect(keptPlay(tab, 'ok').purchases).toHaveLength(1);
+    expect(keptPlay(tab, 'refund').purchases).toEqual([]);
+    expect(await mockStore('refund', keptPlay(tab, 'refund')).owned()).toEqual([]);
+  });
+
+  it('a stale counter never mints a token Play already holds', async () => {
+    const tab = tabSession();
+    const held = { productId: 'basketS', token: 'mock-token-3', pending: false, acknowledged: false };
+    tab.setItem(MOCK_PLAY_KEY, JSON.stringify({ mode: 'ok', purchases: [held], tried: [], n: 2 }));
+    const play = keptPlay(tab, 'ok');
+    await mockStore('ok', play).order('basketM');
+    const tokens = play.purchases.map((p) => p.token);
+    expect(tokens).toHaveLength(2);
+    expect(new Set(tokens).size).toBe(2);
+  });
+
+  it('storeService: a tab whose sessionStorage cannot be touched still gets a working mock (memory only)', async () => {
+    const was = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    try {
+      const service = await storeService('ok', false);
+      expect(await service.order('basketS')).toBe('sent');
+      expect(await service.owned()).toHaveLength(1);
+    } finally {
+      if (was) Object.defineProperty(globalThis, 'sessionStorage', was);
+      else Reflect.deleteProperty(globalThis, 'sessionStorage');
+    }
+  });
+
+  it('a missing, broken or foreign record is an empty Play; a storage that throws is memory only', async () => {
+    for (const text of [null, '{', '{"purchases":[{"productId":"gold","token":"x"}]}', '[]']) {
+      const tab = tabSession();
+      if (text !== null) tab.setItem(MOCK_PLAY_KEY, text);
+      expect(keptPlay(tab, 'ok').purchases).toEqual([]);
+    }
+    const blocked: Pick<Storage, 'getItem' | 'setItem'> = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    const play = keptPlay(blocked, 'ok');
+    expect(await mockStore('ok', play).order('noAds')).toBe('sent');
+    expect(play.purchases).toHaveLength(1);
   });
 });
 

@@ -52,6 +52,7 @@ describe('findLeaks', () => {
       'mock analytics event name',
     ],
     ['analytics village_move', "{name:'village_move',props:t}", 'mock analytics event name'],
+    ['mock Play kept in the tab', 'sessionStorage.getItem(`ck.debug.mockPlay`)', 'mock Play record key'],
     ['source map', '//# sourceMappingURL=index-abc.js.map', 'source map reference'],
     ['eval call', 'x=eval(s)', 'eval call'],
     ['indirect eval', '(0,eval)(s)', 'eval call'],
