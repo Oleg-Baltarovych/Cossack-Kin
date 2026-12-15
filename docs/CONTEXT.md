@@ -10,7 +10,7 @@
 - **Budgets:** prod start 472 765 B after M8-19 (`save-gate` 23 294, `save-migrations` 6 716; `playStore` 163 KB native only); save code lazy since M8-04 (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, M8 aim ≤ 487 000. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Land-2 days session-quantized (±0.5 d); bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17: owner's Play/AdMob setup); plan `docs/plans/2026-12-10-m8-monetization.md` (ADR 021–024, save v8).
-- **M7 (audio) in progress:** plan `docs/plans/2026-12-15-m7-audio.md` (approved, Q1–Q12 defaults); then the rest of M6. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
+- **M7 (audio) in progress:** plan `docs/plans/2026-12-15-m7-audio.md` (01–02 done); then M6 rest. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -36,7 +36,7 @@ src/
              debug only), back, transfer + refusedSave (lazy), ads (`AdsService`, `MockAds`, runtime web/native pick),
              admob + admobNative (lazy, native only: UMP → init → load, offer watcher), store (lazy: `StoreService`,
              MockStore `?store=`, grant → save → finish, `reconcile`) + playStore (lazy, native only)
-  audio/     empty until M7
+  audio/     config.ts (numbers), dsp/ (pure: noise, KS, ramp, IR, perc, wav)
   i18n/      index.ts (t, formatBig, formatDuration, `loadLang`, `addStrings`), lands.ts (`loadLandStrings`), locales/{uk,en}.json,
              settings.*, area tables `<area>.{uk,en}.json` via areas/{raids,culture,about,prestige,land.velykyi-luh,daily,shop}.ts
 assets-src/  palettes/master.json (+ land palettes `<land>.json`) · gen/lib (recipes, `sich-material.ts`) · gen/<atlas>/ generators
@@ -82,7 +82,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Lands & save v6 (019, built M5):** `village` a union by land id (own building ids, mechanic `wind` | `nets`); completed lands = the lands before the current one; nets: water = pure `(seed, 30-min slot)`, catch and ducats fixed at `setNets`, `until` a breakpoint, catch moves only on the haul; land strings and layout lazy.
 - **Lazy action groups (020, built M5-08b):** one skeleton `applyWith(state, now, type, act)`; `applyAction` (start), `applyPrestige`/`applyNets`/`applyRaids`/`applyCulture` (M8-02) outside the start; `store.run(apply, now)`; lazy UI imports its group's reducer, bot/debug/tests use `applyAny` (`core/action-groups.ts`); no registry; import-guard test.
 - **Ads & billing (021, M8):** Capacitor 8, AdMob 8.x, cdv-purchase 13.20 (PBL 9); native adapters lazy, web prod mocks `off`; UMP before first load (not S1, not `noAds`); `reconcile()`: unfinished purchases → grant → awaited save → finish, then entitlements; ads' `noAds` = Play's answer (cache only without one); prices only from Play. **Save v7 (022):** calendar, daily/weekly (count goals, carry), sparse ad caps, `fairUntil` (outside `steadyModifiers`), shop, purchases cache, `RaidRoll.hurries`; no «+1 raid slot» legacy node ever. **v8:** `ads.at` per placement. **Save decode in boot chunks (023):** gate + decode + `chooseSave` → `save-gate`, migrations → `save-migrations`, loaded only with a non-empty slot; core sync (`chain` arg); chunk failure → `unavailable`, never fresh. **Refused save (024):** kept in `ck.save_refused_*` (one `_prev`), never overwritten; no readable slot → lazy «Збереження не відкривається».
-- Audio (025, refines 005): JS Karplus–Strong note buffers + live nodes; lazy `audio` chunk on first gesture; reads events only.
+- Audio (025, refines 005): JS Karplus–Strong note cache + live nodes; lazy `audio` chunk on 1st gesture; read-only.
 - Quests (SPEC §3.10): chain «Наказ кошового» + chores (M2); daily/weekly + 7-day calendar (M8-05): the day/week rolls over only in `advance`/`applyOffline` (monotone, bases at the period start), picks need the system ready and room left (tiers, ranks, hero levels), claims/views lazy (`applyDaily`). Ads (M8-06): offer = grant (one `place` step); `noAds` proof vs the platform's live rights, never the save cache. Shop (M8-10/12): a token hash grants once; slot 3 and offline ranks (source `shop`, fold ≤ 24 h, the sources row «Стеля») read `shop.owned`; «Дарунок» lives in «Крамниця»; the web build (no store) shows one line there and no «Покупки» in Settings; one reminder: the starter mention on the menu entry after the first move, once a session. Names: «Козацький хутір» / «Cossack Kin»; applicationId `com.cossackkin.game`.
 
 ## 5. Conventions
