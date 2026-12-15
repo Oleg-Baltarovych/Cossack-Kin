@@ -140,6 +140,8 @@
   "ui.calendar.have": "Писанок у тебе: {count}",
   "ui.calendar.gain": "+{n}",
   "ui.calendar.closed": "Календар відкриється завтра: заходь щодня по писанки.",
+  "ui.calendar.notify.title": "Щоденна нагорода чекає",
+  "ui.calendar.notify.body": "Писанки дня — у «Календарі»",
   "ui.calendar.days": "Сім днів",
   "ui.calendar.day": "День {n}",
   "ui.calendar.claimed": "Взято",

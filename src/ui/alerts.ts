@@ -1,6 +1,7 @@
 // The notification sources (platform/notifications.ts, M3-16, M5-18): each core timer list with its text in the
 // player's language. «Загін повернувся» reads the start table; «сіть повна» the land table of the nets (`netAlerts` is
-// empty outside such a land, and every way into one waits for its table — i18n/lands.ts).
+// empty outside such a land, and every way into one waits for its table — i18n/lands.ts). «Щоденна нагорода чекає» is
+// defined in `dailyAlert.ts` and stays out of this list until M6 switches it on (M8-16).
 import { RAIDS } from '../content/raids.ts';
 import { NETS } from '../content/villages/velykyi-luh.ts';
 import { raidAlerts } from '../core/raid-selectors.ts';

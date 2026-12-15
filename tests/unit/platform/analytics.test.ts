@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
+import { SINKS } from '../../../src/content/monetization.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
@@ -38,6 +39,157 @@ describe('trackedOf', () => {
       { type: 'StateReplaced' },
     ];
     expect(trackedOf(events, state)).toEqual([]);
+  });
+});
+
+describe('trackedOf: the M8 events of SPEC §13 (M8-16)', () => {
+  const pysanky = (amount: number) => ({ currency: 'pysanky', amount }) as const;
+  const ducats = { currency: 'ducats', amount: Big.from(500) } as const;
+
+  it('ads: a watched reward is ad_rewarded, a «Без реклами» one ad_reward_skipped_noads — by placement only', () => {
+    expect(
+      trackedOf(
+        [
+          { type: 'AdRewarded', placement: 'fair', proof: 'rewarded' },
+          { type: 'AdRewarded', placement: 'return', proof: 'noAds' },
+        ],
+        state,
+      ),
+    ).toEqual([
+      { name: 'ad_rewarded', props: { placement: 'fair' } },
+      { name: 'ad_reward_skipped_noads', props: { placement: 'return' } },
+    ]);
+  });
+
+  it('the calendar is daily_claim (its step) and pysanky_earned from the calendar', () => {
+    expect(trackedOf([{ type: 'CalendarClaimed', step: 2, pysanky: 6 }], state)).toEqual([
+      { name: 'daily_claim', props: { step: 2 } },
+      { name: 'pysanky_earned', props: { source: 'calendar', count: 6 } },
+    ]);
+  });
+
+  it('quest_claim (id, kind) for the chain, the daily and the weekly quests; pysanky only when some were granted', () => {
+    const events: GameEvent[] = [
+      { type: 'QuestClaimed', kind: 'chain', id: 'khortytsia.field1', granted: { currency: 'pysanky', amount: 5 } },
+      { type: 'DailyClaimed', i: 0, id: 'daily.taps100', granted: [ducats, pysanky(3)] },
+      { type: 'WeeklyClaimed', i: 1, id: 'weekly.levels300' },
+      { type: 'QuestClaimed', kind: 'chore', id: 'chore.taps50', granted: null },
+    ];
+    expect(trackedOf(events, state)).toEqual([
+      { name: 'quest_claim', props: { id: 'khortytsia.field1', kind: 'chain' } },
+      { name: 'pysanky_earned', props: { source: 'quest', count: 5 } },
+      { name: 'quest_claim', props: { id: 'daily.taps100', kind: 'daily' } },
+      { name: 'pysanky_earned', props: { source: 'daily', count: 3 } },
+      { name: 'quest_claim', props: { id: 'weekly.levels300', kind: 'weekly' } },
+      { name: 'quest_claim', props: { id: 'chore.taps50', kind: 'chore' } },
+    ]);
+  });
+
+  it('pysanky_earned names every other source: bonus, chest, its double, the calendar double, the gift, a raid, a beat', () => {
+    const events: GameEvent[] = [
+      { type: 'DailyBonusClaimed', granted: [pysanky(4)] },
+      { type: 'WeeklyChestOpened', granted: [pysanky(10), ducats] },
+      { type: 'WeeklyChestDoubled', granted: [pysanky(10)] },
+      { type: 'CalendarDoubled', step: 1, pysanky: 4 },
+      { type: 'GiftReceived', pysanky: 5 },
+      {
+        type: 'RaidClaimed',
+        slot: 0,
+        tier: 'm5',
+        region: 'samara',
+        success: true,
+        granted: { ducats: Big.from(1), glory: Big.from(1), pysanky: 2 },
+        relic: null,
+      },
+      { type: 'StoryBeatReached', id: 'khortytsia.shore', granted: pysanky(7) },
+      { type: 'DailyBonusClaimed', granted: [ducats] },
+    ];
+    expect(trackedOf(events, state)).toEqual([
+      { name: 'pysanky_earned', props: { source: 'dailyBonus', count: 4 } },
+      { name: 'pysanky_earned', props: { source: 'weeklyChest', count: 10 } },
+      { name: 'pysanky_earned', props: { source: 'weeklyDouble', count: 10 } },
+      { name: 'pysanky_earned', props: { source: 'calendarDouble', count: 4 } },
+      { name: 'pysanky_earned', props: { source: 'gift', count: 5 } },
+      { name: 'pysanky_earned', props: { source: 'raid', count: 2 } },
+      { name: 'pysanky_earned', props: { source: 'story', count: 7 } },
+    ]);
+  });
+
+  it('a Play grant is iap_completed (productId only) + pysanky_earned from the purchase; a held product earns none', () => {
+    expect(
+      trackedOf(
+        [
+          { type: 'PurchaseGranted', productId: 'basketM', pysanky: 600 },
+          { type: 'PurchaseGranted', productId: 'noAds', pysanky: 0 },
+        ],
+        state,
+      ),
+    ).toEqual([
+      { name: 'iap_completed', props: { productId: 'basketM' } },
+      { name: 'pysanky_earned', props: { source: 'purchase', count: 600 } },
+      { name: 'iap_completed', props: { productId: 'noAds' } },
+    ]);
+  });
+
+  it('pysanky_spent (sink, count): a shop sink, a cosmetic set, a reroll paid in pysanky — not one an ad paid', () => {
+    expect(
+      trackedOf(
+        [
+          { type: 'SinkBought', id: 'tailwind', pysanky: 30, ducats: Big.from(9) },
+          { type: 'CosmeticSetBought', set: 'khortytsia', pysanky: 120 },
+          { type: 'DailyRerolled', i: 0, from: 'daily.taps100', to: 'daily.levels50' },
+        ],
+        state,
+      ),
+    ).toEqual([
+      { name: 'pysanky_spent', props: { sink: 'tailwind', count: 30 } },
+      { name: 'pysanky_spent', props: { sink: 'cosmetic', count: 120 } },
+      { name: 'pysanky_spent', props: { sink: 'reroll', count: SINKS.reroll.limit.price } },
+    ]);
+    expect(
+      trackedOf(
+        [
+          { type: 'DailyRerolled', i: 0, from: 'daily.taps100', to: 'daily.levels50' },
+          { type: 'AdRewarded', placement: 'dailyReroll', proof: 'rewarded' },
+        ],
+        state,
+      ),
+    ).toEqual([{ name: 'ad_rewarded', props: { placement: 'dailyReroll' } }]);
+  });
+
+  it('no props carry money, a token, an order id or anything personal: only §13 keys, plain strings and counts', () => {
+    const all: GameEvent[] = [
+      { type: 'AdRewarded', placement: 'gift', proof: 'rewarded' },
+      { type: 'AdRewarded', placement: 'gift', proof: 'noAds' },
+      { type: 'GiftReceived', pysanky: 5 },
+      { type: 'CalendarClaimed', step: 0, pysanky: 4 },
+      { type: 'DailyClaimed', i: 0, id: 'daily.taps100', granted: [pysanky(3)] },
+      { type: 'PurchaseGranted', productId: 'starter', pysanky: 300 },
+      { type: 'EntitlementsChanged', noAds: true, starter: true },
+      { type: 'SinkBought', id: 'offlineHour', pysanky: 40, ducats: null },
+      { type: 'CosmeticSetBought', set: 'khortytsia', pysanky: 120 },
+      { type: 'DailyRerolled', i: 0, from: 'daily.taps100', to: 'daily.levels50' },
+    ];
+    const tracked = trackedOf(all, state);
+    expect(new Set(tracked.map((e) => e.name))).toEqual(
+      new Set([
+        'ad_rewarded',
+        'ad_reward_skipped_noads',
+        'pysanky_earned',
+        'daily_claim',
+        'quest_claim',
+        'iap_completed',
+        'pysanky_spent',
+      ]),
+    );
+    const ALLOWED = new Set(['placement', 'source', 'count', 'step', 'id', 'kind', 'productId', 'sink']);
+    for (const e of tracked) {
+      for (const [key, value] of Object.entries(e.props)) {
+        expect(ALLOWED.has(key), `${e.name}.${key}`).toBe(true);
+        expect(['string', 'number'], `${e.name}.${key}`).toContain(typeof value);
+      }
+      expect(JSON.stringify(e.props)).not.toMatch(/token|order|price|amount|ducat|glory|currency|tz|seed/i);
+    }
   });
 });
 

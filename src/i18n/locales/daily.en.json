@@ -94,6 +94,8 @@
   "ui.calendar.have": "Your pysanky: {count}",
   "ui.calendar.gain": "+{n}",
   "ui.calendar.closed": "The calendar opens tomorrow: come back every day for pysanky.",
+  "ui.calendar.notify.title": "Your daily reward is waiting",
+  "ui.calendar.notify.body": "Today's pysanky are in the Calendar",
   "ui.calendar.days": "Seven days",
   "ui.calendar.day": "Day {n}",
   "ui.calendar.claimed": "Taken",

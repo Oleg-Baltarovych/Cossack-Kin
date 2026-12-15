@@ -6,6 +6,7 @@ import type { GameEvent } from '../../../src/core/events.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { playRights, type PlayRights } from '../../../src/platform/ads.ts';
+import { startAutosave } from '../../../src/platform/autosave.ts';
 import { bootGame, type Saver } from '../../../src/platform/saves.ts';
 import { memoryStorage, type StorageService } from '../../../src/platform/storage.ts';
 import {
@@ -58,7 +59,7 @@ interface Session {
 async function session(
   storage: StorageService,
   service: StoreService,
-  opts: { enabled?: boolean; retryMs?: readonly number[] } = {},
+  opts: { enabled?: boolean; retryMs?: readonly number[]; autosave?: boolean } = {},
 ): Promise<Session> {
   const boot = await bootGame(storage, fresh);
   if (boot === null || 'kind' in boot) throw new Error('boot failed');
@@ -69,6 +70,7 @@ async function session(
     granted.push(...events.filter((e) => e.type === 'PurchaseGranted'));
   });
   const live = playRights(store);
+  if (opts.autosave === true) startAutosave(store, saver);
   // No retry of a failed finish unless a test asks: a session's finish fails or works once.
   const purchases = startPurchases({
     store,
@@ -112,6 +114,28 @@ describe('startPurchases: grant → save → finish (ADR 021)', () => {
     expect(await again.purchases.reconcile()).toBe('checked');
     expect(again.granted).toEqual([]);
     expect(pysanky(again)).toBe(100);
+  });
+
+  it('with autosave running (PurchaseGranted is IMPORTANT, M8-16): still one write, and it lands before finish', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('ok', play), storage.log), { autosave: true });
+    expect(await s.purchases.buy('basketS')).toBe('sent');
+    await s.purchases.idle();
+    expect(pysanky(s)).toBe(100);
+    expect(storage.log).toEqual(['saved', 'finish:basketS']);
+  });
+
+  it('with autosave running, a write that never lands still never finishes (kill before the save)', async () => {
+    const storage = killable(memoryStorage());
+    const play = mockPlay();
+    const s = await session(storage, logged(mockStore('ok', play), storage.log), { autosave: true });
+    storage.hang = true;
+    await s.purchases.buy('basketS');
+    await settle();
+    expect(s.granted).toHaveLength(1);
+    expect(storage.log).toEqual([]);
+    expect(play.purchases[0]?.acknowledged).toBe(false);
   });
 
   it('pending → purchased: nothing while pending, one grant when it settles', async () => {

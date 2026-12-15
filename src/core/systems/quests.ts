@@ -72,6 +72,11 @@ export function dayAt(ms: number, tzOffsetMin: number): number {
   return Math.max(0, Math.floor((ms + tzOffsetMin * MS_PER_MIN) / MS_PER_DAY));
 }
 
+/** The first instant (ms) of local day `day` in the zone `tzOffsetMin` — the inverse of `dayAt`. */
+export function dayStart(day: number, tzOffsetMin: number): number {
+  return day * MS_PER_DAY - tzOffsetMin * MS_PER_MIN;
+}
+
 export function statValue(stats: Stats, stat: StatId): number {
   return stats[stat];
 }
