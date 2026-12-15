@@ -5,14 +5,13 @@
 // `showPrivacyOptions`, and a failure is a status line. The web mock never requires it.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { POLICY_PLACEHOLDER_MARKER, PRIVACY_POLICY_URL } from '../../../src/content/links.ts';
+import { PRIVACY_POLICY_URL } from '../../../src/content/links.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import { mockAds, type AdsService } from '../../../src/platform/ads.ts';
 import { AdsContext } from '../../../src/ui/adsHost.ts';
 import { SettingsPage } from '../../../src/ui/components/SettingsPage.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
-import { POLICY_TODO_MARKER, releaseLeaks } from '../../../tools/lib/dist-leaks.ts';
 
 const T0 = 1_763_400_000_000;
 
@@ -28,6 +27,7 @@ function fakeAds(required: boolean, show: () => Promise<void> = () => Promise.re
     isReady: () => false,
     showRewarded: () => Promise.resolve('failed'),
     rights: () => ({ noAds: false }),
+    refreshConsent: () => undefined,
     privacyOptionsRequired: requiredCalls,
     showPrivacyOptions,
     subscribe: (l) => {
@@ -76,12 +76,8 @@ describe('settings › privacy: the policy link (M8-17b)', () => {
     expect(description(link)).toBe('Відкриється в браузері.');
   });
 
-  it('the address is https; the TODO(owner) placeholder is what a release refuses', () => {
+  it('the address is https (the release guard on the placeholder: dist-leaks.test)', () => {
     expect(PRIVACY_POLICY_URL).toMatch(/^https:\/\/[^/]+\.[a-z]+\//u);
-    expect(POLICY_PLACEHOLDER_MARKER).toBe(POLICY_TODO_MARKER);
-    // Until the owner sets the hosted address the release guard must fire on it; after, it must not.
-    const placeholder = PRIVACY_POLICY_URL.includes(POLICY_PLACEHOLDER_MARKER);
-    expect(releaseLeaks(`var u=\`${PRIVACY_POLICY_URL}\``).length > 0).toBe(placeholder);
   });
 });
 
@@ -102,7 +98,7 @@ describe('settings › privacy: «Конфіденційність реклам�
     expect(block.queryByRole('button', { name: 'Конфіденційність реклами' })).toBeNull();
   });
 
-  it('a tap opens the form through showPrivacyOptions, once, the button off while it is open', async () => {
+  it('a tap opens the form through showPrivacyOptions, once; the button is aria-disabled (focus kept) while it is open', async () => {
     let close = (): void => undefined;
     const { ads, showPrivacyOptions } = fakeAds(
       true,
@@ -113,17 +109,20 @@ describe('settings › privacy: «Конфіденційність реклам�
     );
     const block = mount(ads);
     const button = block.getByRole('button', { name: 'Конфіденційність реклами' });
+    button.focus();
+    fireEvent.click(button);
     fireEvent.click(button);
     expect(showPrivacyOptions).toHaveBeenCalledTimes(1);
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(button);
-    expect(showPrivacyOptions).toHaveBeenCalledTimes(1);
+    // `aria-disabled`, not `disabled`: the focus stays on the button while the form is open (ui review).
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
     await act(async () => {
       close();
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect((button as HTMLButtonElement).disabled).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBeNull();
     });
     expect(block.getByRole('status').textContent).toBe('');
   });

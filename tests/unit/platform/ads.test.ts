@@ -4,7 +4,7 @@
 // (`REWARDED_AD_CANCELLED` → dismissed, any other failure → failed); no new load while a shown ad is on screen. The
 // offer watcher, the release-safe id resolution, the scripted web mocks (`?ads=`) and the runtime pick of web vs
 // native.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
 import type { AdRights } from '../../../src/core/systems/ads.ts';
@@ -309,6 +309,59 @@ describe('AdMobAds: consent before the SDK and the first load (ADR 021, Q13)', (
   });
 });
 
+describe('AdMobAds: refreshConsent — UMP consent info for the privacy entry, nothing else (M8-17b)', () => {
+  const REQUIRED: ConsentInfo = { ...CONSENT_OK, privacyOptionsRequirementStatus: 'REQUIRED' };
+
+  it('false before any refresh or start', () => {
+    const fake = fakePlugin({ consent: REQUIRED });
+    const ads = adMobAds(fake.plugin, options());
+    expect(ads.privacyOptionsRequired()).toBe(false);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('makes privacyOptionsRequired true and tells subscribers — no form, no initialize, no load', async () => {
+    const fake = fakePlugin({ consent: { ...REQUIRED, status: 'REQUIRED', isConsentFormAvailable: true } });
+    const ads = adMobAds(fake.plugin, options());
+    const heard = vi.fn();
+    ads.subscribe(heard);
+    ads.refreshConsent();
+    await settle();
+    expect(ads.privacyOptionsRequired()).toBe(true);
+    expect(heard).toHaveBeenCalled();
+    expect(fake.calls).toEqual(['requestConsentInfo']);
+  });
+
+  it('once a session: a second refresh asks UMP nothing', async () => {
+    const fake = fakePlugin({ consent: REQUIRED });
+    const ads = adMobAds(fake.plugin, options());
+    ads.refreshConsent();
+    ads.refreshConsent();
+    await settle();
+    ads.refreshConsent();
+    await settle();
+    expect(fake.count('requestConsentInfo')).toBe(1);
+  });
+
+  it('«Без реклами» or the first session (Q13): no UMP request at all', async () => {
+    const fake = fakePlugin({ consent: REQUIRED });
+    adMobAds(fake.plugin, options({ rights: () => ({ noAds: true }) })).refreshConsent();
+    adMobAds(fake.plugin, options({ consentAllowed: () => false })).refreshConsent();
+    await settle();
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('a failed request (offline) is quiet: no entry, no throw', async () => {
+    const fake = fakePlugin({ consent: REQUIRED });
+    const plugin: AdMobLike = { ...fake.plugin, requestConsentInfo: () => Promise.reject(new Error('offline')) };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const ads = adMobAds(plugin, options());
+    ads.refreshConsent();
+    await settle();
+    expect(ads.privacyOptionsRequired()).toBe(false);
+    warn.mockRestore();
+  });
+});
+
 describe('AdMobAds: a reward only on the SDK reward callback of this show', () => {
   it('rewarded: the reward callback came and the show ended', async () => {
     const ads = await loaded(fakePlugin({ show: 'reward' }));
@@ -529,6 +582,14 @@ describe('MockAds (web): modes', () => {
     expect(await ads.showRewarded('gift')).toBe('failed');
     expect(ads.rights()).toEqual({ noAds: false });
     expect(ads.privacyOptionsRequired()).toBe(false);
+  });
+
+  it('privacy (dev/test): the privacy entry is required; refreshConsent and the form do nothing', async () => {
+    const ads = mockAds('privacy', cache);
+    ads.refreshConsent();
+    expect(ads.privacyOptionsRequired()).toBe(true);
+    await ads.showPrivacyOptions();
+    expect(ads.isReady('gift')).toBe(false);
   });
 
   it('ready: «▶» and a reward', async () => {

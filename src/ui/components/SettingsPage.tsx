@@ -70,14 +70,18 @@ function RestorePurchases() {
   const host = useTransferHost();
   const head = useId();
   const [busy, setBusy] = useState(false);
+  // A tap while it runs does nothing (the ref: two taps in one frame see the same `busy`).
+  const running = useRef(false);
   const [result, setResult] = useState<CheckResult | 'failed' | null>(null);
   if (host?.play !== true) return null;
   const restore = (): void => {
+    if (running.current) return;
     const purchases = host.purchases;
     if (!purchases) {
       setResult('none');
       return;
     }
+    running.current = true;
     setBusy(true);
     setResult(null);
     purchases()
@@ -86,6 +90,7 @@ function RestorePurchases() {
         setResult('failed');
       })
       .finally(() => {
+        running.current = false;
         setBusy(false);
       });
   };
@@ -96,7 +101,8 @@ function RestorePurchases() {
       </SectionHeading>
       <p className={styles.note}>{t('ui.settings.purchases.desc')}</p>
       <div className={styles.actions}>
-        <button type="button" className={styles.action} disabled={busy} onClick={restore}>
+        {/* `aria-disabled`, not `disabled`, while it runs: the focus stays on the button (ui review M8-17b). */}
+        <button type="button" className={styles.action} aria-disabled={busy || undefined} onClick={restore}>
           {t('ui.settings.restore')}
         </button>
       </div>
@@ -125,18 +131,21 @@ function Privacy() {
   const subscribe = useCallback((l: () => void) => (ads === null ? () => undefined : ads.subscribe(l)), [ads]);
   const required = useSyncExternalStore(subscribe, () => ads?.privacyOptionsRequired() === true);
   const [busy, setBusy] = useState(false);
+  const running = useRef(false);
   const [failed, setFailed] = useState(false);
   const open = (): void => {
-    if (ads === null) return;
+    if (ads === null || running.current) return;
+    running.current = true;
     setBusy(true);
     setFailed(false);
     ads
       .showPrivacyOptions()
       .catch((error: unknown) => {
-        console.warn('ad privacy options failed', error);
+        if (__CK_DEBUG__) console.warn('ad privacy options failed', error);
         setFailed(true);
       })
       .finally(() => {
+        running.current = false;
         setBusy(false);
       });
   };
@@ -162,7 +171,13 @@ function Privacy() {
       {required && (
         <>
           <div className={styles.actions}>
-            <button type="button" className={styles.action} disabled={busy} aria-describedby={adNote} onClick={open}>
+            <button
+              type="button"
+              className={styles.action}
+              aria-disabled={busy || undefined}
+              aria-describedby={adNote}
+              onClick={open}
+            >
               {t('ui.settings.adPrivacy')}
             </button>
           </div>

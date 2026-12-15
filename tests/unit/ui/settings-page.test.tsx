@@ -596,6 +596,43 @@ describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
     expect((button as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('while Play is asked: aria-disabled, the focus stays on the button, a second tap asks nothing (ui review M8-17b)', async () => {
+    let answer: (r: CheckResult) => void = () => undefined;
+    let asked = 0;
+    const p: Purchases = {
+      reconcile: () => {
+        asked += 1;
+        return new Promise<CheckResult>((r) => {
+          answer = r;
+        });
+      },
+      buy: () => Promise.resolve('failed'),
+      canBuy: () => true,
+      products: () => Promise.resolve([]),
+      idle: () => Promise.resolve(),
+      onReport: () => () => undefined,
+    };
+    const group = restoreIn(() => Promise.resolve(p));
+    const button = group.getByRole('button', { name: 'Відновити покупки' });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
+    await act(async () => {
+      answer('checked');
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(button.getAttribute('aria-disabled')).toBeNull();
+    });
+    expect(asked).toBe(1);
+  });
+
   it('a page without the game purchases (no host): no Play here', () => {
     const group = restoreIn();
     fireEvent.click(group.getByRole('button', { name: 'Відновити покупки' }));

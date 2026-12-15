@@ -135,6 +135,18 @@ test.describe('UI-12 settings page', () => {
     await expect(privacy).toBeVisible();
   });
 
+  test('privacy (M8-17b): `?ads=privacy` (UMP requires the entry) shows «Конфіденційність реклами»; a tap keeps the focus', async ({
+    page,
+  }) => {
+    const settings = await settingsPage(page, `${URL}&ads=privacy`);
+    const row = settings
+      .getByRole('group', { name: 'Конфіденційність', exact: true })
+      .getByRole('button', { name: 'Конфіденційність реклами' });
+    await row.click();
+    await expect(row).toBeFocused();
+    await expect(row).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   test('a second tab (the game runs elsewhere) never writes ck.prefs', async ({ page, context }) => {
     const settings = await settingsPage(page);
     await settings.getByRole('switch', { name: 'Більший текст' }).click();

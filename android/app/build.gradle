@@ -17,6 +17,11 @@ gradle.taskGraph.whenReady { graph ->
         if (admobAppId.startsWith('ca-app-pub-3940256099942544')) {
             throw new GradleException('admobAppId is a Google sample id; a release needs the real one')
         }
+        // The marker checks below scan the synced web build: an empty or missing tree would pass them (M8-17b review).
+        def web = file('src/main/assets/public')
+        if (!new File(web, 'index.html').isFile() || fileTree(web) { include '**/*.js' }.files.isEmpty()) {
+            throw new GradleException('Release build without the web app in src/main/assets/public: pnpm build, then cap sync')
+        }
         // The web build synced into the shell must not carry the test-ads opt-in (VITE_ADMOB_TEST=1, M8-07).
         def marked = fileTree('src/main/assets/public') { include '**/*.js' }.files.findAll { it.text.contains('__CK_ADS_TEST__') }
         if (!marked.isEmpty()) {
