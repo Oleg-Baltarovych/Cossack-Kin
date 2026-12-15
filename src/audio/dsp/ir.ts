@@ -1,8 +1,7 @@
 // Algorithmic impulse response for the `ConvolverNode` reverb (ADR 025, quality med/high): decorrelated seeded noise
 // per channel under an exponential envelope that falls 60 dB in `rt60` seconds.
 import { hash32 } from '../../core/rng.ts';
-import { IR } from '../config.ts';
-import { T60_LN } from './envelope.ts';
+import { IR, T60_LN } from '../config.ts';
 import { noise } from './noise.ts';
 
 export interface IrOptions {

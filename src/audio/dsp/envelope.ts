@@ -21,9 +21,6 @@ export function rampValue(r: Ramp, tMs: number): number {
   return r.from + ((r.to - r.from) * tMs) / r.ms;
 }
 
-/** −60 dB as a natural-log amplitude ratio: exp(−T60_LN · t / T60) is 10⁻³ at t = T60. */
-export const T60_LN = Math.log(1000);
-
 /** Fades the last `ms` of `x` linearly to exactly 0 (in place), so a buffer that stops never clicks. */
 export function fadeTail(x: Float32Array, sr: number, ms: number): Float32Array {
   const n = Math.min(x.length, Math.max(1, Math.round((ms / 1000) * sr)));

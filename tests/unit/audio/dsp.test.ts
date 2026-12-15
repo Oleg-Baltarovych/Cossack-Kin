@@ -129,7 +129,7 @@ describe('pluck (Karplus–Strong in JS, ADR 025)', () => {
     const long = pluck({ ...base, decay: 3, hz: 330, sr: 24_000, sec: 1 });
     const tail = (x: Float32Array) => rms(x, 18_000, 21_000) / rms(x, 1200, 4200);
     expect(tail(long)).toBeGreaterThan(tail(short) * 10);
-    // T60 = 0.3 s: by 0.75 s the level is ≈ −150 dB… but at least far below −40 dB.
+    // T60 = 0.3 s: 0.1 s → 0.8 s is over two T60s, far more than 40 dB down.
     expect(20 * Math.log10(tail(short))).toBeLessThan(-40);
   });
 
@@ -151,9 +151,50 @@ describe('pluck (Karplus–Strong in JS, ADR 025)', () => {
     expect(a.some((v, i) => v !== b[i])).toBe(true);
   });
 
-  it('refuses a pitch the loop cannot hold', () => {
+  // The fundamental rings for `decay` seconds on every string: the loop lowpass also damps the fundamental (most on
+  // the short high loops), and the loop gain makes up for it. Measured on the level slope 0.3 → 1.0 s, past the
+  // attack, where the fundamental dominates; the faster-dying harmonics of low strings keep it within 10 %.
+  const t60Cases: [number, number, number][] = [
+    [98, 24_000, 0],
+    [98, 24_000, 1],
+    [440, 24_000, 0.5],
+    [1318.5, 24_000, 0],
+    [1318.5, 24_000, 0.5],
+    [1760, 48_000, 0.5],
+    [1760, 48_000, 1],
+  ];
+  it.each(t60Cases)('really rings for `decay` (T60 within 10 percent) at hz %d, sr %d, bright %d', (hz, sr, bright) => {
+    const decay = 1.2;
+    const x = pluck({ ...base, decay, bright, hz, sr });
+    const w = Math.round(sr * 0.05);
+    const level = (t: number) => 20 * Math.log10(rms(x, Math.round(t * sr) - w / 2, Math.round(t * sr) + w / 2));
+    const t60 = (60 * 0.7) / (level(0.3) - level(1));
+    expect(Math.abs(t60 - decay) / decay).toBeLessThan(0.1);
+  });
+
+  it('holds the highest pitch its shortest loop allows, in tune, and refuses one above', () => {
+    const sr = 24_000;
+    // The loop is N + s + frac samples with N ≥ minLoopSamples, frac ≥ minFrac and the damping s in [0, maxDamping]:
+    // a period of minLoopSamples + minFrac + maxDamping always fits, one under minLoopSamples + minFrac never does.
+    for (const bright of [0, 1]) {
+      const hz = sr / (PLUCK.minLoopSamples + PLUCK.minFrac + PLUCK.maxDamping + 0.01);
+      const x = pluck({ ...base, bright, hz, sr });
+      const { fine } = acfPeriod(x, Math.round(sr * 0.05), Math.round(sr * 0.05), 2, 5);
+      expect(Math.abs(fine - sr / hz)).toBeLessThan(0.1);
+      expect(peakOf(x)).toBeLessThanOrEqual(1);
+      const tooHigh = sr / (PLUCK.minLoopSamples + PLUCK.minFrac - 0.01);
+      expect(() => pluck({ ...base, bright, hz: tooHigh, sr })).toThrow(RangeError);
+    }
+  });
+
+  it('refuses a pitch, decay or brightness the loop cannot hold', () => {
     expect(() => pluck({ ...base, hz: 12_000, sr: 24_000 })).toThrow(RangeError);
     expect(() => pluck({ ...base, hz: 0, sr: 24_000 })).toThrow(RangeError);
+    expect(() => pluck({ ...base, hz: Number.NaN, sr: 24_000 })).toThrow(RangeError);
+    // decay ≤ 0 would make the loop gain ≥ 1: a string that never stops or explodes.
+    for (const decay of [0, -1, Number.NaN])
+      expect(() => pluck({ ...base, decay, hz: 220, sr: 24_000 })).toThrow(RangeError);
+    expect(() => pluck({ ...base, bright: Number.NaN, hz: 220, sr: 24_000 })).toThrow(RangeError);
   });
 });
 
@@ -221,6 +262,13 @@ describe('percussion buffers', () => {
     expect(20 * Math.log10(mid / head)).toBeLessThan(-24);
   });
 
+  it('refuses a decay that is not a positive time', () => {
+    for (const decayMs of [0, -5, Number.NaN]) {
+      expect(() => noiseBurst({ sr: 24_000, seed: 1, ms: 100, decayMs })).toThrow(RangeError);
+      expect(() => thump({ sr: 24_000, fromHz: 160, toHz: 60, ms: 100, decayMs })).toThrow(RangeError);
+    }
+  });
+
   it('thump: a sine whose pitch drops from fromHz towards toHz while it fades', () => {
     const sr = 24_000;
     const x = thump({ sr, fromHz: 160, toHz: 60, ms: 500, decayMs: 600 });
@@ -276,7 +324,10 @@ describe('wav(pcm, sr) — 16-bit PCM RIFF/WAVE', () => {
     expect([0, 1, 2, 3].map((i) => v.getInt16(44 + i * 2, true))).toEqual([8192, -8192, 16384, -16384]);
   });
 
-  it('refuses channels of different lengths', () => {
+  it('refuses channels of different lengths, no channels, and NaN samples', () => {
     expect(() => wav([new Float32Array(2), new Float32Array(3)], 24_000)).toThrow(RangeError);
+    expect(() => wav([], 24_000)).toThrow(RangeError);
+    // A NaN is a DSP bug: it must not reach the report as silence.
+    expect(() => wav(Float32Array.from([0, Number.NaN]), 24_000)).toThrow(RangeError);
   });
 });

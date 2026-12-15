@@ -7,9 +7,10 @@ const BYTES = 2;
 const PCM_FORMAT = 1;
 const FMT_CHUNK = 16;
 
-/** A RIFF/WAVE file of one channel (`Float32Array`) or several (interleaved); samples clipped to [-1, 1]. */
+/** A RIFF/WAVE file of one channel (`Float32Array`) or several (interleaved); samples clipped to [-1, 1], NaN refused. */
 export function wav(pcm: Float32Array | readonly Float32Array[], sr: number): Uint8Array {
   const chans = pcm instanceof Float32Array ? [pcm] : pcm;
+  if (chans.length === 0) throw new RangeError('wav: no channels');
   const frames = chans[0]?.length ?? 0;
   if (chans.some((c) => c.length !== frames)) throw new RangeError('wav: channels differ in length');
   const block = chans.length * BYTES;
@@ -35,7 +36,9 @@ export function wav(pcm: Float32Array | readonly Float32Array[], sr: number): Ui
   let at = HEADER;
   for (let i = 0; i < frames; i++) {
     for (const c of chans) {
-      const s = Math.max(-1, Math.min(1, c[i] ?? 0));
+      const x = c[i] ?? 0;
+      if (Number.isNaN(x)) throw new RangeError(`wav: NaN at frame ${String(i)}`);
+      const s = Math.max(-1, Math.min(1, x));
       v.setInt16(at, Math.round(s < 0 ? s * 0x8000 : s * 0x7fff), true);
       at += BYTES;
     }
