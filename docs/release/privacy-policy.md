@@ -27,7 +27,7 @@ The game is made and published by **TODO(owner): developer name as shown on the 
 
 **Export / import.** In Settings you can export your progress as a text code (copied to the clipboard or saved as a file) and import it later. This happens only when you choose to, and the code goes only where you put it. The code contains your progress, your time-zone offset and the purchase-token hashes above — no name, no contact data, no payment data. Purchases themselves are not moved by an import: they are always re-checked with Google Play.
 
-**Android backup.** Android may include your game progress and device preferences in your device's own backup to your Google account (and in a transfer to a new phone). Only that game data is included — nothing the ad provider stores, no caches. That backup is controlled by you and Google under Android's settings; we have no access to it.
+**Android backup.** Android may include your game progress and device preferences in your device's own backup to your Google account (and in a transfer to a new phone). Only the app's web storage (localStorage) is included — your progress and preferences; it may also hold small entries the ad provider keeps there. Caches and the ad provider's own files are not included. That backup is controlled by you and Google under Android's settings; we have no access to it.
 
 ## 4. Advertising (Google AdMob) — Android app only
 - Ads are **rewarded only and shown only when you tap a «▶» button** to get a bonus. There are no banners and no ads that interrupt play. The web demo shows no ads.

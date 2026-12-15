@@ -21,6 +21,7 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
 - [ ] **app-ads.txt** — host it at the root of the developer website listed in Play (needed for AdMob verification; can be the same site as the policy).
 - [ ] **Privacy policy URL** — host `privacy-policy.md` (finished) at a stable public URL: SPEC §15 says GitHub Pages of a separate public repository or itch.io (the main repo is private). Put it in Play Console › App content and in AdMob, and in `src/content/links.ts` (`PRIVACY_POLICY_URL`, the in-app link — a release build refuses the placeholder).
 - [ ] **App content forms** — Data safety (`data-safety.md`), Content ratings (`iarc.md`), Target audience (**13+**, decided 2026-12-15), Ads = Yes, Advertising ID = Yes.
+- [ ] **Backup device check (lead, pre-release)** — after an ad has loaded: `adb shell run-as com.cossackkin.game ls -R "app_webview/Default/Local Storage"` lists the LevelDB; `adb shell bmgr backupnow com.cossackkin.game`, uninstall, reinstall → the game restores (progress and prefs back).
 - [ ] **Store listing** — «Contains ads · In-app purchases» appears from the declarations; closed testing requirement for new personal accounts (SPEC §15) — check current terms.
 
 ## Owner decisions (TODO(owner)) — recommended defaults
@@ -37,8 +38,8 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
 | 9 | Ukrainian version of the policy | yes, before production (uk is the default store language) |
 
 ## Code gaps found while drafting (lead-developer, before production)
-1. ~~**«Ad privacy» row in Settings**~~ — done M8-17b: Settings › «Конфіденційність» › «Конфіденційність реклами», shown only while UMP says `REQUIRED`.
+1. ~~**«Ad privacy» row in Settings**~~ — done M8-17b: Settings › «Конфіденційність» › «Конфіденційність реклами», shown only while UMP says `REQUIRED`; the adapter reads UMP's consent info once a session at launch (`refreshConsent`; not S1, not «Без реклами»), so the row is there before the first ad.
 2. ~~**In-app privacy-policy link**~~ — done M8-17b: Settings › «Конфіденційність» › «Політика конфіденційності» → `PRIVACY_POLICY_URL` (`src/content/links.ts`). **TODO(owner):** put the hosted URL there; until then `pnpm check:dist --release` and the Android release tasks refuse the build.
-3. ~~**Backup rules**~~ — done M8-17b: `dataExtractionRules` + `fullBackupContent` include only `app_webview/Default/Local Storage/`; check once on a device (`adb shell run-as com.cossackkin.game ls -R app_webview`, then `adb shell bmgr backupnow com.cossackkin.game`).
+3. ~~**Backup rules**~~ — done M8-17b: `dataExtractionRules` + `fullBackupContent` include only the WebView's localStorage (`app_webview/Default/Local Storage/`; it may include entries the ad SDK keeps there); device check below.
 4. **`maxAdContentRating`** — AdMob console (decision 6) or the plugin's initialize options (verify the field names against the installed typings).
 5. Known for M9: R8 strip of cdv-purchase `Log.d` token logs (ADR 021); analytics SDK → re-do Data safety §2 and policy §7; local notifications → policy §8.
