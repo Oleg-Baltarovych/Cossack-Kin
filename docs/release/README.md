@@ -20,16 +20,16 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
 - [ ] **AdMob test device** — register the phone (Settings › Test devices) for any build with the real unit; debug builds use Google's test unit (`VITE_ADMOB_TEST=1`).
 - [ ] **app-ads.txt** — host it at the root of the developer website listed in Play (needed for AdMob verification; can be the same site as the policy).
 - [ ] **Privacy policy URL** — host `privacy-policy.md` (finished) at a stable public URL: SPEC §15 says GitHub Pages of a separate public repository or itch.io (the main repo is private). Put it in Play Console › App content and in AdMob; lead adds it in-app.
-- [ ] **App content forms** — Data safety (`data-safety.md`), Content ratings (`iarc.md`), Target audience (**TODO(owner)**, recommended 13+), Ads = Yes, Advertising ID = Yes.
+- [ ] **App content forms** — Data safety (`data-safety.md`), Content ratings (`iarc.md`), Target audience (**13+**, decided 2026-12-15), Ads = Yes, Advertising ID = Yes.
 - [ ] **Store listing** — «Contains ads · In-app purchases» appears from the declarations; closed testing requirement for new personal accounts (SPEC §15) — check current terms.
 
 ## Owner decisions (TODO(owner)) — recommended defaults
 | # | Decision | Recommended default |
 |---|---|---|
 | 1 | Developer name and contact e-mail in the policy | the Play developer name; a dedicated support address (not a personal one) |
-| 2 | Target audience | 13+ (SPEC §4.3: not for children; Families policy not applicable) |
-| 3 | `allowBackup` | keep on, lead adds `dataExtractionRules`/`fullBackupContent` limited to the WebView storage |
-| 4 | Tobacco answer / pipe-smoking art | answer honestly as built; change the art only if the certificate conflicts with the audience |
+| 2 | Target audience | **Decided 2026-12-15: 13+** (SPEC §4.3: not for children; Families policy not applicable) |
+| 3 | `allowBackup` | **Decided 2026-12-15: keep on with rules** — lead adds `dataExtractionRules`/`fullBackupContent` limited to the WebView storage |
+| 4 | Tobacco answer / pipe-smoking art | **Decided 2026-12-15: keep the pipes, answer honestly as built**; change the art only if the certificate conflicts with the 13+ audience |
 | 5 | Violence "references" answer | No (nothing is depicted or described); Yes only if the form offers a "mild/implied" tier and the owner prefers caution |
 | 6 | `maxAdContentRating` | PG if rating ≤ PEGI 12 / E10+, else T |
 | 7 | Data deletion question | No (we hold no data); the policy explains and gives the contact |
