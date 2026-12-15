@@ -4,19 +4,21 @@
 //    a frozen clock), `?ads=ready|fail|noads`;
 //  - purchases: a LIVE game (no `?freeze`) booted from a save built in Node and seeded once (presets are memory-only, so a
 //    reload needs a real `ck.save_a`), `?store=<scenario>`; the page is reloaded to see what the save kept.
-// The web store mock's Play record lives in the page (`mockPlay()` per `storeService`): a reload forgets Play's side, so
-// «Play delivers it again at the next start» is the unit suite's (`store.test.ts`); here a reload proves the SAVE half —
-// a grant is in the slot exactly once, and a restart grants nothing more. `kill-before-save` is `ok` in a browser (the
-// mock cannot hang `localStorage`, its own comment says so); both kill modes are asserted for what a restart shows.
+// The web store mock's Play record is kept in the tab (`keptPlay`, `sessionStorage`, dev/test only): a reload meets
+// Play as a restart does — an unfinished purchase is delivered again, a PENDING one still waits. So a reload proves both
+// halves: Play's record (unfinished → finished) and the slot (a grant exactly once). `kill-before-save` kills the page's
+// slot writes (they throw) after the order, as a page dying in its write; `kill-before-finish` is the mock's own hang.
 import type { Locator, Page } from '@playwright/test';
 import { ADS } from '../../../src/content/monetization.ts';
 import { PRODUCTS } from '../../../src/content/products.ts';
-import { CALENDAR, DAILY } from '../../../src/content/quests.ts';
-import { dailyView } from '../../../src/core/daily-selectors.ts';
+import { CALENDAR, DAILY, WEEKLY } from '../../../src/content/quests.ts';
+import { dailyView, weeklyView } from '../../../src/core/daily-selectors.ts';
 import { encodeSave } from '../../../src/core/save/encode.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { earnPysanky } from '../../../src/core/systems/reward.ts';
+import { applyDaily } from '../../../src/core/systems/daily-actions.ts';
 import { applyShop } from '../../../src/core/systems/shop.ts';
+import { MOCK_PLAY_KEY, type StorePurchase } from '../../../src/platform/store.ts';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { gameState, newestSaved, stored } from '../helpers/gameState.ts';
 import { moreBack, moreMenu, openMorePage } from '../helpers/more.ts';
@@ -133,6 +135,42 @@ test.describe('M8-18 raids ×2 and hurry (AC 1)', () => {
   });
 });
 
+test.describe('M8-18 raid ads that fail (AC 1)', () => {
+  const failed = async (sheet: Locator, slot: 'returned' | 'running'): Promise<void> => {
+    await expect(sheet.locator(`[data-slot="${slot}"] [data-ad-note]`).first()).toHaveText(
+      'Реклама недоступна, спробуй пізніше',
+    );
+    await expect(sheet.getByRole('status').filter({ hasText: 'Реклама недоступна' })).toHaveCount(1);
+  };
+
+  test('«▶ ×2» on a returned squad: the ad fails — nothing claimed, nothing paid, and it says so', async ({ page }) => {
+    await gotoReady(page, memory('daily', 'fail'));
+    const before = await gameState(page);
+    const i = before.raids.slots.findIndex((x) => x.kind === 'returned');
+    expect(i, 'state=daily has a returned squad').toBeGreaterThanOrEqual(0);
+    const sheet = await openSich(page);
+    await sheet.locator('[data-slot="returned"] [data-ad="raidDouble"]').first().click();
+    await failed(sheet, 'returned');
+    const after = await gameState(page);
+    expect(after.raids.slots[i]).toEqual(before.raids.slots[i]);
+    expect(ducats(after)).toBe(ducats(before));
+    expect(after.ads.counts.raidDouble).toBe(before.ads.counts.raidDouble);
+  });
+
+  test('«▶ Швидше» on a squad on the road: the ad fails — the road is as long, and it says so', async ({ page }) => {
+    await gotoReady(page, memory('daily', 'fail'));
+    const before = await gameState(page);
+    const i = before.raids.slots.findIndex((x) => x.kind === 'running');
+    expect(i, 'state=daily has a squad on the road').toBeGreaterThanOrEqual(0);
+    const sheet = await openSich(page);
+    await sheet.locator('[data-slot="running"] [data-ad="raidHurry"]').first().click();
+    await failed(sheet, 'running');
+    const after = await gameState(page);
+    expect(after.raids.slots[i]).toEqual(before.raids.slots[i]);
+    expect(after.ads.counts.raidHurry).toBe(before.ads.counts.raidHurry);
+  });
+});
+
 test.describe('M8-18 calendar and dailies (AC 3)', () => {
   test('the calendar claim pays today’s step once and only once', async ({ page }) => {
     await gotoReady(page, memory('daily', 'off'));
@@ -168,6 +206,61 @@ test.describe('M8-18 calendar and dailies (AC 3)', () => {
 
 /** A live game with 100 more pysanky (rerolls cost some), seeded once. */
 const rich = (): GameState => earnPysanky(presetState('daily', 1, FROZEN_NOW), 100);
+
+/** A live game whose three weeklies are done and ticked off by the real action: the week's chest is ready. */
+const chestReady = (): GameState => {
+  const s = presetState('daily', 1, FROZEN_NOW);
+  // Each weekly's counter grown to its goal (as play would), then ticked off through core.
+  const stats = { ...s.stats };
+  for (const i of [0, 1, 2] as const) {
+    const id = s.quests.weekly.ids[i];
+    const goal = WEEKLY.pool.find((q) => q.id === id)?.goal;
+    if (!goal) throw new Error(`no weekly ${id}`);
+    stats[goal.stat] = Math.max(stats[goal.stat], s.quests.weekly.base[i] + goal.n);
+  }
+  // A raid is done only once sent (the save gate checks it).
+  stats.raidsSent += stats.raidsDone - s.stats.raidsDone;
+  let done: GameState = { ...s, stats };
+  for (const i of [0, 1, 2]) done = applyDaily(done, { type: 'claimWeekly', i }, FROZEN_NOW).state;
+  if (!weeklyView(done).chest.claimable) throw new Error('the weekly chest is not ready');
+  return done;
+};
+
+test.describe('M8-18 weekly chest (AC 3)', () => {
+  const chest = WEEKLY.chest[0].n;
+  const mult = ADS.placements.weeklyDouble.reward.mult;
+
+  test('«Відкрити» pays the chest once; its «▶ ×2» then pays it once more, and only once a week', async ({ page }) => {
+    await boot(page, chestReady(), 'ads=ready');
+    const before = await gameState(page);
+    await openMorePage(page, 'Ще', 'Завдання');
+    const line = page.locator('[data-set="weekly.chest"]');
+    await line.getByRole('button', { name: /^Відкрити скриню тижня/u }).click();
+    await expect(line.getByText('Скриню відкрито')).toBeVisible();
+    await expect(line.getByRole('button', { name: /^Відкрити скриню тижня/u })).toHaveCount(0);
+    const opened = await gameState(page);
+    expect(opened.currencies.pysanky - before.currencies.pysanky).toBe(chest);
+    expect(opened.quests.weekly.chest).toBe(true);
+
+    await line.locator('[data-ad="weeklyDouble"]').click();
+    await expect(line.locator('[data-ad="weeklyDouble"]')).toHaveCount(0);
+    const after = await gameState(page);
+    expect(after.currencies.pysanky - opened.currencies.pysanky).toBe((mult - 1) * chest);
+    expect(after.quests.weekly.doubled).toBe(true);
+  });
+
+  test('«▶ ×2» on a closed chest opens it and pays it doubled at once', async ({ page }) => {
+    await boot(page, chestReady(), 'ads=ready');
+    const before = await gameState(page);
+    await openMorePage(page, 'Ще', 'Завдання');
+    const line = page.locator('[data-set="weekly.chest"]');
+    await line.locator('[data-ad="weeklyDouble"]').click();
+    await expect(line.getByText('Скриню відкрито')).toBeVisible();
+    const after = await gameState(page);
+    expect(after.currencies.pysanky - before.currencies.pysanky).toBe(mult * chest);
+    expect(after.quests.weekly).toMatchObject({ chest: true, doubled: true });
+  });
+});
 
 test.describe('M8-18 reroll (AC 3)', () => {
   test('«Інше · N» swaps an unfinished daily for pysanky; the ad reroll swaps it again for none', async ({ page }) => {
@@ -259,6 +352,22 @@ const basket = PRODUCTS.basketS.grants[0].n;
 /** What the slots hold (the game the next boot would load). */
 const saved = async (page: Page): Promise<GameState | null> => newestSaved(await stored(page));
 
+/** Play's side of the tab's mock (`keptPlay`): what a restart's Play check will list. */
+const playRecord = async (page: Page): Promise<readonly StorePurchase[]> => {
+  const text = await page.evaluate((key) => sessionStorage.getItem(key), MOCK_PLAY_KEY);
+  return text === null ? [] : (JSON.parse(text) as { purchases: StorePurchase[] }).purchases;
+};
+
+/** The page dies in its save write from here on: every slot write throws (Play's record and the seed mark still land). */
+const killSlotWrites = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const write = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value as Storage['setItem'];
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+      if (this === localStorage && key.startsWith('ck.save_')) throw new DOMException('killed', 'QuotaExceededError');
+      Reflect.apply(write, this, [key, value]);
+    };
+  });
+
 /** The page reloaded (the seed is not written twice). */
 async function restart(page: Page): Promise<void> {
   await page.reload();
@@ -327,22 +436,81 @@ test.describe('M8-18 purchases, exactly once (AC 4)', () => {
     expect((await gameState(page)).currencies.pysanky).toBe(done.currencies.pysanky);
   });
 
-  for (const mode of ['kill-before-save', 'kill-before-finish'] as const)
-    test(`${mode}: the grant is in the slot once; the restart neither loses nor repeats it`, async ({ page }) => {
-      await boot(page, fresh(), `store=${mode}&ads=ready`);
-      const start = (await gameState(page)).currencies.pysanky;
-      const shop = await shopWithProducts(page);
-      await shop.locator('[data-buy="basketS"]').click();
-      await expect(shop.locator('[data-said]')).toContainText('Куплено: Кошик писанок');
-      const bought = await gameState(page);
-      expect(bought.currencies.pysanky - start).toBe(basket);
-      // The page “dies” here (the second `finish` never ran in `kill-before-finish`): what the slot holds is what counts.
-      await expect.poll(async () => (await saved(page))?.purchases.granted.length).toBe(1);
-      await restart(page);
-      const after = await gameState(page);
-      expect(after.currencies.pysanky).toBe(bought.currencies.pysanky);
-      expect(after.purchases.granted).toEqual(bought.purchases.granted);
-    });
+  test('pending across a reload: still pending at the restart, then Play confirms it there — granted once', async ({
+    page,
+  }) => {
+    await boot(page, fresh(), 'store=pending&ads=ready');
+    const start = (await gameState(page)).currencies.pysanky;
+    const shop = await shopWithProducts(page);
+    const card = shop.locator('[data-product="basketS"]');
+    await card.locator('[data-buy]').click();
+    await expect(card.getByRole('status')).toContainText('Очікує оплати');
+    // The restart comes before Play settles it (the mock waits seconds): Play still holds it PENDING.
+    await restart(page);
+    const waiting = await gameState(page);
+    expect(waiting.currencies.pysanky).toBe(start);
+    expect(waiting.purchases.granted).toHaveLength(0);
+    expect(await playRecord(page)).toMatchObject([{ productId: 'basketS', pending: true, acknowledged: false }]);
+
+    // Play confirms it in the new page: one grant, saved, finished.
+    await expect.poll(async () => (await gameState(page)).purchases.granted.length, { timeout: 15_000 }).toBe(1);
+    expect((await gameState(page)).currencies.pysanky - start).toBe(basket);
+    await expect.poll(async () => (await saved(page))?.purchases.granted.length).toBe(1);
+    await expect.poll(async () => playRecord(page)).toEqual([]);
+    await restart(page);
+    const again = await gameState(page);
+    expect(again.currencies.pysanky - start).toBe(basket);
+    expect(again.purchases.granted).toHaveLength(1);
+  });
+
+  test('kill-before-save: paid, never saved — the restart delivers it again and grants it exactly once', async ({
+    page,
+  }) => {
+    await boot(page, fresh(), 'store=kill-before-save&ads=ready');
+    const start = (await gameState(page)).currencies.pysanky;
+    const shop = await shopWithProducts(page);
+    await killSlotWrites(page);
+    await shop.locator('[data-buy="basketS"]').click();
+    await expect(shop.locator('[data-said]')).toContainText('Куплено: Кошик писанок');
+    // Granted in the dying page only: the slot never got it, and Play was never told it is finished.
+    expect((await gameState(page)).currencies.pysanky - start).toBe(basket);
+    expect((await saved(page))?.purchases.granted ?? []).toHaveLength(0);
+    expect(await playRecord(page)).toMatchObject([{ productId: 'basketS', acknowledged: false }]);
+
+    await restart(page);
+    // Play lists it unfinished at the start: granted once, saved, finished.
+    await expect.poll(async () => (await gameState(page)).purchases.granted.length).toBe(1);
+    expect((await gameState(page)).currencies.pysanky - start).toBe(basket);
+    await expect.poll(async () => (await saved(page))?.purchases.granted.length).toBe(1);
+    await expect.poll(async () => playRecord(page)).toEqual([]);
+    await restart(page);
+    const again = await gameState(page);
+    expect(again.currencies.pysanky - start).toBe(basket);
+    expect(again.purchases.granted).toHaveLength(1);
+  });
+
+  test('kill-before-finish: saved, never finished — the restart delivers it again, finishes it, grants nothing more', async ({
+    page,
+  }) => {
+    await boot(page, fresh(), 'store=kill-before-finish&ads=ready');
+    const start = (await gameState(page)).currencies.pysanky;
+    const shop = await shopWithProducts(page);
+    await shop.locator('[data-buy="basketS"]').click();
+    await expect(shop.locator('[data-said]')).toContainText('Куплено: Кошик писанок');
+    const bought = await gameState(page);
+    expect(bought.currencies.pysanky - start).toBe(basket);
+    await expect.poll(async () => (await saved(page))?.purchases.granted.length).toBe(1);
+    // The page “dies” in `finish`: Play still holds the basket unfinished.
+    expect(await playRecord(page)).toMatchObject([{ productId: 'basketS', acknowledged: false }]);
+
+    await restart(page);
+    // Play delivers it again at the start: finished (the basket is consumed), the save already had it — no 2nd grant.
+    await expect.poll(async () => playRecord(page)).toEqual([]);
+    const after = await gameState(page);
+    expect(after.currencies.pysanky).toBe(bought.currencies.pysanky);
+    expect(after.purchases.granted).toEqual(bought.purchases.granted);
+    expect((await saved(page))?.purchases.granted).toEqual(bought.purchases.granted);
+  });
 });
 
 test.describe('M8-18 rights come from Play only (AC 5)', () => {
