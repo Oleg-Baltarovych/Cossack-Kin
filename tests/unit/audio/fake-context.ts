@@ -24,6 +24,7 @@ export class FakeParam implements ParamLike, Recorded {
   private points: Point[] = [];
   private base: number;
   private held: { t: number; v: number } | null = null;
+  private written: number;
   readonly name: string;
   private readonly ctx: FakeContext;
 
@@ -31,14 +32,20 @@ export class FakeParam implements ParamLike, Recorded {
     this.name = name;
     this.ctx = ctx;
     this.base = initial;
+    this.written = initial;
   }
 
+  /**
+   * Like the engines (C4): the last `.value` write, stale while automation runs — code that anchors a ramp on it
+   * jumps. Tests read the sounding value with `valueAt(ctx.currentTime)`.
+   */
   get value(): number {
-    return this.valueAt(this.ctx.currentTime);
+    return this.written;
   }
 
   set value(v: number) {
     if (this.ctx.sounding) this.lateWrites += 1;
+    this.written = v;
     this.base = v;
     this.points = [];
   }
@@ -125,7 +132,12 @@ export class FakeCompressor extends FakeNode {
 
 export class FakeContext implements ContextLike<FakeGain> {
   currentTime = 0;
-  state: AudioContextState;
+  state: AudioContextState | 'interrupted';
+  /** How `suspend()` answers: at once, held until `settleSuspend`, or refused. */
+  suspendMode: 'now' | 'hold' | 'reject' = 'now';
+  /** How `resume()` answers: at once, or refused (no user activation yet). */
+  resumeMode: 'now' | 'reject' = 'now';
+  private held: (() => void)[] = [];
   readonly destination = new FakeNode('destination');
   readonly gains: FakeGain[] = [];
   readonly compressors: FakeCompressor[] = [];
@@ -136,7 +148,7 @@ export class FakeContext implements ContextLike<FakeGain> {
   private waits: { at: number; done: () => void }[] = [];
   private clockMs = 0;
 
-  constructor(state: AudioContextState = 'running') {
+  constructor(state: AudioContextState | 'interrupted' = 'running') {
     this.state = state;
   }
 
@@ -160,12 +172,35 @@ export class FakeContext implements ContextLike<FakeGain> {
 
   suspend(): Promise<void> {
     this.log.push('suspend');
+    if (this.suspendMode === 'reject') return Promise.reject(new Error('suspend refused'));
+    if (this.suspendMode === 'hold')
+      return new Promise((done) => {
+        this.held.push(() => {
+          this.state = 'suspended';
+          done();
+        });
+      });
     this.state = 'suspended';
     return Promise.resolve();
   }
 
+  /** Settles the held suspends (the engine's answer arrives). */
+  async settleSuspend(): Promise<void> {
+    for (const settle of this.held.splice(0)) settle();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  }
+
   resume(): Promise<void> {
     this.log.push('resume');
+    if (this.resumeMode === 'reject') return Promise.reject(new Error('no user activation'));
+    // The engine runs state changes in call order: a resume after a held suspend settles after it.
+    if (this.held.length > 0)
+      return new Promise((done) => {
+        this.held.push(() => {
+          this.state = 'running';
+          done();
+        });
+      });
     this.state = 'running';
     return Promise.resolve();
   }
@@ -176,10 +211,13 @@ export class FakeContext implements ContextLike<FakeGain> {
       this.waits.push({ at: this.clockMs + ms, done });
     });
 
-  /** Moves the wall clock (and, while running, the context clock) by `ms`, then lets due timers run. */
-  async advance(ms: number): Promise<void> {
-    this.clockMs += ms;
-    if (this.state === 'running') this.currentTime += ms / 1000;
+  /**
+   * Moves the wall clock (timers) and, while running, the context clock by `ms`, then lets due timers run. `wall: false`
+   * = background timers throttled (only the audio clock moves); `audio: false` = the audio clock lags the timers.
+   */
+  async advance(ms: number, { wall = true, audio = true }: { wall?: boolean; audio?: boolean } = {}): Promise<void> {
+    if (wall) this.clockMs += ms;
+    if (audio && this.state === 'running') this.currentTime += ms / 1000;
     const due = this.waits.filter((w) => w.at <= this.clockMs);
     this.waits = this.waits.filter((w) => w.at > this.clockMs);
     for (const w of due) w.done();

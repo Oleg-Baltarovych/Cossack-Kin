@@ -31,8 +31,9 @@ const PIXI_ARGS = PIXI_FUNCTION_SIGNATURES.map(
 ).join('|');
 
 export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
-  // The URL key as parseDebugParams reads it: read("freeze", …). Pixi's own Object.freeze is not a string.
-  ['debug param key "freeze"', /(["'`])freeze\1/g],
+  // The URL key as parseDebugParams reads it: read("freeze", …). Pixi's own Object.freeze is not a string; the Page
+  // Lifecycle event (`addEventListener("freeze", …)`, audio M7-03) is not a param read.
+  ['debug param key "freeze"', /(?<!EventListener\(\s*)(["'`])freeze\1/g],
   // read("zoom", …) (M2-03). React's unitless-CSS list has `zoom` only inside one longer string, never quoted alone.
   ['debug param key "zoom"', /(["'`])zoom\1/g],
   // query.get("tier") of `?state=tiers&tier=N` (M2-05). Only the read is matched: since save v4 (M3-04) the game's
@@ -52,9 +53,12 @@ export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
   ['URL query parsing (debug params)', /\.searchParams\b/g],
   // query.get("ads") of `?ads=off|ready|fail|noads` (M8-07): the web ads mock modes are dev/test only.
   ['debug param key "ads"', /\.get\(\s*(["'`])ads\1\s*\)/g],
+  // query.get("audio") of `?audio=on|off` (M7-03): production always loads the audio chunk on a gesture.
+  ['debug param key "audio"', /\.get\(\s*(["'`])audio\1\s*\)/g],
   ['debug param warning', /debug param/g],
-  // window.__CK__ (render stats) and window.__CK_GAME__ (game state for e2e, M1-18).
-  ['window.__CK__ debug handle', /__CK(?:_GAME)?__/g],
+  // window.__CK__ (render stats), window.__CK_GAME__ (game state for e2e, M1-18) and any later one-word handle
+  // (`__CK_AUDIO__`, M7). Two-word markers (`__CK_ADS_TEST__`, `__CK_POLICY_TODO__`) are release checks, not debug.
+  ['window.__CK__ debug handle', /__CK(?:_[A-Z]+)?__/g],
   ['debug overlay', /debug-overlay/g],
   // The mock Play kept in the tab across reloads (platform/store.ts `keptPlay`, M8-18): dev/test only.
   ['mock Play record key', /ck\.debug\.mockPlay/g],
@@ -175,6 +179,7 @@ export function releaseLeaks(text: string): string[] {
  * ADR 025 / M7-03: Web Audio is the lazy `audio` chunk (entry `src/audio/audio.ts`, loaded on the first gesture) —
  * never start code. Names that survive minification: the context constructors (globals) and the limiter's factory.
  */
+// `\b` on both sides: `OfflineAudioContext` (the dev/test render hook, M7-05) is deliberately not matched.
 const AUDIO_MARKERS = /\b(?:webkit)?AudioContext\b|createDynamicsCompressor/;
 
 /** Web Audio found in a start script's text (none expected). */
@@ -183,10 +188,10 @@ export function audioInStart(text: string): string[] {
 }
 
 /**
- * ADR 025: the `audio` chunk has a ceiling of its own — measured at M7-03 (2 693 B) + 2 KB; each M7 task that grows the
+ * ADR 025: the `audio` chunk has a ceiling of its own — measured at M7-03 (3 193 B) + 2 KB; each M7 task that grows the
  * chunk measures it again and moves the ceiling with the reason (plan M7 AC 9).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 4_693;
+export const AUDIO_CHUNK_CEILING_BYTES = 5_193;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {

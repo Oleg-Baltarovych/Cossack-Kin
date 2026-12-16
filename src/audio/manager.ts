@@ -35,7 +35,8 @@ export interface CompressorLike extends NodeLike {
 
 export interface ContextLike<G extends GainLike = GainLike> {
   readonly currentTime: number;
-  readonly state: AudioContextState;
+  /** 'interrupted': iOS/Safari (a call, Siri) — not in the DOM typings yet. */
+  readonly state: AudioContextState | 'interrupted';
   readonly destination: NodeLike;
   createGain(): G;
   createDynamicsCompressor(): CompressorLike;
@@ -50,8 +51,8 @@ export interface Audio<G extends GainLike = GainLike> {
   active(name: Bus): boolean;
   /** The device-pref sliders, live. */
   setVolumes(volumes: Volumes): void;
-  /** The page went away (hidden, pagehide): fade, then suspend. */
-  pause(): void;
+  /** The page went away (hidden): fade, then suspend; `now` (pagehide, freeze): suspend at once. */
+  pause(now?: boolean): void;
   /** The page is back: resume, then fade in (unless both sliders are 0). */
   resume(): void;
   /** Silence for a rewarded ad (M7-11): a ramp, the context keeps running. */
@@ -62,7 +63,7 @@ export interface Audio<G extends GainLike = GainLike> {
 
 const BUSES: readonly Bus[] = ['music', 'ambience', 'sfx'];
 
-const sleep = (ms: number): Promise<void> =>
+const timer = (ms: number): Promise<void> =>
   new Promise((done) => {
     setTimeout(done, ms);
   });
@@ -81,7 +82,7 @@ const valueAt = (l: Line, t: number): number =>
 export function createAudio<G extends GainLike>(
   ctx: ContextLike<G>,
   initial: Volumes,
-  wait: (ms: number) => Promise<void> = sleep,
+  wait: (ms: number) => Promise<void> = timer,
 ): Audio<G> {
   const lines = new Map<ParamLike, Line>();
   /** Sets a param before anything sounds through it (a new node). */
@@ -137,34 +138,66 @@ export function createAudio<G extends GainLike>(
   let wantGen = 0;
   /** We asked for a suspend (its promise may still be pending: `ctx.state` still says running). */
   let asleep = false;
+  let sleepGen = 0;
   let masterTo = 0;
   let started = false;
 
   const wantNow = (): boolean => !away && (volumes.music > 0 || volumes.sfx > 0);
+  /** Ms of `p`'s line still ahead on the audio clock. */
+  const left = (p: ParamLike): number => ((lines.get(p)?.t1 ?? 0) - ctx.currentTime) * 1000;
 
-  const sync = (): void => {
+  /**
+   * Runs `then` once the audio clock has `p` at the end of its line (+ `MIX.suspendMarginMs`), while `ok()` holds: the
+   * timer is the wall clock, the ramp is on the audio clock — a lagging audio clock waits again, so a suspend or a
+   * disconnect never cuts a fade (a click).
+   */
+  const whenDone = (p: ParamLike, ok: () => boolean, then: () => void): void => {
+    const step = (ms: number): void => {
+      void wait(ms).then(() => {
+        if (!ok()) return;
+        const l = left(p);
+        // A context that is not running has a standing clock: nothing more to wait for.
+        if (l > 0 && ctx.state === 'running') step(l + MIX.suspendMarginMs);
+        else then();
+      });
+    };
+    step(Math.max(0, left(p)) + MIX.suspendMarginMs);
+  };
+
+  const sleep = (): void => {
+    if (asleep) return;
+    asleep = true;
+    const token = ++sleepGen;
+    ctx.suspend().catch(() => {
+      // Refused: still running — the next pause asks again.
+      if (token === sleepGen) asleep = false;
+    });
+  };
+
+  /** `now`: the page is leaving (pagehide, freeze) — suspend at once, it may never run another timer. */
+  const sync = (now = false): void => {
     const want = wantNow();
-    if (want !== wanted) {
-      wanted = want;
-      const gen = ++wantGen;
-      if (!want)
-        void wait(MIX.pauseFadeMs).then(() => {
-          if (gen !== wantGen || asleep) return;
-          asleep = true;
-          return ctx.suspend();
-        });
-    }
-    if (want && (asleep || ctx.state === 'suspended')) {
+    // Not only 'suspended': iOS leaves a context 'interrupted' (a call, Siri) until a resume.
+    if (want && (asleep || ctx.state !== 'running')) {
       asleep = false;
-      // The master's ramp below is on the context clock: it plays out once the context runs.
+      sleepGen += 1;
+      // The master's ramp below is on the context clock: it plays out once the context runs. A refused resume (no
+      // user activation yet) is not lost: the state stays not running, so the next gesture (`wake`) asks again.
       ctx.resume().catch(() => undefined);
     }
     const to = want && !hushed ? MIX.master : 0;
     if (to !== masterTo) {
-      glide(master.gain, to, to === 0 ? MIX.pauseFadeMs : started ? MIX.resumeFadeMs : MIX.startFadeMs);
+      glide(master.gain, to, to === 0 ? MIX.silenceFadeMs : started ? MIX.resumeFadeMs : MIX.startFadeMs);
       masterTo = to;
       started ||= to > 0;
     }
+    if (want !== wanted) {
+      wanted = want;
+      const gen = ++wantGen;
+      if (!want) whenDone(master.gain, () => gen === wantGen && !wantNow(), sleep);
+    }
+    // Background timers may be throttled for long: any later call (an event, a gesture) suspends once the fade is over.
+    if (!want && (now || left(master.gain) + MIX.suspendMarginMs <= 0)) sleep();
   };
 
   const bus = (name: Bus): G => {
@@ -193,17 +226,20 @@ export function createAudio<G extends GainLike>(
         }
         glide(g.gain, level, MIX.volumeRampMs);
         if (level === 0)
-          void wait(MIX.volumeRampMs).then(() => {
-            if (busGen.get(name) !== gen) return;
-            g.disconnect();
-            connected.delete(name);
-          });
+          whenDone(
+            g.gain,
+            () => busGen.get(name) === gen,
+            () => {
+              g.disconnect();
+              connected.delete(name);
+            },
+          );
       }
       sync();
     },
-    pause: () => {
+    pause: (now) => {
       away = true;
-      sync();
+      sync(now);
     },
     resume: () => {
       away = false;
@@ -213,7 +249,9 @@ export function createAudio<G extends GainLike>(
       hushed = on;
       sync();
     },
-    wake: sync,
+    wake: () => {
+      sync();
+    },
   };
 }
 
@@ -230,15 +268,17 @@ export function followPage(
     if (doc.visibilityState === 'visible') audio.resume();
     else audio.pause();
   };
-  const away = (): void => {
-    audio.pause();
+  const leaving = (): void => {
+    audio.pause(true);
   };
   doc.addEventListener('visibilitychange', follow);
-  win.addEventListener('pagehide', away);
+  doc.addEventListener('freeze', leaving);
+  win.addEventListener('pagehide', leaving);
   win.addEventListener('pageshow', follow);
   return () => {
     doc.removeEventListener('visibilitychange', follow);
-    win.removeEventListener('pagehide', away);
+    doc.removeEventListener('freeze', leaving);
+    win.removeEventListener('pagehide', leaving);
     win.removeEventListener('pageshow', follow);
   };
 }

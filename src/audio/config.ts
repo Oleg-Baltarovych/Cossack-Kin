@@ -18,11 +18,20 @@ export const MIX = {
   startFadeMs: 3_000,
   /** Back from the background or a hush: the master grows from silence again. */
   resumeFadeMs: 600,
-  /** Into the background, both sliders 0 or a hush: the master fades to silence before the context is suspended. */
-  pauseFadeMs: 250,
+  /** Into the background, both sliders 0 or a hush: the master fades to silence (then the context is suspended). */
+  silenceFadeMs: 250,
+  /**
+   * After a fade to 0, before `suspend()` or a bus `disconnect()`: the timer runs on the wall clock, the ramp on the
+   * audio clock (which may lag) — the manager also checks the audio clock reached the ramp's end.
+   */
+  suspendMarginMs: 50,
 } as const;
 
-/** The master limiter (a `DynamicsCompressor` set hard), so the mix never clips (AC 5). */
+/**
+ * The master limiter (a `DynamicsCompressor` set hard) against clipping (AC 5). Chrome's compressor adds automatic
+ * makeup gain (≈ +3 dB at these settings: ceiling ≈ −2.5 dBFS), so it is a safety net, not a brickwall; AC 5 «no clip»
+ * is proven by the offline render of the real graph (M7-05 / M7-12), not by these numbers.
+ */
 export const LIMITER = {
   thresholdDb: -6,
   kneeDb: 0,

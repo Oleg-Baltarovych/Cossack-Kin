@@ -71,6 +71,26 @@ describe('installAudio: the gesture loader', () => {
     expect(startAudio).toHaveBeenCalledTimes(1);
   });
 
+  it('stopped (unmount, HMR) while the chunk is on its way: it never starts (no second AudioContext)', async () => {
+    const prefs = createPrefsStore(memoryPrefs(DEFAULT_PREFS));
+    const startAudio = vi.fn();
+    let arrive: (m: { startAudio: typeof startAudio }) => void = () => undefined;
+    const load = vi.fn(
+      () =>
+        new Promise<{ startAudio: typeof startAudio }>((done) => {
+          arrive = done;
+        }),
+    );
+    const stop = installAudio(prefs, load);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(load).toHaveBeenCalledTimes(1);
+    stop();
+    arrive({ startAudio });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(startAudio).not.toHaveBeenCalled();
+  });
+
   it('stopped (unmounted) before a gesture: nothing ever loads', async () => {
     const { load, gesture, stop } = setup();
     stop();

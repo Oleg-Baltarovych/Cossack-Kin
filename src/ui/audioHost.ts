@@ -17,14 +17,15 @@ export function installAudio(
 ): () => void {
   let gestured = false;
   let busy = false;
+  let live = true;
   const go = (): void => {
     const p = prefs.get();
     if (!gestured || busy || p.music + p.sfx === 0) return;
     busy = true;
     load().then(
+      // Loaded: `busy` stays true, so the listeners left are no-ops. Stopped meanwhile (unmount, HMR): never start.
       (m) => {
-        stop();
-        m.startAudio({ prefs });
+        if (live) m.startAudio({ prefs });
       },
       () => {
         busy = false;
@@ -37,11 +38,9 @@ export function installAudio(
   };
   for (const g of GESTURES) addEventListener(g, gesture, true);
   const unsubscribe = prefs.subscribe(go);
-  const stop = (): void => {
-    // Stopped before the chunk came: `busy` keeps it from starting, and nothing listens any more.
-    busy = true;
+  return () => {
+    live = false;
     for (const g of GESTURES) removeEventListener(g, gesture, true);
     unsubscribe();
   };
-  return stop;
 }
