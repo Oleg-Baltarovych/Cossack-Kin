@@ -10,6 +10,7 @@ import { applyEnvelope, noteEnvelope } from './dsp/envelope.ts';
 import { irJob } from './dsp/ir.ts';
 import { noise } from './dsp/noise.ts';
 import { noiseBurst, thump } from './dsp/perc.ts';
+import { DAY_MOOD, moodControl, type Mood } from './mood.ts';
 import { hzOf, idleSlice, pluckVoice, type NoteCache } from './noteCache.ts';
 import type { Instrument, Live, TimedNote } from './song.ts';
 
@@ -37,6 +38,8 @@ export interface MusicOptions {
   readonly idle?: (slice: (budgetMs: number) => void) => void;
   /** Main-thread clock (ms). Default `performance.now`. */
   readonly now?: () => number;
+  /** The music's level and reverb send now (day or night, `moodOf`), read per note. Default: the day's. */
+  readonly mood?: () => Mood;
 }
 
 const inRange = (i: Live, pitch: number): boolean => pitch >= LIVE_RANGE[i].low && pitch <= LIVE_RANGE[i].high;
@@ -59,11 +62,13 @@ export function createMusic(
       check();
     });
 
-  // New nodes, set before anything sounds through them (rules/audio.md: `.value` only then).
+  // New nodes, set before anything sounds through them (rules/audio.md: `.value` only then): the mood presets the
+  // input's level and a dry send, then only glides them.
+  const mood = o.mood ?? (() => DAY_MOOD);
   const input = ctx.createGain();
   input.connect(out);
   const send = ctx.createGain();
-  send.gain.value = 0;
+  const moods = moodControl(() => ctx.currentTime, input.gain, send.gain, mood());
   const reverb = ctx.createConvolver();
   input.connect(send);
   send.connect(reverb);
@@ -87,9 +92,7 @@ export function createMusic(
       buffer.getChannelData(i).set(ch);
     });
     reverb.buffer = buffer;
-    const t = ctx.currentTime;
-    send.gain.setValueAtTime(0, t);
-    send.gain.linearRampToValueAtTime(MUSIC.reverb.day, t + Math.max(MUSIC.reverb.fadeInMs, MIX.minRampMs) / 1000);
+    moods.reverbReady();
   };
   (o.idle ?? idleSlice)(slice);
 
@@ -124,6 +127,7 @@ export function createMusic(
   };
 
   return (note, when) => {
+    moods.follow(mood());
     const i = note.instrument;
     if (i === 'sopilka' || i === 'reedFlute' || i === 'drone' || i === 'bubon') {
       if (inRange(i, note.pitch)) voices[i](note, when);

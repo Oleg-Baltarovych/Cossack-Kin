@@ -2,12 +2,13 @@
 // Makes the one live AudioContext and its manager, follows the device-pref sliders live and the page's lifecycle
 // (fade → suspend in the background, resume → fade in back), and on later gestures resumes a context the browser kept
 // suspended. Then (M7-05) loads the land's song chunk and plays it: the note cache makes the plucked buffers in idle
-// slices, the look-ahead scheduler places the notes on the music bus. Reads only; writes nothing anywhere. Called once
+// slices, the look-ahead scheduler places the notes on the music bus — by day or by night (M7-06). Reads only; writes nothing anywhere. Called once
 // per page: its listeners and subscription live as long as the page does (the manager is the page's one owner of the
 // context).
 import type { PrefsStore } from '../ui/prefs.ts';
 import { SONG_LOAD } from './config.ts';
 import { createAudio, followPage, type Audio } from './manager.ts';
+import { moodOf } from './mood.ts';
 import { createNoteCache, type NoteCache } from './noteCache.ts';
 import { startScheduler } from './scheduler.ts';
 import type { Song, Variant } from './song.ts';
@@ -22,8 +23,12 @@ const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as con
 
 type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
 
-/** Day or night of the music. The day only until M7-06/M7-08 (the night variant and `themeOf(land, phase)`). */
-const variant = (): Variant => 'day';
+/**
+ * Day or night of the music (M7-06): the phase the DOM UI already keeps on `<html data-phase>` (the game clock in its
+ * zone, `?time=` pinned — `ui/components/DocumentPhase.tsx`), read, never written; dusk plays the day. M7-08 replaces
+ * it with `themeOf(land, phase)` from `WorldApp.soundScene()` and a hysteresis at the night boundary.
+ */
+const variant = (): Variant => (document.documentElement.dataset['phase'] === 'night' ? 'night' : 'day');
 
 /**
  * The song plays once its bus sounds and every note buffer it prepared is made: the scheduler starts the song at its
@@ -67,7 +72,7 @@ function playSong(ctx: AudioContext, audio: Audio<GainNode>, song: Song): NoteCa
     song,
     variant,
     active: musicActive(audio, cache),
-    play: createMusic(ctx, audio.bus('music'), cache),
+    play: createMusic(ctx, audio.bus('music'), cache, { mood: () => moodOf(song, variant()) }),
   });
   return cache;
 }

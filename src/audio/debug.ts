@@ -8,6 +8,7 @@ import type { AudioDebugHandle, LiveAudio, RenderRequest, RenderResult } from '.
 import { measure } from './dsp/metrics.ts';
 import { wav } from './dsp/wav.ts';
 import { createAudio, type ContextLike } from './manager.ts';
+import { moodOf } from './mood.ts';
 import { createNoteCache } from './noteCache.ts';
 import { loopSecOf, notesIn } from './scheduler.ts';
 import type { Instrument } from './song.ts';
@@ -67,7 +68,11 @@ async function render(r: RenderRequest): Promise<RenderResult> {
   };
   const cache = createNoteCache({ wrap: pcmBuffer(ctx), idle });
   cache.prepare(song);
-  const play = createMusic(ctx, audio.bus('music'), cache, { after: () => undefined, idle });
+  const play = createMusic(ctx, audio.bus('music'), cache, {
+    after: () => undefined,
+    idle,
+    mood: () => moodOf(song, r.variant),
+  });
   const lead = SCHEDULER.leadMs / 1000;
   /** Where buffer voices start: their noise bursts are left out of the click gate (`measure`). */
   const onsets: number[] = [];

@@ -3,7 +3,7 @@
 // `renderCapacity` comes from the CDP WebAudio domain (`WebAudio.getRealtimeData`, sampled each second for 60 s; a
 // fraction of the render quantum's time budget — DevTools shows it ×100 as %). The CPU throttle slows the page's main
 // thread (the scheduler, the note-cache slices, the frames), not the audio render thread: renderCapacity is the audio
-// thread's own load on this machine. fps: the world's overlay stats, sound off → on (the Khortytsia sketch, note cache
+// thread's own load on this machine. fps: the world's overlay stats, sound off → on (the Khortytsia theme, note cache
 // filled) → off again (both sliders 0: the context suspends). Headless Chromium renders with SwiftShader: compare the
 // rows of one run, and confirm on the phone.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -59,7 +59,7 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
   test.skip(process.env['PERF'] !== '1', 'opt-in: PERF=1');
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
-  test('renderCapacity and fps with and without sound (Khortytsia sketch, day, CPU ×4)', async ({ page }) => {
+  test('renderCapacity and fps with and without sound (Khortytsia theme, day, CPU ×4)', async ({ page }) => {
     test.setTimeout(300_000);
     const cdp = await page.context().newCDPSession(page);
     const contexts: string[] = [];
@@ -114,7 +114,7 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
       `# M7-05 audio CPU — ${day}
 
 390×844 @3, headless Chromium (SwiftShader), CPU ×4 throttle (main thread), farm 13:00, quality med; the Khortytsia
-sketch (day) on the music bus at full slider, note cache filled (${String(Math.round((live?.bytes ?? 0) / 1024))} KB of
+theme (day) on the music bus at full slider, note cache filled (${String(Math.round((live?.bytes ?? 0) / 1024))} KB of
 note buffers; gesture → cache full ${String(fillMs)} ms, the song starts then). \`renderCapacity\`: CDP
 \`WebAudio.getRealtimeData\` each second for ${String(SOUND_SEC)} s (a fraction; G1: mean ≤ ${String(MAX_RENDER_CAPACITY)}; max for
 information).
