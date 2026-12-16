@@ -1,12 +1,11 @@
 // The lazy `audio` chunk's entry (ADR 025, plan M7-03): `ui/audioHost.ts` imports it after the first user gesture.
 // Makes the one live AudioContext and its manager, follows the device-pref sliders live and the page's lifecycle
 // (fade → suspend in the background, resume → fade in back), and on later gestures resumes a context the browser kept
-// suspended. Then (M7-05) loads the land's song chunk and plays it: the note cache makes the plucked buffers in idle
-// slices, the look-ahead scheduler places the notes on the music bus — by day or by night (M7-06). Reads only; writes nothing anywhere. Called once
-// per page: its listeners and subscription live as long as the page does (the manager is the page's one owner of the
-// context).
+// suspended. Then loads the land's song chunk and plays it (M7-05/06): the note cache makes the plucked buffers in
+// idle slices, the look-ahead scheduler places the notes on the music bus, by day or by night. Reads only; writes
+// nothing anywhere. Called once per page: its listeners and subscription live as long as the page does.
 import type { PrefsStore } from '../ui/prefs.ts';
-import { SONG_LOAD } from './config.ts';
+import { NOTE_CACHE, SONG_LOAD } from './config.ts';
 import { createAudio, followPage, type Audio } from './manager.ts';
 import { moodOf } from './mood.ts';
 import { createNoteCache, type NoteCache } from './noteCache.ts';
@@ -31,12 +30,14 @@ type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
 const variant = (): Variant => (document.documentElement.dataset['phase'] === 'night' ? 'night' : 'day');
 
 /**
- * The song plays once its bus sounds and every note buffer it prepared is made: the scheduler starts the song at its
- * first bar then, so the opening plucks are never skipped (the cache fills in idle slices in well under a second —
- * `@audio-perf`; the master's 3 s fade-in covers the wait).
+ * The song plays once its bus sounds and the note buffers of its opening (`NOTE_CACHE.openingSec`) are made: the
+ * scheduler starts the song at its first bar then, so the opening plucks are never skipped; the rest of the cache is
+ * made meanwhile, in order of first use (the master's 3 s fade-in covers the wait).
  */
-export const musicActive = (audio: Pick<Audio, 'active'>, cache: Pick<NoteCache<unknown>, 'pending'>) => (): boolean =>
-  audio.active('music') && cache.pending() === 0;
+export const musicActive =
+  <S>(audio: Pick<Audio, 'active'>, cache: { ready(song: S, sec: number): boolean }, song: S) =>
+  (): boolean =>
+    audio.active('music') && cache.ready(song, NOTE_CACHE.openingSec);
 
 /**
  * Loads a song chunk and hands it to `use` once; returns the call for each gesture: it starts a load if none is
@@ -64,17 +65,28 @@ export function songLoader<T>(load: () => Promise<T>, use: (song: T) => void): (
   };
 }
 
-function playSong(ctx: AudioContext, audio: Audio<GainNode>, song: Song): NoteCache<AudioBuffer> {
+/** The playing song: its note cache, and whether the scheduler places notes now (the start gate). */
+interface Playing {
+  readonly cache: NoteCache<AudioBuffer>;
+  readonly active: () => boolean;
+}
+
+function playSong(ctx: AudioContext, audio: Audio<GainNode>, song: Song): Playing {
   const cache = createNoteCache({ wrap: pcmBuffer(ctx) });
   cache.prepare(song);
+  const music = createMusic(ctx, audio.bus('music'), cache, { mood: moodOf(song, variant()) });
+  const active = musicActive(audio, cache, song);
   startScheduler({
     ctx,
     song,
     variant,
-    active: musicActive(audio, cache),
-    play: createMusic(ctx, audio.bus('music'), cache, { mood: () => moodOf(song, variant()) }),
+    onTick: (v) => {
+      music.follow(moodOf(song, v));
+    },
+    active,
+    play: music.play,
   });
-  return cache;
+  return { cache, active };
 }
 
 /** The live audio and what a later gesture does: wake the context, ask again for a song that failed to load. */
@@ -87,14 +99,19 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
   followPage(audio, document, window);
   if (document.visibilityState === 'hidden') audio.pause();
   // The land's theme (M7-08 picks it by land; land 2's comes in M7-07).
-  let cache: NoteCache<AudioBuffer> | null = null;
+  let playing: Playing | null = null;
   const song = songLoader(SONGS.khortytsia, (s) => {
-    cache = playSong(ctx, audio, s);
+    playing = playSong(ctx, audio, s);
   });
   song();
   if (__CK_DEBUG__)
     void import('./debug.ts').then((m) => {
-      m.installAudioDebug(() => ({ state: ctx.state, bytes: cache?.bytes() ?? 0, pending: cache?.pending() ?? -1 }));
+      m.installAudioDebug(() => ({
+        state: ctx.state,
+        bytes: playing?.cache.bytes() ?? 0,
+        pending: playing?.cache.pending() ?? -1,
+        playing: playing?.active() ?? false,
+      }));
     });
   return {
     wake: () => {

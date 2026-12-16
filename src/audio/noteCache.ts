@@ -61,6 +61,11 @@ export interface NoteCache<B> {
   bytes(): number;
   /** Buckets queued, not made yet. */
   pending(): number;
+  /**
+   * Every bucket the song's plucks need in its first `sec` (day timeline) is made — the song may start while the rest
+   * is still made, in order of first use. Asks for nothing (unlike `get`); once true, stays true for that song.
+   */
+  ready(song: Song, sec: number): boolean;
 }
 
 /** Runs `slice` when the page is idle (`requestIdleCallback`, else `setTimeout`), with the ms it may take. */
@@ -95,6 +100,9 @@ export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
   const queued = new Set<string>();
   let bytes = 0;
   let scheduled = false;
+  /** The opening asked about: its keys listed once, and whether they were all made (a latch). */
+  let opening: { readonly song: Song; readonly sec: number; readonly keys: readonly string[]; done: boolean } | null =
+    null;
   /** The next piece's cost estimate (ms): the dearest recent piece, decaying by `NOTE_CACHE.costDecay` per piece. */
   let estimate = 0;
 
@@ -163,6 +171,17 @@ export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
     },
     bytes: () => bytes,
     pending: () => queue.length,
+    ready: (song, sec) => {
+      if (opening?.song !== song || opening.sec !== sec) {
+        const keys = new Set<string>();
+        for (const n of notesIn(song, 0, sec, 'day'))
+          if (isPlucked(n.instrument) && inRange(n.instrument, n.pitch))
+            keys.add(`${n.instrument}:${String(bucketOf(n.pitch))}`);
+        opening = { song, sec, keys: [...keys], done: false };
+      }
+      opening.done ||= opening.keys.every((k) => made.has(k));
+      return opening.done;
+    },
   };
 }
 

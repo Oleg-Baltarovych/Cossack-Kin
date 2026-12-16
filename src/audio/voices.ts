@@ -16,6 +16,12 @@ import type { Instrument, Live, TimedNote } from './song.ts';
 
 export type Play = (note: TimedNote, when: number) => void;
 
+/** The music graph's controls: a note for the scheduler, and the mood it follows (once per scheduler tick). */
+export interface Music {
+  readonly play: Play;
+  readonly follow: (mood: Mood) => void;
+}
+
 /**
  * Mono PCM → an `AudioBuffer` at `sr` (the note cache's `wrap`, the perc and breath buffers). `getChannelData().set`,
  * not `copyToChannel`: the same copy, but it takes the DSP's `Float32Array<ArrayBufferLike>` without a cast.
@@ -38,19 +44,19 @@ export interface MusicOptions {
   readonly idle?: (slice: (budgetMs: number) => void) => void;
   /** Main-thread clock (ms). Default `performance.now`. */
   readonly now?: () => number;
-  /** The music's level and reverb send now (day or night, `moodOf`), read per note. Default: the day's. */
-  readonly mood?: () => Mood;
+  /** The music's level and reverb send at the start (day or night, `moodOf`). Default: the day's. */
+  readonly mood?: Mood;
 }
 
 const inRange = (i: Live, pitch: number): boolean => pitch >= LIVE_RANGE[i].low && pitch <= LIVE_RANGE[i].high;
 
-/** The music graph on `out` (the music bus); returns the voice for the scheduler. */
+/** The music graph on `out` (the music bus); returns the voice for the scheduler and the mood control. */
 export function createMusic(
   ctx: BaseAudioContext,
   out: AudioNode,
   cache: NoteCache<AudioBuffer>,
   o: MusicOptions = {},
-): Play {
+): Music {
   const after =
     o.after ??
     ((t: number, then: () => void): void => {
@@ -64,11 +70,10 @@ export function createMusic(
 
   // New nodes, set before anything sounds through them (rules/audio.md: `.value` only then): the mood presets the
   // input's level and a dry send, then only glides them.
-  const mood = o.mood ?? (() => DAY_MOOD);
   const input = ctx.createGain();
   input.connect(out);
   const send = ctx.createGain();
-  const moods = moodControl(() => ctx.currentTime, input.gain, send.gain, mood());
+  const moods = moodControl(() => ctx.currentTime, input.gain, send.gain, o.mood ?? DAY_MOOD);
   const reverb = ctx.createConvolver();
   input.connect(send);
   send.connect(reverb);
@@ -126,12 +131,14 @@ export function createMusic(
     bubon: bubonVoice(ctx, () => channel('bubon')),
   };
 
-  return (note, when) => {
-    moods.follow(mood());
-    const i = note.instrument;
-    if (i === 'sopilka' || i === 'reedFlute' || i === 'drone' || i === 'bubon') {
-      if (inRange(i, note.pitch)) voices[i](note, when);
-    } else pluck(i)(note, when);
+  return {
+    play: (note, when) => {
+      const i = note.instrument;
+      if (i === 'sopilka' || i === 'reedFlute' || i === 'drone' || i === 'bubon') {
+        if (inRange(i, note.pitch)) voices[i](note, when);
+      } else pluck(i)(note, when);
+    },
+    follow: moods.follow,
   };
 }
 

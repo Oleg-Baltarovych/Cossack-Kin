@@ -42,6 +42,8 @@ export interface LiveAudio {
   /** Note-cache PCM made so far (B) and buckets still queued (−1: the song is not loaded yet). */
   readonly bytes: number;
   readonly pending: number;
+  /** The scheduler places the song's notes (the bus sounds and the opening's buffers are made). */
+  readonly playing: boolean;
 }
 
 export interface AudioDebugHandle {

@@ -79,6 +79,17 @@ describe('Khortytsia theme', () => {
     });
   });
 
+  it.each(VARIANTS)('the drone is unbroken over every order-list seam and the loop seam by %s', (variant) => {
+    const loop = loopSecOf(song, variant);
+    const drone = notesIn(song, 0, 2 * loop, variant).filter((n) => n.instrument === 'drone');
+    expect(drone[0]?.t).toBe(0);
+    drone.forEach((n, i) => {
+      const next = drone[i + 1];
+      // Each note ends where the next starts: a same-pitch note extends the held voice, another one takes over.
+      if (next) expect(n.t + n.dur, `gap after ${n.t.toFixed(2)} s`).toBeCloseTo(next.t, 6);
+    });
+  });
+
   it('no sopilka note runs over a section end (the order list cuts there)', () => {
     const ends = new Set(song.sections.map((s) => (s.at + s.bars) * song.meter.steps));
     for (const part of song.parts.filter((p) => p.instrument === 'sopilka'))

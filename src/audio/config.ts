@@ -124,6 +124,11 @@ export const NOTE_CACHE = {
    * piece does not keep every later slice at one piece.
    */
   costDecay: 0.9,
+  /**
+   * The song starts once the buckets of its first seconds are made (≈ Khortytsia's intro + the first bar of A); the
+   * rest is made meanwhile in order of first use, well before it plays (`@audio-perf`: gesture → music start).
+   */
+  openingSec: 8,
 } as const;
 
 /** A plucked instrument's string: its playable MIDI range (notes outside are not played) and its Karplus–Strong tone. */

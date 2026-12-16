@@ -4,7 +4,8 @@
 // (`reverbReady`), then fades in to the mood of that moment. A variant change glides over `MUSIC.moodGlideMs` from the
 // moment it is seen; the crossfade on a bar line with the night boundary's hysteresis is M7-08's.
 import { MUSIC } from './config.ts';
-import { createGlider, type ParamLike } from './manager.ts';
+import { createGlider } from './glide.ts';
+import type { ParamLike } from './manager.ts';
 import type { Song, Variant } from './song.ts';
 
 export interface Mood {
@@ -22,9 +23,9 @@ export const moodOf = (song: Pick<Song, 'night'>, variant: Variant): Mood =>
 
 export interface MoodControl {
   /** The reverb's IR is in its convolver: fade the send in. */
-  reverbReady(): void;
-  /** The mood now (read per note): glide to it if it changed. */
-  follow(mood: Mood): void;
+  readonly reverbReady: () => void;
+  /** The mood now (once per scheduler tick): glide to it if it changed. */
+  readonly follow: (mood: Mood) => void;
 }
 
 /** `level` and `send` are params of new nodes (nothing sounds through them yet). */
@@ -35,12 +36,12 @@ export function moodControl(now: () => number, level: ParamLike, send: ParamLike
   g.preset(level, first.gain);
   g.preset(send, 0);
   return {
-    reverbReady() {
+    reverbReady: () => {
       if (wet) return;
       wet = true;
       g.glide(send, mood.reverb, MUSIC.reverb.fadeInMs);
     },
-    follow(next) {
+    follow: (next) => {
       if (next.gain === mood.gain && next.reverb === mood.reverb) return;
       mood = next;
       g.glide(level, next.gain, MUSIC.moodGlideMs);

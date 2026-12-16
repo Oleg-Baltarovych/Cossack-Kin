@@ -1,22 +1,31 @@
-// M7-05 review: the audio chunk's entry — the song waits for its note cache (no plucks dropped in the opening bars), and
+// M7-05/06 review: the audio chunk's entry — the song waits for the note buffers of its opening (no plucks dropped in
+// the opening bars; the rest is made meanwhile, in order of first use), and
 // a song chunk that failed to load is asked for again once, on a later gesture, never twice at a time.
 import { describe, expect, it } from 'vitest';
 import { musicActive, songLoader } from '../../../src/audio/audio.ts';
-import { SONG_LOAD } from '../../../src/audio/config.ts';
+import { NOTE_CACHE, SONG_LOAD } from '../../../src/audio/config.ts';
+import type { Song } from '../../../src/audio/song.ts';
+import { TINY } from './songs.ts';
 
 describe('musicActive', () => {
-  it('the scheduler starts only once the bus sounds and every prepared note buffer is made', () => {
+  it('the scheduler starts only once the bus sounds and the opening note buffers are made', () => {
     let bus = true;
-    let pending = 3;
+    let opening = false;
+    const asked: number[] = [];
     const active = musicActive(
       { active: () => bus },
       {
-        pending: () => pending,
+        ready: (_song: Song, sec: number) => {
+          asked.push(sec);
+          return opening;
+        },
       },
+      TINY,
     );
     expect(active()).toBe(false);
-    pending = 0;
+    opening = true;
     expect(active()).toBe(true);
+    expect(new Set(asked)).toEqual(new Set([NOTE_CACHE.openingSec]));
     bus = false;
     expect(active()).toBe(false);
   });

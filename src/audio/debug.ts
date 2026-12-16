@@ -68,10 +68,10 @@ async function render(r: RenderRequest): Promise<RenderResult> {
   };
   const cache = createNoteCache({ wrap: pcmBuffer(ctx), idle });
   cache.prepare(song);
-  const play = createMusic(ctx, audio.bus('music'), cache, {
+  const { play } = createMusic(ctx, audio.bus('music'), cache, {
     after: () => undefined,
     idle,
-    mood: () => moodOf(song, r.variant),
+    mood: moodOf(song, r.variant),
   });
   const lead = SCHEDULER.leadMs / 1000;
   /** Where buffer voices start: their noise bursts are left out of the click gate (`measure`). */

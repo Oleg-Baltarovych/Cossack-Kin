@@ -76,7 +76,15 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
     await page.keyboard.press('Shift');
     await expect.poll(() => contexts.length, { timeout: 30_000 }).toBe(1);
     const contextId = contexts[0] ?? '';
-    // Gesture → chunk, song and every note buffer made: the song starts only then (M7-05 review). Poll step 50 ms.
+    // Gesture → chunk, song and the opening's note buffers: the song starts then (M7-06 review). Poll step 50 ms.
+    await expect
+      .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().playing ?? false), {
+        timeout: 60_000,
+        intervals: [50],
+      })
+      .toBe(true);
+    const startMs = Date.now() - gesture;
+    // …and every other buffer, made meanwhile in order of first use.
     await expect
       .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().pending ?? -1), {
         timeout: 60_000,
@@ -115,7 +123,7 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
 
 390×844 @3, headless Chromium (SwiftShader), CPU ×4 throttle (main thread), farm 13:00, quality med; the Khortytsia
 theme (day) on the music bus at full slider, note cache filled (${String(Math.round((live?.bytes ?? 0) / 1024))} KB of
-note buffers; gesture → cache full ${String(fillMs)} ms, the song starts then). \`renderCapacity\`: CDP
+note buffers; gesture → music starts ${String(startMs)} ms (the opening's buffers made), → cache full ${String(fillMs)} ms). \`renderCapacity\`: CDP
 \`WebAudio.getRealtimeData\` each second for ${String(SOUND_SEC)} s (a fraction; G1: mean ≤ ${String(MAX_RENDER_CAPACITY)}; max for
 information).
 

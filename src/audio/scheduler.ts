@@ -89,6 +89,8 @@ export interface SchedulerOptions {
   readonly variant: () => Variant;
   /** The music bus sounds (`Audio.active('music')`). */
   readonly active: () => boolean;
+  /** Each sounding tick's variant (its one read): the music's mood follows it, notes or not. */
+  readonly onTick?: (variant: Variant) => void;
   /** Starts a note at `when` on the audio clock (a voice; it may skip a note it cannot play yet). */
   readonly play: (note: TimedNote, when: number) => void;
   /** A repeating timer; returns its stop. Default `setInterval`. */
@@ -123,6 +125,7 @@ export function startScheduler(o: SchedulerOptions): () => void {
       cursor = rescaled;
       variant = next;
     }
+    o.onTick?.(variant);
     // What is due before now + lead fell behind (idle, a late timer): dropped, never placed in the past.
     const from = Math.max(cursor, now + lead - origin);
     const to = now + ahead - origin;

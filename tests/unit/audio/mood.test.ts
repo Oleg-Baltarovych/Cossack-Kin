@@ -65,6 +65,20 @@ describe('moodControl', () => {
     expectClickFree(level, send);
   });
 
+  it('a change during the send fade-in glides on from where the fade is', async () => {
+    const { ctx, level, send, mood } = setup(day);
+    mood.reverbReady();
+    await ctx.advance(MUSIC.reverb.fadeInMs / 2);
+    const mid = at(ctx, send);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(day.reverb);
+    mood.follow(night);
+    await ctx.advance(MUSIC.moodGlideMs);
+    expect(at(ctx, send)).toBeCloseTo(night.reverb, 9);
+    expect(at(ctx, level)).toBeCloseTo(night.gain, 9);
+    expectClickFree(level, send);
+  });
+
   it('the same mood again changes nothing', async () => {
     const { ctx, level, send, mood } = setup(day);
     mood.follow({ ...day });

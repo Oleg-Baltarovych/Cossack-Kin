@@ -156,10 +156,19 @@ function rig(song: Song = TINY) {
   let tick = (): void => undefined;
   let period = 0;
   const played: { note: TimedNote; when: number; at: number; variant: Variant }[] = [];
+  /** The variant each sounding tick handed on (the music's mood follows it), and the variant reads. */
+  const ticks: Variant[] = [];
+  let reads = 0;
   const stop = startScheduler({
     ctx,
     song,
-    variant: () => variant,
+    variant: () => {
+      reads += 1;
+      return variant;
+    },
+    onTick: (v) => {
+      ticks.push(v);
+    },
     active: () => on,
     play: (note, when) => {
       played.push({ note, when, at: ctx.currentTime, variant });
@@ -182,6 +191,8 @@ function rig(song: Song = TINY) {
   return {
     ctx,
     played,
+    ticks,
+    reads: () => reads,
     run,
     tick: () => {
       tick();
@@ -228,6 +239,21 @@ describe('startScheduler', () => {
     expect(r.played.filter((p) => p.note.t < 2 * LOOP).map((p) => p.note)).toEqual(expected);
     for (const p of r.played) expect(p.when).toBeCloseTo(origin + p.note.t, 9);
     expect(r.played.every((p) => p.note.t < until)).toBe(true);
+  });
+
+  it('every sounding tick hands its one variant read on (the mood follows it even in bars with no note)', () => {
+    const r = rig();
+    r.setActive(false);
+    r.run(1);
+    expect(r.ticks).toEqual([]);
+    r.setActive(true);
+    const before = r.reads();
+    r.tick();
+    r.setVariant('night');
+    r.tick();
+    r.tick();
+    expect(r.ticks).toEqual(['day', 'night', 'night']);
+    expect(r.reads() - before).toBe(3);
   });
 
   it('places nothing while the music bus is not active, and starts the song only when it is', () => {
