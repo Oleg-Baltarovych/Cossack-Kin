@@ -63,7 +63,8 @@ export interface NoteCache<B> {
   pending(): number;
 }
 
-const idleDefault = (slice: (budgetMs: number) => void): void => {
+/** Runs `slice` when the page is idle (`requestIdleCallback`, else `setTimeout`), with the ms it may take. */
+export const idleSlice = (slice: (budgetMs: number) => void): void => {
   if (typeof requestIdleCallback === 'function')
     requestIdleCallback(
       (d) => {
@@ -87,7 +88,7 @@ interface Job {
 
 export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
   const now = o.now ?? (() => performance.now());
-  const idle = o.idle ?? idleDefault;
+  const idle = o.idle ?? idleSlice;
   const render = o.render ?? noteJob;
   const made = new Map<string, B>();
   const queue: Job[] = [];

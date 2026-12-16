@@ -2,13 +2,15 @@
 // render (debug hook) alike, so both sound the same graph. Each instrument has a channel (level × pan, `MUSIC`) into
 // the music input, which feeds the music bus dry and through the reverb send. Plucked strings play note-cache buffers
 // (`pluckVoice`); sopilka / reed flute, drone and bubon are cheap live nodes. Every gain change on a sounding node is a
-// ramp ≥ `MIX.minRampMs` (`noteEnvelope`, AC 4); nodes stop only once their gain is back at 0.
-import { BUBON, DRONE, FLUTE, LIVE_RANGE, MIX, MUSIC, PLUCK, type FluteTone } from './config.ts';
+// ramp ≥ `MIX.minRampMs` (`noteEnvelope`, AC 4); nodes stop only once their gain is back at 0. The envelopes inside
+// PCM buffers — a pluck's excitation burst, the bubon's `PERC.attackMs` attack — are the instruments' sound, not gain
+// changes: the render's click gate masks them (`CLICK.onsetMs`) and checks a stem without them (`pnpm audio:render`).
+import { BREATH, BUBON, DRONE, FLUTE, LIVE_RANGE, MIX, MUSIC, NOTE_CACHE, PLUCK, type FluteTone } from './config.ts';
 import { applyEnvelope, noteEnvelope } from './dsp/envelope.ts';
-import { impulseResponse } from './dsp/ir.ts';
+import { irJob } from './dsp/ir.ts';
 import { noise } from './dsp/noise.ts';
 import { noiseBurst, thump } from './dsp/perc.ts';
-import { hzOf, pluckVoice, type NoteCache } from './noteCache.ts';
+import { hzOf, idleSlice, pluckVoice, type NoteCache } from './noteCache.ts';
 import type { Instrument, Live, TimedNote } from './song.ts';
 
 export type Play = (note: TimedNote, when: number) => void;
@@ -31,6 +33,10 @@ export interface MusicOptions {
    * passes a no-op (its graph ends with the render).
    */
   readonly after?: (t: number, then: () => void) => void;
+  /** Runs a slice of the reverb IR when the page is idle (as the note cache's); the offline render runs it at once. */
+  readonly idle?: (slice: (budgetMs: number) => void) => void;
+  /** Main-thread clock (ms). Default `performance.now`. */
+  readonly now?: () => number;
 }
 
 const inRange = (i: Live, pitch: number): boolean => pitch >= LIVE_RANGE[i].low && pitch <= LIVE_RANGE[i].high;
@@ -57,17 +63,35 @@ export function createMusic(
   const input = ctx.createGain();
   input.connect(out);
   const send = ctx.createGain();
-  send.gain.value = MUSIC.reverb.day;
+  send.gain.value = 0;
   const reverb = ctx.createConvolver();
-  const ir = impulseResponse({ sr: ctx.sampleRate, rt60: MUSIC.reverb.rt60, seed: MUSIC.reverb.seed });
-  const irBuffer = ctx.createBuffer(ir.length, ir[0]?.length ?? 1, ctx.sampleRate);
-  ir.forEach((ch, i) => {
-    irBuffer.getChannelData(i).set(ch);
-  });
-  reverb.buffer = irBuffer;
   input.connect(send);
   send.connect(reverb);
   reverb.connect(out);
+  // The IR (≈ 250 k samples at 48 kHz: 3–6 ms in Node, ×4 on a slow phone) is made in idle slices like the note
+  // buffers; the music plays dry until it is done, then the send fades in (a convolver switched on mid-signal would
+  // start its tail at once).
+  const ir = irJob({ sr: ctx.sampleRate, rt60: MUSIC.reverb.rt60, seed: MUSIC.reverb.seed });
+  const now = o.now ?? (() => performance.now());
+  const slice = (budgetMs: number): void => {
+    const start = now();
+    let done = false;
+    do done = ir.run(NOTE_CACHE.pieceSamples);
+    while (!done && now() - start < budgetMs);
+    if (!done) {
+      (o.idle ?? idleSlice)(slice);
+      return;
+    }
+    const buffer = ctx.createBuffer(ir.out.length, ir.out[0]?.length ?? 1, ctx.sampleRate);
+    ir.out.forEach((ch, i) => {
+      buffer.getChannelData(i).set(ch);
+    });
+    reverb.buffer = buffer;
+    const t = ctx.currentTime;
+    send.gain.setValueAtTime(0, t);
+    send.gain.linearRampToValueAtTime(MUSIC.reverb.day, t + Math.max(MUSIC.reverb.fadeInMs, MIX.minRampMs) / 1000);
+  };
+  (o.idle ?? idleSlice)(slice);
 
   const channels = new Map<Instrument, AudioNode>();
   const channel = (i: Instrument): AudioNode => {
@@ -107,9 +131,6 @@ export function createMusic(
   };
 }
 
-/** Seconds of breath noise each flute loops (offset by the note, so two notes never breathe the same). */
-const BREATH_SEC = 1;
-
 /** A blown voice: a few harmonics + delayed vibrato on `detune` + band-passed breath (with a chiff at the attack). */
 function fluteVoice(ctx: BaseAudioContext, tone: FluteTone, out: () => AudioNode): Play {
   let wave: PeriodicWave | null = null;
@@ -117,7 +138,7 @@ function fluteVoice(ctx: BaseAudioContext, tone: FluteTone, out: () => AudioNode
   return (note, when) => {
     const real = new Float32Array(tone.harmonics.length + 1);
     wave ??= ctx.createPeriodicWave(real, Float32Array.from([0, ...tone.harmonics]));
-    breath ??= pcmBuffer(ctx, ctx.sampleRate)(noise(tone.seed, Math.round(BREATH_SEC * ctx.sampleRate)));
+    breath ??= pcmBuffer(ctx, ctx.sampleRate)(noise(tone.seed, Math.round(BREATH.loopSec * ctx.sampleRate)));
     const hz = hzOf(note.pitch);
     const env = noteEnvelope({
       when,
@@ -167,7 +188,7 @@ function fluteVoice(ctx: BaseAudioContext, tone: FluteTone, out: () => AudioNode
 
     osc.start(when);
     lfo.start(when);
-    air.start(when, (note.t * 0.37) % BREATH_SEC);
+    air.start(when, (note.t * BREATH.offsetPerSec) % BREATH.loopSec);
     osc.stop(stop);
     lfo.stop(stop);
     air.stop(stop);
@@ -210,7 +231,7 @@ function droneVoice(ctx: BaseAudioContext, out: () => AudioNode, after: NonNulla
   };
   return (note, when) => {
     const end = when + note.dur;
-    if (held && held.pitch === note.pitch && when <= held.end + 1e-6) {
+    if (held && held.pitch === note.pitch && when <= held.end + DRONE.joinSec) {
       const h = held;
       const at = Math.max(when, h.settled);
       // Drops the release (and anything after `at`); the level is h.level there.

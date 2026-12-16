@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { LIVE_RANGE, NOTE_CACHE, PLUCK, PLUCKED } from '../../../src/audio/config.ts';
 import { bucketOf } from '../../../src/audio/noteCache.ts';
 import { loopSecOf, notesIn } from '../../../src/audio/scheduler.ts';
-import type { Instrument, Scale, Song } from '../../../src/audio/song.ts';
+import type { Instrument, Plucked, Scale, Song } from '../../../src/audio/song.ts';
 import { KHORTYTSIA } from '../../../src/audio/songs/khortytsia.ts';
 import { SONGS } from '../../../src/audio/songs/index.ts';
 
@@ -17,8 +17,8 @@ const SCALES: Record<Scale, readonly number[]> = {
   aeolian: [0, 2, 3, 5, 7, 8, 10],
 };
 
-const rangeOf = (i: Instrument): { low: number; high: number } =>
-  Object.hasOwn(PLUCKED, i) ? PLUCKED[i as keyof typeof PLUCKED] : LIVE_RANGE[i as keyof typeof LIVE_RANGE];
+const isPlucked = (i: Instrument): i is Plucked => Object.hasOwn(PLUCKED, i);
+const rangeOf = (i: Instrument): { low: number; high: number } => (isPlucked(i) ? PLUCKED[i] : LIVE_RANGE[i]);
 
 const song: Song = KHORTYTSIA;
 const steps = song.bars * song.meter.steps;
@@ -74,13 +74,10 @@ describe('Khortytsia theme sketch', () => {
   });
 
   it('its note cache fits NOTE_CACHE.maxBytes', () => {
-    const buckets = new Set<string>();
+    const buckets = new Map<string, Plucked>();
     for (const n of notesIn(song, 0, loopSecOf(song, 'day'), 'day'))
-      if (Object.hasOwn(PLUCKED, n.instrument)) buckets.add(`${n.instrument}:${String(bucketOf(n.pitch))}`);
-    const bytes = [...buckets].reduce((sum, key) => {
-      const tone = PLUCKED[key.split(':')[0] as keyof typeof PLUCKED];
-      return sum + Math.round(tone.sec * PLUCK.sampleRate) * 4;
-    }, 0);
+      if (isPlucked(n.instrument)) buckets.set(`${n.instrument}:${String(bucketOf(n.pitch))}`, n.instrument);
+    const bytes = [...buckets.values()].reduce((sum, i) => sum + Math.round(PLUCKED[i].sec * PLUCK.sampleRate) * 4, 0);
     expect(buckets.size).toBeGreaterThan(0);
     expect(bytes).toBeLessThanOrEqual(NOTE_CACHE.maxBytes);
   });

@@ -101,6 +101,9 @@ export const SCHEDULER = {
   leadMs: 30,
 } as const;
 
+/** A land's song chunk: loads tried (the first, then once more on a later gesture if it failed — offline). */
+export const SONG_LOAD = { tries: 2 } as const;
+
 /** The note cache (ADR 025): one Karplus–Strong buffer per instrument and pitch bucket, made in idle slices. */
 export const NOTE_CACHE = {
   /** Semitones per buffer: the bucket's middle pitch is rendered, its neighbours play it at `playbackRate` 2^(±1/12). */
@@ -221,6 +224,14 @@ export const FLUTE = {
   },
 } as const satisfies Record<'sopilka' | 'reedFlute', FluteTone>;
 
+/** The flutes' breath noise: one seeded loop per tone; a note starts it at an offset that moves with its time. */
+export const BREATH = {
+  /** Length of the loop (s). */
+  loopSec: 1,
+  /** Offset into the loop per second of song time (s/s): two notes never breathe the same stretch. */
+  offsetPerSec: 0.37,
+} as const;
+
 /** The drone: root + fifth saws through a lowpass; one held voice — a note of the same pitch extends it. */
 export const DRONE = {
   /** Semitones above the note sounded with it (root, fifth). */
@@ -235,6 +246,8 @@ export const DRONE = {
   glideMs: 600,
   /** After the release, before its oscillators stop (ms of audio time). */
   stopMarginMs: 100,
+  /** A note this close after the held one's end (s; float slack on the shared step grid) still extends it. */
+  joinSec: 1e-6,
 } as const;
 
 /** The bubon: a skin noise burst + a pitch-dropping body (`dsp/perc.ts`), buffers made once per pitch. */
@@ -255,11 +268,12 @@ export const MUSIC = {
   level: { bandura: 0.5, tsymbaly: 0.45, kobza: 0.5, sopilka: 0.32, reedFlute: 0.3, drone: 0.13, bubon: 0.45 },
   pan: { bandura: -0.2, tsymbaly: -0.15, kobza: -0.2, sopilka: 0.18, reedFlute: 0.18, drone: 0, bubon: 0.05 },
   /** The algorithmic reverb (`dsp/ir.ts`) on the music bus: RT60 (s), the day send (the night's is in its song). */
-  reverb: { rt60: 2.4, day: 0.22, seed: 0x726576 },
+  reverb: { rt60: 2.4, day: 0.22, seed: 0x726576, fadeInMs: 500 },
 } as const satisfies {
   readonly level: Record<Instrument, number>;
   readonly pan: Record<Instrument, number>;
-  readonly reverb: { readonly rt60: number; readonly day: number; readonly seed: number };
+  /** `fadeInMs`: the send's rise once the IR (made in idle slices) is in the convolver. */
+  readonly reverb: { readonly rt60: number; readonly day: number; readonly seed: number; readonly fadeInMs: number };
 };
 
 /** The offline render (`pnpm audio:render`, debug hook `__CK_AUDIO__.render`): a phone's output format. */
@@ -274,6 +288,9 @@ export const RENDER = { sampleRate: 48_000, channels: 2 } as const;
  * Khortytsia sketch (M7-05): the worst value with the onsets masked 0 / 20 / 60 / 100 ms = 0.155 / 0.064 / 0.020 /
  * 0.0063 (the last one 100 ms after the lowest bass, F2: still a pluck tail); the seam ±100 ms = 0.00015. Hence a
  * 100 ms mask and `maxStep` 0.01 = the clean worst × 1.6: a gain step of a tone from ≈ 0.02 (−34 dBFS) up fails.
+ * The mask is on the summed signal, so it would also hide a step in a sustained voice within 100 ms of a pluck: the
+ * same threshold is therefore applied, unmasked, to a second render of the sustained voices alone (the stem — flutes,
+ * drone, buses, reverb; `RenderRequest.stem`). Together the two gates cover every gain change.
  */
 export const CLICK = {
   hpHz: 12_000,
