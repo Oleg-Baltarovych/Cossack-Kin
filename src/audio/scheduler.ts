@@ -3,7 +3,11 @@
 // windows are half-open [t0, t1): consecutive windows meet with no gap and no note twice — at the loop's seam too.
 // `startScheduler` is the look-ahead player: its own timer places the notes of the next `SCHEDULER.lookaheadMs` on the
 // audio clock. It idles while the music bus is not active (slider 0, page away, hush) or the context is not running,
-// and what fell behind (an idle stretch, a throttled timer) is dropped, never played late as a burst.
+// and what fell behind (an idle stretch, a throttled timer) is dropped, never played late as a burst: the song keeps
+// its time under the silence and goes on at the elapsed time (a suspended context stands its clock, so after a suspend
+// it goes on where it was). The variant is read every tick; a day/night switch rescales the song time at the cursor
+// (same step, new step length), so no note is lost or doubled at the switch (the 1.5 s crossfade is M7-08's).
+// A tick scans the loop's notes (O(notes per loop)): fine for themes of a few thousand notes; a binary search if not.
 import { SCHEDULER } from './config.ts';
 import type { Note, Part, Song, TimedNote, Variant } from './song.ts';
 
@@ -81,7 +85,8 @@ export interface SchedulerOptions {
   /** The audio clock (s) and whether it runs. */
   readonly ctx: { readonly currentTime: number; readonly state: string };
   readonly song: Song;
-  readonly variant: Variant;
+  /** Day or night, read every tick. */
+  readonly variant: () => Variant;
   /** The music bus sounds (`Audio.active('music')`). */
   readonly active: () => boolean;
   /** Starts a note at `when` on the audio clock (a voice; it may skip a note it cannot play yet). */
@@ -103,17 +108,26 @@ export function startScheduler(o: SchedulerOptions): () => void {
   const ahead = SCHEDULER.lookaheadMs / 1000;
   /** Audio-clock time of song time 0; null until the music first sounds. */
   let origin: number | null = null;
-  /** Song time placed up to (exclusive). */
+  /** Song time placed up to (exclusive), in the timeline of `variant`. */
   let cursor = 0;
+  let variant = o.variant();
   const tick = (): void => {
     if (o.ctx.state !== 'running' || !o.active()) return;
     const now = o.ctx.currentTime;
     origin ??= now + lead;
+    const next = o.variant();
+    if (next !== variant) {
+      // Song time is linear in steps: the cursor's step stays, its audio time stays — only what follows is re-timed.
+      const rescaled = (cursor * stepSecOf(o.song, next)) / stepSecOf(o.song, variant);
+      origin += cursor - rescaled;
+      cursor = rescaled;
+      variant = next;
+    }
     // What is due before now + lead fell behind (idle, a late timer): dropped, never placed in the past.
     const from = Math.max(cursor, now + lead - origin);
     const to = now + ahead - origin;
     if (to <= from) return;
-    for (const note of notesIn(o.song, from, to, o.variant)) o.play(note, origin + note.t);
+    for (const note of notesIn(o.song, from, to, variant)) o.play(note, origin + note.t);
     cursor = to;
   };
   return (o.every ?? interval)(SCHEDULER.intervalMs, tick);

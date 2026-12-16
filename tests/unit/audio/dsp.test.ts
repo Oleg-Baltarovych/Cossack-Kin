@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { IR, MIX, PERC, PLUCK } from '../../../src/audio/config.ts';
 import { noise } from '../../../src/audio/dsp/noise.ts';
-import { pluck } from '../../../src/audio/dsp/pluck.ts';
+import { pluck, pluckJob } from '../../../src/audio/dsp/pluck.ts';
 import { ramp, rampValue } from '../../../src/audio/dsp/envelope.ts';
 import { impulseResponse } from '../../../src/audio/dsp/ir.ts';
 import { noiseBurst, thump } from '../../../src/audio/dsp/perc.ts';
@@ -329,5 +329,30 @@ describe('wav(pcm, sr) — 16-bit PCM RIFF/WAVE', () => {
     expect(() => wav([], 24_000)).toThrow(RangeError);
     // A NaN is a DSP bug: it must not reach the report as silence.
     expect(() => wav(Float32Array.from([0, Number.NaN]), 24_000)).toThrow(RangeError);
+  });
+});
+
+describe('pluckJob (the same pluck, made in pieces across idle slices — M7-04 review)', () => {
+  const o = { hz: 82.4, decay: 1.4, bright: 0.45, sr: 24_000, seed: 7, sec: 1.5 };
+
+  it('any piece size gives the one-shot buffer sample for sample', () => {
+    const whole = pluck(o);
+    for (const piece of [1, 777, 2048, 100_000]) {
+      const job = pluckJob(o);
+      let runs = 0;
+      while (!job.run(piece)) runs += 1;
+      expect(job.out, `piece ${String(piece)}`).toEqual(whole);
+      // Not done before the work is: a piece of 2048 samples needs many runs for 36 000 samples.
+      if (piece <= 2048) expect(runs).toBeGreaterThan(Math.floor(whole.length / piece) - 1);
+    }
+  });
+
+  it('stays done once done', () => {
+    const job = pluckJob(o);
+    expect(job.run(10)).toBe(false);
+    while (!job.run(5000));
+    const out = Float32Array.from(job.out);
+    expect(job.run(5000)).toBe(true);
+    expect(job.out).toEqual(out);
   });
 });

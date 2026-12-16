@@ -2,11 +2,11 @@
 // the windows; night tempo and muted parts. `startScheduler` — notes go on the audio clock inside the look-ahead window,
 // never in the past; it idles while the music bus is not active or the context is not running, and after an idle
 // stretch, a late timer or a suspend/resume it drops what fell behind instead of playing it as a burst.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULER } from '../../../src/audio/config.ts';
 import { notesIn, startScheduler } from '../../../src/audio/scheduler.ts';
-import type { TimedNote } from '../../../src/audio/song.ts';
-import { stepSec, TINY, TINY_LOOP } from './songs.ts';
+import type { Song, TimedNote, Variant } from '../../../src/audio/song.ts';
+import { stepSec, TINY, TINY_LOOP, VARIED, VARIED_LOOP } from './songs.ts';
 
 const STEP = stepSec(TINY);
 const LOOP_STEPS = 48;
@@ -14,10 +14,10 @@ const LOOP = LOOP_STEPS * STEP;
 const close = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
 
 /** A note as [loop step, part, pitch] (its time folded into the loop) — comparable with TINY_LOOP. */
-const folded = (n: TimedNote, step = STEP): readonly [number, string, number] => {
+const folded = (n: TimedNote, step = STEP, loopSteps = LOOP_STEPS): readonly [number, string, number] => {
   const s = Math.round(n.t / step);
   expect(close(n.t, s * step)).toBe(true);
-  return [s % LOOP_STEPS, n.part, n.pitch];
+  return [s % loopSteps, n.part, n.pitch];
 };
 
 /** Seeded window lengths in (0, max]: a linear congruential walk, no Math.random. */
@@ -112,6 +112,30 @@ describe('notesIn', () => {
     expect(notes.some((n) => n.pitch === 60)).toBe(false);
   });
 
+  it('sections of different lengths, one score bar played by two of them', () => {
+    const step = stepSec(VARIED);
+    const steps = 20;
+    const notes = notesIn(VARIED, 0, 2 * steps * step, 'day');
+    expect(notes.map((n) => folded(n, step, steps))).toEqual([...VARIED_LOOP, ...VARIED_LOOP]);
+    expect(notes[7]?.t).toBeCloseTo(steps * step, 9);
+  });
+
+  it('after 5000 loops the notes still fold to the grid and any cut gives each exactly once', () => {
+    for (const [song, loopNotes, loopSteps] of [
+      [TINY, TINY_LOOP, LOOP_STEPS],
+      [VARIED, VARIED_LOOP, 20],
+    ] as const) {
+      const step = stepSec(song);
+      const loop = loopSteps * step;
+      const [a, b] = [4999 * loop, 5002 * loop];
+      const whole = notesIn(song, a, b, 'day');
+      expect(whole.map((n) => folded(n, step, loopSteps))).toEqual([...loopNotes, ...loopNotes, ...loopNotes]);
+      const cuts = windows(5, b - a, 0.4).map((c) => a + Math.min(c, b - a));
+      const pieced = cuts.slice(1).flatMap((t1, i) => notesIn(song, cuts[i] ?? a, t1, 'day'));
+      expect(pieced).toEqual(whole);
+    }
+  });
+
   it('the night is the same song slower, without its muted parts', () => {
     const slow = stepSec(TINY, TINY.night.tempo);
     const night = notesIn(TINY, 0, 2 * LOOP_STEPS * slow, 'night');
@@ -125,19 +149,20 @@ describe('notesIn', () => {
 });
 
 /** A context clock the test moves, the music bus's `active`, and the scheduler's timer. */
-function rig() {
+function rig(song: Song = TINY) {
   const ctx = { currentTime: 10, state: 'running' as AudioContextState };
   let on = true;
+  let variant: Variant = 'day';
   let tick = (): void => undefined;
   let period = 0;
-  const played: { note: TimedNote; when: number; at: number }[] = [];
+  const played: { note: TimedNote; when: number; at: number; variant: Variant }[] = [];
   const stop = startScheduler({
     ctx,
-    song: TINY,
-    variant: 'day',
+    song,
+    variant: () => variant,
     active: () => on,
     play: (note, when) => {
-      played.push({ note, when, at: ctx.currentTime });
+      played.push({ note, when, at: ctx.currentTime, variant });
     },
     every: (ms, fn) => {
       period = ms;
@@ -166,6 +191,9 @@ function rig() {
     setActive: (v: boolean) => {
       on = v;
     },
+    setVariant: (v: Variant) => {
+      variant = v;
+    },
   };
 }
 
@@ -183,6 +211,10 @@ function expectSane(played: { note: TimedNote; when: number; at: number }[]): vo
 }
 
 describe('startScheduler', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('ticks at the configured interval and places the whole song, in order, on the audio clock', () => {
     const r = rig();
     expect(r.period()).toBe(SCHEDULER.intervalMs);
@@ -223,6 +255,8 @@ describe('startScheduler', () => {
     // Only what is due inside the look-ahead window from now on.
     const nowSong = r.ctx.currentTime + LEAD - (r.played[0]?.when ?? 0);
     for (const p of burst) expect(p.note.t).toBeGreaterThanOrEqual(nowSong - 1e-9);
+    // The song kept its time under the silence: it goes on at the elapsed time, not where it stopped.
+    expect(burst[0]?.note.t).toBeGreaterThan(4);
     expect(burst.length).toBeLessThanOrEqual(notesIn(TINY, nowSong, nowSong + AHEAD, 'day').length);
   });
 
@@ -251,6 +285,70 @@ describe('startScheduler', () => {
     const origin = r.played[0]?.when ?? 0;
     const placed = r.played.map((p) => p.note);
     expect(placed).toEqual(notesIn(TINY, 0, r.ctx.currentTime + AHEAD - origin, 'day'));
+  });
+
+  it('a day → night → day switch mid-loop goes on from the same step: every note once, no gap, no jump', () => {
+    const r = rig();
+    r.run(7.1);
+    r.setVariant('night');
+    r.run(9.3);
+    r.setVariant('day');
+    r.run(6);
+    expectSane(r.played);
+    const stepOf = (v: Variant): number => stepSec(TINY, v === 'night' ? TINY.night.tempo : 1);
+    const placed = r.played.map((p) => ({ ...p, step: Math.round(p.note.t / stepOf(p.variant)) }));
+    for (const p of placed) expect(close(p.note.t, p.step * stepOf(p.variant))).toBe(true);
+    // The global steps go on in order across both switches, each (step, part) once…
+    const keys = placed.map((p) => `${String(p.step)}:${p.note.part}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (let i = 1; i < placed.length; i++)
+      expect(placed[i]?.step ?? 0).toBeGreaterThanOrEqual(placed[i - 1]?.step ?? 0);
+    // …and what was placed is the song itself: day notes, then the night's (unmuted) ones, then day again.
+    const expected = placed.map((p) => {
+      const n = notesIn(TINY, p.step * stepOf(p.variant), (p.step + 1) * stepOf(p.variant), p.variant);
+      return n.map((m) => m.part);
+    });
+    for (const [i, p] of placed.entries()) expect(expected[i]).toContain(p.note.part);
+    const switches = placed.flatMap((p, i) => (i > 0 && placed[i - 1]?.variant !== p.variant ? [i] : []));
+    expect(switches).toHaveLength(2);
+    for (const i of switches) {
+      const [a, b] = [placed[i - 1], placed[i]];
+      if (!a || !b) throw new Error('no switch');
+      // No gap: no step between the last note before and the first after has a note in both variants (one that
+      // neither tempo mutes would have been lost).
+      const at = (st: number, v: Variant): TimedNote[] => notesIn(TINY, st * stepOf(v), (st + 1) * stepOf(v), v);
+      for (let st = a.step + 1; st < b.step; st++)
+        expect(at(st, a.variant).length === 0 || at(st, b.variant).length === 0, String(st)).toBe(true);
+      // No jump: the time between them is the steps between them, at one tempo or the other.
+      const dt = b.when - a.when;
+      const lo = (b.step - a.step) * Math.min(stepOf('day'), stepOf('night'));
+      const hi = (b.step - a.step) * Math.max(stepOf('day'), stepOf('night'));
+      expect(dt).toBeGreaterThanOrEqual(lo - 1e-9);
+      expect(dt).toBeLessThanOrEqual(hi + 1e-9);
+    }
+  });
+
+  it('runs on setInterval by default; stop clears it', () => {
+    vi.useFakeTimers();
+    const ctx = { currentTime: 0, state: 'running' };
+    const played: number[] = [];
+    const stop = startScheduler({
+      ctx,
+      song: TINY,
+      variant: () => 'day',
+      active: () => true,
+      play: (_n, when) => {
+        played.push(when);
+      },
+    });
+    expect(played).toEqual([]);
+    vi.advanceTimersByTime(SCHEDULER.intervalMs);
+    expect(played.length).toBeGreaterThan(0);
+    const before = played.length;
+    stop();
+    ctx.currentTime = 5;
+    vi.advanceTimersByTime(10 * SCHEDULER.intervalMs);
+    expect(played).toHaveLength(before);
   });
 
   it('stop ends the ticks', () => {

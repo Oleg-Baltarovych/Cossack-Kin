@@ -89,3 +89,44 @@ export const LUH_SIZED: Song = {
   ...KHORTYTSIA_SIZED,
   parts: [{ id: 'tsymbaly', instrument: 'tsymbaly', notes: run('tsymbaly', 0) }],
 };
+
+/**
+ * Sections of different lengths over a 4-bar score (4 steps a bar at 120 bpm: a step is 0.5 s): bar 0, bars 1–3, then
+ * bar 2 again — bar 2 is played by two sections. A 5-bar loop of 20 steps.
+ */
+export const VARIED: Song = {
+  ...TINY,
+  bpm: 120,
+  meter: { beats: 4, steps: 4 },
+  bars: 4,
+  sections: [
+    { at: 0, bars: 1 },
+    { at: 1, bars: 3 },
+    { at: 2, bars: 1 },
+  ],
+  parts: [
+    {
+      id: 'lead',
+      instrument: 'bandura',
+      notes: [
+        [0, 60, 1, 1],
+        [4, 62, 1, 1],
+        [6, 64, 1, 1],
+        [8, 65, 1, 1],
+        [12, 67, 1, 1],
+        [15, 69, 1, 1],
+      ],
+    },
+  ],
+  night: { ...TINY.night, mute: [] },
+};
+
+export const VARIED_LOOP: readonly (readonly [number, string, number])[] = [
+  [0, 'lead', 60],
+  [4, 'lead', 62],
+  [6, 'lead', 64],
+  [8, 'lead', 65],
+  [12, 'lead', 67],
+  [15, 'lead', 69],
+  [16, 'lead', 65],
+];

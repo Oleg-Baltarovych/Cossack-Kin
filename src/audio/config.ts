@@ -111,6 +111,16 @@ export const NOTE_CACHE = {
   idleTimeoutMs: 200,
   /** All note buffers together (B, SPEC §12.4 «≤ 8 MB»). */
   maxBytes: 8_000_000,
+  /**
+   * Samples of Karplus–Strong work per piece: a slice runs pieces while the next one fits its budget. A 1.5 s buffer
+   * is 3 passes × 36 000 samples (≈ 0.35 ms warm, ≈ 6 ms cold in Node — over a slice, hence the pieces).
+   */
+  pieceSamples: 2_048,
+  /**
+   * The cost estimate of the next piece is the dearest recent one, decaying by this factor per piece: one cold (JIT)
+   * piece does not keep every later slice at one piece.
+   */
+  costDecay: 0.9,
 } as const;
 
 /** A plucked instrument's string: its playable MIDI range (notes outside are not played) and its Karplus–Strong tone. */
@@ -133,3 +143,16 @@ export const PLUCKED = {
   tsymbaly: { low: 52, high: 88, decay: 1.0, bright: 0.8, sec: 1.2, seed: 0x7473 },
   kobza: { low: 43, high: 76, decay: 0.9, bright: 0.35, sec: 1.2, seed: 0x6b6f },
 } as const satisfies Record<Plucked, PluckedTone>;
+
+/**
+ * Seeded per-note variation of the plucks (no two strikes of a bucket identical — no «machine gun»): a detune and a
+ * velocity jitter from a hash of the note (its time, part and pitch), so a render is reproducible. Small first values;
+ * the M7-05 listening sets them.
+ */
+export const PLUCK_VARY = {
+  /** Largest detune either way (cents). */
+  detuneCents: 4,
+  /** Largest velocity cut (fraction of the velocity). */
+  gainJitter: 0.08,
+  seed: 0x766172,
+} as const;
