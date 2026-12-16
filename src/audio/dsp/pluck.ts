@@ -36,7 +36,14 @@ function dampingFor(s: number, w: number, minGain: number): number {
   return k >= 0.25 ? s : Math.max(0, (1 - Math.sqrt(1 - 4 * k)) / 2);
 }
 
-export function pluck(o: PluckOptions): Float32Array {
+/** A pluck made in pieces: `run(samples)` does about that many samples of work; true once `out` is the buffer. */
+export interface PluckJob {
+  readonly out: Float32Array;
+  run(samples: number): boolean;
+}
+
+/** The pluck as resumable work (the note cache spreads it over idle slices); same output as `pluck`. */
+export function pluckJob(o: PluckOptions): PluckJob {
   if (Number.isNaN(o.bright)) throw new RangeError('pluck: bright is NaN');
   if (!(o.decay > 0)) throw new RangeError(`pluck: decay ${String(o.decay)} s is not a positive time`);
   const bright = Math.min(1, Math.max(0, o.bright));
@@ -59,18 +66,44 @@ export function pluck(o: PluckOptions): Float32Array {
   const mean = burst.reduce((sum, v) => sum + v, 0) / n;
   for (let i = 0; i < Math.min(n, length); i++) y[i] = (burst[i] ?? 0) - mean;
 
+  // Three passes over the buffer — the loop, the peak, the scale — each resumable at any sample.
+  let phase: 'loop' | 'peak' | 'scale' | 'done' = 'loop';
+  let i = n;
   let apIn = 0;
   let apOut = 0;
-  for (let i = n; i < length; i++) {
-    const lp = (1 - s) * (y[i - n] ?? 0) + s * (y[i - n - 1] ?? 0);
-    const ap = c * lp + apIn - c * apOut;
-    apIn = lp;
-    apOut = ap;
-    y[i] = g * ap;
-  }
-
   let peak = 0;
-  for (const v of y) peak = Math.max(peak, Math.abs(v));
-  if (peak > 0) for (let i = 0; i < length; i++) y[i] = ((y[i] ?? 0) / peak) * PLUCK.peak;
-  return fadeTail(y, o.sr, PLUCK.tailMs);
+  const run = (samples: number): boolean => {
+    let left = samples;
+    while (left > 0 && phase !== 'done') {
+      const end = Math.max(i, Math.min(length, i + left));
+      left -= end - i;
+      if (phase === 'loop') {
+        for (; i < end; i++) {
+          const lp = (1 - s) * (y[i - n] ?? 0) + s * (y[i - n - 1] ?? 0);
+          const ap = c * lp + apIn - c * apOut;
+          apIn = lp;
+          apOut = ap;
+          y[i] = g * ap;
+        }
+      } else if (phase === 'peak') {
+        for (; i < end; i++) peak = Math.max(peak, Math.abs(y[i] ?? 0));
+      } else {
+        if (peak > 0) for (; i < end; i++) y[i] = ((y[i] ?? 0) / peak) * PLUCK.peak;
+        i = end;
+      }
+      if (i < length) continue;
+      i = 0;
+      if (phase === 'scale') fadeTail(y, o.sr, PLUCK.tailMs);
+      phase = phase === 'loop' ? 'peak' : phase === 'peak' ? 'scale' : 'done';
+    }
+    return phase === 'done';
+  };
+  return { out: y, run };
+}
+
+/** The pluck in one go. */
+export function pluck(o: PluckOptions): Float32Array {
+  const job = pluckJob(o);
+  job.run(Number.POSITIVE_INFINITY);
+  return job.out;
 }
