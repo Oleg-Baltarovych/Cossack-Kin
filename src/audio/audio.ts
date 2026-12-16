@@ -1,10 +1,18 @@
 // The lazy `audio` chunk's entry (ADR 025, plan M7-03): `ui/audioHost.ts` imports it after the first user gesture.
 // Makes the one live AudioContext and its manager, follows the device-pref sliders live and the page's lifecycle
 // (fade → suspend in the background, resume → fade in back), and on later gestures resumes a context the browser kept
-// suspended. Reads only; writes nothing anywhere. Called once per page: its listeners and subscription live as long as
-// the page does (the manager is the page's one owner of the context).
+// suspended. Then (M7-05) loads the land's song chunk and plays it: the note cache makes the plucked buffers in idle
+// slices, the look-ahead scheduler places the notes on the music bus. Reads only; writes nothing anywhere. Called once
+// per page: its listeners and subscription live as long as the page does (the manager is the page's one owner of the
+// context).
 import type { PrefsStore } from '../ui/prefs.ts';
+import { SONG_LOAD } from './config.ts';
 import { createAudio, followPage, type Audio } from './manager.ts';
+import { createNoteCache, type NoteCache } from './noteCache.ts';
+import { startScheduler } from './scheduler.ts';
+import type { Song, Variant } from './song.ts';
+import { SONGS } from './songs/index.ts';
+import { createMusic, pcmBuffer } from './voices.ts';
 
 /**
  * Gestures that may carry user activation: on touch it comes with pointerup/touchend/click, not pointerdown — and the
@@ -14,20 +22,87 @@ const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as con
 
 type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
 
-function begin(prefs: Prefs): Audio {
-  const audio = createAudio(new AudioContext(), prefs.get());
+/** Day or night of the music. The day only until M7-06/M7-08 (the night variant and `themeOf(land, phase)`). */
+const variant = (): Variant => 'day';
+
+/**
+ * The song plays once its bus sounds and every note buffer it prepared is made: the scheduler starts the song at its
+ * first bar then, so the opening plucks are never skipped (the cache fills in idle slices in well under a second —
+ * `@audio-perf`; the master's 3 s fade-in covers the wait).
+ */
+export const musicActive = (audio: Pick<Audio, 'active'>, cache: Pick<NoteCache<unknown>, 'pending'>) => (): boolean =>
+  audio.active('music') && cache.pending() === 0;
+
+/**
+ * Loads a song chunk and hands it to `use` once; returns the call for each gesture: it starts a load if none is
+ * running and none succeeded, at most `SONG_LOAD.tries` times (a chunk that failed — offline — is asked again on a
+ * later gesture, never twice at a time).
+ */
+export function songLoader<T>(load: () => Promise<T>, use: (song: T) => void): () => void {
+  let tries = 0;
+  let busy = false;
+  let done = false;
+  return () => {
+    if (busy || done || tries >= SONG_LOAD.tries) return;
+    busy = true;
+    tries += 1;
+    load().then(
+      (song) => {
+        done = true;
+        use(song);
+      },
+      (error: unknown) => {
+        busy = false;
+        console.error('song failed to load', error);
+      },
+    );
+  };
+}
+
+function playSong(ctx: AudioContext, audio: Audio<GainNode>, song: Song): NoteCache<AudioBuffer> {
+  const cache = createNoteCache({ wrap: pcmBuffer(ctx) });
+  cache.prepare(song);
+  startScheduler({
+    ctx,
+    song,
+    variant,
+    active: musicActive(audio, cache),
+    play: createMusic(ctx, audio.bus('music'), cache),
+  });
+  return cache;
+}
+
+/** The live audio and what a later gesture does: wake the context, ask again for a song that failed to load. */
+function begin(prefs: Prefs): { readonly wake: () => void } {
+  const ctx = new AudioContext();
+  const audio = createAudio(ctx, prefs.get());
   prefs.subscribe(() => {
     audio.setVolumes(prefs.get());
   });
   followPage(audio, document, window);
   if (document.visibilityState === 'hidden') audio.pause();
-  return audio;
+  // The land's theme (M7-08 picks it by land; land 2's comes in M7-07).
+  let cache: NoteCache<AudioBuffer> | null = null;
+  const song = songLoader(SONGS.khortytsia, (s) => {
+    cache = playSong(ctx, audio, s);
+  });
+  song();
+  if (__CK_DEBUG__)
+    void import('./debug.ts').then((m) => {
+      m.installAudioDebug(() => ({ state: ctx.state, bytes: cache?.bytes() ?? 0, pending: cache?.pending() ?? -1 }));
+    });
+  return {
+    wake: () => {
+      audio.wake();
+      song();
+    },
+  };
 }
 
 /** Starts the sound now, or — if the device refused a context — on a later gesture. No Web Audio: silent. */
 export function startAudio({ prefs }: { readonly prefs: Prefs }): void {
   if (typeof AudioContext === 'undefined') return;
-  let audio: Audio | null = null;
+  let audio: { readonly wake: () => void } | null = null;
   const gesture = (): void => {
     if (audio) {
       audio.wake();

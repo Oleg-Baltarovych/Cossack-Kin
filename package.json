@@ -14,6 +14,7 @@
     "sprites:strip": "node tools/anim-strip.ts",
     "sprites:land": "node tools/land-preview.ts",
     "sprites:cosmetics": "node tools/cosmetics-preview.ts",
+    "audio:render": "node tools/audio-render.ts",
     "luts": "node tools/build-luts.ts",
     "balance": "node tools/balance-sim.ts",
     "build": "pnpm sprites && pnpm luts && vite build",

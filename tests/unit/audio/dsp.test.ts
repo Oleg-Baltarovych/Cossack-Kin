@@ -4,7 +4,7 @@ import { IR, MIX, PERC, PLUCK } from '../../../src/audio/config.ts';
 import { noise } from '../../../src/audio/dsp/noise.ts';
 import { pluck, pluckJob } from '../../../src/audio/dsp/pluck.ts';
 import { ramp, rampValue } from '../../../src/audio/dsp/envelope.ts';
-import { impulseResponse } from '../../../src/audio/dsp/ir.ts';
+import { impulseResponse, irJob } from '../../../src/audio/dsp/ir.ts';
 import { noiseBurst, thump } from '../../../src/audio/dsp/perc.ts';
 import { wav } from '../../../src/audio/dsp/wav.ts';
 
@@ -241,6 +241,17 @@ describe('impulseResponse (algorithmic reverb IR)', () => {
     expect(Math.abs(c) / Math.sqrt(rms(l, 0, l.length) ** 2 * rms(r, 0, r.length) ** 2) / l.length).toBeLessThan(0.05);
     const again = impulseResponse({ sr: 24_000, rt60: 1, seed: 5 })[0];
     expect(Array.from(again ?? [])).toEqual(Array.from(l));
+  });
+
+  it('as resumable work (M7-05: idle slices) it makes the same IR, done only after its last piece', () => {
+    const o = { sr: 8_000, rt60: 0.5, seed: 9 };
+    const whole = impulseResponse(o);
+    const job = irJob(o);
+    let pieces = 0;
+    while (!job.run(1_000)) pieces += 1;
+    // 2 channels × 4 400 samples in pieces of 1 000.
+    expect(pieces).toBe(8);
+    expect(job.out.map((c) => Array.from(c))).toEqual(whole.map((c) => Array.from(c)));
   });
 });
 

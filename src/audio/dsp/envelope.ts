@@ -30,3 +30,49 @@ export function fadeTail(x: Float32Array, sr: number, ms: number): Float32Array 
   }
   return x;
 }
+
+/** One automation event of a param: a `setValueAtTime` anchor or the end of a `linearRampToValueAtTime`. */
+export type EnvPoint = readonly [kind: 'set' | 'ramp', value: number, t: number];
+
+export interface NoteEnvelopeOptions {
+  /** Start (s, audio clock). */
+  readonly when: number;
+  /** Length (s): the level holds until `when + dur`, or until the attack is over if that is later. */
+  readonly dur: number;
+  readonly level: number;
+  readonly attackMs: number;
+  readonly releaseMs: number;
+}
+
+/**
+ * A live note's gain (AC 4): silent at `when`, a ramp up to `level`, held, a ramp down to exactly 0; both ramps at
+ * least `MIX.minRampMs`. A note shorter than its attack still finishes the attack before it falls (a cut ramp would
+ * jump). `end` = the time the gain is 0 again: its nodes may stop then.
+ */
+export function noteEnvelope(o: NoteEnvelopeOptions): { readonly points: readonly EnvPoint[]; readonly end: number } {
+  const up = ramp(0, o.level, o.attackMs).ms / 1000;
+  const down = ramp(o.level, 0, o.releaseMs).ms / 1000;
+  const hold = Math.max(o.when + o.dur, o.when + up);
+  return {
+    points: [
+      ['set', 0, o.when],
+      ['ramp', o.level, o.when + up],
+      ['set', o.level, hold],
+      ['ramp', 0, hold + down],
+    ],
+    end: hold + down,
+  };
+}
+
+/** Schedules `points` on a param (a new node's, still silent before the first point). */
+export function applyEnvelope(
+  p: {
+    setValueAtTime(v: number, t: number): unknown;
+    linearRampToValueAtTime(v: number, t: number): unknown;
+  },
+  points: readonly EnvPoint[],
+): void {
+  for (const [kind, v, t] of points)
+    if (kind === 'set') p.setValueAtTime(v, t);
+    else p.linearRampToValueAtTime(v, t);
+}

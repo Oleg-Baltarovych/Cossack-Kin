@@ -4,7 +4,7 @@
 // M4.5 AC 7 ceiling) and are one entry chunk + one stylesheet (M5-02 `checkStartShape`); the save chunks exist once each
 // and the gate stays within its own ceiling (ADR 023 `checkSaveChunks`); no Capacitor or AdMob code in the start
 // chunks (ADR 021 `nativeInStart`); no Web Audio in them and one `audio` chunk within its ceiling (ADR 025
-// `audioInStart`, `checkAudioChunk`).
+// `audioInStart`, `checkAudioChunk`, song chunks `checkSongChunks`).
 // Every .js/.css/.html file under dist/ is scanned, lazy chunks included. Run after `pnpm build`: `pnpm check:dist`.
 // Positive control: a `vite build --mode test` bundle must FAIL this check.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { extname, join, relative, sep } from 'node:path';
 import {
   audioInStart,
   checkAudioChunk,
+  checkSongChunks,
   checkAtlasIndex,
   checkEntryChunks,
   checkIndexHtml,
@@ -82,6 +83,7 @@ const sizeInDist = (path: string): number | undefined => {
 };
 for (const problem of checkSaveChunks(assets, sizeInDist)) report(join(DIST, 'assets'), problem);
 for (const problem of checkAudioChunk(assets, sizeInDist)) report(join(DIST, 'assets'), problem);
+for (const problem of checkSongChunks(assets, sizeInDist)) report(join(DIST, 'assets'), problem);
 
 const required: readonly (readonly [string, (text: string) => string[]])[] = [
   [

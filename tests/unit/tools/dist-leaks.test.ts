@@ -8,6 +8,8 @@ import {
   checkSaveChunks,
   audioInStart,
   checkAudioChunk,
+  checkSongChunks,
+  SONG_CHUNK_CEILING_BYTES,
   AUDIO_CHUNK_CEILING_BYTES,
   nativeInStart,
   releaseLeaks,
@@ -368,6 +370,17 @@ describe('audio (ADR 025, M7-03): Web Audio never in the start, one lazy chunk w
     expect(checkAudioChunk(files, sized(AUDIO_CHUNK_CEILING_BYTES))).toEqual([]);
     expect(checkAudioChunk(files, sized(AUDIO_CHUNK_CEILING_BYTES + 1))).toEqual([
       `audio chunk assets/audio-c3.js is ${String(AUDIO_CHUNK_CEILING_BYTES + 1)} bytes > ${String(AUDIO_CHUNK_CEILING_BYTES)} (ADR 025)`,
+    ]);
+  });
+
+  it('each song chunk exists once within its ceiling (M7-05)', () => {
+    const withSong = [...files, 'assets/khortytsia-e5.js'];
+    expect(checkSongChunks(withSong, sized(SONG_CHUNK_CEILING_BYTES))).toEqual([]);
+    expect(checkSongChunks(withSong, sized(SONG_CHUNK_CEILING_BYTES + 1))).toEqual([
+      `song chunk assets/khortytsia-e5.js is ${String(SONG_CHUNK_CEILING_BYTES + 1)} bytes > ${String(SONG_CHUNK_CEILING_BYTES)} (ADR 025)`,
+    ]);
+    expect(checkSongChunks(files, sized(1))).toEqual([
+      'expected 1 song chunk khortytsia, found 0 (src/audio/songs/khortytsia.ts)',
     ]);
   });
 

@@ -188,10 +188,11 @@ export function audioInStart(text: string): string[] {
 }
 
 /**
- * ADR 025: the `audio` chunk has a ceiling of its own — measured at M7-03 (3 193 B) + 2 KB; each M7 task that grows the
- * chunk measures it again and moves the ceiling with the reason (plan M7 AC 9).
+ * ADR 025: the `audio` chunk has a ceiling of its own — measured + 2 KB; each M7 task that grows the chunk measures it
+ * again and moves the ceiling with the reason (plan M7 AC 9). M7-03: 3 193 B (manager). M7-05: 15 092 B — the scheduler,
+ * note cache, Karplus–Strong, the voices and reverb, the song loader (the song itself is its own chunk, ≈ 2 KB).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 5_193;
+export const AUDIO_CHUNK_CEILING_BYTES = 17_092;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
@@ -203,6 +204,28 @@ export function checkAudioChunk(files: readonly string[], sizeOf: (path: string)
   return size !== undefined && size > AUDIO_CHUNK_CEILING_BYTES
     ? [`audio chunk ${path} is ${String(size)} bytes > ${String(AUDIO_CHUNK_CEILING_BYTES)} (ADR 025)`]
     : [];
+}
+
+/** ADR 025: each land's song is its own lazy chunk (`src/audio/songs/<id>.ts`), named by its file. */
+export const SONG_CHUNKS = ['khortytsia'] as const;
+/** A song chunk's ceiling: measured at M7-05 (`khortytsia` 1 971 B) + 1 KB; the full themes (M7-06/07) move it. */
+export const SONG_CHUNK_CEILING_BYTES = 2_971;
+
+/** Each song chunk among dist-relative `files`: exactly one, within its ceiling. */
+export function checkSongChunks(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
+  const problems: string[] = [];
+  for (const id of SONG_CHUNKS) {
+    const found = files.filter((p) => new RegExp(`^assets/${id}-[\\w-]+\\.js$`).test(p));
+    const [path] = found;
+    if (found.length !== 1 || path === undefined) {
+      problems.push(`expected 1 song chunk ${id}, found ${String(found.length)} (src/audio/songs/${id}.ts)`);
+      continue;
+    }
+    const size = sizeOf(path);
+    if (size !== undefined && size > SONG_CHUNK_CEILING_BYTES)
+      problems.push(`song chunk ${path} is ${String(size)} bytes > ${String(SONG_CHUNK_CEILING_BYTES)} (ADR 025)`);
+  }
+  return problems;
 }
 
 const SAVE_CHUNKS = [

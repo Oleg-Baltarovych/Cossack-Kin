@@ -18,7 +18,8 @@ export const bucketOf = (pitch: number): number => Math.floor(pitch / NOTE_CACHE
 /** The pitch a bucket's buffer is rendered at: its middle, so the rate stays within half a bucket either way. */
 export const middleOf = (bucket: number): number =>
   bucket * NOTE_CACHE.bucketSemitones + Math.floor(NOTE_CACHE.bucketSemitones / 2);
-const hzOf = (pitch: number): number => 440 * 2 ** ((pitch - 69) / 12);
+/** A MIDI pitch's frequency (A4 = 440 Hz). */
+export const hzOf = (pitch: number): number => 440 * 2 ** ((pitch - 69) / 12);
 
 /** A bucket's buffer as resumable work: the seeded pluck of its middle pitch with the instrument's tone. */
 export function noteJob(instrument: Plucked, bucket: number): PluckJob {
@@ -62,7 +63,8 @@ export interface NoteCache<B> {
   pending(): number;
 }
 
-const idleDefault = (slice: (budgetMs: number) => void): void => {
+/** Runs `slice` when the page is idle (`requestIdleCallback`, else `setTimeout`), with the ms it may take. */
+export const idleSlice = (slice: (budgetMs: number) => void): void => {
   if (typeof requestIdleCallback === 'function')
     requestIdleCallback(
       (d) => {
@@ -86,7 +88,7 @@ interface Job {
 
 export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
   const now = o.now ?? (() => performance.now());
-  const idle = o.idle ?? idleDefault;
+  const idle = o.idle ?? idleSlice;
   const render = o.render ?? noteJob;
   const made = new Map<string, B>();
   const queue: Job[] = [];
@@ -169,7 +171,7 @@ export interface VoiceContext<B> {
   createBufferSource(): {
     buffer: B | null;
     readonly playbackRate: { value: number };
-    onended: (() => void) | null;
+    onended: ((ev: Event) => void) | null;
     connect(to: NodeLike): unknown;
     disconnect(): void;
     start(when: number): void;
