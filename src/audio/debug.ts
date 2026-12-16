@@ -61,21 +61,22 @@ async function render(r: RenderRequest): Promise<RenderResult> {
   });
   // Full volume on both sliders; the manager's wait never fires (nothing suspends in a render).
   const audio = createAudio(managed(ctx), { music: 10, sfx: 10 }, () => new Promise<void>(() => undefined));
-  // Every buffer now: the idle slice runs at once with no budget limit.
-  const cache = createNoteCache({
-    wrap: pcmBuffer(ctx),
-    idle: (slice) => {
-      slice(Number.POSITIVE_INFINITY);
-    },
-  });
+  // Every buffer and the reverb IR now: an idle slice runs at once with no budget limit.
+  const idle = (slice: (budgetMs: number) => void): void => {
+    slice(Number.POSITIVE_INFINITY);
+  };
+  const cache = createNoteCache({ wrap: pcmBuffer(ctx), idle });
   cache.prepare(song);
-  const play = createMusic(ctx, audio.bus('music'), cache, { after: () => undefined });
+  const play = createMusic(ctx, audio.bus('music'), cache, { after: () => undefined, idle });
   const lead = SCHEDULER.leadMs / 1000;
   /** Where buffer voices start: their noise bursts are left out of the click gate (`measure`). */
   const onsets: number[] = [];
   for (const note of notesIn(song, 0, r.sec, r.variant)) {
+    const buffered = BUFFER_VOICES.has(note.instrument);
+    // The stem: the sustained voices alone, so the click gate sees every gain change unmasked.
+    if (buffered && r.stem) continue;
     play(note, lead + note.t);
-    if (BUFFER_VOICES.has(note.instrument)) onsets.push(lead + note.t);
+    if (buffered) onsets.push(lead + note.t);
   }
   const t0 = performance.now();
   const out = await ctx.startRendering();

@@ -1,10 +1,13 @@
-// `pnpm audio:render [--check] [--build]` (plan M7-05, AC 4–5): renders each theme through the real audio graph in
-// Chromium's `OfflineAudioContext` and measures it. Serves the `--mode test` build in `dist-test/` (`--build` makes it
-// first; a build older than `src/audio/` is refused — it would render stale music) on its own port, opens it with
-// `?audio=on`, gives a key press (the gesture that loads the `audio` chunk and its debug hook), and calls
-// `__CK_AUDIO__.render`. Writes `reports/audio/<date>/<song>-<variant>.wav` (16-bit, for the owner's ears) and
-// `report.md`: peak and RMS dBFS, DC, the worst click over the render and on the loop seam (`CLICK`). `--check` fails on
-// peak > `LEVELS.maxPeakDbfs`, DC > `LEVELS.maxDc`, or a click above `CLICK.maxStep` (whole render and seam).
+// `pnpm audio:render [--check] [--build] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme through the real audio
+// graph in Chromium's `OfflineAudioContext` and measures it. Serves the `--mode test` build in `dist-test/` (`--build`
+// makes it first; a build whose audio chunk is older than `src/audio/` is refused — it would render stale music) on its
+// own port, opens it with `?audio=on`, gives a key press (the gesture that loads the `audio` chunk and its debug hook),
+// and calls `__CK_AUDIO__.render` twice per theme: the full mix, and the stem of the sustained voices alone (no plucks,
+// no bubon: nothing masked). Writes `reports/audio/<local date>/<song>-<variant>[-<tag>].wav` (16-bit, for the owner's
+// ears; `--tag` keeps an earlier render the owner is listening to) and `report[-<tag>].md`: peak and RMS dBFS, DC, the
+// worst click over the render (pluck onsets masked) and on the loop seam, the masked share, the stem's click.
+// `--check` fails on peak > `LEVELS.maxPeakDbfs`, DC > `LEVELS.maxDc`, or a click above `CLICK.maxStep` (full render,
+// seam, stem).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -34,8 +37,13 @@ const render = (song: RenderRequest['song'], variant: RenderRequest['variant'], 
 
 const RENDERS: readonly RenderRequest[] = [render('khortytsia', 'day', loopSecOf(KHORTYTSIA, 'day'))];
 
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
 const check = args.has('--check');
+const tagAt = argv.indexOf('--tag');
+const tag = tagAt >= 0 ? argv[tagAt + 1] : undefined;
+if (tagAt >= 0 && (tag === undefined || !/^[\w-]+$/.test(tag))) throw new Error('--tag needs a name of [A-Za-z0-9_-]');
+const suffix = tag === undefined ? '' : `-${tag}`;
 
 function newest(dir: string): number {
   let t = 0;
@@ -58,17 +66,27 @@ if (args.has('--build')) {
   node('tools/build-luts.ts', []);
   node(VITE, ['build', '--mode', 'test', '--outDir', 'dist-test', '--emptyOutDir']);
 }
-const index = join(OUT_DIR, 'index.html');
-if (!existsSync(index))
-  throw new Error('no dist-test/: run with --build (or `vite build --mode test --outDir dist-test`)');
-if (newest(join(ROOT, 'src', 'audio')) > statSync(index).mtimeMs)
-  throw new Error('dist-test/ is older than src/audio/: run with --build');
+const assets = join(OUT_DIR, 'assets');
+const chunk = existsSync(assets) ? readdirSync(assets).find((f) => /^audio-[\w-]+\.js$/.test(f)) : undefined;
+if (chunk === undefined)
+  throw new Error('no audio chunk in dist-test/: run with --build (or `vite build --mode test --outDir dist-test`)');
+if (newest(join(ROOT, 'src', 'audio')) > statSync(join(assets, chunk)).mtimeMs)
+  throw new Error('dist-test/ audio chunk is older than src/audio/: run with --build');
 
-async function waitFor(url: string, ms: number): Promise<void> {
+/** Answers once the server serves the page; fails at once if the server process ends first (a foreign :PORT). */
+async function waitFor(url: string, server: ChildProcess, ms: number): Promise<void> {
+  /** Set by the server's `exit` (a property: the loop reads it after each await). */
+  const status: { exited?: number | null } = {};
+  server.once('exit', (code) => {
+    status.exited = code;
+  });
+  // A call, not the property: the answer may come from a foreign server while ours exits during the `fetch`.
+  const alive = (): boolean => status.exited === undefined;
   const end = Date.now() + ms;
   for (;;) {
+    if (!alive()) throw new Error(`the preview server exited (${String(status.exited)}) before it was ready`);
     try {
-      if ((await fetch(url)).ok) return;
+      if ((await fetch(url)).ok && alive()) return;
     } catch {
       // not up yet
     }
@@ -77,14 +95,30 @@ async function waitFor(url: string, ms: number): Promise<void> {
   }
 }
 
+/** The local calendar day (the report folder: what the owner sees as «today»). */
+function localDay(d = new Date()): string {
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 /** The mask lengths of the sweep (as `debug.ts` measures them; the header only). */
 const MASK_HEADER = '0 | 10 | 20 | 40 | 60 | 100';
 const MASK_RULE = '---|'.repeat(6);
 
 const fmt = (x: number, digits = 2): string => (Number.isFinite(x) ? x.toFixed(digits) : String(x));
+const exp = (x: number): string => x.toExponential(2);
+
+let server: ChildProcess | null = null;
+const stop = (): void => {
+  server?.kill();
+};
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
+  process.once(signal, () => {
+    stop();
+    process.exit(130);
+  });
 
 async function main(): Promise<number> {
-  let server: ChildProcess | null = null;
   const browser = await chromium.launch({ args: WEBGL_ARGS });
   try {
     server = spawn(
@@ -92,7 +126,7 @@ async function main(): Promise<number> {
       [VITE, 'preview', '--outDir', 'dist-test', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
       { cwd: ROOT, stdio: 'ignore' },
     );
-    await waitFor(BASE, 30_000);
+    await waitFor(BASE, server, 30_000);
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -109,53 +143,69 @@ async function main(): Promise<number> {
     // The gesture that loads the audio chunk (and, in a test build, its debug hook).
     await page.keyboard.press('Shift');
     await page.waitForFunction(() => '__CK_AUDIO__' in globalThis, undefined, { timeout: 30_000 });
+    const run = (r: RenderRequest): Promise<RenderResult> =>
+      page.evaluate(async (req: RenderRequest): Promise<RenderResult> => {
+        const hook = (globalThis as { __CK_AUDIO__?: AudioDebugHandle }).__CK_AUDIO__;
+        if (!hook) throw new Error('no __CK_AUDIO__');
+        return hook.render(req);
+      }, r);
 
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localDay();
     const dir = join(ROOT, 'reports', 'audio', day);
     mkdirSync(dir, { recursive: true });
     const rows: string[] = [];
+    const stems: string[] = [];
     const sweeps: string[] = [];
     const problems: string[] = [];
     for (const req of RENDERS) {
-      const res = await page.evaluate(async (r: RenderRequest): Promise<RenderResult> => {
-        const hook = (globalThis as { __CK_AUDIO__?: AudioDebugHandle }).__CK_AUDIO__;
-        if (!hook) throw new Error('no __CK_AUDIO__');
-        return hook.render(r);
-      }, req);
+      const res = await run(req);
+      const stem = await run({ ...req, stem: true });
       const name = `${req.song}-${req.variant}`;
       const bytes = Buffer.from(res.wav, 'base64');
-      writeFileSync(join(dir, `${name}.wav`), bytes);
+      writeFileSync(join(dir, `${name}${suffix}.wav`), bytes);
       const m = res.metrics;
+      const s = stem.metrics;
       rows.push(
-        `| ${name} | ${fmt(res.sec, 1)} | ${fmt(res.loopSec, 2)} | ${fmt(m.peakDbfs)} | ${fmt(m.rmsDbfs)} | ${m.dc.toExponential(2)} | ${m.click.max.toExponential(2)} @ ${fmt(m.click.atSec, 3)} s | ${m.seam.max.toExponential(2)} @ ${fmt(m.seam.atSec, 3)} s | ${m.raw.max.toExponential(2)} @ ${fmt(m.raw.atSec, 3)} s | ${String(Math.round(res.cacheBytes / 1024))} | ${String(Math.round(res.renderMs))} | \`${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}\` |`,
+        `| ${name} | ${fmt(res.sec, 1)} | ${fmt(res.loopSec, 2)} | ${fmt(m.peakDbfs)} | ${fmt(m.rmsDbfs)} | ${exp(m.dc)} | ${exp(m.click.max)} @ ${fmt(m.click.atSec, 3)} s | ${(m.masked * 100).toFixed(1)} % | ${exp(m.seam.max)} @ ${fmt(m.seam.atSec, 3)} s | ${exp(m.raw.max)} @ ${fmt(m.raw.atSec, 3)} s | ${String(Math.round(res.cacheBytes / 1024))} | ${String(Math.round(res.renderMs))} | \`${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}\` |`,
       );
-      sweeps.push(`| ${name} | ${res.maskSweep.map((w) => w.click.toExponential(2)).join(' | ')} |`);
+      stems.push(
+        `| ${name} | ${fmt(s.peakDbfs)} | ${exp(s.dc)} | ${exp(s.click.max)} @ ${fmt(s.click.atSec, 3)} s | ${exp(s.seam.max)} @ ${fmt(s.seam.atSec, 3)} s |`,
+      );
+      sweeps.push(`| ${name} | ${res.maskSweep.map((w) => exp(w.click)).join(' | ')} |`);
       if (m.peakDbfs > LEVELS.maxPeakDbfs)
         problems.push(`${name}: peak ${fmt(m.peakDbfs)} dBFS > ${String(LEVELS.maxPeakDbfs)}`);
-      if (m.dc > LEVELS.maxDc) problems.push(`${name}: DC ${m.dc.toExponential(2)} > ${String(LEVELS.maxDc)}`);
-      if (m.click.max > CLICK.maxStep)
-        problems.push(
-          `${name}: click ${m.click.max.toExponential(2)} at ${fmt(m.click.atSec, 3)} s > ${String(CLICK.maxStep)}`,
-        );
-      if (m.seam.max > CLICK.maxStep)
-        problems.push(`${name}: seam click ${m.seam.max.toExponential(2)} > ${String(CLICK.maxStep)}`);
+      if (m.dc > LEVELS.maxDc) problems.push(`${name}: DC ${exp(m.dc)} > ${String(LEVELS.maxDc)}`);
+      for (const [what, c] of [
+        ['click', m.click],
+        ['seam click', m.seam],
+        ['stem click', s.click],
+      ] as const)
+        if (c.max > CLICK.maxStep)
+          problems.push(`${name}: ${what} ${exp(c.max)} at ${fmt(c.atSec, 3)} s > ${String(CLICK.maxStep)}`);
     }
     problems.push(...errors.map((e) => `page error: ${e}`));
     writeFileSync(
-      join(dir, 'report.md'),
-      `# Audio render — ${day}
+      join(dir, `report${suffix}.md`),
+      `# Audio render — ${day}${tag === undefined ? '' : ` (${tag})`}
 
 \`pnpm audio:render\`: the real music graph (manager buses + master fade-in 3 s + limiter, voices, reverb) in
 Chromium's \`OfflineAudioContext\`, ${String(RENDER.sampleRate / 1000)} kHz, ${String(RENDER.channels)} channels, from the \`dist-test/\` build. Gates (AC 4–5):
 peak ≤ ${String(LEVELS.maxPeakDbfs)} dBFS, DC ≤ ${String(LEVELS.maxDc)}, click (max |Δ| after a 4th-order ${String(CLICK.hpHz)} Hz high-pass)
-≤ ${String(CLICK.maxStep)} over the render and within ±${String(CLICK.seamMs)} ms of the loop seam.
+≤ ${String(CLICK.maxStep)} over the full render (the first ${String(CLICK.onsetMs)} ms after each pluck/bubon onset left out: its noise
+burst is the sound, as steep as a click), within ±${String(CLICK.seamMs)} ms of the loop seam, and over the stem of the sustained
+voices alone (nothing masked: a gain step there is caught even beside a pluck).
 
-| Render | s | loop s | peak dBFS | RMS dBFS | DC | click (gate) | seam click | click incl. onsets | cache KB | render ms | WAV sha256 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
+| Render | s | loop s | peak dBFS | RMS dBFS | DC | click (gate) | masked | seam click | click incl. onsets | cache KB | render ms | WAV sha256 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
 ${rows.join('\n')}
 
-The gate leaves out the first ${String(CLICK.onsetMs)} ms after each pluck/bubon onset (its noise burst is the sound, as
-steep as a click). The gate's value with other masks (ms):
+Stem (flutes, drone, buses, reverb — no buffer voices):
+
+| Render | peak dBFS | DC | click (gate, unmasked) | seam click |
+|---|---|---|---|---|
+${stems.join('\n')}
+
+The full render's gate value with other onset masks (ms):
 
 | Render | ${MASK_HEADER} |
 |---|${MASK_RULE}
@@ -165,12 +215,13 @@ ${problems.length > 0 ? `**Problems:**\n${problems.map((p) => `- ${p}`).join('\n
 `,
     );
     console.log(rows.join('\n'));
+    console.log(stems.join('\n'));
     console.log(`→ ${join('reports', 'audio', day)}`);
     for (const p of problems) console.error(p);
     return check && problems.length > 0 ? 1 : 0;
   } finally {
     await browser.close();
-    server?.kill();
+    stop();
   }
 }
 

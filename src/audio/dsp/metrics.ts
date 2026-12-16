@@ -106,6 +106,8 @@ export interface Metrics {
   readonly seam: Click;
   /** Worst click over the whole render, onsets included (information: a pluck starts on a noise burst). */
   readonly raw: Click;
+  /** The share of the render the onset mask hides from `click` (0…1). */
+  readonly masked: number;
 }
 
 /**
@@ -146,5 +148,6 @@ export function measure(
     click: worst(1, length, skip),
     seam: worst(seam - half, seam + half, skip),
     raw: worst(1, length),
+    masked: length > 0 ? skip.reduce((n, v) => n + v, 0) / length : 0,
   };
 }

@@ -12,6 +12,11 @@ export interface RenderRequest {
   /** SFX to fire in the render (M7-10) and the ambience scene (M7-09): not yet — a request with them is refused. */
   readonly sfx?: readonly string[];
   readonly ambience?: boolean;
+  /**
+   * The sustained-voices stem: no buffer voices (plucks, bubon), so nothing is masked — the click gate sees a gain
+   * step in the flutes, the drone or a bus ramp even where a pluck would hide it in the full render.
+   */
+  readonly stem?: boolean;
 }
 
 export interface RenderResult {
@@ -34,7 +39,7 @@ export interface RenderResult {
 
 export interface LiveAudio {
   readonly state: string;
-  /** Note-cache PCM made so far (B) and buckets still queued. */
+  /** Note-cache PCM made so far (B) and buckets still queued (−1: the song is not loaded yet). */
   readonly bytes: number;
   readonly pending: number;
 }

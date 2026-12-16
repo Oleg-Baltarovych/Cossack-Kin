@@ -84,8 +84,27 @@ describe('measure', () => {
     expect(m.raw.max).toBeGreaterThan(CLICK.maxStep);
     expect(m.click.max).toBeLessThan(CLICK.maxStep / 4);
 
+    // The share of the render the mask hides: one onset of CLICK.onsetMs in 1 s.
+    expect(m.masked).toBeCloseTo(CLICK.onsetMs / 1000, 3);
+
     const clicked = gainChange(sine(330, 0.4, 1), 36_036, 0, 0);
     const both = clicked.map((v, i) => v + (pluckOnset[i] ?? 0));
     expect(measure([both], SR, 0.9, [onsetAt]).click.atSec).toBeCloseTo(36_036 / SR, 2);
+  });
+
+  it('a click in a sustained voice 20 ms after a pluck onset hides in the mask, and the stem render (no buffer voices, nothing masked) catches it', () => {
+    const onsetAt = 0.5;
+    // 0.52 s from the start is a crest of 330 Hz (171.6 periods + ¼): the tone steps to 0 there.
+    const at = Math.round((onsetAt + 0.02) * SR) + 36;
+    const sustained = gainChange(sine(330, 0.4, 1), at, 0, 0);
+    const pluck = Float32Array.from({ length: SR }, (_, i) =>
+      i >= onsetAt * SR ? 0.3 * Math.exp(-(i - onsetAt * SR) / 400) * (i % 2 === 0 ? 1 : -1) : 0,
+    );
+    const full = sustained.map((v, i) => v + (pluck[i] ?? 0));
+    expect(measure([full], SR, 0.9, [onsetAt]).click.max).toBeLessThan(CLICK.maxStep);
+    const stem = measure([sustained], SR, 0.9);
+    expect(stem.click.max).toBeGreaterThan(CLICK.maxStep);
+    expect(stem.click.atSec).toBeCloseTo(at / SR, 2);
+    expect(stem.masked).toBe(0);
   });
 });
