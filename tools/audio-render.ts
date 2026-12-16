@@ -1,12 +1,16 @@
 // `pnpm audio:render [--check] [--build] [--song <id>] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
-// one `--song` names: `khortytsia`, `velykyi-luh`) through the real audio graph in Chromium's `OfflineAudioContext` and
-// measures it. Serves the `--mode test` build in `dist-test/` (`--build`
+// one `--song` names: `khortytsia`, `velykyi-luh`) by day and by night, and the theme switches (M7-08: each theme's
+// day → night and night → day; without `--song` also land 1 → land 2 and back) — the live director's crossfade on a
+// bar line, the variant's after the night hysteresis — through the real audio graph in Chromium's
+// `OfflineAudioContext`, and measures them. Serves the `--mode test` build in `dist-test/` (`--build`
 // makes it first; a build whose audio chunk is older than `src/audio/` is refused — it would render stale music) on its
 // own port, opens it with `?audio=on`, gives a key press (the gesture that loads the `audio` chunk and its debug hook),
 // and calls `__CK_AUDIO__.render` twice per theme: the full mix, and the stem of the sustained voices alone (no plucks,
-// no bubon: nothing masked). Writes `reports/audio/<local date>/<song>-<variant>[-<tag>].wav` (16-bit, for the owner's
-// ears; `--tag` keeps an earlier render the owner is listening to) and `report[-<tag>].md`: peak and RMS dBFS, DC, the
-// worst click over the render (pluck onsets masked) and on the loop seam, the masked share, the stem's click.
+// no bubon: nothing masked). Writes `reports/audio/<local date>/<song>-<variant>[-<tag>].wav` and
+// `switch-<song>-<variant>-to-<song>-<variant>[-<tag>].wav` (16-bit, for the owner's ears; `--tag` keeps an earlier
+// render the owner is listening to) and `report[-<tag>].md`: peak and RMS dBFS, DC, the worst click over the render
+// (pluck onsets masked) and on the loop seam (a switch: around its bar line), the masked share, the stem's click, and
+// for each switch the crossfade's bar line (where to listen).
 // `--check` fails on peak > `LEVELS.maxPeakDbfs`, DC > `LEVELS.maxDc`, or a click above `CLICK.maxStep` (full render,
 // seam, stem).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -17,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { CLICK, LEVELS, RENDER } from '../src/audio/config.ts';
 import type { AudioDebugHandle, RenderRequest, RenderResult } from '../src/audio/debugTypes.ts';
+import type { Variant } from '../src/audio/song.ts';
 import { loopSecOf } from '../src/audio/scheduler.ts';
 import { SONGS, songOf, type SongId } from '../src/audio/songs/index.ts';
 
@@ -43,11 +48,27 @@ const only = songAt >= 0 ? songOf(argv[songAt + 1]) : undefined;
 if (songAt >= 0 && only === undefined) throw new Error(`--song needs one of ${Object.keys(SONGS).join(', ')}`);
 const ids: readonly SongId[] = only === undefined ? (Object.keys(SONGS) as SongId[]) : [only];
 
-const RENDERS: readonly RenderRequest[] = [];
+/** A switch render: the scene wants the new theme from this second; the render runs this long. */
+const SWITCH_AT_SEC = 20;
+const SWITCH_SEC = 50;
+const sw = (from: SongId, fv: Variant, to: SongId, tv: Variant): RenderRequest => ({
+  song: from,
+  variant: fv,
+  sec: SWITCH_SEC,
+  to: { song: to, variant: tv, atSec: SWITCH_AT_SEC },
+});
+
+const RENDERS: RenderRequest[] = [];
 for (const id of ids) {
   const song = await SONGS[id]();
-  for (const v of ['day', 'night'] as const) (RENDERS as RenderRequest[]).push(render(id, v, loopSecOf(song, v)));
+  for (const v of ['day', 'night'] as const) RENDERS.push(render(id, v, loopSecOf(song, v)));
 }
+for (const id of ids) RENDERS.push(sw(id, 'day', id, 'night'), sw(id, 'night', id, 'day'));
+if (only === undefined)
+  RENDERS.push(sw('khortytsia', 'day', 'velykyi-luh', 'day'), sw('velykyi-luh', 'night', 'khortytsia', 'night'));
+
+const nameOf = (r: RenderRequest): string =>
+  r.to ? `switch-${r.song}-${r.variant}-to-${r.to.song}-${r.to.variant}` : `${r.song}-${r.variant}`;
 
 const check = args.has('--check');
 const tagAt = argv.indexOf('--tag');
@@ -166,11 +187,12 @@ async function main(): Promise<number> {
     const rows: string[] = [];
     const stems: string[] = [];
     const sweeps: string[] = [];
+    const switches: string[] = [];
     const problems: string[] = [];
     for (const req of RENDERS) {
       const res = await run(req);
       const stem = await run({ ...req, stem: true });
-      const name = `${req.song}-${req.variant}`;
+      const name = nameOf(req);
       const bytes = Buffer.from(res.wav, 'base64');
       writeFileSync(join(dir, `${name}${suffix}.wav`), bytes);
       const m = res.metrics;
@@ -182,6 +204,11 @@ async function main(): Promise<number> {
         `| ${name} | ${fmt(s.peakDbfs)} | ${exp(s.dc)} | ${exp(s.click.max)} @ ${fmt(s.click.atSec, 3)} s | ${exp(s.seam.max)} @ ${fmt(s.seam.atSec, 3)} s |`,
       );
       sweeps.push(`| ${name} | ${res.maskSweep.map((w) => exp(w.click)).join(' | ')} |`);
+      if (req.to) {
+        const c = res.crossfade;
+        if (c === null) problems.push(`${name}: no crossfade in the render`);
+        else switches.push(`| ${name} | ${fmt(req.to.atSec, 1)} | ${fmt(c.at, 3)} | ${fmt(c.end, 3)} |`);
+      }
       if (m.peakDbfs > LEVELS.maxPeakDbfs)
         problems.push(`${name}: peak ${fmt(m.peakDbfs)} dBFS > ${String(LEVELS.maxPeakDbfs)}`);
       if (m.dc > LEVELS.maxDc) problems.push(`${name}: DC ${exp(m.dc)} > ${String(LEVELS.maxDc)}`);
@@ -215,6 +242,14 @@ Stem (flutes, drone, buses, reverb — no buffer voices):
 |---|---|---|---|---|
 ${stems.join('\n')}
 
+Switches (M7-08): the scene wants the new theme from «asked»; the crossfade starts on the bar line «at» and ends at
+«end» (a variant change waits out the night hysteresis first). The seam columns above are the bar line's
+±${String(CLICK.seamMs)} ms.
+
+| Switch | asked s | at s | end s |
+|---|---|---|---|
+${switches.join('\n')}
+
 The full render's gate value with other onset masks (ms):
 
 | Render | ${MASK_HEADER} |
@@ -226,6 +261,7 @@ ${problems.length > 0 ? `**Problems:**\n${problems.map((p) => `- ${p}`).join('\n
     );
     console.log(rows.join('\n'));
     console.log(stems.join('\n'));
+    console.log(switches.join('\n'));
     console.log(`→ ${join('reports', 'audio', day)}`);
     for (const p of problems) console.error(p);
     return check && problems.length > 0 ? 1 : 0;

@@ -3,7 +3,7 @@
 // one breath at a time, a drone (if the theme has one) unbroken, the loop length in the window, the order list using
 // the whole score, the note caches of the themes within their memory budget, each theme loaded by its own song loader.
 import { describe, expect, it } from 'vitest';
-import { LIVE_RANGE, MUSIC, NOTE_CACHE, PLUCK, PLUCKED } from '../../../src/audio/config.ts';
+import { LIVE_RANGE, MUSIC, NOTE_CACHE, PLUCK, PLUCKED, THEME } from '../../../src/audio/config.ts';
 import { bucketOf } from '../../../src/audio/noteCache.ts';
 import { loopSecOf, notesIn } from '../../../src/audio/scheduler.ts';
 import type { Instrument, Plucked, Scale, Song, Variant } from '../../../src/audio/song.ts';
@@ -170,10 +170,12 @@ describe.each(THEMES)('%s theme', (id, song) => {
 });
 
 describe('the themes together', () => {
-  it('both note caches resident at once (a crossfade between lands, M7-08) fit NOTE_CACHE.maxBytes', () => {
-    const all = new Map<string, Plucked>();
-    for (const [, song] of THEMES) for (const [k, i] of buckets(song, 'day')) all.set(k, i);
-    expect(bytesOf(all)).toBeLessThanOrEqual(NOTE_CACHE.maxBytes);
+  it('the THEME.residentSongs largest note caches resident at once (a crossfade, M7-08) fit NOTE_CACHE.maxBytes', () => {
+    // Each cache is its own (two themes on the same instrument hold the buffers twice).
+    const sizes = THEMES.map(([, song]) => bytesOf(buckets(song, 'day'))).sort((a, b) => b - a);
+    expect(sizes.length).toBeGreaterThanOrEqual(THEME.residentSongs);
+    const resident = sizes.slice(0, THEME.residentSongs).reduce((a, b) => a + b, 0);
+    expect(resident).toBeLessThanOrEqual(NOTE_CACHE.maxBytes);
   });
 
   it('a land with no theme and no land at all pick none', () => {

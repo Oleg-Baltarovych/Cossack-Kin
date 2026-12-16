@@ -193,8 +193,11 @@ export function audioInStart(text: string): string[] {
  * note cache, Karplus–Strong, the voices and reverb, the song loader (the song itself is its own chunk, ≈ 2 KB).
  * M7-06: 16 696 B — the night mood (`mood.ts`, `glide.ts`), the opening gate (`NoteCache.ready`).
  * M7-07: 17 391 B — the theme of the land on screen (`worldSong`, the second song's loader).
+ * M7-08: 19 954 B — theme switching: the director, the hand-over bar, the crossfade, the night hysteresis, the scene
+ * adapter (`scene.ts`, replaces `worldSong`), the shared reverb room, two resident note caches; review: 20 095 B
+ * (the playing cache kept, a dropped one cancelled).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 19_391;
+export const AUDIO_CHUNK_CEILING_BYTES = 22_095;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {

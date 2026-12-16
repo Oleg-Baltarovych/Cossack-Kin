@@ -130,3 +130,38 @@ export const VARIED_LOOP: readonly (readonly [number, string, number])[] = [
   [15, 'lead', 69],
   [16, 'lead', 65],
 ];
+
+/**
+ * A song for the hand-over (M7-08): 8 steps a bar at 90 bpm (a step is 1/3 s), a 4-bar loop. The sopilka's second note
+ * crosses the bar line at step 8 (a tie); bar lines 0, 16 and 24 are clean. The drone is one note per bar, all of one
+ * pitch (the voice holds it unbroken). Nothing is muted at night.
+ */
+export const HELD: Song = {
+  ...TINY,
+  bars: 4,
+  sections: [{ at: 0, bars: 4 }],
+  parts: [
+    {
+      id: 'tune',
+      instrument: 'sopilka',
+      notes: [
+        [0, 72, 4, 0.8],
+        [4, 74, 6, 0.8],
+        [10, 76, 6, 0.8],
+        [16, 74, 8, 0.8],
+        [24, 72, 8, 0.8],
+      ],
+    },
+    {
+      id: 'drone',
+      instrument: 'drone',
+      notes: [
+        [0, 50, 8, 0.4],
+        [8, 50, 8, 0.4],
+        [16, 50, 8, 0.4],
+        [24, 50, 8, 0.4],
+      ],
+    },
+  ],
+  night: { ...TINY.night, mute: [] },
+};

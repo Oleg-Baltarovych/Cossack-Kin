@@ -224,3 +224,65 @@ export class FakeContext implements ContextLike<FakeGain> {
     for (let i = 0; i < 5; i++) await Promise.resolve();
   }
 }
+
+/** An oscillator (M7-08: the drone): its params, and when it was started and stopped. */
+export class FakeOscillator extends FakeNode {
+  readonly frequency: FakeParam;
+  readonly detune: FakeParam;
+  type = 'sine';
+  started: number | null = null;
+  stops: number[] = [];
+  onended: (() => void) | null = null;
+  private readonly ctx: FakeContext;
+  constructor(ctx: FakeContext) {
+    super('osc');
+    this.ctx = ctx;
+    this.frequency = new FakeParam('frequency', ctx, 440);
+    this.detune = new FakeParam('detune', ctx, 0);
+  }
+  start(t = 0): void {
+    this.started = t;
+  }
+  /** No time: now (the clock's time is recorded). */
+  stop(t?: number): void {
+    this.stops.push(t ?? this.ctx.currentTime);
+  }
+}
+
+export class FakeBiquad extends FakeNode {
+  readonly frequency: FakeParam;
+  readonly Q: FakeParam;
+  type = 'lowpass';
+  constructor(ctx: FakeContext) {
+    super('biquad');
+    this.frequency = new FakeParam('frequency', ctx, 350);
+    this.Q = new FakeParam('Q', ctx, 1);
+  }
+}
+
+export class FakePanner extends FakeNode {
+  readonly pan: FakeParam;
+  constructor(ctx: FakeContext) {
+    super('panner');
+    this.pan = new FakeParam('pan', ctx, 0);
+  }
+}
+
+/** The fake context with the nodes of the music's live voices (drone path: oscillators, lowpass, panner). */
+export class FakeMusicContext extends FakeContext {
+  readonly oscillators: FakeOscillator[] = [];
+  readonly biquads: FakeBiquad[] = [];
+  createOscillator(): FakeOscillator {
+    const o = new FakeOscillator(this);
+    this.oscillators.push(o);
+    return o;
+  }
+  createBiquadFilter(): FakeBiquad {
+    const b = new FakeBiquad(this);
+    this.biquads.push(b);
+    return b;
+  }
+  createStereoPanner(): FakePanner {
+    return new FakePanner(this);
+  }
+}

@@ -101,6 +101,42 @@ export const SCHEDULER = {
   leadMs: 30,
 } as const;
 
+/**
+ * Theme switching (M7-08, SPEC §7.1, AC 1): a land change, a land view or day ↔ night hands the music from one
+ * playback to another on a bar line — the new one starts there, the old one places no more melody and fades out.
+ */
+export const THEME = {
+  /** The crossfade (SPEC §7.1: 1.5 s): the old playback's fade-out, the new one's glide from the old level to its own. */
+  crossfadeMs: 1_500,
+  /** After the fade, before the old playback's nodes are released (ms of audio time; it is silent by then). */
+  releaseMarginMs: 100,
+  /**
+   * The night boundary's hysteresis: a new phase must hold this long (s of audio time) before the variant follows it,
+   * so a phase that flickers around the key (a clock nudged back and forth) never switches the music.
+   */
+  nightHoldSec: 8,
+  /**
+   * The hand-over bar: the first bar line not yet placed that no note of these held melodic voices crosses (a note
+   * crossing it would overlap the new playback's next one, or be cut), searched this many bars ahead; else the first.
+   */
+  cleanAcross: ['sopilka', 'reedFlute'],
+  maxWaitBars: 4,
+  /**
+   * Voices the old playback keeps placing through its fade (until the fade ends): the held drone joins its next note
+   * instead of releasing under the fade — its 2 s release × the fade would dip (M7-06 review).
+   */
+  carry: ['drone'],
+  /**
+   * Song note caches kept resident: the playing theme and the one before it (a land-view round trip does not remake
+   * its buffers); the two largest themes together fit `NOTE_CACHE.maxBytes` (test).
+   */
+  residentSongs: 2,
+} as const satisfies {
+  readonly cleanAcross: readonly Instrument[];
+  readonly carry: readonly Instrument[];
+  readonly [k: string]: unknown;
+};
+
 /** A land's song chunk: loads tried (the first, then once more on a later gesture if it failed — offline). */
 export const SONG_LOAD = { tries: 2 } as const;
 
@@ -274,12 +310,9 @@ export const MUSIC = {
   pan: { bandura: -0.2, tsymbaly: -0.15, kobza: -0.2, sopilka: 0.18, reedFlute: 0.18, drone: 0, bubon: 0.05 },
   /** The algorithmic reverb (`dsp/ir.ts`) on the music bus: RT60 (s), the day send (the night's is in its song). */
   reverb: { rt60: 2.4, day: 0.22, seed: 0x726576, fadeInMs: 500 },
-  /** Day ↔ night: the music's level and reverb send glide this long (SPEC §7.1's 1.5 s; M7-08 puts it on a bar line). */
-  moodGlideMs: 1_500,
 } as const satisfies {
   readonly level: Record<Instrument, number>;
   readonly pan: Record<Instrument, number>;
-  readonly moodGlideMs: number;
   /** `fadeInMs`: the send's rise once the IR (made in idle slices) is in the convolver. */
   readonly reverb: { readonly rt60: number; readonly day: number; readonly seed: number; readonly fadeInMs: number };
 };

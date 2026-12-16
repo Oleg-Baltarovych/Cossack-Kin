@@ -1,5 +1,6 @@
 // The land of the world on screen, kept on the world's host as `data-world-land` (M7-07): the audio chunk reads it for the
-// land's theme (`audio/audio.ts` `worldSong`) — a temporary source until M7-09's `WorldApp.soundScene()` replaces it.
+// land's theme (`audio/scene.ts` `domScene`; M7-08 switches themes on its changes) — a temporary source until M7-09's
+// `WorldApp.soundScene()` replaces it.
 // Two worlds overlap during a land change (the new one starts before the old one is gone), so a world's release clears
 // the land only while its claim is still the last one on that host.
 

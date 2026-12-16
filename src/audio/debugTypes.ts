@@ -17,6 +17,11 @@ export interface RenderRequest {
    * step in the flutes, the drone or a bus ramp even where a pluck would hide it in the full render.
    */
   readonly stem?: boolean;
+  /**
+   * A theme switch (M7-08): from `atSec` the scene wants this theme instead — the render runs the live director, so the
+   * crossfade lands on the bar line it would choose (a variant change after the night hysteresis).
+   */
+  readonly to?: { readonly song: SongId; readonly variant: Variant; readonly atSec: number };
 }
 
 export interface RenderResult {
@@ -25,7 +30,10 @@ export interface RenderResult {
   readonly sec: number;
   /** One loop of the song in the variant (s) and where its second pass starts in the render (s). */
   readonly loopSec: number;
+  /** The loop seam — or, with a switch, the crossfade's bar line — where the seam gate looks (s). */
   readonly seamSec: number;
+  /** The switch's crossfade (s in the render): its bar line and its end; null without a switch. */
+  readonly crossfade: { readonly at: number; readonly end: number } | null;
   readonly metrics: Metrics;
   /** The click gate's value with other onset masks (ms after each buffer-voice onset). */
   readonly maskSweep: readonly { readonly ms: number; readonly click: number }[];
@@ -41,7 +49,9 @@ export interface LiveAudio {
   readonly state: string;
   /** The theme being loaded or played (the land on screen, M7-07); null before the world is up. */
   readonly song: SongId | null;
-  /** Note-cache PCM made so far (B) and buckets still queued (−1: the song is not loaded yet). */
+  /** Its variant (M7-08: after the night boundary's hysteresis); null before the first theme. */
+  readonly variant: Variant | null;
+  /** Note-cache PCM made so far over the resident caches (B) and buckets still queued (−1: no song loaded yet). */
   readonly bytes: number;
   readonly pending: number;
   /** The scheduler places the song's notes (the bus sounds and the opening's buffers are made). */

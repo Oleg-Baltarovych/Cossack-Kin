@@ -33,6 +33,10 @@ const SOUND_SEC = 60;
 const QUIET_SEC = 15;
 /** G1: the audio thread's MEAN load at most this (plan M7 AC 8); the max is reported, not gated (pending the owner). */
 const MAX_RENDER_CAPACITY = 0.15;
+/** The day → night crossfade window (M7-08): sample step, the longest wait for the switch, the samples after it. */
+const SWITCH_SAMPLE_MS = 250;
+const SWITCH_TIMEOUT_MS = 30_000;
+const SWITCH_AFTER_MS = 5_000;
 
 interface RealtimeData {
   readonly realtimeData: {
@@ -118,6 +122,26 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
         interval.push(r.realtimeData.callbackIntervalMean);
       }
 
+      // M7-08: a day → night crossfade (two playbacks for 1.5 s). The phase the music reads is pinned by `?time=`: set
+      // it on <html> (the temporary DOM source) and sample the audio thread through the night hysteresis, the bar line
+      // and the fade, until the old playback is released.
+      await page.evaluate(() => {
+        document.documentElement.dataset['phase'] = 'night';
+      });
+      const switchCapacity: number[] = [];
+      const sample = async (): Promise<void> => {
+        const r: RealtimeData = await cdp.send('WebAudio.getRealtimeData', { contextId });
+        switchCapacity.push(r.realtimeData.renderCapacity);
+        // Deliberate wall-clock sampling in an opt-in perf spec: the audio thread's load over real time.
+        await page.waitForTimeout(SWITCH_SAMPLE_MS);
+      };
+      const switchStart = Date.now();
+      while ((await page.evaluate(() => window.__CK_AUDIO__?.live().variant)) !== 'night') {
+        if (Date.now() - switchStart > SWITCH_TIMEOUT_MS) throw new Error('no switch to the night variant');
+        await sample();
+      }
+      for (let i = 0; i < SWITCH_AFTER_MS / SWITCH_SAMPLE_MS; i++) await sample();
+
       // Both sliders 0: the context fades and suspends (ADR 025), the page is as without sound.
       await page.evaluate(() => {
         window.__CK_GAME__?.prefs.set({ music: 0, sfx: 0 });
@@ -143,8 +167,12 @@ information).
 | CPU ms/frame (mean) | ${mean(used(before.frameMs)).toFixed(2)} | ${mean(used(frameMs)).toFixed(2)} | ${mean(used(after.frameMs)).toFixed(2)} |
 | renderCapacity mean / max | — | ${mean(capacity).toFixed(4)} / ${Math.max(...capacity).toFixed(4)} | — |
 | callback interval mean (ms) | — | ${(mean(interval) * 1000).toFixed(2)} | — |
+| renderCapacity day → night (M7-08) mean / max | — | ${mean(switchCapacity).toFixed(4)} / ${Math.max(...switchCapacity).toFixed(4)} | — |
 
 renderCapacity samples: ${capacity.map((c) => c.toFixed(3)).join(' ')}
+
+Day → night (\`<html data-phase>\` set to night; ${String(SWITCH_SAMPLE_MS)} ms samples through the hysteresis, the bar line, the
+1.5 s crossfade and the release): ${switchCapacity.map((c) => c.toFixed(3)).join(' ')}
 `,
       );
       expect(Math.max(...capacity)).toBeGreaterThan(0);

@@ -12,6 +12,7 @@ import {
   middleOf,
   pluckVoice,
   renderNote,
+  residentCaches,
   type NoteCacheOptions,
 } from '../../../src/audio/noteCache.ts';
 import type { Plucked, TimedNote } from '../../../src/audio/song.ts';
@@ -378,5 +379,65 @@ describe('pluckVoice', () => {
     // The same note (same time, part, pitch) varies the same way every time.
     expect(rates[8]).toBe(rates[0]);
     expect(v.started[8]?.gain).toBe(v.started[0]?.gain);
+  });
+});
+
+describe('residentCaches (M7-08)', () => {
+  it('keeps the most recently used `max` caches: a land-view round trip finds its cache, a third land evicts the oldest', () => {
+    const made: string[] = [];
+    const caches = residentCaches<{ id: string }>(2);
+    const get = (id: string) =>
+      caches.get(id, () => {
+        made.push(id);
+        return { id };
+      });
+    const k = get('khortytsia');
+    get('velykyi-luh');
+    // Back to land 1: the same cache, nothing made again.
+    expect(get('khortytsia')).toBe(k);
+    expect(made).toEqual(['khortytsia', 'velykyi-luh']);
+    // A third: the least recently used (land 2) goes.
+    get('bazavluk');
+    expect([...caches.values()].map((c) => c.id).sort()).toEqual(['bazavluk', 'khortytsia']);
+    get('velykyi-luh');
+    expect(made).toEqual(['khortytsia', 'velykyi-luh', 'bazavluk', 'velykyi-luh']);
+    expect([...caches.values()]).toHaveLength(2);
+  });
+
+  it('three wanted themes in a row: the playing one stays resident, two at most, and a dropped cache is cancelled', () => {
+    const dropped: string[] = [];
+    const caches = residentCaches<{ id: string }>(2, (c) => dropped.push(c.id));
+    const get = (id: string, keep?: string) => caches.get(id, () => ({ id }), keep);
+    // Land 1 plays; land 2 is wanted (its cache prepared, not ready yet), then land 3.
+    get('khortytsia');
+    get('velykyi-luh', 'khortytsia');
+    get('bazavluk', 'khortytsia');
+    expect([...caches.values()].map((c) => c.id).sort()).toEqual(['bazavluk', 'khortytsia']);
+    expect(dropped).toEqual(['velykyi-luh']);
+    get('velykyi-luh', 'khortytsia');
+    expect([...caches.values()]).toHaveLength(2);
+    expect([...caches.values()].map((c) => c.id)).toContain('khortytsia');
+    expect(dropped).toEqual(['velykyi-luh', 'bazavluk']);
+  });
+});
+
+describe('NoteCache.cancel (M7-08)', () => {
+  it('drops the queue: no slice runs after it, nothing pending, nothing more made', () => {
+    const slices: ((budget: number) => void)[] = [];
+    const cache = createNoteCache({
+      wrap: (pcm) => pcm,
+      now: () => 0,
+      idle: (slice) => slices.push(slice),
+    });
+    cache.prepare(TINY);
+    expect(cache.pending()).toBeGreaterThan(0);
+    cache.cancel();
+    expect(cache.pending()).toBe(0);
+    for (const s of slices.splice(0)) s(NOTE_CACHE.sliceMs);
+    expect(cache.bytes()).toBe(0);
+    expect(slices).toEqual([]);
+    // A cancelled cache asks for nothing more.
+    expect(cache.get('bandura', 62)).toBeNull();
+    expect(slices).toEqual([]);
   });
 });
