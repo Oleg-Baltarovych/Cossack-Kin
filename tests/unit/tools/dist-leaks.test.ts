@@ -6,6 +6,9 @@ import {
   checkAtlasIndex,
   checkEntryChunks,
   checkSaveChunks,
+  audioInStart,
+  checkAudioChunk,
+  AUDIO_CHUNK_CEILING_BYTES,
   nativeInStart,
   releaseLeaks,
   TEST_ADS_MARKER,
@@ -38,6 +41,8 @@ describe('findLeaks', () => {
     ['warn format', 'console.warn("debug param %s=%o is invalid; using default %o",e,t,n)', 'debug param warning'],
     ['debug handle', 'window.__CK__={stats:e,settings:t}', 'window.__CK__ debug handle'],
     ['game debug handle', 'window.__CK_GAME__={state:()=>e}', 'window.__CK__ debug handle'],
+    ['audio debug handle (M7)', 'window.__CK_AUDIO__={state:()=>e.state}', 'window.__CK__ debug handle'],
+    ['audio param read (M7-03)', 'audio:t.get(`audio`)===`on`', 'debug param key "audio"'],
     [
       'game debug dispatch',
       'window.__CK_GAME__={state:()=>JSON.stringify(e.getState()),dispatch:n=>e.dispatch(n,t()).map(r=>r.type)}',
@@ -340,5 +345,56 @@ describe('releaseLeaks: a release carries no test-ads opt-in (M8-07 re-review)',
 
   it('a chunk without the opt-in is clean', () => {
     expect(releaseLeaks('var ke=`ca-app-pub-3940256099942544/5224354917`;window.__CK__')).toEqual([]);
+  });
+});
+
+describe('audio (ADR 025, M7-03): Web Audio never in the start, one lazy chunk within its ceiling', () => {
+  it.each([
+    ['the live context', 'let t=new AudioContext;'],
+    ['the webkit context', 'new webkitAudioContext()'],
+    ['the limiter', 'let n=e.createDynamicsCompressor();'],
+  ])('%s in a start script is found', (_name, text) => {
+    expect(audioInStart(text)).not.toEqual([]);
+  });
+
+  it('the gesture loader is no Web Audio code', () => {
+    expect(audioInStart('function Rm(e,t=()=>H(()=>import(`./audio-A1.js`),[])){let r=!1}')).toEqual([]);
+  });
+
+  const sized = (n: number) => () => n;
+  const files = ['assets/index-a1.js', 'assets/audio-c3.js'];
+
+  it('one audio chunk within its ceiling passes; over it fails', () => {
+    expect(checkAudioChunk(files, sized(AUDIO_CHUNK_CEILING_BYTES))).toEqual([]);
+    expect(checkAudioChunk(files, sized(AUDIO_CHUNK_CEILING_BYTES + 1))).toEqual([
+      `audio chunk assets/audio-c3.js is ${String(AUDIO_CHUNK_CEILING_BYTES + 1)} bytes > ${String(AUDIO_CHUNK_CEILING_BYTES)} (ADR 025)`,
+    ]);
+  });
+
+  it('a missing or doubled audio chunk fails (the entry src/audio/audio.ts was renamed or split)', () => {
+    expect(checkAudioChunk(['assets/index-a1.js'], sized(1))).toEqual([
+      'expected 1 audio chunk, found 0 (entry src/audio/audio.ts)',
+    ]);
+    expect(checkAudioChunk([...files, 'assets/audio-d4.js'], sized(1))).toEqual([
+      'expected 1 audio chunk, found 2 (entry src/audio/audio.ts)',
+    ]);
+  });
+});
+
+describe('two-word __CK_ markers are release checks, not debug leaks', () => {
+  it('the privacy placeholder and the test-ads marker pass findLeaks', () => {
+    expect(findLeaks('href:`https://privacy-policy.invalid/__CK_POLICY_TODO__`')).toEqual([]);
+    expect(findLeaks('console.warn(`__CK_ADS_TEST__: Google test ads`)')).toEqual([]);
+  });
+
+  it('the Page Lifecycle `freeze` event is no debug param; a `freeze` key read still is', () => {
+    expect(findLeaks('t.addEventListener(`freeze`,i),t.removeEventListener("freeze",i)')).toEqual([]);
+    expect(findLeaks('x.get(`freeze`);t.addEventListener(`freeze`,i)').map((l) => l.what)).toEqual([
+      'debug param key "freeze"',
+    ]);
+  });
+
+  it('OfflineAudioContext (the dev/test render hook) is not the live context', () => {
+    expect(audioInStart('let r=new OfflineAudioContext(2,n,48e3)')).toEqual([]);
   });
 });

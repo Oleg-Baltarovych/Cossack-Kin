@@ -183,14 +183,13 @@ describe('settings page: game settings and device prefs (UI-12)', () => {
     expect(screen.getByText('Цей пристрій не вібрує.')).toBeTruthy();
   });
 
-  it('music and sounds: live ranges 0…10 with their name and value text, described by the «no sound yet» note', () => {
+  it('music and sounds: live ranges 0…10 with their name and value text; no «no sound yet» note (M7-03)', () => {
     mount();
     const music = screen.getByRole('slider', { name: 'Музика' });
     expect(music).toHaveProperty('disabled', false);
     expect(music.getAttribute('aria-valuetext')).toBe('7 з 10');
-    expect(document.getElementById(music.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Звуку в грі ще немає. Гучність збережеться.',
-    );
+    expect(music.hasAttribute('aria-describedby')).toBe(false);
+    expect(screen.queryByText(/Звуку в грі ще немає/u)).toBeNull();
     fireEvent.change(music, { target: { value: '3' } });
     expect(appPrefs().get().music).toBe(3);
     expect(music.getAttribute('aria-valuetext')).toBe('3 з 10');

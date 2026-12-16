@@ -306,17 +306,7 @@ function Switch({
 }
 
 /** A volume 0…10 (`input[type=range]`, its name, «7 з 10» as its value text, the sound note as its description). */
-function Volume({
-  label,
-  value,
-  describedBy,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  describedBy: string;
-  onChange: (v: number) => void;
-}) {
+function Volume({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   const { t } = useText();
   const id = useId();
   const text = t('ui.settings.volume', { value });
@@ -335,7 +325,6 @@ function Volume({
         step={1}
         value={value}
         aria-valuetext={text}
-        aria-describedby={describedBy}
         // A custom property for the track's filled part (CSSOM style: allowed by the CSP).
         style={{ '--fill': `${String((value / VOLUME_MAX) * 100)}%` } as CSSProperties}
         onChange={(e) => {
@@ -357,7 +346,6 @@ export function SettingsPage() {
   const motionLabel = useId();
   const motionNote = useId();
   const soundHead = useId();
-  const soundNote = useId();
   const vibrates = canVibrate();
   // A language is set only once its table is here (en is its own chunk): never a half-translated frame. While it
   // loads the last tap wins; if it fails the language stays as it is, a line says so (a stale deploy also reloads once,
@@ -456,19 +444,14 @@ export function SettingsPage() {
         />
       </div>
 
-      {/* The volumes are kept and stay live (Q11): the game has no sound before M7, the note right under the heading
-          says so and describes both sliders. */}
+      {/* The volumes are live (Q11): «Музика» drives the music bus, «Звуки» ambience and SFX (SPEC §7.1, Q4). */}
       <div className={styles.block} role="group" aria-labelledby={soundHead}>
         <SectionHeading id={soundHead} className={styles.title}>
           {t('ui.settings.sound')}
         </SectionHeading>
-        <p id={soundNote} className={styles.note}>
-          {t('ui.settings.soundLater')}
-        </p>
         <Volume
           label={t('ui.settings.music')}
           value={prefs.music}
-          describedBy={soundNote}
           onChange={(music) => {
             store.set({ music });
           }}
@@ -476,7 +459,6 @@ export function SettingsPage() {
         <Volume
           label={t('ui.settings.sfx')}
           value={prefs.sfx}
-          describedBy={soundNote}
           onChange={(sfx) => {
             store.set({ sfx });
           }}

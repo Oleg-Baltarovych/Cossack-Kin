@@ -8,6 +8,36 @@ export const T60_LN = Math.log(1000);
 export const MIX = {
   /** The shortest gain change on a sounding node (AC 4 «no clicks»): every `ramp` lasts at least this long. */
   minRampMs: 25,
+  /** A slider step: the bus gain falls this many dB per step below 10 (10 → 0 dB, 7 → −9 dB, 1 → −27 dB; 0 = off). */
+  sliderDbPerStep: 3,
+  /** The master level under the limiter (headroom for the buses' sum). */
+  master: 0.8,
+  /** A slider move: the bus glides to its new level. */
+  volumeRampMs: 80,
+  /** The first sound after the gesture: the master grows from silence (SPEC §7.4, Q5: music grows 3 s). */
+  startFadeMs: 3_000,
+  /** Back from the background or a hush: the master grows from silence again. */
+  resumeFadeMs: 600,
+  /** Into the background, both sliders 0 or a hush: the master fades to silence (then the context is suspended). */
+  silenceFadeMs: 250,
+  /**
+   * After a fade to 0, before `suspend()` or a bus `disconnect()`: the timer runs on the wall clock, the ramp on the
+   * audio clock (which may lag) — the manager also checks the audio clock reached the ramp's end.
+   */
+  suspendMarginMs: 50,
+} as const;
+
+/**
+ * The master limiter (a `DynamicsCompressor` set hard) against clipping (AC 5). Chrome's compressor adds automatic
+ * makeup gain (≈ +3 dB at these settings: ceiling ≈ −2.5 dBFS), so it is a safety net, not a brickwall; AC 5 «no clip»
+ * is proven by the offline render of the real graph (M7-05 / M7-12), not by these numbers.
+ */
+export const LIMITER = {
+  thresholdDb: -6,
+  kneeDb: 0,
+  ratio: 20,
+  attackSec: 0.002,
+  releaseSec: 0.1,
 } as const;
 
 /** Karplus–Strong note cache (ADR 025): mono buffers, played by `AudioBufferSourceNode` with `playbackRate`. */

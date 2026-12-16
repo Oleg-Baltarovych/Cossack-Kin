@@ -41,6 +41,7 @@ import type { LandViewProps } from './components/LandView.tsx';
 import { debugModules } from './debug/loader.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
 import { AdsContext } from './adsHost.ts';
+import { installAudio } from './audioHost.ts';
 import { loadSavedLang, type Game } from './game.ts';
 import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useGame.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
@@ -81,6 +82,15 @@ export function App({ game }: { game: Game }) {
       webHaptics(navigator, () => prefs.get().vibration),
     );
   }, [game]);
+
+  // Sound (ADR 025): the `audio` chunk loads on the first gesture, if a slider is above 0. Dev/test: `?audio=off|on`.
+  useEffect(
+    () =>
+      __CK_DEBUG__ && debugModules()?.game.parseGameDebug(window.location.search, import.meta.env.MODE).audio === false
+        ? undefined
+        : installAudio(appPrefs()),
+    [],
+  );
 
   useEffect(() => {
     const alerts = startNotifications(game.store, game.notifications, ALERTS, game.now);
