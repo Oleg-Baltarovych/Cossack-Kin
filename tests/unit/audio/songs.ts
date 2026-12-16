@@ -1,0 +1,91 @@
+// Song fixtures for the scheduler and note cache tests (M7-04). The real themes come in M7-05…M7-07.
+import { PLUCKED } from '../../../src/audio/config.ts';
+import type { Note, Plucked, Song } from '../../../src/audio/song.ts';
+
+/**
+ * A small song: 8 steps per bar at 90 bpm (a step is 1/3 s), a 5-bar score played as the order list bars 0–1, 0–1,
+ * 2–3 (a 6-bar loop of 48 steps = 16 s); bar 4 is in no section. The bubon is muted at night.
+ */
+export const TINY: Song = {
+  bpm: 90,
+  mode: { tonic: 62, scale: 'dorian' },
+  meter: { beats: 4, steps: 8 },
+  bars: 5,
+  sections: [
+    { at: 0, bars: 2 },
+    { at: 0, bars: 2 },
+    { at: 2, bars: 2 },
+  ],
+  parts: [
+    {
+      id: 'melody',
+      instrument: 'bandura',
+      notes: [
+        [0, 62, 2, 0.8],
+        [4, 65, 2, 0.6],
+        [15, 69, 1, 0.7],
+        [16, 67, 4, 0.8],
+        [31, 62, 1, 0.5],
+        [33, 60, 1, 1],
+      ],
+    },
+    { id: 'drone', instrument: 'drone', notes: [[0, 50, 16, 0.4]] },
+    {
+      id: 'bubon',
+      instrument: 'bubon',
+      notes: [
+        [8, 36, 1, 0.9],
+        [24, 36, 1, 0.9],
+      ],
+    },
+  ],
+  night: { tempo: 0.9, mute: ['bubon'], gain: 0.7, reverb: 0.5 },
+};
+
+/** TINY's loop in play order: [play step, part, pitch]. */
+export const TINY_LOOP: readonly (readonly [number, string, number])[] = [
+  [0, 'melody', 62],
+  [0, 'drone', 50],
+  [4, 'melody', 65],
+  [8, 'bubon', 36],
+  [15, 'melody', 69],
+  [16, 'melody', 62],
+  [16, 'drone', 50],
+  [20, 'melody', 65],
+  [24, 'bubon', 36],
+  [31, 'melody', 69],
+  [32, 'melody', 67],
+  [40, 'bubon', 36],
+  [47, 'melody', 62],
+];
+
+/** Seconds per step of a song at a tempo factor. */
+export const stepSec = (song: Song, tempo = 1): number =>
+  ((60 / (song.bpm * tempo)) * song.meter.beats) / song.meter.steps;
+
+/** A scale run over an instrument's whole range, one note per step: every pitch bucket it can ever need. */
+function run(instrument: Plucked, from: number): Note[] {
+  const { low, high } = PLUCKED[instrument];
+  return Array.from({ length: high - low + 1 }, (_, i): Note => [from + i, low + i, 1, 0.7]);
+}
+
+/**
+ * Stand-ins for the two M7 themes sized per the plan (the real ones come in M7-06 / M7-07): Khortytsia (bandura +
+ * kobza) and Velykyi Luh (tsymbaly) each run over the full range of their plucked instruments, so their note caches
+ * are the largest a theme of these instruments can make.
+ */
+export const KHORTYTSIA_SIZED: Song = {
+  ...TINY,
+  bars: 16,
+  sections: [{ at: 0, bars: 16 }],
+  parts: [
+    { id: 'bandura', instrument: 'bandura', notes: run('bandura', 0) },
+    { id: 'kobza', instrument: 'kobza', notes: run('kobza', 64) },
+  ],
+  night: { ...TINY.night, mute: [] },
+};
+
+export const LUH_SIZED: Song = {
+  ...KHORTYTSIA_SIZED,
+  parts: [{ id: 'tsymbaly', instrument: 'tsymbaly', notes: run('tsymbaly', 0) }],
+};
