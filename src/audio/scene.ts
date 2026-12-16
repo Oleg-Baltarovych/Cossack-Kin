@@ -16,8 +16,9 @@ export interface MusicScene {
 type Watched = Pick<HTMLElement, 'dataset'> & Node;
 
 /**
- * Follows `host` (the world's, `#world`; looked up through `find` until it exists) and `root` (`<html>`). Returns the
- * read and the stop of its observer.
+ * Follows `host` (the world's, `#world`; looked up through `find` until it exists, then kept — App renders it once and
+ * never replaces it; M7-09 deletes this module) and `root` (`<html>`). Returns the read and the stop of its observer
+ * (`stop` serves the tests: the live page keeps the observer for its whole life).
  */
 export function domScene(
   find: () => Watched | null,

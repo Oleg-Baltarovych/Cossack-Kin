@@ -34,6 +34,10 @@ function rig(first: Theme | undefined = { song: 'khortytsia', variant: 'day' }) 
   const loaded = new Set<SongId>(['khortytsia', 'velykyi-luh']);
   const readyIds = new Set<SongId>(['khortytsia', 'velykyi-luh']);
   const started: Started[] = [];
+  /** Clock time of each start and each release call (by start index); the most playbacks unreleased after a tick. */
+  const startedAt: number[] = [];
+  const releasedAt: number[] = [];
+  let most = 0;
   const d = createDirector({
     clock,
     active: () => on,
@@ -43,11 +47,14 @@ function rig(first: Theme | undefined = { song: 'khortytsia', variant: 'day' }) 
     start: (_song, id, variant, level): Voices => {
       const s: Started = { id, variant, level, notes: [], fades: [], released: null };
       started.push(s);
+      startedAt.push(clock.currentTime);
+      const index = started.length - 1;
       return {
         play: (note, when) => s.notes.push({ note, when }),
         fade: (points) => s.fades.push(points),
         release: (t) => {
           s.released = t;
+          releasedAt[index] = clock.currentTime;
         },
       };
     },
@@ -56,12 +63,18 @@ function rig(first: Theme | undefined = { song: 'khortytsia', variant: 'day' }) 
     for (let t = 0; t < sec - 1e-9; t += TICK) {
       if (clock.state === 'running') clock.currentTime += TICK;
       d.tick();
+      most = Math.max(most, started.filter((x) => x.released === null).length);
     }
   };
   return {
     clock,
     d,
     started,
+    startedAt,
+    releasedAt,
+    get most() {
+      return most;
+    },
     run,
     loaded,
     readyIds,
@@ -234,11 +247,45 @@ describe('createDirector', () => {
     expect(first?.released).not.toBeNull();
     expect(second?.released).toBeNull();
     expect(third?.id).toBe('khortytsia');
+    // The first was released before the third started (on the tick the fade ended, the new crossfade planned after).
+    expect(r.releasedAt[0]).toBeLessThanOrEqual(r.startedAt[2] ?? 0);
+    expect(r.most).toBeLessThanOrEqual(2);
     // At any time at most two playbacks place notes.
     const spans = r.started.map((s) => [s.notes[0]?.when ?? 0, Math.max(...s.notes.map((n) => n.when))] as const);
     for (const [i, [a]] of spans.entries()) {
       const live = spans.filter(([s, e], j) => j !== i && s <= a && a <= e).length;
       expect(live).toBeLessThanOrEqual(1);
     }
+  });
+
+  it('a crossfade that ends while the music bus is silent (slider 0, page away) still releases the old playback', () => {
+    const r = rig();
+    r.run(2);
+    r.want({ song: 'velykyi-luh', variant: 'day' });
+    r.run(TICK);
+    const plan = r.d.state().crossfade;
+    if (!plan) throw new Error('crossfade');
+    r.active(false);
+    r.run(plan.release - r.clock.currentTime + TICK);
+    expect(r.started[0]?.released ?? 0).toBeGreaterThanOrEqual(plan.release - 1e-9);
+    // Silent: nothing placed meanwhile.
+    expect(r.started[1]?.notes.every((n) => n.when < plan.at + 1)).toBe(true);
+  });
+
+  it('a new request after the crossfade is planned, before its bar line, does not release the old playback early', () => {
+    const r = rig();
+    r.run(2);
+    r.want({ song: 'velykyi-luh', variant: 'day' });
+    r.run(TICK);
+    const plan = r.d.state().crossfade;
+    if (!plan) throw new Error('crossfade');
+    expect(plan.at).toBeGreaterThan(r.clock.currentTime);
+    r.want({ song: 'khortytsia', variant: 'night' });
+    r.run(plan.end - r.clock.currentTime - TICK);
+    expect(r.started[0]?.released).toBeNull();
+    expect(r.started).toHaveLength(2);
+    expect(r.d.state().crossfade).toBe(plan);
+    r.run(2 * TICK);
+    expect(r.started[0]?.released ?? 0).toBeGreaterThanOrEqual(plan.release - 1e-9);
   });
 });

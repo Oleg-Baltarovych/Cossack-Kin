@@ -66,6 +66,8 @@ export interface NoteCache<B> {
    * is still made, in order of first use. Asks for nothing (unlike `get`); once true, stays true for that song.
    */
   ready(song: Song, sec: number): boolean;
+  /** Dropped (M7-08, `residentCaches`): the queue is cleared, a slice already asked for does nothing, no more asks. */
+  cancel(): void;
 }
 
 /** Runs `slice` when the page is idle (`requestIdleCallback`, else `setTimeout`), with the ms it may take. */
@@ -105,6 +107,7 @@ export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
     null;
   /** The next piece's cost estimate (ms): the dearest recent piece, decaying by `NOTE_CACHE.costDecay` per piece. */
   let estimate = 0;
+  let cancelled = false;
 
   const slice = (budgetMs: number): void => {
     scheduled = false;
@@ -139,7 +142,7 @@ export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
   const want = (instrument: Plucked, pitch: number, urgent: boolean): void => {
     const bucket = bucketOf(pitch);
     const key = `${instrument}:${String(bucket)}`;
-    if (made.has(key)) return;
+    if (cancelled || made.has(key)) return;
     if (queued.has(key)) {
       if (!urgent) return;
       const at = queue.findIndex((j) => j.key === key);
@@ -171,6 +174,11 @@ export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
     },
     bytes: () => bytes,
     pending: () => queue.length,
+    cancel: () => {
+      cancelled = true;
+      queue.length = 0;
+      queued.clear();
+    },
     ready: (song, sec) => {
       if (opening?.song !== song || opening.sec !== sec) {
         const keys = new Set<string>();
@@ -187,20 +195,26 @@ export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
 
 /**
  * Note caches by song (M7-08): the `max` most recently used are kept (`THEME.residentSongs`: the playing theme and
- * the one before — a land-view round trip does not remake its buffers), an older one is dropped (a playback still
- * playing it keeps its own reference until it is released).
+ * the one before — a land-view round trip does not remake its buffers). `keep` (the song playing) is never dropped,
+ * however long ago it was asked for: wanting land 2, then land 3 while land 1 still plays drops land 2's. A dropped
+ * cache goes to `drop` (`NoteCache.cancel`: its idle jobs stop), so at most `max` caches hold or make buffers.
  */
-export function residentCaches<C>(max: number): { get(key: string, make: () => C): C; values(): IterableIterator<C> } {
+export function residentCaches<C>(
+  max: number,
+  drop: (cache: C) => void = () => undefined,
+): { get(key: string, make: () => C, keep?: string): C; values(): IterableIterator<C> } {
   const kept = new Map<string, C>();
   return {
-    get: (key, make) => {
+    get: (key, make, keep) => {
       const c = kept.get(key) ?? make();
       // Re-inserted: a Map iterates in insertion order, so the first key is the least recently used.
       kept.delete(key);
       kept.set(key, c);
-      for (const old of kept.keys()) {
+      for (const [old, cache] of kept) {
         if (kept.size <= max) break;
+        if (old === keep || old === key) continue;
         kept.delete(old);
+        drop(cache);
       }
       return c;
     },

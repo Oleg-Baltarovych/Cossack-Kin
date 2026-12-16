@@ -13,11 +13,12 @@ export interface Theme {
 
 /**
  * The theme of a land at a phase: night → the night variant, dusk and day → the day. No land (no world on screen yet,
- * or between two worlds) or a land with no theme: none — the music playing goes on.
+ * or between two worlds), a land with no theme, or no phase yet: none — the music playing goes on, or waits (a guessed
+ * day at a night start would be latched by the hysteresis and crossfade to the night 8 s later).
  */
 export function themeOf(land: string | undefined, phase: string | undefined): Theme | undefined {
   const song = songOf(land);
-  return song === undefined ? undefined : { song, variant: phase === 'night' ? 'night' : 'day' };
+  return song === undefined || phase === undefined ? undefined : { song, variant: phase === 'night' ? 'night' : 'day' };
 }
 
 export const sameTheme = (a: Theme, b: Theme): boolean => a.song === b.song && a.variant === b.variant;
@@ -25,6 +26,8 @@ export const sameTheme = (a: Theme, b: Theme): boolean => a.song === b.song && a
 /**
  * The night boundary's hysteresis: the variant follows a new phase only once it has held `holdSec` (on the clock
  * `now`, s); a phase that turns back sooner changes nothing and its hold starts over. The first phase holds at once.
+ * The director passes the audio clock, read only on its ticks: the hold counts audio time while the music sounds — a
+ * suspended clock stands, and a change seen first after a resume starts its hold on that first tick.
  */
 export function nightGate(
   first: Variant,

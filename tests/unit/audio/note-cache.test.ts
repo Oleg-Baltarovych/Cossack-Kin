@@ -403,4 +403,41 @@ describe('residentCaches (M7-08)', () => {
     expect(made).toEqual(['khortytsia', 'velykyi-luh', 'bazavluk', 'velykyi-luh']);
     expect([...caches.values()]).toHaveLength(2);
   });
+
+  it('three wanted themes in a row: the playing one stays resident, two at most, and a dropped cache is cancelled', () => {
+    const dropped: string[] = [];
+    const caches = residentCaches<{ id: string }>(2, (c) => dropped.push(c.id));
+    const get = (id: string, keep?: string) => caches.get(id, () => ({ id }), keep);
+    // Land 1 plays; land 2 is wanted (its cache prepared, not ready yet), then land 3.
+    get('khortytsia');
+    get('velykyi-luh', 'khortytsia');
+    get('bazavluk', 'khortytsia');
+    expect([...caches.values()].map((c) => c.id).sort()).toEqual(['bazavluk', 'khortytsia']);
+    expect(dropped).toEqual(['velykyi-luh']);
+    get('velykyi-luh', 'khortytsia');
+    expect([...caches.values()]).toHaveLength(2);
+    expect([...caches.values()].map((c) => c.id)).toContain('khortytsia');
+    expect(dropped).toEqual(['velykyi-luh', 'bazavluk']);
+  });
+});
+
+describe('NoteCache.cancel (M7-08)', () => {
+  it('drops the queue: no slice runs after it, nothing pending, nothing more made', () => {
+    const slices: ((budget: number) => void)[] = [];
+    const cache = createNoteCache({
+      wrap: (pcm) => pcm,
+      now: () => 0,
+      idle: (slice) => slices.push(slice),
+    });
+    cache.prepare(TINY);
+    expect(cache.pending()).toBeGreaterThan(0);
+    cache.cancel();
+    expect(cache.pending()).toBe(0);
+    for (const s of slices.splice(0)) s(NOTE_CACHE.sliceMs);
+    expect(cache.bytes()).toBe(0);
+    expect(slices).toEqual([]);
+    // A cancelled cache asks for nothing more.
+    expect(cache.get('bandura', 62)).toBeNull();
+    expect(slices).toEqual([]);
+  });
 });

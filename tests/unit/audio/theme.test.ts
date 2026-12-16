@@ -10,8 +10,10 @@ describe('themeOf', () => {
     expect(themeOf('khortytsia', 'day')).toEqual({ song: 'khortytsia', variant: 'day' });
     expect(themeOf('khortytsia', 'dusk')).toEqual({ song: 'khortytsia', variant: 'day' });
     expect(themeOf('velykyi-luh', 'night')).toEqual({ song: 'velykyi-luh', variant: 'night' });
-    // No phase yet (the UI has not written one): the day.
-    expect(themeOf('velykyi-luh', undefined)).toEqual({ song: 'velykyi-luh', variant: 'day' });
+  });
+
+  it('no phase yet (the UI has not written one): none — the music waits, never a day that the hysteresis would latch', () => {
+    expect(themeOf('velykyi-luh', undefined)).toBeUndefined();
   });
 
   it('no world on screen, or a land with no theme yet: none (the music playing goes on)', () => {

@@ -76,13 +76,20 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
     }
     return undefined;
   };
-  const caches = residentCaches<NoteCache<AudioBuffer>>(THEME.residentSongs);
+  // The playing theme's cache is never dropped; a dropped one stops making buffers.
+  const caches = residentCaches<NoteCache<AudioBuffer>>(THEME.residentSongs, (c) => {
+    c.cancel();
+  });
   const cacheOf = (id: SongId, song: Song): NoteCache<AudioBuffer> =>
-    caches.get(id, () => {
-      const c = createNoteCache({ wrap: pcmBuffer(ctx) });
-      c.prepare(song);
-      return c;
-    });
+    caches.get(
+      id,
+      () => {
+        const c = createNoteCache({ wrap: pcmBuffer(ctx) });
+        c.prepare(song);
+        return c;
+      },
+      director.state().theme?.song,
+    );
   // The temporary DOM sources of the land and the phase (M7-09: `WorldApp.soundScene()`).
   const scene = domScene(() => document.getElementById('world'));
   const director = createDirector({

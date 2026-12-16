@@ -5,8 +5,8 @@
 // then its nodes are released. A day ↔ night switch goes on from the same place in the song; a land's theme starts from
 // its beginning. The variant has a hysteresis (`nightGate`); a land change switches at the next bar. One crossfade at a
 // time (a change during one waits for its end: at most two playbacks, two note caches). A wanted theme whose song or
-// opening buffers are not ready yet waits — the music playing goes on, never cut. Ticks only while the music bus sounds
-// and the context runs. Clock, song loading and voices are injected: the live page (`audio.ts`), the offline render
+// opening buffers are not ready yet waits — the music playing goes on, never cut. Places notes and switches only while
+// the music bus sounds and the context runs; a fade that ends while the bus is silent still releases the old playback. Clock, song loading and voices are injected: the live page (`audio.ts`), the offline render
 // (`debug.ts`) and the unit tests drive the same logic.
 import type { EnvPoint } from './dsp/envelope.ts';
 import { moodOf } from './mood.ts';
@@ -108,13 +108,16 @@ export function createDirector(o: DirectorOptions): Director {
 
   return {
     tick: () => {
-      if (o.clock.state !== 'running' || !o.active()) return;
+      if (o.clock.state !== 'running') return;
       const now = o.clock.currentTime;
-      const next = wanted(now);
+      // The fade runs on the audio clock whether the bus sounds or not: a crossfade that ended while the music bus is
+      // silent (slider 0, hushed) still releases the old playback's nodes — its drone would run on, unheard.
       if (fading && now >= fading.plan.end) {
         fading.playback.voices.release(Math.max(now, fading.plan.release));
         fading = null;
       }
+      if (!o.active()) return;
+      const next = wanted(now);
       if (next && !fading && !(current && sameTheme(current.theme, next))) switchTo(next, now);
       fading?.playback.scheduler.tick();
       current?.scheduler.tick();
