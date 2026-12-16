@@ -124,6 +124,11 @@ export const NOTE_CACHE = {
    * piece does not keep every later slice at one piece.
    */
   costDecay: 0.9,
+  /**
+   * The song starts once the buckets of its first seconds are made (≈ Khortytsia's intro + the first bar of A); the
+   * rest is made meanwhile in order of first use, well before it plays (`@audio-perf`: gesture → music start).
+   */
+  openingSec: 8,
 } as const;
 
 /** A plucked instrument's string: its playable MIDI range (notes outside are not played) and its Karplus–Strong tone. */
@@ -269,9 +274,12 @@ export const MUSIC = {
   pan: { bandura: -0.2, tsymbaly: -0.15, kobza: -0.2, sopilka: 0.18, reedFlute: 0.18, drone: 0, bubon: 0.05 },
   /** The algorithmic reverb (`dsp/ir.ts`) on the music bus: RT60 (s), the day send (the night's is in its song). */
   reverb: { rt60: 2.4, day: 0.22, seed: 0x726576, fadeInMs: 500 },
+  /** Day ↔ night: the music's level and reverb send glide this long (SPEC §7.1's 1.5 s; M7-08 puts it on a bar line). */
+  moodGlideMs: 1_500,
 } as const satisfies {
   readonly level: Record<Instrument, number>;
   readonly pan: Record<Instrument, number>;
+  readonly moodGlideMs: number;
   /** `fadeInMs`: the send's rise once the IR (made in idle slices) is in the convolver. */
   readonly reverb: { readonly rt60: number; readonly day: number; readonly seed: number; readonly fadeInMs: number };
 };

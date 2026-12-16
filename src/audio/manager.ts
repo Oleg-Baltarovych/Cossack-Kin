@@ -6,7 +6,7 @@
 // silences the master with a ramp and keeps the context running.
 // Written against narrow structural types, so the unit tests drive it with a fake context (tests/unit/audio).
 import { LIMITER, MIX } from './config.ts';
-import { ramp } from './dsp/envelope.ts';
+import { createGlider } from './glide.ts';
 import { sliderGain, sliderOf, type Bus, type Volumes } from './mix.ts';
 
 export interface ParamLike {
@@ -68,40 +68,12 @@ const timer = (ms: number): Promise<void> =>
     setTimeout(done, ms);
   });
 
-/** A param's last automation: a line from (t0, from) to (t1, to), flat after. */
-interface Line {
-  readonly from: number;
-  readonly to: number;
-  readonly t0: number;
-  readonly t1: number;
-}
-
-const valueAt = (l: Line, t: number): number =>
-  t >= l.t1 ? l.to : t <= l.t0 ? l.from : l.from + ((l.to - l.from) * (t - l.t0)) / (l.t1 - l.t0);
-
 export function createAudio<G extends GainLike>(
   ctx: ContextLike<G>,
   initial: Volumes,
   wait: (ms: number) => Promise<void> = timer,
 ): Audio<G> {
-  const lines = new Map<ParamLike, Line>();
-  /** Sets a param before anything sounds through it (a new node). */
-  const preset = (p: ParamLike, v: number): void => {
-    p.value = v;
-    lines.set(p, { from: v, to: v, t0: 0, t1: 0 });
-  };
-  /** Glides `p` from its value now to `to` (a ramp of at least MIX.minRampMs). */
-  const glide = (p: ParamLike, to: number, ms: number): void => {
-    const t = ctx.currentTime;
-    const line = lines.get(p);
-    const from = line ? valueAt(line, t) : p.value;
-    const r = ramp(from, to, ms);
-    const t1 = t + r.ms / 1000;
-    p.cancelScheduledValues(t);
-    p.setValueAtTime(from, t);
-    p.linearRampToValueAtTime(to, t1);
-    lines.set(p, { from, to, t0: t, t1 });
-  };
+  const { preset, glide, endOf } = createGlider(() => ctx.currentTime);
 
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = LIMITER.thresholdDb;
@@ -144,7 +116,7 @@ export function createAudio<G extends GainLike>(
 
   const wantNow = (): boolean => !away && (volumes.music > 0 || volumes.sfx > 0);
   /** Ms of `p`'s line still ahead on the audio clock. */
-  const left = (p: ParamLike): number => ((lines.get(p)?.t1 ?? 0) - ctx.currentTime) * 1000;
+  const left = (p: ParamLike): number => (endOf(p) - ctx.currentTime) * 1000;
 
   /**
    * Runs `then` once the audio clock has `p` at the end of its line (+ `MIX.suspendMarginMs`), while `ok()` holds: the

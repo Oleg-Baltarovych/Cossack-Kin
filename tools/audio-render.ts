@@ -35,7 +35,9 @@ const render = (song: RenderRequest['song'], variant: RenderRequest['variant'], 
   sec: Math.ceil(Math.max(MIN_SEC, loopSec + AFTER_SEAM_SEC)),
 });
 
-const RENDERS: readonly RenderRequest[] = [render('khortytsia', 'day', loopSecOf(KHORTYTSIA, 'day'))];
+const RENDERS: readonly RenderRequest[] = (['day', 'night'] as const).map((v) =>
+  render('khortytsia', v, loopSecOf(KHORTYTSIA, v)),
+);
 
 const argv = process.argv.slice(2);
 const args = new Set(argv);

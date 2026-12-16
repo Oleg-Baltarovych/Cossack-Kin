@@ -103,6 +103,34 @@ describe('createNoteCache', () => {
     expect(r.cache.pending()).toBe(0);
   });
 
+  it('ready(song, sec): true once the buckets of the opening seconds are made, while later ones still wait', () => {
+    // One bucket per slice: the estimate of the next piece (3 ms) never fits a 4-ms slice after the first.
+    const r = rig(flat(3));
+    r.cache.prepare(TINY);
+    // TINY's bandura in its first 2 s: 62 (0 s), 65 (1.33 s); then 69 (5 s) and 67 (10.7 s).
+    expect(r.cache.ready(TINY, 2)).toBe(false);
+    r.slice();
+    expect(r.cache.ready(TINY, 2)).toBe(false);
+    r.slice();
+    expect(r.cache.ready(TINY, 2)).toBe(true);
+    expect(r.cache.pending()).toBe(2);
+    // Asking is no request: the queue order is untouched (a `get` would move a missed bucket to the front).
+    const q = rig(flat(3));
+    q.cache.prepare(TINY);
+    expect(q.cache.ready(TINY, 11)).toBe(false);
+    q.drain();
+    expect(q.made).toEqual([62, 65, 69, 67].map((p) => `bandura:${String(bucketOf(p))}`));
+    expect(q.cache.ready(TINY, 11)).toBe(true);
+  });
+
+  it('ready ignores what the cache never makes (other instruments, pitches out of range)', () => {
+    const r = rig();
+    r.cache.prepare(TINY);
+    r.drain();
+    // TINY's opening also holds a drone and a bubon: live voices, no buffers.
+    expect(r.cache.ready(TINY, 3)).toBe(true);
+  });
+
   it('a note missed now jumps ahead of the prepared queue (it is the most urgent)', () => {
     const r = rig();
     r.cache.prepare(TINY);

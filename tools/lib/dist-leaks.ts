@@ -191,8 +191,9 @@ export function audioInStart(text: string): string[] {
  * ADR 025: the `audio` chunk has a ceiling of its own — measured + 2 KB; each M7 task that grows the chunk measures it
  * again and moves the ceiling with the reason (plan M7 AC 9). M7-03: 3 193 B (manager). M7-05: 15 092 B — the scheduler,
  * note cache, Karplus–Strong, the voices and reverb, the song loader (the song itself is its own chunk, ≈ 2 KB).
+ * M7-06: 16 696 B — the night mood (`mood.ts`, `glide.ts`), the opening gate (`NoteCache.ready`).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 17_092;
+export const AUDIO_CHUNK_CEILING_BYTES = 18_696;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
@@ -208,8 +209,8 @@ export function checkAudioChunk(files: readonly string[], sizeOf: (path: string)
 
 /** ADR 025: each land's song is its own lazy chunk (`src/audio/songs/<id>.ts`), named by its file. */
 export const SONG_CHUNKS = ['khortytsia'] as const;
-/** A song chunk's ceiling: measured at M7-05 (`khortytsia` 1 971 B) + 1 KB; the full themes (M7-06/07) move it. */
-export const SONG_CHUNK_CEILING_BYTES = 2_971;
+/** A song chunk's ceiling: measured at M7-06 (the full `khortytsia` theme 3 283 B) + 1 KB; land 2's theme (M7-07) checks it. */
+export const SONG_CHUNK_CEILING_BYTES = 4_283;
 
 /** Each song chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkSongChunks(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
