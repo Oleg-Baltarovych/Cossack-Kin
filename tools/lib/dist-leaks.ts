@@ -192,8 +192,9 @@ export function audioInStart(text: string): string[] {
  * again and moves the ceiling with the reason (plan M7 AC 9). M7-03: 3 193 B (manager). M7-05: 15 092 B — the scheduler,
  * note cache, Karplus–Strong, the voices and reverb, the song loader (the song itself is its own chunk, ≈ 2 KB).
  * M7-06: 16 696 B — the night mood (`mood.ts`, `glide.ts`), the opening gate (`NoteCache.ready`).
+ * M7-07: 17 169 B — the theme of the land on screen (`worldSong`, the second song's loader).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 18_696;
+export const AUDIO_CHUNK_CEILING_BYTES = 19_169;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
@@ -207,15 +208,18 @@ export function checkAudioChunk(files: readonly string[], sizeOf: (path: string)
     : [];
 }
 
-/** ADR 025: each land's song is its own lazy chunk (`src/audio/songs/<id>.ts`), named by its file. */
-export const SONG_CHUNKS = ['khortytsia'] as const;
-/** A song chunk's ceiling: measured at M7-06 (the full `khortytsia` theme 3 283 B) + 1 KB; land 2's theme (M7-07) checks it. */
-export const SONG_CHUNK_CEILING_BYTES = 4_283;
+/**
+ * ADR 025: each land's song is its own lazy chunk (`src/audio/songs/<id>.ts`), named by its file, with a ceiling of its
+ * own: measured + 1 KB — `khortytsia` 3 283 B (the full theme, M7-06), `velykyi-luh` 3 033 B (M7-07).
+ */
+export const SONG_CHUNK_CEILING_BYTES = { khortytsia: 4_283, 'velykyi-luh': 4_033 } as const;
+export const SONG_CHUNKS = Object.keys(SONG_CHUNK_CEILING_BYTES) as readonly (keyof typeof SONG_CHUNK_CEILING_BYTES)[];
 
 /** Each song chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkSongChunks(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
   const problems: string[] = [];
   for (const id of SONG_CHUNKS) {
+    const ceiling = SONG_CHUNK_CEILING_BYTES[id];
     const found = files.filter((p) => new RegExp(`^assets/${id}-[\\w-]+\\.js$`).test(p));
     const [path] = found;
     if (found.length !== 1 || path === undefined) {
@@ -223,8 +227,8 @@ export function checkSongChunks(files: readonly string[], sizeOf: (path: string)
       continue;
     }
     const size = sizeOf(path);
-    if (size !== undefined && size > SONG_CHUNK_CEILING_BYTES)
-      problems.push(`song chunk ${path} is ${String(size)} bytes > ${String(SONG_CHUNK_CEILING_BYTES)} (ADR 025)`);
+    if (size !== undefined && size > ceiling)
+      problems.push(`song chunk ${path} is ${String(size)} bytes > ${String(ceiling)} (ADR 025)`);
   }
   return problems;
 }
