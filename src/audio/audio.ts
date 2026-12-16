@@ -33,18 +33,18 @@ const variant = (): Variant => (document.documentElement.dataset['phase'] === 'n
 type Watched = Pick<HTMLElement, 'dataset'> & Node;
 
 /**
- * The theme of the land whose world is on screen (M7-07): the land the world keeps on its host, `#world[data-land]`
+ * The theme of the land whose world is on screen (M7-07): the land the world keeps on its host, `#world[data-world-land]`
  * (`render/landClaim.ts`; a land on view counts — SPEC §7.1 Q7, the sound follows the world on screen), read, never
  * written. Before the world is up, waits for it; a land with no theme yet keeps it waiting (no music, by design). A
  * world that failed to start (`page[data-ready="error"]`, `render/index.ts`) ends the wait with a rejection: the song
  * loader then asks again on a later gesture (`SONG_LOAD.tries`), after the world's own retry, instead of staying busy
  * behind an observer that would never answer. Temporary, like `variant` (start budget): M7-08 switches themes off this
- * same source; M7-09 removes it (and the render's `data-land` write) — the land comes from `WorldApp.soundScene()`.
+ * same source; M7-09 removes it (and the render's `data-world-land` write) — the land comes from `WorldApp.soundScene()`.
  */
 export function worldSong(host: Watched, page: Watched = document.body): Promise<SongId> {
   return new Promise((done, fail) => {
     const settled = (): boolean => {
-      const id = songOf(host.dataset['land']);
+      const id = songOf(host.dataset['worldLand']);
       if (id !== undefined) done(id);
       else if (page.dataset['ready'] === 'error') fail(new Error('the world failed to start: no land for the theme'));
       else return false;
@@ -54,7 +54,7 @@ export function worldSong(host: Watched, page: Watched = document.body): Promise
     const watch = new MutationObserver(() => {
       if (settled()) watch.disconnect();
     });
-    watch.observe(host, { attributes: true, attributeFilter: ['data-land'] });
+    watch.observe(host, { attributes: true, attributeFilter: ['data-world-land'] });
     watch.observe(page, { attributes: true, attributeFilter: ['data-ready'] });
   });
 }
