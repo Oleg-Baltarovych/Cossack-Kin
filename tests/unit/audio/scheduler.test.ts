@@ -1,12 +1,13 @@
 // M7-04: the song clock (ADR 025, SPEC §7.1). `notesIn` — the loop has no gap and no duplicate at its seam, whatever
-// the windows; night tempo and muted parts. `startScheduler` — notes go on the audio clock inside the look-ahead window,
-// never in the past; it idles while the music bus is not active or the context is not running, and after an idle
-// stretch, a late timer or a suspend/resume it drops what fell behind instead of playing it as a burst.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SCHEDULER } from '../../../src/audio/config.ts';
-import { notesIn, startScheduler } from '../../../src/audio/scheduler.ts';
-import type { Song, TimedNote, Variant } from '../../../src/audio/song.ts';
-import { stepSec, TINY, TINY_LOOP, VARIED, VARIED_LOOP } from './songs.ts';
+// the windows; night tempo and muted parts. `createScheduler` — notes go on the audio clock inside the look-ahead
+// window, never in the past; after a stretch with no ticks, a late tick or a standing clock it drops what fell behind
+// instead of playing it as a burst. M7-08: one scheduler per variant (`from`: start mid-song), the hand-over bar
+// (a clean bar line not placed yet) and the end of a playback (only the carried drone through the fade).
+import { describe, expect, it } from 'vitest';
+import { SCHEDULER, THEME } from '../../../src/audio/config.ts';
+import { createScheduler, notesIn } from '../../../src/audio/scheduler.ts';
+import type { Note, Song, TimedNote, Variant } from '../../../src/audio/song.ts';
+import { HELD, stepSec, TINY, TINY_LOOP, VARIED, VARIED_LOOP } from './songs.ts';
 
 const STEP = stepSec(TINY);
 const LOOP_STEPS = 48;
@@ -148,64 +149,27 @@ describe('notesIn', () => {
   });
 });
 
-/** A context clock the test moves, the music bus's `active`, and the scheduler's timer. */
-function rig(song: Song = TINY) {
-  const ctx = { currentTime: 10, state: 'running' as AudioContextState };
-  let on = true;
-  let variant: Variant = 'day';
-  let tick = (): void => undefined;
-  let period = 0;
-  const played: { note: TimedNote; when: number; at: number; variant: Variant }[] = [];
-  /** The variant each sounding tick handed on (the music's mood follows it), and the variant reads. */
-  const ticks: Variant[] = [];
-  let reads = 0;
-  const stop = startScheduler({
+/** A context clock the test moves and a scheduler on it; `run` ticks once per scheduler interval. */
+function rig(song: Song = TINY, variant: Variant = 'day', from?: { when: number; step: number }) {
+  const ctx = { currentTime: 10 };
+  const played: { note: TimedNote; when: number; at: number }[] = [];
+  const s = createScheduler({
     ctx,
     song,
-    variant: () => {
-      reads += 1;
-      return variant;
-    },
-    onTick: (v) => {
-      ticks.push(v);
-    },
-    active: () => on,
+    variant,
+    ...(from ? { from } : {}),
     play: (note, when) => {
-      played.push({ note, when, at: ctx.currentTime, variant });
-    },
-    every: (ms, fn) => {
-      period = ms;
-      tick = fn;
-      return () => {
-        tick = () => undefined;
-      };
+      played.push({ note, when, at: ctx.currentTime });
     },
   });
-  /** Moves the clock (if running) and the timer together: one tick per `period`. */
+  /** Moves the clock and ticks: one tick per `step`. */
   const run = (sec: number, step = SCHEDULER.intervalMs / 1000): void => {
     for (let t = 0; t < sec - 1e-9; t += step) {
-      if (ctx.state === 'running') ctx.currentTime += step;
-      tick();
+      ctx.currentTime += step;
+      s.tick();
     }
   };
-  return {
-    ctx,
-    played,
-    ticks,
-    reads: () => reads,
-    run,
-    tick: () => {
-      tick();
-    },
-    period: () => period,
-    stop,
-    setActive: (v: boolean) => {
-      on = v;
-    },
-    setVariant: (v: Variant) => {
-      variant = v;
-    },
-  };
+  return { ctx, played, run, s };
 }
 
 const LEAD = SCHEDULER.leadMs / 1000;
@@ -221,15 +185,13 @@ function expectSane(played: { note: TimedNote; when: number; at: number }[]): vo
   expect(new Set(keys).size).toBe(keys.length);
 }
 
-describe('startScheduler', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('ticks at the configured interval and places the whole song, in order, on the audio clock', () => {
+describe('createScheduler', () => {
+  it('places the whole song, in order, on the audio clock from its first tick', () => {
     const r = rig();
-    expect(r.period()).toBe(SCHEDULER.intervalMs);
-    r.tick();
+    expect(r.s.started()).toBe(false);
+    expect(r.s.handover()).toBeNull();
+    r.s.tick();
+    expect(r.s.started()).toBe(true);
     const origin = r.played[0]?.when ?? 0;
     expect(origin).toBeCloseTo(10 + LEAD, 9);
     r.run(2 * LOOP + 1);
@@ -241,149 +203,125 @@ describe('startScheduler', () => {
     expect(r.played.every((p) => p.note.t < until)).toBe(true);
   });
 
-  it('every sounding tick hands its one variant read on (the mood follows it even in bars with no note)', () => {
-    const r = rig();
-    r.setActive(false);
-    r.run(1);
-    expect(r.ticks).toEqual([]);
-    r.setActive(true);
-    const before = r.reads();
-    r.tick();
-    r.setVariant('night');
-    r.tick();
-    r.tick();
-    expect(r.ticks).toEqual(['day', 'night', 'night']);
-    expect(r.reads() - before).toBe(3);
-  });
-
-  it('places nothing while the music bus is not active, and starts the song only when it is', () => {
-    const r = rig();
-    r.setActive(false);
-    r.run(3);
-    expect(r.played).toEqual([]);
-    r.setActive(true);
-    r.tick();
-    expect(r.played[0]?.note.t).toBe(0);
-    expect(r.played[0]?.when).toBeCloseTo(r.ctx.currentTime + LEAD, 9);
-  });
-
-  it('after an idle stretch it drops what fell behind instead of a burst', () => {
+  it('after a stretch with no ticks (the bus silent) it drops what fell behind instead of a burst', () => {
     const r = rig();
     r.run(1);
-    r.setActive(false);
-    r.run(4);
+    r.ctx.currentTime += 4;
     const before = r.played.length;
-    r.setActive(true);
-    r.tick();
+    r.s.tick();
     const burst = r.played.slice(before);
     expect(burst.length).toBeGreaterThan(0);
     expectSane(r.played);
-    // Only what is due inside the look-ahead window from now on.
     const nowSong = r.ctx.currentTime + LEAD - (r.played[0]?.when ?? 0);
     for (const p of burst) expect(p.note.t).toBeGreaterThanOrEqual(nowSong - 1e-9);
     // The song kept its time under the silence: it goes on at the elapsed time, not where it stopped.
     expect(burst[0]?.note.t).toBeGreaterThan(4);
-    expect(burst.length).toBeLessThanOrEqual(notesIn(TINY, nowSong, nowSong + AHEAD, 'day').length);
   });
 
-  it('a timer that comes 2 s late never places notes in the past', () => {
-    const r = rig();
-    r.run(1);
-    r.ctx.currentTime += 2;
-    r.tick();
-    r.run(LOOP);
-    expect(r.played.length).toBeGreaterThan(TINY_LOOP.length);
-    expectSane(r.played);
-  });
-
-  it('survives suspend and resume: the clock stands, nothing is placed twice or late, the song goes on', () => {
+  it('a standing clock (suspended) places nothing twice; the song goes on where it was', () => {
     const r = rig();
     r.run(3);
     const before = r.played.length;
-    expect(before).toBeGreaterThan(0);
-    r.ctx.state = 'suspended';
-    r.run(30);
-    expect(r.played.length).toBe(before);
-    r.ctx.state = 'running';
+    for (let i = 0; i < 20; i++) r.s.tick();
+    expect(r.played).toHaveLength(before);
     r.run(LOOP);
     expectSane(r.played);
-    // The clock stood still while suspended: the song resumes where it was, with no note lost.
     const origin = r.played[0]?.when ?? 0;
-    const placed = r.played.map((p) => p.note);
-    expect(placed).toEqual(notesIn(TINY, 0, r.ctx.currentTime + AHEAD - origin, 'day'));
+    expect(r.played.map((p) => p.note)).toEqual(notesIn(TINY, 0, r.ctx.currentTime + AHEAD - origin, 'day'));
   });
 
-  it('a day → night → day switch mid-loop goes on from the same step: every note once, no gap, no jump', () => {
-    const r = rig();
-    r.run(7.1);
-    r.setVariant('night');
-    r.run(9.3);
-    r.setVariant('day');
+  it('a variant plays its own timeline: the night slower, without its muted parts', () => {
+    const r = rig(TINY, 'night');
+    r.run(2 * LOOP);
+    const origin = r.played[0]?.when ?? 0;
+    expect(r.played.map((p) => p.note)).toEqual(notesIn(TINY, 0, r.ctx.currentTime + AHEAD - origin, 'night'));
+    expect(r.played.some((p) => TINY.night.mute.includes(p.note.part))).toBe(false);
+  });
+
+  it('`from` starts the song at a step on a given audio time: the notes from that step on, none before', () => {
+    const night = stepSec(HELD, HELD.night.tempo);
+    const r = rig(HELD, 'night', { when: 12, step: 16 });
     r.run(6);
     expectSane(r.played);
-    const stepOf = (v: Variant): number => stepSec(TINY, v === 'night' ? TINY.night.tempo : 1);
-    const placed = r.played.map((p) => ({ ...p, step: Math.round(p.note.t / stepOf(p.variant)) }));
-    for (const p of placed) expect(close(p.note.t, p.step * stepOf(p.variant))).toBe(true);
-    // The global steps go on in order across both switches, each (step, part) once…
-    const keys = placed.map((p) => `${String(p.step)}:${p.note.part}`);
-    expect(new Set(keys).size).toBe(keys.length);
-    for (let i = 1; i < placed.length; i++)
-      expect(placed[i]?.step ?? 0).toBeGreaterThanOrEqual(placed[i - 1]?.step ?? 0);
-    // …and what was placed is the song itself: day notes, then the night's (unmuted) ones, then day again.
-    const expected = placed.map((p) => {
-      const n = notesIn(TINY, p.step * stepOf(p.variant), (p.step + 1) * stepOf(p.variant), p.variant);
-      return n.map((m) => m.part);
-    });
-    for (const [i, p] of placed.entries()) expect(expected[i]).toContain(p.note.part);
-    const switches = placed.flatMap((p, i) => (i > 0 && placed[i - 1]?.variant !== p.variant ? [i] : []));
-    expect(switches).toHaveLength(2);
-    for (const i of switches) {
-      const [a, b] = [placed[i - 1], placed[i]];
-      if (!a || !b) throw new Error('no switch');
-      // No gap: no step between the last note before and the first after has a note in both variants (one that
-      // neither tempo mutes would have been lost).
-      const at = (st: number, v: Variant): TimedNote[] => notesIn(TINY, st * stepOf(v), (st + 1) * stepOf(v), v);
-      for (let st = a.step + 1; st < b.step; st++)
-        expect(at(st, a.variant).length === 0 || at(st, b.variant).length === 0, String(st)).toBe(true);
-      // No jump: the time between them is the steps between them, at one tempo or the other.
-      const dt = b.when - a.when;
-      const lo = (b.step - a.step) * Math.min(stepOf('day'), stepOf('night'));
-      const hi = (b.step - a.step) * Math.max(stepOf('day'), stepOf('night'));
-      expect(dt).toBeGreaterThanOrEqual(lo - 1e-9);
-      expect(dt).toBeLessThanOrEqual(hi + 1e-9);
+    expect(r.played[0]?.when).toBeCloseTo(12, 9);
+    expect(r.played[0]?.note.t).toBeCloseTo(16 * night, 9);
+    for (const p of r.played) {
+      expect(p.when).toBeGreaterThanOrEqual(12 - 1e-9);
+      expect(p.when).toBeCloseTo(12 + p.note.t - 16 * night, 9);
+    }
+  });
+});
+
+describe('Scheduler.handover', () => {
+  const STEP_H = stepSec(HELD);
+  const BAR = 8;
+
+  it('is the first bar line not placed yet that no flute note crosses', () => {
+    const r = rig(HELD);
+    r.s.tick();
+    const origin = r.played[0]?.when ?? 0;
+    // Placed up to now + look-ahead: bar 0 is placed, bar line 8 is crossed by the tie 4–10 → 16.
+    const h = r.s.handover();
+    expect(h?.step).toBe(2 * BAR);
+    expect(h?.when).toBeCloseTo(origin + 2 * BAR * STEP_H, 9);
+    // Past bar 16: the next clean one is 24, then 32 (the next loop's first bar).
+    r.run(2 * BAR * STEP_H);
+    expect(r.s.handover()?.step).toBe(3 * BAR);
+    r.run(BAR * STEP_H);
+    expect(r.s.handover()?.step).toBe(4 * BAR);
+  });
+
+  it('never a bar line whose notes were already placed', () => {
+    const r = rig(HELD);
+    for (let i = 0; i < 200; i++) {
+      r.run(0.05);
+      const h = r.s.handover();
+      if (!h) throw new Error('started');
+      const placedUntil = Math.max(...r.played.map((p) => p.when));
+      expect(h.when).toBeGreaterThan(placedUntil);
+      expect(h.when).toBeGreaterThan(r.ctx.currentTime + LEAD);
+      expect(h.step % BAR).toBe(0);
     }
   });
 
-  it('runs on setInterval by default; stop clears it', () => {
-    vi.useFakeTimers();
-    const ctx = { currentTime: 0, state: 'running' };
-    const played: number[] = [];
-    const stop = startScheduler({
-      ctx,
-      song: TINY,
-      variant: () => 'day',
-      active: () => true,
-      play: (_n, when) => {
-        played.push(when);
-      },
-    });
-    expect(played).toEqual([]);
-    vi.advanceTimersByTime(SCHEDULER.intervalMs);
-    expect(played.length).toBeGreaterThan(0);
-    const before = played.length;
-    stop();
-    ctx.currentTime = 5;
-    vi.advanceTimersByTime(10 * SCHEDULER.intervalMs);
-    expect(played).toHaveLength(before);
+  it(`with no clean bar line within THEME.maxWaitBars (${String(THEME.maxWaitBars)}) it takes the first one`, () => {
+    // A tie over every bar line of a 16-bar loop.
+    const longTied: Song = {
+      ...HELD,
+      bars: 16,
+      sections: [{ at: 0, bars: 16 }],
+      parts: [
+        {
+          id: 'tune',
+          instrument: 'sopilka',
+          notes: Array.from({ length: 15 }, (_, b): Note => [(b + 1) * BAR - 2, 74, 4, 0.8]),
+        },
+      ],
+    };
+    const r = rig(longTied);
+    r.s.tick();
+    expect(r.s.handover()?.step).toBe(BAR);
   });
+});
 
-  it('stop ends the ticks', () => {
-    const r = rig();
-    r.run(2);
-    const before = r.played.length;
-    expect(before).toBeGreaterThan(0);
-    r.stop();
-    r.run(2);
-    expect(r.played).toHaveLength(before);
+describe('Scheduler.end', () => {
+  it('from `at` only the carried voices (the drone) are placed, until `end`; after it nothing', () => {
+    const r = rig(HELD);
+    r.s.tick();
+    const h = r.s.handover();
+    if (!h) throw new Error('started');
+    const end = h.when + 1.5;
+    r.s.end(h.when, end);
+    r.run(20);
+    expectSane(r.played);
+    for (const p of r.played) {
+      expect(p.when).toBeLessThan(end);
+      if (p.when >= h.when - 1e-9) expect(THEME.carry).toContain(p.note.instrument);
+    }
+    // The drone's next note on the bar line is placed: the held drone joins it instead of releasing under the fade.
+    expect(r.played.some((p) => p.note.instrument === 'drone' && Math.abs(p.when - h.when) < 1e-9)).toBe(true);
+    // The flute's last note ends by the bar line (the hand-over bar is clean): no overlap with the new playback.
+    const flutes = r.played.filter((p) => p.note.instrument === 'sopilka');
+    expect(Math.max(...flutes.map((p) => p.when + p.note.dur))).toBeLessThanOrEqual(h.when + 1e-9);
   });
 });

@@ -2,11 +2,12 @@
 // render (debug hook) alike, so both sound the same graph. Each instrument has a channel (level × pan, `MUSIC`) into
 // the music input, which feeds the music bus dry and through the reverb send. Plucked strings play note-cache buffers
 // (`pluckVoice`); sopilka / reed flute, drone and bubon are cheap live nodes. Every gain change on a sounding node is a
-// ramp ≥ `MIX.minRampMs` (`noteEnvelope`, AC 4); nodes stop only once their gain is back at 0. The envelopes inside
+// ramp ≥ `MIX.minRampMs` (`noteEnvelope`, AC 4); nodes stop only once their gain is back at 0. One `Music` per playback
+// (M7-08: a theme or variant switch crossfades two of them); the reverb is the shared `Room`, its IR made once. The envelopes inside
 // PCM buffers — a pluck's excitation burst, the bubon's `PERC.attackMs` attack — are the instruments' sound, not gain
 // changes: the render's click gate masks them (`CLICK.onsetMs`) and checks a stem without them (`pnpm audio:render`).
 import { BREATH, BUBON, DRONE, FLUTE, LIVE_RANGE, MIX, MUSIC, NOTE_CACHE, PLUCK, type FluteTone } from './config.ts';
-import { applyEnvelope, noteEnvelope } from './dsp/envelope.ts';
+import { applyEnvelope, noteEnvelope, type EnvPoint } from './dsp/envelope.ts';
 import { irJob } from './dsp/ir.ts';
 import { noise } from './dsp/noise.ts';
 import { noiseBurst, thump } from './dsp/perc.ts';
@@ -16,10 +17,20 @@ import type { Instrument, Live, TimedNote } from './song.ts';
 
 export type Play = (note: TimedNote, when: number) => void;
 
-/** The music graph's controls: a note for the scheduler, and the mood it follows (once per scheduler tick). */
+/** One playback's graph: a note for its scheduler, its level's crossfade, and the release of its nodes. */
 export interface Music {
   readonly play: Play;
-  readonly follow: (mood: Mood) => void;
+  /** The playback's level over a crossfade (`crossfadePlan` points, from the level it holds then). */
+  readonly fade: (points: readonly EnvPoint[]) => void;
+  /** Releases its nodes at `t` (audio s; silent by then): the held drone stops, the input leaves the bus. */
+  readonly release: (t: number) => void;
+}
+
+/** The music's reverb, shared by the playbacks: a convolver into the bus, its IR made once in idle slices. */
+export interface Room {
+  readonly input: AudioNode;
+  /** Runs `then` once the IR is in the convolver (at once if it is). */
+  readonly whenReady: (then: () => void) => void;
 }
 
 /**
@@ -44,42 +55,31 @@ export interface MusicOptions {
   readonly idle?: (slice: (budgetMs: number) => void) => void;
   /** Main-thread clock (ms). Default `performance.now`. */
   readonly now?: () => number;
-  /** The music's level and reverb send at the start (day or night, `moodOf`). Default: the day's. */
+  /** The music's level and reverb send (day or night, `moodOf`). Default: the day's. */
   readonly mood?: Mood;
+  /** The level the playback starts at (a crossfade's new playback: the old one's). Default: its mood's. */
+  readonly level?: number;
 }
 
-const inRange = (i: Live, pitch: number): boolean => pitch >= LIVE_RANGE[i].low && pitch <= LIVE_RANGE[i].high;
+const defaultAfter =
+  (ctx: BaseAudioContext) =>
+  (t: number, then: () => void): void => {
+    const check = (): void => {
+      const left = t - ctx.currentTime;
+      if (left > 0) setTimeout(check, left * 1000 + DRONE.stopMarginMs);
+      else then();
+    };
+    check();
+  };
 
-/** The music graph on `out` (the music bus); returns the voice for the scheduler and the mood control. */
-export function createMusic(
-  ctx: BaseAudioContext,
-  out: AudioNode,
-  cache: NoteCache<AudioBuffer>,
-  o: MusicOptions = {},
-): Music {
-  const after =
-    o.after ??
-    ((t: number, then: () => void): void => {
-      const check = (): void => {
-        const left = t - ctx.currentTime;
-        if (left > 0) setTimeout(check, left * 1000 + DRONE.stopMarginMs);
-        else then();
-      };
-      check();
-    });
-
-  // New nodes, set before anything sounds through them (rules/audio.md: `.value` only then): the mood presets the
-  // input's level and a dry send, then only glides them.
-  const input = ctx.createGain();
-  input.connect(out);
-  const send = ctx.createGain();
-  const moods = moodControl(() => ctx.currentTime, input.gain, send.gain, o.mood ?? DAY_MOOD);
+/** The shared reverb on `out` (the music bus). */
+export function createRoom(ctx: BaseAudioContext, out: AudioNode, o: Pick<MusicOptions, 'idle' | 'now'> = {}): Room {
   const reverb = ctx.createConvolver();
-  input.connect(send);
-  send.connect(reverb);
   reverb.connect(out);
+  let ready = false;
+  const waiting: (() => void)[] = [];
   // The IR (≈ 250 k samples at 48 kHz: 3–6 ms in Node, ×4 on a slow phone) is made in idle slices like the note
-  // buffers; the music plays dry until it is done, then the send fades in (a convolver switched on mid-signal would
+  // buffers; the music plays dry until it is done, then the sends fade in (a convolver switched on mid-signal would
   // start its tail at once).
   const ir = irJob({ sr: ctx.sampleRate, rt60: MUSIC.reverb.rt60, seed: MUSIC.reverb.seed });
   const now = o.now ?? (() => performance.now());
@@ -97,9 +97,40 @@ export function createMusic(
       buffer.getChannelData(i).set(ch);
     });
     reverb.buffer = buffer;
-    moods.reverbReady();
+    ready = true;
+    for (const then of waiting.splice(0)) then();
   };
   (o.idle ?? idleSlice)(slice);
+  return {
+    input: reverb,
+    whenReady: (then) => {
+      if (ready) then();
+      else waiting.push(then);
+    },
+  };
+}
+
+const inRange = (i: Live, pitch: number): boolean => pitch >= LIVE_RANGE[i].low && pitch <= LIVE_RANGE[i].high;
+
+/** One playback's graph on `out` (the music bus), sending to the shared `room`. */
+export function createMusic(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  room: Pick<Room, 'input' | 'whenReady'>,
+  cache: NoteCache<AudioBuffer>,
+  o: MusicOptions = {},
+): Music {
+  const after = o.after ?? defaultAfter(ctx);
+  // New nodes, set before anything sounds through them (rules/audio.md: `.value` only then): the mood presets the
+  // input's level and a dry send, then only glides them.
+  const input = ctx.createGain();
+  input.connect(out);
+  const send = ctx.createGain();
+  const mood = o.mood ?? DAY_MOOD;
+  const moods = moodControl(() => ctx.currentTime, input.gain, send.gain, mood, o.level ?? mood.gain);
+  input.connect(send);
+  send.connect(room.input);
+  room.whenReady(moods.reverbReady);
 
   const channels = new Map<Instrument, AudioNode>();
   const channel = (i: Instrument): AudioNode => {
@@ -124,10 +155,11 @@ export function createMusic(
     }
     return v;
   };
+  const drone = droneVoice(ctx, () => channel('drone'), after);
   const voices: Record<Live, Play> = {
     sopilka: fluteVoice(ctx, FLUTE.sopilka, () => channel('sopilka')),
     reedFlute: fluteVoice(ctx, FLUTE.reedFlute, () => channel('reedFlute')),
-    drone: droneVoice(ctx, () => channel('drone'), after),
+    drone: drone.play,
     bubon: bubonVoice(ctx, () => channel('bubon')),
   };
 
@@ -138,7 +170,15 @@ export function createMusic(
         if (inRange(i, note.pitch)) voices[i](note, when);
       } else pluck(i)(note, when);
     },
-    follow: moods.follow,
+    fade: moods.fade,
+    release: (t) => {
+      // Flutes and plucks stop on their own (their notes have ended); the drone may hold on: it stops here.
+      drone.cut(t);
+      after(t, () => {
+        input.disconnect();
+        send.disconnect();
+      });
+    },
   };
 }
 
@@ -219,6 +259,8 @@ interface Held {
   /** The last ramp toward the held level ends here: an extension anchors no earlier (a cut ramp would jump). */
   settled: number;
   gen: number;
+  /** Its oscillators were stopped (a source's `stop()` works once). */
+  stopped: boolean;
 }
 
 /**
@@ -227,8 +269,17 @@ interface Held {
  * as one note per phrase sounds unbroken — across the loop seam too. Another pitch, or a gap: a new voice; the old one
  * falls and stops once silent.
  */
-function droneVoice(ctx: BaseAudioContext, out: () => AudioNode, after: NonNullable<MusicOptions['after']>): Play {
+function droneVoice(
+  ctx: BaseAudioContext,
+  out: () => AudioNode,
+  after: NonNullable<MusicOptions['after']>,
+): { readonly play: Play; readonly cut: (t: number) => void } {
   let held: Held | null = null;
+  const stop = (h: Held): void => {
+    if (h.stopped) return;
+    h.stopped = true;
+    for (const osc of h.oscs) osc.stop();
+  };
   const release = (h: Held): void => {
     const g = h.gain.gain;
     const end = h.end + Math.max(DRONE.releaseMs, MIX.minRampMs) / 1000;
@@ -236,11 +287,10 @@ function droneVoice(ctx: BaseAudioContext, out: () => AudioNode, after: NonNulla
     g.linearRampToValueAtTime(0, end);
     const gen = h.gen;
     after(end, () => {
-      if (h.gen !== gen) return;
-      for (const osc of h.oscs) osc.stop();
+      if (h.gen === gen) stop(h);
     });
   };
-  return (note, when) => {
+  const play: Play = (note, when) => {
     const end = when + note.dur;
     if (held && held.pitch === note.pitch && when <= held.end + DRONE.joinSec) {
       const h = held;
@@ -281,8 +331,29 @@ function droneVoice(ctx: BaseAudioContext, out: () => AudioNode, after: NonNulla
     const settled = when + Math.max(DRONE.attackMs, MIX.minRampMs) / 1000;
     gain.gain.setValueAtTime(0, when);
     gain.gain.linearRampToValueAtTime(note.vel, settled);
-    held = { pitch: note.pitch, gain, oscs, end: Math.max(end, settled), level: note.vel, settled, gen: 0 };
+    held = {
+      pitch: note.pitch,
+      gain,
+      oscs,
+      end: Math.max(end, settled),
+      level: note.vel,
+      settled,
+      gen: 0,
+      stopped: false,
+    };
     release(held);
+  };
+  return {
+    play,
+    // The playback is released (silent under its faded level): a held drone stops at `t`, not at its written end.
+    cut: (t) => {
+      const h = held;
+      if (!h) return;
+      h.gen += 1;
+      after(t, () => {
+        stop(h);
+      });
+    },
   };
 }
 

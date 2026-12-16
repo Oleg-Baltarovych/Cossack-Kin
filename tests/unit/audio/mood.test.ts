@@ -1,8 +1,10 @@
-// M7-06: the music's mood by day and by night (SPEC §7.1 Q11: the night quieter, with more reverb) — the level and the
-// reverb send follow the variant with ramps (AC 4: never a jump on a sounding param), and the send waits for the IR.
+// M7-06: the music's mood by day and by night (SPEC §7.1 Q11: the night quieter, with more reverb) — a playback's level
+// and reverb send are preset, then only ramp (AC 4: never a jump on a sounding param); the send waits for the IR.
+// M7-08: a crossfade's new playback starts at the old one's level and fades to its own.
 import { describe, expect, it } from 'vitest';
-import { MIX, MUSIC } from '../../../src/audio/config.ts';
+import { MIX, MUSIC, THEME } from '../../../src/audio/config.ts';
 import { moodControl, moodOf } from '../../../src/audio/mood.ts';
+import { crossfadePlan } from '../../../src/audio/theme.ts';
 import { KHORTYTSIA } from '../../../src/audio/songs/khortytsia.ts';
 import { FakeContext, type FakeGain } from './fake-context.ts';
 
@@ -48,53 +50,22 @@ describe('moodControl', () => {
     expectClickFree(level, send);
   });
 
-  it('a change of variant glides level and send over MUSIC.moodGlideMs, never a jump', async () => {
-    const { ctx, level, send, mood } = setup(day);
-    mood.reverbReady();
-    await ctx.advance(MUSIC.reverb.fadeInMs);
-    mood.follow(night);
-    await ctx.advance(MUSIC.moodGlideMs / 2);
-    // Halfway: between the two moods.
-    expect(at(ctx, level)).toBeLessThan(1);
+  it('a crossfade’s new playback starts at the old level and fades to its own, then the send fades in (no jump)', async () => {
+    const ctx = new FakeContext();
+    const level = ctx.createGain();
+    const send = ctx.createGain();
+    const mood = moodControl(() => ctx.currentTime, level.gain, send.gain, night, day.gain);
+    expect(at(ctx, level)).toBe(day.gain);
+    const t0 = ctx.currentTime + 0.2;
+    const sec = THEME.crossfadeMs / 1000;
+    mood.fade(crossfadePlan(ctx.currentTime, t0, { from: day.gain, to: night.gain }).in);
+    await ctx.advance(200 + THEME.crossfadeMs / 2);
+    expect(at(ctx, level)).toBeLessThan(day.gain);
     expect(at(ctx, level)).toBeGreaterThan(night.gain);
-    // Back to day mid-glide: anchored at the value it has now.
-    mood.follow(day);
-    await ctx.advance(MUSIC.moodGlideMs);
-    expect(at(ctx, level)).toBeCloseTo(1, 9);
-    expect(at(ctx, send)).toBeCloseTo(day.reverb, 9);
-    expectClickFree(level, send);
-  });
-
-  it('a change during the send fade-in glides on from where the fade is', async () => {
-    const { ctx, level, send, mood } = setup(day);
-    mood.reverbReady();
-    await ctx.advance(MUSIC.reverb.fadeInMs / 2);
-    const mid = at(ctx, send);
-    expect(mid).toBeGreaterThan(0);
-    expect(mid).toBeLessThan(day.reverb);
-    mood.follow(night);
-    await ctx.advance(MUSIC.moodGlideMs);
-    expect(at(ctx, send)).toBeCloseTo(night.reverb, 9);
-    expect(at(ctx, level)).toBeCloseTo(night.gain, 9);
-    expectClickFree(level, send);
-  });
-
-  it('the same mood again changes nothing', async () => {
-    const { ctx, level, send, mood } = setup(day);
-    mood.follow({ ...day });
-    await ctx.advance(100);
-    expect(level.gain.ramps).toEqual([]);
-    expect(send.gain.ramps).toEqual([]);
-  });
-
-  it('a change before the reverb is ready moves the level only; the send then fades to the mood of that time', async () => {
-    const { ctx, level, send, mood } = setup(day);
-    mood.follow(night);
-    await ctx.advance(MUSIC.moodGlideMs);
-    expect(at(ctx, send)).toBe(0);
+    await ctx.advance(THEME.crossfadeMs);
+    expect(level.gain.valueAt(t0 + sec)).toBeCloseTo(night.gain, 9);
     mood.reverbReady();
     await ctx.advance(MUSIC.reverb.fadeInMs);
-    expect(at(ctx, level)).toBeCloseTo(night.gain, 9);
     expect(at(ctx, send)).toBeCloseTo(night.reverb, 9);
     expectClickFree(level, send);
   });

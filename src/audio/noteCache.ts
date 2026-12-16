@@ -185,6 +185,29 @@ export function createNoteCache<B>(o: NoteCacheOptions<B>): NoteCache<B> {
   };
 }
 
+/**
+ * Note caches by song (M7-08): the `max` most recently used are kept (`THEME.residentSongs`: the playing theme and
+ * the one before — a land-view round trip does not remake its buffers), an older one is dropped (a playback still
+ * playing it keeps its own reference until it is released).
+ */
+export function residentCaches<C>(max: number): { get(key: string, make: () => C): C; values(): IterableIterator<C> } {
+  const kept = new Map<string, C>();
+  return {
+    get: (key, make) => {
+      const c = kept.get(key) ?? make();
+      // Re-inserted: a Map iterates in insertion order, so the first key is the least recently used.
+      kept.delete(key);
+      kept.set(key, c);
+      for (const old of kept.keys()) {
+        if (kept.size <= max) break;
+        kept.delete(old);
+      }
+      return c;
+    },
+    values: () => kept.values(),
+  };
+}
+
 /** What the plucked voice needs of a context: a source per note and a gain for its velocity. */
 export interface VoiceContext<B> {
   createBufferSource(): {
