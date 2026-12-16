@@ -1,7 +1,7 @@
 // Every audio number lives here (ADR 025, SPEC §7): mix, ramps, note cache, reverb, percussion. Not `src/content/` —
 // this is not balance, and the module belongs to the lazy `audio` chunk (start code never imports `src/audio/`).
 // Data only: no Web Audio, no DOM, so the pure `dsp/` code and its Node tests read the same numbers.
-import type { Plucked } from './song.ts';
+import type { Instrument, Live, Plucked } from './song.ts';
 
 /** −60 dB as a natural-log amplitude ratio: exp(−T60_LN · t / T60) is 10⁻³ at t = T60 (a definition, not a tuning). */
 export const T60_LN = Math.log(1000);
@@ -156,3 +156,133 @@ export const PLUCK_VARY = {
   gainJitter: 0.08,
   seed: 0x766172,
 } as const;
+
+/** Live-node voices' playable MIDI ranges (notes outside are not played; the song tests hold every theme inside). */
+export const LIVE_RANGE = {
+  sopilka: { low: 67, high: 91 },
+  reedFlute: { low: 64, high: 88 },
+  drone: { low: 33, high: 57 },
+  bubon: { low: 36, high: 60 },
+} as const satisfies Record<Live, { readonly low: number; readonly high: number }>;
+
+/** A blown voice (ADR 025): an oscillator of a few harmonics + delayed LFO vibrato + band-passed breath noise. */
+export interface FluteTone {
+  /** Amplitudes of harmonics 1…n (a `PeriodicWave`). */
+  readonly harmonics: readonly number[];
+  readonly attackMs: number;
+  readonly releaseMs: number;
+  readonly vibratoHz: number;
+  /** Vibrato depth either way (cents), reached `vibratoDelayMs` + `vibratoRiseMs` into a note. */
+  readonly vibratoCents: number;
+  readonly vibratoDelayMs: number;
+  readonly vibratoRiseMs: number;
+  /** Breath noise level against the tone, held through the note. */
+  readonly breath: number;
+  /** Breath level at the attack («chiff»), falling to `breath` in `chiffMs`. */
+  readonly chiff: number;
+  readonly chiffMs: number;
+  /** Breath band: centre = pitch × `breathAt`, its Q. */
+  readonly breathAt: number;
+  readonly breathQ: number;
+  readonly seed: number;
+}
+
+/** First tones (M7-05 sketch); the owner's listening (G1, M7-06/07) tunes them. The reed flute is breathier. */
+export const FLUTE = {
+  sopilka: {
+    harmonics: [1, 0.2, 0.09, 0.035, 0.015],
+    attackMs: 45,
+    releaseMs: 110,
+    vibratoHz: 5.2,
+    vibratoCents: 12,
+    vibratoDelayMs: 220,
+    vibratoRiseMs: 300,
+    breath: 0.06,
+    chiff: 0.2,
+    chiffMs: 70,
+    breathAt: 2.5,
+    breathQ: 0.9,
+    seed: 0x736f70,
+  },
+  reedFlute: {
+    harmonics: [1, 0.12, 0.12, 0.03],
+    attackMs: 70,
+    releaseMs: 150,
+    vibratoHz: 4.6,
+    vibratoCents: 9,
+    vibratoDelayMs: 260,
+    vibratoRiseMs: 400,
+    breath: 0.14,
+    chiff: 0.28,
+    chiffMs: 90,
+    breathAt: 2,
+    breathQ: 0.7,
+    seed: 0x726664,
+  },
+} as const satisfies Record<'sopilka' | 'reedFlute', FluteTone>;
+
+/** The drone: root + fifth saws through a lowpass; one held voice — a note of the same pitch extends it. */
+export const DRONE = {
+  /** Semitones above the note sounded with it (root, fifth). */
+  intervals: [0, 7],
+  /** Detune of each oscillator (cents): a slow beat between them, the «bellows». */
+  detuneCents: [-3, 4],
+  cutoffHz: 420,
+  q: 0.7,
+  attackMs: 1_500,
+  releaseMs: 2_000,
+  /** A held drone's glide to the next note's velocity. */
+  glideMs: 600,
+  /** After the release, before its oscillators stop (ms of audio time). */
+  stopMarginMs: 100,
+} as const;
+
+/** The bubon: a skin noise burst + a pitch-dropping body (`dsp/perc.ts`), buffers made once per pitch. */
+export const BUBON = {
+  skinMs: 160,
+  skinDecayMs: 130,
+  skin: 0.35,
+  bodyMs: 420,
+  bodyDecayMs: 340,
+  /** The body's pitch at the hit, as a multiple of the note's. */
+  dropFrom: 1.6,
+  body: 0.8,
+  seed: 0x627562,
+} as const;
+
+/** The music mix: each instrument's channel (level × the note's velocity; pan −1…1) and the reverb send. */
+export const MUSIC = {
+  level: { bandura: 0.5, tsymbaly: 0.45, kobza: 0.5, sopilka: 0.32, reedFlute: 0.3, drone: 0.13, bubon: 0.45 },
+  pan: { bandura: -0.2, tsymbaly: -0.15, kobza: -0.2, sopilka: 0.18, reedFlute: 0.18, drone: 0, bubon: 0.05 },
+  /** The algorithmic reverb (`dsp/ir.ts`) on the music bus: RT60 (s), the day send (the night's is in its song). */
+  reverb: { rt60: 2.4, day: 0.22, seed: 0x726576 },
+} as const satisfies {
+  readonly level: Record<Instrument, number>;
+  readonly pan: Record<Instrument, number>;
+  readonly reverb: { readonly rt60: number; readonly day: number; readonly seed: number };
+};
+
+/** The offline render (`pnpm audio:render`, debug hook `__CK_AUDIO__.render`): a phone's output format. */
+export const RENDER = { sampleRate: 48_000, channels: 2 } as const;
+
+/**
+ * The click metric (AC 4): the render through a 4th-order Butterworth high-pass at `hpHz`, then the largest |Δ| between
+ * neighbouring samples. Above `hpHz` the sustained voices have almost nothing (the drone is low-passed, the flutes
+ * have ≤ 5 harmonics); a gain step has its energy everywhere: a step of a sounding tone measures ≈ 0.52 × its amplitude,
+ * the same change as a `MIX.minRampMs` ramp ≈ 0.0002 × (unit test). The plucks' Karplus–Strong excitation is a noise
+ * burst, upsampled from 24 kHz with images above 12 kHz: as steep as a click until its highs die out. Measured on the
+ * Khortytsia sketch (M7-05): the worst value with the onsets masked 0 / 20 / 60 / 100 ms = 0.155 / 0.064 / 0.020 /
+ * 0.0063 (the last one 100 ms after the lowest bass, F2: still a pluck tail); the seam ±100 ms = 0.00015. Hence a
+ * 100 ms mask and `maxStep` 0.01 = the clean worst × 1.6: a gain step of a tone from ≈ 0.02 (−34 dBFS) up fails.
+ */
+export const CLICK = {
+  hpHz: 12_000,
+  maxStep: 0.01,
+  /** After each buffer-voice onset (pluck, bubon), the stretch the gate leaves out (ms): its noise burst. */
+  onsetMs: 100,
+  /** The window around a loop seam checked on its own (ms either way). */
+  seamMs: 100,
+} as const;
+
+/** AC 5 «no overload», checked on the offline render. */
+export const LEVELS = { maxPeakDbfs: -1, maxDc: 0.001 } as const;

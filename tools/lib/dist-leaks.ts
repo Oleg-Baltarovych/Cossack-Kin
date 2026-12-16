@@ -188,10 +188,11 @@ export function audioInStart(text: string): string[] {
 }
 
 /**
- * ADR 025: the `audio` chunk has a ceiling of its own — measured at M7-03 (3 193 B) + 2 KB; each M7 task that grows the
- * chunk measures it again and moves the ceiling with the reason (plan M7 AC 9).
+ * ADR 025: the `audio` chunk has a ceiling of its own — measured + 2 KB; each M7 task that grows the chunk measures it
+ * again and moves the ceiling with the reason (plan M7 AC 9). M7-03: 3 193 B (manager). M7-05: 15 092 B — the scheduler,
+ * note cache, Karplus–Strong, the voices and reverb, the song loader (the song itself is its own chunk, ≈ 2 KB).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 5_193;
+export const AUDIO_CHUNK_CEILING_BYTES = 17_092;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {

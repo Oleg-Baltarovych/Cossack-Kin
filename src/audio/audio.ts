@@ -1,10 +1,17 @@
 // The lazy `audio` chunk's entry (ADR 025, plan M7-03): `ui/audioHost.ts` imports it after the first user gesture.
 // Makes the one live AudioContext and its manager, follows the device-pref sliders live and the page's lifecycle
 // (fade → suspend in the background, resume → fade in back), and on later gestures resumes a context the browser kept
-// suspended. Reads only; writes nothing anywhere. Called once per page: its listeners and subscription live as long as
-// the page does (the manager is the page's one owner of the context).
+// suspended. Then (M7-05) loads the land's song chunk and plays it: the note cache makes the plucked buffers in idle
+// slices, the look-ahead scheduler places the notes on the music bus. Reads only; writes nothing anywhere. Called once
+// per page: its listeners and subscription live as long as the page does (the manager is the page's one owner of the
+// context).
 import type { PrefsStore } from '../ui/prefs.ts';
 import { createAudio, followPage, type Audio } from './manager.ts';
+import { createNoteCache, type NoteCache } from './noteCache.ts';
+import { startScheduler } from './scheduler.ts';
+import type { Song, Variant } from './song.ts';
+import { SONGS } from './songs/index.ts';
+import { createMusic, pcmBuffer } from './voices.ts';
 
 /**
  * Gestures that may carry user activation: on touch it comes with pointerup/touchend/click, not pointerdown — and the
@@ -14,13 +21,44 @@ const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as con
 
 type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
 
+/** Day or night of the music. The day only until M7-06/M7-08 (the night variant and `themeOf(land, phase)`). */
+const variant = (): Variant => 'day';
+
+function playSong(ctx: AudioContext, audio: Audio<GainNode>, song: Song): NoteCache<AudioBuffer> {
+  const cache = createNoteCache({ wrap: pcmBuffer(ctx) });
+  cache.prepare(song);
+  startScheduler({
+    ctx,
+    song,
+    variant,
+    active: () => audio.active('music'),
+    play: createMusic(ctx, audio.bus('music'), cache),
+  });
+  return cache;
+}
+
 function begin(prefs: Prefs): Audio {
-  const audio = createAudio(new AudioContext(), prefs.get());
+  const ctx = new AudioContext();
+  const audio = createAudio(ctx, prefs.get());
   prefs.subscribe(() => {
     audio.setVolumes(prefs.get());
   });
   followPage(audio, document, window);
   if (document.visibilityState === 'hidden') audio.pause();
+  // The land's theme (M7-08 picks it by land; land 2's comes in M7-07).
+  let cache: NoteCache<AudioBuffer> | null = null;
+  SONGS.khortytsia().then(
+    (song) => {
+      cache = playSong(ctx, audio, song);
+    },
+    (error: unknown) => {
+      console.error('song failed to load', error);
+    },
+  );
+  if (__CK_DEBUG__)
+    void import('./debug.ts').then((m) => {
+      m.installAudioDebug(() => ({ state: ctx.state, bytes: cache?.bytes() ?? 0, pending: cache?.pending() ?? 0 }));
+    });
   return audio;
 }
 

@@ -1,0 +1,293 @@
+// The music's voices (ADR 025, SPEC §7.1, plan M7-05): one `play(note, when)` for the scheduler (live) and the offline
+// render (debug hook) alike, so both sound the same graph. Each instrument has a channel (level × pan, `MUSIC`) into
+// the music input, which feeds the music bus dry and through the reverb send. Plucked strings play note-cache buffers
+// (`pluckVoice`); sopilka / reed flute, drone and bubon are cheap live nodes. Every gain change on a sounding node is a
+// ramp ≥ `MIX.minRampMs` (`noteEnvelope`, AC 4); nodes stop only once their gain is back at 0.
+import { BUBON, DRONE, FLUTE, LIVE_RANGE, MIX, MUSIC, PLUCK, type FluteTone } from './config.ts';
+import { applyEnvelope, noteEnvelope } from './dsp/envelope.ts';
+import { impulseResponse } from './dsp/ir.ts';
+import { noise } from './dsp/noise.ts';
+import { noiseBurst, thump } from './dsp/perc.ts';
+import { hzOf, pluckVoice, type NoteCache } from './noteCache.ts';
+import type { Instrument, Live, TimedNote } from './song.ts';
+
+export type Play = (note: TimedNote, when: number) => void;
+
+/**
+ * Mono PCM → an `AudioBuffer` at `sr` (the note cache's `wrap`, the perc and breath buffers). `getChannelData().set`,
+ * not `copyToChannel`: the same copy, but it takes the DSP's `Float32Array<ArrayBufferLike>` without a cast.
+ */
+export const pcmBuffer =
+  (ctx: BaseAudioContext, sr: number = PLUCK.sampleRate) =>
+  (pcm: Float32Array): AudioBuffer => {
+    const b = ctx.createBuffer(1, pcm.length, sr);
+    b.getChannelData(0).set(pcm);
+    return b;
+  };
+
+export interface MusicOptions {
+  /**
+   * Runs `then` once the audio clock has passed `t` (s): stops a released drone. Live: a timer; the offline render
+   * passes a no-op (its graph ends with the render).
+   */
+  readonly after?: (t: number, then: () => void) => void;
+}
+
+const inRange = (i: Live, pitch: number): boolean => pitch >= LIVE_RANGE[i].low && pitch <= LIVE_RANGE[i].high;
+
+/** The music graph on `out` (the music bus); returns the voice for the scheduler. */
+export function createMusic(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  cache: NoteCache<AudioBuffer>,
+  o: MusicOptions = {},
+): Play {
+  const after =
+    o.after ??
+    ((t: number, then: () => void): void => {
+      const check = (): void => {
+        const left = t - ctx.currentTime;
+        if (left > 0) setTimeout(check, left * 1000 + DRONE.stopMarginMs);
+        else then();
+      };
+      check();
+    });
+
+  // New nodes, set before anything sounds through them (rules/audio.md: `.value` only then).
+  const input = ctx.createGain();
+  input.connect(out);
+  const send = ctx.createGain();
+  send.gain.value = MUSIC.reverb.day;
+  const reverb = ctx.createConvolver();
+  const ir = impulseResponse({ sr: ctx.sampleRate, rt60: MUSIC.reverb.rt60, seed: MUSIC.reverb.seed });
+  const irBuffer = ctx.createBuffer(ir.length, ir[0]?.length ?? 1, ctx.sampleRate);
+  ir.forEach((ch, i) => {
+    irBuffer.getChannelData(i).set(ch);
+  });
+  reverb.buffer = irBuffer;
+  input.connect(send);
+  send.connect(reverb);
+  reverb.connect(out);
+
+  const channels = new Map<Instrument, AudioNode>();
+  const channel = (i: Instrument): AudioNode => {
+    const known = channels.get(i);
+    if (known) return known;
+    const g = ctx.createGain();
+    g.gain.value = MUSIC.level[i];
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = MUSIC.pan[i];
+    g.connect(pan);
+    pan.connect(input);
+    channels.set(i, g);
+    return g;
+  };
+
+  const plucks = new Map<Instrument, Play>();
+  const pluck = (i: Instrument): Play => {
+    let v = plucks.get(i);
+    if (!v) {
+      v = pluckVoice(ctx, cache, channel(i));
+      plucks.set(i, v);
+    }
+    return v;
+  };
+  const voices: Record<Live, Play> = {
+    sopilka: fluteVoice(ctx, FLUTE.sopilka, () => channel('sopilka')),
+    reedFlute: fluteVoice(ctx, FLUTE.reedFlute, () => channel('reedFlute')),
+    drone: droneVoice(ctx, () => channel('drone'), after),
+    bubon: bubonVoice(ctx, () => channel('bubon')),
+  };
+
+  return (note, when) => {
+    const i = note.instrument;
+    if (i === 'sopilka' || i === 'reedFlute' || i === 'drone' || i === 'bubon') {
+      if (inRange(i, note.pitch)) voices[i](note, when);
+    } else pluck(i)(note, when);
+  };
+}
+
+/** Seconds of breath noise each flute loops (offset by the note, so two notes never breathe the same). */
+const BREATH_SEC = 1;
+
+/** A blown voice: a few harmonics + delayed vibrato on `detune` + band-passed breath (with a chiff at the attack). */
+function fluteVoice(ctx: BaseAudioContext, tone: FluteTone, out: () => AudioNode): Play {
+  let wave: PeriodicWave | null = null;
+  let breath: AudioBuffer | null = null;
+  return (note, when) => {
+    const real = new Float32Array(tone.harmonics.length + 1);
+    wave ??= ctx.createPeriodicWave(real, Float32Array.from([0, ...tone.harmonics]));
+    breath ??= pcmBuffer(ctx, ctx.sampleRate)(noise(tone.seed, Math.round(BREATH_SEC * ctx.sampleRate)));
+    const hz = hzOf(note.pitch);
+    const env = noteEnvelope({
+      when,
+      dur: note.dur,
+      level: note.vel,
+      attackMs: tone.attackMs,
+      releaseMs: tone.releaseMs,
+    });
+    const stop = env.end + MIX.minRampMs / 1000;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    applyEnvelope(gain.gain, env.points);
+    gain.connect(out());
+
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(wave);
+    osc.frequency.value = hz;
+    osc.connect(gain);
+
+    // Vibrato: an LFO on the pitch (cents), faded in after the attack — a pitch move, not a gain change.
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = tone.vibratoHz;
+    const depth = ctx.createGain();
+    depth.gain.value = 0;
+    const v0 = when + tone.vibratoDelayMs / 1000;
+    depth.gain.setValueAtTime(0, v0);
+    depth.gain.linearRampToValueAtTime(tone.vibratoCents, v0 + tone.vibratoRiseMs / 1000);
+    lfo.connect(depth);
+    depth.connect(osc.detune);
+
+    // Breath: seeded noise around a multiple of the pitch, a chiff falling to the held breath (behind the envelope).
+    const air = ctx.createBufferSource();
+    air.buffer = breath;
+    air.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = Math.min(hz * tone.breathAt, ctx.sampleRate / 2 - 1);
+    band.Q.value = tone.breathQ;
+    const airGain = ctx.createGain();
+    airGain.gain.value = tone.chiff;
+    airGain.gain.setValueAtTime(tone.chiff, when);
+    airGain.gain.linearRampToValueAtTime(tone.breath, when + Math.max(tone.chiffMs, MIX.minRampMs) / 1000);
+    air.connect(band);
+    band.connect(airGain);
+    airGain.connect(gain);
+
+    osc.start(when);
+    lfo.start(when);
+    air.start(when, (note.t * 0.37) % BREATH_SEC);
+    osc.stop(stop);
+    lfo.stop(stop);
+    air.stop(stop);
+    osc.onended = () => {
+      for (const n of [osc, lfo, depth, air, band, airGain, gain]) n.disconnect();
+    };
+  };
+}
+
+interface Held {
+  readonly pitch: number;
+  readonly gain: GainNode;
+  readonly oscs: readonly OscillatorNode[];
+  /** Where its level holds until (s) and that level. */
+  end: number;
+  level: number;
+  /** The last ramp toward the held level ends here: an extension anchors no earlier (a cut ramp would jump). */
+  settled: number;
+  gen: number;
+}
+
+/**
+ * The drone: root + fifth saws through a lowpass. A note of the same pitch that starts by the time the held one would
+ * fall extends it (its release is cancelled before it begins; the level glides to the new velocity), so a drone written
+ * as one note per phrase sounds unbroken — across the loop seam too. Another pitch, or a gap: a new voice; the old one
+ * falls and stops once silent.
+ */
+function droneVoice(ctx: BaseAudioContext, out: () => AudioNode, after: NonNullable<MusicOptions['after']>): Play {
+  let held: Held | null = null;
+  const release = (h: Held): void => {
+    const g = h.gain.gain;
+    const end = h.end + Math.max(DRONE.releaseMs, MIX.minRampMs) / 1000;
+    g.setValueAtTime(h.level, h.end);
+    g.linearRampToValueAtTime(0, end);
+    const gen = h.gen;
+    after(end, () => {
+      if (h.gen !== gen) return;
+      for (const osc of h.oscs) osc.stop();
+    });
+  };
+  return (note, when) => {
+    const end = when + note.dur;
+    if (held && held.pitch === note.pitch && when <= held.end + 1e-6) {
+      const h = held;
+      const at = Math.max(when, h.settled);
+      // Drops the release (and anything after `at`); the level is h.level there.
+      h.gain.gain.cancelScheduledValues(at);
+      h.gain.gain.setValueAtTime(h.level, at);
+      h.settled = at + Math.max(DRONE.glideMs, MIX.minRampMs) / 1000;
+      h.gain.gain.linearRampToValueAtTime(note.vel, h.settled);
+      h.level = note.vel;
+      h.end = Math.max(end, h.settled);
+      h.gen += 1;
+      release(h);
+      return;
+    }
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = DRONE.cutoffHz;
+    lp.Q.value = DRONE.q;
+    lp.connect(gain);
+    gain.connect(out());
+    const oscs = DRONE.intervals.map((semi, k) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = hzOf(note.pitch + semi);
+      osc.detune.value = DRONE.detuneCents[k] ?? 0;
+      osc.connect(lp);
+      osc.start(when);
+      return osc;
+    });
+    const [first] = oscs;
+    if (first)
+      first.onended = () => {
+        for (const n of [...oscs, lp, gain]) n.disconnect();
+      };
+    const settled = when + Math.max(DRONE.attackMs, MIX.minRampMs) / 1000;
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(note.vel, settled);
+    held = { pitch: note.pitch, gain, oscs, end: Math.max(end, settled), level: note.vel, settled, gen: 0 };
+    release(held);
+  };
+}
+
+/** The bubon: a skin burst + a body thump per hit, buffers made once per pitch (their envelopes are in the PCM). */
+function bubonVoice(ctx: BaseAudioContext, out: () => AudioNode): Play {
+  const made = new Map<number, readonly [AudioBuffer, AudioBuffer]>();
+  const wrap = pcmBuffer(ctx);
+  const sr = PLUCK.sampleRate;
+  const buffers = (pitch: number): readonly [AudioBuffer, AudioBuffer] => {
+    let b = made.get(pitch);
+    if (!b) {
+      const hz = hzOf(pitch);
+      b = [
+        wrap(noiseBurst({ sr, seed: BUBON.seed + pitch, ms: BUBON.skinMs, decayMs: BUBON.skinDecayMs })),
+        wrap(thump({ sr, fromHz: hz * BUBON.dropFrom, toHz: hz, ms: BUBON.bodyMs, decayMs: BUBON.bodyDecayMs })),
+      ];
+      made.set(pitch, b);
+    }
+    return b;
+  };
+  return (note, when) => {
+    const [skin, body] = buffers(note.pitch);
+    for (const [buffer, level] of [
+      [skin, BUBON.skin],
+      [body, BUBON.body],
+    ] as const) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const g = ctx.createGain();
+      g.gain.value = level * note.vel;
+      src.connect(g);
+      g.connect(out());
+      src.onended = () => {
+        src.disconnect();
+        g.disconnect();
+      };
+      src.start(when);
+    }
+  };
+}
