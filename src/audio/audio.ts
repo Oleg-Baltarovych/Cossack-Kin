@@ -24,29 +24,38 @@ type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
 
 /**
  * Day or night of the music (M7-06): the phase the DOM UI already keeps on `<html data-phase>` (the game clock in its
- * zone, `?time=` pinned — `ui/components/DocumentPhase.tsx`), read, never written; dusk plays the day. M7-08 replaces
- * it with `themeOf(land, phase)` from `WorldApp.soundScene()` and a hysteresis at the night boundary.
+ * zone, `?time=` pinned — `ui/components/DocumentPhase.tsx`), read, never written; dusk plays the day. Temporary
+ * (start budget): M7-09 removes this read — the phase comes from `WorldApp.soundScene()`.
  */
 const variant = (): Variant => (document.documentElement.dataset['phase'] === 'night' ? 'night' : 'day');
 
+/** An element whose `data-*` the audio reads. */
+type Watched = Pick<HTMLElement, 'dataset'> & Node;
+
 /**
  * The theme of the land whose world is on screen (M7-07): the land the world keeps on its host, `#world[data-land]`
- * (`render/index.ts`; a land on view counts — SPEC §7.1 Q7, the sound follows the world on screen), read, never
- * written. Before the world is up, waits for it. Temporary, like `variant` (start budget): M7-08 picks the theme from
- * `WorldApp.soundScene().land` and switches it with a crossfade; until then the theme is the one of the first world.
+ * (`render/landClaim.ts`; a land on view counts — SPEC §7.1 Q7, the sound follows the world on screen), read, never
+ * written. Before the world is up, waits for it; a land with no theme yet keeps it waiting (no music, by design). A
+ * world that failed to start (`page[data-ready="error"]`, `render/index.ts`) ends the wait with a rejection: the song
+ * loader then asks again on a later gesture (`SONG_LOAD.tries`), after the world's own retry, instead of staying busy
+ * behind an observer that would never answer. Temporary, like `variant` (start budget): M7-08 switches themes off this
+ * same source; M7-09 removes it (and the render's `data-land` write) — the land comes from `WorldApp.soundScene()`.
  */
-export function worldSong(host: Pick<HTMLElement, 'dataset'> & Node): Promise<SongId> {
-  return new Promise((done) => {
-    const found = (): boolean => {
+export function worldSong(host: Watched, page: Watched = document.body): Promise<SongId> {
+  return new Promise((done, fail) => {
+    const settled = (): boolean => {
       const id = songOf(host.dataset['land']);
       if (id !== undefined) done(id);
-      return id !== undefined;
+      else if (page.dataset['ready'] === 'error') fail(new Error('the world failed to start: no land for the theme'));
+      else return false;
+      return true;
     };
-    if (found()) return;
+    if (settled()) return;
     const watch = new MutationObserver(() => {
-      if (found()) watch.disconnect();
+      if (settled()) watch.disconnect();
     });
     watch.observe(host, { attributes: true, attributeFilter: ['data-land'] });
+    watch.observe(page, { attributes: true, attributeFilter: ['data-ready'] });
   });
 }
 
@@ -122,13 +131,14 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
   // The theme of the land on screen (`worldSong`; M7-08 switches it when the land changes).
   let playing: Playing | null = null;
   let id: SongId | null = null;
-  const host = document.getElementById('world');
   const song = songLoader(
-    () =>
-      (host ? worldSong(host) : Promise.resolve<SongId>('khortytsia')).then((land) => {
-        id = land;
-        return SONGS[land]();
-      }),
+    async () => {
+      // App renders `#world` before any gesture can load this chunk: none is a broken page, a load error to retry.
+      const host = document.getElementById('world');
+      if (!host) throw new Error('no #world host for the theme');
+      id = await worldSong(host);
+      return SONGS[id]();
+    },
     (s) => {
       playing = playSong(ctx, audio, s);
     },

@@ -4,13 +4,8 @@ import { connectWorld, type GameView, type TiersOf, type VariantsOf, type Visito
 import { installDebugTools } from './debug/index.ts';
 import { parseDebugParams, toRenderSettings } from './debug/params.ts';
 import { DEFAULT_RENDER_SETTINGS } from './settings.ts';
+import { claimLand } from './landClaim.ts';
 import { buildWorld } from './world.ts';
-
-/**
- * The world that last wrote its land on the host: two worlds overlap during a land change, and the old one never clears
- * the new one's.
- */
-let landOwner: object | null = null;
 
 export type { WorldApp, WorldTap } from './App.ts';
 export type { GameView, TiersOf, VariantsOf, VisitorsOf } from './bridge.ts';
@@ -61,17 +56,12 @@ export async function startWorld(
       throw error;
     }
   }
-  // The land on screen for the sound (M7-07, `audio/audio.ts` `worldSong`): read only, until M7-08's `soundScene()`.
-  const token = {};
-  host.dataset['land'] = world.land;
-  landOwner = token;
+  // The land on screen for the sound (M7-07, `landClaim.ts`): until M7-09's `soundScene()`.
+  const releaseLand = claimLand(host, world.land);
   return {
     ...world,
     destroy: () => {
-      if (landOwner === token) {
-        delete host.dataset['land'];
-        landOwner = null;
-      }
+      releaseLand();
       disconnect();
       disposeDebug();
       world.destroy();

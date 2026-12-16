@@ -192,9 +192,9 @@ export function audioInStart(text: string): string[] {
  * again and moves the ceiling with the reason (plan M7 AC 9). M7-03: 3 193 B (manager). M7-05: 15 092 B — the scheduler,
  * note cache, Karplus–Strong, the voices and reverb, the song loader (the song itself is its own chunk, ≈ 2 KB).
  * M7-06: 16 696 B — the night mood (`mood.ts`, `glide.ts`), the opening gate (`NoteCache.ready`).
- * M7-07: 17 169 B — the theme of the land on screen (`worldSong`, the second song's loader).
+ * M7-07: 17 391 B — the theme of the land on screen (`worldSong`, the second song's loader).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 19_169;
+export const AUDIO_CHUNK_CEILING_BYTES = 19_391;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
@@ -210,9 +210,9 @@ export function checkAudioChunk(files: readonly string[], sizeOf: (path: string)
 
 /**
  * ADR 025: each land's song is its own lazy chunk (`src/audio/songs/<id>.ts`), named by its file, with a ceiling of its
- * own: measured + 1 KB — `khortytsia` 3 283 B (the full theme, M7-06), `velykyi-luh` 3 033 B (M7-07).
+ * own: measured + 1 KB — `khortytsia` 3 283 B (the full theme, M7-06), `velykyi-luh` 3 149 B (M7-07).
  */
-export const SONG_CHUNK_CEILING_BYTES = { khortytsia: 4_283, 'velykyi-luh': 4_033 } as const;
+export const SONG_CHUNK_CEILING_BYTES = { khortytsia: 4_283, 'velykyi-luh': 4_149 } as const;
 export const SONG_CHUNKS = Object.keys(SONG_CHUNK_CEILING_BYTES) as readonly (keyof typeof SONG_CHUNK_CEILING_BYTES)[];
 
 /** Each song chunk among dist-relative `files`: exactly one, within its ceiling. */

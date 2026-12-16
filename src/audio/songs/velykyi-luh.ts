@@ -88,7 +88,13 @@ function line(bar: number, vel: number, notes: readonly (readonly [number, numbe
 
 /** E Aeolian from E2 up: a diatonic third below is two scale steps down. */
 const SCALE = [0, 1, 2, 3, 4].flatMap((octave) => [0, 2, 3, 5, 7, 8, 10].map((d) => 40 + 12 * octave + d));
-const thirdBelow = (pitch: number): number => SCALE[SCALE.indexOf(pitch) - 2] ?? pitch;
+/** A pitch off the table (out of the mode or below G2) is a score error: thrown at load, never a silent unison. */
+function thirdBelow(pitch: number): number {
+  const below = SCALE[SCALE.indexOf(pitch) - 2];
+  if (SCALE.indexOf(pitch) < 2 || below === undefined)
+    throw new RangeError(`no third below ${String(pitch)} in E Aeolian`);
+  return below;
+}
 
 // Pitches (MIDI): E4 64 · F#4 66 · G4 67 · A4 69 · B4 71 · C5 72 · D5 74 · E5 76 · F#5 78 · G5 79 · A5 81 · B5 83 ·
 // C6 84 · D6 86 · E6 88 · G6 91. One bar per line, as a score reads.
