@@ -373,14 +373,24 @@ describe('audio (ADR 025, M7-03): Web Audio never in the start, one lazy chunk w
     ]);
   });
 
-  it('each song chunk exists once within its ceiling (M7-05)', () => {
-    const withSong = [...files, 'assets/khortytsia-e5.js'];
-    expect(checkSongChunks(withSong, sized(SONG_CHUNK_CEILING_BYTES))).toEqual([]);
-    expect(checkSongChunks(withSong, sized(SONG_CHUNK_CEILING_BYTES + 1))).toEqual([
-      `song chunk assets/khortytsia-e5.js is ${String(SONG_CHUNK_CEILING_BYTES + 1)} bytes > ${String(SONG_CHUNK_CEILING_BYTES)} (ADR 025)`,
+  it('each song chunk exists once within its own ceiling (M7-05, M7-07)', () => {
+    const { khortytsia: k, 'velykyi-luh': l } = SONG_CHUNK_CEILING_BYTES;
+    // The land-2 layout chunk (`velykyi-luh.layout-…`) is not the song.
+    const withSongs = [
+      ...files,
+      'assets/khortytsia-e5.js',
+      'assets/velykyi-luh-f6.js',
+      'assets/velykyi-luh.layout-a7.js',
+    ];
+    const sizes = (kb: number, lb: number) => (p: string) => (p.includes('khortytsia') ? kb : lb);
+    expect(checkSongChunks(withSongs, sizes(k, l))).toEqual([]);
+    expect(checkSongChunks(withSongs, sizes(k + 1, l + 1))).toEqual([
+      `song chunk assets/khortytsia-e5.js is ${String(k + 1)} bytes > ${String(k)} (ADR 025)`,
+      `song chunk assets/velykyi-luh-f6.js is ${String(l + 1)} bytes > ${String(l)} (ADR 025)`,
     ]);
     expect(checkSongChunks(files, sized(1))).toEqual([
       'expected 1 song chunk khortytsia, found 0 (src/audio/songs/khortytsia.ts)',
+      'expected 1 song chunk velykyi-luh, found 0 (src/audio/songs/velykyi-luh.ts)',
     ]);
   });
 

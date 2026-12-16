@@ -1,8 +1,8 @@
 // The lazy `audio` chunk's entry (ADR 025, plan M7-03): `ui/audioHost.ts` imports it after the first user gesture.
 // Makes the one live AudioContext and its manager, follows the device-pref sliders live and the page's lifecycle
 // (fade → suspend in the background, resume → fade in back), and on later gestures resumes a context the browser kept
-// suspended. Then loads the land's song chunk and plays it (M7-05/06): the note cache makes the plucked buffers in
-// idle slices, the look-ahead scheduler places the notes on the music bus, by day or by night. Reads only; writes
+// suspended. Then loads the song chunk of the land on screen and plays it (M7-05…07): the note cache makes the plucked
+// buffers in idle slices, the look-ahead scheduler places the notes on the music bus, by day or by night. Reads only; writes
 // nothing anywhere. Called once per page: its listeners and subscription live as long as the page does.
 import type { PrefsStore } from '../ui/prefs.ts';
 import { NOTE_CACHE, SONG_LOAD } from './config.ts';
@@ -11,7 +11,7 @@ import { moodOf } from './mood.ts';
 import { createNoteCache, type NoteCache } from './noteCache.ts';
 import { startScheduler } from './scheduler.ts';
 import type { Song, Variant } from './song.ts';
-import { SONGS } from './songs/index.ts';
+import { SONGS, songOf, type SongId } from './songs/index.ts';
 import { createMusic, pcmBuffer } from './voices.ts';
 
 /**
@@ -24,10 +24,40 @@ type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
 
 /**
  * Day or night of the music (M7-06): the phase the DOM UI already keeps on `<html data-phase>` (the game clock in its
- * zone, `?time=` pinned — `ui/components/DocumentPhase.tsx`), read, never written; dusk plays the day. M7-08 replaces
- * it with `themeOf(land, phase)` from `WorldApp.soundScene()` and a hysteresis at the night boundary.
+ * zone, `?time=` pinned — `ui/components/DocumentPhase.tsx`), read, never written; dusk plays the day. Temporary
+ * (start budget): M7-09 removes this read — the phase comes from `WorldApp.soundScene()`.
  */
 const variant = (): Variant => (document.documentElement.dataset['phase'] === 'night' ? 'night' : 'day');
+
+/** An element whose `data-*` the audio reads. */
+type Watched = Pick<HTMLElement, 'dataset'> & Node;
+
+/**
+ * The theme of the land whose world is on screen (M7-07): the land the world keeps on its host, `#world[data-world-land]`
+ * (`render/landClaim.ts`; a land on view counts — SPEC §7.1 Q7, the sound follows the world on screen), read, never
+ * written. Before the world is up, waits for it; a land with no theme yet keeps it waiting (no music, by design). A
+ * world that failed to start (`page[data-ready="error"]`, `render/index.ts`) ends the wait with a rejection: the song
+ * loader then asks again on a later gesture (`SONG_LOAD.tries`), after the world's own retry, instead of staying busy
+ * behind an observer that would never answer. Temporary, like `variant` (start budget): M7-08 switches themes off this
+ * same source; M7-09 removes it (and the render's `data-world-land` write) — the land comes from `WorldApp.soundScene()`.
+ */
+export function worldSong(host: Watched, page: Watched = document.body): Promise<SongId> {
+  return new Promise((done, fail) => {
+    const settled = (): boolean => {
+      const id = songOf(host.dataset['worldLand']);
+      if (id !== undefined) done(id);
+      else if (page.dataset['ready'] === 'error') fail(new Error('the world failed to start: no land for the theme'));
+      else return false;
+      return true;
+    };
+    if (settled()) return;
+    const watch = new MutationObserver(() => {
+      if (settled()) watch.disconnect();
+    });
+    watch.observe(host, { attributes: true, attributeFilter: ['data-world-land'] });
+    watch.observe(page, { attributes: true, attributeFilter: ['data-ready'] });
+  });
+}
 
 /**
  * The song plays once its bus sounds and the note buffers of its opening (`NOTE_CACHE.openingSec`) are made: the
@@ -98,16 +128,27 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
   });
   followPage(audio, document, window);
   if (document.visibilityState === 'hidden') audio.pause();
-  // The land's theme (M7-08 picks it by land; land 2's comes in M7-07).
+  // The theme of the land on screen (`worldSong`; M7-08 switches it when the land changes).
   let playing: Playing | null = null;
-  const song = songLoader(SONGS.khortytsia, (s) => {
-    playing = playSong(ctx, audio, s);
-  });
+  let id: SongId | null = null;
+  const song = songLoader(
+    async () => {
+      // App renders `#world` before any gesture can load this chunk: none is a broken page, a load error to retry.
+      const host = document.getElementById('world');
+      if (!host) throw new Error('no #world host for the theme');
+      id = await worldSong(host);
+      return SONGS[id]();
+    },
+    (s) => {
+      playing = playSong(ctx, audio, s);
+    },
+  );
   song();
   if (__CK_DEBUG__)
     void import('./debug.ts').then((m) => {
       m.installAudioDebug(() => ({
         state: ctx.state,
+        song: id,
         bytes: playing?.cache.bytes() ?? 0,
         pending: playing?.cache.pending() ?? -1,
         playing: playing?.active() ?? false,

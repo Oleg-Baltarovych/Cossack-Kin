@@ -3,13 +3,15 @@
 // `renderCapacity` comes from the CDP WebAudio domain (`WebAudio.getRealtimeData`, sampled each second for 60 s; a
 // fraction of the render quantum's time budget — DevTools shows it ×100 as %). The CPU throttle slows the page's main
 // thread (the scheduler, the note-cache slices, the frames), not the audio render thread: renderCapacity is the audio
-// thread's own load on this machine. fps: the world's overlay stats, sound off → on (the Khortytsia theme, note cache
-// filled) → off again (both sliders 0: the context suspends). Headless Chromium renders with SwiftShader: compare the
+// thread's own load on this machine. fps: the world's overlay stats, sound off → on (the land's theme, note cache
+// filled) → off again (both sliders 0: the context suspends). One test per theme (M7-07: the land on screen picks it —
+// `--grep "@audio-perf.*Velykyi"` runs one). Headless Chromium renders with SwiftShader: compare the
 // rows of one run, and confirm on the phone.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { AudioDebugHandle } from '../../../src/audio/debugTypes.ts';
+import type { SongId } from '../../../src/audio/songs/index.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady } from '../helpers/world.ts';
 
@@ -21,7 +23,12 @@ declare global {
 
 const day = new Date().toISOString().slice(0, 10);
 const DIR = join('reports', 'perf', day);
-const FILE = join(DIR, 'audio.md');
+
+/** Each theme on its land's farm at 13:00 (land 2: just moved there); its report file. */
+const THEMES: readonly { name: string; song: SongId; url: string; file: string }[] = [
+  { name: 'Khortytsia', song: 'khortytsia', url: '', file: 'audio.md' },
+  { name: 'Velykyi Luh', song: 'velykyi-luh', url: '&state=moved', file: 'audio-velykyi-luh.md' },
+];
 const SOUND_SEC = 60;
 const QUIET_SEC = 15;
 /** G1: the audio thread's MEAN load at most this (plan M7 AC 8); the max is reported, not gated (pending the owner). */
@@ -59,69 +66,72 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
   test.skip(process.env['PERF'] !== '1', 'opt-in: PERF=1');
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
-  test('renderCapacity and fps with and without sound (Khortytsia theme, day, CPU ×4)', async ({ page }) => {
-    test.setTimeout(300_000);
-    const cdp = await page.context().newCDPSession(page);
-    const contexts: string[] = [];
-    cdp.on('WebAudio.contextCreated', (e: { context: { contextId: string; contextType: string } }) => {
-      if (e.context.contextType === 'realtime') contexts.push(e.context.contextId);
-    });
-    await cdp.send('WebAudio.enable');
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    await gotoReady(page, '/?audio=on&time=13:00&seed=1&zone=farm&quality=med');
+  for (const theme of THEMES)
+    test(`renderCapacity and fps with and without sound (${theme.name} theme, day, CPU ×4)`, async ({ page }) => {
+      test.setTimeout(300_000);
+      const cdp = await page.context().newCDPSession(page);
+      const contexts: string[] = [];
+      cdp.on('WebAudio.contextCreated', (e: { context: { contextId: string; contextType: string } }) => {
+        if (e.context.contextType === 'realtime') contexts.push(e.context.contextId);
+      });
+      await cdp.send('WebAudio.enable');
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await gotoReady(page, `/?audio=on&time=13:00&seed=1&zone=farm&quality=med${theme.url}`);
 
-    const before = await frameStats(page, QUIET_SEC);
-    // The gesture: chunk, context, song, note cache, scheduler.
-    const gesture = Date.now();
-    await page.keyboard.press('Shift');
-    await expect.poll(() => contexts.length, { timeout: 30_000 }).toBe(1);
-    const contextId = contexts[0] ?? '';
-    // Gesture → chunk, song and the opening's note buffers: the song starts then (M7-06 review). Poll step 50 ms.
-    await expect
-      .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().playing ?? false), {
-        timeout: 60_000,
-        intervals: [50],
-      })
-      .toBe(true);
-    const startMs = Date.now() - gesture;
-    // …and every other buffer, made meanwhile in order of first use.
-    await expect
-      .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().pending ?? -1), {
-        timeout: 60_000,
-        intervals: [50],
-      })
-      .toBe(0);
-    const fillMs = Date.now() - gesture;
-    const live = await page.evaluate(() => window.__CK_AUDIO__?.live());
-    expect(live?.state).toBe('running');
+      const before = await frameStats(page, QUIET_SEC);
+      // The gesture: chunk, context, song, note cache, scheduler.
+      const gesture = Date.now();
+      await page.keyboard.press('Shift');
+      await expect.poll(() => contexts.length, { timeout: 30_000 }).toBe(1);
+      const contextId = contexts[0] ?? '';
+      // Gesture → chunk, song and the opening's note buffers: the song starts then (M7-06 review). Poll step 50 ms.
+      await expect
+        .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().playing ?? false), {
+          timeout: 60_000,
+          intervals: [50],
+        })
+        .toBe(true);
+      const startMs = Date.now() - gesture;
+      // …and every other buffer, made meanwhile in order of first use.
+      await expect
+        .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().pending ?? -1), {
+          timeout: 60_000,
+          intervals: [50],
+        })
+        .toBe(0);
+      const fillMs = Date.now() - gesture;
+      const live = await page.evaluate(() => window.__CK_AUDIO__?.live());
+      expect(live?.state).toBe('running');
+      // The land on screen picked the theme.
+      expect(live?.song).toBe(theme.song);
 
-    const capacity: number[] = [];
-    const interval: number[] = [];
-    const fps: number[] = [];
-    const frameMs: number[] = [];
-    for (let i = 0; i < SOUND_SEC; i++) {
-      const frames = await frameStats(page, 1);
-      fps.push(...frames.fps);
-      frameMs.push(...frames.frameMs);
-      const r: RealtimeData = await cdp.send('WebAudio.getRealtimeData', { contextId });
-      capacity.push(r.realtimeData.renderCapacity);
-      interval.push(r.realtimeData.callbackIntervalMean);
-    }
+      const capacity: number[] = [];
+      const interval: number[] = [];
+      const fps: number[] = [];
+      const frameMs: number[] = [];
+      for (let i = 0; i < SOUND_SEC; i++) {
+        const frames = await frameStats(page, 1);
+        fps.push(...frames.fps);
+        frameMs.push(...frames.frameMs);
+        const r: RealtimeData = await cdp.send('WebAudio.getRealtimeData', { contextId });
+        capacity.push(r.realtimeData.renderCapacity);
+        interval.push(r.realtimeData.callbackIntervalMean);
+      }
 
-    // Both sliders 0: the context fades and suspends (ADR 025), the page is as without sound.
-    await page.evaluate(() => {
-      window.__CK_GAME__?.prefs.set({ music: 0, sfx: 0 });
-    });
-    await expect.poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().state)).toBe('suspended');
-    const after = await frameStats(page, QUIET_SEC);
+      // Both sliders 0: the context fades and suspends (ADR 025), the page is as without sound.
+      await page.evaluate(() => {
+        window.__CK_GAME__?.prefs.set({ music: 0, sfx: 0 });
+      });
+      await expect.poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().state)).toBe('suspended');
+      const after = await frameStats(page, QUIET_SEC);
 
-    const used = (xs: readonly number[]): number[] => xs.slice(2); // the first windows hold the switch
-    mkdirSync(DIR, { recursive: true });
-    writeFileSync(
-      FILE,
-      `# M7-05 audio CPU — ${day}
+      const used = (xs: readonly number[]): number[] => xs.slice(2); // the first windows hold the switch
+      mkdirSync(DIR, { recursive: true });
+      writeFileSync(
+        join(DIR, theme.file),
+        `# M7-05 audio CPU (${theme.name}) — ${day}
 
-390×844 @3, headless Chromium (SwiftShader), CPU ×4 throttle (main thread), farm 13:00, quality med; the Khortytsia
+390×844 @3, headless Chromium (SwiftShader), CPU ×4 throttle (main thread), farm 13:00, quality med; the ${theme.name}
 theme (day) on the music bus at full slider, note cache filled (${String(Math.round((live?.bytes ?? 0) / 1024))} KB of
 note buffers; gesture → music starts ${String(startMs)} ms (the opening's buffers made), → cache full ${String(fillMs)} ms). \`renderCapacity\`: CDP
 \`WebAudio.getRealtimeData\` each second for ${String(SOUND_SEC)} s (a fraction; G1: mean ≤ ${String(MAX_RENDER_CAPACITY)}; max for
@@ -136,8 +146,8 @@ information).
 
 renderCapacity samples: ${capacity.map((c) => c.toFixed(3)).join(' ')}
 `,
-    );
-    expect(Math.max(...capacity)).toBeGreaterThan(0);
-    expect(mean(capacity)).toBeLessThanOrEqual(MAX_RENDER_CAPACITY);
-  });
+      );
+      expect(Math.max(...capacity)).toBeGreaterThan(0);
+      expect(mean(capacity)).toBeLessThanOrEqual(MAX_RENDER_CAPACITY);
+    });
 });

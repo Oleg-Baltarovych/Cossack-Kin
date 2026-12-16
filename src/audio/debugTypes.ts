@@ -39,6 +39,8 @@ export interface RenderResult {
 
 export interface LiveAudio {
   readonly state: string;
+  /** The theme being loaded or played (the land on screen, M7-07); null before the world is up. */
+  readonly song: SongId | null;
   /** Note-cache PCM made so far (B) and buckets still queued (−1: the song is not loaded yet). */
   readonly bytes: number;
   readonly pending: number;

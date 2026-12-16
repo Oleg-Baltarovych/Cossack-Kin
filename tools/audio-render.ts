@@ -1,5 +1,6 @@
-// `pnpm audio:render [--check] [--build] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme through the real audio
-// graph in Chromium's `OfflineAudioContext` and measures it. Serves the `--mode test` build in `dist-test/` (`--build`
+// `pnpm audio:render [--check] [--build] [--song <id>] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
+// one `--song` names: `khortytsia`, `velykyi-luh`) through the real audio graph in Chromium's `OfflineAudioContext` and
+// measures it. Serves the `--mode test` build in `dist-test/` (`--build`
 // makes it first; a build whose audio chunk is older than `src/audio/` is refused — it would render stale music) on its
 // own port, opens it with `?audio=on`, gives a key press (the gesture that loads the `audio` chunk and its debug hook),
 // and calls `__CK_AUDIO__.render` twice per theme: the full mix, and the stem of the sustained voices alone (no plucks,
@@ -17,7 +18,7 @@ import { chromium } from '@playwright/test';
 import { CLICK, LEVELS, RENDER } from '../src/audio/config.ts';
 import type { AudioDebugHandle, RenderRequest, RenderResult } from '../src/audio/debugTypes.ts';
 import { loopSecOf } from '../src/audio/scheduler.ts';
-import { KHORTYTSIA } from '../src/audio/songs/khortytsia.ts';
+import { SONGS, songOf, type SongId } from '../src/audio/songs/index.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'dist-test');
@@ -35,12 +36,19 @@ const render = (song: RenderRequest['song'], variant: RenderRequest['variant'], 
   sec: Math.ceil(Math.max(MIN_SEC, loopSec + AFTER_SEAM_SEC)),
 });
 
-const RENDERS: readonly RenderRequest[] = (['day', 'night'] as const).map((v) =>
-  render('khortytsia', v, loopSecOf(KHORTYTSIA, v)),
-);
-
 const argv = process.argv.slice(2);
 const args = new Set(argv);
+const songAt = argv.indexOf('--song');
+const only = songAt >= 0 ? songOf(argv[songAt + 1]) : undefined;
+if (songAt >= 0 && only === undefined) throw new Error(`--song needs one of ${Object.keys(SONGS).join(', ')}`);
+const ids: readonly SongId[] = only === undefined ? (Object.keys(SONGS) as SongId[]) : [only];
+
+const RENDERS: readonly RenderRequest[] = [];
+for (const id of ids) {
+  const song = await SONGS[id]();
+  for (const v of ['day', 'night'] as const) (RENDERS as RenderRequest[]).push(render(id, v, loopSecOf(song, v)));
+}
+
 const check = args.has('--check');
 const tagAt = argv.indexOf('--tag');
 const tag = tagAt >= 0 ? argv[tagAt + 1] : undefined;
