@@ -24,7 +24,7 @@ const DIR = join('reports', 'perf', day);
 const FILE = join(DIR, 'audio.md');
 const SOUND_SEC = 60;
 const QUIET_SEC = 15;
-/** G1: the audio thread's load at most this (plan M7 AC 8). */
+/** G1: the audio thread's MEAN load at most this (plan M7 AC 8); the max is reported, not gated (pending the owner). */
 const MAX_RENDER_CAPACITY = 0.15;
 
 interface RealtimeData {
@@ -43,6 +43,7 @@ async function frameStats(page: Page, seconds: number): Promise<{ fps: number[];
   const fps: number[] = [];
   const frameMs: number[] = [];
   for (let i = 0; i < seconds; i++) {
+    // Deliberate wall-clock sampling in an opt-in perf spec (as perf.spec): a stats window is one real second.
     await page.waitForTimeout(1000);
     const s = await page.evaluate(() => ({
       fps: window.__CK__?.stats.fps ?? 0,
@@ -71,12 +72,18 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
 
     const before = await frameStats(page, QUIET_SEC);
     // The gesture: chunk, context, song, note cache, scheduler.
+    const gesture = Date.now();
     await page.keyboard.press('Shift');
     await expect.poll(() => contexts.length, { timeout: 30_000 }).toBe(1);
     const contextId = contexts[0] ?? '';
+    // Gesture → chunk, song and every note buffer made: the song starts only then (M7-05 review). Poll step 50 ms.
     await expect
-      .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().pending ?? -1), { timeout: 60_000 })
+      .poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().pending ?? -1), {
+        timeout: 60_000,
+        intervals: [50],
+      })
       .toBe(0);
+    const fillMs = Date.now() - gesture;
     const live = await page.evaluate(() => window.__CK_AUDIO__?.live());
     expect(live?.state).toBe('running');
 
@@ -108,8 +115,9 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
 
 390×844 @3, headless Chromium (SwiftShader), CPU ×4 throttle (main thread), farm 13:00, quality med; the Khortytsia
 sketch (day) on the music bus at full slider, note cache filled (${String(Math.round((live?.bytes ?? 0) / 1024))} KB of
-note buffers). \`renderCapacity\`: CDP \`WebAudio.getRealtimeData\` each second for ${String(SOUND_SEC)} s (a fraction; G1 ≤
-${String(MAX_RENDER_CAPACITY)}).
+note buffers; gesture → cache full ${String(fillMs)} ms, the song starts then). \`renderCapacity\`: CDP
+\`WebAudio.getRealtimeData\` each second for ${String(SOUND_SEC)} s (a fraction; G1: mean ≤ ${String(MAX_RENDER_CAPACITY)}; max for
+information).
 
 | Measure | sound off (before) | sound on | sound off (sliders 0, suspended) |
 |---|---|---|---|
@@ -122,5 +130,6 @@ renderCapacity samples: ${capacity.map((c) => c.toFixed(3)).join(' ')}
 `,
     );
     expect(Math.max(...capacity)).toBeGreaterThan(0);
+    expect(mean(capacity)).toBeLessThanOrEqual(MAX_RENDER_CAPACITY);
   });
 });
