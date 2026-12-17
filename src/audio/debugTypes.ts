@@ -74,7 +74,7 @@ export interface LiveAudio {
   /** The ambience's live noise chains and grains, and its buffers' bytes. */
   readonly ambience: { readonly chains: number; readonly grains: number; readonly bytes: number };
   /** Main-thread ms of the audio timer's ticks (music + ambience) since the start or `resetTicks()`: mean and max. */
-  readonly tickMs: { readonly mean: number; readonly max: number };
+  readonly tickMs: { readonly mean: number; readonly max: number; readonly p95: number };
   /** The longest idle slice the ambience's bank took (ms; AC 8: ≤ 4). */
   readonly bankSliceMs: number;
   /** The SFX bank (M7-10): made, its bytes, its longest idle slice (ms). */

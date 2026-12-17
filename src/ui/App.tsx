@@ -76,7 +76,9 @@ export function App({ game }: { game: Game }) {
   // a raid starts, a claim, a replaced state, a language change and each resume (M3-16; shown from M6/M9).
   // One pulse per purchase or claim of the player's (UI-04, Q10), while the device pref allows it. Sound (ADR 025): the
   // `audio` chunk loads on the first gesture, if a slider is above 0; it reads the prefs and the store's batches (SFX,
-  // M7-10) — one effect with the vibration (fewer start bytes, M7 Δ ≤ 400 B). Dev/test: `?audio=off|on`.
+  // M7-10) — one effect with the vibration (fewer start bytes, M7 Δ ≤ 400 B). `game` is made once per page
+  // (`main.tsx`), so this runs once; a remount still makes one context (`startAudio` is once per page).
+  // Dev/test: `?audio=off|on`.
   useEffect(() => {
     const prefs = appPrefs();
     const stopHaptics = startHaptics(

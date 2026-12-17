@@ -11,9 +11,9 @@
 // the page does.
 import type { GameStore } from '../core/store.ts';
 import type { PrefsStore } from '../ui/prefs.ts';
-import { AMBIENCE, MIX, NOTE_CACHE, SCHEDULER, SFX, SONG_LOAD, THEME, type SfxId } from './config.ts';
-import { cuesOf, knockMix } from './cues.ts';
-import { createSfx } from './sfxVoices.ts';
+import { AMBIENCE, NOTE_CACHE, SCHEDULER, SFX, SONG_LOAD, THEME } from './config.ts';
+import { createSfx, type Sfx } from './sfxVoices.ts';
+import { wireSfx } from './sfxWiring.ts';
 import { createDirector } from './director.ts';
 import { createAudio, followPage } from './manager.ts';
 import { moodOf } from './mood.ts';
@@ -35,6 +35,9 @@ const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as con
 
 type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
 type Store = Pick<GameStore, 'onEvents'>;
+
+/** Dev/test: tick durations kept for the p95 (`__CK_AUDIO__.live().tickMs`). */
+const TICK_SAMPLES = 2_000;
 
 /**
  * Loads a song chunk and hands it to `use` once; returns the call for each gesture: it starts a load if none is
@@ -66,14 +69,8 @@ export function songLoader<T>(load: () => Promise<T>, use: (song: T) => void): (
 function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
   const ctx = new AudioContext();
   const audio = createAudio(ctx, prefs.get());
-  /** The «Звуки» slider moved since its last release (its `change`): the release clicks at the new level. */
-  let sfxMoved = false;
-  let sfxLevel = prefs.get().sfx;
   prefs.subscribe(() => {
-    const p = prefs.get();
-    sfxMoved ||= p.sfx !== sfxLevel;
-    sfxLevel = p.sfx;
-    audio.setVolumes(p);
+    audio.setVolumes(prefs.get());
   });
   followPage(audio, document, window);
   if (document.visibilityState === 'hidden') audio.pause();
@@ -107,6 +104,21 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
       },
       director.state().theme?.song,
     );
+  /** Dev/test (`__CK_AUDIO__.pin`): scene fields pinned over the world's (the perf spec's day → night). */
+  let pinned: Partial<SoundScene> | null = null;
+  /** The scene, read every `AMBIENCE.sceneEveryMs` (SPEC §7.1: 4 Hz) — the music, the ambience and the knocks share it. */
+  let scene: SoundScene | undefined;
+  // The SFX (M7-10): the bank is made once the sfx bus first sounds and the song's opening is made (`tick`); cues before
+  // it are silent. What plays them: `sfxWiring.ts`.
+  let sfx: Sfx | null = null;
+  const sfxCues = wireSfx({
+    clock: ctx,
+    active: () => audio.active('sfx'),
+    play: (id, o) => sfx?.play(id, o),
+    doc: document,
+    prefs,
+    store,
+  });
   // The world on screen (M7-09: `WorldApp.soundScene()`), through a lazy import of the render entry — loaded already
   // when a world is up, so it costs no start bytes and no fetch; a failed import is asked again on a later gesture.
   let sceneOf: () => SoundScene | undefined = () => undefined;
@@ -116,50 +128,11 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
       sceneOf = m.soundSceneOnScreen;
       // The builders' knocks of the world on screen, placed in the view the scene last showed (M7-10).
       m.listenCues((c) => {
-        const mix = scene ? knockMix(c.x, scene) : null;
-        if (mix) cue('build_hammer', 0, mix);
+        sfxCues.knock(c.x, scene);
       });
     },
   );
-  // The SFX (M7-10): placed `SFX.leadMs` ahead of the clock (+ a cue's delay), only while the sfx bus sounds.
-  const sfx = createSfx(ctx, audio.bus('sfx'));
-  const cue = (id: SfxId, delayMs = 0, mix?: { readonly pan: number; readonly gain: number }): void => {
-    if (audio.active('sfx')) sfx.play(id, { when: ctx.currentTime + (SFX.leadMs + delayMs) / 1000, ...mix });
-  };
-  /** A store batch of the player's sounded in this event's dispatch: the button that made it needs no `ui_click`. */
-  let sounded = false;
-  store.onEvents((events, byPlayer) => {
-    const cues = cuesOf(events, byPlayer);
-    for (const c of cues) cue(c.id, c.delayMs);
-    if (cues.length > 0 && byPlayer && !sounded) {
-      sounded = true;
-      // Cleared after the event's whole dispatch (React's root listener runs before the document's).
-      setTimeout(() => {
-        sounded = false;
-      });
-    }
-  });
-  let clickAt = Number.NEGATIVE_INFINITY;
-  const click = (delayMs = 0): void => {
-    if (ctx.currentTime - clickAt < SFX.clickGapMs / 1000) return;
-    clickAt = ctx.currentTime;
-    cue('ui_click', delayMs);
-  };
-  document.addEventListener('click', (e) => {
-    const b = e.target instanceof Element ? e.target.closest('button') : null;
-    if (b && !b.disabled && !sounded) click();
-  });
-  // A range's `change` comes on its release: the «Звуки» one clicks once its bus has glided to the new level.
-  document.addEventListener('change', () => {
-    if (!sfxMoved) return;
-    sfxMoved = false;
-    click(MIX.volumeRampMs);
-  });
   world();
-  /** Dev/test (`__CK_AUDIO__.pin`): scene fields pinned over the world's (the perf spec's day → night). */
-  let pinned: Partial<SoundScene> | null = null;
-  /** The scene, read every `AMBIENCE.sceneEveryMs` (SPEC §7.1: 4 Hz) — the music and the ambience share it. */
-  let scene: SoundScene | undefined;
   const read = (): void => {
     const s = sceneOf();
     scene = __CK_DEBUG__ && s && pinned ? { ...s, ...pinned } : s;
@@ -184,8 +157,9 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
   const ambience = createAmbience(ctx, audio.bus('ambience'));
   const every = Math.max(1, Math.round(AMBIENCE.sceneEveryMs / SCHEDULER.intervalMs));
   let ticks = 0;
-  /** Dev/test: the ticks' main-thread ms since the start or the last `resetTicks()`. */
-  const tickMs = { sum: 0, n: 0, max: 0 };
+  /** Dev/test: the ticks' main-thread ms since the start or the last `resetTicks()` (the last `TICK_SAMPLES` kept). */
+  const tickMs = { sum: 0, n: 0, max: 0, samples: [] as number[] };
+  const startedAt = ctx.currentTime;
   const run = (): void => {
     if (ticks++ % every === 0) {
       read();
@@ -194,6 +168,13 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
     }
     director.tick();
     if (ctx.state === 'running') ambience.tick();
+    // The SFX bank: on the first sounding sfx bus, after the music's opening (its buffers first), or without music.
+    if (
+      !sfx &&
+      audio.active('sfx') &&
+      (director.state().playing || !audio.active('music') || ctx.currentTime - startedAt > SFX.bankWaitSec)
+    )
+      sfx = createSfx(ctx, audio.bus('sfx'));
   };
   const tick = __CK_DEBUG__
     ? (): void => {
@@ -203,6 +184,7 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
         tickMs.sum += ms;
         tickMs.n += 1;
         tickMs.max = Math.max(tickMs.max, ms);
+        if (tickMs.samples.push(ms) > TICK_SAMPLES) tickMs.samples.shift();
       }
     : run;
   setInterval(tick, SCHEDULER.intervalMs);
@@ -221,16 +203,20 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
             playing,
             scene: scene ? { land: scene.land, minutes: scene.minutes, weather: scene.weather } : null,
             ambience: ambience.live(),
-            tickMs: { mean: tickMs.n > 0 ? tickMs.sum / tickMs.n : 0, max: tickMs.max },
+            tickMs: {
+              mean: tickMs.n > 0 ? tickMs.sum / tickMs.n : 0,
+              max: tickMs.max,
+              p95: [...tickMs.samples].sort((a, b) => a - b)[Math.floor(tickMs.samples.length * 0.95)] ?? 0,
+            },
             bankSliceMs: ambience.longestSliceMs(),
-            sfx: { ready: sfx.ready(), bytes: sfx.bytes(), sliceMs: sfx.longestSliceMs() },
+            sfx: { ready: sfx?.ready() ?? false, bytes: sfx?.bytes() ?? 0, sliceMs: sfx?.longestSliceMs() ?? 0 },
           };
         },
         (p) => {
           pinned = p;
         },
         () => {
-          Object.assign(tickMs, { sum: 0, n: 0, max: 0 });
+          Object.assign(tickMs, { sum: 0, n: 0, max: 0, samples: [] });
         },
       );
     });
@@ -243,9 +229,16 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
   };
 }
 
-/** Starts the sound now, or — if the device refused a context — on a later gesture. No Web Audio: silent. */
+/** `startAudio` ran: the page has its one context (a second call — a remount — changes nothing). */
+let started = false;
+
+/**
+ * Starts the sound now, or — if the device refused a context — on a later gesture. No Web Audio: silent. Once per page:
+ * App's game is made once (`main.tsx`), but a remount (StrictMode, HMR) must never make a second context.
+ */
 export function startAudio(prefs: Prefs, store: Store): void {
-  if (typeof AudioContext === 'undefined') return;
+  if (started || typeof AudioContext === 'undefined') return;
+  started = true;
   let audio: { readonly wake: () => void } | null = null;
   const gesture = (): void => {
     if (audio) {

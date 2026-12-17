@@ -492,10 +492,10 @@ export const SFX = {
   /** A cue is placed this far ahead of the audio clock (ms), like the music's first note. */
   leadMs: 30,
   /**
-   * `chest_open` waits for the chest's lid (ms): `RAID_REVEAL.shakeMs` of `content/juice.ts` — a copy, not an import
-   * (a start-code value imported here costs start bytes; a unit test keeps the two equal).
+   * The bank is made once the sfx bus first sounds, after the song's opening is made (the music starts first) — or this
+   * long after the start if no song plays (s). Cues before the bank is made are silent (not queued).
    */
-  chestOpenMs: 480,
+  bankWaitSec: 10,
   /** SPEC §7.3 / Q6: `ui_click` at most once per this long (ms). */
   clickGapMs: 60,
   /**
@@ -556,12 +556,21 @@ export const SFX_IDS = [
 ] as const;
 export type SfxId = (typeof SFX_IDS)[number];
 
-/** A store event's sound (`cues.ts` `cuesOf`): `player` — only from the player's own batch; `delayMs` after the event. */
+/**
+ * A store event's sound (`cues.ts` `cuesOf`): `player` — only from the player's own batch; `ui` — the UI plays it at its
+ * own moment (the raid chest's lid: `CHEST_OPEN_EVENT`), the batch only counts as one with a sound of its own.
+ */
 export interface SfxRule {
   readonly id: SfxId;
   readonly player?: boolean;
-  readonly delayMs?: number;
+  readonly ui?: boolean;
 }
+
+/**
+ * The chest window's lid opens (`ui/chestOpen.ts`, the lazy `RaidChest` chunk, dispatches it on `document`): a copy of
+ * the name, not an import (a test keeps the two equal) — the audio chunk imports nothing of the UI's.
+ */
+export const CHEST_OPEN_EVENT = 'ck:chest-open';
 
 /**
  * SPEC §7.3 (plan M7-10): which store event sounds which SFX. A purchase of `SFX.maxStep` levels or more is `buy_max`
@@ -575,7 +584,7 @@ export const SFX_OF = {
   TierReached: { id: 'tier_up' },
   RaidStarted: { id: 'raid_start' },
   RaidReturned: { id: 'raid_return' },
-  RaidClaimed: { id: 'chest_open', delayMs: SFX.chestOpenMs },
+  RaidClaimed: { id: 'chest_open', ui: true },
   TributeClaimed: { id: 'glory_gain' },
   QuestClaimed: { id: 'glory_gain' },
   AdRewarded: { id: 'ad_reward' },

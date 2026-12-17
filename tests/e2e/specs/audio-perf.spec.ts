@@ -44,8 +44,9 @@ const WORST_CAM_X = 1_090;
 const WORST_SEC = 30;
 /** AC 8: no main-thread audio work longer than this (ms; the timer's tick, the ambience bank's idle slices). */
 const MAX_SLICE_MS = 4;
-/** The unthrottled window of the busiest scene (s). */
+/** The unthrottled windows of the busiest scene (s each; M7-10 review: their p95 and max, several windows). */
 const UNTHROTTLED_SEC = 15;
+const UNTHROTTLED_WINDOWS = 5;
 /** M7-10: the player's actions dispatched each second of the busiest scene (taps → `tap_coin`, «Макс» → `buy_max`/`ui_error`). */
 const BURST_TAPS = 8;
 
@@ -193,11 +194,20 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
       // is the same busiest scene at rate 1. The bank's slices run once, at the start, under the throttle: their row is
       // information only — their gate is the unit test `slicer.test.ts` (a fake clock: per-sample cost + cold makers).
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-      await page.evaluate(() => {
-        window.__CK_AUDIO__?.resetTicks();
-      });
-      await frameStats(page, UNTHROTTLED_SEC);
-      const freeTick = await page.evaluate(() => window.__CK_AUDIO__?.live().tickMs);
+      const freeTicks: { mean: number; max: number; p95: number }[] = [];
+      for (let w = 0; w < UNTHROTTLED_WINDOWS; w++) {
+        await page.evaluate(() => {
+          window.__CK_AUDIO__?.resetTicks();
+        });
+        await frameStats(page, UNTHROTTLED_SEC);
+        const t = await page.evaluate(() => window.__CK_AUDIO__?.live().tickMs);
+        if (t) freeTicks.push(t);
+      }
+      const freeTick = {
+        mean: mean(freeTicks.map((t) => t.mean)),
+        max: Math.max(...freeTicks.map((t) => t.max)),
+        p95: Math.max(...freeTicks.map((t) => t.p95)),
+      };
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
       // Both sliders 0: the context fades and suspends (ADR 025), the page is as without sound.
@@ -229,7 +239,8 @@ information).
 
 | renderCapacity busiest ambience (night, rain, river + Sich; M7-09) mean / max | — | ${mean(worst).toFixed(4)} / ${Math.max(...worst).toFixed(4)} | — |
 | audio timer tick main-thread ms, mean / max (×4 wall incl. throttle pauses: start → cache full; day; busiest) | — | ${(startTick?.mean ?? 0).toFixed(3)} / ${(startTick?.max ?? 0).toFixed(2)}; ${(dayTick?.tickMs.mean ?? 0).toFixed(3)} / ${(dayTick?.tickMs.max ?? 0).toFixed(2)}; ${(worstTick?.tickMs.mean ?? 0).toFixed(3)} / ${(worstTick?.tickMs.max ?? 0).toFixed(2)} | — |
-| audio timer tick main-thread ms, busiest, CPU ×1 (gate ≤ ${String(MAX_SLICE_MS)}): mean / max | — | ${(freeTick?.mean ?? 0).toFixed(3)} / ${(freeTick?.max ?? 0).toFixed(2)} | — |
+| audio timer tick main-thread ms, busiest, CPU ×1 (gate ≤ ${String(MAX_SLICE_MS)}): mean / max | — | ${freeTick.mean.toFixed(3)} / ${freeTick.max.toFixed(2)} | — |
+| the same, per ${String(UNTHROTTLED_SEC)}-s window (M7-10 review): p95 / max | — | ${freeTicks.map((t) => `${t.p95.toFixed(2)} / ${t.max.toFixed(2)}`).join('; ')} | — |
 | ambience bank's longest idle slice (ms, ×4 wall incl. throttle pauses; information — gate: unit slicer.test.ts) | — | ${(worstTick?.bankSliceMs ?? 0).toFixed(2)} | — |
 | ambience live chains / grains (max, busiest) | — | ${String(Math.max(...worstLive.map((l) => l.chains)))} / ${String(Math.max(...worstLive.map((l) => l.grains)))} | — |
 | SFX bank (M7-10): KB / longest idle slice ms (×4 wall; gate: unit slicer.test.ts); busiest scene + ${String(BURST_TAPS)} taps and «Макс» per s | — | ${String(Math.round((worstTick?.sfx.bytes ?? 0) / 1024))} / ${(worstTick?.sfx.sliceMs ?? 0).toFixed(2)} | — |
@@ -246,6 +257,6 @@ Day → night (the audio's scene pinned to ${String(NIGHT_MIN)} min; ${String(SW
       expect(worstTick?.scene?.weather).toBe('rain');
       expect(worstTick?.sfx.ready).toBe(true);
       // The main thread, unthrottled: no audio tick over the slice budget (AC 8).
-      expect(freeTick?.max ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(MAX_SLICE_MS);
+      expect(freeTick.max).toBeLessThanOrEqual(MAX_SLICE_MS);
     });
 });

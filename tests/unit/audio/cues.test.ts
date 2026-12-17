@@ -3,8 +3,8 @@
 // player's own action; at most 3 identical voices at once (the oldest gives way); the builders' knock is panned by its
 // place in the view.
 import { describe, expect, it } from 'vitest';
-import { RAID_REVEAL } from '../../../src/content/juice.ts';
-import { SFX, SFX_IDS, SFX_OF, SFX_VARIED, type SfxId } from '../../../src/audio/config.ts';
+import { CHEST_OPEN } from '../../../src/ui/chestOpen.ts';
+import { CHEST_OPEN_EVENT, SFX, SFX_IDS, SFX_OF, SFX_VARIED, type SfxId } from '../../../src/audio/config.ts';
 import { createPool, cuesOf, detuneOf, knockMix } from '../../../src/audio/cues.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
@@ -108,11 +108,28 @@ describe('cuesOf', () => {
     expect(ids([quest, quest, tapped, bought(1, 2), bought(2, 3)])).toEqual(['notification', 'tap_coin', 'buy']);
   });
 
-  it('chest_open waits for the chest to open (RAID_REVEAL.shakeMs); the rest sound at once', () => {
-    expect(SFX.chestOpenMs).toBe(RAID_REVEAL.shakeMs);
+  it('a raid claim’s chest_open is the UI’s (the lid’s moment); the rest sound at once', () => {
     const claim = cuesOf([{ type: 'TributeClaimed', glory: Big.from(1) }], true);
-    expect(claim).toEqual([{ id: 'glory_gain', delayMs: 0 }]);
-    expect(SFX_OF.RaidClaimed.delayMs).toBe(RAID_REVEAL.shakeMs);
+    expect(claim).toEqual([{ id: 'glory_gain', ui: false }]);
+    const raid = cuesOf(
+      [
+        {
+          type: 'RaidClaimed',
+          slot: 0,
+          tier: 'm5',
+          region: 'samara',
+          success: true,
+          granted: { ducats: Big.from(1), glory: Big.ZERO, pysanky: 0 },
+          relic: null,
+        },
+      ],
+      true,
+    );
+    expect(raid).toEqual([{ id: 'chest_open', ui: true }]);
+  });
+
+  it('the chest window’s event name is the one the audio listens to', () => {
+    expect(CHEST_OPEN).toBe(CHEST_OPEN_EVENT);
   });
 });
 

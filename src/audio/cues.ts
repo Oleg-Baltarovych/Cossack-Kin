@@ -7,8 +7,8 @@ import { SFX, SFX_OF, SFX_VARIED, type SfxId, type SfxRule } from './config.ts';
 
 export interface Cue {
   readonly id: SfxId;
-  /** After the batch (ms): `chest_open` waits for the chest's lid. */
-  readonly delayMs: number;
+  /** The UI plays it at its own moment (the chest's lid): the batch has a sound of its own, nothing to play now. */
+  readonly ui: boolean;
 }
 
 const RULES: Readonly<Partial<Record<GameEvent['type'], SfxRule>>> = SFX_OF;
@@ -27,7 +27,7 @@ export function cuesOf(events: readonly GameEvent[], byPlayer: boolean): readonl
     if (!rule || (rule.player === true && !byPlayer)) continue;
     const big = (e.type === 'BuildingUpgraded' || e.type === 'SichUpgraded') && e.to - e.from >= SFX.maxStep;
     const id: SfxId = big ? 'buy_max' : rule.id;
-    if (!cues.some((c) => c.id === id)) cues.push({ id, delayMs: rule.delayMs ?? 0 });
+    if (!cues.some((c) => c.id === id)) cues.push({ id, ui: rule.ui === true });
   }
   return cues;
 }
