@@ -59,6 +59,29 @@ jobs:
       # After build, so check:dist inspects the fresh dist/ (prod deps audit is blocking).
       - run: pnpm security
 
+      # Audio gates (plan M7-12, AC 4–5): the CI subset of `audio:render` (a theme loop, a switch, the rain, the SFX burst)
+      # through the real audio graph in Chromium's OfflineAudioContext — peak, DC, clicks (masked mix + unmasked stem),
+      # loop seam. Metrics only: the WAVs differ by ±1 LSB run to run. After `security`: dist/ is already checked, this
+      # builds `dist-test/` (the test hook `__CK_AUDIO__`) and needs the browser.
+      - name: Install Playwright Chromium (with retries)
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning title=playwright install::attempt $attempt failed, retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+      - run: pnpm exec vite build --mode test --outDir dist-test --emptyOutDir
+      - run: pnpm audio:render --check --ci
+      - name: Upload audio render reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audio-render-reports
+          path: reports/audio/**/*.md
+          if-no-files-found: ignore
+          retention-days: 7
+
       # Dev dependencies also run code in CI: full audit is reported but does not block (plan M0-09).
       - name: pnpm audit (all deps, non-blocking)
         id: audit_full

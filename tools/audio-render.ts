@@ -1,4 +1,4 @@
-// `pnpm audio:render [--check] [--build] [--song <id>] [--sfx] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
+// `pnpm audio:render [--check] [--build] [--ci] [--song <id>] [--sfx] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
 // one `--song` names: `khortytsia`, `velykyi-luh`) by day and by night, and the theme switches (M7-08: each theme's
 // day → night and night → day; without `--song` also land 1 → land 2 and back) — the live director's crossfade on a
 // bar line, the variant's after the night hysteresis — through the real audio graph in Chromium's
@@ -16,6 +16,9 @@
 // SFX (M7-10): `sfx-<id>[-<tag>].wav` (each sound alone, no music) and `sfx-burst[-<tag>].wav` (the worst burst over the
 // Khortytsia day theme: 10 taps in 100 ms, «Макс» with its tier fanfare, quick taps, knocks, a raid back and its chest),
 // gated alike — their onsets unmasked.
+// `--ci` (M7-12) renders only the subset the CI job runs (`CI_RENDERS`: one theme's loop, one switch, one ambience scene,
+// the SFX burst — every gate once; ≈ a minute of render work, the full set is ≈ 7 min); the WAVs differ by ±1 LSB run to
+// run, so the gate reads only the metrics.
 // `--check` fails on peak > `LEVELS.maxPeakDbfs`, DC > `LEVELS.maxDc`, or a click above `CLICK.maxStep` (full render,
 // seam, stem).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -189,6 +192,27 @@ if (ids.includes('khortytsia')) {
 const nameOf = (r: RenderRequest): string =>
   names.get(r) ?? (r.to ? `switch-${r.song}-${r.variant}-to-${r.to.song}-${r.to.variant}` : `${r.song}-${r.variant}`);
 if (args.has('--sfx')) RENDERS.splice(0, RENDERS.length, ...RENDERS.filter((r) => r.sfx !== undefined));
+
+/**
+ * The CI subset (M7-12): every gate on at least one render — peak, DC, click and loop seam on a theme's whole loop
+ * (the night variant: the quieter, slower one), the crossfade's bar line on a switch, the rain (the noisiest ambience
+ * chains: the gust ramps clicked once), the SFX onsets unmasked on the burst; each with its unmasked stem.
+ */
+const CI_RENDERS: readonly string[] = [
+  'velykyi-luh-night',
+  'switch-khortytsia-day-to-khortytsia-night',
+  'ambience-rain',
+  'sfx-burst',
+];
+if (args.has('--ci')) {
+  if (only !== undefined || args.has('--sfx')) throw new Error('--ci takes no --song or --sfx');
+  const want = new Set(CI_RENDERS);
+  const kept = RENDERS.filter((r) => want.has(nameOf(r)));
+  // A renamed render must not leave the gate empty.
+  if (kept.length !== want.size)
+    throw new Error(`--ci: expected ${CI_RENDERS.join(', ')}; found ${kept.map(nameOf).join(', ')}`);
+  RENDERS.splice(0, RENDERS.length, ...kept);
+}
 
 const check = args.has('--check');
 const tagAt = argv.indexOf('--tag');
