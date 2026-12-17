@@ -334,45 +334,11 @@ async function main(): Promise<number> {
     const switches: string[] = [];
     const ambience: string[] = [];
     const problems: string[] = [];
-    for (const req of RENDERS) {
-      const res = await run(req);
-      const stem = await run({ ...req, stem: true });
-      const name = nameOf(req);
-      const bytes = Buffer.from(res.wav, 'base64');
-      writeFileSync(join(dir, `${name}${suffix}.wav`), bytes);
-      const m = res.metrics;
-      const s = stem.metrics;
-      rows.push(
-        `| ${name} | ${fmt(res.sec, 1)} | ${fmt(res.loopSec, 2)} | ${fmt(m.peakDbfs)} | ${fmt(m.rmsDbfs)} | ${exp(m.dc)} | ${exp(m.click.max)} @ ${fmt(m.click.atSec, 3)} s | ${(m.masked * 100).toFixed(1)} % | ${exp(m.seam.max)} @ ${fmt(m.seam.atSec, 3)} s | ${exp(m.raw.max)} @ ${fmt(m.raw.atSec, 3)} s | ${String(Math.round(res.cacheBytes / 1024))} | ${String(Math.round(res.renderMs))} | \`${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}\` |`,
-      );
-      stems.push(
-        `| ${name} | ${fmt(s.peakDbfs)} | ${exp(s.dc)} | ${exp(s.click.max)} @ ${fmt(s.click.atSec, 3)} s | ${exp(s.seam.max)} @ ${fmt(s.seam.atSec, 3)} s |`,
-      );
-      sweeps.push(`| ${name} | ${res.maskSweep.map((w) => exp(w.click)).join(' | ')} |`);
-      if (res.ambienceLive)
-        ambience.push(
-          `| ${name} | ${String(res.ambienceLive.chains)} | ${String(res.ambienceLive.grains)} | ${String(Math.round(res.metrics.masked * 1000) / 10)} % |`,
-        );
-      if (req.to) {
-        const c = res.crossfade;
-        if (c === null) problems.push(`${name}: no crossfade in the render`);
-        else switches.push(`| ${name} | ${fmt(req.to.atSec, 1)} | ${fmt(c.at, 3)} | ${fmt(c.end, 3)} |`);
-      }
-      if (m.peakDbfs > LEVELS.maxPeakDbfs)
-        problems.push(`${name}: peak ${fmt(m.peakDbfs)} dBFS > ${String(LEVELS.maxPeakDbfs)}`);
-      if (m.dc > LEVELS.maxDc) problems.push(`${name}: DC ${exp(m.dc)} > ${String(LEVELS.maxDc)}`);
-      for (const [what, c] of [
-        ['click', m.click],
-        ['seam click', m.seam],
-        ['stem click', s.click],
-      ] as const)
-        if (c.max > CLICK.maxStep)
-          problems.push(`${name}: ${what} ${exp(c.max)} at ${fmt(c.atSec, 3)} s > ${String(CLICK.maxStep)}`);
-    }
-    problems.push(...errors.map((e) => `page error: ${e}`));
-    writeFileSync(
-      join(dir, `report${suffix}.md`),
-      `# Audio render — ${day}${tag === undefined ? '' : ` (${tag})`}
+    /** The report as far as it got: a render that throws still leaves it (CI uploads it), the error among the problems. */
+    const writeReport = (): void => {
+      writeFileSync(
+        join(dir, `report${suffix}.md`),
+        `# Audio render — ${day}${tag === undefined ? '' : ` (${tag})`}
 
 \`pnpm audio:render\`: the real music graph (manager buses + master fade-in 3 s + limiter, voices, reverb) in
 Chromium's \`OfflineAudioContext\`, ${String(RENDER.sampleRate / 1000)} kHz, ${String(RENDER.channels)} channels, from the \`dist-test/\` build. Gates (AC 4–5):
@@ -416,7 +382,52 @@ ${sweeps.join('\n')}
 
 ${problems.length > 0 ? `**Problems:**\n${problems.map((p) => `- ${p}`).join('\n')}` : 'No problems.'}
 `,
-    );
+      );
+    };
+    try {
+      for (const req of RENDERS) {
+        const res = await run(req);
+        const stem = await run({ ...req, stem: true });
+        const name = nameOf(req);
+        const bytes = Buffer.from(res.wav, 'base64');
+        writeFileSync(join(dir, `${name}${suffix}.wav`), bytes);
+        const m = res.metrics;
+        const s = stem.metrics;
+        rows.push(
+          `| ${name} | ${fmt(res.sec, 1)} | ${fmt(res.loopSec, 2)} | ${fmt(m.peakDbfs)} | ${fmt(m.rmsDbfs)} | ${exp(m.dc)} | ${exp(m.click.max)} @ ${fmt(m.click.atSec, 3)} s | ${(m.masked * 100).toFixed(1)} % | ${exp(m.seam.max)} @ ${fmt(m.seam.atSec, 3)} s | ${exp(m.raw.max)} @ ${fmt(m.raw.atSec, 3)} s | ${String(Math.round(res.cacheBytes / 1024))} | ${String(Math.round(res.renderMs))} | \`${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}\` |`,
+        );
+        stems.push(
+          `| ${name} | ${fmt(s.peakDbfs)} | ${exp(s.dc)} | ${exp(s.click.max)} @ ${fmt(s.click.atSec, 3)} s | ${exp(s.seam.max)} @ ${fmt(s.seam.atSec, 3)} s |`,
+        );
+        sweeps.push(`| ${name} | ${res.maskSweep.map((w) => exp(w.click)).join(' | ')} |`);
+        if (res.ambienceLive)
+          ambience.push(
+            `| ${name} | ${String(res.ambienceLive.chains)} | ${String(res.ambienceLive.grains)} | ${String(Math.round(res.metrics.masked * 1000) / 10)} % |`,
+          );
+        if (req.to) {
+          const c = res.crossfade;
+          if (c === null) problems.push(`${name}: no crossfade in the render`);
+          else switches.push(`| ${name} | ${fmt(req.to.atSec, 1)} | ${fmt(c.at, 3)} | ${fmt(c.end, 3)} |`);
+        }
+        if (m.peakDbfs > LEVELS.maxPeakDbfs)
+          problems.push(`${name}: peak ${fmt(m.peakDbfs)} dBFS > ${String(LEVELS.maxPeakDbfs)}`);
+        if (m.dc > LEVELS.maxDc) problems.push(`${name}: DC ${exp(m.dc)} > ${String(LEVELS.maxDc)}`);
+        for (const [what, c] of [
+          ['click', m.click],
+          ['seam click', m.seam],
+          ['stem click', s.click],
+        ] as const)
+          if (c.max > CLICK.maxStep)
+            problems.push(`${name}: ${what} ${exp(c.max)} at ${fmt(c.atSec, 3)} s > ${String(CLICK.maxStep)}`);
+      }
+    } catch (e) {
+      problems.push(`render crashed: ${e instanceof Error ? e.message : String(e)}`);
+      problems.push(...errors.map((m) => `page error: ${m}`));
+      writeReport();
+      throw e;
+    }
+    problems.push(...errors.map((e) => `page error: ${e}`));
+    writeReport();
     console.log(rows.join('\n'));
     console.log(stems.join('\n'));
     console.log(switches.join('\n'));
