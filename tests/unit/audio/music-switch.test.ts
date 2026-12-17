@@ -107,6 +107,8 @@ describe('a day → night switch through the voices', () => {
     for (let t = plan.at; t <= plan.end; t += 0.05)
       expect(old.gain.gain.valueAt(t), `t ${t.toFixed(2)}`).toBeCloseTo(level, 9);
     // …and is stopped only after the playback is silent.
+    expect(old.oscs.length, 'the drone has oscillators to stop').toBeGreaterThan(0);
+    expect(next.oscs.length, 'the night drone has oscillators').toBeGreaterThan(0);
     for (const o of old.oscs) {
       expect(o.stops).toHaveLength(1);
       expect(o.stops[0] ?? 0).toBeGreaterThanOrEqual(plan.end);

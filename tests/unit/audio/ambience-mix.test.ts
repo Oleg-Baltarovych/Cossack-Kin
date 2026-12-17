@@ -73,7 +73,8 @@ describe('daylight', () => {
 });
 
 describe('ambienceMix (the table)', () => {
-  it('every layer has a gain in [0, 1]', () => {
+  it('every layer has a gain in [0, 1], and the sweep is not silent (a mix of zeros would pass the bounds)', () => {
+    const loudest = new Map(LAYERS.map((l) => [l, 0]));
     for (const zone of ['farm', 'suburb', 'sich'] as const)
       for (const minutes of [DAY, NIGHT, 22 * 60, 6 * 60])
         for (const weather of ['clear', 'rain', 'fog'] as const) {
@@ -81,8 +82,10 @@ describe('ambienceMix (the table)', () => {
           for (const l of LAYERS) {
             expect(g[l]).toBeGreaterThanOrEqual(0);
             expect(g[l]).toBeLessThanOrEqual(1);
+            loudest.set(l, Math.max(loudest.get(l) ?? 0, g[l]));
           }
         }
+    for (const [layer, top] of loudest) expect(top, layer).toBeGreaterThan(0);
   });
 
   it('the Sich at night: the campfire and the hubbub sound; no birds', () => {
