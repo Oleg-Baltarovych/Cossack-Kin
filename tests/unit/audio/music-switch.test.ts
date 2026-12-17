@@ -3,7 +3,7 @@
 // fades with the playback's level; the new playback's drone attacks), every level change is a ramp of at least
 // `MIX.minRampMs` from where the level is (AC 4), and the old playback's drone stops only once it is silent.
 import { describe, expect, it } from 'vitest';
-import { MIX, SCHEDULER, THEME } from '../../../src/audio/config.ts';
+import { MIX, SCHEDULER } from '../../../src/audio/config.ts';
 import { createDirector } from '../../../src/audio/director.ts';
 import { moodOf } from '../../../src/audio/mood.ts';
 import { createNoteCache } from '../../../src/audio/noteCache.ts';
@@ -94,7 +94,7 @@ describe('a day → night switch through the voices', () => {
     const s = setup();
     s.run(4);
     s.want({ song: 'khortytsia', variant: 'night' });
-    s.run(THEME.nightHoldSec + 1);
+    s.run(4);
     const plan = s.d.state().crossfade;
     if (!plan) throw new Error('no crossfade');
     s.run(plan.release - s.ctx.currentTime + 1);

@@ -62,7 +62,8 @@ import { createWater } from './water.ts';
 import { createBoats } from './boats.ts';
 import { createPostGrade } from './postGrade.ts';
 import { rampColor, rampCss } from './palette.ts';
-import { DEFAULT_SCENE, type SceneState } from './scene.ts';
+import { DEFAULT_SCENE, type SceneState, type SoundScene } from './scene.ts';
+import { SOUND_SKY } from './onScreen.ts';
 import type { Quality, RenderSettings } from './settings.ts';
 import { createFpsProbe } from './quality.ts';
 import { AUTO_QUALITY, CAMERA, FRAMING, PLOT_MARK, PLOT_TAP, WIND_STRENGTH, WORK_GLINT } from './atmosphere/config.ts';
@@ -127,6 +128,11 @@ export interface WorldApp {
   working(): number;
   /** Where each raid slot's squad is (M3-14; debug stats, e2e waits on it). */
   squads(): readonly SquadPhase[];
+  /**
+   * What the sound reads (M7-09, SPEC §7.2): the land, the camera's window, the time of day, weather, wind and water —
+   * copies of fields the render keeps anyway (no pixels, nothing drawn). The audio polls it at 4 Hz.
+   */
+  soundScene(): SoundScene;
   /** Scaffold stages gone up since start, the builders' knocks (M2-18; debug stats, the M7 audio hook). */
   knocks(): number;
   /** The newest work glint: world x and age in ms (M2-18; debug stats, e2e finds one on screen). */
@@ -863,6 +869,18 @@ export async function createWorldApp(
       agentCounts: () => agents.counts(),
       working: () => agents.working(),
       squads: () => agents.squads(),
+      soundScene: () => ({
+        land: land.land,
+        camX: lastCam.worldPx + lastCam.fracDevicePx / lastCam.scale,
+        viewW: (lastCam.level === 0 ? vp : closerVp).deviceW / lastCam.scale,
+        minutes: clock.minutesOfDay(),
+        sky: SOUND_SKY,
+        weather: settings.weather,
+        wind: scene.wind,
+        water: scene.water,
+        zones: layout.zones,
+        river: layout.river,
+      }),
       knocks: () => knocks,
       litFigures: () => lightMap.lit(),
       lastGlint: () => (lastGlint ? { x: lastGlint.x, ageMs: performance.now() - lastGlint.bornMs } : null),

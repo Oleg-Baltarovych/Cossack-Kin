@@ -3,7 +3,7 @@
 // as the game — `createAudio` (buses, master fade-in, limiter) + `createRoom`/`createMusic` (reverb, voices) — in an
 // `OfflineAudioContext` (rules/audio.md: the one exception to the manager owning the live context), with every note
 // buffer made up front and the notes placed by the live director ticked on the render's own clock (M7-08: a theme or
-// variant switch crossfades exactly as in the game).
+// variant switch crossfades exactly as in the game), and the ambience's live voices (M7-09) on the same clock.
 import { PLUCKED, RENDER, SCHEDULER } from './config.ts';
 import type { AudioDebugHandle, LiveAudio, RenderRequest, RenderResult } from './debugTypes.ts';
 import { measure } from './dsp/metrics.ts';
@@ -11,6 +11,8 @@ import { wav } from './dsp/wav.ts';
 import { createAudio, type ContextLike } from './manager.ts';
 import { moodOf } from './mood.ts';
 import { createDirector } from './director.ts';
+import { ambienceMix, ambienceSilence } from './ambience.ts';
+import { createAmbience } from './ambienceVoices.ts';
 import { createNoteCache, type NoteCache } from './noteCache.ts';
 import { loopSecOf } from './scheduler.ts';
 import type { Instrument, Song } from './song.ts';
@@ -53,7 +55,8 @@ function base64(bytes: Uint8Array): string {
 }
 
 async function render(r: RenderRequest): Promise<RenderResult> {
-  if ((r.sfx?.length ?? 0) > 0 || r.ambience) throw new Error('render: SFX come in M7-10, ambience in M7-09');
+  if ((r.sfx?.length ?? 0) > 0) throw new Error('render: SFX come in M7-10');
+  const music = r.music !== false;
   if (!(r.sec > 0)) throw new RangeError(`render: ${String(r.sec)} s`);
   const first = await SONGS[r.song]();
   const songs = new Map<SongId, Song>([[r.song, first]]);
@@ -106,18 +109,42 @@ async function render(r: RenderRequest): Promise<RenderResult> {
       };
     },
   });
+  // The ambience (M7-09): the live voices on the render's clock, the scene's mix (or one layer of it) from the start.
+  const amb = r.ambience
+    ? createAmbience(ctx, audio.bus('ambience'), {
+        clock,
+        idle,
+        grains: !r.stem,
+        onGrain: (when) => onsets.push(when),
+      })
+    : null;
+  if (r.ambience && amb) {
+    const { scene, layer } = r.ambience;
+    const mix = ambienceMix(scene);
+    const gains = layer ? { ...ambienceSilence(), [layer]: mix[layer] } : mix;
+    if (layer && !(mix[layer] > 0)) throw new Error(`render: ${layer} is silent in this scene`);
+    amb.set(gains, scene);
+  }
+  const most = { chains: 0, grains: 0 };
   const step = SCHEDULER.intervalMs / 1000;
   for (let k = 0; k * step < r.sec; k++) {
     clock.currentTime = k * step;
-    director.tick();
+    if (music) director.tick();
+    if (amb) {
+      amb.tick();
+      const l = amb.live();
+      most.chains = Math.max(most.chains, l.chains);
+      most.grains = Math.max(most.grains, l.grains);
+    }
   }
   const t0 = performance.now();
   const out = await ctx.startRendering();
   const renderMs = performance.now() - t0;
   const chans = Array.from({ length: out.numberOfChannels }, (_, i) => out.getChannelData(i));
-  const loopSec = loopSecOf(first, r.variant);
+  const loopSec = music ? loopSecOf(first, r.variant) : 0;
   const fade = director.state().crossfade;
-  const seamSec = fade ? fade.at : SCHEDULER.leadMs / 1000 + loopSec;
+  // No music: no seam — the window looks at the middle of the render.
+  const seamSec = fade ? fade.at : music ? SCHEDULER.leadMs / 1000 + loopSec : r.sec / 2;
   return {
     sampleRate: sr,
     channels: chans.length,
@@ -128,12 +155,17 @@ async function render(r: RenderRequest): Promise<RenderResult> {
     metrics: measure(chans, sr, seamSec, onsets),
     // How the gate's value depends on the onset mask (how `CLICK.onsetMs` was chosen; report.md).
     maskSweep: MASK_SWEEP_MS.map((ms) => ({ ms, click: measure(chans, sr, seamSec, onsets, ms).click.max })),
+    ambienceLive: amb ? most : null,
     cacheBytes: [...caches.values()].reduce((sum, c) => sum + c.bytes(), 0),
     renderMs,
     wav: base64(wav(chans, sr)),
   };
 }
 
-export function installAudioDebug(live: () => LiveAudio): void {
-  window.__CK_AUDIO__ = { render, live };
+export function installAudioDebug(
+  live: () => LiveAudio,
+  pin: AudioDebugHandle['pin'],
+  resetTicks: AudioDebugHandle['resetTicks'],
+): void {
+  window.__CK_AUDIO__ = { render, live, pin, resetTicks };
 }

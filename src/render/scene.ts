@@ -3,7 +3,9 @@
 // fills it from store events; without a game (render alone, the M-ART look) every plot stands, no add-on does, and a
 // breeze blows.
 import { isVariantPlot } from '../content/variants.ts';
-import type { Plot, PlotBuilding } from '../content/villages/khortytsia.layout.ts';
+import type { Plot, PlotBuilding, WorldZone } from '../content/villages/khortytsia.layout.ts';
+import type { VillageId } from '../content/lands.ts';
+import type { Weather } from './settings.ts';
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import type { CosmeticId } from '../content/monetization.ts';
 import type { WaterLevel } from '../content/villages/velykyi-luh.ts';
@@ -85,6 +87,36 @@ export interface VisitorFeed {
 }
 
 export const DEFAULT_SCENE: SceneState = { tiers: null, variants: null, wind: WIND.strength };
+
+export interface SoundSky {
+  readonly dusk: number;
+  readonly night: number;
+  readonly dawn: number;
+}
+
+/**
+ * What the sound reads of the world on screen (M7-09, SPEC §7.1/§7.2, `WorldApp.soundScene()`): read-only copies of
+ * fields the render already keeps — the land, the camera's window, the sky's time of day, the scene's weather, wind and
+ * land 2's water, and the layout's zones and river (shared, never changed). No pixels, nothing drawn.
+ */
+export interface SoundScene {
+  readonly land: VillageId;
+  /** The view's left edge and width (logical world px; the closer zoom shows a narrower window). */
+  readonly camX: number;
+  readonly viewW: number;
+  /** The render clock's time of day (minutes after midnight; `?time=` pins it): what the sky shows. */
+  readonly minutes: number;
+  /** The sky's key times the sound's day and night follow (minutes): dusk, night, dawn (`skyKeys.ts`). */
+  readonly sky: SoundSky;
+  readonly weather: Weather;
+  /** Wind strength 0..1 (sails and sway). */
+  readonly wind: number;
+  /** Land 2's water; undefined on a land without it. */
+  readonly water: WaterLevel | undefined;
+  readonly zones: readonly WorldZone[];
+  /** The river's world span; null = a land without one. */
+  readonly river: { readonly x0: number; readonly x1: number } | null;
+}
 
 /** Whether a prop or decal with `plot` stands now. A variant add-on needs its plot's variant (none without a game). */
 export function plotShown(plot: Plot | undefined, tiers: VisualTiers | null, variants: PlotVariants | null): boolean {
