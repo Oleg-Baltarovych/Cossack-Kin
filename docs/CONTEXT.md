@@ -7,7 +7,7 @@
 
 ## 1. Status
 - **M5 accepted (M5-23)** pending the owner's web check (also M4.5's) and phone fps/cold start; deferred: «Відкладено після M5» (M5 plan).
-- **Budgets:** prod start 473 159 B after M7-11 (`save-gate` 23 294, `audio` 41 044 ≤ 43 044, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` 163 KB native only); save code lazy (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, aim ≤ 487 000; M7 Δ ≤ 400 (used 394). `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 473 159 B after M7-11 (`save-gate` 23 294, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` 163 KB native only); save code lazy (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, aim ≤ 487 000; M7 Δ ≤ 400 (used 394). `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17: owner's Play/AdMob setup); plan `docs/plans/2026-12-10-m8-monetization.md`.
 - **M7 (audio) in progress:** plan `docs/plans/2026-12-15-m7-audio.md` (01–11 done; owner listened to both themes, G1 passed); then M6 rest. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
