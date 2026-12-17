@@ -3,14 +3,14 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-16 (M7-08).
+> Last updated: 2026-12-17 (M7-09).
 
 ## 1. Status
 - **M5 accepted (M5-23)** pending the owner's web check (also M4.5's) and phone fps/cold start; deferred: «Відкладено після M5» (M5 plan).
-- **Budgets:** prod start 473 163 B after M7-08 (`save-gate` 23 294, `audio` 20 095 ≤ 22 095, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` 163 KB native only); save code lazy (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, aim ≤ 487 000; M7 Δ ≤ 400 (used 398). `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 473 163 B after M7-09 (`save-gate` 23 294, `audio` 30 426 ≤ 32 426, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` 163 KB native only); save code lazy (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, aim ≤ 487 000; M7 Δ ≤ 400 (used 398). `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile (free/ads/payer). Bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done/accepted (open: M2-29 phone fps + cold start, M3-20, M4-19).
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17: owner's Play/AdMob setup); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio) in progress:** plan `docs/plans/2026-12-15-m7-audio.md` (01–08 done; owner listened to both themes, G1 passed); then M6 rest. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
+- **M7 (audio) in progress:** plan `docs/plans/2026-12-15-m7-audio.md` (01–09 done; owner listened to both themes, G1 passed); then M6 rest. MVP = M0, M-ART, M1–M5, M8 with lands 1–2 (SPEC §14). Repo `Oleg-Baltarovych/Cossack-Kin` is public.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -38,7 +38,7 @@ src/
              MockStore `?store=`, grant → save → finish, `reconcile`) + playStore (lazy, native only)
   audio/     lazy chunk: audio.ts (entry; `ui/audioHost.ts` loads it on the 1st gesture), manager (buses, limiter, pause, hush),
              mix, config.ts, song + scheduler + noteCache, voices (flute/drone/bubon, reverb room), mood, songs/<land>.ts (lazy chunk each),
-             theme + director (theme switch = crossfade on a bar line), scene (DOM land + phase; M7-09 → `soundScene()`),
+             theme + director (theme switch = crossfade on a bar line; night band), ambience (`ambienceMix`) + ambienceVoices,
              debug.ts (`__CK_AUDIO__`, dev/test), dsp/ (pure: noise, KS, ramp, IR, perc, wav, metrics)
   i18n/      index.ts (t, formatBig, formatDuration, `loadLang`, `addStrings`), lands.ts (`loadLandStrings`), locales/{uk,en}.json,
              settings.*, area tables `<area>.{uk,en}.json` via areas/{raids,culture,about,prestige,land.velykyi-luh,daily,shop}.ts
@@ -67,7 +67,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | UI skin + refresh: `ui-frame` sheet, 2-row HUD, 5 tabs, «Ще» pages, settings, best-buy hints, larger text | M4/M4.5 | ✅ — `ui/theme.ts`, `frames.ts` + `FrameArt`, `hint-selectors`, `tab-selectors`; SPEC §6.1 |
 | lands & prestige: land 2, Bloom, resettle, regalia, legacy tree, save v6, «Край», «Сіті», land view | M5 | ✅ M5-23 — `content/lands.ts`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets*`, `kray-selectors.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx`; SPEC §3.6/§3.7 «Як збудовано в M5» |
 | meta: achievements, stork, real notifications, weather/seasons, news, visitors (calendar/quests → M8) | M6 | — |
-| audio | M7 | 🚧 ADR 025: manager, loader, scheduler, voices, 2 themes + night, switching (M7-08; land/phase from DOM via `audio/scene.ts` — temporary, M7-09: `soundScene()`) |
+| audio | M7 | 🚧 ADR 025: manager, loader, scheduler, voices, 2 themes + night, switching, ambience (7 layers); scene = `WorldApp.soundScene()` via `render/onScreen.ts` (lazy import of the render entry) |
 | daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | 🚧 M8-01…19: `content/monetization.ts`, save v7/v8; `systems/{day-roll,daily,spend,ads,shop}`; `platform/{ads,admob*,store,playStore}`, `android/`; `ui/{adsHost,adPlace}`, `Daily`, `ShopPage` |
 | polish, en, a11y, Android release | M9 | — |
 Legend: — not started · 🚧 in progress · ✅ done.
@@ -102,7 +102,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`. `document.body.dataset.ready` = `"1"` after the first frame, `"error"` on a failed atlas load.
 - **DOM pixel snap (UI-06):** `frameSnap` is measured on emulated DSF only — re-check on Android WebView (M9) and WKWebView (rest: ui.md).
 - **Cold start (ADR 023, opt-in):** `PERF=1 COLD_LABEL=<label> pnpm e2e --grep "cold start" --project 390x844@3 --workers=1` → `reports/perf/<date>/cold-start.md`. Laptop runs drift ×1.3 between sessions: compare builds only interleaved in one session.
-- **Audio (M7-05…07):** `pnpm audio:render`, `@audio-perf` — CLAUDE.md; `--song khortytsia|velykyi-luh` (each theme day + night); one perf theme: `--grep "@audio-perf.*Velykyi"`.
+- **Audio (M7-05…09):** `pnpm audio:render`, `@audio-perf` — CLAUDE.md; `--song khortytsia|velykyi-luh` (each theme day + night; ambience scenes of that land); one perf theme: `--grep "@audio-perf.*Velykyi"`; `__CK_AUDIO__.pin({ minutes, weather, camX })` pins the sound's scene (dev/test).
 - **Android shell (M8-07):** `pnpm build && pnpm exec cap sync android`, then `cd android && ./gradlew assembleDebug` (JDK 21 + SDK 36). AdMob app id: Gradle `-PadmobAppId` (a release task fails without a well-formed one; debug = Google's test id). Debug shell: `VITE_ADMOB_TEST=1 pnpm build` (test unit; `VITE_UMP_DEBUG_GEOGRAPHY=EEA` for consent); a release needs `VITE_ADMOB_REWARDED_ID` in `.env.production.local`, else no ads; markers `__CK_ADS_TEST__` (test ads) and `__CK_POLICY_TODO__` (placeholder `PRIVACY_POLICY_URL`, `content/links.ts`) fail `pnpm check:dist --release` and the Android release tasks. Web: `?ads=off|ready|fail|noads|privacy`, `?store=off|ok|pending|fail|refund|kill-before-save|kill-before-finish` (dev/test; Play's record kept in `sessionStorage`: a reload = a restart, unfinished purchases redelivered); Presets: CLAUDE.md. `?audio=on|off` (M7-03): test build default off, dev on.
 - **CI shape:** push/PR → «Check, build» (typecheck → test → lint → format:check → sprites → build → `pnpm security`), gitleaks, «e2e (functional)» (no `@screens|@perf`; not for docs-only). `e2e-full` (7 jobs, 412 in 2 shards) nightly if main changed, and on dispatch.
 - **Culture/«Край» dots are derived** (UI memory): a persisted `seen` would be a save change.
