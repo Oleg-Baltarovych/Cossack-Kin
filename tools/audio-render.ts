@@ -1,4 +1,4 @@
-// `pnpm audio:render [--check] [--build] [--song <id>] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
+// `pnpm audio:render [--check] [--build] [--song <id>] [--sfx] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
 // one `--song` names: `khortytsia`, `velykyi-luh`) by day and by night, and the theme switches (M7-08: each theme's
 // day → night and night → day; without `--song` also land 1 → land 2 and back) — the live director's crossfade on a
 // bar line, the variant's after the night hysteresis — through the real audio graph in Chromium's
@@ -13,6 +13,9 @@
 // for each switch the crossfade's bar line (where to listen).
 // Ambience (M7-09): `ambience-<scene>[-<tag>].wav` (farm day, Sich night, land-2 flood, rain: the theme + the ambience)
 // and `ambience-layer-<layer>[-<tag>].wav` (each layer alone), gated alike.
+// SFX (M7-10): `sfx-<id>[-<tag>].wav` (each sound alone, no music) and `sfx-burst[-<tag>].wav` (the worst burst over the
+// Khortytsia day theme: 10 taps in 100 ms, «Макс» with its tier fanfare, quick taps, knocks, a raid back and its chest),
+// gated alike — their onsets unmasked.
 // `--check` fails on peak > `LEVELS.maxPeakDbfs`, DC > `LEVELS.maxDc`, or a click above `CLICK.maxStep` (full render,
 // seam, stem).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -21,7 +24,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { CLICK, LEVELS, RENDER } from '../src/audio/config.ts';
+import { CLICK, LEVELS, MIX, RENDER, SFX_IDS, SFX_VOICE } from '../src/audio/config.ts';
 import type { AudioDebugHandle, RenderRequest, RenderResult } from '../src/audio/debugTypes.ts';
 import type { Variant } from '../src/audio/song.ts';
 import { loopSecOf } from '../src/audio/scheduler.ts';
@@ -148,8 +151,44 @@ for (const layer of LAYERS) {
   RENDERS.push(req);
 }
 
+// The SFX (M7-10): each alone (its length + a quiet second), after the master's start fade-in (`MIX.startFadeMs`), and
+// the burst over the theme (land 1, by day). `--sfx` renders only these.
+const SFX_PAD_SEC = 1;
+const SFX_AT_SEC = MIX.startFadeMs / 1000 + 0.25;
+for (const id of SFX_IDS) {
+  const ms = SFX_VOICE.layers[id].reduce((m, l) => Math.max(m, l.at + l.ms + ('releaseMs' in l ? l.releaseMs : 0)), 0);
+  const req: RenderRequest = {
+    song: 'khortytsia',
+    variant: 'day',
+    sec: Math.ceil(SFX_AT_SEC + ms / 1000 + SFX_PAD_SEC),
+    music: false,
+    sfx: [{ id, at: SFX_AT_SEC }],
+  };
+  names.set(req, `sfx-${id}`);
+  RENDERS.push(req);
+}
+if (ids.includes('khortytsia')) {
+  const at = 8;
+  const burst: { id: (typeof SFX_IDS)[number]; at: number; pan?: number }[] = [
+    ...Array.from({ length: 10 }, (_, k) => ({ id: 'tap_coin' as const, at: at + k * 0.01 })),
+    { id: 'buy_max', at: at + 0.6 },
+    { id: 'tier_up', at: at + 0.6 },
+    ...Array.from({ length: 12 }, (_, k) => ({ id: 'tap_coin' as const, at: at + 1 + k * 0.15 })),
+    ...Array.from({ length: 6 }, (_, k) => ({ id: 'build_hammer' as const, at: at + 1.2 + k * 0.4, pan: -0.5 })),
+    { id: 'raid_return', at: at + 3 },
+    { id: 'chest_open', at: at + 4.5 },
+    { id: 'glory_gain', at: at + 4.6 },
+    ...Array.from({ length: 5 }, (_, k) => ({ id: 'ui_click' as const, at: at + 6 + k * 0.06 })),
+    { id: 'ui_error', at: at + 6.5 },
+  ];
+  const req: RenderRequest = { song: 'khortytsia', variant: 'day', sec: 20, sfx: burst };
+  names.set(req, 'sfx-burst');
+  RENDERS.push(req);
+}
+
 const nameOf = (r: RenderRequest): string =>
   names.get(r) ?? (r.to ? `switch-${r.song}-${r.variant}-to-${r.to.song}-${r.to.variant}` : `${r.song}-${r.variant}`);
+if (args.has('--sfx')) RENDERS.splice(0, RENDERS.length, ...RENDERS.filter((r) => r.sfx !== undefined));
 
 const check = args.has('--check');
 const tagAt = argv.indexOf('--tag');

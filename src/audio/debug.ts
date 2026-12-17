@@ -3,7 +3,8 @@
 // as the game — `createAudio` (buses, master fade-in, limiter) + `createRoom`/`createMusic` (reverb, voices) — in an
 // `OfflineAudioContext` (rules/audio.md: the one exception to the manager owning the live context), with every note
 // buffer made up front and the notes placed by the live director ticked on the render's own clock (M7-08: a theme or
-// variant switch crossfades exactly as in the game), and the ambience's live voices (M7-09) on the same clock.
+// variant switch crossfades exactly as in the game), the ambience's live voices (M7-09) and the SFX player (M7-10) on
+// the same clock.
 import { PLUCKED, RENDER, SCHEDULER } from './config.ts';
 import type { AudioDebugHandle, LiveAudio, RenderRequest, RenderResult } from './debugTypes.ts';
 import { measure } from './dsp/metrics.ts';
@@ -18,6 +19,7 @@ import { loopSecOf } from './scheduler.ts';
 import type { Instrument, Song } from './song.ts';
 import { SONGS, type SongId } from './songs/index.ts';
 import { createMusic, createRoom, pcmBuffer } from './voices.ts';
+import { createSfx } from './sfxVoices.ts';
 
 declare global {
   interface Window {
@@ -55,7 +57,6 @@ function base64(bytes: Uint8Array): string {
 }
 
 async function render(r: RenderRequest): Promise<RenderResult> {
-  if ((r.sfx?.length ?? 0) > 0) throw new Error('render: SFX come in M7-10');
   const music = r.music !== false;
   if (!(r.sec > 0)) throw new RangeError(`render: ${String(r.sec)} s`);
   const first = await SONGS[r.song]();
@@ -125,10 +126,17 @@ async function render(r: RenderRequest): Promise<RenderResult> {
     if (layer && !(mix[layer] > 0)) throw new Error(`render: ${layer} is silent in this scene`);
     amb.set(gains, scene);
   }
+  // The SFX (M7-10): each fired by the tick before its time, as the live page places a cue ahead of the clock.
+  const sfx = createSfx(ctx, audio.bus('sfx'), { idle });
+  const cues = [...(r.sfx ?? [])].sort((a, b) => a.at - b.at);
   const most = { chains: 0, grains: 0 };
   const step = SCHEDULER.intervalMs / 1000;
   for (let k = 0; k * step < r.sec; k++) {
     clock.currentTime = k * step;
+    while (cues[0] && cues[0].at < clock.currentTime + step) {
+      const c = cues.shift();
+      if (c && !sfx.play(c.id, { when: c.at, pan: c.pan ?? 0 })) throw new Error(`render: no ${c.id} buffer`);
+    }
     if (music) director.tick();
     if (amb) {
       amb.tick();

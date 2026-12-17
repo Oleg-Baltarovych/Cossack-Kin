@@ -104,8 +104,11 @@ export function createBuildFx(
   /** «Менше руху» now (read each time: the setting can change while the world runs). */
   lessMotion: () => boolean,
   horizon: () => number,
-  /** Called once per scaffold stage as it goes up (the builders' knocking, M2-18): the audio hook (M7). */
-  onKnock: (building: PlotBuilding) => void = () => undefined,
+  /**
+   * Called once per scaffold stage as it goes up (the builders' knocking, M2-18), with the site's world x (undefined:
+   * no site on this world): the audio's `build_hammer` (M7-10, `WorldApp.onCue`).
+   */
+  onKnock: (building: PlotBuilding, x: number | undefined) => void = () => undefined,
   /**
    * The builders of a scaffold (M2-29 D; no agents: none): `coming` holds the first stage, `ready` (one hammers) starts
    * the stages `BUILDERS.stretch` × slower, `none` at the plain pace.
@@ -247,7 +250,7 @@ export function createBuildFx(
         b.up = f.kind === 'scaffold';
         // No knock while the first stage waits for its builders: the first comes as the stages start.
         if (b.gather === null) {
-          for (let k = knocksBetween(b.knockedMs, ms); k > 0; k--) onKnock(building);
+          for (let k = knocksBetween(b.knockedMs, ms); k > 0; k--) onKnock(building, site?.x);
           b.knockedMs = ms;
         }
         if (!site || f.kind === 'done') {

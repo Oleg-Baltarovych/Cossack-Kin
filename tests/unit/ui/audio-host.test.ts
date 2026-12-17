@@ -8,6 +8,8 @@ import { parseGameDebug } from '../../../src/ui/debug/gameDebug.ts';
 import { createPrefsStore } from '../../../src/ui/prefs.ts';
 
 const stops: (() => void)[] = [];
+/** The store's batches the chunk listens to (M7-10): handed over as is. */
+const store = { onEvents: () => () => undefined };
 afterEach(() => {
   for (const stop of stops.splice(0)) stop();
 });
@@ -16,7 +18,7 @@ function setup(volumes = { music: 7, sfx: 7 }) {
   const prefs = createPrefsStore(memoryPrefs({ ...DEFAULT_PREFS, ...volumes }));
   const startAudio = vi.fn();
   const load = vi.fn(() => Promise.resolve({ startAudio }));
-  const stop = installAudio(prefs, load);
+  const stop = installAudio(prefs, store, load);
   stops.push(stop);
   const gesture = async (type = 'pointerdown') => {
     window.dispatchEvent(new Event(type));
@@ -34,7 +36,7 @@ describe('installAudio: the gesture loader', () => {
     await gesture('keydown');
     expect(load).toHaveBeenCalledTimes(1);
     expect(startAudio).toHaveBeenCalledTimes(1);
-    expect(startAudio).toHaveBeenCalledWith({ prefs });
+    expect(startAudio).toHaveBeenCalledWith(prefs, store);
   });
 
   it('a keydown is a gesture too', async () => {
@@ -81,7 +83,7 @@ describe('installAudio: the gesture loader', () => {
           arrive = done;
         }),
     );
-    const stop = installAudio(prefs, load);
+    const stop = installAudio(prefs, store, load);
     window.dispatchEvent(new Event('pointerdown'));
     expect(load).toHaveBeenCalledTimes(1);
     stop();

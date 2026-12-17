@@ -62,7 +62,7 @@ import { createWater } from './water.ts';
 import { createBoats } from './boats.ts';
 import { createPostGrade } from './postGrade.ts';
 import { rampColor, rampCss } from './palette.ts';
-import { DEFAULT_SCENE, type SceneState, type SoundScene } from './scene.ts';
+import { DEFAULT_SCENE, type SceneState, type SoundScene, type WorldCue } from './scene.ts';
 import { SOUND_SKY } from './onScreen.ts';
 import type { Quality, RenderSettings } from './settings.ts';
 import { createFpsProbe } from './quality.ts';
@@ -133,8 +133,10 @@ export interface WorldApp {
    * copies of fields the render keeps anyway (no pixels, nothing drawn). The audio polls it at 4 Hz.
    */
   soundScene(): SoundScene;
-  /** Scaffold stages gone up since start, the builders' knocks (M2-18; debug stats, the M7 audio hook). */
+  /** Scaffold stages gone up since start, the builders' knocks (M2-18; debug stats). */
   knocks(): number;
+  /** The world's moments the sound plays (M7-10: the builders' knocks, `build_hammer`); returns the unsubscribe. */
+  onCue(listener: (cue: WorldCue) => void): () => void;
   /** The newest work glint: world x and age in ms (M2-18; debug stats, e2e finds one on screen). */
   lastGlint(): { readonly x: number; readonly ageMs: number } | null;
   /** Figures lit by night light this frame (M4-15a; debug stats). */
@@ -410,16 +412,18 @@ export async function createWorldApp(
     });
     // Construction and tier juice (M2-12): scaffolds, dust and the standard graded right over the ground layer;
     // confetti and the flash after the grade, like the coins.
-    // The builders' knocks (M2-18): counted for the debug stats until the audio (M7) plays them.
+    // The builders' knocks (M2-18): counted for the debug stats, and each one a cue for the sound (M7-10).
     let knocks = 0;
+    const cueListeners = new Set<(cue: WorldCue) => void>();
     const groundLayer = layers.find((l) => l.id === 'ground');
     const build = createBuildFx(
       layout,
       sceneFrame,
       stillNow,
       () => horizonAt(target.height),
-      () => {
+      (_building, x) => {
         knocks += 1;
+        if (x !== undefined) for (const l of cueListeners) l({ kind: 'knock', x });
       },
       // M2-29 D: the scaffold waits for its first builder (not under `?freeze`: shots keep the plain clock) and stands
       // Y-sorted among the props, so the men before it are drawn over its rails.
@@ -882,6 +886,12 @@ export async function createWorldApp(
         river: layout.river,
       }),
       knocks: () => knocks,
+      onCue: (listener) => {
+        cueListeners.add(listener);
+        return () => {
+          cueListeners.delete(listener);
+        };
+      },
       litFigures: () => lightMap.lit(),
       lastGlint: () => (lastGlint ? { x: lastGlint.x, ageMs: performance.now() - lastGlint.bornMs } : null),
       seed,

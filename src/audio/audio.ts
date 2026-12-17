@@ -5,10 +5,15 @@
 // loads its song chunk, waits for the note cache to make the opening's plucked buffers in idle slices, and crossfades
 // to another theme or variant on a bar line when the scene changes, and plays the ambience of what the camera sees
 // (M7-09) — both read the world on screen through `WorldApp.soundScene()` (`render/onScreen.ts`, a lazy import of the
-// render entry). Reads only; writes nothing anywhere. Called once per page: its listeners and timer live as long as
+// render entry) — and plays the SFX (M7-10): the store's batches (`cues.ts` `cuesOf`), the builders' knocks of the world
+// on screen (`listenCues`), `ui_click` on an enabled button with no sound of its own (Q6) and on the «Звуки» slider's
+// release, at its new level. Reads only; writes nothing anywhere. Called once per page: its listeners and timer live as long as
 // the page does.
+import type { GameStore } from '../core/store.ts';
 import type { PrefsStore } from '../ui/prefs.ts';
-import { AMBIENCE, NOTE_CACHE, SCHEDULER, SONG_LOAD, THEME } from './config.ts';
+import { AMBIENCE, MIX, NOTE_CACHE, SCHEDULER, SFX, SONG_LOAD, THEME, type SfxId } from './config.ts';
+import { cuesOf, knockMix } from './cues.ts';
+import { createSfx } from './sfxVoices.ts';
 import { createDirector } from './director.ts';
 import { createAudio, followPage } from './manager.ts';
 import { moodOf } from './mood.ts';
@@ -29,6 +34,7 @@ import { createMusic, createRoom, pcmBuffer } from './voices.ts';
 const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
 
 type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
+type Store = Pick<GameStore, 'onEvents'>;
 
 /**
  * Loads a song chunk and hands it to `use` once; returns the call for each gesture: it starts a load if none is
@@ -57,11 +63,17 @@ export function songLoader<T>(load: () => Promise<T>, use: (song: T) => void): (
 }
 
 /** The live audio and what a later gesture does: wake the context, ask again for a song that failed to load. */
-function begin(prefs: Prefs): { readonly wake: () => void } {
+function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
   const ctx = new AudioContext();
   const audio = createAudio(ctx, prefs.get());
+  /** The «Звуки» slider moved since its last release (its `change`): the release clicks at the new level. */
+  let sfxMoved = false;
+  let sfxLevel = prefs.get().sfx;
   prefs.subscribe(() => {
-    audio.setVolumes(prefs.get());
+    const p = prefs.get();
+    sfxMoved ||= p.sfx !== sfxLevel;
+    sfxLevel = p.sfx;
+    audio.setVolumes(p);
   });
   followPage(audio, document, window);
   if (document.visibilityState === 'hidden') audio.pause();
@@ -102,8 +114,47 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
     () => import('../render/index.ts'),
     (m) => {
       sceneOf = m.soundSceneOnScreen;
+      // The builders' knocks of the world on screen, placed in the view the scene last showed (M7-10).
+      m.listenCues((c) => {
+        const mix = scene ? knockMix(c.x, scene) : null;
+        if (mix) cue('build_hammer', 0, mix);
+      });
     },
   );
+  // The SFX (M7-10): placed `SFX.leadMs` ahead of the clock (+ a cue's delay), only while the sfx bus sounds.
+  const sfx = createSfx(ctx, audio.bus('sfx'));
+  const cue = (id: SfxId, delayMs = 0, mix?: { readonly pan: number; readonly gain: number }): void => {
+    if (audio.active('sfx')) sfx.play(id, { when: ctx.currentTime + (SFX.leadMs + delayMs) / 1000, ...mix });
+  };
+  /** A store batch of the player's sounded in this event's dispatch: the button that made it needs no `ui_click`. */
+  let sounded = false;
+  store.onEvents((events, byPlayer) => {
+    const cues = cuesOf(events, byPlayer);
+    for (const c of cues) cue(c.id, c.delayMs);
+    if (cues.length > 0 && byPlayer && !sounded) {
+      sounded = true;
+      // Cleared after the event's whole dispatch (React's root listener runs before the document's).
+      setTimeout(() => {
+        sounded = false;
+      });
+    }
+  });
+  let clickAt = Number.NEGATIVE_INFINITY;
+  const click = (delayMs = 0): void => {
+    if (ctx.currentTime - clickAt < SFX.clickGapMs / 1000) return;
+    clickAt = ctx.currentTime;
+    cue('ui_click', delayMs);
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('button') : null;
+    if (b && !b.disabled && !sounded) click();
+  });
+  // A range's `change` comes on its release: the «Звуки» one clicks once its bus has glided to the new level.
+  document.addEventListener('change', () => {
+    if (!sfxMoved) return;
+    sfxMoved = false;
+    click(MIX.volumeRampMs);
+  });
   world();
   /** Dev/test (`__CK_AUDIO__.pin`): scene fields pinned over the world's (the perf spec's day → night). */
   let pinned: Partial<SoundScene> | null = null;
@@ -172,6 +223,7 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
             ambience: ambience.live(),
             tickMs: { mean: tickMs.n > 0 ? tickMs.sum / tickMs.n : 0, max: tickMs.max },
             bankSliceMs: ambience.longestSliceMs(),
+            sfx: { ready: sfx.ready(), bytes: sfx.bytes(), sliceMs: sfx.longestSliceMs() },
           };
         },
         (p) => {
@@ -192,7 +244,7 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
 }
 
 /** Starts the sound now, or — if the device refused a context — on a later gesture. No Web Audio: silent. */
-export function startAudio({ prefs }: { readonly prefs: Prefs }): void {
+export function startAudio(prefs: Prefs, store: Store): void {
   if (typeof AudioContext === 'undefined') return;
   let audio: { readonly wake: () => void } | null = null;
   const gesture = (): void => {
@@ -201,7 +253,7 @@ export function startAudio({ prefs }: { readonly prefs: Prefs }): void {
       return;
     }
     try {
-      audio = begin(prefs);
+      audio = begin(prefs, store);
     } catch (error) {
       // `new AudioContext()` can throw (too many contexts, no output device): the next gesture tries again.
       console.error('audio failed to start', error);

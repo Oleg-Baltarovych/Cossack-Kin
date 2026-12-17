@@ -118,6 +118,12 @@ export interface SoundScene {
   readonly river: { readonly x0: number; readonly x1: number } | null;
 }
 
+/** A moment of the world the sound plays (M7-10, `WorldApp.onCue`): a builders' knock at world x (logical px). */
+export interface WorldCue {
+  readonly kind: 'knock';
+  readonly x: number;
+}
+
 /** Whether a prop or decal with `plot` stands now. A variant add-on needs its plot's variant (none without a game). */
 export function plotShown(plot: Plot | undefined, tiers: VisualTiers | null, variants: PlotVariants | null): boolean {
   if (plot?.variant !== undefined) {
