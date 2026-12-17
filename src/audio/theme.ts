@@ -1,10 +1,12 @@
 // Which theme plays and how one hands over to the next (M7-08, SPEC §7.1/§7.2, AC 1). Pure: the land whose world is on
-// screen (a land on view too — Q7) and the phase of the day pick a song and its variant (`themeOf`); the night boundary
-// has a hysteresis (`nightGate`); a switch is a crossfade of two playbacks that starts on a bar line (`crossfadePlan`).
+// screen (a land on view too — Q7) and the time of day pick a song and its variant (`themeOf`, `variantAt`: the night
+// edges have a band of minutes as hysteresis); a switch is a crossfade of two playbacks that starts on a bar line
+// (`crossfadePlan`).
 import { MIX, THEME } from './config.ts';
 import type { EnvPoint } from './dsp/envelope.ts';
 import type { Variant } from './song.ts';
 import { songOf, type SongId } from './songs/index.ts';
+import type { SoundSky } from '../render/scene.ts';
 
 export interface Theme {
   readonly song: SongId;
@@ -12,38 +14,53 @@ export interface Theme {
 }
 
 /**
- * The theme of a land at a phase: night → the night variant, dusk and day → the day. No land (no world on screen yet,
- * or between two worlds), a land with no theme, or no phase yet: none — the music playing goes on, or waits (a guessed
- * day at a night start would be latched by the hysteresis and crossfade to the night 8 s later).
+ * The theme of a land in a variant. No land (no world on screen yet, or between two worlds), a land with no theme, or
+ * no variant yet: none — the music playing goes on, or waits.
  */
-export function themeOf(land: string | undefined, phase: string | undefined): Theme | undefined {
+export function themeOf(land: string | undefined, variant: Variant | undefined): Theme | undefined {
   const song = songOf(land);
-  return song === undefined || phase === undefined ? undefined : { song, variant: phase === 'night' ? 'night' : 'day' };
+  return song === undefined || variant === undefined ? undefined : { song, variant };
 }
 
 export const sameTheme = (a: Theme, b: Theme): boolean => a.song === b.song && a.variant === b.variant;
 
+const DAY_MIN = 1440;
+
+const wrap = (m: number): number => ((m % DAY_MIN) + DAY_MIN) % DAY_MIN;
+
+/** Minutes from `a` forward to `b` around midnight (0…1439). */
+export const minutesTo = (a: number, b: number): number => wrap(b - a);
+
+/** The sky is in its night (its night key up to its dawn key). */
+export const isNight = (minutes: number, sky: SoundSky): boolean =>
+  minutesTo(sky.night, minutes) < minutesTo(sky.night, sky.dawn);
+
+/** Minutes from `m` to the nearer night edge (the night key, the dawn key), around midnight. */
+function edgeDistance(m: number, sky: SoundSky): number {
+  let best = DAY_MIN;
+  for (const e of [sky.night, sky.dawn]) {
+    const d = minutesTo(e, m);
+    best = Math.min(best, d, DAY_MIN - d);
+  }
+  return best;
+}
+
 /**
- * The night boundary's hysteresis: the variant follows a new phase only once it has held `holdSec` (on the clock
- * `now`, s); a phase that turns back sooner changes nothing and its hold starts over. The first phase holds at once.
- * The director passes the audio clock, read only on its ticks: the hold counts audio time while the music sounds — a
- * suspended clock stands, and a change seen first after a resume starts its hold on that first tick.
+ * The music's variant at the time of day `minutes` (the render clock: what the sky shows): night in the sky's night
+ * (from its night key to its dawn key), day otherwise (dusk too). The edges have a hysteresis band
+ * (`THEME.nightBandMin`): a variant `held` changes only once the time is at least the band past an edge into the other
+ * side, so a time wobbling around a key keeps it. Nothing held yet (the first read): the sky's side at once — a night
+ * start plays the night.
  */
-export function nightGate(
-  first: Variant,
-  holdSec: number = THEME.nightHoldSec,
-): (raw: Variant, now: number) => Variant {
-  let held = first;
-  let since: number | null = null;
-  return (raw, now) => {
-    if (raw === held) since = null;
-    else if (since === null) since = now;
-    else if (now - since >= holdSec) {
-      held = raw;
-      since = null;
-    }
-    return held;
-  };
+export function variantAt(
+  minutes: number,
+  sky: SoundSky,
+  held: Variant | undefined,
+  bandMin: number = THEME.nightBandMin,
+): Variant {
+  const raw: Variant = isNight(minutes, sky) ? 'night' : 'day';
+  if (held === undefined || raw === held) return raw;
+  return edgeDistance(minutes, sky) >= bandMin ? raw : held;
 }
 
 export interface Crossfade {

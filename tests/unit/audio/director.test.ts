@@ -1,6 +1,6 @@
 // M7-08: theme switching (SPEC §7.1, AC 1) — a land change, a land view and day ↔ night each hand the music from one
 // playback to another with a 1.5 s crossfade on a bar line; the music playing is never cut (a theme not ready yet, or
-// no land on screen, keeps it); the night boundary's flicker does not switch; one crossfade at a time.
+// no land on screen, keeps it); one crossfade at a time. (The night band's hysteresis: theme.test.ts `variantAt`.)
 import { describe, expect, it } from 'vitest';
 import { SCHEDULER, THEME } from '../../../src/audio/config.ts';
 import { createDirector, type Voices } from '../../../src/audio/director.ts';
@@ -163,13 +163,11 @@ describe('createDirector', () => {
     expect(r.d.state().theme).toEqual({ song: 'velykyi-luh', variant: 'day' });
   });
 
-  it('day → night after the hold: the same song goes on from the hand-over bar, slower, on its own scheduler', () => {
+  it('day → night: the same song goes on from the hand-over bar, slower, on its own scheduler', () => {
     const r = rig();
     r.run(2);
     r.want({ song: 'khortytsia', variant: 'night' });
-    r.run(THEME.nightHoldSec - 0.5);
-    expect(r.started).toHaveLength(1);
-    r.run(1);
+    r.run(4);
     const [day, night] = r.started;
     if (!day || !night) throw new Error('two playbacks');
     expect(night.variant).toBe('night');
@@ -193,16 +191,6 @@ describe('createDirector', () => {
     const drones = day.notes.filter((n) => n.note.instrument === 'drone');
     const covered = drones.reduce((t, n) => (n.when <= t + 1e-9 ? Math.max(t, n.when + n.note.dur) : t), origin);
     expect(covered).toBeGreaterThanOrEqual(plan.end - 1e-9);
-  });
-
-  it('a phase flickering around the night key never switches', () => {
-    const r = rig();
-    r.run(1);
-    for (let i = 0; i < 30; i++) {
-      r.want({ song: 'khortytsia', variant: i % 2 === 0 ? 'night' : 'day' });
-      r.run(THEME.nightHoldSec / 3);
-    }
-    expect(r.started).toHaveLength(1);
   });
 
   it('a land not ready yet keeps the music playing; it crossfades in once ready', () => {

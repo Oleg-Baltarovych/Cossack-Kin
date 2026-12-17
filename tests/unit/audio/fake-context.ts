@@ -286,3 +286,55 @@ export class FakeMusicContext extends FakeContext {
     return new FakePanner(this);
   }
 }
+
+/** A buffer (M7-09): its length and rate, the samples kept. */
+export class FakeBuffer {
+  readonly data: Float32Array;
+  readonly sampleRate: number;
+  constructor(length: number, sampleRate: number) {
+    this.data = new Float32Array(length);
+    this.sampleRate = sampleRate;
+  }
+  get duration(): number {
+    return this.data.length / this.sampleRate;
+  }
+  getChannelData(): Float32Array {
+    return this.data;
+  }
+}
+
+/** A buffer source (M7-09: the ambience's noise chains and grains): when it starts and stops. */
+export class FakeBufferSource extends FakeNode {
+  buffer: FakeBuffer | null = null;
+  loop = false;
+  readonly playbackRate: FakeParam;
+  started: number | null = null;
+  stops: number[] = [];
+  constructor(ctx: FakeContext) {
+    super('source');
+    this.playbackRate = new FakeParam('playbackRate', ctx, 1);
+  }
+  start(t = 0): void {
+    this.started = t;
+  }
+  stop(t = 0): void {
+    this.stops.push(t);
+  }
+  addEventListener(): void {
+    // `ended` never fires in the fake: the code under test must not depend on it for its bounds.
+  }
+}
+
+/** The fake context with the ambience's nodes too (buffer sources, buffers, a sample rate). */
+export class FakeAmbienceContext extends FakeMusicContext {
+  readonly sampleRate = 48_000;
+  readonly sources: FakeBufferSource[] = [];
+  createBufferSource(): FakeBufferSource {
+    const s = new FakeBufferSource(this);
+    this.sources.push(s);
+    return s;
+  }
+  createBuffer(_channels: number, length: number, sampleRate: number): FakeBuffer {
+    return new FakeBuffer(length, sampleRate);
+  }
+}

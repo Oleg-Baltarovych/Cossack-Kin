@@ -3,18 +3,23 @@
 // (fade → suspend in the background, resume → fade in back), and on later gestures resumes a context the browser kept
 // suspended. Then plays the theme of the land on screen, by day or by night (M7-05…08): the director (`director.ts`)
 // loads its song chunk, waits for the note cache to make the opening's plucked buffers in idle slices, and crossfades
-// to another theme or variant on a bar line when the scene changes (`scene.ts`: the land and the phase). Reads only;
-// writes nothing anywhere. Called once per page: its listeners, timer and observer live as long as the page does.
+// to another theme or variant on a bar line when the scene changes, and plays the ambience of what the camera sees
+// (M7-09) — both read the world on screen through `WorldApp.soundScene()` (`render/onScreen.ts`, a lazy import of the
+// render entry). Reads only; writes nothing anywhere. Called once per page: its listeners and timer live as long as
+// the page does.
 import type { PrefsStore } from '../ui/prefs.ts';
-import { NOTE_CACHE, SCHEDULER, SONG_LOAD, THEME } from './config.ts';
+import { AMBIENCE, NOTE_CACHE, SCHEDULER, SONG_LOAD, THEME } from './config.ts';
 import { createDirector } from './director.ts';
 import { createAudio, followPage } from './manager.ts';
 import { moodOf } from './mood.ts';
 import { createNoteCache, residentCaches, type NoteCache } from './noteCache.ts';
-import { domScene } from './scene.ts';
+import type { SoundScene } from '../render/scene.ts';
 import type { Song } from './song.ts';
 import { SONGS, type SongId } from './songs/index.ts';
-import { themeOf } from './theme.ts';
+import type { Variant } from './song.ts';
+import { themeOf, variantAt } from './theme.ts';
+import { ambienceMix, ambienceSilence } from './ambience.ts';
+import { createAmbience } from './ambienceVoices.ts';
 import { createMusic, createRoom, pcmBuffer } from './voices.ts';
 
 /**
@@ -90,39 +95,97 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
       },
       director.state().theme?.song,
     );
-  // The temporary DOM sources of the land and the phase (M7-09: `WorldApp.soundScene()`).
-  const scene = domScene(() => document.getElementById('world'));
+  // The world on screen (M7-09: `WorldApp.soundScene()`), through a lazy import of the render entry — loaded already
+  // when a world is up, so it costs no start bytes and no fetch; a failed import is asked again on a later gesture.
+  let sceneOf: () => SoundScene | undefined = () => undefined;
+  const world = songLoader(
+    () => import('../render/index.ts'),
+    (m) => {
+      sceneOf = m.soundSceneOnScreen;
+    },
+  );
+  world();
+  /** Dev/test (`__CK_AUDIO__.pin`): scene fields pinned over the world's (the perf spec's day → night). */
+  let pinned: Partial<SoundScene> | null = null;
+  /** The scene, read every `AMBIENCE.sceneEveryMs` (SPEC §7.1: 4 Hz) — the music and the ambience share it. */
+  let scene: SoundScene | undefined;
+  const read = (): void => {
+    const s = sceneOf();
+    scene = __CK_DEBUG__ && s && pinned ? { ...s, ...pinned } : s;
+  };
+  /** The music's variant, held through the night band (`variantAt`). */
+  let variant: Variant | undefined;
   const director = createDirector({
     clock: ctx,
     active: () => audio.active('music'),
     want: () => {
-      const { land, phase } = scene.read();
-      return themeOf(land, phase);
+      if (!scene) return undefined;
+      variant = variantAt(scene.minutes, scene.sky, variant);
+      return themeOf(scene.land, variant);
     },
     load,
     ready: (id, song) => cacheOf(id, song).ready(song, NOTE_CACHE.openingSec),
     start: (song, id, variant, level) =>
       createMusic(ctx, bus, room, cacheOf(id, song), { mood: moodOf(song, variant), level }),
   });
-  setInterval(director.tick, SCHEDULER.intervalMs);
+  // The ambience (M7-09): its layers follow the scene while the ambience bus sounds; silent (slider 0, away, hushed) —
+  // every layer glides to 0, its chains stop and no grain is placed.
+  const ambience = createAmbience(ctx, audio.bus('ambience'));
+  const SILENT = ambienceSilence();
+  const every = Math.max(1, Math.round(AMBIENCE.sceneEveryMs / SCHEDULER.intervalMs));
+  let ticks = 0;
+  /** Dev/test: the ticks' main-thread ms since the start or the last `resetTicks()`. */
+  const tickMs = { sum: 0, n: 0, max: 0 };
+  const run = (): void => {
+    if (ticks++ % every === 0) {
+      read();
+      if (scene) ambience.set(audio.active('ambience') ? ambienceMix(scene) : SILENT, scene);
+    }
+    director.tick();
+    if (ctx.state === 'running') ambience.tick();
+  };
+  const tick = __CK_DEBUG__
+    ? (): void => {
+        const t0 = performance.now();
+        run();
+        const ms = performance.now() - t0;
+        tickMs.sum += ms;
+        tickMs.n += 1;
+        tickMs.max = Math.max(tickMs.max, ms);
+      }
+    : run;
+  setInterval(tick, SCHEDULER.intervalMs);
   if (__CK_DEBUG__)
     void import('./debug.ts').then((m) => {
-      m.installAudioDebug(() => {
-        const { theme, playing } = director.state();
-        const resident = [...caches.values()];
-        return {
-          state: ctx.state,
-          song: theme?.song ?? null,
-          variant: theme?.variant ?? null,
-          bytes: resident.reduce((sum, c) => sum + c.bytes(), 0),
-          pending: resident.length === 0 ? -1 : resident.reduce((sum, c) => sum + c.pending(), 0),
-          playing,
-        };
-      });
+      m.installAudioDebug(
+        () => {
+          const { theme, playing } = director.state();
+          const resident = [...caches.values()];
+          return {
+            state: ctx.state,
+            song: theme?.song ?? null,
+            variant: theme?.variant ?? null,
+            bytes: resident.reduce((sum, c) => sum + c.bytes(), 0),
+            pending: resident.length === 0 ? -1 : resident.reduce((sum, c) => sum + c.pending(), 0),
+            playing,
+            scene: scene ? { land: scene.land, minutes: scene.minutes, weather: scene.weather } : null,
+            ambience: ambience.live(),
+            tickMs: { mean: tickMs.n > 0 ? tickMs.sum / tickMs.n : 0, max: tickMs.max },
+            bankSliceMs: ambience.longestSliceMs(),
+          };
+        },
+        (p) => {
+          pinned = p;
+        },
+        () => {
+          Object.assign(tickMs, { sum: 0, n: 0, max: 0 });
+        },
+      );
     });
   return {
     wake: () => {
       audio.wake();
+      world();
       for (const loader of loaders.values()) loader();
     },
   };

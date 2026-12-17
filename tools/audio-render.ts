@@ -11,6 +11,8 @@
 // render the owner is listening to) and `report[-<tag>].md`: peak and RMS dBFS, DC, the worst click over the render
 // (pluck onsets masked) and on the loop seam (a switch: around its bar line), the masked share, the stem's click, and
 // for each switch the crossfade's bar line (where to listen).
+// Ambience (M7-09): `ambience-<scene>[-<tag>].wav` (farm day, Sich night, land-2 flood, rain: the theme + the ambience)
+// and `ambience-layer-<layer>[-<tag>].wav` (each layer alone), gated alike.
 // `--check` fails on peak > `LEVELS.maxPeakDbfs`, DC > `LEVELS.maxDc`, or a click above `CLICK.maxStep` (full render,
 // seam, stem).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -24,6 +26,12 @@ import type { AudioDebugHandle, RenderRequest, RenderResult } from '../src/audio
 import type { Variant } from '../src/audio/song.ts';
 import { loopSecOf } from '../src/audio/scheduler.ts';
 import { SONGS, songOf, type SongId } from '../src/audio/songs/index.ts';
+import { LAYERS, type AmbienceScene, type Layer } from '../src/audio/ambience.ts';
+import { isNight } from '../src/audio/theme.ts';
+import { KHORTYTSIA_WORLD } from '../src/content/villages/khortytsia.layout.ts';
+import { LUH_WORLD } from '../src/content/villages/velykyi-luh.layout.ts';
+import { WIND_STRENGTH } from '../src/render/atmosphere/config.ts';
+import { SOUND_SKY } from '../src/render/onScreen.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'dist-test');
@@ -67,8 +75,81 @@ for (const id of ids) RENDERS.push(sw(id, 'day', id, 'night'), sw(id, 'night', i
 if (only === undefined)
   RENDERS.push(sw('khortytsia', 'day', 'velykyi-luh', 'day'), sw('velykyi-luh', 'night', 'khortytsia', 'night'));
 
+// The ambience (M7-09): four scenes as the camera sees them — the music of the land with every layer the scene mixes
+// (and its stem: the noise chains alone) — and each of the seven layers alone, without music, in a scene where it sounds.
+const WORLDS = { khortytsia: KHORTYTSIA_WORLD, 'velykyi-luh': LUH_WORLD } as const;
+/** The camera's left edge per zone (the 390-px phone's view is 130 logical px wide). */
+const CAM = { farm: 200, suburb: 900, sich: 1500 } as const;
+const VIEW_W = 130;
+interface AmbienceSpot {
+  readonly land: SongId;
+  readonly zone: keyof typeof CAM;
+  readonly minutes: number;
+  readonly weather?: 'clear' | 'rain';
+  readonly water?: 'flood';
+  readonly wind?: number;
+}
+const scene = (a: AmbienceSpot): AmbienceScene => ({
+  camX: CAM[a.zone],
+  viewW: VIEW_W,
+  minutes: a.minutes,
+  sky: SOUND_SKY,
+  weather: a.weather ?? 'clear',
+  wind: a.wind ?? WIND_STRENGTH.breeze,
+  water: a.water,
+  zones: WORLDS[a.land].zones,
+  river: WORLDS[a.land].river,
+});
+const SPOTS = {
+  'farm-day': { land: 'khortytsia', zone: 'farm', minutes: 13 * 60 },
+  'farm-night': { land: 'khortytsia', zone: 'farm', minutes: 23 * 60 + 40 },
+  'sich-night': { land: 'khortytsia', zone: 'sich', minutes: 23 * 60 + 40 },
+  'luh-flood': { land: 'velykyi-luh', zone: 'farm', minutes: 13 * 60, water: 'flood' },
+  rain: { land: 'khortytsia', zone: 'farm', minutes: 13 * 60, weather: 'rain', wind: WIND_STRENGTH.storm },
+} as const satisfies Record<string, AmbienceSpot>;
+type SpotId = keyof typeof SPOTS;
+const MIXES: readonly SpotId[] = ['farm-day', 'sich-night', 'luh-flood', 'rain'];
+/** Each layer alone, where it sounds. */
+const LAYER_SPOT: Readonly<Record<Layer, SpotId>> = {
+  water: 'luh-flood',
+  reeds: 'rain',
+  birds: 'farm-day',
+  night: 'farm-night',
+  rain: 'rain',
+  hubbub: 'sich-night',
+  fire: 'sich-night',
+};
+const AMBIENCE_SEC = 60;
+const LAYER_SEC = 30;
+const names = new Map<RenderRequest, string>();
+for (const id of MIXES) {
+  const spot: AmbienceSpot = SPOTS[id];
+  if (!ids.includes(spot.land)) continue;
+  const req: RenderRequest = {
+    song: spot.land,
+    variant: isNight(spot.minutes, SOUND_SKY) ? 'night' : 'day',
+    sec: AMBIENCE_SEC,
+    ambience: { scene: scene(spot) },
+  };
+  names.set(req, `ambience-${id}`);
+  RENDERS.push(req);
+}
+for (const layer of LAYERS) {
+  const spot: AmbienceSpot = SPOTS[LAYER_SPOT[layer]];
+  if (!ids.includes(spot.land)) continue;
+  const req: RenderRequest = {
+    song: spot.land,
+    variant: 'day',
+    sec: LAYER_SEC,
+    music: false,
+    ambience: { scene: scene(spot), layer },
+  };
+  names.set(req, `ambience-layer-${layer}`);
+  RENDERS.push(req);
+}
+
 const nameOf = (r: RenderRequest): string =>
-  r.to ? `switch-${r.song}-${r.variant}-to-${r.to.song}-${r.to.variant}` : `${r.song}-${r.variant}`;
+  names.get(r) ?? (r.to ? `switch-${r.song}-${r.variant}-to-${r.to.song}-${r.to.variant}` : `${r.song}-${r.variant}`);
 
 const check = args.has('--check');
 const tagAt = argv.indexOf('--tag');
@@ -188,6 +269,7 @@ async function main(): Promise<number> {
     const stems: string[] = [];
     const sweeps: string[] = [];
     const switches: string[] = [];
+    const ambience: string[] = [];
     const problems: string[] = [];
     for (const req of RENDERS) {
       const res = await run(req);
@@ -204,6 +286,10 @@ async function main(): Promise<number> {
         `| ${name} | ${fmt(s.peakDbfs)} | ${exp(s.dc)} | ${exp(s.click.max)} @ ${fmt(s.click.atSec, 3)} s | ${exp(s.seam.max)} @ ${fmt(s.seam.atSec, 3)} s |`,
       );
       sweeps.push(`| ${name} | ${res.maskSweep.map((w) => exp(w.click)).join(' | ')} |`);
+      if (res.ambienceLive)
+        ambience.push(
+          `| ${name} | ${String(res.ambienceLive.chains)} | ${String(res.ambienceLive.grains)} | ${String(Math.round(res.metrics.masked * 1000) / 10)} % |`,
+        );
       if (req.to) {
         const c = res.crossfade;
         if (c === null) problems.push(`${name}: no crossfade in the render`);
@@ -249,6 +335,15 @@ Switches (M7-08): the scene wants the new theme from «asked»; the crossfade st
 | Switch | asked s | at s | end s |
 |---|---|---|---|
 ${switches.join('\n')}
+
+Ambience (M7-09): \`ambience-<scene>\` = the land's theme + every layer the scene mixes (its stem: the noise chains
+alone, no grains, nothing masked); \`ambience-layer-<layer>\` = one layer alone, no music, in a scene where it sounds.
+The grains (birds, frogs, crickets, clinks, crackles) are buffer voices: their first ${String(CLICK.onsetMs)} ms join the mask.
+Most live noise chains and grains over the render:
+
+| Render | chains | grains | masked |
+|---|---|---|---|
+${ambience.join('\n')}
 
 The full render's gate value with other onset masks (ms):
 

@@ -1,6 +1,7 @@
 // The dev/test audio hook's contract (`window.__CK_AUDIO__`, `audio/debug.ts`), DOM-free so that the Node tool
 // `tools/audio-render.ts` and the e2e specs type what they read. Never in production (`check:dist`: `__CK_[A-Z]+__`).
 import type { Metrics } from './dsp/metrics.ts';
+import type { AmbienceScene, Layer } from './ambience.ts';
 import type { Variant } from './song.ts';
 import type { SongId } from './songs/index.ts';
 
@@ -9,11 +10,17 @@ export interface RenderRequest {
   readonly variant: Variant;
   /** Length of the render (s). */
   readonly sec: number;
-  /** SFX to fire in the render (M7-10) and the ambience scene (M7-09): not yet — a request with them is refused. */
+  /** SFX to fire in the render (M7-10): not yet — a request with them is refused. */
   readonly sfx?: readonly string[];
-  readonly ambience?: boolean;
   /**
-   * The sustained-voices stem: no buffer voices (plucks, bubon), so nothing is masked — the click gate sees a gain
+   * The ambience (M7-09) of this scene beside the music: every layer `ambienceMix` gives it, or only `layer` (a layer's
+   * stem). Its grains are buffer voices: their onsets join the click gate's mask, and the stem leaves them out.
+   */
+  readonly ambience?: { readonly scene: AmbienceScene; readonly layer?: Layer };
+  /** False: no music (an ambience render alone). Default true. */
+  readonly music?: boolean;
+  /**
+   * The sustained-voices stem: no buffer voices (plucks, bubon, the ambience's grains), so nothing is masked — the click gate sees a gain
    * step in the flutes, the drone or a bus ramp even where a pluck would hide it in the full render.
    */
   readonly stem?: boolean;
@@ -37,6 +44,8 @@ export interface RenderResult {
   readonly metrics: Metrics;
   /** The click gate's value with other onset masks (ms after each buffer-voice onset). */
   readonly maskSweep: readonly { readonly ms: number; readonly click: number }[];
+  /** The ambience's most live noise chains and grains over the render (null: no ambience). */
+  readonly ambienceLive: { readonly chains: number; readonly grains: number } | null;
   /** Note-cache PCM the render used (B). */
   readonly cacheBytes: number;
   /** Wall time of the offline render (ms). */
@@ -56,6 +65,14 @@ export interface LiveAudio {
   readonly pending: number;
   /** The scheduler places the song's notes (the bus sounds and the opening's buffers are made). */
   readonly playing: boolean;
+  /** The scene the sound reads (M7-09, `soundScene()`; after any `pin`); null before a world is up. */
+  readonly scene: { readonly land: string; readonly minutes: number; readonly weather: string } | null;
+  /** The ambience's live noise chains and grains, and its buffers' bytes. */
+  readonly ambience: { readonly chains: number; readonly grains: number; readonly bytes: number };
+  /** Main-thread ms of the audio timer's ticks (music + ambience) since the start or `resetTicks()`: mean and max. */
+  readonly tickMs: { readonly mean: number; readonly max: number };
+  /** The longest idle slice the ambience's bank took (ms; AC 8: ≤ 4). */
+  readonly bankSliceMs: number;
 }
 
 export interface AudioDebugHandle {
@@ -63,4 +80,10 @@ export interface AudioDebugHandle {
   render(request: RenderRequest): Promise<RenderResult>;
   /** The live context and its note cache. */
   live(): LiveAudio;
+  /** Starts a new window of `LiveAudio.tickMs`. */
+  resetTicks(): void;
+  /** Pins scene fields over the world's (`minutes`: a day → night switch without a reload); null unpins. */
+  pin(
+    scene: { readonly minutes?: number; readonly weather?: 'clear' | 'rain' | 'fog'; readonly camX?: number } | null,
+  ): void;
 }

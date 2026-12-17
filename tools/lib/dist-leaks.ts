@@ -196,8 +196,11 @@ export function audioInStart(text: string): string[] {
  * M7-08: 19 954 B — theme switching: the director, the hand-over bar, the crossfade, the night hysteresis, the scene
  * adapter (`scene.ts`, replaces `worldSong`), the shared reverb room, two resident note caches; review: 20 095 B
  * (the playing cache kept, a dropped one cancelled).
+ * M7-09: 30 426 B — the ambience: the mix (`ambience.ts`), seven layers' voices (noise chains, the grain scheduler),
+ * the grain synthesis (`dsp/grains.ts`), the scene from `soundScene()` (lazy render import, the night band; `scene.ts`
+ * removed).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 22_095;
+export const AUDIO_CHUNK_CEILING_BYTES = 32_426;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {

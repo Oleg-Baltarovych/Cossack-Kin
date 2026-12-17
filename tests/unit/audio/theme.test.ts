@@ -1,24 +1,24 @@
-// M7-08: which theme plays (SPEC §7.1/§7.2: the land whose world is on screen — a land on view too, Q7 — by day or by
-// night), the night boundary's hysteresis (a phase flickering around the key does not switch the music), and the
+// M7-08/09: which theme plays (SPEC §7.1/§7.2: the land whose world is on screen — a land on view too, Q7 — by day or
+// by night), the night band's hysteresis (a time wobbling around the key does not switch the music), and the
 // crossfade's plan (on a bar line, 1.5 s, every level change a ramp — AC 1, AC 4).
 import { describe, expect, it } from 'vitest';
 import { MIX, THEME } from '../../../src/audio/config.ts';
-import { crossfadePlan, nightGate, sameTheme, themeOf } from '../../../src/audio/theme.ts';
+import { crossfadePlan, isNight, sameTheme, themeOf, variantAt } from '../../../src/audio/theme.ts';
+
+/** The sky's keys as the render gives them (`SoundScene.sky`, from render/atmosphere/skyKeys.ts). */
+const SKY = { dusk: 21 * 60, night: 23 * 60, dawn: 5 * 60 + 30 };
+const BAND = THEME.nightBandMin;
 
 describe('themeOf', () => {
-  it('the land on screen picks the song; night plays the night variant, dusk and day the day one', () => {
+  it('the land on screen picks the song, in the variant given', () => {
     expect(themeOf('khortytsia', 'day')).toEqual({ song: 'khortytsia', variant: 'day' });
-    expect(themeOf('khortytsia', 'dusk')).toEqual({ song: 'khortytsia', variant: 'day' });
     expect(themeOf('velykyi-luh', 'night')).toEqual({ song: 'velykyi-luh', variant: 'night' });
   });
 
-  it('no phase yet (the UI has not written one): none — the music waits, never a day that the hysteresis would latch', () => {
-    expect(themeOf('velykyi-luh', undefined)).toBeUndefined();
-  });
-
-  it('no world on screen, or a land with no theme yet: none (the music playing goes on)', () => {
+  it('no world on screen, a land with no theme yet, or no variant: none (the music playing goes on)', () => {
     expect(themeOf(undefined, 'night')).toBeUndefined();
     expect(themeOf('bazavluk', 'day')).toBeUndefined();
+    expect(themeOf('khortytsia', undefined)).toBeUndefined();
   });
 
   it('sameTheme compares song and variant', () => {
@@ -28,38 +28,53 @@ describe('themeOf', () => {
   });
 });
 
-describe('nightGate (the night boundary’s hysteresis)', () => {
-  const HOLD = THEME.nightHoldSec;
+describe('isNight: the sky’s night, from its night key to its dawn key (around midnight)', () => {
+  it.each([
+    [13 * 60, false],
+    [22 * 60, false],
+    [23 * 60, true],
+    [0, true],
+    [5 * 60 + 29, true],
+    [5 * 60 + 30, false],
+  ])('%d min → %s', (m, night) => {
+    expect(isNight(m, SKY)).toBe(night);
+  });
+});
 
-  it('the first phase seen holds at once', () => {
-    expect(nightGate('night')('night', 0)).toBe('night');
-    expect(nightGate('day')('day', 100)).toBe('day');
+describe('variantAt (the night band’s hysteresis, M7-09)', () => {
+  it('the first read takes the sky’s side at once: a night start plays the night, dusk plays the day', () => {
+    expect(variantAt(23 * 60, SKY, undefined)).toBe('night');
+    expect(variantAt(2 * 60, SKY, undefined)).toBe('night');
+    expect(variantAt(21 * 60 + 30, SKY, undefined)).toBe('day');
+    expect(variantAt(13 * 60, SKY, undefined)).toBe('day');
   });
 
-  it('a phase that flickers around the key never switches the variant', () => {
-    const gate = nightGate('day');
-    // Night and day by turns, each shorter than the hold, for ten holds' time.
-    let t = 0;
+  it('a time wobbling around the night key never switches the variant, either way', () => {
+    let held: 'day' | 'night' = 'day';
     for (let i = 0; i < 40; i++) {
-      t += HOLD / 4;
-      expect(gate(i % 2 === 0 ? 'night' : 'day', t), `at ${String(t)} s`).toBe('day');
+      held = variantAt(SKY.night + (i % 2 === 0 ? 1 : -1) * (BAND - 0.5) * ((i % 5) / 4), SKY, held);
+      expect(held, `step ${String(i)}`).toBe('day');
     }
-    // Night held a little under the hold, then a day sample: still day, and the hold starts over.
-    expect(gate('night', t + 1)).toBe('day');
-    expect(gate('night', t + 1 + HOLD - 0.01)).toBe('day');
-    expect(gate('day', t + 1 + HOLD)).toBe('day');
-    expect(gate('night', t + 2 + HOLD)).toBe('day');
-    expect(gate('night', t + 2 + 2 * HOLD - 0.01)).toBe('day');
+    let night: 'day' | 'night' = 'night';
+    for (let i = 0; i < 40; i++) {
+      night = variantAt(SKY.dawn + (i % 2 === 0 ? 1 : -1) * (BAND - 0.5), SKY, night);
+      expect(night, `step ${String(i)}`).toBe('night');
+    }
   });
 
-  it(`a phase held for THEME.nightHoldSec (${String(HOLD)} s) switches, both ways`, () => {
-    const gate = nightGate('day');
-    expect(gate('night', 10)).toBe('day');
-    expect(gate('night', 10 + HOLD / 2)).toBe('day');
-    expect(gate('night', 10 + HOLD)).toBe('night');
-    expect(gate('night', 10 + 5 * HOLD)).toBe('night');
-    expect(gate('day', 200)).toBe('night');
-    expect(gate('day', 200 + HOLD)).toBe('day');
+  it(`switches once the time is THEME.nightBandMin (${String(BAND)}) past an edge: into the night, back at dawn`, () => {
+    expect(variantAt(SKY.night + BAND - 0.1, SKY, 'day')).toBe('day');
+    expect(variantAt(SKY.night + BAND, SKY, 'day')).toBe('night');
+    expect(variantAt(SKY.dawn + BAND - 0.1, SKY, 'night')).toBe('night');
+    expect(variantAt(SKY.dawn + BAND, SKY, 'night')).toBe('day');
+    // Deep in the other side (a `?time=` jump): at once.
+    expect(variantAt(13 * 60, SKY, 'night')).toBe('day');
+    expect(variantAt(1 * 60, SKY, 'day')).toBe('night');
+  });
+
+  it('within the band on the side already held: kept (no switch back from just past the edge)', () => {
+    expect(variantAt(SKY.night - 1, SKY, 'night')).toBe('night');
+    expect(variantAt(SKY.dawn - 1, SKY, 'day')).toBe('day');
   });
 });
 

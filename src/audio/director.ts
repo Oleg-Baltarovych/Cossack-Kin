@@ -3,7 +3,7 @@
 // the new theme or variant starts on its own scheduler at the old one's hand-over bar (`Scheduler.handover`: a clean bar
 // line not placed yet), the old one places only its carried drone from there and fades out over `THEME.crossfadeMs`,
 // then its nodes are released. A day ↔ night switch goes on from the same place in the song; a land's theme starts from
-// its beginning. The variant has a hysteresis (`nightGate`); a land change switches at the next bar. One crossfade at a
+// its beginning. The wanted variant comes with its hysteresis already applied (`theme.ts` `variantAt`); a change switches at the next bar. One crossfade at a
 // time (a change during one waits for its end: at most two playbacks, two note caches). A wanted theme whose song or
 // opening buffers are not ready yet waits — the music playing goes on, never cut. Places notes and switches only while
 // the music bus sounds and the context runs; a fade that ends while the bus is silent still releases the old playback. Clock, song loading and voices are injected: the live page (`audio.ts`), the offline render
@@ -13,7 +13,7 @@ import { moodOf } from './mood.ts';
 import { createScheduler, type Scheduler } from './scheduler.ts';
 import type { Song, TimedNote, Variant } from './song.ts';
 import type { SongId } from './songs/index.ts';
-import { crossfadePlan, nightGate, sameTheme, type Crossfade, type Theme } from './theme.ts';
+import { crossfadePlan, sameTheme, type Crossfade, type Theme } from './theme.ts';
 
 /** One playback's graph (`voices.ts` `Music`). */
 export interface Voices {
@@ -27,7 +27,7 @@ export interface DirectorOptions {
   readonly clock: { readonly currentTime: number; readonly state: string };
   /** The music bus sounds (`Audio.active('music')`). */
   readonly active: () => boolean;
-  /** The theme the scene wants now (none: keep what plays). */
+  /** The theme the scene wants now, its variant past the night band (none: keep what plays). */
   readonly want: () => Theme | undefined;
   /** The song, if its chunk is loaded (else asks for it). */
   readonly load: (id: SongId) => Song | undefined;
@@ -64,7 +64,6 @@ export function createDirector(o: DirectorOptions): Director {
   let current: Playback | null = null;
   let fading: { readonly playback: Playback; readonly plan: Crossfade } | null = null;
   let last: Crossfade | null = null;
-  let gate: ((raw: Variant, now: number) => Variant) | null = null;
 
   const begin = (theme: Theme, song: Song, start: number, from?: { when: number; step: number }): Playback => {
     const voices = o.start(song, theme.song, theme.variant, start);
@@ -76,14 +75,6 @@ export function createDirector(o: DirectorOptions): Director {
       ...(from ? { from } : {}),
     });
     return { theme, level: moodOf(song, theme.variant).gain, scheduler, voices };
-  };
-
-  /** The wanted theme, its variant through the night boundary's hysteresis. */
-  const wanted = (now: number): Theme | undefined => {
-    const raw = o.want();
-    if (!raw) return undefined;
-    gate ??= nightGate(raw.variant);
-    return { song: raw.song, variant: gate(raw.variant, now) };
   };
 
   const switchTo = (next: Theme, now: number): void => {
@@ -117,7 +108,7 @@ export function createDirector(o: DirectorOptions): Director {
         fading = null;
       }
       if (!o.active()) return;
-      const next = wanted(now);
+      const next = o.want();
       if (next && !fading && !(current && sameTheme(current.theme, next))) switchTo(next, now);
       fading?.playback.scheduler.tick();
       current?.scheduler.tick();

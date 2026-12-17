@@ -111,10 +111,11 @@ export const THEME = {
   /** After the fade, before the old playback's nodes are released (ms of audio time; it is silent by then). */
   releaseMarginMs: 100,
   /**
-   * The night boundary's hysteresis: a new phase must hold this long (s of audio time) before the variant follows it,
-   * so a phase that flickers around the key (a clock nudged back and forth) never switches the music.
+   * The night boundary's hysteresis (M7-09): a band of minutes around each night edge (the sky's night and dawn keys) —
+   * the variant follows the sky only once the time of day is this deep past the edge, so a clock that wobbles around
+   * a key (a frame nudged back and forth, a `?time=` at the key) never switches the music.
    */
-  nightHoldSec: 8,
+  nightBandMin: 10,
   /**
    * The hand-over bar: the first bar line not yet placed that no note of these held melodic voices crosses (a note
    * crossing it would overlap the new playback's next one, or be cut), searched this many bars ahead; else the first.
@@ -344,3 +345,78 @@ export const CLICK = {
 
 /** AC 5 «no overload», checked on the offline render. */
 export const LEVELS = { maxPeakDbfs: -1, maxDc: 0.001 } as const;
+
+/**
+ * The ambience (M7-09, SPEC §7.2, AC 2): seven layers on the `ambience` bus (the «Звуки» slider, Q4) — the gains are
+ * `ambience.ts` `ambienceMix` of what the camera sees; the voices are `ambienceVoices.ts`. `level`: each layer's gain
+ * at mix 1 (the layer's share of the bus). Gains in the table are 0…1.
+ */
+export const AMBIENCE = {
+  level: { water: 0.2, reeds: 0.09, birds: 0.16, night: 0.13, rain: 0.16, hubbub: 0.12, fire: 0.22 },
+  /** Day light: 0 → 1 over this long from the sky's dawn key (the dusk key → the night key falls 1 → 0). */
+  dawnRampMin: 60,
+  /** Water by land 2's level (land 1, no level: `mid`). */
+  water: { low: 0.55, mid: 0.75, high: 0.88, flood: 1 },
+  /** Reeds: the river's share and the farm's (reeds by the yards), × (calm + (1 − calm) × wind). */
+  reeds: { river: 0.8, farm: 0.3, calm: 0.25 },
+  /** How much each zone in view gives a living layer (the farm is the most alive by day and night). */
+  birds: { farm: 1, suburb: 0.7, sich: 0.3 },
+  night: { farm: 1, suburb: 0.8, sich: 0.45 },
+  /** Hubbub and fire: the Sich in view; by day the fire is lower (the night's level is 1), the hubbub at night. */
+  hubbub: { night: 0.55 },
+  fire: { day: 0.35 },
+  /** Rain: birds, frogs and crickets hush; the fire and the hubbub drop a little. */
+  rainHush: { birds: 0.25, night: 0.35, hubbub: 0.7, fire: 0.6 },
+  /** A layer below this gain places no grains and stops its noise chain (CPU bound). */
+  minGain: 0.01,
+  /** A change of the scene's mix: each layer glides this long (a pan across a zone border is a crossfade). */
+  glideMs: 1_200,
+  /** The scene is read this often (SPEC §7.1: `soundScene()` at 4 Hz); grains are placed on every timer tick. */
+  sceneEveryMs: 250,
+  /** Live grains at most, per layer and over all (AC 8: no node explosion; a grain past the bound is skipped). */
+  maxGrains: { birds: 3, night: 4, hubbub: 2, fire: 6 },
+  maxGrainsAll: 12,
+} as const;
+
+/** The ambience's sound: the shared noise, the noise chains, the grain banks (`ambienceVoices.ts`). */
+export const AMBIENCE_VOICE = {
+  /** One looping seeded white noise every chain plays at its own offset and rate (s, at the context's rate). */
+  noiseSec: 4,
+  noiseSeed: 0x616d62,
+  /** Grain buffers' sample rate (Hz): the context's own, so nothing is resampled into images above 12 kHz. */
+  seed: 0x677261,
+  /** Water: noise → bandpass (centre swept by a slow LFO) → lowpass; a second LFO swells the level (lapping). */
+  water: { hz: 520, q: 0.7, sweepHz: 0.07, sweepDepthHz: 220, lowpassHz: 1_600, swellHz: 0.21, swell: 0.3, rate: 1 },
+  /**
+   * Reeds: noise → highpass → lowpass; gusts — the level moves to a seeded value every `gustSec`, over `gustRampSec`
+   * (shorter: each ramp is over before the next one anchors — a cancel never meets a ramp in flight, which in the
+   * offline render, scheduled ahead, would drop it: a step).
+   */
+  reeds: { highpassHz: 1_500, lowpassHz: 5_000, gustSec: 1.4, gustRampSec: 1.1, gustDepth: 0.75, rate: 0.97 },
+  /** Rain: noise → highpass → lowpass (a steady hiss under the scene). */
+  rain: { highpassHz: 450, lowpassHz: 4_500, rate: 1.03 },
+  /** The Sich's murmur under the clatter: noise through a voice-band filter, a slow swell. */
+  murmur: { hz: 420, q: 1.6, lowpassHz: 1_200, swellHz: 0.33, swell: 0.4, rate: 0.91, level: 0.55 },
+  /** A chain's start / stop: its level glides from / to 0 this long; its nodes stop after the margin. */
+  chainFadeMs: 800,
+  stopMarginMs: 100,
+  /** Grains per second at full gain; birds denser at the dawn chorus (× `chorus` within `chorusMin` of the dawn key). */
+  rate: { birds: 0.35, night: 1.4, hubbub: 0.18, fire: 7 },
+  chorus: 2,
+  chorusMin: 120,
+  /** A grain's pitch spread (cents, ±) and pan spread (±). */
+  detuneCents: { birds: 200, night: 60, hubbub: 150, fire: 300 },
+  pan: { birds: 0.7, night: 0.8, hubbub: 0.35, fire: 0.25 },
+  /** A grain's level spread: vel in [1 − spread, 1]. */
+  velSpread: 0.45,
+  /** Frogs among the night grains (the rest are crickets). */
+  frogShare: 0.4,
+  /** Variants per grain kind in the bank. */
+  variants: 4,
+  /**
+   * Samples per piece of the bank's work (the noise, a grain): a slice runs pieces while the next one fits its budget
+   * (cost estimate as the note cache's). Node (M7-09): the whole bank ≈ 34 ms of work; a piece ≤ 0.73 ms cold (JIT),
+   * ≈ 0.1 warm (×4 ≈ 2.9 / 0.4 ms); slices at a 1-ms budget (4 ms at ×4) ≤ 1.25 ms — the first, cold.
+   */
+  pieceSamples: 256,
+} as const;

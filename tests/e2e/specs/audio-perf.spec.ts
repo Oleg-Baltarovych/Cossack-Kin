@@ -1,4 +1,4 @@
-// M7-05 gate G1 (plan M7 AC 8, ADR 025): the audio thread's load and the frame rate with and without sound, CPU ×4.
+// M7-05 gate G1 (plan M7 AC 8, ADR 025; M7-09: + the ambience, the busiest scene, main-thread ticks): the audio thread's load and the frame rate with and without sound, CPU ×4.
 // Opt-in, not in CI: `PERF=1 pnpm e2e --grep @audio-perf --workers=1` → reports/perf/<date>/audio.md.
 // `renderCapacity` comes from the CDP WebAudio domain (`WebAudio.getRealtimeData`, sampled each second for 60 s; a
 // fraction of the render quantum's time budget — DevTools shows it ×100 as %). The CPU throttle slows the page's main
@@ -37,6 +37,14 @@ const MAX_RENDER_CAPACITY = 0.15;
 const SWITCH_SAMPLE_MS = 250;
 const SWITCH_TIMEOUT_MS = 30_000;
 const SWITCH_AFTER_MS = 5_000;
+/** The night the switch pins (minutes), and the busiest ambience's camera (logical px) and length (M7-09). */
+const NIGHT_MIN = 23 * 60 + 40;
+const WORST_CAM_X = 1_090;
+const WORST_SEC = 30;
+/** AC 8: no main-thread audio work longer than this (ms; the timer's tick, the ambience bank's idle slices). */
+const MAX_SLICE_MS = 4;
+/** The unthrottled window of the busiest scene (s). */
+const UNTHROTTLED_SEC = 15;
 
 interface RealtimeData {
   readonly realtimeData: {
@@ -109,6 +117,11 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
       // The land on screen picked the theme.
       expect(live?.song).toBe(theme.song);
 
+      // The start's ticks (the first playback's and the ambience's nodes made), then a steady window.
+      const startTick = await page.evaluate(() => window.__CK_AUDIO__?.live().tickMs);
+      await page.evaluate(() => {
+        window.__CK_AUDIO__?.resetTicks();
+      });
       const capacity: number[] = [];
       const interval: number[] = [];
       const fps: number[] = [];
@@ -122,12 +135,14 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
         interval.push(r.realtimeData.callbackIntervalMean);
       }
 
-      // M7-08: a day → night crossfade (two playbacks for 1.5 s). The phase the music reads is pinned by `?time=`: set
-      // it on <html> (the temporary DOM source) and sample the audio thread through the night hysteresis, the bar line
+      const dayTick = await page.evaluate(() => window.__CK_AUDIO__?.live());
+
+      // M7-08: a day → night crossfade (two playbacks for 1.5 s). The time the sound reads is pinned by `?time=`: pin
+      // the scene's minutes in the audio (M7-09, `__CK_AUDIO__.pin`) and sample the audio thread through the bar line
       // and the fade, until the old playback is released.
-      await page.evaluate(() => {
-        document.documentElement.dataset['phase'] = 'night';
-      });
+      await page.evaluate((minutes) => {
+        window.__CK_AUDIO__?.pin({ minutes });
+      }, NIGHT_MIN);
       const switchCapacity: number[] = [];
       const sample = async (): Promise<void> => {
         const r: RealtimeData = await cdp.send('WebAudio.getRealtimeData', { contextId });
@@ -141,6 +156,39 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
         await sample();
       }
       for (let i = 0; i < SWITCH_AFTER_MS / SWITCH_SAMPLE_MS; i++) await sample();
+
+      // M7-09: the busiest ambience — night, rain, the camera on the suburb/Sich border (river, reeds, rain, frogs and
+      // crickets, the Sich's murmur, clinks and the fire) under the night theme.
+      await page.evaluate(
+        (pin) => {
+          window.__CK_AUDIO__?.pin(pin);
+        },
+        { minutes: NIGHT_MIN, weather: 'rain' as const, camX: WORST_CAM_X },
+      );
+      await page.evaluate(() => {
+        window.__CK_AUDIO__?.resetTicks();
+      });
+      const worst: number[] = [];
+      const worstLive: { chains: number; grains: number }[] = [];
+      for (let i = 0; i < WORST_SEC; i++) {
+        await frameStats(page, 1);
+        const r: RealtimeData = await cdp.send('WebAudio.getRealtimeData', { contextId });
+        worst.push(r.realtimeData.renderCapacity);
+        const l = await page.evaluate(() => window.__CK_AUDIO__?.live().ambience);
+        if (l) worstLive.push(l);
+      }
+      const worstTick = await page.evaluate(() => window.__CK_AUDIO__?.live());
+
+      // The main thread without the throttle: CDP's CPU throttle pauses the renderer in slices, so a task's wall time
+      // under it includes pauses (a 1-ms tick read up to 43 ms) — the ×4 maxima above are information; the jank gate
+      // is the same busiest scene at rate 1 (the bank's slices are measured in Node: config `AMBIENCE_VOICE`).
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await page.evaluate(() => {
+        window.__CK_AUDIO__?.resetTicks();
+      });
+      await frameStats(page, UNTHROTTLED_SEC);
+      const freeTick = await page.evaluate(() => window.__CK_AUDIO__?.live().tickMs);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
       // Both sliders 0: the context fades and suspends (ADR 025), the page is as without sound.
       await page.evaluate(() => {
@@ -169,13 +217,23 @@ information).
 | callback interval mean (ms) | — | ${(mean(interval) * 1000).toFixed(2)} | — |
 | renderCapacity day → night (M7-08) mean / max | — | ${mean(switchCapacity).toFixed(4)} / ${Math.max(...switchCapacity).toFixed(4)} | — |
 
+| renderCapacity busiest ambience (night, rain, river + Sich; M7-09) mean / max | — | ${mean(worst).toFixed(4)} / ${Math.max(...worst).toFixed(4)} | — |
+| audio timer tick main-thread ms, mean / max (×4 wall incl. throttle pauses: start → cache full; day; busiest) | — | ${(startTick?.mean ?? 0).toFixed(3)} / ${(startTick?.max ?? 0).toFixed(2)}; ${(dayTick?.tickMs.mean ?? 0).toFixed(3)} / ${(dayTick?.tickMs.max ?? 0).toFixed(2)}; ${(worstTick?.tickMs.mean ?? 0).toFixed(3)} / ${(worstTick?.tickMs.max ?? 0).toFixed(2)} | — |
+| audio timer tick main-thread ms, busiest, CPU ×1 (gate ≤ ${String(MAX_SLICE_MS)}): mean / max | — | ${(freeTick?.mean ?? 0).toFixed(3)} / ${(freeTick?.max ?? 0).toFixed(2)} | — |
+| ambience bank's longest idle slice (ms, ×4 wall incl. throttle pauses) | — | ${(worstTick?.bankSliceMs ?? 0).toFixed(2)} | — |
+| ambience live chains / grains (max, busiest) | — | ${String(Math.max(...worstLive.map((l) => l.chains)))} / ${String(Math.max(...worstLive.map((l) => l.grains)))} | — |
+
 renderCapacity samples: ${capacity.map((c) => c.toFixed(3)).join(' ')}
 
-Day → night (\`<html data-phase>\` set to night; ${String(SWITCH_SAMPLE_MS)} ms samples through the hysteresis, the bar line, the
+Day → night (the audio's scene pinned to ${String(NIGHT_MIN)} min; ${String(SWITCH_SAMPLE_MS)} ms samples through the hysteresis, the bar line, the
 1.5 s crossfade and the release): ${switchCapacity.map((c) => c.toFixed(3)).join(' ')}
 `,
       );
       expect(Math.max(...capacity)).toBeGreaterThan(0);
       expect(mean(capacity)).toBeLessThanOrEqual(MAX_RENDER_CAPACITY);
+      expect(mean(worst)).toBeLessThanOrEqual(MAX_RENDER_CAPACITY);
+      expect(worstTick?.scene?.weather).toBe('rain');
+      // The main thread, unthrottled: no audio tick over the slice budget (AC 8).
+      expect(freeTick?.max ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(MAX_SLICE_MS);
     });
 });
