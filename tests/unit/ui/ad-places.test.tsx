@@ -2,7 +2,8 @@
 // Rewarded placements in the UI (plan M8-08 AC; SPEC §4.3, §4.5; ADR 021): every state a placement shows — ready,
 // capped, cooldown (with its countdown), locked (nothing), «Без реклами» (instant, no «▶»), the SDK failing («Реклама
 // недоступна») and dismissed (nothing) — and the rules around them: the reward only after `rewarded`, one show at a
-// time, no watched-ad offer on the game's first day, and «Забрати ×2» in the return window's claim's place.
+// time, no watched-ad offer on the game's first day, and «Забрати ×2» in the return window's claim's place. M7-11: the
+// sound hushes around a shown ad (an event the audio chunk hears — never a load of it), not around «Без реклами».
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,15 @@ import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { RaidsBlock } from '../../../src/ui/components/Raids.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { AD_HUSH } from '../../../src/ui/adPlace.ts';
+import { AD_HUSH_EVENT } from '../../../src/audio/config.ts';
+
+/** The audio chunk's entry, counted if anything imports it (the hush must never load it — M7-11). */
+const audioLoaded = vi.hoisted(() => ({ count: 0 }));
+vi.mock('../../../src/audio/audio.ts', () => {
+  audioLoaded.count += 1;
+  return { startAudio: () => undefined };
+});
 
 const MIN = 60_000;
 
@@ -261,5 +271,97 @@ describe('the return window’s «▶ ×2» (M8-08)', () => {
     expect(got).toBeGreaterThan(0);
     expect(document.querySelector('[data-gain]')?.textContent).toBe(`+${String(got)}`);
     expect(document.querySelector('[data-pysanky] [data-hop]')).not.toBeNull();
+  });
+});
+
+describe('the ad hush (M7-11, SPEC §7.4)', () => {
+  /** What the audio chunk hears: every hush event on `document`, its `detail` (on/off) in order. */
+  function listen(): { readonly heard: boolean[]; readonly stop: () => void } {
+    const heard: boolean[] = [];
+    const on = (e: Event): void => {
+      heard.push(e instanceof CustomEvent && e.detail === true);
+    };
+    document.addEventListener(AD_HUSH_EVENT, on);
+    return {
+      heard,
+      stop: () => {
+        document.removeEventListener(AD_HUSH_EVENT, on);
+      },
+    };
+  }
+
+  it('the UI’s event name is the one the audio chunk listens for', () => {
+    expect(AD_HUSH_EVENT).toMatch(/^ck:/);
+    expect(AD_HUSH).toBe(AD_HUSH_EVENT);
+  });
+
+  it.each(['rewarded', 'dismissed', 'failed'] as const)(
+    'hush on before the ad shows, off once it ends `%s`',
+    async (result) => {
+      const { heard, stop } = listen();
+      let finish: (r: AdResult) => void = () => undefined;
+      const ads = fakeAds({ hold: new Promise((r) => (finish = r)) });
+      let atShow: boolean[] = [];
+      ads.show.mockImplementation(() => {
+        atShow = [...heard];
+        return new Promise((r) => (finish = r));
+      });
+      mount(daily(), ads, <CalendarPage />);
+      fireEvent.click(await doubleButton());
+      expect(atShow).toEqual([true]); // Silent before the ad's own sound.
+      expect(heard).toEqual([true]); // Held through the show.
+      await act(async () => {
+        finish(result);
+        await Promise.resolve();
+      });
+      expect(heard).toEqual([true, false]);
+      stop();
+    },
+  );
+
+  it('an SDK that throws or rejects: the hush still ends, and «Реклама недоступна» shows', async () => {
+    for (const how of ['throw', 'reject'] as const) {
+      const { heard, stop } = listen();
+      const ads = fakeAds();
+      ads.show.mockImplementation(() => {
+        if (how === 'throw') throw new Error('sdk');
+        return Promise.reject(new Error('sdk'));
+      });
+      mount(daily(), ads, <CalendarPage />);
+      const button = await doubleButton();
+      await act(async () => {
+        fireEvent.click(button);
+        await Promise.resolve();
+      });
+      expect(heard, how).toEqual([true, false]);
+      expect(screen.getAllByText('Реклама недоступна, спробуй пізніше').length, how).toBeGreaterThan(0);
+      expect(button.hasAttribute('disabled'), how).toBe(false); // Not stuck «showing».
+      stop();
+      cleanup();
+    }
+  });
+
+  it('«Без реклами» (ADR 010): granted at once, no ad, no hush', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds({ ready: false, noAds: true });
+    const store = mount(daily(), ads, <CalendarPage />);
+    const before = store.getState().currencies.pysanky;
+    fireEvent.click(await screen.findByRole('button', { name: 'Забрати ×2' }));
+    expect(store.getState().currencies.pysanky).toBeGreaterThan(before);
+    expect(heard).toEqual([]);
+    stop();
+  });
+
+  it('audio not started: the ad hushes and comes back without loading the audio chunk', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds({ result: 'rewarded' });
+    mount(daily(), ads, <CalendarPage />);
+    await act(async () => {
+      fireEvent.click(await doubleButton());
+      await Promise.resolve();
+    });
+    expect(heard).toEqual([true, false]);
+    expect(audioLoaded.count).toBe(0);
+    stop();
   });
 });

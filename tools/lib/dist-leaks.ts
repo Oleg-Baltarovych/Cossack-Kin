@@ -202,8 +202,9 @@ export function audioInStart(text: string): string[] {
  * M7-10: 40 296 B — the SFX: `cuesOf` and the `SFX_OF` table, the pool, the fourteen recipes (`SFX_VOICE`, ≈ 2.5 KB) and
  * their synthesis (`dsp/sfx.ts`), the player (`sfxVoices.ts`), the knock cue, `ui_click`; review: 40 870 B (the wiring
  * as its own module, the chest's lid event, the bank made lazily, `startAudio` once per page).
+ * M7-11: 41 044 B — the ad hush (`followAds`, the UI's `AD_HUSH_EVENT`).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 42_870;
+export const AUDIO_CHUNK_CEILING_BYTES = 43_044;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {

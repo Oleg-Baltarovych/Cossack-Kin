@@ -2,8 +2,8 @@
 // hush — never a jump on a sounding param, every change a ramp ≥ MIX.minRampMs; both sliders 0 → suspended; hidden →
 // fade, then suspend; visible → resume, then fade in.
 import { describe, expect, it } from 'vitest';
-import { LIMITER, MIX } from '../../../src/audio/config.ts';
-import { createAudio, followPage, type Audio } from '../../../src/audio/manager.ts';
+import { AD_HUSH_EVENT, LIMITER, MIX } from '../../../src/audio/config.ts';
+import { createAudio, followAds, followPage, type Audio } from '../../../src/audio/manager.ts';
 import { sliderGain } from '../../../src/audio/mix.ts';
 import { FakeContext, type FakeGain } from './fake-context.ts';
 
@@ -369,6 +369,32 @@ describe('hush (rewarded ad, M7-11)', () => {
   });
 });
 
+describe('followAds: the UI’s hush event around a shown ad (M7-11)', () => {
+  const hushEvent = (on: boolean): Event => new CustomEvent(AD_HUSH_EVENT, { detail: on });
+
+  it('on → the master ramps to silence, the buses idle, the context keeps running; off → it ramps back', async () => {
+    const { ctx, audio } = setup();
+    await ctx.advance(MIX.startFadeMs);
+    const doc = new EventTarget();
+    const stop = followAds(audio, doc);
+    doc.dispatchEvent(hushEvent(true));
+    expect(audio.active('sfx')).toBe(false);
+    await ctx.advance(SILENT * 4);
+    expect(level(ctx, master(ctx))).toBe(0);
+    expect(ctx.state).toBe('running');
+    doc.dispatchEvent(hushEvent(false));
+    expect(audio.active('sfx')).toBe(true);
+    await ctx.advance(MIX.resumeFadeMs);
+    expect(level(ctx, master(ctx))).toBeCloseTo(MIX.master, 9);
+    expectClickFree(ctx);
+    const ramps = master(ctx).gain.ramps;
+    expect(ramps.slice(-2).map((r) => r.to)).toEqual([0, MIX.master]);
+    stop();
+    doc.dispatchEvent(hushEvent(true));
+    expect(audio.active('sfx')).toBe(true);
+  });
+});
+
 describe('followPage: visibilitychange / pagehide / pageshow / freeze', () => {
   class FakeDoc extends EventTarget {
     visibilityState: DocumentVisibilityState = 'visible';
@@ -418,6 +444,28 @@ describe('followPage: visibilitychange / pagehide / pageshow / freeze', () => {
     await ctx.advance(SILENT * 2); // The throttled timer fires now: stale, it must not suspend the shown page.
     expect(ctx.state).toBe('running');
     expect(level(ctx, master(ctx))).toBeCloseTo(MIX.master, 9);
+  });
+
+  it('bfcache: pagehide (persisted) suspends at once; the restore’s pageshow (persisted) resumes and fades in', async () => {
+    const { ctx, audio } = setup();
+    await ctx.advance(MIX.startFadeMs);
+    const doc = new FakeDoc();
+    const win = new EventTarget();
+    followPage(audio, doc, win);
+    const transition = (type: string): Event => Object.assign(new Event(type), { persisted: true });
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    win.dispatchEvent(transition('pagehide'));
+    await ctx.advance(0, { wall: false });
+    expect(ctx.state).toBe('suspended');
+    // Restored: visible, and only a pageshow (persisted) — no visibilitychange in some engines.
+    doc.visibilityState = 'visible';
+    win.dispatchEvent(transition('pageshow'));
+    expect(ctx.state).toBe('running');
+    expect(audio.active('music')).toBe(true);
+    await ctx.advance(MIX.resumeFadeMs);
+    expect(level(ctx, master(ctx))).toBeCloseTo(MIX.master, 9);
+    expectClickFree(ctx);
   });
 
   it('a document `freeze` (Page Lifecycle) suspends at once', async () => {

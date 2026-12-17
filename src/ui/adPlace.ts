@@ -7,14 +7,15 @@
 //   capped    the placement's or the day's cap is used up; cooldown — ready again at `until`.
 // The reward is granted only after `showRewarded` resolves `rewarded` (`adReward { proof: 'rewarded' }`), or at once
 // with «Без реклами» (`proof: 'noAds'`, checked by core against the platform's live rights). `dismissed` gives nothing
-// and says nothing; `failed` says «Реклама недоступна». One ad at a time: every placement is off while one shows.
+// and says nothing; `failed` (or an SDK that throws) says «Реклама недоступна». One ad at a time: every placement is off
+// while one shows, and the sound is hushed for it (`AD_HUSH`; not for «Без реклами» — no ad shows).
 import { useCallback, useContext, useState, useSyncExternalStore } from 'react';
 import type { AdPlacement } from '../content/monetization.ts';
 import type { GameEvent } from '../core/events.ts';
 import type { GameState } from '../core/state.ts';
 import { adOffer, applyAds } from '../core/systems/ads.ts';
 import { calendarDay } from '../core/systems/daily.ts';
-import type { AdsService } from '../platform/ads.ts';
+import type { AdResult, AdsService } from '../platform/ads.ts';
 import { AdsContext } from './adsHost.ts';
 import { useFlightOrigin } from './components/CoinFlight.tsx';
 import { sameView, useDispatchWith, useGame } from './hooks/useGame.ts';
@@ -40,6 +41,16 @@ export interface Place {
    */
   readonly run: (from: Element | null, then?: (events: readonly GameEvent[]) => void) => void;
 }
+
+/**
+ * The sound hushes while an ad shows (M7-11, SPEC §7.4): an event on `document` the audio chunk listens for (`detail`:
+ * on/off) — not an import of it, so a game whose sound never started loads nothing and hears nothing. The audio side
+ * keeps a copy of the name (`audio/config.ts` `AD_HUSH_EVENT`, a test keeps them equal).
+ */
+export const AD_HUSH = 'ck:ad-hush';
+const hush = (on: boolean): void => {
+  document.dispatchEvent(new CustomEvent(AD_HUSH, { detail: on }));
+};
 
 // One show at a time, across every placement on screen.
 let showing = false;
@@ -116,18 +127,20 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
       grant('noAds');
       return;
     }
+    const done = (r: AdResult): void => {
+      setShowing(false);
+      hush(false);
+      if (r === 'rewarded') grant('rewarded');
+      else if (r === 'failed') setFailed(true);
+    };
+    hush(true);
     setShowing(true);
-    ads.showRewarded(placement).then(
-      (r) => {
-        setShowing(false);
-        if (r === 'rewarded') grant('rewarded');
-        else if (r === 'failed') setFailed(true);
-      },
-      () => {
-        setShowing(false);
-        setFailed(true);
-      },
-    );
+    // An SDK that throws at once is a failed show too (the executor turns the throw into a rejection).
+    new Promise<AdResult>((show) => {
+      show(ads.showRewarded(placement));
+    }).then(done, () => {
+      done('failed');
+    });
   };
   return { placement, state, noAds: avail === 'noAds', busy, failed, run };
 }
