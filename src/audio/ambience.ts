@@ -74,3 +74,13 @@ export function ambienceMix(s: AmbienceScene): LayerGains {
 /** Every layer silent (the ambience bus off: the voices glide to it, stop their chains and place nothing). */
 export const ambienceSilence = (): LayerGains =>
   ({ water: 0, reeds: 0, birds: 0, night: 0, rain: 0, hubbub: 0, fire: 0 }) satisfies LayerGains;
+
+/**
+ * What the voices glide to on a scene read: silence whenever the ambience bus is off (slider 0, away, hushed) — with
+ * a world on screen or without, so no chain runs on between worlds; the bus on — the scene's mix, or null with no world
+ * on screen (between worlds: hold the last mix, the next world takes over by a glide).
+ */
+export function ambienceTarget(active: boolean, scene: AmbienceScene | undefined): LayerGains | null {
+  if (!active) return ambienceSilence();
+  return scene ? ambienceMix(scene) : null;
+}

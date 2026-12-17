@@ -95,7 +95,7 @@ describe('createAmbience', () => {
     expect(crowded).toBe(0);
   });
 
-  it('a layer flipping on and off every 0.3 s never runs more than two chains per noise layer', () => {
+  it('a layer flipping on and off every 0.3 s never runs more than one chain per noise layer (a fading one revives)', () => {
     const s = setup();
     s.makeBank();
     let on = false;
@@ -106,7 +106,7 @@ describe('createAmbience', () => {
         s.amb.set(all(on ? 1 : 0), DRIVE);
       }
     });
-    expect(s.most.chains).toBeLessThanOrEqual(8);
+    expect(s.most.chains).toBeLessThanOrEqual(4);
   });
 
   it('a silent scene: the chains fade and stop, no grain is placed', () => {
@@ -178,5 +178,60 @@ describe('createAmbience', () => {
       return s.onsets.length;
     };
     expect(count(SKY.dawn + 30)).toBeGreaterThan(count(13 * 60));
+  });
+
+  it('a noise chain has hysteresis: starts at ≥ AMBIENCE.minGain, stops only below AMBIENCE.minGainOff', () => {
+    const s = setup();
+    s.makeBank();
+    const rain = (g: number): void => {
+      s.amb.set({ ...all(0), rain: g }, DRIVE);
+      s.run(2);
+    };
+    const between = (AMBIENCE.minGain + AMBIENCE.minGainOff) / 2;
+    rain(between);
+    expect(s.amb.live().chains).toBe(0);
+    rain(AMBIENCE.minGain);
+    expect(s.amb.live().chains).toBe(1);
+    rain(between);
+    expect(s.amb.live().chains).toBe(1);
+    expect(s.ctx.sources.filter((x) => x.loop && x.stops.length > 0)).toHaveLength(0);
+    rain(AMBIENCE.minGainOff * 0.8);
+    expect(s.amb.live().chains).toBe(0);
+  });
+
+  it('a layer back on while its chain still fades: that chain glides up again (no gap, no second chain)', () => {
+    const s = setup();
+    s.makeBank();
+    s.amb.set({ ...all(0), rain: 1 }, DRIVE);
+    s.run(2);
+    s.amb.set(all(0), DRIVE);
+    s.run(0.3);
+    s.amb.set({ ...all(0), rain: 1 }, DRIVE);
+    s.run(3);
+    const loops = s.ctx.sources.filter((x) => x.loop);
+    expect(loops).toHaveLength(1);
+    expect(loops[0]?.stops).toEqual([]);
+    expect(s.amb.live().chains).toBe(1);
+  });
+
+  it('no wind: the reeds hold still (no gust glides)', () => {
+    const s = setup();
+    s.makeBank();
+    s.amb.set({ ...all(0), reeds: 1 }, { ...DRIVE, wind: 0 });
+    s.run(20);
+    expect(s.ctx.gains.filter((g) => g.gain.ramps.length > 2)).toHaveLength(0);
+  });
+
+  it('the bank made in 4-ms slices (the real clock) gets ready as with one unbounded slice', () => {
+    const slices: ((budgetMs: number) => void)[] = [];
+    const amb = createAmbience(
+      new FakeAmbienceContext() as unknown as BaseAudioContext, // a fake context: the nodes the ambience makes
+      new FakeNode('bus') as unknown as AudioNode, // a fake node: the ambience only connects to it
+      { idle: (slice) => slices.push(slice) },
+    );
+    let n = 0;
+    for (; n < 100_000 && slices.length > 0; n++) slices.shift()?.(4);
+    expect(amb.ready()).toBe(true);
+    expect(n).toBeGreaterThan(1);
   });
 });

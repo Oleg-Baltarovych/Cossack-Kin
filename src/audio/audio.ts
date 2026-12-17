@@ -18,7 +18,7 @@ import type { Song } from './song.ts';
 import { SONGS, type SongId } from './songs/index.ts';
 import type { Variant } from './song.ts';
 import { themeOf, variantAt } from './theme.ts';
-import { ambienceMix, ambienceSilence } from './ambience.ts';
+import { ambienceTarget } from './ambience.ts';
 import { createAmbience } from './ambienceVoices.ts';
 import { createMusic, createRoom, pcmBuffer } from './voices.ts';
 
@@ -131,7 +131,6 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
   // The ambience (M7-09): its layers follow the scene while the ambience bus sounds; silent (slider 0, away, hushed) —
   // every layer glides to 0, its chains stop and no grain is placed.
   const ambience = createAmbience(ctx, audio.bus('ambience'));
-  const SILENT = ambienceSilence();
   const every = Math.max(1, Math.round(AMBIENCE.sceneEveryMs / SCHEDULER.intervalMs));
   let ticks = 0;
   /** Dev/test: the ticks' main-thread ms since the start or the last `resetTicks()`. */
@@ -139,7 +138,8 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
   const run = (): void => {
     if (ticks++ % every === 0) {
       read();
-      if (scene) ambience.set(audio.active('ambience') ? ambienceMix(scene) : SILENT, scene);
+      const gains = ambienceTarget(audio.active('ambience'), scene);
+      if (gains) ambience.set(gains, scene);
     }
     director.tick();
     if (ctx.state === 'running') ambience.tick();

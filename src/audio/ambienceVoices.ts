@@ -9,13 +9,14 @@
 //   bound on live grains per layer and over all: a grain past the bound is skipped, never queued.
 // Every level change is a ramp of at least `MIX.minRampMs` from where the level is (the glider); `.value` is written only
 // on a new node before it sounds. Serves the live page (`audio.ts`) and the offline render (`debug.ts`) alike.
-import { AMBIENCE, AMBIENCE_VOICE, NOTE_CACHE, SCHEDULER } from './config.ts';
+import { AMBIENCE, AMBIENCE_VOICE, SCHEDULER } from './config.ts';
 import type { LayerGains, Layer } from './ambience.ts';
 import { LAYERS } from './ambience.ts';
 import { grainJob, type GrainJob, type GrainKind } from './dsp/grains.ts';
 import { createGlider } from './glide.ts';
 import { hashUnit } from '../core/rng.ts';
 import { idleSlice } from './noteCache.ts';
+import { createSlicer } from './slicer.ts';
 import { minutesTo } from './theme.ts';
 import type { SoundSky } from '../render/scene.ts';
 
@@ -50,8 +51,8 @@ export interface AmbienceDrive {
 }
 
 export interface Ambience {
-  /** The scene's mix: each layer glides to its gain (all 0: silence, chains stop, no grains). */
-  readonly set: (gains: LayerGains, drive: AmbienceDrive) => void;
+  /** The scene's mix: each layer glides to its gain (all 0: silence, chains stop, no grains); no drive: the last one. */
+  readonly set: (gains: LayerGains, drive?: AmbienceDrive) => void;
   /** One timer tick: grains ahead of the clock, the reeds' gusts. */
   readonly tick: () => void;
   /** The noise and grain buffers are made. */
@@ -66,7 +67,9 @@ interface Chain {
   readonly sources: readonly AudioScheduledSourceNode[];
   readonly fade: GainNode;
   readonly gust: GainNode | null;
-  /** Audio time it is silent and stopped by; null while it plays. */
+  /** The gust level it glides to (1 at the start). */
+  gustTo: number;
+  /** Audio time its fade-out is over by (its nodes stop at the first tick after it); null while it plays. */
   end: number | null;
 }
 
@@ -101,7 +104,7 @@ export function createAmbience(ctx: BaseAudioContext, out: AudioNode, o: Ambienc
     return g;
   };
 
-  // The bank: the shared noise, then every grain variant — made in idle slices (each piece ≪ NOTE_CACHE.sliceMs).
+  // The bank: the shared noise, then every grain variant — made in idle slices (`slicer.ts`).
   const noiseLen = Math.round(AMBIENCE_VOICE.noiseSec * sr);
   // Filled in place piece by piece (no 4-s copy at the end); played only once full.
   const noiseBuffer = ctx.createBuffer(1, noiseLen, sr);
@@ -118,39 +121,35 @@ export function createAmbience(ctx: BaseAudioContext, out: AudioNode, o: Ambienc
     b.getChannelData(0).set(pcm);
     return b;
   };
-  const piece = (): boolean => {
-    if (noiseAt < noiseLen) {
-      const end = Math.min(noiseLen, noiseAt + AMBIENCE_VOICE.pieceSamples);
-      for (let i = noiseAt; i < end; i++) noisePcm[i] = hashUnit(AMBIENCE_VOICE.noiseSeed, i) * 2 - 1;
-      noiseAt = end;
-      if (noiseAt === noiseLen) noise = noiseBuffer;
-      return false;
-    }
-    const job = grainJobs[0];
-    if (!job) return true;
-    job.work ??= grainJob(job.kind, sr, seed, job.v);
-    if (!job.work.run()) return false;
-    grainJobs.shift();
-    const pcm = job.work.out();
-    bytes += pcm.length * 4;
-    const list = grains.get(job.kind) ?? [];
-    list.push(wrap(pcm));
-    grains.set(job.kind, list);
-    return grainJobs.length === 0;
-  };
+  /** The bank's work for the slicer: the noise's pieces, then each grain's (the maker: its kind — one generator each). */
+  const slicer = createSlicer(
+    {
+      next: () => (noiseAt < noiseLen ? 'noise' : (grainJobs[0]?.kind ?? null)),
+      run: () => {
+        if (noiseAt < noiseLen) {
+          const end = Math.min(noiseLen, noiseAt + AMBIENCE_VOICE.pieceSamples);
+          for (let i = noiseAt; i < end; i++) noisePcm[i] = hashUnit(AMBIENCE_VOICE.noiseSeed, i) * 2 - 1;
+          noiseAt = end;
+          if (noiseAt === noiseLen) noise = noiseBuffer;
+          return;
+        }
+        const job = grainJobs[0];
+        if (!job) return;
+        job.work ??= grainJob(job.kind, sr, seed, job.v);
+        if (!job.work.run()) return;
+        grainJobs.shift();
+        const pcm = job.work.out();
+        bytes += pcm.length * 4;
+        const list = grains.get(job.kind) ?? [];
+        list.push(wrap(pcm));
+        grains.set(job.kind, list);
+      },
+    },
+    now,
+  );
   let made = false;
-  let longest = 0;
-  /** The next piece's cost estimate (ms): the dearest recent one, decaying (as the note cache's). */
-  let estimate = 0;
   const slice = (budgetMs: number): void => {
-    const start = now();
-    // At least one piece per slice (progress), then only while the next one fits the budget.
-    do {
-      const t = now();
-      made = piece();
-      estimate = Math.max(now() - t, estimate * NOTE_CACHE.costDecay);
-    } while (!made && now() - start + estimate <= budgetMs);
-    longest = Math.max(longest, now() - start);
+    made = slicer.slice(budgetMs);
     if (!made) (o.idle ?? idleSlice)(slice);
   };
   (o.idle ?? idleSlice)(slice);
@@ -252,24 +251,34 @@ export function createAmbience(ctx: BaseAudioContext, out: AudioNode, o: Ambienc
       fade.disconnect();
     });
     glide(fade.gain, 1, AMBIENCE_VOICE.chainFadeMs);
-    return { sources, fade, gust, end: null };
+    return { sources, fade, gust, gustTo: 1, end: null };
   };
-  const stopChain = (c: Chain): void => {
+  /** A chain fades out; its nodes stop once the fade is over (a source's `stop` is final: until then it can revive). */
+  const fadeChain = (c: Chain): void => {
     glide(c.fade.gain, 0, AMBIENCE_VOICE.chainFadeMs);
-    const end = clock.currentTime + (AMBIENCE_VOICE.chainFadeMs + AMBIENCE_VOICE.stopMarginMs) / 1000;
-    for (const s of c.sources) s.stop(end);
-    c.end = end;
+    c.end = clock.currentTime + (AMBIENCE_VOICE.chainFadeMs + AMBIENCE_VOICE.stopMarginMs) / 1000;
   };
-  /** Keeps a chain playing while its layer is audible: at most one playing and one fading per layer. */
+  /**
+   * Keeps a chain playing while its layer is audible — on at ≥ `AMBIENCE.minGain`, off only below `minGainOff` (a
+   * level hovering at the edge does not flap). Back on while its chain still fades: that chain glides up again (no
+   * gap). At most one chain per layer, a fading one only until its fade is over.
+   */
   const keepChains = (): void => {
     const t = clock.currentTime;
     for (const l of CHAIN_LAYERS) {
-      const list = chains.get(l) ?? [];
-      const kept = list.filter((c) => c.end === null || c.end > t);
-      const playing = kept.find((c) => c.end === null);
-      const on = (target.get(l) ?? 0) >= AMBIENCE.minGain;
-      if (on && !playing && noise && kept.length < 2) kept.push(startChain(l));
-      if (!on && playing) stopChain(playing);
+      const kept: Chain[] = [];
+      for (const c of chains.get(l) ?? []) {
+        if (c.end !== null && c.end <= t) for (const s of c.sources) s.stop(t);
+        else kept.push(c);
+      }
+      const chain = kept[0];
+      const gain = target.get(l) ?? 0;
+      const on = gain >= (chain?.end === null ? AMBIENCE.minGainOff : AMBIENCE.minGain);
+      if (on && chain && chain.end !== null) {
+        chain.end = null;
+        glide(chain.fade.gain, 1, AMBIENCE_VOICE.chainFadeMs);
+      } else if (on && !chain && noise) kept.push(startChain(l));
+      else if (!on && chain?.end === null) fadeChain(chain);
       chains.set(l, kept);
     }
   };
@@ -295,7 +304,7 @@ export function createAmbience(ctx: BaseAudioContext, out: AudioNode, o: Ambienc
   };
   /** The seeded gap before grain n (s): exponential, so grains come at random-looking but fixed times. */
   const gapOf = (l: GrainLayer, n: number): number =>
-    -Math.log(1 - Math.min(0.999, hashUnit(seed ^ SALT[l], n))) / rateOf(l);
+    -Math.log(1 - Math.min(AMBIENCE_VOICE.gapCap, hashUnit(seed ^ SALT[l], n))) / rateOf(l);
   const liveGrains = (t: number): number =>
     GRAIN_LAYERS.reduce((sum, l) => {
       const e = (ends.get(l) ?? []).filter((x) => x > t);
@@ -365,14 +374,17 @@ export function createAmbience(ctx: BaseAudioContext, out: AudioNode, o: Ambienc
     gustSlot = slot;
     // Gusts deepen with the wind: calm air barely moves the reeds.
     const depth = AMBIENCE_VOICE.reeds.gustDepth * Math.max(0, Math.min(1, drive.wind));
-    const to = 1 - depth * hashUnit(seed ^ SALT.gust, slot);
+    const to = depth > 0 ? 1 - depth * hashUnit(seed ^ SALT.gust, slot) : 1;
     for (const c of chains.get('reeds') ?? [])
-      if (c.gust && c.end === null) glide(c.gust.gain, to, AMBIENCE_VOICE.reeds.gustRampSec * 1000);
+      if (c.gust && c.end === null && c.gustTo !== to) {
+        c.gustTo = to;
+        glide(c.gust.gain, to, AMBIENCE_VOICE.reeds.gustRampSec * 1000);
+      }
   };
 
   return {
     set: (gains, d) => {
-      drive = d;
+      drive = d ?? drive;
       for (const l of LAYERS) {
         const g = gains[l];
         if (Math.abs(g - (target.get(l) ?? 0)) < 1e-4) continue;
@@ -387,7 +399,7 @@ export function createAmbience(ctx: BaseAudioContext, out: AudioNode, o: Ambienc
       gusts();
     },
     ready: () => made,
-    longestSliceMs: () => longest,
+    longestSliceMs: slicer.longest,
     live: () => ({
       chains: CHAIN_LAYERS.reduce(
         (n, l) => n + (chains.get(l) ?? []).filter((c) => c.end === null || c.end > clock.currentTime).length,

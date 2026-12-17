@@ -1,7 +1,14 @@
 // M7-09 (SPEC §7.2, AC 2): the ambience layers' gains are a pure function of what the camera sees — the zones and the
 // river in the view, the time of day (the sky's keys), the scene's weather, wind and land 2's water.
 import { describe, expect, it } from 'vitest';
-import { ambienceMix, daylight, LAYERS, viewShares, type AmbienceScene } from '../../../src/audio/ambience.ts';
+import {
+  ambienceMix,
+  ambienceTarget,
+  daylight,
+  LAYERS,
+  viewShares,
+  type AmbienceScene,
+} from '../../../src/audio/ambience.ts';
 import type { WorldZone } from '../../../src/content/villages/khortytsia.layout.ts';
 
 const SKY = { dusk: 21 * 60, night: 23 * 60, dawn: 5 * 60 + 30 };
@@ -132,5 +139,19 @@ describe('ambienceMix (the table)', () => {
     const sich = ambienceMix(scene({ zone: 'sich' }));
     expect(sich.birds).toBeLessThan(farm.birds);
     expect(sich.hubbub).toBeGreaterThan(farm.hubbub);
+  });
+});
+
+describe('ambienceTarget', () => {
+  const silent = Object.fromEntries(LAYERS.map((l) => [l, 0]));
+
+  it('the bus off: silence, with a world on screen or without (chains never run on between worlds)', () => {
+    expect(ambienceTarget(false, scene())).toEqual(silent);
+    expect(ambienceTarget(false, undefined)).toEqual(silent);
+  });
+
+  it('the bus on: the mix of the scene; no world on screen (between worlds): hold the last mix', () => {
+    expect(ambienceTarget(true, scene({ zone: 'sich' }))).toEqual(ambienceMix(scene({ zone: 'sich' })));
+    expect(ambienceTarget(true, undefined)).toBeNull();
   });
 });

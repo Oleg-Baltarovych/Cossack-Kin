@@ -367,8 +367,10 @@ export const AMBIENCE = {
   fire: { day: 0.35 },
   /** Rain: birds, frogs and crickets hush; the fire and the hubbub drop a little. */
   rainHush: { birds: 0.25, night: 0.35, hubbub: 0.7, fire: 0.6 },
-  /** A layer below this gain places no grains and stops its noise chain (CPU bound). */
+  /** A layer below this gain places no grains and starts no noise chain (CPU bound). */
   minGain: 0.01,
+  /** A playing noise chain stops only below this (hysteresis: a level hovering at `minGain` does not flap). */
+  minGainOff: 0.005,
   /** A change of the scene's mix: each layer glides this long (a pan across a zone border is a crossfade). */
   glideMs: 1_200,
   /** The scene is read this often (SPEC §7.1: `soundScene()` at 4 Hz); grains are placed on every timer tick. */
@@ -383,7 +385,7 @@ export const AMBIENCE_VOICE = {
   /** One looping seeded white noise every chain plays at its own offset and rate (s, at the context's rate). */
   noiseSec: 4,
   noiseSeed: 0x616d62,
-  /** Grain buffers' sample rate (Hz): the context's own, so nothing is resampled into images above 12 kHz. */
+  /** The grains' seed (their buffers are made at the context's rate: nothing is resampled into images above 12 kHz). */
   seed: 0x677261,
   /** Water: noise → bandpass (centre swept by a slow LFO) → lowpass; a second LFO swells the level (lapping). */
   water: { hz: 520, q: 0.7, sweepHz: 0.07, sweepDepthHz: 220, lowpassHz: 1_600, swellHz: 0.21, swell: 0.3, rate: 1 },
@@ -414,9 +416,58 @@ export const AMBIENCE_VOICE = {
   /** Variants per grain kind in the bank. */
   variants: 4,
   /**
-   * Samples per piece of the bank's work (the noise, a grain): a slice runs pieces while the next one fits its budget
-   * (cost estimate as the note cache's). Node (M7-09): the whole bank ≈ 34 ms of work; a piece ≤ 0.73 ms cold (JIT),
-   * ≈ 0.1 warm (×4 ≈ 2.9 / 0.4 ms); slices at a 1-ms budget (4 ms at ×4) ≤ 1.25 ms — the first, cold.
+   * The grains' sound (`dsp/grains.ts`): `[lo, hi]` is a seeded pick in that range (counts: whole numbers in it); `amp`
+   * the grain's peak before the clamp to ±1.
    */
-  pieceSamples: 256,
+  grains: {
+    /** A phrase of sine sweeps under sin² windows, each with a quick warble. */
+    bird: {
+      syllables: [2, 5],
+      hz: [2_300, 4_200],
+      sweepHz: 1_400,
+      syllableMs: [45, 115],
+      gapMs: [25, 85],
+      warbleHz: 38,
+      warbleDepthHz: 120,
+      amp: 0.8,
+    },
+    /** A low buzz (harmonics 1–3 at `partials`) chopped by a pulse train, under a sin² window. */
+    frog: { hz: [170, 280], pulseHz: [20, 30], ms: [160, 280], partials: [1, 0.5, 0.3], amp: 0.45 },
+    /** Chirps of short tone pulses. */
+    cricket: {
+      hz: [4_000, 4_900],
+      pulses: [3, 4],
+      pulseMs: 14,
+      pulseGapMs: 12,
+      chirps: [2, 3],
+      chirpGapMs: 140,
+      amp: 0.5,
+    },
+    /** Inharmonic partials `[× f, level, T60 ms]` struck at once. */
+    clink: {
+      hz: [1_500, 2_400],
+      partials: [
+        [1, 1, 120],
+        [2.76, 0.5, 70],
+        [5.4, 0.25, 40],
+      ],
+      ms: 220,
+      attackMs: 2,
+      fadeMs: 10,
+      amp: 0.5,
+    },
+    /** Seeded noise through a one-pole lowpass (`smooth`: its coefficient), a T60 over the grain. */
+    crackle: { ms: [6, 26], smooth: [0.35, 0.75], attackSamples: 8, fadeMs: 2, amp: 1.6 },
+  },
+  /** The seeded gap's draw is capped below 1 (−ln(1 − u) is infinite at 1): the longest gap is −ln(1 − cap) / rate. */
+  gapCap: 0.999,
+  /**
+   * Samples per piece of the bank's work (the noise, a grain): a slice runs pieces while the next one fits its budget
+   * (`slicer.ts`). Node (M7-09 review): a maker's cold first piece 0.34 / 0.29 / 0.18 ms at 256 / 128 / 64 samples,
+   * the whole bank ≈ 30 ms at any size — hence 64; warm pieces ≤ 0.1 ms, but a JIT tier-up lands on one piece now and
+   * then (≤ 1 ms, any size).
+   */
+  pieceSamples: 64,
+  /** A maker's first (cold) piece is estimated at least this (ms): Node's cold piece ≤ 0.18 ms × 4 (CDP throttle) + margin. */
+  coldPieceMs: 1,
 } as const;

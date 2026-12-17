@@ -21,118 +21,120 @@ const TAU = 2 * Math.PI;
  * yields after every `PIECE` samples and returns its buffer.
  */
 const PIECE = AMBIENCE_VOICE.pieceSamples;
+const G = AMBIENCE_VOICE.grains;
 type Maker = Generator<void, Float32Array, undefined>;
 
-/** A bird's phrase: 2–5 syllables, each a sine sweep (up or down) with a quick warble, under a sin² window. */
+/** A seeded value in [lo, hi). */
+const pick = ([lo, hi]: readonly [number, number], u: number): number => lo + u * (hi - lo);
+/** A seeded whole number in [lo, hi]. */
+const count = ([lo, hi]: readonly [number, number], u: number): number => lo + Math.floor(u * (hi - lo + 1));
+const samples = (ms: number, sr: number): number => Math.round((ms / 1000) * sr);
+
+/** A bird's phrase: a few syllables, each a sine sweep (up or down) with a quick warble, under a sin² window. */
 function* bird(sr: number, seed: number): Maker {
-  const syllables = 2 + Math.floor(hashUnit(seed, 0) * 4);
+  const b = G.bird;
+  const syllables = count(b.syllables, hashUnit(seed, 0));
   const parts: { from: number; to: number; ms: number; gap: number }[] = [];
   for (let k = 0; k < syllables; k++) {
-    const base = 2_300 + hashUnit(seed, 10 + k) * 1_900;
-    const sweep = (hashUnit(seed, 20 + k) - 0.5) * 1_400;
+    const base = pick(b.hz, hashUnit(seed, 10 + k));
     parts.push({
       from: base,
-      to: base + sweep,
-      ms: 45 + hashUnit(seed, 30 + k) * 70,
-      gap: 25 + hashUnit(seed, 40 + k) * 60,
+      to: base + (hashUnit(seed, 20 + k) - 0.5) * b.sweepHz,
+      ms: pick(b.syllableMs, hashUnit(seed, 30 + k)),
+      gap: pick(b.gapMs, hashUnit(seed, 40 + k)),
     });
   }
   const total = parts.reduce((s, p) => s + p.ms + p.gap, 0);
-  const x = new Float32Array(Math.round((total / 1000) * sr));
+  const x = new Float32Array(samples(total, sr));
   let at = 0;
   let w = 0;
   for (const p of parts) {
-    const n = Math.round((p.ms / 1000) * sr);
+    const n = samples(p.ms, sr);
     let phase = 0;
     for (let i = 0; i < n && at + i < x.length; i++) {
       const t = i / n;
-      const hz = p.from + (p.to - p.from) * t + 120 * Math.sin(TAU * 38 * (i / sr));
+      const hz = p.from + (p.to - p.from) * t + b.warbleDepthHz * Math.sin(TAU * b.warbleHz * (i / sr));
       phase += (TAU * hz) / sr;
-      x[at + i] = 0.8 * Math.sin(phase) * hann(i, n);
+      x[at + i] = b.amp * Math.sin(phase) * hann(i, n);
       if (++w % PIECE === 0) yield;
     }
-    at += n + Math.round((p.gap / 1000) * sr);
+    at += n + samples(p.gap, sr);
   }
   return x;
 }
 
-/** A frog's croak: a low buzz (a few harmonics) chopped by a 20–30 Hz pulse train, two or three pulses groups. */
+/** A frog's croak: a low buzz (a few harmonics) chopped by a fast pulse train, under a sin² window. */
 function* frog(sr: number, seed: number): Maker {
-  const f0 = 170 + hashUnit(seed, 0) * 110;
-  const pulseHz = 20 + hashUnit(seed, 1) * 10;
-  const ms = 160 + hashUnit(seed, 2) * 120;
-  const n = Math.round((ms / 1000) * sr);
+  const f = G.frog;
+  const f0 = pick(f.hz, hashUnit(seed, 0));
+  const pulseHz = pick(f.pulseHz, hashUnit(seed, 1));
+  const n = samples(pick(f.ms, hashUnit(seed, 2)), sr);
   const x = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const t = i / sr;
     const pulse = Math.max(0, Math.sin(TAU * pulseHz * t)) ** 2;
-    const body = Math.sin(TAU * f0 * t) + 0.5 * Math.sin(TAU * 2 * f0 * t) + 0.3 * Math.sin(TAU * 3 * f0 * t);
-    x[i] = 0.45 * body * pulse * hann(i, n);
+    let body = 0;
+    for (let h = 0; h < f.partials.length; h++) body += (f.partials[h] ?? 0) * Math.sin(TAU * (h + 1) * f0 * t);
+    x[i] = f.amp * body * pulse * hann(i, n);
     if ((i + 1) % PIECE === 0) yield;
   }
   return x;
 }
 
-/** A cricket's chirp: 3–4 short pulses of a 4–5 kHz tone, then quiet. */
+/** A cricket's song: a few chirps, each a few short pulses of a high tone, then quiet. */
 function* cricket(sr: number, seed: number): Maker {
-  const hz = 4_000 + hashUnit(seed, 0) * 900;
-  const pulses = 3 + Math.floor(hashUnit(seed, 1) * 2);
-  const pulseMs = 14;
-  const gapMs = 12;
-  const chirps = 2 + Math.floor(hashUnit(seed, 2) * 2);
-  const chirpGapMs = 140;
-  const chirpLen = Math.round((((pulseMs + gapMs) * pulses) / 1000) * sr);
-  const total = chirps * chirpLen + Math.round(((chirpGapMs * (chirps - 1)) / 1000) * sr);
-  const x = new Float32Array(total);
-  const pn = Math.round((pulseMs / 1000) * sr);
-  const step = Math.round(((pulseMs + gapMs) / 1000) * sr);
+  const c = G.cricket;
+  const hz = pick(c.hz, hashUnit(seed, 0));
+  const pulses = count(c.pulses, hashUnit(seed, 1));
+  const chirps = count(c.chirps, hashUnit(seed, 2));
+  const chirpLen = samples((c.pulseMs + c.pulseGapMs) * pulses, sr);
+  const chirpGap = samples(c.chirpGapMs, sr);
+  const x = new Float32Array(chirps * chirpLen + chirpGap * (chirps - 1));
+  const pn = samples(c.pulseMs, sr);
+  const step = samples(c.pulseMs + c.pulseGapMs, sr);
   let w = 0;
-  for (let c = 0; c < chirps; c++) {
-    const c0 = c * (chirpLen + Math.round((chirpGapMs / 1000) * sr));
+  for (let k = 0; k < chirps; k++) {
+    const c0 = k * (chirpLen + chirpGap);
     for (let p = 0; p < pulses; p++)
       for (let i = 0; i < pn; i++) {
         const j = c0 + p * step + i;
-        if (j < x.length) x[j] = 0.5 * Math.sin((TAU * hz * j) / sr) * hann(i, pn);
+        if (j < x.length) x[j] = c.amp * Math.sin((TAU * hz * j) / sr) * hann(i, pn);
         if (++w % PIECE === 0) yield;
       }
   }
   return x;
 }
 
-/** A clink of metal (a sabre, a kettle, a horseshoe): three inharmonic partials with fast, unequal decays. */
+/** A clink of metal (a sabre, a kettle, a horseshoe): inharmonic partials with fast, unequal decays. */
 function* clink(sr: number, seed: number): Maker {
-  const f = 1_500 + hashUnit(seed, 0) * 900;
-  const partials = [
-    [f, 1, 120],
-    [f * 2.76, 0.5, 70],
-    [f * 5.4, 0.25, 40],
-  ] as const;
-  const n = Math.round(0.22 * sr);
-  const attack = Math.round(0.002 * sr);
+  const c = G.clink;
+  const f = pick(c.hz, hashUnit(seed, 0));
+  const n = samples(c.ms, sr);
+  const attack = samples(c.attackMs, sr);
   const x = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     let s = 0;
-    for (const [hz, a, decayMs] of partials)
-      s += a * Math.sin((TAU * hz * i) / sr) * Math.exp((-T60_LN * i) / ((decayMs / 1000) * sr));
-    x[i] = 0.5 * s * Math.min(1, i / attack);
+    for (const [ratio, a, decayMs] of c.partials)
+      s += a * Math.sin((TAU * (f * ratio) * i) / sr) * Math.exp((-T60_LN * i) / ((decayMs / 1000) * sr));
+    x[i] = c.amp * s * Math.min(1, i / attack);
     if ((i + 1) % PIECE === 0) yield;
   }
-  return fadeTail(x, sr, 10);
+  return fadeTail(x, sr, c.fadeMs);
 }
 
 /** A crackle of the fire: a few milliseconds of seeded noise through a one-pole lowpass, a fast decay. */
 function* crackle(sr: number, seed: number): Maker {
-  const ms = 6 + hashUnit(seed, 0) * 20;
-  const n = Math.round((ms / 1000) * sr);
-  const a = 0.35 + hashUnit(seed, 1) * 0.4;
+  const c = G.crackle;
+  const n = samples(pick(c.ms, hashUnit(seed, 0)), sr);
+  const a = pick(c.smooth, hashUnit(seed, 1));
   const x = new Float32Array(n);
   let y = 0;
   for (let i = 0; i < n; i++) {
     y += a * (hashUnit(seed, 100 + i) * 2 - 1 - y);
-    x[i] = 1.6 * y * Math.exp((-T60_LN * i) / n) * Math.min(1, i / 8);
+    x[i] = c.amp * y * Math.exp((-T60_LN * i) / n) * Math.min(1, i / c.attackSamples);
     if ((i + 1) % PIECE === 0) yield;
   }
-  return fadeTail(x, sr, 2);
+  return fadeTail(x, sr, c.fadeMs);
 }
 
 const MAKERS: Readonly<Record<GrainKind, (sr: number, seed: number) => Maker>> = {

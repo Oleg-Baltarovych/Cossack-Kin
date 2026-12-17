@@ -181,7 +181,8 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
 
       // The main thread without the throttle: CDP's CPU throttle pauses the renderer in slices, so a task's wall time
       // under it includes pauses (a 1-ms tick read up to 43 ms) — the ×4 maxima above are information; the jank gate
-      // is the same busiest scene at rate 1 (the bank's slices are measured in Node: config `AMBIENCE_VOICE`).
+      // is the same busiest scene at rate 1. The bank's slices run once, at the start, under the throttle: their row is
+      // information only — their gate is the unit test `slicer.test.ts` (a fake clock: per-sample cost + cold makers).
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       await page.evaluate(() => {
         window.__CK_AUDIO__?.resetTicks();
@@ -220,7 +221,7 @@ information).
 | renderCapacity busiest ambience (night, rain, river + Sich; M7-09) mean / max | — | ${mean(worst).toFixed(4)} / ${Math.max(...worst).toFixed(4)} | — |
 | audio timer tick main-thread ms, mean / max (×4 wall incl. throttle pauses: start → cache full; day; busiest) | — | ${(startTick?.mean ?? 0).toFixed(3)} / ${(startTick?.max ?? 0).toFixed(2)}; ${(dayTick?.tickMs.mean ?? 0).toFixed(3)} / ${(dayTick?.tickMs.max ?? 0).toFixed(2)}; ${(worstTick?.tickMs.mean ?? 0).toFixed(3)} / ${(worstTick?.tickMs.max ?? 0).toFixed(2)} | — |
 | audio timer tick main-thread ms, busiest, CPU ×1 (gate ≤ ${String(MAX_SLICE_MS)}): mean / max | — | ${(freeTick?.mean ?? 0).toFixed(3)} / ${(freeTick?.max ?? 0).toFixed(2)} | — |
-| ambience bank's longest idle slice (ms, ×4 wall incl. throttle pauses) | — | ${(worstTick?.bankSliceMs ?? 0).toFixed(2)} | — |
+| ambience bank's longest idle slice (ms, ×4 wall incl. throttle pauses; information — gate: unit slicer.test.ts) | — | ${(worstTick?.bankSliceMs ?? 0).toFixed(2)} | — |
 | ambience live chains / grains (max, busiest) | — | ${String(Math.max(...worstLive.map((l) => l.chains)))} / ${String(Math.max(...worstLive.map((l) => l.grains)))} | — |
 
 renderCapacity samples: ${capacity.map((c) => c.toFixed(3)).join(' ')}

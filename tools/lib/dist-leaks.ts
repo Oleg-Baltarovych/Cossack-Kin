@@ -198,9 +198,9 @@ export function audioInStart(text: string): string[] {
  * (the playing cache kept, a dropped one cancelled).
  * M7-09: 30 426 B — the ambience: the mix (`ambience.ts`), seven layers' voices (noise chains, the grain scheduler),
  * the grain synthesis (`dsp/grains.ts`), the scene from `soundScene()` (lazy render import, the night band; `scene.ts`
- * removed).
+ * removed); review: 31 492 B (the slicer with cold makers, revived chains, hysteresis, the grains' numbers in config).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 32_426;
+export const AUDIO_CHUNK_CEILING_BYTES = 33_492;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
