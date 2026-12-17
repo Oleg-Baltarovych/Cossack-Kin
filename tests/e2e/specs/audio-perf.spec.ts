@@ -1,5 +1,6 @@
 // M7-05 gate G1 (plan M7 AC 8, ADR 025; M7-09: + the ambience, the busiest scene, main-thread ticks; M7-10: + a burst of
-// SFX in it — taps, «Макс», refusals through the store): the audio thread's load and the frame rate with and without sound, CPU ×4.
+// SFX after it — taps, «Макс», refusals through the store, information only): the audio thread's load and the frame
+// rate with and without sound, CPU ×4.
 // Opt-in, not in CI: `PERF=1 pnpm e2e --grep @audio-perf --workers=1` → reports/perf/<date>/audio.md.
 // `renderCapacity` comes from the CDP WebAudio domain (`WebAudio.getRealtimeData`, sampled each second for 60 s; a
 // fraction of the render quantum's time budget — DevTools shows it ×100 as %). The CPU throttle slows the page's main
@@ -47,8 +48,15 @@ const MAX_SLICE_MS = 4;
 /** The unthrottled windows of the busiest scene (s each; M7-10 review: their p95 and max, several windows). */
 const UNTHROTTLED_SEC = 15;
 const UNTHROTTLED_WINDOWS = 5;
-/** M7-10: the player's actions dispatched each second of the busiest scene (taps → `tap_coin`, «Макс» → `buy_max`/`ui_error`). */
+/**
+ * M7-10: the burst phase after the gated windows (information, M7-12 reviews it): the player's actions dispatched each
+ * second of the busiest scene at CPU ×1 (taps → `tap_coin`, «Макс» → `buy_max`/`ui_error`), for this many seconds. It
+ * runs last: its store/React work and garbage stay out of the gated windows (as on main).
+ */
 const BURST_TAPS = 8;
+const BURST_SEC = 20;
+/** The isolation lever (M7-10 review): `AUDIO_PERF_SFX=idle` loads with `?sfx=idle` (no SFX bank, no cue plays). */
+const SFX_IDLE = process.env['AUDIO_PERF_SFX'] === 'idle';
 
 interface RealtimeData {
   readonly realtimeData: {
@@ -92,7 +100,10 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
       });
       await cdp.send('WebAudio.enable');
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      await gotoReady(page, `/?audio=on&time=13:00&seed=1&zone=farm&quality=med${theme.url}`);
+      await gotoReady(
+        page,
+        `/?audio=on&time=13:00&seed=1&zone=farm&quality=med${theme.url}${SFX_IDLE ? '&sfx=idle' : ''}`,
+      );
 
       const before = await frameStats(page, QUIET_SEC);
       // The gesture: chunk, context, song, note cache, scheduler.
@@ -175,12 +186,6 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
       const worst: number[] = [];
       const worstLive: { chains: number; grains: number }[] = [];
       for (let i = 0; i < WORST_SEC; i++) {
-        // M7-10: a burst of SFX through the store, as the player makes them (the pool holds ≤ 3 of a kind).
-        await page.evaluate((taps) => {
-          const game = window.__CK_GAME__;
-          for (let k = 0; k < taps; k++) game?.dispatch({ type: 'tap' });
-          game?.dispatch({ type: 'buyBuilding', id: 'field', mode: 'max' });
-        }, BURST_TAPS);
         await frameStats(page, 1);
         const r: RealtimeData = await cdp.send('WebAudio.getRealtimeData', { contextId });
         worst.push(r.realtimeData.renderCapacity);
@@ -208,6 +213,29 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
         max: Math.max(...freeTicks.map((t) => t.max)),
         p95: Math.max(...freeTicks.map((t) => t.p95)),
       };
+
+      // M7-10: a burst of SFX through the store each second, as the player makes them (the pool holds ≤ 3 of a kind) —
+      // the audio thread's load, the audio ticks and the dispatch's own main-thread ms (the store, the cues, React).
+      await page.evaluate(() => {
+        window.__CK_AUDIO__?.resetTicks();
+      });
+      const burst: number[] = [];
+      const dispatchMs: number[] = [];
+      for (let i = 0; i < BURST_SEC; i++) {
+        dispatchMs.push(
+          await page.evaluate((taps) => {
+            const game = window.__CK_GAME__;
+            const t0 = performance.now();
+            for (let k = 0; k < taps; k++) game?.dispatch({ type: 'tap' });
+            game?.dispatch({ type: 'buyBuilding', id: 'field', mode: 'max' });
+            return performance.now() - t0;
+          }, BURST_TAPS),
+        );
+        await frameStats(page, 1);
+        const r: RealtimeData = await cdp.send('WebAudio.getRealtimeData', { contextId });
+        burst.push(r.realtimeData.renderCapacity);
+      }
+      const burstLive = await page.evaluate(() => window.__CK_AUDIO__?.live());
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
       // Both sliders 0: the context fades and suspends (ADR 025), the page is as without sound.
@@ -220,7 +248,7 @@ test.describe('M7-05 audio CPU @audio-perf', () => {
       const used = (xs: readonly number[]): number[] => xs.slice(2); // the first windows hold the switch
       mkdirSync(DIR, { recursive: true });
       writeFileSync(
-        join(DIR, theme.file),
+        join(DIR, SFX_IDLE ? theme.file.replace('.md', '-sfx-idle.md') : theme.file),
         `# M7-05 audio CPU (${theme.name}) — ${day}
 
 390×844 @3, headless Chromium (SwiftShader), CPU ×4 throttle (main thread), farm 13:00, quality med; the ${theme.name}
@@ -243,7 +271,8 @@ information).
 | the same, per ${String(UNTHROTTLED_SEC)}-s window (M7-10 review): p95 / max | — | ${freeTicks.map((t) => `${t.p95.toFixed(2)} / ${t.max.toFixed(2)}`).join('; ')} | — |
 | ambience bank's longest idle slice (ms, ×4 wall incl. throttle pauses; information — gate: unit slicer.test.ts) | — | ${(worstTick?.bankSliceMs ?? 0).toFixed(2)} | — |
 | ambience live chains / grains (max, busiest) | — | ${String(Math.max(...worstLive.map((l) => l.chains)))} / ${String(Math.max(...worstLive.map((l) => l.grains)))} | — |
-| SFX bank (M7-10): KB / longest idle slice ms (×4 wall; gate: unit slicer.test.ts); busiest scene + ${String(BURST_TAPS)} taps and «Макс» per s | — | ${String(Math.round((worstTick?.sfx.bytes ?? 0) / 1024))} / ${(worstTick?.sfx.sliceMs ?? 0).toFixed(2)} | — |
+| SFX bank (M7-10${SFX_IDLE ? ', idle: none made' : ''}): KB / longest idle slice ms (×4 wall; gate: unit slicer.test.ts) | — | ${String(Math.round((burstLive?.sfx.bytes ?? 0) / 1024))} / ${(burstLive?.sfx.sliceMs ?? 0).toFixed(2)} | — |
+| SFX burst after the gated windows (information; busiest scene, CPU ×1, ${String(BURST_SEC)} s of ${String(BURST_TAPS)} taps + «Макс» per s): renderCapacity mean / max; audio tick p95 / max ms; dispatch ms mean / max | — | ${mean(burst).toFixed(4)} / ${Math.max(...burst).toFixed(4)}; ${(burstLive?.tickMs.p95 ?? 0).toFixed(2)} / ${(burstLive?.tickMs.max ?? 0).toFixed(2)}; ${mean(dispatchMs).toFixed(2)} / ${Math.max(...dispatchMs).toFixed(2)} | — |
 
 renderCapacity samples: ${capacity.map((c) => c.toFixed(3)).join(' ')}
 
@@ -255,7 +284,7 @@ Day → night (the audio's scene pinned to ${String(NIGHT_MIN)} min; ${String(SW
       expect(mean(capacity)).toBeLessThanOrEqual(MAX_RENDER_CAPACITY);
       expect(mean(worst)).toBeLessThanOrEqual(MAX_RENDER_CAPACITY);
       expect(worstTick?.scene?.weather).toBe('rain');
-      expect(worstTick?.sfx.ready).toBe(true);
+      expect(burstLive?.sfx.ready).toBe(!SFX_IDLE);
       // The main thread, unthrottled: no audio tick over the slice budget (AC 8).
       expect(freeTick.max).toBeLessThanOrEqual(MAX_SLICE_MS);
     });

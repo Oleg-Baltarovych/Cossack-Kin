@@ -111,6 +111,8 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
   // The SFX (M7-10): the bank is made once the sfx bus first sounds and the song's opening is made (`tick`); cues before
   // it are silent. What plays them: `sfxWiring.ts`.
   let sfx: Sfx | null = null;
+  /** Dev/test (`?sfx=idle`, the perf spec's control): no SFX bank is made and no cue plays; the other buses sound. */
+  const sfxIdle = __CK_DEBUG__ && new URLSearchParams(location.search).get('sfx') === 'idle';
   const sfxCues = wireSfx({
     clock: ctx,
     active: () => audio.active('sfx'),
@@ -171,6 +173,7 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
     // The SFX bank: on the first sounding sfx bus, after the music's opening (its buffers first), or without music.
     if (
       !sfx &&
+      !sfxIdle &&
       audio.active('sfx') &&
       (director.state().playing || !audio.active('music') || ctx.currentTime - startedAt > SFX.bankWaitSec)
     )
