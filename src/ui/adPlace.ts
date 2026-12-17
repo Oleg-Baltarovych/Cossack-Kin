@@ -147,27 +147,33 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
     };
     /** The show has not settled yet (nor run out of time). */
     let open = true;
-    const end = (): void => {
-      open = false;
-      setShowing(false);
+    /** This show holds the placements busy: until its ad is off the screen, or the limit. Freed once — a timed-out
+     * show's late close never frees a newer show. */
+    let held = true;
+    const free = (): void => {
+      unhush();
+      if (held) {
+        held = false;
+        setShowing(false);
+      }
     };
     const limit = setTimeout(() => {
       if (open) {
-        end();
+        open = false;
         setFailed(true);
       }
-      unhush();
+      free();
     }, AD_SHOW_LIMIT_MS);
     let closed: Promise<void> | undefined;
     const done = (r: AdResult): void => {
-      // The sound comes back once the ad is off the screen (its end card may outlive the reward).
+      // The placements and the sound come back once the ad is off the screen (its end card may outlive the reward).
       const back = (): void => {
         clearTimeout(limit);
-        unhush();
+        free();
       };
       void (closed ?? Promise.resolve()).then(back, back);
       if (open) {
-        end();
+        open = false;
         if (r === 'failed') setFailed(true);
       } else if (r === 'rewarded') setFailed(false); // Timed out, then paid: the reward after all.
       // Late or not, a `rewarded` show grants once: its promise settles once.

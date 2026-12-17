@@ -461,6 +461,35 @@ describe('AdMobAds: a reward only on the SDK reward callback of this show', () =
     expect(ads.idle()).toBe(true);
   });
 
+  it('a past show’s close timer never frees the next show’s ad still on screen', async () => {
+    // Each wait is its own: the first show's CLOSE_WAIT_MS fires while the second ad is up.
+    const pending: (() => void)[] = [];
+    const wait = (ms: number): Promise<void> =>
+      new Promise<void>((go) => {
+        if (ms === CLOSE_WAIT_MS) pending.push(go);
+      });
+    const fake = fakePlugin({ show: 'reward' });
+    const ads = await loaded(fake, { wait });
+    expect(await ads.showRewarded('gift')).toBe('rewarded');
+    fake.emit(DISMISSED_EVENT); // The first ad closed; its timer is still pending.
+    ads.prepare();
+    await settle();
+    const second = ads.showRewarded('gift');
+    let closed = false;
+    void second.closed?.then(() => {
+      closed = true;
+    });
+    expect(await second).toBe('rewarded');
+    pending[0]?.(); // The first show's stale timer.
+    await settle();
+    expect(ads.idle()).toBe(false);
+    expect(closed).toBe(false);
+    fake.emit(DISMISSED_EVENT);
+    await settle();
+    expect(ads.idle()).toBe(true);
+    expect(closed).toBe(true);
+  });
+
   it('a dismissal that never comes frees the adapter after CLOSE_WAIT_MS', async () => {
     const t = timers();
     const fake = fakePlugin({ show: 'reward' });

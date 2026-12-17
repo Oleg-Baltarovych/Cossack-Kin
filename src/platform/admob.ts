@@ -88,6 +88,8 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
   const earned = (): boolean => rewarded;
   let onReward: (() => void) | null = null;
   let onClosed: (() => void) | null = null;
+  /** Shows that reached `closing`: the current one's close is the last. */
+  let shows = 0;
   const subscribers = new Set<() => void>();
   const set = (p: typeof phase): void => {
     phase = p;
@@ -156,8 +158,10 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
       return;
     }
     set('closing');
+    // This show's own close: a past show's late timer never frees the next ad still on screen.
+    const token = ++shows;
     const done = (): void => {
-      if (phase === 'closing') {
+      if (phase === 'closing' && token === shows) {
         onClosed = null;
         set('idle');
       }

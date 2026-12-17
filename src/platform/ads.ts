@@ -12,6 +12,7 @@ export type AdResult = 'rewarded' | 'dismissed' | 'failed';
  * A show: its result, and — when the ad may outlive it — `closed`, settled once no ad is on screen (AdMob 8.5.x resolves
  * at the reward while the ad's end card is still up; M7-11: the sound's hush waits for it). Absent: nothing to wait for.
  * On the promise, not a method of the service: the start's forwarding wrapper (`deferredAds`) passes it through as is.
+ * Read it from the show itself: a chained `.then(…)` (or `await`) is a new promise without it.
  */
 export type AdShow = Promise<AdResult> & { readonly closed?: Promise<void> };
 

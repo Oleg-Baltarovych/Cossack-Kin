@@ -443,6 +443,81 @@ describe('the ad hush (M7-11, SPEC §7.4)', () => {
     stop();
   });
 
+  it('the result came but the ad never closes: busy and hushed until AD_SHOW_LIMIT_MS, then free', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds();
+    const show = scripted(ads);
+    const store = mount(
+      daily(),
+      ads,
+      <>
+        <CalendarPage />
+        <ShopPage />
+      </>,
+    );
+    const before = store.getState().currencies.pysanky;
+    const button = await doubleButton();
+    // Another placement shows the busy flag (the calendar's own ×2 is gone once granted).
+    const gift = document.querySelector<HTMLButtonElement>('button[data-ad="gift"]');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(button);
+    await act(async () => {
+      show.finish('rewarded');
+      await flush();
+    });
+    expect(store.getState().currencies.pysanky - before).toBe(2 * CALENDAR.pysanky[0]); // Granted at the reward.
+    act(() => {
+      vi.advanceTimersByTime(AD_SHOW_LIMIT_MS - 1);
+    });
+    expect(heard).toEqual([true]);
+    expect(gift?.getAttribute('aria-busy')).toBe('true'); // The ad is still up: no second show.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(heard).toEqual([true, false]);
+    expect(gift?.getAttribute('aria-busy')).toBeNull();
+    expect(screen.queryByText('Реклама недоступна, спробуй пізніше')).toBeNull(); // It paid: no failure said.
+    expect(store.getState().stats.adsRewarded).toBe(1);
+    stop();
+  });
+
+  it('a timed-out show’s late result never frees a newer show', async () => {
+    const ads = fakeAds();
+    const first = scripted(ads);
+    mount(
+      daily(),
+      ads,
+      <>
+        <CalendarPage />
+        <ShopPage />
+      </>,
+    );
+    const button = await doubleButton();
+    const gift = document.querySelector<HTMLButtonElement>('button[data-ad="gift"]');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(button);
+    act(() => {
+      vi.advanceTimersByTime(AD_SHOW_LIMIT_MS);
+    });
+    expect(gift?.disabled).toBe(false);
+    const second = scripted(ads);
+    if (gift) fireEvent.click(gift);
+    expect(ads.show).toHaveBeenCalledTimes(2);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    await act(async () => {
+      first.finish('dismissed');
+      first.close();
+      await flush();
+    });
+    expect(button.getAttribute('aria-busy')).toBe('true'); // Still the gift's ad on screen.
+    await act(async () => {
+      second.finish('rewarded');
+      second.close();
+      await flush();
+    });
+    expect(button.getAttribute('aria-busy')).toBeNull();
+  });
+
   it('a stale placement (no ad ready by the click): no hush, the show fails', async () => {
     const { heard, stop } = listen();
     let ready = true;
