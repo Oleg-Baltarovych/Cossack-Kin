@@ -1,6 +1,7 @@
 // Every audio number lives here (ADR 025, SPEC §7): mix, ramps, note cache, reverb, percussion. Not `src/content/` —
 // this is not balance, and the module belongs to the lazy `audio` chunk (start code never imports `src/audio/`).
 // Data only: no Web Audio, no DOM, so the pure `dsp/` code and its Node tests read the same numbers.
+import type { GameEvent } from '../core/events.ts';
 import type { Instrument, Live, Plucked } from './song.ts';
 
 /** −60 dB as a natural-log amplitude ratio: exp(−T60_LN · t / T60) is 10⁻³ at t = T60 (a definition, not a tuning). */
@@ -471,3 +472,371 @@ export const AMBIENCE_VOICE = {
   /** A maker's first (cold) piece is estimated at least this (ms): Node's cold piece ≤ 0.18 ms × 4 (CDP throttle) + margin. */
   coldPieceMs: 1,
 } as const;
+
+/**
+ * The SFX (M7-10, SPEC §7.3): fourteen short sounds synthesized into buffers at the context's rate (`dsp/sfx.ts`), made
+ * in idle slices, played on the `sfx` bus (the «Звуки» slider). Their onsets are not masked by the render's click gate:
+ * each sound is shaped (sin² attacks, partials well under `CLICK.hpHz`, noise low-passed) so the gate sees it whole.
+ */
+export const SFX = {
+  /** «Макс» and ×10/×25 (`BUY_MODES`): a purchase of this many levels or more is one `buy_max`, not a `buy`. */
+  maxStep: 10,
+  /** SPEC §7.3: at most this many identical sounds at once; a new one past it fades out the oldest. */
+  maxSame: 3,
+  /** The oldest voice's fade when a new one takes its place (≥ `MIX.minRampMs`), then its source stops after the margin. */
+  stealMs: 40,
+  stopMarginMs: 30,
+  /** Seeded pitch variation of the varied sounds (cents either way): no «machine gun» on fast taps. */
+  detuneCents: 40,
+  seed: 0x736678,
+  /** A cue is placed this far ahead of the audio clock (ms), like the music's first note. */
+  leadMs: 30,
+  /**
+   * The bank is made once the sfx bus first sounds, after the song's opening is made (the music starts first) — or this
+   * long after the start if no song plays (s). Cues before the bank is made are silent (not queued).
+   */
+  bankWaitSec: 10,
+  /** SPEC §7.3 / Q6: `ui_click` at most once per this long (ms). */
+  clickGapMs: 60,
+  /**
+   * The builders' knock (`build_hammer`): panned by its place in the view (± `knockPan` at the view's edges); off screen
+   * it fades to `knockFar` of its level at one view width out, and is not played past that.
+   */
+  knockPan: 0.8,
+  knockFar: 0.25,
+  /** Samples per piece of the bank's work (`slicer.ts`, as the ambience's). */
+  pieceSamples: 256,
+} as const;
+
+/** Each sound's level on the `sfx` bus (its buffer peaks at `SFX_VOICE.peak`). */
+export const SFX_LEVEL = {
+  tap_coin: 0.32,
+  buy: 0.42,
+  buy_max: 0.45,
+  tier_up: 0.42,
+  build_hammer: 0.3,
+  raid_start: 0.45,
+  raid_return: 0.42,
+  chest_open: 0.45,
+  glory_gain: 0.36,
+  stork_call: 0.35,
+  ad_reward: 0.36,
+  ui_click: 0.22,
+  ui_error: 0.34,
+  notification: 0.3,
+} as const satisfies Record<SfxId, number>;
+
+/** The sounds whose pitch varies per play (percussive ones; the tuned calls and chimes stay in tune with the music). */
+export const SFX_VARIED: readonly SfxId[] = [
+  'tap_coin',
+  'buy',
+  'buy_max',
+  'build_hammer',
+  'chest_open',
+  'stork_call',
+  'ui_click',
+];
+
+/** SPEC §7.3: the fourteen sounds, a typed union. */
+export const SFX_IDS = [
+  'tap_coin',
+  'buy',
+  'buy_max',
+  'tier_up',
+  'build_hammer',
+  'raid_start',
+  'raid_return',
+  'chest_open',
+  'glory_gain',
+  'stork_call',
+  'ad_reward',
+  'ui_click',
+  'ui_error',
+  'notification',
+] as const;
+export type SfxId = (typeof SFX_IDS)[number];
+
+/**
+ * A store event's sound (`cues.ts` `cuesOf`): `player` — only from the player's own batch; `ui` — the UI plays it at its
+ * own moment (the raid chest's lid: `CHEST_OPEN_EVENT`), the batch only counts as one with a sound of its own.
+ */
+export interface SfxRule {
+  readonly id: SfxId;
+  readonly player?: boolean;
+  readonly ui?: boolean;
+}
+
+/**
+ * The chest window's lid opens (`ui/chestOpen.ts`, the lazy `RaidChest` chunk, dispatches it on `document`): a copy of
+ * the name, not an import (a test keeps the two equal) — the audio chunk imports nothing of the UI's.
+ */
+export const CHEST_OPEN_EVENT = 'ck:chest-open';
+
+/**
+ * SPEC §7.3 (plan M7-10): which store event sounds which SFX. A purchase of `SFX.maxStep` levels or more is `buy_max`
+ * (`cuesOf`). A raid back from time sounds (not from an absence: those batches are silent); `notification` is a quest
+ * done (M7-01); `stork_call` has no event until the stork (M6).
+ */
+export const SFX_OF = {
+  Tapped: { id: 'tap_coin' },
+  BuildingUpgraded: { id: 'buy', player: true },
+  SichUpgraded: { id: 'buy', player: true },
+  TierReached: { id: 'tier_up' },
+  RaidStarted: { id: 'raid_start' },
+  RaidReturned: { id: 'raid_return' },
+  RaidClaimed: { id: 'chest_open', ui: true },
+  TributeClaimed: { id: 'glory_gain' },
+  QuestClaimed: { id: 'glory_gain' },
+  AdRewarded: { id: 'ad_reward' },
+  ActionRejected: { id: 'ui_error', player: true },
+  QuestCompleted: { id: 'notification' },
+} as const satisfies Partial<Record<GameEvent['type'], SfxRule>>;
+
+/**
+ * One layer of a synthesized sound (`dsp/sfx.ts`); `at` and every length in ms, levels relative (the sound is scaled
+ * to `SFX_VOICE.peak`). Every layer starts and ends at 0 through sin² edges — the sound is its own envelope.
+ * - `ring`: struck partials `[× hz, level, T60 ms]` (a coin, a bell, a wooden tick);
+ * - `horn`: the surma — `harmonics` of `hz`, the upper ones (2nd up) growing from `1 − bright` to full over `brightMs`
+ *   (brass «opens»), a vibrato after `vibratoDelayMs`, held `ms` then released over `releaseMs`;
+ * - `thump`: a sine falling from `fromHz` to `toHz` (time constant `dropMs`) under a T60 `decayMs` (a drum's body, a
+ *   wooden knock);
+ * - `noise`: seeded noise through a 4th-order lowpass at `lowpassHz` under a T60 `decayMs` (a drum's skin, a hammer's
+ *   bite, a purse).
+ */
+export type SfxLayer =
+  | {
+      readonly kind: 'ring';
+      readonly at: number;
+      readonly hz: number;
+      readonly ms: number;
+      readonly amp: number;
+      readonly attackMs: number;
+      readonly partials: readonly (readonly [ratio: number, level: number, t60Ms: number])[];
+    }
+  | {
+      readonly kind: 'horn';
+      readonly at: number;
+      readonly hz: number;
+      readonly ms: number;
+      readonly amp: number;
+      readonly attackMs: number;
+      readonly releaseMs: number;
+      readonly harmonics: readonly number[];
+      readonly bright: number;
+      readonly brightMs: number;
+      readonly vibratoHz: number;
+      readonly vibratoCents: number;
+      readonly vibratoDelayMs: number;
+    }
+  | {
+      readonly kind: 'thump';
+      readonly at: number;
+      readonly fromHz: number;
+      readonly toHz: number;
+      readonly dropMs: number;
+      readonly ms: number;
+      readonly decayMs: number;
+      readonly amp: number;
+      readonly attackMs: number;
+    }
+  | {
+      readonly kind: 'noise';
+      readonly at: number;
+      readonly ms: number;
+      readonly decayMs: number;
+      readonly lowpassHz: number;
+      readonly amp: number;
+      readonly attackMs: number;
+    };
+
+/** Partials of a struck coin (inharmonic, the highest ≈ 2.4 × — under 6 kHz for the brightest coin). */
+const COIN = [
+  [1, 1, 170],
+  [1.52, 0.45, 120],
+  [2.41, 0.22, 70],
+] as const;
+/** A small bell (octave and a sharp twelfth, slow fundamental). */
+const BELL = [
+  [1, 1, 900],
+  [2, 0.32, 500],
+  [2.76, 0.12, 260],
+] as const;
+/** The surma: a bright-ish brass spectrum (6 harmonics: the A5's top one ≈ 5.3 kHz). */
+const SURMA = [1, 0.62, 0.42, 0.26, 0.14, 0.07] as const;
+
+const coin = (at: number, hz: number, amp = 1, ms = 240): SfxLayer => ({
+  kind: 'ring',
+  at,
+  hz,
+  ms,
+  amp,
+  attackMs: 2,
+  partials: COIN,
+});
+const bell = (at: number, hz: number, amp = 1, ms = 900): SfxLayer => ({
+  kind: 'ring',
+  at,
+  hz,
+  ms,
+  amp,
+  attackMs: 3,
+  partials: BELL,
+});
+const surma = (at: number, hz: number, ms: number, amp = 1, harmonics: readonly number[] = SURMA): SfxLayer => ({
+  kind: 'horn',
+  at,
+  hz,
+  ms,
+  amp,
+  attackMs: 35,
+  releaseMs: 140,
+  harmonics,
+  bright: 0.6,
+  brightMs: 120,
+  vibratoHz: 5.5,
+  vibratoCents: 10,
+  vibratoDelayMs: 200,
+});
+/** A bubon hit: the body + the skin (low-passed: its burst would read as a click above `CLICK.hpHz`). */
+const drum = (at: number, amp = 1): readonly SfxLayer[] => [
+  { kind: 'thump', at, fromHz: 150, toHz: 78, dropMs: 50, ms: 380, decayMs: 300, amp: 0.9 * amp, attackMs: 2 },
+  { kind: 'noise', at, ms: 160, decayMs: 120, lowpassHz: 1_800, amp: 0.45 * amp, attackMs: 1.5 },
+];
+/** A wooden knock (the stork's bill, the hammer's bite at a higher pitch). */
+const knock = (at: number, hz: number, amp = 1): readonly SfxLayer[] => [
+  { kind: 'thump', at, fromHz: hz * 1.5, toHz: hz, dropMs: 8, ms: 40, decayMs: 26, amp, attackMs: 1 },
+  { kind: 'noise', at, ms: 22, decayMs: 14, lowpassHz: 3_000, amp: 0.35 * amp, attackMs: 0.8 },
+];
+
+/** Notes (Hz): the fanfares sit in D major / D dorian — the Khortytsia theme's tonic — and under E aeolian's fifth. */
+const A4 = 440;
+const D5 = 587.33;
+const FS5 = 739.99;
+const A5 = 880;
+
+/** The sounds' recipes (first by ear on the render; the owner's listening in M7-14 tunes them). */
+export const SFX_VOICE = {
+  /** A sound's peak after scaling (|x|), and its quiet tail at the end (ms). */
+  peak: 0.9,
+  tailMs: 20,
+  layers: {
+    tap_coin: [coin(0, 2_150)],
+    buy: [
+      { kind: 'thump', at: 0, fromHz: 700, toHz: 420, dropMs: 20, ms: 110, decayMs: 70, amp: 0.7, attackMs: 1.5 },
+      coin(35, 1_750, 0.9),
+      coin(85, 2_300, 0.6),
+    ],
+    buy_max: [
+      { kind: 'thump', at: 0, fromHz: 500, toHz: 300, dropMs: 30, ms: 160, decayMs: 110, amp: 0.7, attackMs: 1.5 },
+      { kind: 'noise', at: 20, ms: 360, decayMs: 300, lowpassHz: 3_000, amp: 0.12, attackMs: 8 },
+      coin(0, 1_700, 0.9),
+      coin(45, 2_200, 0.75),
+      coin(95, 1_950, 0.7),
+      coin(150, 2_450, 0.65),
+      coin(210, 2_100, 0.55),
+      coin(280, 2_600, 0.5, 320),
+    ],
+    tier_up: [
+      ...drum(0),
+      surma(0, A4, 130),
+      surma(160, D5, 130),
+      surma(320, FS5, 130),
+      ...drum(480, 1.1),
+      surma(480, A5, 900),
+      surma(480, D5, 900, 0.45),
+    ],
+    build_hammer: [
+      { kind: 'thump', at: 0, fromHz: 260, toHz: 150, dropMs: 12, ms: 120, decayMs: 80, amp: 0.9, attackMs: 1 },
+      { kind: 'noise', at: 0, ms: 50, decayMs: 35, lowpassHz: 2_500, amp: 0.35, attackMs: 0.8 },
+      {
+        kind: 'ring',
+        at: 0,
+        hz: 820,
+        ms: 90,
+        amp: 0.25,
+        attackMs: 1,
+        partials: [
+          [1, 1, 60],
+          [2.4, 0.4, 40],
+        ],
+      },
+    ],
+    raid_start: [...drum(0, 0.8), ...drum(180, 0.9), ...drum(360, 1.1), surma(420, D5, 180), surma(640, A5, 700)],
+    raid_return: [
+      surma(0, A5, 200, 0.8, [1, 0.5, 0.25, 0.1]),
+      surma(260, FS5, 200, 0.8, [1, 0.5, 0.25, 0.1]),
+      surma(520, D5, 650, 0.85, [1, 0.5, 0.25, 0.1]),
+      ...drum(520, 0.6),
+    ],
+    chest_open: [
+      { kind: 'thump', at: 0, fromHz: 190, toHz: 120, dropMs: 25, ms: 160, decayMs: 120, amp: 0.8, attackMs: 2 },
+      { kind: 'noise', at: 0, ms: 90, decayMs: 70, lowpassHz: 1_500, amp: 0.25, attackMs: 2 },
+      coin(80, 1_900, 0.6),
+      coin(140, 2_250, 0.6),
+      coin(200, 2_550, 0.55),
+      bell(260, 1_174.66, 0.5, 600),
+    ],
+    glory_gain: [bell(0, D5, 0.8), bell(90, FS5, 0.8), bell(180, A5, 0.8), bell(270, 1_174.66, 0.5, 700)],
+    stork_call: [
+      ...knock(0, 1_100),
+      ...knock(60, 950, 0.9),
+      ...knock(115, 1_100, 0.9),
+      ...knock(165, 950, 0.85),
+      ...knock(212, 1_100, 0.85),
+      ...knock(256, 950, 0.8),
+      ...knock(298, 1_100, 0.75),
+      ...knock(338, 950, 0.7),
+      ...knock(376, 1_100, 0.6),
+      ...knock(412, 950, 0.5),
+    ],
+    ad_reward: [bell(0, 783.99, 0.8), bell(160, 1_174.66, 0.8), coin(300, 2_350, 0.35, 300)],
+    ui_click: [
+      { kind: 'thump', at: 0, fromHz: 2_200, toHz: 1_500, dropMs: 4, ms: 30, decayMs: 18, amp: 0.6, attackMs: 0.8 },
+      {
+        kind: 'ring',
+        at: 0,
+        hz: 1_800,
+        ms: 40,
+        amp: 0.4,
+        attackMs: 1,
+        partials: [
+          [1, 1, 22],
+          [2.3, 0.3, 12],
+        ],
+      },
+    ],
+    ui_error: [
+      {
+        kind: 'ring',
+        at: 0,
+        hz: 196,
+        ms: 220,
+        amp: 1,
+        attackMs: 4,
+        partials: [
+          [1, 1, 160],
+          [2, 0.5, 100],
+          [3, 0.25, 60],
+        ],
+      },
+      {
+        kind: 'ring',
+        at: 120,
+        hz: 185,
+        ms: 240,
+        amp: 1,
+        attackMs: 4,
+        partials: [
+          [1, 1, 180],
+          [2, 0.5, 110],
+          [3, 0.25, 70],
+        ],
+      },
+    ],
+    notification: [bell(0, A5, 0.7, 700), bell(180, 659.26, 0.7, 700)],
+  },
+} as const satisfies {
+  readonly peak: number;
+  readonly tailMs: number;
+  readonly layers: Record<SfxId, readonly SfxLayer[]>;
+};

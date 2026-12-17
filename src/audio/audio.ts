@@ -5,10 +5,15 @@
 // loads its song chunk, waits for the note cache to make the opening's plucked buffers in idle slices, and crossfades
 // to another theme or variant on a bar line when the scene changes, and plays the ambience of what the camera sees
 // (M7-09) — both read the world on screen through `WorldApp.soundScene()` (`render/onScreen.ts`, a lazy import of the
-// render entry). Reads only; writes nothing anywhere. Called once per page: its listeners and timer live as long as
+// render entry) — and plays the SFX (M7-10): the store's batches (`cues.ts` `cuesOf`), the builders' knocks of the world
+// on screen (`listenCues`), `ui_click` on an enabled button with no sound of its own (Q6) and on the «Звуки» slider's
+// release, at its new level. Reads only; writes nothing anywhere. Called once per page: its listeners and timer live as long as
 // the page does.
+import type { GameStore } from '../core/store.ts';
 import type { PrefsStore } from '../ui/prefs.ts';
-import { AMBIENCE, NOTE_CACHE, SCHEDULER, SONG_LOAD, THEME } from './config.ts';
+import { AMBIENCE, NOTE_CACHE, SCHEDULER, SFX, SONG_LOAD, THEME } from './config.ts';
+import { createSfx, type Sfx } from './sfxVoices.ts';
+import { wireSfx } from './sfxWiring.ts';
 import { createDirector } from './director.ts';
 import { createAudio, followPage } from './manager.ts';
 import { moodOf } from './mood.ts';
@@ -29,6 +34,10 @@ import { createMusic, createRoom, pcmBuffer } from './voices.ts';
 const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
 
 type Prefs = Pick<PrefsStore, 'get' | 'subscribe'>;
+type Store = Pick<GameStore, 'onEvents'>;
+
+/** Dev/test: tick durations kept for the p95 (`__CK_AUDIO__.live().tickMs`). */
+const TICK_SAMPLES = 2_000;
 
 /**
  * Loads a song chunk and hands it to `use` once; returns the call for each gesture: it starts a load if none is
@@ -57,7 +66,7 @@ export function songLoader<T>(load: () => Promise<T>, use: (song: T) => void): (
 }
 
 /** The live audio and what a later gesture does: wake the context, ask again for a song that failed to load. */
-function begin(prefs: Prefs): { readonly wake: () => void } {
+function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
   const ctx = new AudioContext();
   const audio = createAudio(ctx, prefs.get());
   prefs.subscribe(() => {
@@ -95,6 +104,23 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
       },
       director.state().theme?.song,
     );
+  /** Dev/test (`__CK_AUDIO__.pin`): scene fields pinned over the world's (the perf spec's day → night). */
+  let pinned: Partial<SoundScene> | null = null;
+  /** The scene, read every `AMBIENCE.sceneEveryMs` (SPEC §7.1: 4 Hz) — the music, the ambience and the knocks share it. */
+  let scene: SoundScene | undefined;
+  // The SFX (M7-10): the bank is made once the sfx bus first sounds and the song's opening is made (`tick`); cues before
+  // it are silent. What plays them: `sfxWiring.ts`.
+  let sfx: Sfx | null = null;
+  /** Dev/test (`?sfx=idle`, the perf spec's control): no SFX bank is made and no cue plays; the other buses sound. */
+  const sfxIdle = __CK_DEBUG__ && new URLSearchParams(location.search).get('sfx') === 'idle';
+  const sfxCues = wireSfx({
+    clock: ctx,
+    active: () => audio.active('sfx'),
+    play: (id, o) => sfx?.play(id, o),
+    doc: document,
+    prefs,
+    store,
+  });
   // The world on screen (M7-09: `WorldApp.soundScene()`), through a lazy import of the render entry — loaded already
   // when a world is up, so it costs no start bytes and no fetch; a failed import is asked again on a later gesture.
   let sceneOf: () => SoundScene | undefined = () => undefined;
@@ -102,13 +128,13 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
     () => import('../render/index.ts'),
     (m) => {
       sceneOf = m.soundSceneOnScreen;
+      // The builders' knocks of the world on screen, placed in the view the scene last showed (M7-10).
+      m.listenCues((c) => {
+        sfxCues.knock(c.x, scene);
+      });
     },
   );
   world();
-  /** Dev/test (`__CK_AUDIO__.pin`): scene fields pinned over the world's (the perf spec's day → night). */
-  let pinned: Partial<SoundScene> | null = null;
-  /** The scene, read every `AMBIENCE.sceneEveryMs` (SPEC §7.1: 4 Hz) — the music and the ambience share it. */
-  let scene: SoundScene | undefined;
   const read = (): void => {
     const s = sceneOf();
     scene = __CK_DEBUG__ && s && pinned ? { ...s, ...pinned } : s;
@@ -133,8 +159,9 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
   const ambience = createAmbience(ctx, audio.bus('ambience'));
   const every = Math.max(1, Math.round(AMBIENCE.sceneEveryMs / SCHEDULER.intervalMs));
   let ticks = 0;
-  /** Dev/test: the ticks' main-thread ms since the start or the last `resetTicks()`. */
-  const tickMs = { sum: 0, n: 0, max: 0 };
+  /** Dev/test: the ticks' main-thread ms since the start or the last `resetTicks()` (the last `TICK_SAMPLES` kept). */
+  const tickMs = { sum: 0, n: 0, max: 0, samples: [] as number[] };
+  const startedAt = ctx.currentTime;
   const run = (): void => {
     if (ticks++ % every === 0) {
       read();
@@ -143,6 +170,14 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
     }
     director.tick();
     if (ctx.state === 'running') ambience.tick();
+    // The SFX bank: on the first sounding sfx bus, after the music's opening (its buffers first), or without music.
+    if (
+      !sfx &&
+      !sfxIdle &&
+      audio.active('sfx') &&
+      (director.state().playing || !audio.active('music') || ctx.currentTime - startedAt > SFX.bankWaitSec)
+    )
+      sfx = createSfx(ctx, audio.bus('sfx'));
   };
   const tick = __CK_DEBUG__
     ? (): void => {
@@ -152,6 +187,7 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
         tickMs.sum += ms;
         tickMs.n += 1;
         tickMs.max = Math.max(tickMs.max, ms);
+        if (tickMs.samples.push(ms) > TICK_SAMPLES) tickMs.samples.shift();
       }
     : run;
   setInterval(tick, SCHEDULER.intervalMs);
@@ -170,15 +206,20 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
             playing,
             scene: scene ? { land: scene.land, minutes: scene.minutes, weather: scene.weather } : null,
             ambience: ambience.live(),
-            tickMs: { mean: tickMs.n > 0 ? tickMs.sum / tickMs.n : 0, max: tickMs.max },
+            tickMs: {
+              mean: tickMs.n > 0 ? tickMs.sum / tickMs.n : 0,
+              max: tickMs.max,
+              p95: [...tickMs.samples].sort((a, b) => a - b)[Math.floor(tickMs.samples.length * 0.95)] ?? 0,
+            },
             bankSliceMs: ambience.longestSliceMs(),
+            sfx: { ready: sfx?.ready() ?? false, bytes: sfx?.bytes() ?? 0, sliceMs: sfx?.longestSliceMs() ?? 0 },
           };
         },
         (p) => {
           pinned = p;
         },
         () => {
-          Object.assign(tickMs, { sum: 0, n: 0, max: 0 });
+          Object.assign(tickMs, { sum: 0, n: 0, max: 0, samples: [] });
         },
       );
     });
@@ -191,9 +232,16 @@ function begin(prefs: Prefs): { readonly wake: () => void } {
   };
 }
 
-/** Starts the sound now, or — if the device refused a context — on a later gesture. No Web Audio: silent. */
-export function startAudio({ prefs }: { readonly prefs: Prefs }): void {
-  if (typeof AudioContext === 'undefined') return;
+/** `startAudio` ran: the page has its one context (a second call — a remount — changes nothing). */
+let started = false;
+
+/**
+ * Starts the sound now, or — if the device refused a context — on a later gesture. No Web Audio: silent. Once per page:
+ * App's game is made once (`main.tsx`), but a remount (StrictMode, HMR) must never make a second context.
+ */
+export function startAudio(prefs: Prefs, store: Store): void {
+  if (started || typeof AudioContext === 'undefined') return;
+  started = true;
   let audio: { readonly wake: () => void } | null = null;
   const gesture = (): void => {
     if (audio) {
@@ -201,7 +249,7 @@ export function startAudio({ prefs }: { readonly prefs: Prefs }): void {
       return;
     }
     try {
-      audio = begin(prefs);
+      audio = begin(prefs, store);
     } catch (error) {
       // `new AudioContext()` can throw (too many contexts, no output device): the next gesture tries again.
       console.error('audio failed to start', error);

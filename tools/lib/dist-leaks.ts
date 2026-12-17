@@ -199,8 +199,11 @@ export function audioInStart(text: string): string[] {
  * M7-09: 30 426 B — the ambience: the mix (`ambience.ts`), seven layers' voices (noise chains, the grain scheduler),
  * the grain synthesis (`dsp/grains.ts`), the scene from `soundScene()` (lazy render import, the night band; `scene.ts`
  * removed); review: 31 492 B (the slicer with cold makers, revived chains, hysteresis, the grains' numbers in config).
+ * M7-10: 40 296 B — the SFX: `cuesOf` and the `SFX_OF` table, the pool, the fourteen recipes (`SFX_VOICE`, ≈ 2.5 KB) and
+ * their synthesis (`dsp/sfx.ts`), the player (`sfxVoices.ts`), the knock cue, `ui_click`; review: 40 870 B (the wiring
+ * as its own module, the chest's lid event, the bank made lazily, `startAudio` once per page).
  */
-export const AUDIO_CHUNK_CEILING_BYTES = 33_492;
+export const AUDIO_CHUNK_CEILING_BYTES = 42_870;
 
 /** The audio chunk among dist-relative `files`: exactly one, within its ceiling. */
 export function checkAudioChunk(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {

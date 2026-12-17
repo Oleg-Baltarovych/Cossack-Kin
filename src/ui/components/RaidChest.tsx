@@ -23,6 +23,7 @@ import { useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import type { StartIconId } from '../icons.ts';
 import { lessMotion } from '../motion.ts';
+import { chestOpened } from '../chestOpen.ts';
 import { chestItems, revealTimes, type ChestClaim, type ChestItem, type ChestWindow } from '../raidReveal.ts';
 import { lootText, raidWhere } from '../raidLines.ts';
 import { grantedText } from '../rewards.ts';
@@ -134,6 +135,10 @@ export function RaidChest({ chest, onClose }: RaidChestProps) {
       for (const x of timers) clearTimeout(x);
     };
   }, [still, times]);
+  // The lid's moment is the sound's (`chest_open`, M7-10): once per window, whenever it opens.
+  useEffect(() => {
+    if (open) chestOpened();
+  }, [open]);
   const showAll = useCallback(() => {
     setOpen(true);
     setShown(items.length);

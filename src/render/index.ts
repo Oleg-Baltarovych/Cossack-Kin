@@ -9,9 +9,9 @@ import { buildWorld } from './world.ts';
 
 export type { WorldApp, WorldTap } from './App.ts';
 export type { GameView, TiersOf, VariantsOf, VisitorsOf } from './bridge.ts';
-export type { SoundScene } from './scene.ts';
-// The audio chunk imports this entry lazily for the world on screen (M7-09: 0 start bytes).
-export { soundSceneOnScreen } from './onScreen.ts';
+export type { SoundScene, WorldCue } from './scene.ts';
+// The audio chunk imports this entry lazily for the world on screen (M7-09: 0 start bytes) and its cues (M7-10).
+export { listenCues, soundSceneOnScreen } from './onScreen.ts';
 
 /**
  * Creates the world app inside `host`. Dev/test builds read debug URL params and install the debug

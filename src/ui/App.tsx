@@ -74,23 +74,26 @@ export function App({ game }: { game: Game }) {
 
   // The loop runs while the page is visible; pausing it (hidden, pagehide) saves. «Загін повернувся» is replanned after
   // a raid starts, a claim, a replaced state, a language change and each resume (M3-16; shown from M6/M9).
-  // One pulse per purchase or claim of the player's (UI-04, Q10), while the device pref allows it.
+  // One pulse per purchase or claim of the player's (UI-04, Q10), while the device pref allows it. Sound (ADR 025): the
+  // `audio` chunk loads on the first gesture, if a slider is above 0; it reads the prefs and the store's batches (SFX,
+  // M7-10) — one effect with the vibration (fewer start bytes, M7 Δ ≤ 400 B). `game` is made once per page
+  // (`main.tsx`), so this runs once; a remount still makes one context (`startAudio` is once per page).
+  // Dev/test: `?audio=off|on`.
   useEffect(() => {
     const prefs = appPrefs();
-    return startHaptics(
+    const stopHaptics = startHaptics(
       game.store,
       webHaptics(navigator, () => prefs.get().vibration),
     );
-  }, [game]);
-
-  // Sound (ADR 025): the `audio` chunk loads on the first gesture, if a slider is above 0. Dev/test: `?audio=off|on`.
-  useEffect(
-    () =>
+    const stopAudio =
       __CK_DEBUG__ && debugModules()?.game.parseGameDebug(window.location.search, import.meta.env.MODE).audio === false
         ? undefined
-        : installAudio(appPrefs()),
-    [],
-  );
+        : installAudio(prefs, game.store);
+    return () => {
+      stopHaptics();
+      stopAudio?.();
+    };
+  }, [game]);
 
   useEffect(() => {
     const alerts = startNotifications(game.store, game.notifications, ALERTS, game.now);

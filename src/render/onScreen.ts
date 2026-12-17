@@ -3,20 +3,34 @@
 // change or a land view (the new one starts before the old one is gone), so the latest shown wins and a world's
 // release clears it only while it is still the one shown.
 import { SKY_KEYS } from './atmosphere/skyKeys.ts';
-import type { SoundScene, SoundSky } from './scene.ts';
+import type { SoundScene, SoundSky, WorldCue } from './scene.ts';
 
 interface Shown {
   soundScene(): SoundScene;
+  onCue(listener: (cue: WorldCue) => void): () => void;
 }
 
 let shown: Shown | null = null;
+let cueListener: ((cue: WorldCue) => void) | null = null;
 
-/** Puts `world` on screen for the sound; the returned release clears it unless a later world took its place. */
+/**
+ * Puts `world` on screen for the sound; the returned release clears it unless a later world took its place. Its cues
+ * (M7-10: the builders' knocks) reach the sound only while it is the world shown.
+ */
 export function showWorld(world: Shown): () => void {
   shown = world;
+  const off = world.onCue((cue) => {
+    if (shown === world) cueListener?.(cue);
+  });
   return () => {
+    off();
     if (shown === world) shown = null;
   };
+}
+
+/** The sound's one listener to the cues of the world on screen (M7-10; null: none). */
+export function listenCues(listener: ((cue: WorldCue) => void) | null): void {
+  cueListener = listener;
 }
 
 /** The scene of the world on screen; undefined before a world is up or between two worlds. */
