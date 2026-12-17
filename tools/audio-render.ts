@@ -1,4 +1,4 @@
-// `pnpm audio:render [--check] [--build] [--song <id>] [--sfx] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
+// `pnpm audio:render [--check] [--build] [--ci] [--song <id>] [--sfx] [--tag <name>]` (plan M7-05, AC 4–5): renders each theme (or the
 // one `--song` names: `khortytsia`, `velykyi-luh`) by day and by night, and the theme switches (M7-08: each theme's
 // day → night and night → day; without `--song` also land 1 → land 2 and back) — the live director's crossfade on a
 // bar line, the variant's after the night hysteresis — through the real audio graph in Chromium's
@@ -16,6 +16,9 @@
 // SFX (M7-10): `sfx-<id>[-<tag>].wav` (each sound alone, no music) and `sfx-burst[-<tag>].wav` (the worst burst over the
 // Khortytsia day theme: 10 taps in 100 ms, «Макс» with its tier fanfare, quick taps, knocks, a raid back and its chest),
 // gated alike — their onsets unmasked.
+// `--ci` (M7-12) renders only the subset the CI job runs (`CI_RENDERS`: one theme's loop, one switch, one ambience scene,
+// the SFX burst — every gate once; ≈ a minute of render work, the full set is ≈ 7 min); the WAVs differ by ±1 LSB run to
+// run, so the gate reads only the metrics.
 // `--check` fails on peak > `LEVELS.maxPeakDbfs`, DC > `LEVELS.maxDc`, or a click above `CLICK.maxStep` (full render,
 // seam, stem).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -190,6 +193,27 @@ const nameOf = (r: RenderRequest): string =>
   names.get(r) ?? (r.to ? `switch-${r.song}-${r.variant}-to-${r.to.song}-${r.to.variant}` : `${r.song}-${r.variant}`);
 if (args.has('--sfx')) RENDERS.splice(0, RENDERS.length, ...RENDERS.filter((r) => r.sfx !== undefined));
 
+/**
+ * The CI subset (M7-12): every gate on at least one render — peak, DC, click and loop seam on a theme's whole loop
+ * (the night variant: the quieter, slower one), the crossfade's bar line on a switch, the rain (the noisiest ambience
+ * chains: the gust ramps clicked once), the SFX onsets unmasked on the burst; each with its unmasked stem.
+ */
+const CI_RENDERS: readonly string[] = [
+  'velykyi-luh-night',
+  'switch-khortytsia-day-to-khortytsia-night',
+  'ambience-rain',
+  'sfx-burst',
+];
+if (args.has('--ci')) {
+  if (only !== undefined || args.has('--sfx')) throw new Error('--ci takes no --song or --sfx');
+  const want = new Set(CI_RENDERS);
+  const kept = RENDERS.filter((r) => want.has(nameOf(r)));
+  // A renamed render must not leave the gate empty.
+  if (kept.length !== want.size)
+    throw new Error(`--ci: expected ${CI_RENDERS.join(', ')}; found ${kept.map(nameOf).join(', ')}`);
+  RENDERS.splice(0, RENDERS.length, ...kept);
+}
+
 const check = args.has('--check');
 const tagAt = argv.indexOf('--tag');
 const tag = tagAt >= 0 ? argv[tagAt + 1] : undefined;
@@ -310,45 +334,11 @@ async function main(): Promise<number> {
     const switches: string[] = [];
     const ambience: string[] = [];
     const problems: string[] = [];
-    for (const req of RENDERS) {
-      const res = await run(req);
-      const stem = await run({ ...req, stem: true });
-      const name = nameOf(req);
-      const bytes = Buffer.from(res.wav, 'base64');
-      writeFileSync(join(dir, `${name}${suffix}.wav`), bytes);
-      const m = res.metrics;
-      const s = stem.metrics;
-      rows.push(
-        `| ${name} | ${fmt(res.sec, 1)} | ${fmt(res.loopSec, 2)} | ${fmt(m.peakDbfs)} | ${fmt(m.rmsDbfs)} | ${exp(m.dc)} | ${exp(m.click.max)} @ ${fmt(m.click.atSec, 3)} s | ${(m.masked * 100).toFixed(1)} % | ${exp(m.seam.max)} @ ${fmt(m.seam.atSec, 3)} s | ${exp(m.raw.max)} @ ${fmt(m.raw.atSec, 3)} s | ${String(Math.round(res.cacheBytes / 1024))} | ${String(Math.round(res.renderMs))} | \`${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}\` |`,
-      );
-      stems.push(
-        `| ${name} | ${fmt(s.peakDbfs)} | ${exp(s.dc)} | ${exp(s.click.max)} @ ${fmt(s.click.atSec, 3)} s | ${exp(s.seam.max)} @ ${fmt(s.seam.atSec, 3)} s |`,
-      );
-      sweeps.push(`| ${name} | ${res.maskSweep.map((w) => exp(w.click)).join(' | ')} |`);
-      if (res.ambienceLive)
-        ambience.push(
-          `| ${name} | ${String(res.ambienceLive.chains)} | ${String(res.ambienceLive.grains)} | ${String(Math.round(res.metrics.masked * 1000) / 10)} % |`,
-        );
-      if (req.to) {
-        const c = res.crossfade;
-        if (c === null) problems.push(`${name}: no crossfade in the render`);
-        else switches.push(`| ${name} | ${fmt(req.to.atSec, 1)} | ${fmt(c.at, 3)} | ${fmt(c.end, 3)} |`);
-      }
-      if (m.peakDbfs > LEVELS.maxPeakDbfs)
-        problems.push(`${name}: peak ${fmt(m.peakDbfs)} dBFS > ${String(LEVELS.maxPeakDbfs)}`);
-      if (m.dc > LEVELS.maxDc) problems.push(`${name}: DC ${exp(m.dc)} > ${String(LEVELS.maxDc)}`);
-      for (const [what, c] of [
-        ['click', m.click],
-        ['seam click', m.seam],
-        ['stem click', s.click],
-      ] as const)
-        if (c.max > CLICK.maxStep)
-          problems.push(`${name}: ${what} ${exp(c.max)} at ${fmt(c.atSec, 3)} s > ${String(CLICK.maxStep)}`);
-    }
-    problems.push(...errors.map((e) => `page error: ${e}`));
-    writeFileSync(
-      join(dir, `report${suffix}.md`),
-      `# Audio render — ${day}${tag === undefined ? '' : ` (${tag})`}
+    /** The report as far as it got: a render that throws still leaves it (CI uploads it), the error among the problems. */
+    const writeReport = (): void => {
+      writeFileSync(
+        join(dir, `report${suffix}.md`),
+        `# Audio render — ${day}${tag === undefined ? '' : ` (${tag})`}
 
 \`pnpm audio:render\`: the real music graph (manager buses + master fade-in 3 s + limiter, voices, reverb) in
 Chromium's \`OfflineAudioContext\`, ${String(RENDER.sampleRate / 1000)} kHz, ${String(RENDER.channels)} channels, from the \`dist-test/\` build. Gates (AC 4–5):
@@ -392,7 +382,52 @@ ${sweeps.join('\n')}
 
 ${problems.length > 0 ? `**Problems:**\n${problems.map((p) => `- ${p}`).join('\n')}` : 'No problems.'}
 `,
-    );
+      );
+    };
+    try {
+      for (const req of RENDERS) {
+        const res = await run(req);
+        const stem = await run({ ...req, stem: true });
+        const name = nameOf(req);
+        const bytes = Buffer.from(res.wav, 'base64');
+        writeFileSync(join(dir, `${name}${suffix}.wav`), bytes);
+        const m = res.metrics;
+        const s = stem.metrics;
+        rows.push(
+          `| ${name} | ${fmt(res.sec, 1)} | ${fmt(res.loopSec, 2)} | ${fmt(m.peakDbfs)} | ${fmt(m.rmsDbfs)} | ${exp(m.dc)} | ${exp(m.click.max)} @ ${fmt(m.click.atSec, 3)} s | ${(m.masked * 100).toFixed(1)} % | ${exp(m.seam.max)} @ ${fmt(m.seam.atSec, 3)} s | ${exp(m.raw.max)} @ ${fmt(m.raw.atSec, 3)} s | ${String(Math.round(res.cacheBytes / 1024))} | ${String(Math.round(res.renderMs))} | \`${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}\` |`,
+        );
+        stems.push(
+          `| ${name} | ${fmt(s.peakDbfs)} | ${exp(s.dc)} | ${exp(s.click.max)} @ ${fmt(s.click.atSec, 3)} s | ${exp(s.seam.max)} @ ${fmt(s.seam.atSec, 3)} s |`,
+        );
+        sweeps.push(`| ${name} | ${res.maskSweep.map((w) => exp(w.click)).join(' | ')} |`);
+        if (res.ambienceLive)
+          ambience.push(
+            `| ${name} | ${String(res.ambienceLive.chains)} | ${String(res.ambienceLive.grains)} | ${String(Math.round(res.metrics.masked * 1000) / 10)} % |`,
+          );
+        if (req.to) {
+          const c = res.crossfade;
+          if (c === null) problems.push(`${name}: no crossfade in the render`);
+          else switches.push(`| ${name} | ${fmt(req.to.atSec, 1)} | ${fmt(c.at, 3)} | ${fmt(c.end, 3)} |`);
+        }
+        if (m.peakDbfs > LEVELS.maxPeakDbfs)
+          problems.push(`${name}: peak ${fmt(m.peakDbfs)} dBFS > ${String(LEVELS.maxPeakDbfs)}`);
+        if (m.dc > LEVELS.maxDc) problems.push(`${name}: DC ${exp(m.dc)} > ${String(LEVELS.maxDc)}`);
+        for (const [what, c] of [
+          ['click', m.click],
+          ['seam click', m.seam],
+          ['stem click', s.click],
+        ] as const)
+          if (c.max > CLICK.maxStep)
+            problems.push(`${name}: ${what} ${exp(c.max)} at ${fmt(c.atSec, 3)} s > ${String(CLICK.maxStep)}`);
+      }
+    } catch (e) {
+      problems.push(`render crashed: ${e instanceof Error ? e.message : String(e)}`);
+      problems.push(...errors.map((m) => `page error: ${m}`));
+      writeReport();
+      throw e;
+    }
+    problems.push(...errors.map((e) => `page error: ${e}`));
+    writeReport();
     console.log(rows.join('\n'));
     console.log(stems.join('\n'));
     console.log(switches.join('\n'));
