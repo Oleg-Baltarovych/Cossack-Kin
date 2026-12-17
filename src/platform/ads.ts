@@ -8,10 +8,18 @@ import type { AdRights } from '../core/systems/ads.ts';
 
 export type AdResult = 'rewarded' | 'dismissed' | 'failed';
 
+/**
+ * A show: its result, and — when the ad may outlive it — `closed`, settled once no ad is on screen (AdMob 8.5.x resolves
+ * at the reward while the ad's end card is still up; M7-11: the sound's hush waits for it). Absent: nothing to wait for.
+ * On the promise, not a method of the service: the start's forwarding wrapper (`deferredAds`) passes it through as is.
+ * Read it from the show itself: a chained `.then(…)` (or `await`) is a new promise without it.
+ */
+export type AdShow = Promise<AdResult> & { readonly closed?: Promise<void> };
+
 export interface AdsService {
   /** An ad for this placement can show now («▶» only then). */
   isReady(p: AdPlacement): boolean;
-  showRewarded(p: AdPlacement): Promise<AdResult>;
+  showRewarded(p: AdPlacement): AdShow;
   /** «Без реклами» as the platform knows it (ADR 021): the proof `noAds` is checked against this. */
   rights(): AdRights;
   /**

@@ -1,21 +1,21 @@
 // The lazy `audio` chunk's entry (ADR 025, plan M7-03): `ui/audioHost.ts` imports it after the first user gesture.
-// Makes the one live AudioContext and its manager, follows the device-pref sliders live and the page's lifecycle
-// (fade → suspend in the background, resume → fade in back), and on later gestures resumes a context the browser kept
-// suspended. Then plays the theme of the land on screen, by day or by night (M7-05…08): the director (`director.ts`)
-// loads its song chunk, waits for the note cache to make the opening's plucked buffers in idle slices, and crossfades
-// to another theme or variant on a bar line when the scene changes, and plays the ambience of what the camera sees
-// (M7-09) — both read the world on screen through `WorldApp.soundScene()` (`render/onScreen.ts`, a lazy import of the
-// render entry) — and plays the SFX (M7-10): the store's batches (`cues.ts` `cuesOf`), the builders' knocks of the world
-// on screen (`listenCues`), `ui_click` on an enabled button with no sound of its own (Q6) and on the «Звуки» slider's
-// release, at its new level. Reads only; writes nothing anywhere. Called once per page: its listeners and timer live as long as
-// the page does.
+// Makes the one live AudioContext and its manager, follows the device-pref sliders live and the page's lifecycle (fade
+// → suspend in the background, resume → fade in back; hushed while a rewarded ad shows, M7-11), and on later gestures
+// resumes a context the browser kept suspended. Then plays the theme of the land on screen, by day or by night
+// (M7-05…08): the director (`director.ts`) loads its song chunk, waits for the note cache to make the opening's plucked
+// buffers in idle slices, and crossfades to another theme or variant on a bar line when the scene changes, and plays
+// the ambience of what the camera sees (M7-09) — both read the world on screen through `WorldApp.soundScene()`
+// (`render/onScreen.ts`, a lazy import of the render entry) — and plays the SFX (M7-10): the store's batches (`cues.ts`
+// `cuesOf`), the builders' knocks of the world on screen (`listenCues`), `ui_click` on an enabled button with no sound
+// of its own (Q6) and on the «Звуки» slider's release, at its new level. Reads only; writes nothing anywhere. Called
+// once per page: its listeners and timer live as long as the page does.
 import type { GameStore } from '../core/store.ts';
 import type { PrefsStore } from '../ui/prefs.ts';
 import { AMBIENCE, NOTE_CACHE, SCHEDULER, SFX, SONG_LOAD, THEME } from './config.ts';
 import { createSfx, type Sfx } from './sfxVoices.ts';
 import { wireSfx } from './sfxWiring.ts';
 import { createDirector } from './director.ts';
-import { createAudio, followPage } from './manager.ts';
+import { createAudio, followAds, followPage } from './manager.ts';
 import { moodOf } from './mood.ts';
 import { createNoteCache, residentCaches, type NoteCache } from './noteCache.ts';
 import type { SoundScene } from '../render/scene.ts';
@@ -73,6 +73,7 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
     audio.setVolumes(prefs.get());
   });
   followPage(audio, document, window);
+  followAds(audio, document);
   if (document.visibilityState === 'hidden') audio.pause();
 
   const bus = audio.bus('music');

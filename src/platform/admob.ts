@@ -11,11 +11,12 @@
 //            the event, not the promise, is the proof. Otherwise `REWARDED_AD_CANCELLED` (closed early, plugin
 //            ≥ 8.3.2) → `dismissed`; anything else → `failed`.
 //   closing  8.5.x resolves the show at the reward, while the ad is still on screen: the next load waits for
-//            `onRewardedVideoAdDismissed` (or `CLOSE_WAIT_MS`), so no new ad loads under the one being watched.
+//            `onRewardedVideoAdDismissed` (or `CLOSE_WAIT_MS`), so no new ad loads under the one being watched; the
+//            show's `closed` settles then too (the sound's hush ends at the close, not the reward — M7-11).
 import { AD_PLACEMENTS } from '../content/monetization.ts';
 import type { GameStore } from '../core/store.ts';
 import { adOffer, adRefs, type AdRights } from '../core/systems/ads.ts';
-import type { AdResult, AdsService } from './ads.ts';
+import type { AdResult, AdShow, AdsService } from './ads.ts';
 
 /** UMP's answer; the plugin's enums are these strings. */
 export interface ConsentInfo {
@@ -87,6 +88,8 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
   const earned = (): boolean => rewarded;
   let onReward: (() => void) | null = null;
   let onClosed: (() => void) | null = null;
+  /** Shows that reached `closing`: the current one's close is the last. */
+  let shows = 0;
   const subscribers = new Set<() => void>();
   const set = (p: typeof phase): void => {
     phase = p;
@@ -147,20 +150,58 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
     set('idle');
   };
 
-  /** After a shown ad: idle once it is dismissed (or `CLOSE_WAIT_MS` passed). */
-  function close(): void {
+  /** After a shown ad: idle once it is dismissed (or `CLOSE_WAIT_MS` passed); then `off` (the show's `closed`). */
+  function close(off: () => void): void {
     if (dismissed) {
       set('idle');
+      off();
       return;
     }
     set('closing');
+    // This show's own close: a past show's late timer never frees the next ad still on screen.
+    const token = ++shows;
     const done = (): void => {
-      if (phase !== 'closing') return;
-      onClosed = null;
-      set('idle');
+      if (phase === 'closing' && token === shows) {
+        onClosed = null;
+        set('idle');
+      }
+      off();
     };
     onClosed = done;
     void wait(CLOSE_WAIT_MS).then(done);
+  }
+
+  /** One show of the loaded ad; `off` once it is off the screen. */
+  async function show(off: () => void): Promise<AdResult> {
+    rewarded = false;
+    dismissed = false;
+    set('showing');
+    let shown = false;
+    try {
+      await plugin.showRewardVideoAd();
+      shown = true;
+      if (!earned())
+        await Promise.race([
+          new Promise<void>((r) => {
+            onReward = r;
+          }),
+          wait(REWARD_GRACE_MS),
+        ]);
+      return earned() ? 'rewarded' : 'failed';
+    } catch (error: unknown) {
+      // The reward event came, then the show failed: the SDK paid out — the event is the proof (ADR 021).
+      if (earned()) return 'rewarded';
+      return errorCode(error) === CANCELLED ? 'dismissed' : 'failed';
+    } finally {
+      onReward = null;
+      rewarded = false;
+      // A resolved show may still be on screen (8.5.x resolves at the reward); a rejected one is closed or never was.
+      if (shown) close(off);
+      else {
+        set('idle');
+        off();
+      }
+    }
   }
 
   return {
@@ -180,34 +221,13 @@ export function adMobAds(plugin: AdMobLike, o: AdMobOptions): AdMobAds {
     },
     idle: () => phase === 'idle',
     isReady: () => phase === 'loaded' && !o.rights().noAds,
-    async showRewarded(): Promise<AdResult> {
-      if (phase !== 'loaded' || o.rights().noAds) return 'failed';
-      rewarded = false;
-      dismissed = false;
-      set('showing');
-      let shown = false;
-      try {
-        await plugin.showRewardVideoAd();
-        shown = true;
-        if (!earned())
-          await Promise.race([
-            new Promise<void>((r) => {
-              onReward = r;
-            }),
-            wait(REWARD_GRACE_MS),
-          ]);
-        return earned() ? 'rewarded' : 'failed';
-      } catch (error: unknown) {
-        // The reward event came, then the show failed: the SDK paid out — the event is the proof (ADR 021).
-        if (earned()) return 'rewarded';
-        return errorCode(error) === CANCELLED ? 'dismissed' : 'failed';
-      } finally {
-        onReward = null;
-        rewarded = false;
-        // A resolved show may still be on screen (8.5.x resolves at the reward); a rejected one is closed or never was.
-        if (shown) close();
-        else set('idle');
-      }
+    showRewarded(): AdShow {
+      if (phase !== 'loaded' || o.rights().noAds) return Promise.resolve('failed');
+      let off = (): void => undefined;
+      const closed = new Promise<void>((r) => {
+        off = r;
+      });
+      return Object.assign(show(off), { closed });
     },
     rights: () => o.rights(),
     refreshConsent() {

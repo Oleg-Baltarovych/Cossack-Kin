@@ -2,7 +2,8 @@
 // Rewarded placements in the UI (plan M8-08 AC; SPEC §4.3, §4.5; ADR 021): every state a placement shows — ready,
 // capped, cooldown (with its countdown), locked (nothing), «Без реклами» (instant, no «▶»), the SDK failing («Реклама
 // недоступна») and dismissed (nothing) — and the rules around them: the reward only after `rewarded`, one show at a
-// time, no watched-ad offer on the game's first day, and «Забрати ×2» in the return window's claim's place.
+// time, no watched-ad offer on the game's first day, and «Забрати ×2» in the return window's claim's place. M7-11: the
+// sound hushes around a shown ad (an event the audio chunk hears — never a load of it), not around «Без реклами».
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,15 @@ import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { RaidsBlock } from '../../../src/ui/components/Raids.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
+import { AD_HUSH, AD_HUSH_ATTR as AD_HUSH_ATTR_UI, AD_SHOW_LIMIT_MS } from '../../../src/ui/adPlace.ts';
+import { AD_HUSH_ATTR, AD_HUSH_EVENT } from '../../../src/audio/config.ts';
+
+/** The audio chunk's entry, counted if anything imports it (the hush must never load it — M7-11). */
+const audioLoaded = vi.hoisted(() => ({ count: 0 }));
+vi.mock('../../../src/audio/audio.ts', () => {
+  audioLoaded.count += 1;
+  return { startAudio: () => undefined };
+});
 
 const MIN = 60_000;
 
@@ -261,5 +271,289 @@ describe('the return window’s «▶ ×2» (M8-08)', () => {
     expect(got).toBeGreaterThan(0);
     expect(document.querySelector('[data-gain]')?.textContent).toBe(`+${String(got)}`);
     expect(document.querySelector('[data-pysanky] [data-hop]')).not.toBeNull();
+  });
+});
+
+describe('the ad hush (M7-11, SPEC §7.4)', () => {
+  /** What the audio chunk hears: at every hush event, whether `<html>` carries the mark, in order. */
+  function listen(): { readonly heard: boolean[]; readonly stop: () => void } {
+    const heard: boolean[] = [];
+    const on = (): void => {
+      heard.push(document.documentElement.hasAttribute(AD_HUSH_ATTR));
+    };
+    document.addEventListener(AD_HUSH_EVENT, on);
+    return {
+      heard,
+      stop: () => {
+        document.removeEventListener(AD_HUSH_EVENT, on);
+      },
+    };
+  }
+
+  /** A show whose result and close the test gives: `finish(r)` settles the result, `close()` the ad's `closed`. */
+  function scripted(ads: Fake, heard?: readonly boolean[]) {
+    const s: { finish: (r: AdResult) => void; close: () => void; atShow: boolean[] } = {
+      finish: () => undefined,
+      close: () => undefined,
+      atShow: [],
+    };
+    ads.show.mockImplementation(() => {
+      s.atShow = [...(heard ?? [])];
+      const closed = new Promise<void>((r) => (s.close = r));
+      return Object.assign(new Promise<AdResult>((r) => (s.finish = r)), { closed });
+    });
+    return s;
+  }
+
+  const flush = async (): Promise<void> => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    document.documentElement.removeAttribute(AD_HUSH_ATTR);
+  });
+
+  it('the UI’s names are the ones the audio chunk reads', () => {
+    expect(AD_HUSH_EVENT).toMatch(/^ck:/);
+    expect(AD_HUSH).toBe(AD_HUSH_EVENT);
+    expect(AD_HUSH_ATTR_UI).toBe(AD_HUSH_ATTR);
+  });
+
+  it.each([
+    ['rewarded', 2 * CALENDAR.pysanky[0]],
+    ['dismissed', 0],
+    ['failed', 0],
+  ] as const)(
+    'hush on before the ad shows; `%s` grants %i and the hush holds until the ad closes',
+    async (result, delta) => {
+      const { heard, stop } = listen();
+      const ads = fakeAds();
+      const show = scripted(ads, heard);
+      const store = mount(daily(), ads, <CalendarPage />);
+      const before = store.getState().currencies.pysanky;
+      fireEvent.click(await doubleButton());
+      expect(show.atShow).toEqual([true]); // Silent before the ad's own sound.
+      await act(async () => {
+        show.finish(result);
+        await flush();
+      });
+      expect(store.getState().currencies.pysanky - before).toBe(delta); // The grant at the result…
+      expect(heard).toEqual([true]); // …the end card still up: still hushed.
+      await act(async () => {
+        show.close();
+        await flush();
+      });
+      expect(heard).toEqual([true, false]);
+      expect(document.documentElement.hasAttribute(AD_HUSH_ATTR)).toBe(false);
+      stop();
+    },
+  );
+
+  it('an SDK that throws or rejects: the hush ends, «Реклама недоступна» shows, the buttons are free', async () => {
+    for (const how of ['throw', 'reject'] as const) {
+      const { heard, stop } = listen();
+      const ads = fakeAds();
+      ads.show.mockImplementation(() => {
+        if (how === 'throw') throw new Error('sdk');
+        return Promise.reject(new Error('sdk'));
+      });
+      mount(daily(), ads, <CalendarPage />);
+      const button = await doubleButton();
+      fireEvent.click(button);
+      await waitFor(() => {
+        expect(heard, how).toEqual([true, false]);
+      });
+      await waitFor(() => {
+        expect(screen.getAllByText('Реклама недоступна, спробуй пізніше').length, how).toBeGreaterThan(0);
+      });
+      expect(button.hasAttribute('disabled'), how).toBe(false);
+      stop();
+      cleanup();
+    }
+  });
+
+  it('a second click while an ad shows: one show, one hush', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds();
+    const show = scripted(ads);
+    mount(daily(), ads, <CalendarPage />);
+    const button = await doubleButton();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(ads.show).toHaveBeenCalledTimes(1);
+    expect(heard).toEqual([true]);
+    await act(async () => {
+      show.finish('dismissed');
+      show.close();
+      await flush();
+    });
+    expect(heard).toEqual([true, false]);
+    stop();
+  });
+
+  it('the page unmounts mid-ad, then `rewarded`: granted once, the hush ends', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds();
+    const show = scripted(ads);
+    const store = mount(daily(), ads, <CalendarPage />);
+    const before = store.getState().currencies.pysanky;
+    fireEvent.click(await doubleButton());
+    cleanup();
+    await act(async () => {
+      show.finish('rewarded');
+      show.close();
+      await flush();
+    });
+    expect(store.getState().currencies.pysanky - before).toBe(2 * CALENDAR.pysanky[0]);
+    expect(store.getState().stats.adsRewarded).toBe(1);
+    expect(heard).toEqual([true, false]);
+    stop();
+  });
+
+  it(`a show that never settles: after AD_SHOW_LIMIT_MS the hush ends, the buttons are free, «Реклама недоступна»; a late \`rewarded\` still grants once`, async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds();
+    const show = scripted(ads);
+    const store = mount(daily(), ads, <CalendarPage />);
+    const before = store.getState().currencies.pysanky;
+    const button = await doubleButton();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(button);
+    act(() => {
+      vi.advanceTimersByTime(AD_SHOW_LIMIT_MS - 1);
+    });
+    expect(heard).toEqual([true]);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(heard).toEqual([true, false]);
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(screen.getAllByText('Реклама недоступна, спробуй пізніше').length).toBeGreaterThan(0);
+    vi.useRealTimers();
+    await act(async () => {
+      show.finish('rewarded');
+      show.close();
+      await flush();
+    });
+    expect(store.getState().currencies.pysanky - before).toBe(2 * CALENDAR.pysanky[0]);
+    expect(store.getState().stats.adsRewarded).toBe(1);
+    expect(heard).toEqual([true, false]); // No second hush.
+    expect(screen.queryByText('Реклама недоступна, спробуй пізніше')).toBeNull();
+    stop();
+  });
+
+  it('the result came but the ad never closes: busy and hushed until AD_SHOW_LIMIT_MS, then free', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds();
+    const show = scripted(ads);
+    const store = mount(
+      daily(),
+      ads,
+      <>
+        <CalendarPage />
+        <ShopPage />
+      </>,
+    );
+    const before = store.getState().currencies.pysanky;
+    const button = await doubleButton();
+    // Another placement shows the busy flag (the calendar's own ×2 is gone once granted).
+    const gift = document.querySelector<HTMLButtonElement>('button[data-ad="gift"]');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(button);
+    await act(async () => {
+      show.finish('rewarded');
+      await flush();
+    });
+    expect(store.getState().currencies.pysanky - before).toBe(2 * CALENDAR.pysanky[0]); // Granted at the reward.
+    act(() => {
+      vi.advanceTimersByTime(AD_SHOW_LIMIT_MS - 1);
+    });
+    expect(heard).toEqual([true]);
+    expect(gift?.getAttribute('aria-busy')).toBe('true'); // The ad is still up: no second show.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(heard).toEqual([true, false]);
+    expect(gift?.getAttribute('aria-busy')).toBeNull();
+    expect(screen.queryByText('Реклама недоступна, спробуй пізніше')).toBeNull(); // It paid: no failure said.
+    expect(store.getState().stats.adsRewarded).toBe(1);
+    stop();
+  });
+
+  it('a timed-out show’s late result never frees a newer show', async () => {
+    const ads = fakeAds();
+    const first = scripted(ads);
+    mount(
+      daily(),
+      ads,
+      <>
+        <CalendarPage />
+        <ShopPage />
+      </>,
+    );
+    const button = await doubleButton();
+    const gift = document.querySelector<HTMLButtonElement>('button[data-ad="gift"]');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(button);
+    act(() => {
+      vi.advanceTimersByTime(AD_SHOW_LIMIT_MS);
+    });
+    expect(gift?.disabled).toBe(false);
+    const second = scripted(ads);
+    if (gift) fireEvent.click(gift);
+    expect(ads.show).toHaveBeenCalledTimes(2);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    await act(async () => {
+      first.finish('dismissed');
+      first.close();
+      await flush();
+    });
+    expect(button.getAttribute('aria-busy')).toBe('true'); // Still the gift's ad on screen.
+    await act(async () => {
+      second.finish('rewarded');
+      second.close();
+      await flush();
+    });
+    expect(button.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('a stale placement (no ad ready by the click): no hush, the show fails', async () => {
+    const { heard, stop } = listen();
+    let ready = true;
+    const ads = { ...fakeAds({ result: 'failed' }), isReady: () => ready };
+    mount(daily(), ads, <CalendarPage />);
+    const button = await doubleButton();
+    ready = false;
+    await act(async () => {
+      fireEvent.click(button);
+      await flush();
+    });
+    expect(heard).toEqual([]);
+    stop();
+  });
+
+  it('«Без реклами» (ADR 010): granted at once, no ad, no hush', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds({ ready: false, noAds: true });
+    const store = mount(daily(), ads, <CalendarPage />);
+    const before = store.getState().currencies.pysanky;
+    fireEvent.click(await screen.findByRole('button', { name: 'Забрати ×2' }));
+    expect(store.getState().currencies.pysanky).toBeGreaterThan(before);
+    expect(heard).toEqual([]);
+    stop();
+  });
+
+  it('audio not started: the ad hushes and comes back without loading the audio chunk', async () => {
+    const { heard, stop } = listen();
+    const ads = fakeAds({ result: 'rewarded' });
+    mount(daily(), ads, <CalendarPage />);
+    await act(async () => {
+      fireEvent.click(await doubleButton());
+      await flush();
+    });
+    expect(heard).toEqual([true, false]);
+    expect(audioLoaded.count).toBe(0);
+    stop();
   });
 });

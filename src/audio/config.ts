@@ -573,6 +573,13 @@ export interface SfxRule {
 export const CHEST_OPEN_EVENT = 'ck:chest-open';
 
 /**
+ * A rewarded ad is on screen while `<html>` has `AD_HUSH_ATTR`; `AD_HUSH_EVENT` on `document` says it changed —
+ * `ui/adPlace.ts` sets both (M7-11): copies of the names, as above; `manager.ts` `followAds` hushes the master.
+ */
+export const AD_HUSH_EVENT = 'ck:ad-hush';
+export const AD_HUSH_ATTR = 'data-ck-ad-hush';
+
+/**
  * SPEC §7.3 (plan M7-10): which store event sounds which SFX. A purchase of `SFX.maxStep` levels or more is `buy_max`
  * (`cuesOf`). A raid back from time sounds (not from an absence: those batches are silent); `notification` is a quest
  * done (M7-01); `stork_call` has no event until the stork (M6).
