@@ -5,7 +5,7 @@
 // then the context is suspended; back: `resume()` first, then the master fades in. `hush` (a rewarded ad, M7-11)
 // silences the master with a ramp and keeps the context running.
 // Written against narrow structural types, so the unit tests drive it with a fake context (tests/unit/audio).
-import { AD_HUSH_EVENT, LIMITER, MIX } from './config.ts';
+import { AD_HUSH_ATTR, AD_HUSH_EVENT, LIMITER, MIX } from './config.ts';
 import { createGlider } from './glide.ts';
 import { sliderGain, sliderOf, type Bus, type Volumes } from './mix.ts';
 
@@ -256,13 +256,18 @@ export function followPage(
 }
 
 /**
- * A rewarded ad (M7-11): the UI's `AD_HUSH_EVENT` on `doc` hushes the master (a ramp; the context keeps running) while
- * the ad shows, and brings it back with a ramp once it ends, whatever the outcome. Returns the stop function.
+ * A rewarded ad (M7-11): while the UI marks one on screen (`AD_HUSH_ATTR` on `<html>`), the master is hushed (a ramp;
+ * the context keeps running); `AD_HUSH_EVENT` on `doc` says the mark changed. Read at once too: the chunk may start
+ * while an ad shows (its tap the first gesture). Returns the stop function.
  */
-export function followAds(audio: Pick<Audio, 'hush'>, doc: EventTarget): () => void {
-  const hear = (e: Event): void => {
-    audio.hush(e instanceof CustomEvent && e.detail === true);
+export function followAds(
+  audio: Pick<Audio, 'hush'>,
+  doc: EventTarget & { readonly documentElement: Pick<Element, 'hasAttribute'> },
+): () => void {
+  const hear = (): void => {
+    audio.hush(doc.documentElement.hasAttribute(AD_HUSH_ATTR));
   };
+  if (doc.documentElement.hasAttribute(AD_HUSH_ATTR)) hear();
   doc.addEventListener(AD_HUSH_EVENT, hear);
   return () => {
     doc.removeEventListener(AD_HUSH_EVENT, hear);

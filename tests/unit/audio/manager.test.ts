@@ -2,7 +2,7 @@
 // hush — never a jump on a sounding param, every change a ramp ≥ MIX.minRampMs; both sliders 0 → suspended; hidden →
 // fade, then suspend; visible → resume, then fade in.
 import { describe, expect, it } from 'vitest';
-import { AD_HUSH_EVENT, LIMITER, MIX } from '../../../src/audio/config.ts';
+import { AD_HUSH_ATTR, AD_HUSH_EVENT, LIMITER, MIX } from '../../../src/audio/config.ts';
 import { createAudio, followAds, followPage, type Audio } from '../../../src/audio/manager.ts';
 import { sliderGain } from '../../../src/audio/mix.ts';
 import { FakeContext, type FakeGain } from './fake-context.ts';
@@ -369,20 +369,29 @@ describe('hush (rewarded ad, M7-11)', () => {
   });
 });
 
-describe('followAds: the UI’s hush event around a shown ad (M7-11)', () => {
-  const hushEvent = (on: boolean): Event => new CustomEvent(AD_HUSH_EVENT, { detail: on });
+describe('followAds: the UI’s ad mark around a shown ad (M7-11)', () => {
+  /** `document` as `followAds` reads it: the mark on `<html>`, the change event. */
+  class AdDoc extends EventTarget {
+    readonly marks = new Set<string>();
+    readonly documentElement = { hasAttribute: (n: string): boolean => this.marks.has(n) };
+    mark(on: boolean): void {
+      if (on) this.marks.add(AD_HUSH_ATTR);
+      else this.marks.delete(AD_HUSH_ATTR);
+      this.dispatchEvent(new Event(AD_HUSH_EVENT));
+    }
+  }
 
   it('on → the master ramps to silence, the buses idle, the context keeps running; off → it ramps back', async () => {
     const { ctx, audio } = setup();
     await ctx.advance(MIX.startFadeMs);
-    const doc = new EventTarget();
+    const doc = new AdDoc();
     const stop = followAds(audio, doc);
-    doc.dispatchEvent(hushEvent(true));
+    doc.mark(true);
     expect(audio.active('sfx')).toBe(false);
     await ctx.advance(SILENT * 4);
     expect(level(ctx, master(ctx))).toBe(0);
     expect(ctx.state).toBe('running');
-    doc.dispatchEvent(hushEvent(false));
+    doc.mark(false);
     expect(audio.active('sfx')).toBe(true);
     await ctx.advance(MIX.resumeFadeMs);
     expect(level(ctx, master(ctx))).toBeCloseTo(MIX.master, 9);
@@ -390,8 +399,39 @@ describe('followAds: the UI’s hush event around a shown ad (M7-11)', () => {
     const ramps = master(ctx).gain.ramps;
     expect(ramps.slice(-2).map((r) => r.to)).toEqual([0, MIX.master]);
     stop();
-    doc.dispatchEvent(hushEvent(true));
+    doc.mark(true);
     expect(audio.active('sfx')).toBe(true);
+  });
+
+  it('the chunk starts while an ad shows (its tap the first gesture): hushed at once, back once the mark goes', async () => {
+    const { ctx, audio } = setup();
+    const doc = new AdDoc();
+    doc.mark(true); // Before the chunk listens.
+    followAds(audio, doc);
+    expect(audio.active('music')).toBe(false);
+    await ctx.advance(MIX.startFadeMs);
+    expect(level(ctx, master(ctx))).toBe(0);
+    doc.mark(false);
+    await ctx.advance(MIX.startFadeMs);
+    expect(level(ctx, master(ctx))).toBeCloseTo(MIX.master, 9);
+    expectClickFree(ctx);
+  });
+
+  it('the hush ends while the page is hidden: still silent and suspended until the page is back', async () => {
+    const { ctx, audio } = setup();
+    await ctx.advance(MIX.startFadeMs);
+    audio.hush(true);
+    audio.pause();
+    await ctx.advance(SILENT);
+    audio.hush(false);
+    await ctx.advance(MIX.resumeFadeMs);
+    expect(level(ctx, master(ctx))).toBe(0);
+    expect(ctx.state).toBe('suspended');
+    expect(audio.active('music')).toBe(false);
+    audio.resume();
+    await ctx.advance(MIX.resumeFadeMs);
+    expect(level(ctx, master(ctx))).toBeCloseTo(MIX.master, 9);
+    expectClickFree(ctx);
   });
 });
 

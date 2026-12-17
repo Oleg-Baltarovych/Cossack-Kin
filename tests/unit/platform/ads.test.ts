@@ -472,6 +472,49 @@ describe('AdMobAds: a reward only on the SDK reward callback of this show', () =
     expect(ads.idle()).toBe(true);
   });
 
+  it('the show’s `closed` resolves at the dismissal, not at the reward (8.5.x: the end card is still up; M7-11)', async () => {
+    const fake = fakePlugin({ show: 'reward' });
+    const ads = await loaded(fake);
+    const show = ads.showRewarded('gift');
+    let closed = false;
+    void show.closed?.then(() => {
+      closed = true;
+    });
+    expect(await show).toBe('rewarded');
+    await settle();
+    expect(closed).toBe(false);
+    fake.emit(DISMISSED_EVENT);
+    await settle();
+    expect(closed).toBe(true);
+  });
+
+  it('`closed`: after CLOSE_WAIT_MS with no dismissal; at once for a rejected show or an early dismissal', async () => {
+    const t = timers();
+    const late = await loaded(fakePlugin({ show: 'reward' }), { wait: t.wait });
+    const show = late.showRewarded('gift');
+    let closed = false;
+    void show.closed?.then(() => {
+      closed = true;
+    });
+    await show;
+    await settle();
+    expect(closed).toBe(false);
+    t.fire(CLOSE_WAIT_MS);
+    await settle();
+    expect(closed).toBe(true);
+    for (const script of ['cancel', 'error', 'rewardDismissed'] as const) {
+      const ads = await loaded(fakePlugin({ show: script }));
+      const s = ads.showRewarded('gift');
+      await s;
+      let done = false;
+      void s.closed?.then(() => {
+        done = true;
+      });
+      await settle();
+      expect(done, script).toBe(true);
+    }
+  });
+
   it('readiness changes reach subscribers (the «▶» re-renders)', async () => {
     const fake = fakePlugin();
     const ads = adMobAds(fake.plugin, options());

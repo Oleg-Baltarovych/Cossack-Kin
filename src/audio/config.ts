@@ -573,10 +573,11 @@ export interface SfxRule {
 export const CHEST_OPEN_EVENT = 'ck:chest-open';
 
 /**
- * A rewarded ad shows (`detail` true) or ended (false) — `ui/adPlace.ts` `AD_HUSH` dispatches it on `document`
- * (M7-11): a copy of the name, as above; `manager.ts` `followAds` hushes the master with a ramp.
+ * A rewarded ad is on screen while `<html>` has `AD_HUSH_ATTR`; `AD_HUSH_EVENT` on `document` says it changed —
+ * `ui/adPlace.ts` sets both (M7-11): copies of the names, as above; `manager.ts` `followAds` hushes the master.
  */
 export const AD_HUSH_EVENT = 'ck:ad-hush';
+export const AD_HUSH_ATTR = 'data-ck-ad-hush';
 
 /**
  * SPEC §7.3 (plan M7-10): which store event sounds which SFX. A purchase of `SFX.maxStep` levels or more is `buy_max`

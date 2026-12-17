@@ -8,7 +8,8 @@
 // The reward is granted only after `showRewarded` resolves `rewarded` (`adReward { proof: 'rewarded' }`), or at once
 // with «Без реклами» (`proof: 'noAds'`, checked by core against the platform's live rights). `dismissed` gives nothing
 // and says nothing; `failed` (or an SDK that throws) says «Реклама недоступна». One ad at a time: every placement is off
-// while one shows, and the sound is hushed for it (`AD_HUSH`; not for «Без реклами» — no ad shows).
+// while one shows, and the sound is hushed until the ad is off the screen (`AD_HUSH`; not for «Без реклами» — no ad
+// shows). A show that never settles frees everything after `AD_SHOW_LIMIT_MS`.
 import { useCallback, useContext, useState, useSyncExternalStore } from 'react';
 import type { AdPlacement } from '../content/monetization.ts';
 import type { GameEvent } from '../core/events.ts';
@@ -43,14 +44,23 @@ export interface Place {
 }
 
 /**
- * The sound hushes while an ad shows (M7-11, SPEC §7.4): an event on `document` the audio chunk listens for (`detail`:
- * on/off) — not an import of it, so a game whose sound never started loads nothing and hears nothing. The audio side
- * keeps a copy of the name (`audio/config.ts` `AD_HUSH_EVENT`, a test keeps them equal).
+ * The sound hushes while an ad is on screen (M7-11, SPEC §7.4): an attribute on `<html>` (the state — an audio chunk
+ * that starts mid-ad, the ad's tap being the first gesture, reads it) and an event on `document` (the change). Not an
+ * import of the chunk: a game whose sound never started loads nothing. The audio side keeps copies of both names
+ * (`audio/config.ts` `AD_HUSH_EVENT`/`AD_HUSH_ATTR`, a test keeps them equal).
  */
 export const AD_HUSH = 'ck:ad-hush';
+export const AD_HUSH_ATTR = 'data-ck-ad-hush';
 const hush = (on: boolean): void => {
-  document.dispatchEvent(new CustomEvent(AD_HUSH, { detail: on }));
+  document.documentElement.toggleAttribute(AD_HUSH_ATTR, on);
+  document.dispatchEvent(new Event(AD_HUSH));
 };
+
+/**
+ * A show that never settles (an SDK bug) frees the placements and the sound after this long (ms) and says «Реклама
+ * недоступна»; its late `rewarded` still grants. Generous: a long ad plus the adapter's own close wait (`CLOSE_WAIT_MS`).
+ */
+export const AD_SHOW_LIMIT_MS = 300_000;
 
 // One show at a time, across every placement on screen.
 let showing = false;
@@ -127,17 +137,49 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
       grant('noAds');
       return;
     }
-    const done = (r: AdResult): void => {
-      setShowing(false);
-      hush(false);
-      if (r === 'rewarded') grant('rewarded');
-      else if (r === 'failed') setFailed(true);
+    // Hushed only for an ad that can show: a stale placement fails at once — no dip in the sound.
+    let hushed = ads.isReady(placement);
+    const unhush = (): void => {
+      if (hushed) {
+        hushed = false;
+        hush(false);
+      }
     };
-    hush(true);
+    /** The show has not settled yet (nor run out of time). */
+    let open = true;
+    const end = (): void => {
+      open = false;
+      setShowing(false);
+    };
+    const limit = setTimeout(() => {
+      if (open) {
+        end();
+        setFailed(true);
+      }
+      unhush();
+    }, AD_SHOW_LIMIT_MS);
+    let closed: Promise<void> | undefined;
+    const done = (r: AdResult): void => {
+      // The sound comes back once the ad is off the screen (its end card may outlive the reward).
+      const back = (): void => {
+        clearTimeout(limit);
+        unhush();
+      };
+      void (closed ?? Promise.resolve()).then(back, back);
+      if (open) {
+        end();
+        if (r === 'failed') setFailed(true);
+      } else if (r === 'rewarded') setFailed(false); // Timed out, then paid: the reward after all.
+      // Late or not, a `rewarded` show grants once: its promise settles once.
+      if (r === 'rewarded') grant('rewarded');
+    };
+    if (hushed) hush(true);
     setShowing(true);
     // An SDK that throws at once is a failed show too (the executor turns the throw into a rejection).
-    new Promise<AdResult>((show) => {
-      show(ads.showRewarded(placement));
+    new Promise<AdResult>((settle) => {
+      const shown = ads.showRewarded(placement);
+      closed = shown.closed;
+      settle(shown);
     }).then(done, () => {
       done('failed');
     });
