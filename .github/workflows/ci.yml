@@ -59,6 +59,15 @@ jobs:
       # After build, so check:dist inspects the fresh dist/ (prod deps audit is blocking).
       - run: pnpm security
 
+      # Dev dependencies also run code in CI: full audit is reported but does not block (plan M0-09).
+      - name: pnpm audit (all deps, non-blocking)
+        id: audit_full
+        continue-on-error: true
+        run: pnpm audit --audit-level high
+      - name: Report full audit result
+        if: steps.audit_full.outcome == 'failure'
+        run: echo "::warning title=pnpm audit::high/critical advisories in dev dependencies — see the 'pnpm audit (all deps, non-blocking)' step"
+
       # Audio gates (plan M7-12, AC 4–5): the CI subset of `audio:render` (a theme loop, a switch, the rain, the SFX burst)
       # through the real audio graph in Chromium's OfflineAudioContext — peak, DC, clicks (masked mix + unmasked stem),
       # loop seam. Metrics only: the WAVs differ by ±1 LSB run to run. After `security`: dist/ is already checked, this
@@ -81,15 +90,6 @@ jobs:
           path: reports/audio/**/*.md
           if-no-files-found: ignore
           retention-days: 7
-
-      # Dev dependencies also run code in CI: full audit is reported but does not block (plan M0-09).
-      - name: pnpm audit (all deps, non-blocking)
-        id: audit_full
-        continue-on-error: true
-        run: pnpm audit --audit-level high
-      - name: Report full audit result
-        if: steps.audit_full.outcome == 'failure'
-        run: echo "::warning title=pnpm audit::high/critical advisories in dev dependencies — see the 'pnpm audit (all deps, non-blocking)' step"
 
   # Docs-only changes (docs/, the agent setup in .claude/, top-level and .github/ markdown) skip the functional e2e: nothing they touch
   # reaches the built game. A plain `git diff` (no third-party action); the e2e job is skipped by its `if`, which
