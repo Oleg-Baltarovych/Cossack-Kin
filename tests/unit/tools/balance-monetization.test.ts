@@ -263,13 +263,23 @@ describe('the profile gates of `--check`', () => {
 
   it('ads ≤ free / 1.5 per land, seed by seed: faster fails, no Bloom fails', () => {
     const lands = (d1: number, d2: number): SimResult['lands'] => [
-      { id: 'khortytsia', enteredSec: 0, enteredSession: 1, bloomSec: d1 * 86_400, bloomSession: 10 },
+      {
+        id: 'khortytsia',
+        enteredSec: 0,
+        enteredSession: 1,
+        bloomSec: d1 * 86_400,
+        bloomSession: 10,
+        earnedDucats: 0,
+        raidDucats: 0,
+      },
       {
         id: 'velykyi-luh',
         enteredSec: d1 * 86_400,
         enteredSession: 10,
         bloomSec: (d1 + d2) * 86_400,
         bloomSession: 24,
+        earnedDucats: 0,
+        raidDucats: 0,
       },
     ];
     const free = { ...base, lands: lands(6, 8) };
@@ -349,13 +359,23 @@ describe('the payer profile (M8-15): ads, the starter set once, basket M monthly
   it('the payer gate: ≤ free / payerMaxSpeedup per land, seed by seed', () => {
     const base = simulate({ seed: 1, days: 1 });
     const lands = (d1: number, d2: number): SimResult['lands'] => [
-      { id: 'khortytsia', enteredSec: 0, enteredSession: 1, bloomSec: d1 * 86_400, bloomSession: 10 },
+      {
+        id: 'khortytsia',
+        enteredSec: 0,
+        enteredSession: 1,
+        bloomSec: d1 * 86_400,
+        bloomSession: 10,
+        earnedDucats: 0,
+        raidDucats: 0,
+      },
       {
         id: 'velykyi-luh',
         enteredSec: d1 * 86_400,
         enteredSession: 10,
         bloomSec: (d1 + d2) * 86_400,
         bloomSession: 24,
+        earnedDucats: 0,
+        raidDucats: 0,
       },
     ];
     const free = { ...base, lands: lands(7, 8) };

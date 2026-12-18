@@ -178,6 +178,10 @@ export interface LandLog {
   readonly enteredSession: number;
   readonly bloomSec: number | null;
   readonly bloomSession: number | null;
+  /** Ducats earned in the land from its entry up to its Bloom (to the run's end without one): its own lifetime. */
+  readonly earnedDucats: number;
+  /** Raid loot (ducats) claimed in the land over the same span. */
+  readonly raidDucats: number;
 }
 
 /** One move between lands. */
@@ -510,7 +514,15 @@ export function simulate(options: SimOptions): SimResult {
   let firstRaid: number | null = null;
   const raidClaims: RaidClaimLog[] = [];
   const dayLog: DayLog[] = [];
-  const day = { lifetime: state.village.lifetimeDucats.toNumber(), raidDucats: 0, claimed: 0, won: 0, pysanky: 0 };
+  // `carried`: the day's ducats earned in a land left that day (the move resets the lifetime, M6-02).
+  const day = {
+    lifetime: state.village.lifetimeDucats.toNumber(),
+    carried: 0,
+    raidDucats: 0,
+    claimed: 0,
+    won: 0,
+    pysanky: 0,
+  };
   // The day's pysanky ledger (by action), the pysanky held as it began, and the ads it watched.
   let pysankyBy: Partial<Record<PysankyKey, number>> = {};
   let pysankyAtDay = state.currencies.pysanky;
@@ -526,9 +538,19 @@ export function simulate(options: SimOptions): SimResult {
     enteredSession: number;
     bloomSec: number | null;
     bloomSession: number | null;
+    earnedDucats: number;
+    raidDucats: number;
   }
   const lands: MutableLand[] = [
-    { id: state.village.id, enteredSec: 0, enteredSession: 1, bloomSec: null, bloomSession: null },
+    {
+      id: state.village.id,
+      enteredSec: 0,
+      enteredSession: 1,
+      bloomSec: null,
+      bloomSession: null,
+      earnedDucats: 0,
+      raidDucats: 0,
+    },
   ];
   const resettles: ResettleLog[] = [];
   const legacy: LegacyLog[] = [];
@@ -623,6 +645,7 @@ export function simulate(options: SimOptions): SimResult {
     if (land.bloomSec === null && bloomStatus(state).reached) {
       land.bloomSec = sec(t);
       land.bloomSession = sessionOf(t, starts);
+      land.earnedDucats = state.village.lifetimeDucats.toNumber() - landBase;
       if (lands.length === 1) {
         bloom = land.bloomSec;
         bloomSession = land.bloomSession;
@@ -709,6 +732,7 @@ export function simulate(options: SimOptions): SimResult {
       relic: loot.relic,
     });
     day.raidDucats += ducats;
+    if (here().bloomSec === null) here().raidDucats += ducats;
     day.claimed += 1;
     day.won += success ? 1 : 0;
     day.pysanky += loot.pysanky;
@@ -816,6 +840,7 @@ export function simulate(options: SimOptions): SimResult {
     const moved = r.events.find((e) => e.type === 'Resettled');
     if (!moved) return;
     earnedPrior += earnedLeft;
+    day.carried += state.village.lifetimeDucats.toNumber() - day.lifetime;
     state = r.state;
     landBase = state.village.lifetimeDucats.toNumber();
     day.lifetime = landBase;
@@ -827,6 +852,8 @@ export function simulate(options: SimOptions): SimResult {
       enteredSession: sessionOf(t, starts),
       bloomSec: null,
       bloomSession: null,
+      earnedDucats: 0,
+      raidDucats: 0,
     });
     resettles.push({
       session: sessionOf(t, starts),
@@ -1010,7 +1037,7 @@ export function simulate(options: SimOptions): SimResult {
       dayLog.push({
         day: Math.floor(i / PACING.sessionsPerDay) + 1,
         land: state.village.id,
-        earnedDucats: lifetime - day.lifetime,
+        earnedDucats: day.carried + lifetime - day.lifetime,
         raidDucats: day.raidDucats,
         raidsClaimed: day.claimed,
         raidsWon: day.won,
@@ -1026,13 +1053,14 @@ export function simulate(options: SimOptions): SimResult {
       pysankyBy = {};
       adsBy = {};
       pysankyAtDay = state.currencies.pysanky;
-      Object.assign(day, { lifetime, raidDucats: 0, claimed: 0, won: 0, pysanky: 0 });
+      Object.assign(day, { lifetime, carried: 0, raidDucats: 0, claimed: 0, won: 0, pysanky: 0 });
       Object.assign(spent, { culture: 0, heroes: 0, sich: 0 });
     }
     if (stopping) break;
   }
 
   const earned = earnedPrior + state.village.lifetimeDucats.toNumber() - landBase;
+  if (here().bloomSec === null) here().earnedDucats = state.village.lifetimeDucats.toNumber() - landBase;
   return {
     seed: options.seed,
     profile,
