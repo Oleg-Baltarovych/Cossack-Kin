@@ -150,6 +150,17 @@ export const NEWS_REWARDS = {
 } as const satisfies Readonly<Record<string, NewsReward>>;
 export type NewsRewardId = keyof typeof NEWS_REWARDS;
 
+/**
+ * The draw of the day's news (Q5; the pool and its texts: `content/news.ts`, lazy). Kept here, not with the pool: the
+ * start reads these (M6-09: the «Ще» dot, `today > news.day`), the 40-odd rows of the pool stay out of the start chunk.
+ */
+export const NEWS_DRAW = {
+  /** The first game day a news item is offered (Q5, SPEC §2.4 S7); the next one comes the local day after an answer. */
+  opensOnGameDay: 4,
+  /** The stream of the item draw (`pickStable(hash32(seed, salt), n)`). FROZEN ONCE SHIPPED: a new salt reshuffles every pick. */
+  salt: 0x4e57,
+} as const;
+
 // ── Notifications (SPEC §3.9, Q9; ADR 027) ──────────────────────────────────────────────────────────────────────────
 
 /** The local alert sources (`ui/alerts.ts` ids + the calendar and the storehouse of M6-12). */

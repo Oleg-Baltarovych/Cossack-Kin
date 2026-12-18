@@ -12,6 +12,8 @@ import enLuh from '../../../src/i18n/locales/land.velykyi-luh.en.json';
 import ukLuh from '../../../src/i18n/locales/land.velykyi-luh.uk.json';
 import enMeta from '../../../src/i18n/locales/meta.en.json';
 import ukMeta from '../../../src/i18n/locales/meta.uk.json';
+import enNews from '../../../src/i18n/locales/news.en.json';
+import ukNews from '../../../src/i18n/locales/news.uk.json';
 import enPrestige from '../../../src/i18n/locales/prestige.en.json';
 import ukPrestige from '../../../src/i18n/locales/prestige.uk.json';
 import enTable from '../../../src/i18n/locales/en.json';
@@ -47,6 +49,8 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   saveRefused: { uk: ukSaveRefused, en: enSaveRefused },
   // M6-04: achievements, holiday banners, visitor buffs (the lazy meta views, M6-15).
   meta: { uk: ukMeta, en: enMeta },
+  // M6-05: «Вісті дня» (the lazy news card, M6-15).
+  news: { uk: ukNews, en: enNews },
 };
 
 /** One language's every string: the start table and all area tables. */
