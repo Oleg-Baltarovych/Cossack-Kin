@@ -33,7 +33,7 @@ import { landOf } from '../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../src/content/legacy-tree.ts';
 import { RAIDS } from '../src/content/raids.ts';
 import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
-import { ACHIEVEMENTS, VISITOR_BUFFS } from '../src/content/meta.ts';
+import { ACHIEVEMENTS, VISITOR_BUFFS, type AchievementCounter } from '../src/content/meta.ts';
 import { applyAction, type ActionResult, type CoreAction } from '../src/core/actions.ts';
 import { advance } from '../src/core/advance.ts';
 import { dayAt } from '../src/core/systems/quests.ts';
@@ -106,6 +106,17 @@ function watchAds(start: GameState): GameState {
     applyAds(x, { type: 'adReward', placement, proof: 'rewarded' }, now, { noAds: false });
   return act(act(start, watched('gift')), watched('fair'));
 }
+/** What an achievement counts in `s`: a `stats` counter, or the relics found / the heroes who came (M6-09 alike). */
+function countOf(s: GameState, counter: AchievementCounter): number {
+  switch (counter) {
+    case 'relics':
+      return s.relics.length;
+    case 'heroes':
+      return Object.keys(s.heroes).length;
+    default:
+      return s.stats[counter];
+  }
+}
 /**
  * The M6 meta (v9) before its actions exist: the next buffing traveller's visit, his buff taken in it, one news
  * answered and two reached achievements claimed — each as M6-08/09 will write it (see the header).
@@ -120,9 +131,7 @@ function meta(start: GameState): GameState {
   const visit = visitorAt(start.seed, t);
   if (visit === null) throw new Error('capture: no buffing visit within 2 days');
   let s = advance(start, t).state;
-  const reached = ACHIEVEMENTS.list.filter(
-    (a) => a.counter in s.stats && s.stats[a.counter as keyof typeof s.stats] >= a.n,
-  );
+  const reached = ACHIEVEMENTS.list.filter((a) => countOf(s, a.counter) >= a.n);
   const claimed = reached.slice(0, 2);
   if (claimed.length < 2) throw new Error('capture: fewer than 2 achievements reached — play more days');
   for (const a of claimed) s = earnPysanky(s, a.pysanky);

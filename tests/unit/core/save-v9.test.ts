@@ -77,6 +77,20 @@ describe('migration v8 → v9 (M6-06)', () => {
     expect(reason(after)).toBe('ok');
   });
 
+  it('v9 keys crafted into a v8 payload are overwritten by the migration, never carried', () => {
+    const v8 = payloadOf(raw('v8'));
+    const crafted = {
+      ...v8,
+      stork: { slot: 9e12 },
+      visitors: { slot: 9e12 },
+      news: { n: 40, day: 1e6 },
+      achievements: [ID0, ID1],
+      boosts: { ...at(v8, 'boosts'), visitor: { id: 'kobzar', until: 9e15, doubled: true } },
+      stats: { ...at(v8, 'stats'), storks: 7, achievementsClaimed: 50 },
+    };
+    expect(toV9(crafted)).toEqual(toV9(v8));
+  });
+
   it('a malformed v8 payload is a refusal (migration) with the envelope seq, never a fresh game', () => {
     const v8 = payloadOf(raw('v8'));
     for (const broken of [
@@ -123,7 +137,9 @@ describe('validateState v9: the gate of ADR 026', () => {
 
   it('stork.slot: −1 … the slot of maxSeen', () => {
     const last = storkSlot(NOW);
-    expect(reason(game({ stork: { slot: last } }))).toBe('ok');
+    expect(reason(game({ stork: { slot: last } }, { storks: 1 }))).toBe('ok');
+    // A caught slot was counted.
+    expect(reason(game({ stork: { slot: last } }))).toBe('range at stats.storks');
     expect(reason(game({ stork: { slot: last + 1 } }))).toBe('range at stork.slot');
     expect(reason(game({ stork: { slot: -2 } }))).toBe('range at stork.slot');
     expect(reason(game({ stork: { slot: 1.5 } }))).toBe('range at stork.slot');
@@ -138,22 +154,30 @@ describe('validateState v9: the gate of ADR 026', () => {
     expect(reason(game({ visitors: null }))).toBe('type at visitors');
   });
 
-  it('boosts.visitor: a buffing visitor, until ≤ maxSeen + 2 × buffSec, doubled a boolean', () => {
-    const buff = (v: Json | null): Json => game({ boosts: { fairUntil: 0, visitor: v } });
-    expect(reason(buff(null))).toBe('ok');
+  it('boosts.visitor: a buffing visitor, until ≤ maxSeen + buffSec (doubled: 2 ×), doubled a boolean', () => {
+    const buff = (v: Json | null, buffs = 1): Json =>
+      game({ boosts: { fairUntil: 0, visitor: v } }, { visitorBuffs: buffs });
+    expect(reason(buff(null, 0))).toBe('ok');
+    expect(reason(buff({ id: 'kobzar', until: NOW + BUFF_MS, doubled: false }))).toBe('ok');
+    expect(reason(buff({ id: 'kobzar', until: NOW + BUFF_MS + 1, doubled: false }))).toBe(
+      'range at boosts.visitor.until',
+    );
     expect(reason(buff({ id: 'kobzar', until: NOW + 2 * BUFF_MS, doubled: true }))).toBe('ok');
     expect(reason(buff({ id: 'kobzar', until: NOW + 2 * BUFF_MS + 1, doubled: true }))).toBe(
       'range at boosts.visitor.until',
     );
+    // A buff running was counted.
+    expect(reason(buff({ id: 'kobzar', until: NOW, doubled: false }, 0))).toBe('range at stats.visitorBuffs');
     expect(reason(buff({ id: 'kobzar', until: -1, doubled: false }))).toBe('range at boosts.visitor.until');
     expect(reason(buff({ id: 'kobzar', until: NOW, doubled: 1 }))).toBe('type at boosts.visitor.doubled');
     expect(reason(buff({ id: 'kobzar', until: NOW, doubled: false, x: 1 }))).toBe('unknownKey at boosts.visitor.x');
-    // The chumak pays at once: his visit never leaves a buff behind.
-    expect(reason(buff({ id: 'chumak', until: NOW, doubled: false }))).toBe('range at boosts.visitor.id');
     expect(reason(buff({ id: 7, until: NOW, doubled: false }))).toBe('type at boosts.visitor.id');
-    // A visitor this build does not know (renamed or dropped) loses his buff, never the save.
-    const r = validateState(buff({ id: 'skomorokh', until: NOW, doubled: false }));
-    expect(r.ok && r.state.boosts.visitor).toBeNull();
+    // A visitor who leaves no buff in this build — unknown (renamed, dropped) or paid at once (the chumak; a visitor
+    // content turns into one) — loses the buff, never the save.
+    for (const id of ['skomorokh', 'chumak']) {
+      const r = validateState(buff({ id, until: NOW, doubled: false }));
+      expect(r.ok && r.state.boosts.visitor, id).toBeNull();
+    }
     expect(reason(game({ boosts: { fairUntil: 0 } }))).toBe('missing at boosts.visitor');
   });
 
@@ -166,6 +190,10 @@ describe('validateState v9: the gate of ADR 026', () => {
     expect(reason(news(1, LAST_DAY + 1))).toBe('range at news.day');
     expect(reason(news(1, -2))).toBe('range at news.day');
     expect(reason(game({ news: { n: 0, day: -1, pick: 'a' } }))).toBe('unknownKey at news.pick');
+    // A day only with an answer, and an answer only with its day; a day was counted.
+    expect(reason(news(0, LAST_DAY))).toBe('range at news.day');
+    expect(reason(news(1, -1))).toBe('range at news.day');
+    expect(reason(news(0, LAST_DAY, 0))).toBe('range at stats.newsAnswered');
   });
 
   it('achievements: unique, no more than claimed; an unknown id dropped', () => {
@@ -175,6 +203,8 @@ describe('validateState v9: the gate of ADR 026', () => {
     expect(reason(ach([ID0, ID1], 1))).toBe('range at achievements');
     expect(reason(ach([ID0, 3]))).toBe('type at achievements.1');
     expect(reason(ach({}))).toBe('type at achievements');
+    expect(reason(ach([], ACHIEVEMENTS.list.length))).toBe('ok');
+    expect(reason(ach([], ACHIEVEMENTS.list.length + 1))).toBe('range at stats.achievementsClaimed');
     const r = validateState(ach(['notAnAchievement', ID1]));
     expect(r.ok && r.state.achievements).toEqual([ID1]);
   });

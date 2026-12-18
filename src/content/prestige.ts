@@ -97,11 +97,11 @@ export const RESETTLE = {
   'quests.weekly': { rule: 'carry' },
   daily: { rule: 'carry' },
   ads: { rule: 'carry' },
-  'boosts.fairUntil': { rule: 'carry' },
+  boosts: { rule: 'carry' },
   shop: { rule: 'carry' },
   purchases: { rule: 'carry' },
-  // v9 (M6-06, ADR 026): the meta ledgers belong to the player; a traveller's buff stays with the land he passed.
-  'boosts.visitor': { rule: 'reset' },
+  // v9 (M6-06, ADR 026): the meta ledgers belong to the player; a traveller's buff runs on (`boosts` above: a buff
+  // doubled by an ad is never lost to a move).
   stork: { rule: 'carry' },
   visitors: { rule: 'carry' },
   news: { rule: 'carry' },

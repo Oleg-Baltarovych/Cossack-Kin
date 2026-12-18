@@ -202,8 +202,6 @@ describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed gam
         'quests.chain': newQuests({ village, stats: before.stats }, before.seed, at, before.settings.tzOffsetMin).chain,
         returnReport: null,
         tribute: { claimedAt: at },
-        // v9: a traveller's buff ends with the move.
-        'boosts.visitor': null,
       };
       const grown: Partial<Record<ResettleField, unknown>> = {
         'currencies.glory': before.currencies.glory.add(report?.glory ?? 0),

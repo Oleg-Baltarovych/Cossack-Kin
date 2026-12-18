@@ -42,11 +42,10 @@ export const RESETTLE_ROW_KEYS: Readonly<Record<ResettleField, `resettle.row.${s
   'quests.weekly': INTERNAL,
   daily: INTERNAL,
   ads: INTERNAL,
-  'boosts.fairUntil': INTERNAL,
+  boosts: INTERNAL,
   shop: INTERNAL,
   purchases: INTERNAL,
-  // v9 (M6-06): the buff running ends with the move; the ledgers are kept unnamed.
-  'boosts.visitor': row('visitorBuff'),
+  // v9 (M6-06): kept as they are, unnamed.
   stork: INTERNAL,
   visitors: INTERNAL,
   news: INTERNAL,

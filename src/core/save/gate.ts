@@ -815,9 +815,10 @@ function v7Counters(state: GameState): void {
 }
 
 // --- the M6 meta (v9) ----------------------------------------------------------------------------------------------
-// ADR 026: a caught slot no later than `maxSeen`'s; a buff no longer than a doubled one from an action's time
-// (≤ maxSeen); the news ledger within its counter and the days `maxSeen` can be; achievements each once and counted.
-// An unknown visitor or achievement id is dropped (content renames never brick a save).
+// ADR 026: a caught slot no later than `maxSeen`'s; a buff no longer than its own length (doubled: twice) from an
+// action's time (≤ maxSeen); the news ledger within its counter and the days `maxSeen` can be; achievements each once
+// and counted. A visitor who leaves no buff in this build (unknown, or paid at once) and an unknown achievement are
+// dropped: content changes never brick a save. Consistency checks, not anti-cheat (ADR 022).
 
 /** The visitors whose tap leaves a buff (the chumak pays at once: never stored). */
 const BUFFING = VISITOR_IDS.filter((id) => VISITOR_BUFFS.buffs[id].kind !== 'now');
@@ -828,12 +829,11 @@ function parseVisitorBoost(value: unknown, maxSeen: number): VisitorBoost | null
   const o = object(value, p, ['id', 'until', 'doubled']);
   const raw = o['id'];
   if (typeof raw !== 'string') return fail('type', `${p}.id`);
-  const until = int(o['until'], `${p}.until`, 0, maxSeen + 2 * VISITOR_BUFFS.durationSec * MS_PER_SEC);
   const doubled = bool(o['doubled'], `${p}.doubled`);
-  if (!VISITOR_IDS.some((known) => known === raw)) return null;
+  const lengthMs = (doubled ? 2 : 1) * VISITOR_BUFFS.durationSec * MS_PER_SEC;
+  const until = int(o['until'], `${p}.until`, 0, maxSeen + lengthMs);
   const id = BUFFING.find((known) => known === raw);
-  if (id === undefined) return fail('range', `${p}.id`);
-  return { id, until, doubled };
+  return id === undefined ? null : { id, until, doubled };
 }
 
 function parseAchievements(value: unknown, claimed: number): AchievementId[] {
@@ -855,6 +855,16 @@ function parseAchievements(value: unknown, claimed: number): AchievementId[] {
 /** `{ slot }`: −1 (none yet) … `last`. */
 function slotOf(value: unknown, path: string, last: number): { slot: number } {
   return { slot: int(object(value, path, ['slot'])['slot'], `${path}.slot`, -1, last) };
+}
+
+/** The v9 ledgers against their counters: each kept trace was counted; a news day only with a news answered. */
+function v9Counters(state: GameState): void {
+  const { stats, news } = state;
+  if (state.boosts.visitor !== null && stats.visitorBuffs < 1) fail('range', '$.stats.visitorBuffs');
+  if (state.stork.slot >= 0 && stats.storks < 1) fail('range', '$.stats.storks');
+  if (news.day >= 0 && stats.newsAnswered < 1) fail('range', '$.stats.newsAnswered');
+  if (news.n > 0 !== news.day >= 0) fail('range', '$.news.day');
+  if (stats.achievementsClaimed > ACHIEVEMENTS.list.length) fail('range', '$.stats.achievementsClaimed');
 }
 
 const ROOT_KEYS = [
@@ -1048,6 +1058,7 @@ function parse(raw: unknown): GameState {
   };
   netDucatsBound(state);
   v7Counters(state);
+  v9Counters(state);
   return state;
 }
 
