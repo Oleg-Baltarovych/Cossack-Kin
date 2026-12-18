@@ -1,7 +1,14 @@
 // Holiday dates (SPEC §3.9; plan M6-03 review): ids agree with the table, moments are valid, spans never overlap.
 import { describe, expect, it } from 'vitest';
-import { HOLIDAY_IDS, HOLIDAYS, type HolidayId, type MonthDayHour } from '../../../src/content/holidays.ts';
+import {
+  HOLIDAY_IDS,
+  HOLIDAYS,
+  type HolidayId,
+  type HolidayNameKey,
+  type MonthDayHour,
+} from '../../../src/content/holidays.ts';
 import { orthodoxEaster } from '../../../src/core/systems/meta-time.ts';
+import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -48,6 +55,18 @@ describe('HOLIDAYS', () => {
       for (const a of spans)
         for (const b of spans)
           if (a.id !== b.id) expect(a.s[1] <= b.s[0] || b.s[1] <= a.s[0], `${String(year)} ${a.id}/${b.id}`).toBe(true);
+    }
+  });
+
+  it('every effect is a bonus (Q1: ×N > 1 or pool rows); the banner name is in the lazy meta table (uk, en)', () => {
+    const meta = AREA_TABLES['meta'];
+    for (const id of HOLIDAY_IDS) {
+      const { effect } = HOLIDAYS[id];
+      if (effect.kind !== 'dailyRows') expect(effect.mult, id).toBeGreaterThan(1);
+      const nameKey: HolidayNameKey = `holiday.${id}.name`;
+      expect(meta?.uk, id).toHaveProperty([nameKey]);
+      expect(meta?.en, id).toHaveProperty([nameKey]);
+      expect(MAIN_TABLES.uk, id).not.toHaveProperty([nameKey]);
     }
   });
 });

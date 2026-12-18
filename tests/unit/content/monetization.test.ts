@@ -24,12 +24,26 @@ import {
   type ProductDef,
   type ProductGrant,
 } from '../../../src/content/products.ts';
+import { STORK } from '../../../src/content/meta.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 
 /** As shipped: ids are stored in saves (`ads.counts`, `shop`, `purchases`) — append only (plan M8-03 AC). */
 const SHIPPED = {
-  placements: ['return', 'fair', 'raidHurry', 'raidDouble', 'dailyReroll', 'calendarDouble', 'weeklyDouble', 'gift'],
+  placements: [
+    'return',
+    'fair',
+    'raidHurry',
+    'raidDouble',
+    'dailyReroll',
+    'calendarDouble',
+    'weeklyDouble',
+    'gift',
+    // M6-04 (SPEC §4.3): stork, news of the day, visitor — sparse caps, no save bump (ADR 022).
+    'stork',
+    'news',
+    'visitor',
+  ],
   sinks: ['raidSlot', 'offlineHour', 'tailwind', 'reroll'],
   products: ['noAds', 'starter', 'basketS', 'basketM', 'basketL'],
   sets: ['starter', 'khortytsia', 'velykyi-luh'],
@@ -44,9 +58,6 @@ const SHIPPED = {
     'velykyi-luh.ferry',
   ],
 };
-
-/** Placements that come with M6 systems (SPEC §4.3): not in M8's list (sparse caps — M6 appends them, no bump). */
-const M6_PLACEMENTS = ['stork', 'news', 'visitor'];
 
 /**
  * SPEC §4.2 «Не продається ніколи», as grant kinds: regalia, glory, building levels, legacy ranks, relics, raid
@@ -100,11 +111,22 @@ const whole = (n: number): boolean => Number.isInteger(n) && n > 0;
 const shop = AREA_TABLES['shop'];
 
 describe('ad placements and caps (SPEC §4.3, plan M8-03)', () => {
-  it('lists the M8 placements once each, append-only, none of M6; each has its row', () => {
+  it('lists the placements once each, append-only (M8, then M6); each has its row', () => {
     expect(AD_PLACEMENTS.slice(0, SHIPPED.placements.length)).toEqual(SHIPPED.placements);
     expect(new Set(AD_PLACEMENTS).size).toBe(AD_PLACEMENTS.length);
-    expect(AD_PLACEMENTS.filter((p) => M6_PLACEMENTS.includes(p))).toEqual([]);
     expect(Object.keys(ADS.placements).sort()).toEqual([...AD_PLACEMENTS].sort());
+  });
+
+  it("M6's placements (SPEC §4.3): the stork tops an income catch up to the stork's ad income within its window, once a catch; news ×2 once a day; a visitor's buff ×2 once a visit", () => {
+    expectTypeOf<AdPlacementDef<'stork'>['reward']>().toEqualTypeOf<Extract<AdReward, { kind: 'storkIncome' }>>();
+    const stork = ADS.placements.stork;
+    expect(stork.reward).toEqual({ kind: 'storkIncome', incomeSec: STORK.adIncomeSec, windowSec: STORK.adWindowSec });
+    expect(STORK.adIncomeSec).toBeGreaterThan(STORK.incomeSec);
+    expect(stork.cap).toEqual({ per: 'catch', n: 1 });
+    expect(ADS.placements.news.cap).toEqual({ per: 'day', n: 1 });
+    expect(ADS.placements.visitor.cap).toEqual({ per: 'visit', n: 1 });
+    expect(ADS.placements.news.reward.mult).toBeGreaterThan(1);
+    expect(ADS.placements.visitor.reward.mult).toBeGreaterThan(1);
   });
 
   it('each placement can carry only its own reward kind (typed: the fair cannot pay a gift)', () => {

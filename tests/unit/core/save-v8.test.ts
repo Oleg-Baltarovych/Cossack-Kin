@@ -122,8 +122,11 @@ describe('validateState v8: ads.at (M8-06b)', () => {
   });
 
   it('a placement this build does not know is dropped, never refused; __proto__ is refused', () => {
-    const r = validateState(game({ at: { stork: T0, gift: T0 } }));
+    // `stork` was this example until M6-04 appended it (ADR 022: sparse, no bump) — now kept like any known one.
+    const r = validateState(game({ at: { toloka: T0, gift: T0 } }));
     expect(r.ok && r.state.ads.at).toEqual({ gift: T0 });
+    const known = validateState(game({ at: { stork: T0, gift: T0 } }));
+    expect(known.ok && known.state.ads.at).toEqual({ stork: T0, gift: T0 });
     expect(reason(game({ at: JSON.parse(`{"__proto__":${String(T0)}}`) as Json }))).toBe(
       'forbiddenKey at ads.at.__proto__',
     );
