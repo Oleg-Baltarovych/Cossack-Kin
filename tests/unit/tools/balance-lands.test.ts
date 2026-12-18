@@ -124,6 +124,26 @@ describe('two lands in one run (seed 1)', () => {
     expect(second.every((s) => s.actions <= PACING.sessionActions.max)).toBe(true);
   });
 
+  it('the day log keeps the move day whole: no day earns less than its raid loot or below zero (M6-02)', () => {
+    const moveDay = Math.ceil((r.resettles[0]?.session ?? Infinity) / PACING.sessionsPerDay);
+    expect(r.dayLog.some((d) => d.day === moveDay)).toBe(true);
+    for (const d of r.dayLog) {
+      expect(d.earnedDucats).toBeGreaterThanOrEqual(0);
+      expect(d.raidDucats).toBeLessThanOrEqual(d.earnedDucats);
+    }
+  });
+
+  it('raidLootShare is reported per land, each a share of that land’s own ducats to its Bloom (M6-02)', () => {
+    const rows = evaluate([r]).filter((c) => c.id.startsWith('raidLootShare'));
+    expect(rows.map((c) => c.id)).toEqual(r.lands.map((l) => `raidLootShare ${l.id} (to bloom)`));
+    expect(rows.every((c) => !c.gate)).toBe(true);
+    for (const l of r.lands) {
+      expect(l.earnedDucats).toBeGreaterThan(0);
+      expect(l.raidDucats).toBeGreaterThan(0);
+      expect(l.raidDucats).toBeLessThan(l.earnedDucats);
+    }
+  });
+
   it('claims the tribute of the lands of the kin when a session opens', () => {
     const entered = r.lands[1]?.enteredSession ?? Infinity;
     expect(r.tribute.length).toBeGreaterThan(0);
@@ -204,6 +224,8 @@ describe('--check: the land-2 gates', () => {
     enteredSession,
     bloomSec: bloomSession === null ? null : days * DAY_SEC,
     bloomSession,
+    earnedDucats: 0,
+    raidDucats: 0,
   });
   const run = (days1: number, days2: number): SimResult => ({
     seed: 5,
@@ -297,8 +319,24 @@ describe('land-2 calendar rows with a handmade run (windows counted from the ent
     raidClaims: [],
     dayLog: [],
     lands: [
-      { id: 'khortytsia', enteredSec: 0, enteredSession: 1, bloomSec: 5 * DAY_SEC, bloomSession: entered },
-      { id: 'velykyi-luh', enteredSec: 5 * DAY_SEC, enteredSession: entered, bloomSec: 12 * DAY_SEC, bloomSession: 24 },
+      {
+        id: 'khortytsia',
+        enteredSec: 0,
+        enteredSession: 1,
+        bloomSec: 5 * DAY_SEC,
+        bloomSession: entered,
+        earnedDucats: 0,
+        raidDucats: 0,
+      },
+      {
+        id: 'velykyi-luh',
+        enteredSec: 5 * DAY_SEC,
+        enteredSession: entered,
+        bloomSec: 12 * DAY_SEC,
+        bloomSession: 24,
+        earnedDucats: 0,
+        raidDucats: 0,
+      },
     ],
     resettles: [],
     legacy: [],

@@ -114,11 +114,14 @@ function liveDays(r: SimResult): SimResult['dayLog'] {
   return r.dayLog.filter((d) => d.day <= last);
 }
 
-/** Share of the ducats earned over the land's life that came from raid loot (null: nothing earned). */
-export function raidLootShare(r: SimResult): number | null {
-  const days = liveDays(r);
-  const earned = days.reduce((a, d) => a + d.earnedDucats, 0);
-  return earned > 0 ? days.reduce((a, d) => a + d.raidDucats, 0) / earned : null;
+/**
+ * Share of each land's ducats, from its entry to its Bloom, that came from raid loot (null: nothing earned). Per land:
+ * the move resets the lifetime, so a whole-run sum over days mixed two economies (M6-02).
+ */
+export function raidLootShares(
+  r: SimResult,
+): { readonly land: SimResult['lands'][number]['id']; readonly share: number | null }[] {
+  return r.lands.map((l) => ({ land: l.id, share: l.earnedDucats > 0 ? l.raidDucats / l.earnedDucats : null }));
 }
 
 export function evaluate(
@@ -191,14 +194,14 @@ export function evaluate(
       three.length === 0 ? String(raidActs) : `${String(raidActs)} / ${String(Math.max(0, ...three.map(acts)))}`,
       raidOk,
     );
-    const share = raidLootShare(r);
-    add(
-      'raidLootShare (to bloom)',
-      `${fmt(pacing.raidLootShare.min * 100)}–${fmt(pacing.raidLootShare.max * 100)} %`,
-      share === null ? '—' : `${fmt(share * 100)} %`,
-      share !== null && share >= pacing.raidLootShare.min && share <= pacing.raidLootShare.max,
-      false,
-    );
+    for (const { land, share } of raidLootShares(r))
+      add(
+        `raidLootShare ${land} (to bloom)`,
+        `${fmt(pacing.raidLootShare.min * 100)}–${fmt(pacing.raidLootShare.max * 100)} %`,
+        share === null ? '—' : `${fmt(share * 100)} %`,
+        share !== null && share >= pacing.raidLootShare.min && share <= pacing.raidLootShare.max,
+        false,
+      );
     // Up to bloom only: after bloom the move to the next land is the novelty (M5).
     // Through both lands when the run moved on: the move and the new land fill the sessions after land 1's Bloom (M5-10).
     const moved = r.lands.length > 1;
