@@ -3,14 +3,14 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-18 (M6-01).
+> Last updated: 2026-12-18 (M6-04).
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: owner's web check, phone fps/cold start. Deferred: M5 plan.
 - **Budgets:** prod start 473 159 B after M7-11 (`save-gate` 23 294, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` 163 KB native only); save code lazy (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, aim ≤ 487 000; M7 Δ 394 ≤ 400, M6 Δ ≤ 4 500. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile. Bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done (open: M2-29, M3-20, M4-19).
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` approved 2026-12-18, M6-01 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2. Repo `Oleg-Baltarovych/Cossack-Kin` public.
+- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` approved 2026-12-18, 01–04 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2. Repo `Oleg-Baltarovych/Cossack-Kin` public.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -66,7 +66,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | culture (2 branches), 3 heroes, `modifierSources`, sources window, heroes on the scene, night light map, save v5 | M4 | ✅ — `systems/culture.ts`, `culture-selectors.ts`, `Culture/CultureTree/Sources`, `render/lightMap.ts`; SPEC §3.5 |
 | UI skin + refresh: `ui-frame` sheet, 2-row HUD, 5 tabs, «Ще» pages, settings, best-buy hints, larger text | M4/M4.5 | ✅ — `ui/theme.ts`, `frames.ts` + `FrameArt`, `hint-selectors`, `tab-selectors`; SPEC §6.1 |
 | lands & prestige: land 2, Bloom, resettle, regalia, legacy tree, save v6, «Край», «Сіті», land view | M5 | ✅ M5-23 — `content/lands.ts`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets*`, `kray-selectors.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx` |
-| meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays | M6 | 🚧 ADR 026/027 |
+| meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays | M6 | 🚧 time f() + content (`meta.ts`, `holidays.ts`) |
 | audio | M7 | 🚧 ADR 025: 2 themes + night, switching, ambience (7 layers), SFX (`cuesOf`, pool ≤ 3), ad hush; `WorldApp.soundScene()`/`onCue` via `render/onScreen.ts` |
 | daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | ✅ `content/monetization.ts`, save v7/v8; `systems/{day-roll,daily,spend,ads,shop}`; `platform/{ads,admob*,store,playStore}`, `android/`; `ui/{adsHost,adPlace}`, `Daily`, `ShopPage` |
 | polish, en, a11y, Android release | M9 | — |

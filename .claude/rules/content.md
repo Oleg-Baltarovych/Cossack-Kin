@@ -17,6 +17,7 @@ paths:
 - No money price anywhere in `src/` (`no-price-literals.test.ts`): Play's `formattedPrice` only. A product row holds its Play id, type and grants; pysanky prices are plain numbers.
 - Anything sold (sinks, products, cosmetic sets) grants only the kinds `monetization.test.ts` allows; never regalia, glory, levels, legacy, relics, raid chance, land access, Bloom, a permanent ×N (SPEC §4.2). Cosmetics carry no effect.
 - Content in a module the start imports (`quests.ts` pools) stays plain object literals (no helper calls) until start code reads it: unread literals tree-shake out of the start chunk (M8-03: +0 B); a module-level call may be kept. Check `dist/` for an id after a build.
+- The daily/weekly pools are read at start now (day roll in `advance`): each new pool row costs ≈ 150 B of the start chunk — count it in the task's start budget (M6-04: 3 rows = +470 B).
 
 ## Frozen order (append only)
 - Daily/weekly pool ids, ad placements, sinks, products, cosmetic sets and items are append-only (shipped lists in their content tests).
