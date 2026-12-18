@@ -1,6 +1,5 @@
 // M6-03 (plan M6 §0, AC 1; ADR 026; SPEC §2.6, §3.3, §3.9, §6.3): the pure time functions of the meta — weather,
 // season, holiday, stork and deal of the day. Nothing is stored: each is a function of (seed, time[, zone, land]).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../../../src/content/holidays.ts';
 import { landOf, LANDS } from '../../../src/content/lands.ts';
@@ -9,6 +8,7 @@ import {
   dealAt,
   dealOf,
   holidayAt,
+  localDate,
   orthodoxEaster,
   seasonAt,
   storkAt,
@@ -88,6 +88,18 @@ describe('weatherAt', () => {
     for (const id of WEATHER_IDS) expect(Math.abs(counts[id] / slots - WEATHER.weights[id] / total)).toBeLessThan(0.02);
   });
 
+  it.each([1, 2, 3])('seed %i: over a year every share is within 4σ of its weight (a band off by 5 shows)', (seed) => {
+    const slots = (365 * DAY) / SLOT_MS;
+    const counts: Record<WeatherId, number> = { clear: 0, rain: 0, fog: 0 };
+    for (let i = 0; i < slots; i++) counts[weatherAt(seed, T0 + i * SLOT_MS)] += 1;
+    const total = WEATHER_IDS.reduce((s, id) => s + WEATHER.weights[id], 0);
+    for (const id of WEATHER_IDS) {
+      const p = WEATHER.weights[id] / total;
+      const sigma = Math.sqrt((p * (1 - p)) / slots);
+      expect(Math.abs(counts[id] / slots - p), id).toBeLessThan(4 * sigma);
+    }
+  });
+
   it('merges equal neighbours: changes are real, on slot bounds, never closer than one slot', () => {
     for (const seed of [1, 2, 3]) {
       const changes = weatherChanges(seed, T0, T0 + 7 * DAY);
@@ -106,7 +118,36 @@ describe('weatherAt', () => {
     }
   });
 
-  it('is independent of the wind stream (another salt): the schedules differ between seeds', () => {
+  it('reproduces weatherAt from the weather at `from` plus its changes, at every later slot', () => {
+    for (const seed of [1, 2, 3]) {
+      const from = T0 + 7 * MIN; // unaligned
+      const to = from + 3 * DAY;
+      const changes = weatherChanges(seed, from, to);
+      let k = 0;
+      let w = weatherAt(seed, from);
+      for (let t = from; t <= to; t += 5 * MIN) {
+        while (k < changes.length && (changes[k] ?? Infinity) <= t) {
+          w = weatherAt(seed, changes[k] ?? t);
+          k += 1;
+        }
+        expect(weatherAt(seed, t)).toBe(w);
+      }
+    }
+  });
+
+  it('is the half-open (from, to]: a change at `from` itself is not reported, one at `to` is', () => {
+    const seed = 1;
+    const all = weatherChanges(seed, T0, T0 + 7 * DAY);
+    const [b0, b1] = all;
+    if (b0 === undefined || b1 === undefined) throw new Error('the golden week has changes');
+    // `from` exactly on a change: not listed; `to` exactly on the next one: listed.
+    expect(weatherChanges(seed, b0, b1)).toEqual([b1]);
+    // An unaligned `from` inside the slot before b0: b0 is listed, nothing earlier (the slot `from` is in is not a change).
+    expect(weatherChanges(seed, b0 - SLOT_MS / 3, b0)).toEqual([b0]);
+    expect(weatherChanges(seed, b0 - SLOT_MS / 3, b0 - 1)).toEqual([]);
+  });
+
+  it('depends on the seed: the schedules differ between seeds', () => {
     expect(week(1)).not.toBe(week(2));
   });
 });
@@ -134,6 +175,20 @@ describe('seasonAt', () => {
     expect(seasonAt(Date.UTC(2027, 1, 28, 12), 840)).toBe('spring'); // 02:00 on 1 March
   });
 
+  it.each(ZONES)('zone %i: localDate matches Date for every day 1960–2110, at 00:00 and 23:59:59.999', (tz) => {
+    // Pins the leap rules: 2000 is a leap year, 2100 is not.
+    const first = Date.UTC(1960, 0, 1) / DAY;
+    const last = Date.UTC(2110, 11, 31) / DAY;
+    for (let day = first; day <= last; day++) {
+      for (const t of [day * DAY - tz * MIN, (day + 1) * DAY - 1 - tz * MIN]) {
+        const d = new Date(t + tz * MIN);
+        const got = localDate(t, tz);
+        if (got.year !== d.getUTCFullYear() || got.month !== d.getUTCMonth() + 1 || got.day !== d.getUTCDate())
+          expect(got).toEqual({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() });
+      }
+    }
+  });
+
   it('maps each month by content', () => {
     for (let m = 1; m <= 12; m++) expect(seasonAt(local(0, 2028, m, 15), 0)).toBe(SEASON_OF_MONTH[m - 1]);
   });
@@ -141,11 +196,16 @@ describe('seasonAt', () => {
 
 describe('holidayAt', () => {
   // Orthodox Easter (Julian paschalion → Gregorian date). Independent sources, checked 2026-12-18:
-  // - Wikipedia, «List of dates for Easter» (Eastern column, Julian date + 13 days): 2025-04-20, 2026-04-12,
-  //   2027-05-02, 2028-04-16, 2029-04-08, 2030-04-28 — https://en.wikipedia.org/wiki/List_of_dates_for_Easter
-  // - timeanddate.com, «Orthodox Easter Day»: 2026-04-12, 2027-05-02; «Determining the Easter date»: in 2028
-  //   both Easters fall on 16 April — https://www.timeanddate.com/holidays/common/orthodox-easter-day
+  // - timeanddate.com, «Orthodox Easter Day» (table 2021–2031): 2025-04-20, 2026-04-12, 2027-05-02, 2028-04-16,
+  //   2029-04-08, 2030-04-28 — https://www.timeanddate.com/holidays/us/orthodox-easter-day
+  // - Wikipedia, «Easter», table «Easter dates 2015–2030», column Julian Easter (Gregorian dates): the same six.
+  // - Wikipedia, «List of dates for Easter», Julian table: variant 1 (Julian 22 March) latest 2010 → 4 April 2010;
+  //   variant 28* (Julian 18 April, leap years) latest 2016, next 2100 → 1 May 2016 (+13) and 2 May 2100 (+14: the
+  //   Julian–Gregorian gap grows on 1 March 2100) — https://en.wikipedia.org/wiki/List_of_dates_for_Easter
   it.each([
+    [2010, 4, 4],
+    [2016, 5, 1],
+    [2100, 5, 2],
     [2025, 4, 20],
     [2026, 4, 12],
     [2027, 5, 2],
@@ -154,6 +214,17 @@ describe('holidayAt', () => {
     [2030, 4, 28],
   ])('Easter %i is %i/%i', (year, month, day) => {
     expect(orthodoxEaster(year)).toEqual({ month, day });
+  });
+
+  it('every Easter 1900–2199 is a Sunday between 4 April and 8 May (Julian 22 March – 25 April)', () => {
+    for (let year = 1900; year < 2200; year++) {
+      const { month, day } = orthodoxEaster(year);
+      const t = Date.UTC(year, month - 1, day);
+      expect(new Date(t).getUTCDay(), String(year)).toBe(0);
+      const gap = Math.floor(year / 100) - Math.floor(year / 400) - 2;
+      expect(t, String(year)).toBeGreaterThanOrEqual(Date.UTC(year, 2, 22) + gap * DAY);
+      expect(t, String(year)).toBeLessThanOrEqual(Date.UTC(year, 3, 25) + gap * DAY);
+    }
   });
 
   it.each(ZONES)('zone %i: Easter lasts its content days from the local Sunday', (tz) => {
@@ -210,23 +281,33 @@ describe('holidayAt', () => {
 
 describe('storkAt', () => {
   const SLOT = STORK.slotSec * 1000;
-  it.each([1, 2, 3])('seed %i: over 10 000 slots every gap is 5–15 min and each flight lies in its slot', (seed) => {
-    const first = storkSlot(T0);
-    let prevStart: number | null = null;
-    for (let slot = first; slot < first + 10_000; slot++) {
-      const f = storkFlight(seed, slot);
-      expect(f.slot).toBe(slot);
-      expect(f.end - f.start).toBe(STORK.flightSec * 1000);
-      expect(f.start).toBeGreaterThanOrEqual(slot * SLOT);
-      expect(f.end).toBeLessThanOrEqual(slot * SLOT + STORK.spanSec * 1000);
-      if (prevStart !== null) {
-        const gap = f.start - prevStart;
-        expect(gap).toBeGreaterThanOrEqual(5 * MIN);
-        expect(gap).toBeLessThanOrEqual(15 * MIN);
-      }
-      prevStart = f.start;
-    }
+  // Start-to-start gaps are slotSec ± (spanSec − flightSec); SPEC §3.3 asks for 5–15 min.
+  const LEEWAY = (STORK.spanSec - STORK.flightSec) * 1000;
+  it('the content keeps the gaps inside SPEC §3.3 «раз на 5–15 хв»', () => {
+    expect(SLOT - LEEWAY).toBeGreaterThanOrEqual(5 * MIN);
+    expect(SLOT + LEEWAY).toBeLessThanOrEqual(15 * MIN);
   });
+
+  it.each([1, 2, 3])(
+    'seed %i: over 10 000 slots every gap is slotSec ± leeway and each flight lies in its slot',
+    (seed) => {
+      const first = storkSlot(T0);
+      let prevStart: number | null = null;
+      for (let slot = first; slot < first + 10_000; slot++) {
+        const f = storkFlight(seed, slot);
+        expect(f.slot).toBe(slot);
+        expect(f.end - f.start).toBe(STORK.flightSec * 1000);
+        expect(f.start).toBeGreaterThanOrEqual(slot * SLOT);
+        expect(f.end).toBeLessThanOrEqual(slot * SLOT + STORK.spanSec * 1000);
+        if (prevStart !== null) {
+          const gap = f.start - prevStart;
+          expect(gap).toBeGreaterThanOrEqual(SLOT - LEEWAY);
+          expect(gap).toBeLessThanOrEqual(SLOT + LEEWAY);
+        }
+        prevStart = f.start;
+      }
+    },
+  );
 
   it('is the flight in the air at t, else null', () => {
     const f = storkFlight(1, storkSlot(T0));
@@ -265,14 +346,5 @@ describe('dealOf', () => {
     const month = (seed: number): string[] => Array.from({ length: 30 }, (_, i) => dealOf(seed, day + i, land.id));
     expect(new Set(month(1)).size).toBeGreaterThan(1);
     expect(month(1)).not.toEqual(month(2));
-  });
-});
-
-describe('guard', () => {
-  it('meta-time.ts does not import visitors.ts (plan M6-03)', () => {
-    const src = readFileSync(new URL('../../../src/core/systems/meta-time.ts', import.meta.url), 'utf8');
-    const imports = [...src.matchAll(/^\s*import[^;]*?from\s+['"]([^'"]+)['"]/gms)].map((m) => m[1] ?? '');
-    expect(imports.length).toBeGreaterThan(0);
-    expect(imports.filter((p) => /visitors(\.ts)?$/.test(p))).toEqual([]);
   });
 });

@@ -75,7 +75,9 @@ export function seasonAt(t: number, tzOffsetMin: number): Season {
 
 /**
  * Easter Sunday by the Julian paschalion (Meeus, Julian computus) as a Gregorian month/day. The Julian → Gregorian
- * gap is ⌊Y/100⌋ − ⌊Y/400⌋ − 2 days (13 in 1900–2099), valid for any Easter (always after February).
+ * gap is ⌊Y/100⌋ − ⌊Y/400⌋ − 2 days (13 in 1900–2099, 14 in 2100–2199), valid for any Easter (always after February).
+ * Verified (meta-time.test.ts) against independent dates for 2010, 2016, 2025–2030 and 2100, and as a Sunday in
+ * the Julian 22 March – 25 April window for every year 1900–2199.
  */
 export function orthodoxEaster(year: number): { readonly month: number; readonly day: number } {
   const a = year % 4;
@@ -101,6 +103,7 @@ const before = (a: MonthDayHour, b: MonthDayHour): boolean =>
 function inHoliday(id: HolidayId, local: number, year: number): boolean {
   const dates = HOLIDAYS[id].dates;
   if (dates.kind === 'easter') {
+    // Recomputed per call: ~20 integer ops, and callers sample holidays at day boundaries — no cache needed.
     const e = orthodoxEaster(year);
     const start = daysFromCivil(year, e.month, e.day) * MS_PER_DAY;
     return local >= start && local < start + dates.days * MS_PER_DAY;
@@ -143,7 +146,10 @@ export function weatherAt(seed: number, t: number): WeatherId {
   return slotWeather(seed, Math.floor(t / WEATHER_SLOT_MS));
 }
 
-/** Every time in (from, to] the weather changes (equal neighbouring slots merged), in order. */
+/**
+ * Every time in (from, to] the weather changes (equal neighbouring slots merged), in order. Its cost is linear in
+ * `to − from` (one hash per slot): callers pass a capped span (an `advance` segment, an offline cap), never an open one.
+ */
 export function weatherChanges(seed: number, from: number, to: number): number[] {
   const out: number[] = [];
   let slot = Math.floor(from / WEATHER_SLOT_MS) + 1;

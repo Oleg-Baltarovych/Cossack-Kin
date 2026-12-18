@@ -22,7 +22,7 @@ export const WEATHER = {
 export const STORK = {
   /** A slot; a flight begins in each, so the gap between two flights is slotSec ± (spanSec − flightSec). */
   slotSec: 600,
-  /** The part of the slot the whole flight lies in (the first 5 min → gaps of 5–15 min). */
+  /** The part of the slot the whole flight lies in (the first 5 min: gaps stay inside SPEC §3.3's 5–15 min). */
   spanSec: 300,
   /** How long the stork is in the air — the catch window. Hypothesis: the render (M6-15) may retune it. */
   flightSec: 20,
