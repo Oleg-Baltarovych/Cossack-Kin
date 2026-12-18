@@ -7,7 +7,7 @@
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: owner's web check, phone fps/cold start. Deferred: M5 plan.
-- **Budgets:** prod start 473 492 B after M6-06 (`save-gate` 28 747, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 247 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 4 500 (06: +333). `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile. Bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 473 448 B after M6-06 (`save-gate` 29 059, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 4 500 (06: +289). `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile. Bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done (open: M2-29, M3-20, M4-19).
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
 - **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` approved 2026-12-18, 01–04 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2. Repo `Oleg-Baltarovych/Cossack-Kin` public.

@@ -54,4 +54,4 @@ paths:
 - `hash32` values, `VARIANT_SALT`, plot-variant `key`s, chore/visitor salts are pinned by golden tests: changing them reshuffles saved schedules.
 - `pickStable` options may grow, never shrink. Chores: the first `CHORES.moduloCount` (8) keep the modulo pick; every appended chore joins by the reservoir step (`nextChore`) — never widen the modulo set.
 - `choreSystems` offers raid chores only when `raidReady` (no chore skip exists — never offer one the player cannot begin).
-- `core/systems/visitors.ts` is imported by nothing else in core (test).
+- `core/systems/visitors.ts` is imported only by `save/gate.ts` (`visitSlot`, save v9) — through the fixed `visitors` chunk (vite.config), never left to `save-gate`; `state.ts` names visitor ids by `import type` only (test).
