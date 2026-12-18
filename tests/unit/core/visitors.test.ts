@@ -82,13 +82,19 @@ describe('visitorAt (M2-21)', () => {
 });
 
 describe('visitors never touch the economy or the state (M2-21)', () => {
-  it('no core module imports the visitors but the schedule itself (it reads the content table)', () => {
+  // Save v9 (M6-06, ADR 026): the state names a visitor buff (a type) and the gate bounds it; the economy reads the
+  // buff from M6-08 on — until then no other core module may reach the visitors.
+  it('no core module imports the visitors but the schedule, the v9 state shape and its gate', () => {
     const files = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
       );
     const importers = files('src/core').filter((f) => /from '[^']*visitors\.ts'/.test(readFileSync(f, 'utf8')));
-    expect(importers.map((f) => f.replace(/\\/g, '/'))).toEqual(['src/core/systems/visitors.ts']);
+    expect(importers.map((f) => f.replace(/\\/g, '/')).sort()).toEqual([
+      'src/core/save/gate.ts',
+      'src/core/state.ts',
+      'src/core/systems/visitors.ts',
+    ]);
   });
 
   it('the content durations fit their slot (a visit never spills into the next one)', () => {

@@ -549,7 +549,7 @@ describe('the fair day: a breakpoint of advance, outside steadyModifiers (ADR 02
     const a = run(s, reward('fair'), now);
     expect(a.state.boosts.fairUntil).toBe(now + FAIR.fairSec * SEC);
     expect(of(a.events, 'FairStarted')).toEqual([{ type: 'FairStarted', until: now + FAIR.fairSec * SEC }]);
-    const nearFull: GameState = { ...s, boosts: { fairUntil: now + FAIR.fairMaxSec * SEC - 10 * MIN } };
+    const nearFull: GameState = { ...s, boosts: { fairUntil: now + FAIR.fairMaxSec * SEC - 10 * MIN, visitor: null } };
     const b = run(nearFull, reward('fair'), now);
     expect(b.state.boosts.fairUntil).toBe(now + FAIR.fairMaxSec * SEC);
     // Stacked to the top: its own reason, not the day's cap.
@@ -597,7 +597,7 @@ describe('the fair day: a breakpoint of advance, outside steadyModifiers (ADR 02
     expect(rewardRates(fair).income.eq(rewardRates(s).income)).toBe(true);
     expect(previewRaid(fair, 'h1').success.ducats.eq(previewRaid(s, 'h1').success.ducats)).toBe(true);
     const luh = moved(1);
-    const luhFair: GameState = { ...luh, boosts: { fairUntil: luh.time.lastSeen + HOUR } };
+    const luhFair: GameState = { ...luh, boosts: { fairUntil: luh.time.lastSeen + HOUR, visitor: null } };
     expect(netBaseDucats(luhFair, 'h1').eq(netBaseDucats(luh, 'h1'))).toBe(true);
     expect(collectModifiers(luhFair, luh.time.lastSeen).incomeMult).toBe(
       collectModifiers(luh, luh.time.lastSeen).incomeMult * FAIR.incomeMult,

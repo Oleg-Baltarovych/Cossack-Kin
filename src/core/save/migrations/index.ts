@@ -9,10 +9,20 @@ import { V4_TO_V5 } from './004-v4-to-v5.ts';
 import { V5_TO_V6 } from './005-v5-to-v6.ts';
 import { V6_TO_V7 } from './006-v6-to-v7.ts';
 import { V7_TO_V8 } from './007-v7-to-v8.ts';
+import { V8_TO_V9 } from './008-v8-to-v9.ts';
 
 export type { MigrateResult, Migration };
 
-export const MIGRATIONS: readonly Migration[] = [V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6, V6_TO_V7, V7_TO_V8];
+export const MIGRATIONS: readonly Migration[] = [
+  V1_TO_V2,
+  V2_TO_V3,
+  V3_TO_V4,
+  V4_TO_V5,
+  V5_TO_V6,
+  V6_TO_V7,
+  V7_TO_V8,
+  V8_TO_V9,
+];
 
 /** Walks `raw` from `version` up to `target` (the registered chain unless one is given; `runChain`). */
 export function migrate(

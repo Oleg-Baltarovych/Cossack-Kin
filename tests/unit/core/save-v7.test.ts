@@ -228,7 +228,7 @@ describe('v7 fields in saves: newer is never touched; a round trip loses nothing
         currencies: { ...at(game(), 'currencies'), pysanky: 40 },
         daily: { step: 3, claimedDay: DAY, doubledDay: DAY },
         ads: { day: DAY, total: 4, at: { gift: T0 + HOUR - MIN, fair: T0 + HOUR }, counts: { fair: 2, gift: 1 } },
-        boosts: { fairUntil: T0 + 3 * HOUR },
+        boosts: { fairUntil: T0 + 3 * HOUR, visitor: null },
         shop: {
           owned: ['raidSlot', 'offlineHour.1', 'khortytsia.banner'],
           equipped: { banner: 'khortytsia.banner' },
@@ -355,8 +355,8 @@ describe('validateState v7: the gate of ADR 022', () => {
 
   it('the fair runs at most fairMaxSec past maxSeen', () => {
     const max = T0 + 2 * HOUR + ADS.placements.fair.reward.fairMaxSec * 1000;
-    expect(reason(game({ boosts: { fairUntil: max } }))).toBe('ok');
-    expect(reason(game({ boosts: { fairUntil: max + 1 } }))).toBe('range at boosts.fairUntil');
+    expect(reason(game({ boosts: { fairUntil: max, visitor: null } }))).toBe('ok');
+    expect(reason(game({ boosts: { fairUntil: max + 1, visitor: null } }))).toBe('range at boosts.fairUntil');
   });
 
   it('ads: the day total within ADS.dailyTotal, a daily placement within its cap, counts within the total, counted in stats', () => {

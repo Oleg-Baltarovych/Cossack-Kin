@@ -110,7 +110,7 @@ function startFair(s: GameState, at: number): Granted | RejectReason {
   const from = s.boosts.fairUntil;
   const until = Math.min(Math.max(from, at) + def.fairSec * MS_PER_SEC, at + def.fairMaxSec * MS_PER_SEC);
   if (until <= from) return 'full';
-  return { state: { ...s, boosts: { fairUntil: until } }, events: [{ type: 'FairStarted', until }] };
+  return { state: { ...s, boosts: { ...s.boosts, fairUntil: until } }, events: [{ type: 'FairStarted', until }] };
 }
 
 /** «Швидше»: what is left of the raid's way halved (rounded up), at most `cap.n` times a raid (SPEC §3.4). */

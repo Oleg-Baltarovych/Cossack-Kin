@@ -133,9 +133,11 @@ export const PROD_START_CEILING_BYTES = 491_000;
 
 /**
  * ADR 023: the `save-gate` chunk (decode, slot choice, the gate) loads on every start with a save, so it has a budget of
- * its own: measured at the split (22 817 B, M8-04) + 2 KB. The migrations chunk has none (it loads once per version).
+ * its own: measured at the split (22 817 B, M8-04) + 2 KB; save v9 (M6-06, ADR 026) re-measured it at 28 747 B (the
+ * achievement ids, the visitor buffs, the stork slot) + 1.5 KB. The migrations chunk has none (it loads once per
+ * version).
  */
-export const SAVE_GATE_CEILING_BYTES = 24_817;
+export const SAVE_GATE_CEILING_BYTES = 30_247;
 
 /**
  * ADR 021 / M8-07, M8-11: Capacitor, the AdMob plugin and Play Billing are lazy chunks — never start code. Strings

@@ -35,6 +35,11 @@ const RAID_COUNTERS = {
   weeklyClaims: 0,
   tiersReached: 0,
   storms: 0,
+  // v9 (M6-06).
+  storks: 0,
+  newsAnswered: 0,
+  visitorBuffs: 0,
+  achievementsClaimed: 0,
 };
 const v1Raw = readFileSync('tests/fixtures/saves/v1.json', 'utf8').trim();
 const v1Payload = (): Record<string, unknown> =>

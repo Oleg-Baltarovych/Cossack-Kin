@@ -44,12 +44,16 @@ import {
   type ShopItemId,
   type SinkId,
 } from '../../content/monetization.ts';
+import { ACHIEVEMENTS, VISITOR_BUFFS, type AchievementId } from '../../content/meta.ts';
 import { SICH_BUILDING_IDS } from '../../content/sich.ts';
 import { STORY_BEATS, type StoryBeatId } from '../../content/story.ts';
+import { VISITOR_IDS } from '../../content/visitors.ts';
 import { LANDS, landOf, type BuildingId, type VillageId } from '../../content/lands.ts';
 import { Big } from '../big.ts';
 import { weekOfDay, type Triple } from '../systems/daily.ts';
+import { storkSlot } from '../systems/meta-time.ts';
 import { chainSteps, dayAt } from '../systems/quests.ts';
+import { visitSlot } from '../systems/visitors.ts';
 import {
   netBaseDucats,
   toneOf,
@@ -79,6 +83,7 @@ import {
   type AdsState,
   type ShopState,
   type PurchasesState,
+  type VisitorBoost,
   TZ_OFFSET_MIN,
   type GameState,
   V4_RAID_SLOTS,
@@ -809,6 +814,49 @@ function v7Counters(state: GameState): void {
   if (stats.adsRewarded < state.ads.total) fail('range', '$.stats.adsRewarded');
 }
 
+// --- the M6 meta (v9) ----------------------------------------------------------------------------------------------
+// ADR 026: a caught slot no later than `maxSeen`'s; a buff no longer than a doubled one from an action's time
+// (≤ maxSeen); the news ledger within its counter and the days `maxSeen` can be; achievements each once and counted.
+// An unknown visitor or achievement id is dropped (content renames never brick a save).
+
+/** The visitors whose tap leaves a buff (the chumak pays at once: never stored). */
+const BUFFING = VISITOR_IDS.filter((id) => VISITOR_BUFFS.buffs[id].kind !== 'now');
+
+function parseVisitorBoost(value: unknown, maxSeen: number): VisitorBoost | null {
+  if (value === null) return null;
+  const p = '$.boosts.visitor';
+  const o = object(value, p, ['id', 'until', 'doubled']);
+  const raw = o['id'];
+  if (typeof raw !== 'string') return fail('type', `${p}.id`);
+  const until = int(o['until'], `${p}.until`, 0, maxSeen + 2 * VISITOR_BUFFS.durationSec * MS_PER_SEC);
+  const doubled = bool(o['doubled'], `${p}.doubled`);
+  if (!VISITOR_IDS.some((known) => known === raw)) return null;
+  const id = BUFFING.find((known) => known === raw);
+  if (id === undefined) return fail('range', `${p}.id`);
+  return { id, until, doubled };
+}
+
+function parseAchievements(value: unknown, claimed: number): AchievementId[] {
+  const p = '$.achievements';
+  if (!Array.isArray(value)) return fail('type', p);
+  const out: AchievementId[] = [];
+  value.forEach((v: unknown, i) => {
+    const at = `${p}.${String(i)}`;
+    if (typeof v !== 'string') fail('type', at);
+    const def = ACHIEVEMENTS.list.find((a) => a.id === v);
+    if (def === undefined) return;
+    if (out.includes(def.id)) fail('range', at);
+    out.push(def.id);
+  });
+  if (out.length > claimed) fail('range', p);
+  return out;
+}
+
+/** `{ slot }`: −1 (none yet) … `last`. */
+function slotOf(value: unknown, path: string, last: number): { slot: number } {
+  return { slot: int(object(value, path, ['slot'])['slot'], `${path}.slot`, -1, last) };
+}
+
 const ROOT_KEYS = [
   'version',
   'seed',
@@ -835,6 +883,10 @@ const ROOT_KEYS = [
   'boosts',
   'shop',
   'purchases',
+  'stork',
+  'visitors',
+  'news',
+  'achievements',
 ] as const;
 
 function parse(raw: unknown): GameState {
@@ -875,6 +927,10 @@ function parse(raw: unknown): GameState {
     'weeklyClaims',
     'tiersReached',
     'storms',
+    'storks',
+    'newsAnswered',
+    'visitorBuffs',
+    'achievementsClaimed',
   ]);
   const story = object(root['story'], '$.story', ['seen']);
   const settings = object(root['settings'], '$.settings', ['lang', 'numberFormat', 'tzOffsetMin', 'autoBuy']);
@@ -909,6 +965,10 @@ function parse(raw: unknown): GameState {
     weeklyClaims: int(stats['weeklyClaims'], '$.stats.weeklyClaims', 0, MAX_INT),
     tiersReached: int(stats['tiersReached'], '$.stats.tiersReached', 0, MAX_INT),
     storms: int(stats['storms'], '$.stats.storms', 0, MAX_INT),
+    storks: int(stats['storks'], '$.stats.storks', 0, MAX_INT),
+    newsAnswered: int(stats['newsAnswered'], '$.stats.newsAnswered', 0, MAX_INT),
+    visitorBuffs: int(stats['visitorBuffs'], '$.stats.visitorBuffs', 0, MAX_INT),
+    achievementsClaimed: int(stats['achievementsClaimed'], '$.stats.achievementsClaimed', 0, MAX_INT),
   };
   const relics = relicList(root['relics'], '$.relics');
   // Every relic found came with a won raid.
@@ -925,6 +985,8 @@ function parse(raw: unknown): GameState {
   const tribute = object(root['tribute'], '$.tribute', ['claimedAt']);
   // Parsed before the raids: the open slot count follows the shop (the 3rd raid slot is a sink, M8-10).
   const shop = parseShop(root['shop'], maxSeen);
+  const boosts = object(root['boosts'], '$.boosts', ['fairUntil', 'visitor']);
+  const news = object(root['news'], '$.news', ['n', 'day']);
   const state: GameState = {
     version: STATE_VERSION,
     seed: int(root['seed'], '$.seed', 0, UINT32_MAX),
@@ -967,14 +1029,22 @@ function parse(raw: unknown): GameState {
     boosts: {
       // A fair stacks up to `fairMaxSec` from an action's time (≤ maxSeen).
       fairUntil: int(
-        object(root['boosts'], '$.boosts', ['fairUntil'])['fairUntil'],
+        boosts['fairUntil'],
         '$.boosts.fairUntil',
         0,
         maxSeen + ADS.placements.fair.reward.fairMaxSec * MS_PER_SEC,
       ),
+      visitor: parseVisitorBoost(boosts['visitor'], maxSeen),
     },
     shop,
     purchases: parsePurchases(root['purchases'], maxSeen),
+    stork: slotOf(root['stork'], '$.stork', storkSlot(maxSeen)),
+    visitors: slotOf(root['visitors'], '$.visitors', visitSlot(maxSeen)),
+    news: {
+      n: int(news['n'], '$.news.n', 0, counters.newsAnswered),
+      day: int(news['day'], '$.news.day', -1, lastDay(maxSeen)),
+    },
+    achievements: parseAchievements(root['achievements'], counters.achievementsClaimed),
   };
   netDucatsBound(state);
   v7Counters(state);
