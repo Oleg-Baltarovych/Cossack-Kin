@@ -66,7 +66,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | culture (2 branches), 3 heroes, `modifierSources`, sources window, heroes on the scene, night light map, save v5 | M4 | ✅ — `systems/culture.ts`, `culture-selectors.ts`, `Culture/CultureTree/Sources`, `render/lightMap.ts`; SPEC §3.5 |
 | UI skin + refresh: `ui-frame` sheet, 2-row HUD, 5 tabs, «Ще» pages, settings, best-buy hints, larger text | M4/M4.5 | ✅ — `ui/theme.ts`, `frames.ts` + `FrameArt`, `hint-selectors`, `tab-selectors`; SPEC §6.1 |
 | lands & prestige: land 2, Bloom, resettle, regalia, legacy tree, save v6, «Край», «Сіті», land view | M5 | ✅ M5-23 — `content/lands.ts`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets*`, `kray-selectors.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx` |
-| meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays | M6 | 🚧 time f() + content (`meta.ts`, `holidays.ts`) |
+| meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays | M6 | 🚧 time f() + content (`meta.ts`, `holidays.ts`, `news.ts`) |
 | audio | M7 | 🚧 ADR 025: 2 themes + night, switching, ambience (7 layers), SFX (`cuesOf`, pool ≤ 3), ad hush; `WorldApp.soundScene()`/`onCue` via `render/onScreen.ts` |
 | daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | ✅ `content/monetization.ts`, save v7/v8; `systems/{day-roll,daily,spend,ads,shop}`; `platform/{ads,admob*,store,playStore}`, `android/`; `ui/{adsHost,adPlace}`, `Daily`, `ShopPage` |
 | polish, en, a11y, Android release | M9 | — |
