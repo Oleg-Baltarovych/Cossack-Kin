@@ -27,4 +27,4 @@
 ## Consequences
 - Positive: no save change in M4.5; exports stay pure game data; accessibility choices survive resets and imports.
 - Negative / trade-offs: a second persisted record with its own parser and tests; a cleared browser storage loses both together anyway.
-- Follow-ups: Capacitor Preferences adapter (M9); notification opt-in (M6) joins `ck.prefs` with a `v` bump of its own; SPEC §6.8, §9.4, §9.5, §10.5, §14 updated in UI-01; CONTEXT §4 line added.
+- Follow-ups: Capacitor Preferences adapter (M9); notification opt-in (M6) joins `ck.prefs` with a `v` bump of its own — **decided 2026-12-18 (ADR 027):** `ck.prefs` v2 adds `notify: 'unset' | 'on' | 'off'`, a v1 record migrates with `notify: 'unset'` (not reset to defaults); SPEC §6.8, §9.4, §9.5, §10.5, §14 updated in UI-01; CONTEXT §4 line added.
