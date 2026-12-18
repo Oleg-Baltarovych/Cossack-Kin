@@ -9,11 +9,14 @@ import {
   DEAL,
   NEWS_REWARDS,
   NOTIFY,
+  NOTIFY_SOURCES,
   STORK,
   VISITOR_BUFFS,
   WEATHER,
   WEATHER_IDS,
+  type AchievementCounterKey,
   type AchievementDef,
+  type AchievementNameKey,
   type WeatherEffects,
 } from '../../../src/content/meta.ts';
 import { ADS } from '../../../src/content/monetization.ts';
@@ -123,7 +126,7 @@ describe('achievements (Q8, Q10; SPEC §3.9)', () => {
 
   it('a reward is pysanky only, whole, within the content bounds; nothing else in a row', () => {
     for (const a of list) {
-      expect(Object.keys(a).sort(), a.id).toEqual(['counter', 'id', 'land', 'n', 'nameKey', 'pysanky']);
+      expect(Object.keys(a).sort(), a.id).toEqual(['counter', 'id', 'land', 'n', 'pysanky']);
       expect(Number.isInteger(a.pysanky), a.id).toBe(true);
       expect(a.pysanky, a.id).toBeGreaterThanOrEqual(ACHIEVEMENTS.pysanky.min);
       expect(a.pysanky, a.id).toBeLessThanOrEqual(ACHIEVEMENTS.pysanky.max);
@@ -137,11 +140,12 @@ describe('achievements (Q8, Q10; SPEC §3.9)', () => {
   });
 
   it('names and counter lines are in the lazy meta table in uk and en, not in the start table', () => {
-    const keys = [
-      ...list.map((a) => a.nameKey),
-      ...[...new Set(list.map((a) => a.counter))].map((c) => `achievement.counter.${c}`),
+    const keys: readonly (AchievementNameKey | AchievementCounterKey)[] = [
+      ...ACHIEVEMENTS.list.map((a): AchievementNameKey => `achievement.${a.id}.name`),
+      ...[...new Set(ACHIEVEMENTS.list.map((a) => a.counter))].map(
+        (c): AchievementCounterKey => `achievement.counter.${c}`,
+      ),
     ];
-    for (const a of list) expect(a.nameKey).toBe(`achievement.${a.id}.name`);
     for (const k of keys) {
       expect(meta?.uk, k).toHaveProperty([k]);
       expect(meta?.en, k).toHaveProperty([k]);
@@ -213,7 +217,9 @@ describe('notifications (Q9; SPEC §3.9, ADR 027)', () => {
     for (const h of [NOTIFY.quietStart, NOTIFY.quietEnd]) expect(Number.isInteger(h) && h >= 0 && h <= 23).toBe(true);
     expect(NOTIFY.quietStart).not.toBe(NOTIFY.quietEnd);
     expect(whole(NOTIFY.perDay)).toBe(true);
-    expect(new Set(NOTIFY.priority).size).toBe(NOTIFY.priority.length);
+    // A permutation of the sources: each ranked exactly once.
+    expect([...NOTIFY.priority].sort()).toEqual([...NOTIFY_SOURCES].sort());
+    expect(new Set(NOTIFY.priority).size).toBe(NOTIFY_SOURCES.length);
   });
 });
 
@@ -229,10 +235,8 @@ describe('no meta reward from SPEC §4.2 «never» (AC 7)', () => {
     expect(kinds(rewards).filter((k) => FORBIDDEN.test(k))).toEqual([]);
   });
 
-  it('a multiplier only for a while: buffs last `durationSec`, holidays their dates, the weather its slots', () => {
+  it('a buff multiplier only for a while: a buff ends within a day (holiday spans: holidays.test.ts)', () => {
     expect(VISITOR_BUFFS.durationSec).toBeLessThan(24 * 3600);
-    for (const h of HOLIDAY_IDS) expect(HOLIDAYS[h].dates, h).toBeDefined();
-    expect(WEATHER.slotSec).toBeGreaterThan(0);
   });
 
   it('the scan sees a forbidden kind (guard against a scan that finds nothing)', () => {

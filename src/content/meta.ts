@@ -133,7 +133,10 @@ export const VISITOR_BUFFS = {
  * 10–20 min of income, 5–10 min of glory, a 30-min visitor buff (`VISITOR_BUFFS`, its `durationSec`), or 1 pysanka.
  * «▶ ×2» doubles the chosen one (a buff: its duration), once a local day.
  */
-export type NewsReward = Reward | { readonly kind: 'buff'; readonly visitor: Exclude<VisitorId, 'chumak'> };
+export type NewsReward =
+  | Extract<Reward, { readonly kind: 'incomeMinutes' | 'gloryMinutes' }>
+  | { readonly kind: 'pysanky'; readonly n: 1 }
+  | { readonly kind: 'buff'; readonly visitor: Exclude<VisitorId, 'chumak'> };
 
 export const NEWS_REWARDS = {
   income10: { kind: 'incomeMinutes', minutes: 10 },
@@ -149,8 +152,9 @@ export type NewsRewardId = keyof typeof NEWS_REWARDS;
 
 // ── Notifications (SPEC §3.9, Q9; ADR 027) ──────────────────────────────────────────────────────────────────────────
 
-/** The local alert sources (`ui/alerts.ts` ids + the calendar and the storehouse of M6-12), highest priority first. */
-export type NotifySource = 'raid' | 'net' | 'calendar' | 'storage';
+/** The local alert sources (`ui/alerts.ts` ids + the calendar and the storehouse of M6-12). */
+export const NOTIFY_SOURCES = ['raid', 'net', 'calendar', 'storage'] as const;
+export type NotifySource = (typeof NOTIFY_SOURCES)[number];
 
 export const NOTIFY = {
   /** Quiet hours, local: an alert due in [quietStart, 24) ∪ [0, quietEnd) moves to `quietEnd`:00. */
@@ -204,92 +208,88 @@ export interface AchievementDef {
   readonly pysanky: number;
   /** The first land (1-based) in which a steady player reaches it — the MVP cap counts lands 1–2. */
   readonly land: number;
-  readonly nameKey: string;
 }
 
 /**
- * The achievements (Q8: 52 in the MVP, 5–25 pysanky each, none hidden; Q10: Σ of lands 1–2 ≤ `mvpCap` — the first
- * lever when free pysanky/day pass 25). Names: the lazy `meta` area (`achievement.<id>.name`), the line under a name:
- * `achievement.counter.<counter>` with `{count}` = `n`.
+ * The achievements (Q8: 52 in the MVP, none hidden; Q10 + review M6-04: the early rows 2–3 pysanky, the middle 5–10,
+ * the big ones 10–25; Σ of lands 1–2 ≤ `mvpCap` — the first lever when free pysanky/day pass 25). Names: the lazy
+ * `meta` area (`AchievementNameKey`), the line under a name: `AchievementCounterKey` with `{count}` = `n`.
  * FROZEN ONCE SHIPPED: the ids (a save stores the claimed ones, M6-06) — append only.
  */
 export const ACHIEVEMENTS = {
-  mvpCap: 300,
-  pysanky: { min: 5, max: 25 },
+  mvpCap: 190,
+  pysanky: { min: 2, max: 25 },
   list: [
-    { id: 'taps100', counter: 'taps', n: 100, pysanky: 5, land: 1, nameKey: 'achievement.taps100.name' },
-    { id: 'taps1000', counter: 'taps', n: 1000, pysanky: 5, land: 1, nameKey: 'achievement.taps1000.name' },
-    { id: 'taps10000', counter: 'taps', n: 10000, pysanky: 10, land: 1, nameKey: 'achievement.taps10000.name' },
-    { id: 'purchases10', counter: 'purchases', n: 10, pysanky: 5, land: 1, nameKey: 'achievement.purchases10.name' },
-    { id: 'purchases100', counter: 'purchases', n: 100, pysanky: 5, land: 1, nameKey: 'achievement.purchases100.name' },
-    { id: 'purchases500', counter: 'purchases', n: 500, pysanky: 5, land: 1, nameKey: 'achievement.purchases500.name' },
-    { id: 'levels50', counter: 'levelsBought', n: 50, pysanky: 5, land: 1, nameKey: 'achievement.levels50.name' },
-    { id: 'levels250', counter: 'levelsBought', n: 250, pysanky: 5, land: 1, nameKey: 'achievement.levels250.name' },
+    { id: 'taps100', counter: 'taps', n: 100, pysanky: 2, land: 1 },
+    { id: 'taps1000', counter: 'taps', n: 1000, pysanky: 3, land: 1 },
+    { id: 'taps10000', counter: 'taps', n: 10000, pysanky: 5, land: 1 },
+    { id: 'purchases10', counter: 'purchases', n: 10, pysanky: 2, land: 1 },
+    { id: 'purchases100', counter: 'purchases', n: 100, pysanky: 3, land: 1 },
+    { id: 'purchases500', counter: 'purchases', n: 500, pysanky: 5, land: 1 },
+    { id: 'levels50', counter: 'levelsBought', n: 50, pysanky: 2, land: 1 },
+    { id: 'levels250', counter: 'levelsBought', n: 250, pysanky: 3, land: 1 },
     {
       id: 'levels1000',
       counter: 'levelsBought',
       n: 1000,
-      pysanky: 10,
+      pysanky: 5,
       land: 2,
-      nameKey: 'achievement.levels1000.name',
     },
-    { id: 'tiers5', counter: 'tiersReached', n: 5, pysanky: 5, land: 1, nameKey: 'achievement.tiers5.name' },
-    { id: 'tiers20', counter: 'tiersReached', n: 20, pysanky: 5, land: 1, nameKey: 'achievement.tiers20.name' },
-    { id: 'tiers50', counter: 'tiersReached', n: 50, pysanky: 5, land: 2, nameKey: 'achievement.tiers50.name' },
-    { id: 'hires10', counter: 'hires', n: 10, pysanky: 5, land: 1, nameKey: 'achievement.hires10.name' },
-    { id: 'hires50', counter: 'hires', n: 50, pysanky: 5, land: 1, nameKey: 'achievement.hires50.name' },
-    { id: 'hires200', counter: 'hires', n: 200, pysanky: 5, land: 2, nameKey: 'achievement.hires200.name' },
-    { id: 'raids1', counter: 'raidsDone', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.raids1.name' },
-    { id: 'raids10', counter: 'raidsDone', n: 10, pysanky: 5, land: 1, nameKey: 'achievement.raids10.name' },
-    { id: 'raids50', counter: 'raidsDone', n: 50, pysanky: 5, land: 1, nameKey: 'achievement.raids50.name' },
-    { id: 'raids150', counter: 'raidsDone', n: 150, pysanky: 10, land: 2, nameKey: 'achievement.raids150.name' },
-    { id: 'relics1', counter: 'relics', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.relics1.name' },
-    { id: 'relics3', counter: 'relics', n: 3, pysanky: 5, land: 1, nameKey: 'achievement.relics3.name' },
-    { id: 'relics5', counter: 'relics', n: 5, pysanky: 10, land: 2, nameKey: 'achievement.relics5.name' },
-    { id: 'culture1', counter: 'cultureRanks', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.culture1.name' },
-    { id: 'culture10', counter: 'cultureRanks', n: 10, pysanky: 5, land: 1, nameKey: 'achievement.culture10.name' },
-    { id: 'culture30', counter: 'cultureRanks', n: 30, pysanky: 5, land: 2, nameKey: 'achievement.culture30.name' },
-    { id: 'heroes1', counter: 'heroes', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.heroes1.name' },
-    { id: 'heroes3', counter: 'heroes', n: 3, pysanky: 5, land: 1, nameKey: 'achievement.heroes3.name' },
-    { id: 'heroLevels5', counter: 'heroLevels', n: 5, pysanky: 5, land: 1, nameKey: 'achievement.heroLevels5.name' },
-    { id: 'heroLevels20', counter: 'heroLevels', n: 20, pysanky: 5, land: 2, nameKey: 'achievement.heroLevels20.name' },
-    { id: 'storms1', counter: 'storms', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.storms1.name' },
-    { id: 'storms10', counter: 'storms', n: 10, pysanky: 5, land: 1, nameKey: 'achievement.storms10.name' },
-    { id: 'storms30', counter: 'storms', n: 30, pysanky: 5, land: 1, nameKey: 'achievement.storms30.name' },
-    { id: 'hauls1', counter: 'netsHauled', n: 1, pysanky: 5, land: 2, nameKey: 'achievement.hauls1.name' },
-    { id: 'hauls20', counter: 'netsHauled', n: 20, pysanky: 5, land: 2, nameKey: 'achievement.hauls20.name' },
-    { id: 'hauls100', counter: 'netsHauled', n: 100, pysanky: 10, land: 2, nameKey: 'achievement.hauls100.name' },
-    { id: 'resettle1', counter: 'resettles', n: 1, pysanky: 10, land: 2, nameKey: 'achievement.resettle1.name' },
-    { id: 'resettle2', counter: 'resettles', n: 2, pysanky: 20, land: 3, nameKey: 'achievement.resettle2.name' },
-    { id: 'regalia50', counter: 'regaliaEarned', n: 50, pysanky: 5, land: 2, nameKey: 'achievement.regalia50.name' },
+    { id: 'tiers5', counter: 'tiersReached', n: 5, pysanky: 2, land: 1 },
+    { id: 'tiers20', counter: 'tiersReached', n: 20, pysanky: 3, land: 1 },
+    { id: 'tiers50', counter: 'tiersReached', n: 50, pysanky: 5, land: 2 },
+    { id: 'hires10', counter: 'hires', n: 10, pysanky: 2, land: 1 },
+    { id: 'hires50', counter: 'hires', n: 50, pysanky: 3, land: 1 },
+    { id: 'hires200', counter: 'hires', n: 200, pysanky: 5, land: 2 },
+    { id: 'raids1', counter: 'raidsDone', n: 1, pysanky: 2, land: 1 },
+    { id: 'raids10', counter: 'raidsDone', n: 10, pysanky: 3, land: 1 },
+    { id: 'raids50', counter: 'raidsDone', n: 50, pysanky: 5, land: 1 },
+    { id: 'raids150', counter: 'raidsDone', n: 150, pysanky: 10, land: 2 },
+    { id: 'relics1', counter: 'relics', n: 1, pysanky: 2, land: 1 },
+    { id: 'relics3', counter: 'relics', n: 3, pysanky: 3, land: 1 },
+    { id: 'relics5', counter: 'relics', n: 5, pysanky: 10, land: 2 },
+    { id: 'culture1', counter: 'cultureRanks', n: 1, pysanky: 2, land: 1 },
+    { id: 'culture10', counter: 'cultureRanks', n: 10, pysanky: 3, land: 1 },
+    { id: 'culture30', counter: 'cultureRanks', n: 30, pysanky: 5, land: 2 },
+    { id: 'heroes1', counter: 'heroes', n: 1, pysanky: 2, land: 1 },
+    { id: 'heroes3', counter: 'heroes', n: 3, pysanky: 3, land: 1 },
+    { id: 'heroLevels5', counter: 'heroLevels', n: 5, pysanky: 2, land: 1 },
+    { id: 'heroLevels20', counter: 'heroLevels', n: 20, pysanky: 3, land: 2 },
+    { id: 'storms1', counter: 'storms', n: 1, pysanky: 2, land: 1 },
+    { id: 'storms10', counter: 'storms', n: 10, pysanky: 3, land: 1 },
+    { id: 'storms30', counter: 'storms', n: 30, pysanky: 5, land: 1 },
+    { id: 'hauls1', counter: 'netsHauled', n: 1, pysanky: 2, land: 2 },
+    { id: 'hauls20', counter: 'netsHauled', n: 20, pysanky: 3, land: 2 },
+    { id: 'hauls100', counter: 'netsHauled', n: 100, pysanky: 5, land: 2 },
+    { id: 'resettle1', counter: 'resettles', n: 1, pysanky: 10, land: 2 },
+    { id: 'resettle2', counter: 'resettles', n: 2, pysanky: 20, land: 3 },
+    { id: 'regalia50', counter: 'regaliaEarned', n: 50, pysanky: 3, land: 2 },
     {
       id: 'regalia200',
       counter: 'regaliaEarned',
       n: 200,
       pysanky: 15,
       land: 3,
-      nameKey: 'achievement.regalia200.name',
     },
-    { id: 'legacy1', counter: 'legacyRanks', n: 1, pysanky: 5, land: 2, nameKey: 'achievement.legacy1.name' },
-    { id: 'legacy10', counter: 'legacyRanks', n: 10, pysanky: 10, land: 3, nameKey: 'achievement.legacy10.name' },
-    { id: 'calendar7', counter: 'calendarClaims', n: 7, pysanky: 5, land: 1, nameKey: 'achievement.calendar7.name' },
+    { id: 'legacy1', counter: 'legacyRanks', n: 1, pysanky: 3, land: 2 },
+    { id: 'legacy10', counter: 'legacyRanks', n: 10, pysanky: 10, land: 3 },
+    { id: 'calendar7', counter: 'calendarClaims', n: 7, pysanky: 2, land: 1 },
     {
       id: 'calendar30',
       counter: 'calendarClaims',
       n: 30,
-      pysanky: 10,
+      pysanky: 5,
       land: 2,
-      nameKey: 'achievement.calendar30.name',
     },
-    { id: 'daily10', counter: 'dailyClaims', n: 10, pysanky: 5, land: 1, nameKey: 'achievement.daily10.name' },
-    { id: 'daily100', counter: 'dailyClaims', n: 100, pysanky: 10, land: 2, nameKey: 'achievement.daily100.name' },
-    { id: 'storks1', counter: 'storks', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.storks1.name' },
-    { id: 'storks25', counter: 'storks', n: 25, pysanky: 5, land: 1, nameKey: 'achievement.storks25.name' },
-    { id: 'storks100', counter: 'storks', n: 100, pysanky: 10, land: 2, nameKey: 'achievement.storks100.name' },
-    { id: 'news1', counter: 'newsAnswered', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.news1.name' },
-    { id: 'news30', counter: 'newsAnswered', n: 30, pysanky: 10, land: 2, nameKey: 'achievement.news30.name' },
-    { id: 'visitors1', counter: 'visitorBuffs', n: 1, pysanky: 5, land: 1, nameKey: 'achievement.visitors1.name' },
-    { id: 'visitors25', counter: 'visitorBuffs', n: 25, pysanky: 5, land: 1, nameKey: 'achievement.visitors25.name' },
+    { id: 'daily10', counter: 'dailyClaims', n: 10, pysanky: 2, land: 1 },
+    { id: 'daily100', counter: 'dailyClaims', n: 100, pysanky: 5, land: 2 },
+    { id: 'storks1', counter: 'storks', n: 1, pysanky: 2, land: 1 },
+    { id: 'storks25', counter: 'storks', n: 25, pysanky: 3, land: 1 },
+    { id: 'storks100', counter: 'storks', n: 100, pysanky: 10, land: 3 },
+    { id: 'news1', counter: 'newsAnswered', n: 1, pysanky: 2, land: 1 },
+    { id: 'news30', counter: 'newsAnswered', n: 30, pysanky: 5, land: 2 },
+    { id: 'visitors1', counter: 'visitorBuffs', n: 1, pysanky: 2, land: 1 },
+    { id: 'visitors25', counter: 'visitorBuffs', n: 25, pysanky: 3, land: 1 },
   ],
 } as const satisfies {
   readonly mvpCap: number;
@@ -297,3 +297,7 @@ export const ACHIEVEMENTS = {
   readonly list: readonly AchievementDef[];
 };
 export type AchievementId = (typeof ACHIEVEMENTS.list)[number]['id'];
+/** An achievement's name (lazy `meta` area). */
+export type AchievementNameKey = `achievement.${AchievementId}.name`;
+/** The line under an achievement's name: its counter, `{count}` = `n` (lazy `meta` area). */
+export type AchievementCounterKey = `achievement.counter.${AchievementCounter}`;
