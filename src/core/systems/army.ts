@@ -4,8 +4,8 @@
 //   hiring n at once        = the geometric sum of those prices (economy `bulkCost`); food caps n (maxCossacks)
 //   ArmyPower               = infantry × power × powerMult                  (smithy, maidan …: collectModifiers)
 //   glory / s               = ArmyPower × gloryPerPower × gloryMult
-// Glory accrues linearly while the store has room: `gloryGain` caps it at `gloryCapSec` of income (the treasury
-// raises it), so a long absence fills the store and stops.
+// Glory accrues linearly while the store has room: offline it fills in the absence's first `gloryCapSec` (the
+// treasury raises it; `applyOffline`), so a long absence fills the store and stops.
 import { ARMY } from '../../content/economy.ts';
 import { landOf } from '../../content/lands.ts';
 import { Big } from '../big.ts';
@@ -75,9 +75,4 @@ export function armyPower(state: GameState, mods: Modifiers): number {
 /** Glory per second under `mods`. */
 export function gloryRate(state: GameState, mods: Modifiers): Big {
   return Big.from(armyPower(state, mods) * ARMY.gloryPerPower * mods.gloryMult);
-}
-
-/** Glory earned over `durationSec` at `rate`: linear, but no more than `capSec` of income (the store is full). */
-export function gloryGain(rate: Big, durationSec: number, capSec: number): Big {
-  return rate.mul(Math.max(0, Math.min(durationSec, capSec)));
 }

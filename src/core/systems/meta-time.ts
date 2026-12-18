@@ -12,7 +12,15 @@
 // algorithms' own, not balance numbers. Times are milliseconds (epoch), like `now` everywhere in the core.
 import { HOLIDAY_IDS, HOLIDAYS, type HolidayId, type MonthDayHour } from '../../content/holidays.ts';
 import { landOf, type BuildingIdOf, type VillageId } from '../../content/lands.ts';
-import { DEAL, SEASON_OF_MONTH, STORK, WEATHER, WEATHER_IDS, type Season, type WeatherId } from '../../content/meta.ts';
+import {
+  DEAL,
+  SEASON_OF_MONTH,
+  STORK,
+  WEATHER,
+  WEATHER_IDS,
+  type Season,
+  type WeatherId,
+} from '../../content/meta-time.ts';
 import { hash32, hashUnit, pickStable } from '../rng.ts';
 import { dayAt } from './quests.ts';
 
@@ -123,6 +131,23 @@ export function holidayAt(t: number, tzOffsetMin: number): HolidayId | null {
   const local = localMs(t, tzOffsetMin);
   const year = civilFromDays(Math.floor(local / MS_PER_DAY)).year;
   return HOLIDAY_IDS.find((id) => inHoliday(id, local, year)) ?? null;
+}
+
+/**
+ * Every time in (from, to] a local day begins (the deal of the day changes) or the holiday changes, in order — the
+ * `advance` breakpoints of the day's multipliers (M6-07). Holidays begin and end on whole local hours, so the scan
+ * walks local hours: linear in `to − from`, like `weatherChanges` (callers pass a capped span).
+ */
+export function dayChanges(from: number, to: number, tzOffsetMin: number): number[] {
+  const out: number[] = [];
+  const shift = tzOffsetMin * MS_PER_MIN;
+  let prev = holidayAt(from, tzOffsetMin);
+  for (let b = (Math.floor((from + shift) / MS_PER_HOUR) + 1) * MS_PER_HOUR - shift; b <= to; b += MS_PER_HOUR) {
+    const next = holidayAt(b, tzOffsetMin);
+    if (next !== prev || (b + shift) % MS_PER_DAY === 0) out.push(b);
+    prev = next;
+  }
+  return out;
 }
 
 // ---- Weather ----

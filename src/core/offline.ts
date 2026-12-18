@@ -17,7 +17,6 @@ import { Big } from './big.ts';
 import type { GameEvent } from './events.ts';
 import { collectModifiers } from './modifiers.ts';
 import type { GameState, ReturnReport } from './state.ts';
-import { gloryGain, gloryRate } from './systems/army.ts';
 import { returnRaids } from './systems/raids.ts';
 import { rollPeriods } from './systems/day-roll.ts';
 import { checkStory } from './systems/story.ts';
@@ -75,11 +74,13 @@ export function applyOffline(input: GameState, now: number): AdvanceResult {
   const mods = collectModifiers(s, from);
   const forwardJump = now > s.time.maxSeen + OFFLINE.forwardJumpCapSec * MS_PER_SEC;
   const countedSec = forwardJump ? mods.offlineCapSec : Math.min(awaySec, mods.offlineCapSec);
-  // Integrate only the counted window (the cap comes first: work and events stay bounded for any absence).
-  const counted = integrate(s, from + countedSec * MS_PER_SEC).state;
+  // Integrate only the counted window (the cap comes first: work and events stay bounded for any absence). The glory
+  // store fills in the window's first `gloryCapSec` (a holiday may change its rate inside: M6-07), so the window is
+  // integrated in two parts — additive, the same income as one call.
+  const filled = integrate(s, from + Math.min(countedSec, mods.gloryCapSec) * MS_PER_SEC).state;
+  const counted = integrate(filled, from + countedSec * MS_PER_SEC).state;
   const ducats = counted.currencies.ducats.sub(s.currencies.ducats).mul(mods.offlineMult);
-  // Glory has no wind in it: its rate is constant over the absence, so the store cap is rate × min(counted, cap).
-  const glory = gloryGain(gloryRate(s, mods), countedSec, mods.gloryCapSec);
+  const glory = filled.currencies.glory.sub(s.currencies.glory);
   const restored: GameState = {
     ...counted,
     // The income waits in the report; the storms the windmill weathered count at once (SPEC §3.7).

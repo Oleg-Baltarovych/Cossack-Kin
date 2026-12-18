@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { BUY_MODES, FARM } from '../../../src/content/economy.ts';
 import { AFFORD } from '../../../src/content/hints.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
-import { KHORTYTSIA_BUILDING_IDS, type KhortytsiaBuildingId } from '../../../src/content/villages/khortytsia.ts';
+import { WEATHER } from '../../../src/content/meta-time.ts';
+import {
+  KHORTYTSIA,
+  KHORTYTSIA_BUILDING_IDS,
+  type KhortytsiaBuildingId,
+} from '../../../src/content/villages/khortytsia.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { BuyMode } from '../../../src/core/economy.ts';
@@ -41,16 +46,27 @@ function draws(seed: number): { int: (max: number) => number; unit: () => number
   return { int: (max) => Math.floor(unit() * (max + 1)), unit };
 }
 
+/** Land 1's buildings whose income the time moves (content: food, the clear weather's building, the fair). */
+const TIME_MOVED: readonly KhortytsiaBuildingId[] = KHORTYTSIA.buildings
+  .filter(
+    (b) =>
+      b.kharchPerLevel !== undefined ||
+      b.id === WEATHER.effects.khortytsia.clear.building ||
+      b.id === KHORTYTSIA.fairBuilding,
+  )
+  .map((b) => b.id);
+
 /**
  * A seeded farm: every beat seen (beats have their own tests), levels 0…max (some at the cap), ducats from nothing
- * to ~10 h of income; `windmill: false` keeps the windmill at 0 (the income does not depend on the wind).
+ * to ~10 h of income; `steady: true` keeps every building the time moves at 0 — the windmill (wind), the food buildings
+ * and the apiary (weather), the fair (the deal of the day; M6-07) — so the income does not depend on the time.
  */
-function farm(seed: number, { windmill = true } = {}): GameState {
+function farm(seed: number, { steady = false } = {}): GameState {
   const { int, unit } = draws(seed);
   const s = createInitialState({ seed, now: T0 });
   const levels = { ...land1(s.village).levels };
   for (const id of KHORTYTSIA_BUILDING_IDS) levels[id] = int(8) === 0 ? FARM.levelMax : int(FARM.levelMax);
-  if (!windmill) levels.windmill = 0;
+  if (steady) for (const id of TIME_MOVED) levels[id] = 0;
   const base: GameState = { ...s, story: { seen: [...STORY_BEAT_IDS] }, village: { ...land1(s.village), levels } };
   const income = farmIncomeRate(base, steadyModifiers(base)).toNumber();
   const ducats = income * 36_000 * unit() ** 3;
@@ -160,7 +176,7 @@ describe('timeToAfford (UI-02, Q8)', () => {
   it('ducats without a windmill: `advance` reaches the price at that time, ± one tick', () => {
     let checked = 0;
     for (let i = 1; i <= STATES; i += 1) {
-      const s = farm(i, { windmill: false });
+      const s = farm(i, { steady: true });
       if (farmIncomeRate(s, steadyModifiers(s)).isZero()) continue;
       const price = s.currencies.ducats.add(farmIncomeRate(s, steadyModifiers(s)).mul(1 + (i % 7) * 97.3));
       const t = timeToAfford(s, price, 'ducats');
@@ -202,11 +218,14 @@ describe('timeToAfford (UI-02, Q8)', () => {
     expect(timeToAfford(fresh, Big.ZERO, 'glory')).toBe(0);
   });
 
-  it('ducats with a windmill standing is an estimate («≈»): the wind moves the real time', () => {
-    const s = farm(4, { windmill: false });
+  it('ducats with a windmill, a food building, the apiary or the fair standing is an estimate («≈»): the time moves the real time', () => {
+    const s = farm(4, { steady: true });
     const milled: GameState = { ...s, village: withOwnLevels(s.village, { windmill: 3 }) };
     expect(affordApprox(milled, 'ducats')).toBe(true);
     expect(affordApprox(s, 'ducats')).toBe(false);
+    // M6-07: a building the weather or the deal moves makes it an estimate too.
+    for (const id of TIME_MOVED)
+      expect(affordApprox({ ...s, village: withOwnLevels(s.village, { [id]: 1 }) }, 'ducats'), id).toBe(true);
   });
 });
 
@@ -242,7 +261,7 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
   });
 
   it('a short wait is shown rounded up to the minute; a wait past the cap shows the shortfall alone', () => {
-    const s0 = farm(6, { windmill: false });
+    const s0 = farm(6, { steady: true });
     const s: GameState = { ...s0, currencies: { ...s0.currencies, ducats: Big.ZERO } };
     const rate = farmIncomeRate(s, steadyModifiers(s));
     const quick = rate.mul(AFFORD.roundSec / 3);
@@ -259,7 +278,7 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
   it('a whole number of minutes stays that number, float noise of price / rate included', () => {
     let noisy = 0;
     for (let i = 1; i <= STATES; i += 1) {
-      const s = farm(i, { windmill: false });
+      const s = farm(i, { steady: true });
       const rate = farmIncomeRate(s, steadyModifiers(s));
       if (rate.isZero()) continue;
       for (let k = 1; k <= 5; k += 1) {
@@ -276,7 +295,7 @@ describe('shortfall: the «Бракує N · ≈ час» fields of a row out of
   });
 
   it('a windmill standing: ducats are an estimate («≈»), glory never', () => {
-    const s0 = farm(4, { windmill: false });
+    const s0 = farm(4, { steady: true });
     const s: GameState = { ...s0, village: withOwnLevels(s0.village, { windmill: 3 }) };
     const ducats = shortfall(s, s.currencies.ducats.add(farmIncomeRate(s, steadyModifiers(s)).mul(90)), 'ducats', true);
     expect(ducats.affordApprox).toBe(true);

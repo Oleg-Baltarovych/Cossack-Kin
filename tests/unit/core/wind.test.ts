@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KHORTYTSIA, type WindLevel } from '../../../src/content/villages/khortytsia.ts';
-import { collectModifiers } from '../../../src/core/modifiers.ts';
+import { collectModifiers, weatherMultAt } from '../../../src/core/modifiers.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import {
   stormStarts,
@@ -89,8 +89,11 @@ describe('the wind on the windmill (M1-07)', () => {
     for (let i = 0; i < 40; i++) {
       const now = T0 + i * SLOT_MS;
       const m = collectModifiers(s, now);
-      expect(m.buildingMult.windmill).toBe(KHORTYTSIA.passive.mult * look(windAt(SEED, now)));
-      expect(m.buildingMult.field).toBe(1);
+      // The day's multipliers on top (M6-07: the weather; a new game has no fair, so no deal).
+      expect(m.buildingMult.windmill).toBe(
+        KHORTYTSIA.passive.mult * look(windAt(SEED, now)) * weatherMultAt(s, now, 'windmill'),
+      );
+      expect(m.buildingMult.field).toBe(weatherMultAt(s, now, 'field'));
     }
   });
 });

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../../../src/content/holidays.ts';
 import { landOf, LANDS } from '../../../src/content/lands.ts';
-import { SEASON_OF_MONTH, STORK, WEATHER, WEATHER_IDS, type WeatherId } from '../../../src/content/meta.ts';
+import { SEASON_OF_MONTH, STORK, WEATHER, WEATHER_IDS, type WeatherId } from '../../../src/content/meta-time.ts';
 import {
   dealAt,
   dealOf,

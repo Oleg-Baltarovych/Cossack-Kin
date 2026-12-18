@@ -92,7 +92,10 @@ describe('advance(state, now) (M1-09)', () => {
     const end = T0 + 12 * HOUR;
     const events = advance(s, end).events;
     const changes = events.filter((e): e is WindChanged => e.type === 'WindChanged');
-    expect(changes).toHaveLength(events.length); // advance itself emits nothing else
+    // advance itself emits nothing else but the weather's changes (M6-07, meta-modifiers.test.ts)
+    expect(events.filter((e) => e.type !== 'WeatherChanged')).toEqual(changes);
+    const ats = events.flatMap((e) => ('at' in e ? [e.at] : []));
+    expect(ats).toEqual([...ats].sort((x, y) => x - y));
     expect(changes.map((e) => e.at)).toEqual(windBreakpoints(s.seed, T0, end));
     for (const e of changes) expect(e.from).not.toBe(e.to);
   });

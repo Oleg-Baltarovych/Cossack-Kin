@@ -9,7 +9,7 @@
 // FROZEN ONCE SHIPPED: placement, sink, product, set and cosmetic ids (saves store them) — append only.
 import { FAIR_INCOME_MULT, OFFLINE } from './economy.ts';
 import type { BuildingId } from './lands.ts';
-import { STORK } from './meta.ts';
+import { STORK } from './meta-time.ts';
 import { RAIDS } from './raids.ts';
 import type { Reward } from './rewards.ts';
 

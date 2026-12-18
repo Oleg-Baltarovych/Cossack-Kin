@@ -26,7 +26,10 @@ import {
   cultureBranchOpen,
   cultureNodeOpen,
   farmIncomeRate,
+  dealMultAt,
   fairMultAt,
+  holidayMultAt,
+  weatherMultAt,
   foldSources,
   heroBeat,
   heroLevel,
@@ -435,6 +438,12 @@ export interface ModifierBreakdown {
   readonly wind: number;
   /** The fair day's multiplier on `incomeMult` while it runs (M8-06: on top of the fold, like the wind); 1 elsewhere. */
   readonly fair: number;
+  /** The weather's multiplier on a building (M6-07: on top of the fold, like the fair); 1 on a scalar field. */
+  readonly weather: number;
+  /** The deal of the day on its building (M6-07); 1 elsewhere. */
+  readonly deal: number;
+  /** The holiday's multiplier on `gloryMult` (Kupala, Pokrova; M6-07); 1 elsewhere. */
+  readonly holiday: number;
   /** The field the economy uses at `lastSeen` (= `collectModifiers`). */
   readonly value: number;
   /**
@@ -469,9 +478,11 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
   };
   if (typeof field === 'string') {
     const fair = field === 'incomeMult' ? fairMultAt(state, at) : 1;
+    const holiday = field === 'gloryMult' ? holidayMultAt(state, at, 'gloryMult') : 1;
     const base = bare[field];
     const cut = field === 'offlineCapSec' && base + total > mods[field] ? mods[field] : null;
-    return { ...common, cut, reducing: reducingField(field), base, wind: 1, fair, value: mods[field] };
+    const reducing = reducingField(field);
+    return { ...common, cut, reducing, base, wind: 1, fair, weather: 1, deal: 1, holiday, value: mods[field] };
   }
   const wind =
     isWindLand(land) && field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
@@ -481,6 +492,9 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
     base: buildingMultOf(bare, field.building),
     wind,
     fair: 1,
+    weather: weatherMultAt(state, at, field.building),
+    deal: dealMultAt(state, at, field.building),
+    holiday: 1,
     value: buildingMultOf(mods, field.building),
   };
 }
@@ -500,8 +514,12 @@ export type SourcesAmount =
  */
 export function sourcesAmount(state: GameState, field: AmountField): SourcesAmount {
   const mods = collectModifiers(state, state.time.lastSeen);
-  // The fair day multiplies income on top of the sources (M8-06): «without these bonuses» keeps it.
-  const bare: Modifiers = { ...mods, [field]: field === 'incomeMult' ? fairMultAt(state, state.time.lastSeen) : 1 };
+  // The fair day multiplies income and a holiday glory on top of the sources (M8-06, M6-07): «without these bonuses»
+  // keeps them.
+  const at = state.time.lastSeen;
+  const top =
+    field === 'incomeMult' ? fairMultAt(state, at) : field === 'gloryMult' ? holidayMultAt(state, at, 'gloryMult') : 1;
+  const bare: Modifiers = { ...mods, [field]: top };
   switch (field) {
     case 'incomeMult':
       return { unit: 'ducatsPerSec', without: farmIncomeRate(state, bare), now: farmIncomeRate(state, mods) };

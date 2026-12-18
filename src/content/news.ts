@@ -4,7 +4,8 @@
 // choice and granted as shown, never random. The draw's numbers (`NEWS_DRAW`) live in meta.ts: the start reads them,
 // this pool stays lazy. Texts: the lazy `news` area (`news.<id>.{title,text,a,b}`, `NewsKey`), own text
 // (docs/content-sources.md). Plain object literals only (content.md).
-import type { NewsRewardId, Season } from './meta.ts';
+import type { Season } from './meta-time.ts';
+import type { NewsRewardId } from './meta.ts';
 
 export interface NewsDef {
   readonly id: string;

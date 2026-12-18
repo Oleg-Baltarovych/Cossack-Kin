@@ -17,6 +17,7 @@ import { cultureNodeOpen, heroLevel, sichUnlocked } from '../modifiers.ts';
 import type { GameState, Stats } from '../state.ts';
 import { learnableNode, levellableHero } from './culture.ts';
 import { freshDaily, freshWeekly, weekOfDay, weekStartDay, type PoolRoom } from './daily.ts';
+import { holidayAt } from './meta-time.ts';
 import { dayAt } from './quests.ts';
 import { raidReady } from './raids.ts';
 import { isWindLand, stormsSurvivedDuring } from './village-mechanics/wind.ts';
@@ -50,12 +51,14 @@ function systemReady(s: GameState, x: SystemId): boolean {
 
 /**
  * What a pool quest may need that the game has now: its ready systems and its land's mechanic — the wind only once the
- * windmill stands at the storm goal's level (below it `stormsSurvivedDuring` counts no storm; review M8-05).
+ * windmill stands at the storm goal's level (below it `stormsSurvivedDuring` counts no storm; review M8-05) — and the
+ * holiday at `maxSeen` (M6-07: Easter's rows; a holiday no row needs moves no pick).
  */
 export function poolNeeds(s: GameState): readonly PoolNeed[] {
   const land = landOf(s.village.id);
   const calm = isWindLand(land) && levelOf(s.village, land.mechanic.building) < land.bloomGoal.windmillLevel;
-  return calm ? choreSystems(s) : [...choreSystems(s), land.mechanic.kind];
+  const holiday = holidayAt(s.time.maxSeen, s.settings.tzOffsetMin);
+  return [...choreSystems(s), ...(calm ? [] : [land.mechanic.kind]), ...(holiday === null ? [] : [holiday])];
 }
 
 /**

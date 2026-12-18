@@ -6,19 +6,15 @@ import { HOLIDAY_IDS, HOLIDAYS } from '../../../src/content/holidays.ts';
 import { LANDS } from '../../../src/content/lands.ts';
 import {
   ACHIEVEMENTS,
-  DEAL,
   NEWS_REWARDS,
   NOTIFY,
   NOTIFY_SOURCES,
-  STORK,
   VISITOR_BUFFS,
-  WEATHER,
-  WEATHER_IDS,
   type AchievementCounterKey,
   type AchievementDef,
   type AchievementNameKey,
-  type WeatherEffects,
 } from '../../../src/content/meta.ts';
+import { DEAL, STORK, WEATHER, WEATHER_IDS, type WeatherEffects } from '../../../src/content/meta-time.ts';
 import { ADS } from '../../../src/content/monetization.ts';
 import { VISITOR_IDS } from '../../../src/content/visitors.ts';
 import { createInitialState } from '../../../src/core/state.ts';

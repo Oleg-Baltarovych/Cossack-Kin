@@ -6,6 +6,7 @@ import type { SichBuildingId } from '../content/sich.ts';
 import type { StoryBeatId } from '../content/story.ts';
 import type { RaidTierId, RegionId } from '../content/raids.ts';
 import type { RelicId } from '../content/relics.ts';
+import type { WeatherId } from '../content/meta-time.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
 import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { Big } from './big.ts';
@@ -80,6 +81,8 @@ export type RejectReason =
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
   | { readonly type: 'WindChanged'; readonly at: number; readonly from: WindLevel; readonly to: WindLevel }
+  /** The weather changed at `at` (ms): from time, render and audio only (M6-07, ADR 026). */
+  | { readonly type: 'WeatherChanged'; readonly at: number; readonly from: WeatherId; readonly to: WeatherId }
   /** The water of land 2 changed at `at` (ms): from time, or a haul that opened the flood (render only, M5-07). */
   | { readonly type: 'WaterChanged'; readonly at: number; readonly from: WaterLevel; readonly to: WaterLevel }
   /** A net was set (action only); catch and ducats are fixed now and paid on the haul. */

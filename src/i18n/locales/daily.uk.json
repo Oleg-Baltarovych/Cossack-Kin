@@ -77,6 +77,24 @@
     "many": "Витягни {count} сітей",
     "other": "Витягни {count} сіті"
   },
+  "quest.daily.easterTaps150.title": {
+    "one": "Розпиши писанки: {count} тап",
+    "few": "Розпиши писанки: {count} тапи",
+    "many": "Розпиши писанки: {count} тапів",
+    "other": "Розпиши писанки: {count} тапу"
+  },
+  "quest.daily.easterPurchases30.title": {
+    "one": "Спечи паски: {count} покупка",
+    "few": "Спечи паски: {count} покупки",
+    "many": "Спечи паски: {count} покупок",
+    "other": "Спечи паски: {count} покупки"
+  },
+  "quest.daily.easterLevels60.title": {
+    "one": "Прибери до свята: {count} рівень",
+    "few": "Прибери до свята: {count} рівні",
+    "many": "Прибери до свята: {count} рівнів",
+    "other": "Прибери до свята: {count} рівня"
+  },
   "quest.weekly.levels300.title": {
     "one": "Купи {count} рівень",
     "few": "Купи {count} рівні",
