@@ -1,0 +1,143 @@
+{
+  "achievement.taps100.name": "A Practised Hand",
+  "achievement.taps1000.name": "Tireless Hands",
+  "achievement.taps10000.name": "Golden Hands",
+  "achievement.purchases10.name": "The Householder",
+  "achievement.purchases100.name": "A Thrifty Master",
+  "achievement.purchases500.name": "A Full Storehouse",
+  "achievement.levels50.name": "The First Log Walls",
+  "achievement.levels250.name": "Master Carpenter",
+  "achievement.levels1000.name": "The Sloboda Grows",
+  "achievement.tiers5.name": "A New Thatch",
+  "achievement.tiers20.name": "The Khutir Builds Up",
+  "achievement.tiers50.name": "A Whole Town",
+  "achievement.hires10.name": "The First Ten",
+  "achievement.hires50.name": "Fifty Sabres",
+  "achievement.hires200.name": "The Strength of the Sich",
+  "achievement.raids1.name": "The First Campaign",
+  "achievement.raids10.name": "A Seasoned Cossack",
+  "achievement.raids50.name": "Wolf of the Steppe",
+  "achievement.raids150.name": "Glory of the Campaigns",
+  "achievement.relics1.name": "A Find",
+  "achievement.relics3.name": "A Cossack Treasure",
+  "achievement.relics5.name": "Every Relic of the Sich",
+  "achievement.culture1.name": "The First Lesson",
+  "achievement.culture10.name": "Keeper of Customs",
+  "achievement.culture30.name": "Soul of the Khutir",
+  "achievement.heroes1.name": "A Famed Guest",
+  "achievement.heroes3.name": "All Gathered",
+  "achievement.heroLevels5.name": "A Leader’s Lessons",
+  "achievement.heroLevels20.name": "Heroes of the Dumas",
+  "achievement.storms1.name": "The Storm Is Over",
+  "achievement.storms10.name": "Hardened by the Wind",
+  "achievement.storms30.name": "No Storm Can Scare Us",
+  "achievement.hauls1.name": "The First Catch",
+  "achievement.hauls20.name": "The Fisherman",
+  "achievement.hauls100.name": "Full Nets",
+  "achievement.resettle1.name": "New Lands",
+  "achievement.resettle2.name": "A Wandering Kin",
+  "achievement.regalia50.name": "Regalia of the Kin",
+  "achievement.regalia200.name": "The Ancestors’ Treasury",
+  "achievement.legacy1.name": "Family Roots",
+  "achievement.legacy10.name": "A Mighty Tree",
+  "achievement.calendar7.name": "A Week on the Khutir",
+  "achievement.calendar30.name": "A Month on the Khutir",
+  "achievement.daily10.name": "Daily Work",
+  "achievement.daily100.name": "A Diligent Master",
+  "achievement.storks1.name": "The Stork Has Come",
+  "achievement.storks25.name": "Friend of the Storks",
+  "achievement.storks100.name": "Luck on the Roof",
+  "achievement.news1.name": "The First News",
+  "achievement.news30.name": "Knows All the News",
+  "achievement.visitors1.name": "A Welcoming Home",
+  "achievement.visitors25.name": "An Open Door",
+  "achievement.counter.taps": {
+    "one": "Make {count} tap",
+    "other": "Make {count} taps"
+  },
+  "achievement.counter.purchases": {
+    "one": "Make {count} purchase",
+    "other": "Make {count} purchases"
+  },
+  "achievement.counter.levelsBought": {
+    "one": "Buy {count} level",
+    "other": "Buy {count} levels"
+  },
+  "achievement.counter.tiersReached": {
+    "one": "Reach {count} new building tier",
+    "other": "Reach {count} new building tiers"
+  },
+  "achievement.counter.hires": {
+    "one": "Hire {count} Cossack",
+    "other": "Hire {count} Cossacks"
+  },
+  "achievement.counter.raidsDone": {
+    "one": "Finish {count} raid",
+    "other": "Finish {count} raids"
+  },
+  "achievement.counter.cultureRanks": {
+    "one": "Learn {count} culture rank",
+    "other": "Learn {count} culture ranks"
+  },
+  "achievement.counter.heroLevels": {
+    "one": "Raise heroes by {count} level",
+    "other": "Raise heroes by {count} levels"
+  },
+  "achievement.counter.storms": {
+    "one": "Weather {count} storm",
+    "other": "Weather {count} storms"
+  },
+  "achievement.counter.netsHauled": {
+    "one": "Haul in {count} net",
+    "other": "Haul in {count} nets"
+  },
+  "achievement.counter.resettles": {
+    "one": "Resettle {count} time",
+    "other": "Resettle {count} times"
+  },
+  "achievement.counter.regaliaEarned": {
+    "one": "Earn {count} regalia",
+    "other": "Earn {count} regalia"
+  },
+  "achievement.counter.legacyRanks": {
+    "one": "Learn {count} rank of the legacy tree",
+    "other": "Learn {count} ranks of the legacy tree"
+  },
+  "achievement.counter.calendarClaims": {
+    "one": "Collect the calendar reward on {count} day",
+    "other": "Collect the calendar reward on {count} days"
+  },
+  "achievement.counter.dailyClaims": {
+    "one": "Complete {count} daily task",
+    "other": "Complete {count} daily tasks"
+  },
+  "achievement.counter.storks": {
+    "one": "Catch {count} stork",
+    "other": "Catch {count} storks"
+  },
+  "achievement.counter.newsAnswered": {
+    "one": "Answer the news {count} time",
+    "other": "Answer the news {count} times"
+  },
+  "achievement.counter.visitorBuffs": {
+    "one": "Welcome travellers {count} time",
+    "other": "Welcome travellers {count} times"
+  },
+  "achievement.counter.relics": {
+    "one": "Find {count} relic",
+    "other": "Find {count} relics"
+  },
+  "achievement.counter.heroes": {
+    "one": "Let {count} hero come to the khutir",
+    "other": "Let {count} heroes come to the khutir"
+  },
+  "holiday.koliada.name": "Koliada",
+  "holiday.easter.name": "Easter",
+  "holiday.kupala.name": "Kupala Night",
+  "holiday.pokrova.name": "Pokrova",
+  "visitor.kobzar.buff": "The kobzar sings a duma: glory +{value}%",
+  "visitor.lirnyk.buff": "The lirnyk plays: culture costs −{value}%",
+  "visitor.chumak.buff": "The chumak brought salt: {minutes} min of income",
+  "visitor.korobeinyk.buff": "The pedlar trades: cheapest building −{value}%",
+  "visitor.hanchar.buff": "The potter at the fair: income +{value}%"
+}

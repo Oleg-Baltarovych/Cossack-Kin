@@ -10,6 +10,8 @@ import enCulture from '../../../src/i18n/locales/culture.en.json';
 import ukCulture from '../../../src/i18n/locales/culture.uk.json';
 import enLuh from '../../../src/i18n/locales/land.velykyi-luh.en.json';
 import ukLuh from '../../../src/i18n/locales/land.velykyi-luh.uk.json';
+import enMeta from '../../../src/i18n/locales/meta.en.json';
+import ukMeta from '../../../src/i18n/locales/meta.uk.json';
 import enPrestige from '../../../src/i18n/locales/prestige.en.json';
 import ukPrestige from '../../../src/i18n/locales/prestige.uk.json';
 import enTable from '../../../src/i18n/locales/en.json';
@@ -43,6 +45,8 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   shop: { uk: ukShop, en: enShop },
   // M8-04b (ADR 024): the refused-save boot screen (the lazy `save-refused` chunk).
   saveRefused: { uk: ukSaveRefused, en: enSaveRefused },
+  // M6-04: achievements, holiday banners, visitor buffs (the lazy meta views, M6-15).
+  meta: { uk: ukMeta, en: enMeta },
 };
 
 /** One language's every string: the start table and all area tables. */

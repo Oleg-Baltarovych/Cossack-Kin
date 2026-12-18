@@ -215,6 +215,12 @@ function grant(s: GameState, placement: AdPlacement, ref: number | undefined, at
       return doubleWeekly(s);
     case 'gift':
       return gift(s);
+    // M6's placements (content M6-04): nothing to act on until their systems grant them (M6-08 stork and visitor,
+    // M6-09 news).
+    case 'stork':
+    case 'news':
+    case 'visitor':
+      return 'locked';
   }
 }
 

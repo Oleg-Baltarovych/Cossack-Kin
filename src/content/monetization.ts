@@ -9,6 +9,7 @@
 // FROZEN ONCE SHIPPED: placement, sink, product, set and cosmetic ids (saves store them) — append only.
 import { FAIR_INCOME_MULT, OFFLINE } from './economy.ts';
 import type { BuildingId } from './lands.ts';
+import { STORK } from './meta.ts';
 import { RAIDS } from './raids.ts';
 import type { Reward } from './rewards.ts';
 
@@ -24,8 +25,9 @@ export const PURCHASES_GRANTED_MAX = 200;
 // ── Rewarded ads (SPEC §4.3) ────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The placements of M8. M6 appends its own (stork, news of the day, visitor) with its systems: `ads.counts` is sparse
- * (`Partial<Record<AdPlacement, n>>`, ADR 022), so they need no save bump.
+ * The placements of M8, then M6's (stork, news of the day, visitor — M6-04; granted from M6-08/09, until then core
+ * offers them as locked): `ads.counts` is sparse (`Partial<Record<AdPlacement, n>>`, ADR 022), so they need no save
+ * bump.
  */
 export const AD_PLACEMENTS = [
   'return',
@@ -36,12 +38,18 @@ export const AD_PLACEMENTS = [
   'calendarDouble',
   'weeklyDouble',
   'gift',
+  'stork',
+  'news',
+  'visitor',
 ] as const;
 export type AdPlacement = (typeof AD_PLACEMENTS)[number];
 
-/** How often a placement pays: per local day (SPEC §3.9), per week, per raid, per return window. */
+/**
+ * How often a placement pays: per local day (SPEC §3.9), per week, per raid, per return window, per stork caught (its
+ * slot), per visit (its slot).
+ */
 export interface AdCap {
-  readonly per: 'day' | 'week' | 'raid' | 'return';
+  readonly per: 'day' | 'week' | 'raid' | 'return' | 'catch' | 'visit';
   readonly n: number;
 }
 
@@ -59,7 +67,10 @@ export type AdReward =
   | { readonly kind: 'dailyReroll' }
   | { readonly kind: 'calendarDouble'; readonly mult: number }
   | { readonly kind: 'weeklyChestDouble'; readonly mult: number }
-  | { readonly kind: 'gift'; readonly pysanky: number; readonly cooldownSec: number };
+  | { readonly kind: 'gift'; readonly pysanky: number; readonly cooldownSec: number }
+  | { readonly kind: 'storkIncome'; readonly incomeSec: number; readonly windowSec: number }
+  | { readonly kind: 'newsDouble'; readonly mult: number }
+  | { readonly kind: 'visitorDouble'; readonly mult: number };
 
 /** The reward kind each placement pays: a placement row can carry only its own (`AdPlacementDef`). */
 interface AdRewardKindOf {
@@ -71,6 +82,9 @@ interface AdRewardKindOf {
   readonly calendarDouble: 'calendarDouble';
   readonly weeklyDouble: 'weeklyChestDouble';
   readonly gift: 'gift';
+  readonly stork: 'storkIncome';
+  readonly news: 'newsDouble';
+  readonly visitor: 'visitorDouble';
 }
 
 export interface AdPlacementDef<P extends AdPlacement = AdPlacement> {
@@ -109,6 +123,15 @@ export const ADS = {
     weeklyDouble: { cap: { per: 'week', n: 1 }, reward: { kind: 'weeklyChestDouble', mult: 2 } },
     /** «Дарунок» in the shop: `pysanky` a view, `cooldownSec` between two (for «Без реклами» as well). */
     gift: { cap: { per: 'day', n: 3 }, reward: { kind: 'gift', pysanky: 5, cooldownSec: 2 * H } },
+    /** «▶ 10 хв» on an income catch only (Q4): topped up to `incomeSec` of steady income within `windowSec` of the tap. */
+    stork: {
+      cap: { per: 'catch', n: 1 },
+      reward: { kind: 'storkIncome', incomeSec: STORK.adIncomeSec, windowSec: STORK.adWindowSec },
+    },
+    /** The chosen answer's reward × `mult` (a buff: its duration), once a local day. */
+    news: { cap: { per: 'day', n: 1 }, reward: { kind: 'newsDouble', mult: 2 } },
+    /** A visitor's buff lasts × `mult`, once a visit. */
+    visitor: { cap: { per: 'visit', n: 1 }, reward: { kind: 'visitorDouble', mult: 2 } },
   },
 } as const satisfies {
   dailyTotal: number;

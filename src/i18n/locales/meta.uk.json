@@ -1,0 +1,183 @@
+{
+  "achievement.taps100.name": "Рука набита",
+  "achievement.taps1000.name": "Невтомні руки",
+  "achievement.taps10000.name": "Золоті руки",
+  "achievement.purchases10.name": "Господар",
+  "achievement.purchases100.name": "Хазяйновитий",
+  "achievement.purchases500.name": "Повна комора",
+  "achievement.levels50.name": "Перші зруби",
+  "achievement.levels250.name": "Майстер-тесля",
+  "achievement.levels1000.name": "Слобода росте",
+  "achievement.tiers5.name": "Нова стріха",
+  "achievement.tiers20.name": "Хутір розбудовується",
+  "achievement.tiers50.name": "Ціле містечко",
+  "achievement.hires10.name": "Перший десяток",
+  "achievement.hires50.name": "Півсотні шабель",
+  "achievement.hires200.name": "Січова сила",
+  "achievement.raids1.name": "Перший похід",
+  "achievement.raids10.name": "Бувалий козак",
+  "achievement.raids50.name": "Степовий вовк",
+  "achievement.raids150.name": "Слава походів",
+  "achievement.relics1.name": "Знахідка",
+  "achievement.relics3.name": "Козацький скарб",
+  "achievement.relics5.name": "Усі реліквії Січі",
+  "achievement.culture1.name": "Перший урок",
+  "achievement.culture10.name": "Знавець звичаїв",
+  "achievement.culture30.name": "Душа хутора",
+  "achievement.heroes1.name": "Славний гість",
+  "achievement.heroes3.name": "Усі в зборі",
+  "achievement.heroLevels5.name": "Наука ватажка",
+  "achievement.heroLevels20.name": "Герої дум",
+  "achievement.storms1.name": "Пережили бурю",
+  "achievement.storms10.name": "Загартовані вітром",
+  "achievement.storms30.name": "Нам буря не страшна",
+  "achievement.hauls1.name": "Перший улов",
+  "achievement.hauls20.name": "Рибалка",
+  "achievement.hauls100.name": "Повні сіті",
+  "achievement.resettle1.name": "Нові землі",
+  "achievement.resettle2.name": "Мандрівний рід",
+  "achievement.regalia50.name": "Клейноди роду",
+  "achievement.regalia200.name": "Скарбниця предків",
+  "achievement.legacy1.name": "Родове коріння",
+  "achievement.legacy10.name": "Міцне дерево",
+  "achievement.calendar7.name": "Тиждень на хуторі",
+  "achievement.calendar30.name": "Місяць на хуторі",
+  "achievement.daily10.name": "Щоденна справа",
+  "achievement.daily100.name": "Дбайливий господар",
+  "achievement.storks1.name": "Лелека прилетів",
+  "achievement.storks25.name": "Лелечий приятель",
+  "achievement.storks100.name": "Щастя на хаті",
+  "achievement.news1.name": "Перша вість",
+  "achievement.news30.name": "Усе знає",
+  "achievement.visitors1.name": "Гостинна хата",
+  "achievement.visitors25.name": "Двері навстіж",
+  "achievement.counter.taps": {
+    "one": "Зроби {count} тап",
+    "few": "Зроби {count} тапи",
+    "many": "Зроби {count} тапів",
+    "other": "Зроби {count} тапу"
+  },
+  "achievement.counter.purchases": {
+    "one": "Зроби {count} покупку",
+    "few": "Зроби {count} покупки",
+    "many": "Зроби {count} покупок",
+    "other": "Зроби {count} покупки"
+  },
+  "achievement.counter.levelsBought": {
+    "one": "Купи {count} рівень",
+    "few": "Купи {count} рівні",
+    "many": "Купи {count} рівнів",
+    "other": "Купи {count} рівня"
+  },
+  "achievement.counter.tiersReached": {
+    "one": "Досягни {count} нового тіру будівель",
+    "few": "Досягни {count} нових тірів будівель",
+    "many": "Досягни {count} нових тірів будівель",
+    "other": "Досягни {count} нового тіру будівель"
+  },
+  "achievement.counter.hires": {
+    "one": "Найми {count} козака",
+    "few": "Найми {count} козаки",
+    "many": "Найми {count} козаків",
+    "other": "Найми {count} козака"
+  },
+  "achievement.counter.raidsDone": {
+    "one": "Заверши {count} похід",
+    "few": "Заверши {count} походи",
+    "many": "Заверши {count} походів",
+    "other": "Заверши {count} походу"
+  },
+  "achievement.counter.cultureRanks": {
+    "one": "Вивчи {count} ранг культури",
+    "few": "Вивчи {count} ранги культури",
+    "many": "Вивчи {count} рангів культури",
+    "other": "Вивчи {count} рангу культури"
+  },
+  "achievement.counter.heroLevels": {
+    "one": "Підвищ героїв на {count} рівень",
+    "few": "Підвищ героїв на {count} рівні",
+    "many": "Підвищ героїв на {count} рівнів",
+    "other": "Підвищ героїв на {count} рівня"
+  },
+  "achievement.counter.storms": {
+    "one": "Переживи {count} бурю",
+    "few": "Переживи {count} бурі",
+    "many": "Переживи {count} бур",
+    "other": "Переживи {count} бурі"
+  },
+  "achievement.counter.netsHauled": {
+    "one": "Витягни {count} сіть",
+    "few": "Витягни {count} сіті",
+    "many": "Витягни {count} сітей",
+    "other": "Витягни {count} сіті"
+  },
+  "achievement.counter.resettles": {
+    "one": "Переселися {count} раз",
+    "few": "Переселися {count} рази",
+    "many": "Переселися {count} разів",
+    "other": "Переселися {count} разу"
+  },
+  "achievement.counter.regaliaEarned": {
+    "one": "Здобудь {count} клейнод",
+    "few": "Здобудь {count} клейноди",
+    "many": "Здобудь {count} клейнодів",
+    "other": "Здобудь {count} клейнода"
+  },
+  "achievement.counter.legacyRanks": {
+    "one": "Вивчи {count} ранг Родового дерева",
+    "few": "Вивчи {count} ранги Родового дерева",
+    "many": "Вивчи {count} рангів Родового дерева",
+    "other": "Вивчи {count} рангу Родового дерева"
+  },
+  "achievement.counter.calendarClaims": {
+    "one": "Забери нагороду календаря {count} день",
+    "few": "Забери нагороду календаря {count} дні",
+    "many": "Забери нагороду календаря {count} днів",
+    "other": "Забери нагороду календаря {count} дня"
+  },
+  "achievement.counter.dailyClaims": {
+    "one": "Виконай {count} щоденне завдання",
+    "few": "Виконай {count} щоденні завдання",
+    "many": "Виконай {count} щоденних завдань",
+    "other": "Виконай {count} щоденного завдання"
+  },
+  "achievement.counter.storks": {
+    "one": "Злови {count} лелеку",
+    "few": "Злови {count} лелеки",
+    "many": "Злови {count} лелек",
+    "other": "Злови {count} лелеки"
+  },
+  "achievement.counter.newsAnswered": {
+    "one": "Відповідай на вісті {count} раз",
+    "few": "Відповідай на вісті {count} рази",
+    "many": "Відповідай на вісті {count} разів",
+    "other": "Відповідай на вісті {count} разу"
+  },
+  "achievement.counter.visitorBuffs": {
+    "one": "Прийми мандрівників {count} раз",
+    "few": "Прийми мандрівників {count} рази",
+    "many": "Прийми мандрівників {count} разів",
+    "other": "Прийми мандрівників {count} разу"
+  },
+  "achievement.counter.relics": {
+    "one": "Знайди {count} реліквію",
+    "few": "Знайди {count} реліквії",
+    "many": "Знайди {count} реліквій",
+    "other": "Знайди {count} реліквії"
+  },
+  "achievement.counter.heroes": {
+    "one": "Хай на хутір прийде {count} герой",
+    "few": "Хай на хутір прийдуть {count} герої",
+    "many": "Хай на хутір прийдуть {count} героїв",
+    "other": "Хай на хутір прийдуть {count} героя"
+  },
+  "holiday.koliada.name": "Коляда",
+  "holiday.easter.name": "Великдень",
+  "holiday.kupala.name": "Івана Купала",
+  "holiday.pokrova.name": "Покрова",
+  "visitor.kobzar.buff": "Кобзар співає думу: слава +{value} %",
+  "visitor.lirnyk.buff": "Лірник грає: ціна культури −{value} %",
+  "visitor.chumak.buff": "Чумак привіз сіль: {minutes} хв доходу",
+  "visitor.korobeinyk.buff": "Коробейник торгує: найдешевша будівля −{value} %",
+  "visitor.hanchar.buff": "Гончар на ярмарку: дохід +{value} %"
+}

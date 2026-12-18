@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { OFFLINE } from '../../../src/content/economy.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { withLevels } from '../../../src/core/levels.ts';
-import { ADS, CALENDAR } from '../../../src/content/monetization.ts';
+import { ADS, CALENDAR, type AdPlacement } from '../../../src/content/monetization.ts';
 import { WEEKLY, DAILY, type PoolQuestDef } from '../../../src/content/quests.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
 import type { Action, AdAction } from '../../../src/core/actions.ts';
@@ -39,6 +39,8 @@ const IDLE: RaidSlot = { kind: 'idle' };
 const WATCHED: AdRights = { noAds: false };
 const NO_ADS: AdRights = { noAds: true };
 const FAIR = ADS.placements.fair.reward;
+/** M6's placements: appended by M6-04, granted from M6-08/09. */
+const M6_PLACEMENTS: readonly AdPlacement[] = ['stork', 'news', 'visitor'];
 const RETURN = ADS.placements.return.reward;
 
 const json = (v: unknown): unknown => JSON.parse(JSON.stringify(v)) as unknown;
@@ -162,7 +164,22 @@ describe('preview = grant on every placement (AC 1)', () => {
       seen.add(action.placement);
     }
     // Every M8 placement is covered.
-    expect([...seen].sort()).toEqual(Object.keys(ADS.placements).sort());
+    expect([...seen].sort()).toEqual(
+      Object.keys(ADS.placements)
+        .filter((p) => !M6_PLACEMENTS.some((m) => m === p))
+        .sort(),
+    );
+  });
+
+  it("M6's placements (content M6-04) are locked until their systems grant them: nothing changes", () => {
+    const { s, now } = ready();
+    for (const placement of M6_PLACEMENTS) {
+      expect(adOffer(s, placement, 0, now, WATCHED), placement).toEqual({ kind: 'locked', reason: 'locked' });
+      const r = run(s, reward(placement, 0), now);
+      expect(rejected(r.events), placement).toBe('locked');
+      expect(r.state.ads, placement).toEqual(s.ads);
+      expect(r.state.currencies, placement).toEqual(s.currencies);
+    }
   });
 
   it('applyAny routes the ad actions with the rights it is given', () => {
