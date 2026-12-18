@@ -7,7 +7,7 @@
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: owner's web check, phone fps/cold start. Deferred: M5 plan.
-- **Budgets:** prod start 473 159 B after M7-11 (`save-gate` 23 294, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` 163 KB native only); save code lazy (ceiling `SAVE_GATE_CEILING_BYTES` 24 817); ceiling 491 000, aim ≤ 487 000; M7 Δ 394 ≤ 400, M6 Δ ≤ 4 500. `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile. Bot blind spots: SPEC §12.3.
+- **Budgets:** prod start 473 448 B after M6-06 (`save-gate` 29 059, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 4 500 (06: +289). `pnpm balance --check` **green** (M8-09 retune); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75); 60 d ≈ 3.3–3.8 s CPU/profile. Bot blind spots: SPEC §12.3.
 - **Earlier:** M0–M4.5 done (open: M2-29, M3-20, M4-19).
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
 - **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` approved 2026-12-18, 01–04 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2. Repo `Oleg-Baltarovych/Cossack-Kin` public.
@@ -16,11 +16,11 @@
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
 ```
 src/
-  core/      pure logic: big, rng, state (GameState v8; gate in save/gate.ts), levels, economy, modifiers (modifierSources → fold),
+  core/      pure logic: big, rng, state (GameState v9; gate in save/gate.ts), levels, economy, modifiers (modifierSources → fold),
              advance, offline (tick/resume/applyOffline), actions (`applyWith`, `applyAction`), auto-buy («Господар», run by store),
              events, store (`run`, `dispatch`, `onEvents(events, byPlayer)`), selectors + raid/culture/hint/hud/tab/return-selectors,
              lazy kray-selectors + land-view, percent, systems/{army,bloom,culture,prestige,raids,quests,story,reward,visitors,
-             village-mechanics/{wind,nets,nets-actions}, raids-actions, culture-actions, daily (picks, `weekAt`), day-roll (start), daily-actions + spend (lazy `applyDaily`), ads (lazy `applyAds`, `AdRights`), shop (lazy `applyShop`, `sinkOffer`)}, daily-selectors (lazy views), action-groups (applyAny: bot/debug/tests), save/{checksum, encode (start: saver), export (lazy: export format), gate+decode+load+migrate (`save-gate` chunk), migrations 001–006 (`save-migrations` chunk)}
+             village-mechanics/{wind,nets,nets-actions}, raids-actions, culture-actions, daily (picks, `weekAt`), day-roll (start), daily-actions + spend (lazy `applyDaily`), ads (lazy `applyAds`, `AdRights`), shop (lazy `applyShop`, `sinkOffer`)}, daily-selectors (lazy views), action-groups (applyAny: bot/debug/tests), save/{checksum, encode (start: saver), export (lazy: export format), gate+decode+load+migrate (`save-gate` chunk), migrations 001–008 (`save-migrations` chunk)}
   content/   all numbers: lands.ts (`LANDS`, `landOf`, `nextLand`, `BuildingIdOf<L>`), economy, pacing, story, quests, rewards, raids,
              relics (per land), culture, heroes, effects, juice, agents, variants, prestige.ts (`PRESTIGE`, `RESETTLE`, `KRAY_OPENS`),
              legacy-tree.ts, monetization.ts (`ADS`, `CALENDAR`, `SINKS`, `PRODUCTS` — no prices, `COSMETICS`; M8); villages/khortytsia.{ts,layout,paths} (land 1), villages/velykyi-luh.{ts,layout,far} (land 2: `NETS`,
@@ -48,7 +48,7 @@ public/      atlases/, luts/ — generated, git-ignored, never edited
 tools/       build-sprites, contact-sheet, anim-strip, land-preview (`sprites:land`), cosmetics-preview, build-luts, check-dist, balance-sim +
              lib/balance/{sim,report (+ payer, pysanky sections),culture-policy,legacy-policy,monetization-policy (+ payerPurchases),seeds}, capture-save (`--land2`, `--shop`), linux-e2e/, hello-core
 tests/       unit/{core,content,render,tools,ui,i18n,lint,e2e-helpers} · e2e/specs · e2e/helpers · e2e/__screenshots__ (Linux) ·
-             fixtures/saves/v1–v8.json + v6-land2, v8-shop (immutable) · fixtures/golden
+             fixtures/saves/v1–v9.json + v6-land2, v8-shop (immutable) · fixtures/golden
 docs/        SPEC.md · SPEC-REVIEW.md · CONTEXT.md · AI-WORKFLOW.md · adr/ · plans/ · art/ (ART-BIBLE, palette, LICENSES)
 .claude/     rules/ · agents/ · skills/ · hooks/ (guard-paths, core-purity, format)
 android/     Capacitor 8 shell (debug, M8-07; generated by `cap add`, stock .gitignore); release in M9 · ios/ after Android
@@ -86,7 +86,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Lazy action groups (020, built M5-08b):** `applyWith(state, now, type, act)`; `applyAction` (start), `applyPrestige`/`Nets`/`Raids`/`Culture` lazy; `store.run(apply, now)`; lazy UI imports its group's reducer, bot/debug/tests use `applyAny` (`core/action-groups.ts`); no registry; import-guard test.
 - **Ads & billing (021, M8):** Capacitor 8, AdMob 8.x, cdv-purchase 13.20 (PBL 9); native adapters lazy, web prod mocks `off`; UMP before first load (not S1, not `noAds`); `reconcile()`: unfinished purchases → grant → awaited save → finish, then entitlements; ads' `noAds` = Play's answer (cache only without one); prices only from Play. **Save v7 (022):** calendar, daily/weekly (count goals, carry), sparse ad caps, `fairUntil` (outside `steadyModifiers`), shop, purchases cache, `RaidRoll.hurries`. **v8:** `ads.at` per placement. **Save decode in boot chunks (023):** gate + decode + `chooseSave` → `save-gate`, migrations → `save-migrations`, loaded only with a non-empty slot; core sync (`chain` arg); chunk failure → `unavailable`, never fresh. **Refused save (024):** kept in `ck.save_refused_*` (one `_prev`), never overwritten; no readable slot → lazy «Збереження не відкривається».
 - Audio (025, refines 005): JS Karplus–Strong note cache + live nodes; lazy `audio` chunk on 1st gesture; read-only.
-- Meta (026, M6): weather, season, holidays, stork, deal = pure f(seed, time); temp multipliers on top of the fold only (never steady); save v9. Notifications (027): native plugin, opt-in (`ck.prefs` v2), quiet 22–08, ≤ 2/day.
+- Meta (026, M6): weather, season, holidays, stork, deal = pure f(seed, time); temp multipliers on top of the fold only (never steady); save v9 ✅ (M6-06). Notifications (027): native plugin, opt-in (`ck.prefs` v2), quiet 22–08, ≤ 2/day.
 - Quests (SPEC §3.10): chain «Наказ кошового» + chores (M2); daily/weekly + 7-day calendar (M8-05): the day/week rolls over only in `advance`/`applyOffline` (monotone, bases at the period start), picks need the system ready and room left (tiers, ranks, hero levels), claims/views lazy (`applyDaily`). Ads (M8-06): offer = grant (one `place` step); `noAds` proof vs the platform's live rights, never the save cache. Shop (M8-10/12): a token hash grants once; slot 3 and offline ranks (source `shop`, fold ≤ 24 h, the sources row «Стеля») read `shop.owned`; «Дарунок» lives in «Крамниця»; web (no store): one line there, no «Покупки» in Settings.
 
 ## 5. Conventions
@@ -121,7 +121,7 @@ Read only the section you need: `grep -n "^##" docs/SPEC.md`, then read that ran
 | 6 | 640 | visuals: screen + UI as built through M5 (HUD + over-limit, tabs, «Край», «Сіті», land view, gold rule), skin, layers, atmosphere, characters, buildings, village life, juice, a11y |
 | 7 | 817 | audio |
 | 8 | 858 | tech stack |
-| 9 | 879 | architecture: repo tree, data flow + store + events (+ M5/M8 actions, `byPlayer`), GameState v3–v8 + migrations, platform interfaces, saves, modifiers |
+| 9 | 879 | architecture: repo tree, data flow + store + events (+ M5/M8 actions, `byPlayer`), GameState v3–v9 + migrations, platform interfaces, saves, modifiers |
 | 10–11 | 1172 | UX flows (onboarding, tabs incl. «Край» as built in M5, settings), localization |
 | 12 | 1208 | quality: tests, e2e, balance sim (+ lands 1–2 bot, profiles), performance budgets (start after M8, land-2 world) |
 | 13 | 1271 | analytics events (+ mock M5/M8) |

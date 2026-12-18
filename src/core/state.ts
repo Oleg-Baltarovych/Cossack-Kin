@@ -1,10 +1,11 @@
-// GameState v7 (SPEC §9.3; plan §0, M1-04, M2-22, M2-23, M3-04, M4-04, M5-06, M8-04): v2 = v1 + `story` and the quest counters in
+// GameState v9 (SPEC §9.3; plan §0, M1-04, M2-22, M2-23, M3-04, M4-04, M5-06, M8-04): v2 = v1 + `story` and the quest counters in
 // `stats`; v3 adds `quests` and `settings.tzOffsetMin`; v4 adds `raids`, `relics` and the raid counters (ADR 012); v5
 // adds the sparse `culture` and `heroes` records and their counters (ADR 013); v6 opens every land (`village` a union
 // by land id with its own mechanic state), the legacy tree, the lands of the kin, the tribute, `settings.autoBuy` and
 // the resettling/nets counters (ADR 018, 019); v7 adds the calendar, the daily/weekly quests, the ad caps, the fair
-// boost, the shop, the purchases cache, `RaidRoll.hurries` and the monetization/quest counters (ADR 022) — later
-// fields come with a version bump and a migration (save/migrations). Derived values (kharch, defence, tier, wind, «unlocked») are computed, never stored.
+// boost, the shop, the purchases cache, `RaidRoll.hurries` and the monetization/quest counters (ADR 022); v8 a time
+// per ad placement; v9 the M6 meta — the stork's and visitors' last slots, the visitor buff, the news ledger, the
+// claimed achievements and their counters (ADR 026) — later fields come with a version bump and a migration (save/migrations). Derived values (kharch, defence, tier, wind, «unlocked») are computed, never stored.
 // The gate a save passes through (`validateState`) is `save/gate.ts`, loaded as its own chunk (ADR 023).
 import { START } from '../content/economy.ts';
 import type { CultureNodeId } from '../content/culture.ts';
@@ -12,9 +13,11 @@ import type { LegacyNodeId } from '../content/legacy-tree.ts';
 import type { HeroId } from '../content/heroes.ts';
 import type { ChoreId, DailyQuestId, LevelGoal, PoolNeed, WeeklyQuestId } from '../content/quests.ts';
 import type { RelicId } from '../content/relics.ts';
+import type { AchievementId } from '../content/meta.ts';
 import type { AdPlacement, CosmeticId, CosmeticSlot, ShopItemId, SinkId } from '../content/monetization.ts';
 import { SICH_BUILDING_IDS, type SichBuildingId } from '../content/sich.ts';
 import type { StoryBeatId } from '../content/story.ts';
+import type { VisitorId } from '../content/visitors.ts';
 import { landOf, type BuildingIdOf, type LandDef, type VillageId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { createRng, type Rng } from './rng.ts';
@@ -24,7 +27,7 @@ import type { NetSlot, NetsState } from './systems/village-mechanics/nets.ts';
 import type { WindState } from './systems/village-mechanics/wind.ts';
 import type { RaidSlot, RaidsState } from './systems/raids.ts';
 
-export const STATE_VERSION = 8;
+export const STATE_VERSION = 9;
 export const LANGS = ['uk', 'en'] as const;
 export const NUMBER_FORMATS = ['words', 'short'] as const;
 export const RETURN_REASONS = ['normal', 'clockBack', 'forwardJump'] as const;
@@ -122,6 +125,14 @@ export interface Stats {
   readonly tiersReached: number;
   /** v7: storms weathered in any land, all told (land 1's `stormsSurvived` starts again on a move). */
   readonly storms: number;
+  /** v9: storks caught, all told. */
+  readonly storks: number;
+  /** v9: news answered, all told; ≥ `news.n`. */
+  readonly newsAnswered: number;
+  /** v9: visitor buffs taken (a visit's tap, a news buff), all told. */
+  readonly visitorBuffs: number;
+  /** v9: achievements claimed, all told; ≥ `achievements.length`. */
+  readonly achievementsClaimed: number;
 }
 
 /**
@@ -197,6 +208,13 @@ export interface AdsState {
   readonly counts: Readonly<Partial<Record<AdPlacement, number>>>;
 }
 
+/** v9: a traveller's buff running until `until` (ms; an `advance` breakpoint), its length doubled once by «▶ ×2». */
+export interface VisitorBoost {
+  readonly id: VisitorId;
+  readonly until: number;
+  readonly doubled: boolean;
+}
+
 /** v7: the shop — items owned for good, one cosmetic worn per slot, the daily sinks bought on local `sinks.day`. */
 export interface ShopState {
   readonly owned: readonly ShopItemId[];
@@ -267,10 +285,18 @@ export interface GameState {
   readonly daily: CalendarState;
   /** v7: the rewarded-ad caps of the day (ADR 022: sparse, M6 placements need no bump). */
   readonly ads: AdsState;
-  /** v7: the fair day runs until `fairUntil` (ms; an `advance` breakpoint, M8-06). */
-  readonly boosts: { readonly fairUntil: number };
+  /** v7: the fair day runs until `fairUntil` (ms; an `advance` breakpoint, M8-06); v9: the visitor buff (null none). */
+  readonly boosts: { readonly fairUntil: number; readonly visitor: VisitorBoost | null };
   readonly shop: ShopState;
   readonly purchases: PurchasesState;
+  /** v9: the last stork slot caught (−1 none); its reward is fixed by the slot (ADR 026). */
+  readonly stork: { readonly slot: number };
+  /** v9: the last visit slot a buff was taken from (−1 none). */
+  readonly visitors: { readonly slot: number };
+  /** v9: news answered so far and the local day of the last answer (−1 none); news `n` waits until the day is past `day`. */
+  readonly news: { readonly n: number; readonly day: number };
+  /** v9: achievements claimed, in claiming order. */
+  readonly achievements: readonly AchievementId[];
 }
 
 function zeros<K extends string>(ids: readonly K[]): Record<K, number> {
@@ -349,6 +375,10 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     weeklyClaims: 0,
     tiersReached: 0,
     storms: 0,
+    storks: 0,
+    newsAnswered: 0,
+    visitorBuffs: 0,
+    achievementsClaimed: 0,
   };
   const day = dayAt(now, START.tzOffsetMin);
   // A new game can do nothing gated yet (no army, culture or heroes; its windmill below the storm goal — `poolNeeds`).
@@ -385,8 +415,12 @@ export function createInitialState({ seed, now }: { seed: number; now: number })
     tribute: { claimedAt: now },
     daily: { step: 0, claimedDay: -1, doubledDay: -1 },
     ads: { day: -1, total: 0, at: {}, counts: {} },
-    boosts: { fairUntil: 0 },
+    boosts: { fairUntil: 0, visitor: null },
     shop: { owned: [], equipped: {}, sinks: { day: -1, counts: {} } },
     purchases: { granted: [], cache: { noAds: false, starter: false, checkedAt: 0 } },
+    stork: { slot: -1 },
+    visitors: { slot: -1 },
+    news: { n: 0, day: -1 },
+    achievements: [],
   };
 }

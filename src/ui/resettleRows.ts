@@ -45,4 +45,9 @@ export const RESETTLE_ROW_KEYS: Readonly<Record<ResettleField, `resettle.row.${s
   boosts: INTERNAL,
   shop: INTERNAL,
   purchases: INTERNAL,
+  // v9 (M6-06): kept as they are, unnamed.
+  stork: INTERNAL,
+  visitors: INTERNAL,
+  news: INTERNAL,
+  achievements: INTERNAL,
 };

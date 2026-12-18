@@ -24,6 +24,7 @@ import { exportSave } from '../../../src/core/save/export.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { importSave } from '../../../src/core/save/decode.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
+import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';
 import { canStart, openSlotCount } from '../../../src/core/systems/raids.ts';
@@ -176,7 +177,7 @@ describe('buySink: offline hours (SPEC §3.8, Q9)', () => {
 describe('buySink: «Попутний вітер» (1 h of steady income, ≤ 4 a day)', () => {
   it('grants an hour of the steady rate — the fair does not double it — and the preview equals the grant', () => {
     const s0 = rich(fresh());
-    const s: GameState = { ...s0, boosts: { fairUntil: s0.time.lastSeen + HOUR } };
+    const s: GameState = { ...s0, boosts: { fairUntil: s0.time.lastSeen + HOUR, visitor: null } };
     const offer = sinkOffer(s, 'tailwind');
     const ducats = rewardAmount(SINKS.tailwind.grant.reward, rewardRates(s), landOf(s.village.id)).amount;
     if (typeof ducats === 'number') throw new Error('test setup: the wind grants ducats');
@@ -466,7 +467,7 @@ describe('the save around the shop', () => {
 
 describe('the shop fixture (M8-10)', () => {
   it('v8-shop.json (captured: seed 7, 8 days, then the shop through the real actions) loads with its purchases', () => {
-    const boot = chooseSave(readFileSync('tests/fixtures/saves/v8-shop.json', 'utf8').trim(), null, null);
+    const boot = chooseSave(readFileSync('tests/fixtures/saves/v8-shop.json', 'utf8').trim(), null, MIGRATIONS);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
     expect(openSlotCount(s)).toBe(SINKS.raidSlot.grant.slots);

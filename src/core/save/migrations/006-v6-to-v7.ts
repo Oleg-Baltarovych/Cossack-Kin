@@ -91,7 +91,8 @@ export const V6_TO_V7: Migration = {
       left.reduce((a, c) => a + tiersOf(levelsOf(c['levels'], 'levels'), levelsOf(c['sichLevels'], 'sichLevels')), 0);
     const old = obj(root['stats'], 'stats');
     const v6 = Object.fromEntries(V6_STATS.map((k) => [k, num(old[k], `stats.${k}`)]));
-    const stats: Stats = {
+    // The v7 counters (v9's came later, migration 008).
+    const stats: Omit<Stats, 'storks' | 'newsAnswered' | 'visitorBuffs' | 'achievementsClaimed'> = {
       // One entry per V6_STATS key (num throws otherwise): the record is complete.
       ...(v6 as Record<(typeof V6_STATS)[number], number>),
       pysankyEarned: pysanky,
@@ -103,6 +104,8 @@ export const V6_TO_V7: Migration = {
       tiersReached,
       storms: mechanic['kind'] === 'wind' ? num(mechanic['stormsSurvived'], 'stormsSurvived') : 0,
     };
+    // The pool reads today's counters: the later ones are 0 at v7.
+    const counted: Stats = { ...stats, storks: 0, newsAnswered: 0, visitorBuffs: 0, achievementsClaimed: 0 };
     const day = dayAt(maxSeen, tz);
     const needs = [land.mechanic.kind];
     const raids = obj(root['raids'], 'raids');
@@ -112,8 +115,8 @@ export const V6_TO_V7: Migration = {
       stats,
       quests: {
         ...obj(root['quests'], 'quests'),
-        daily: freshDaily(seed, stats, day, needs),
-        weekly: freshWeekly(seed, stats, weekOfDay(day), needs),
+        daily: freshDaily(seed, counted, day, needs),
+        weekly: freshWeekly(seed, counted, weekOfDay(day), needs),
       },
       raids: { ...raids, slots: arr(raids['slots'], 'raids.slots').map(withHurries) },
       daily: { step: 0, claimedDay: -1, doubledDay: -1 },

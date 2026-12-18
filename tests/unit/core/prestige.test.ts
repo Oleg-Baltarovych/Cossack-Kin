@@ -30,6 +30,10 @@ import {
 import { newQuests } from '../../../src/core/systems/quests.ts';
 import { adOffer, applyAds } from '../../../src/core/systems/ads.ts';
 import { ADS } from '../../../src/content/monetization.ts';
+import { ACHIEVEMENTS, VISITOR_BUFFS } from '../../../src/content/meta.ts';
+import { storkSlot } from '../../../src/core/systems/meta-time.ts';
+import { dayAt } from '../../../src/core/systems/quests.ts';
+import { visitSlot } from '../../../src/core/systems/visitors.ts';
 import { bloomed, moved } from './prestige-states.ts';
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -41,6 +45,27 @@ const exactly = (n: number, scale: number): Big =>
 const read = (o: object, field: string): unknown =>
   field.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], o);
 const bytes = (v: unknown): string => JSON.stringify(v);
+/**
+ * `s` with the v9 meta in use on odd seeds (M6-06): a stork and a visit taken, a traveller's buff running, news
+ * answered, achievements claimed — so every v9 `RESETTLE` row is tested on a value that would show a wrong rule.
+ */
+function withMeta(s: GameState, seed: number): GameState {
+  if (seed % 2 === 0) return s;
+  const t = s.time.lastSeen;
+  const ids = ACHIEVEMENTS.list.slice(0, 2).map((a) => a.id);
+  return {
+    ...s,
+    stork: { slot: storkSlot(t) - 1 },
+    visitors: { slot: visitSlot(t) },
+    boosts: {
+      ...s.boosts,
+      visitor: { id: 'kobzar', until: t + VISITOR_BUFFS.durationSec * 1000, doubled: seed % 4 === 1 },
+    },
+    news: { n: 3, day: dayAt(t, s.settings.tzOffsetMin) },
+    achievements: ids,
+    stats: { ...s.stats, storks: 5, newsAnswered: 3, visitorBuffs: 2, achievementsClaimed: ids.length },
+  };
+}
 const rejected = (events: readonly GameEvent[]) =>
   events.flatMap((e) => (e.type === 'ActionRejected' ? [e.reason] : []));
 
@@ -148,16 +173,17 @@ describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed gam
   const rows = Object.entries(RESETTLE) as [ResettleField, (typeof RESETTLE)[ResettleField]][];
 
   it('the seeded games carry something: a raid on the road, legacy ranks, culture, a waiting report', () => {
-    const games = SEEDS.map((seed) => bloomed(seed, { report: seed % 2 === 0 }));
+    const games = SEEDS.map((seed) => withMeta(bloomed(seed, { report: seed % 2 === 0 }), seed));
     expect(games.some((s) => s.raids.slots.some((x) => x.kind !== 'idle'))).toBe(true);
     expect(games.some((s) => (s.legacyTree.chest ?? 0) > 0)).toBe(true);
     expect(games.some((s) => s.returnReport !== null)).toBe(true);
     expect(games.every((s) => Object.keys(s.culture).length > 0)).toBe(true);
+    expect(games.some((s) => s.boosts.visitor !== null && s.achievements.length > 0 && s.news.n > 0)).toBe(true);
   });
 
   it('carry byte-identical; reset = the new land fresh; credit paid then fresh; grow by its how', () => {
     for (const seed of SEEDS) {
-      const before = bloomed(seed, { report: seed % 2 === 0 });
+      const before = withMeta(bloomed(seed, { report: seed % 2 === 0 }), seed);
       const p = resettlePreview(before);
       if (!p.ok) throw new Error(`seed ${String(seed)}: ${p.reason}`);
       const after = p.state;
@@ -252,7 +278,7 @@ describe('resettle: RESETTLE row ↔ behaviour (property over seeded bloomed gam
 
   it('preview = action; the game after the move passes the save gate (encode → decode)', () => {
     for (const seed of SEEDS.slice(0, 8)) {
-      const s = bloomed(seed, { report: seed % 2 === 1 });
+      const s = withMeta(bloomed(seed, { report: seed % 2 === 1 }), seed);
       const p = resettlePreview(s);
       const r = resettle(s);
       if (!p.ok || typeof r === 'string') throw new Error('test setup');

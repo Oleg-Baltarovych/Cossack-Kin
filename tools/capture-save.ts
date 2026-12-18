@@ -21,13 +21,24 @@
 // actions — a basket and the starter pack granted by token (hashes of fixed strings), the 3rd raid slot, an offline
 // hour, the land's cosmetic set, two cosmetics worn, a «Попутний вітер», Play's entitlements set.
 //   node tools/capture-save.ts --seed 7 --days 8 --shop --out tests/fixtures/saves/v8-shop.json
+// v9 (M6-06): a shorter game (4 days), the gift and the fair as for v8, then the M6 meta. Its actions come with M6-08/09
+// (stork, visitor tap, news, achievements), so `meta()` writes their results through the state the way those actions
+// will, within the v9 gate: the clock moves on (`advance`) to the next visit of a buffing traveller, his buff is taken
+// in that visit, one news is answered that local day, and two achievements the counters already reached are claimed
+// (their pysanky through `earnPysanky`). The news reward and the stork are left out (no reward rule before M6-08/09).
+//   node tools/capture-save.ts --seed 7 --days 4 --out tests/fixtures/saves/v9.json
 import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { landOf } from '../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../src/content/legacy-tree.ts';
 import { RAIDS } from '../src/content/raids.ts';
 import { TONE_IDS } from '../src/content/villages/velykyi-luh.ts';
+import { ACHIEVEMENTS, VISITOR_BUFFS, type AchievementCounter } from '../src/content/meta.ts';
 import { applyAction, type ActionResult, type CoreAction } from '../src/core/actions.ts';
+import { advance } from '../src/core/advance.ts';
+import { dayAt } from '../src/core/systems/quests.ts';
+import { earnPysanky } from '../src/core/systems/reward.ts';
+import { visitorAt } from '../src/core/systems/visitors.ts';
 import { applyAds } from '../src/core/systems/ads.ts';
 import { applyPrestige } from '../src/core/systems/prestige.ts';
 import { applyShop } from '../src/core/systems/shop.ts';
@@ -95,6 +106,52 @@ function watchAds(start: GameState): GameState {
     applyAds(x, { type: 'adReward', placement, proof: 'rewarded' }, now, { noAds: false });
   return act(act(start, watched('gift')), watched('fair'));
 }
+/** What an achievement counts in `s`: a `stats` counter, or the relics found / the heroes who came (M6-09 alike). */
+function countOf(s: GameState, counter: AchievementCounter): number {
+  switch (counter) {
+    case 'relics':
+      return s.relics.length;
+    case 'heroes':
+      return Object.keys(s.heroes).length;
+    default:
+      return s.stats[counter];
+  }
+}
+/**
+ * The M6 meta (v9) before its actions exist: the next buffing traveller's visit, his buff taken in it, one news
+ * answered and two reached achievements claimed — each as M6-08/09 will write it (see the header).
+ */
+function meta(start: GameState): GameState {
+  let t = start.time.lastSeen + MIN_MS;
+  const limit = t + 2 * 24 * 60 * MIN_MS;
+  for (; t < limit; t += MIN_MS) {
+    const v = visitorAt(start.seed, t);
+    if (v !== null && VISITOR_BUFFS.buffs[v.visitor].kind !== 'now') break;
+  }
+  const visit = visitorAt(start.seed, t);
+  if (visit === null) throw new Error('capture: no buffing visit within 2 days');
+  let s = advance(start, t).state;
+  const reached = ACHIEVEMENTS.list.filter((a) => countOf(s, a.counter) >= a.n);
+  const claimed = reached.slice(0, 2);
+  if (claimed.length < 2) throw new Error('capture: fewer than 2 achievements reached — play more days');
+  for (const a of claimed) s = earnPysanky(s, a.pysanky);
+  return {
+    ...s,
+    visitors: { slot: visit.slot },
+    boosts: {
+      ...s.boosts,
+      visitor: { id: visit.visitor, until: t + VISITOR_BUFFS.durationSec * 1000, doubled: false },
+    },
+    news: { n: 1, day: dayAt(t, s.settings.tzOffsetMin) },
+    achievements: claimed.map((a) => a.id),
+    stats: {
+      ...s.stats,
+      visitorBuffs: s.stats.visitorBuffs + 1,
+      newsAnswered: s.stats.newsAnswered + 1,
+      achievementsClaimed: s.stats.achievementsClaimed + claimed.length,
+    },
+  };
+}
 /** A purchase token's hash as the platform makes it (SHA-256, lowercase hex). */
 const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 /** The shop, a minute between actions, as a player and Play would drive it (M8-10). */
@@ -123,7 +180,7 @@ function shop(start: GameState): GameState {
   return actions.reduce((s, a) => act(s, (x, now) => applyShop(x, a, now)), start);
 }
 const base = process.argv.includes('--land2') ? claimAll(toLand2(played)) : watchAds(claimAll(played));
-const final = process.argv.includes('--shop') ? shop(base) : base;
+const final = process.argv.includes('--shop') ? shop(base) : meta(base);
 // A fixture of a raiding game carries raids: the bot keeps every open slot busy at the end of a session.
 if (final.raids.slots.slice(0, RAIDS.slots).every((x) => x.kind === 'idle'))
   throw new Error('capture: the played game has no raid out — play more days');
@@ -133,5 +190,5 @@ if (Object.keys(final.heroes).length === 0) throw new Error('capture: no hero ar
 const seq = 1;
 writeFileSync(out, `${encodeSave(final, seq)}\n`);
 console.log(
-  `wrote ${out}: seed ${String(seed)}, ${String(days)} days, land ${final.village.id}, levels ${JSON.stringify(final.village.levels)}, raids ${final.raids.slots.map((x) => x.kind).join('/')}, heroes ${JSON.stringify(final.heroes)}, culture ${JSON.stringify(final.culture)}, chain ${JSON.stringify(final.quests.chain)}, legacy ${JSON.stringify(final.legacyTree)}, lands ${final.completedVillages.map((c) => c.id).join('/')}, mechanic ${JSON.stringify(final.village.mechanic)}`,
+  `wrote ${out}: seed ${String(seed)}, ${String(days)} days, land ${final.village.id}, levels ${JSON.stringify(final.village.levels)}, raids ${final.raids.slots.map((x) => x.kind).join('/')}, buff ${JSON.stringify(final.boosts.visitor)}, news ${JSON.stringify(final.news)}, achievements ${final.achievements.join('/')}, heroes ${JSON.stringify(final.heroes)}, culture ${JSON.stringify(final.culture)}, chain ${JSON.stringify(final.quests.chain)}, legacy ${JSON.stringify(final.legacyTree)}, lands ${final.completedVillages.map((c) => c.id).join('/')}, mechanic ${JSON.stringify(final.village.mechanic)}`,
 );

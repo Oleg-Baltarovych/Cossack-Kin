@@ -16,7 +16,7 @@ describe('fairRunning (M8-14)', () => {
     const at = (lastSeen: number): GameState => ({
       ...s,
       time: { ...s.time, lastSeen },
-      boosts: { fairUntil: T0 + 1000 },
+      boosts: { fairUntil: T0 + 1000, visitor: null },
     });
     expect(fairRunning(at(T0))).toBe(true);
     expect(fairRunning(at(T0 + 999))).toBe(true);

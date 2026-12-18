@@ -86,6 +86,10 @@ export const V2_TO_V3: Migration = {
         weeklyClaims: 0,
         tiersReached: 0,
         storms: 0,
+        storks: 0,
+        newsAnswered: 0,
+        visitorBuffs: 0,
+        achievementsClaimed: 0,
       },
     };
     const tzOffsetMin = 0;

@@ -1,7 +1,7 @@
 // Cold start with a save (plan M8-04 «Рішення по бюджету» step 7, ADR 023; @perf, not part of CI): the time from
 // navigation to the first render of the UI (`#root` gets its first child — after the save is read, decoded and
 // validated) and to `data-ready` (the world's first frame), CPU ×4 through CDP, each run in a new browser context (no
-// HTTP cache). Fresh game / a save of this version (v8) / v7 save (the migration chain; v6 before M8-06b). Opt-in:
+// HTTP cache). Fresh game / a save of this version (v9) / v8 save (the migration chain; v7 before M6-06). Opt-in:
 //   PERF=1 pnpm e2e --grep "cold start" --project "390x844@3" --workers=1
 // Appends to reports/perf/<date>/cold-start.md (label from COLD_LABEL, e.g. «before ADR 023»). Headless Chromium on a
 // laptop: compare rows of one machine with each other, never with a phone.
@@ -17,8 +17,8 @@ const LABEL = process.env['COLD_LABEL'] ?? 'run';
 
 const SAVES = [
   ['fresh (no save)', null],
-  ['v8 save', 'tests/fixtures/saves/v8.json'],
-  ['v7 save (migrations)', 'tests/fixtures/saves/v7.json'],
+  ['v9 save', 'tests/fixtures/saves/v9.json'],
+  ['v8 save (migrations)', 'tests/fixtures/saves/v8.json'],
 ] as const;
 
 declare global {

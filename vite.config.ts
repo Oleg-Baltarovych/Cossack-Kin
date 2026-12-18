@@ -38,6 +38,15 @@ const SAVE_MIGRATIONS_CHUNK = {
   priority: 1,
 };
 
+// The visitors' timetable (save v9, M6-06): the world draws the visits and the gate bounds `visitors.slot`. Left to the
+// gate's group it would make the lazy world import `save-gate`, so a fresh game would fetch it; its own small chunk is
+// shared by both (ahead of the gate's group).
+const VISITORS_CHUNK = {
+  name: 'visitors',
+  test: /\/src\/(content|core\/systems)\/visitors\.ts$/,
+  priority: 1,
+};
+
 // See `build.rolldownOptions`: the modules the entry imports statically (Rolldown's `$initial` tag), in one chunk.
 const START_CHUNK = { name: 'start', tags: ['$initial' as const], priority: 2 };
 
@@ -64,7 +73,13 @@ export default defineConfig(({ mode }) => ({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [...(isDebugMode(mode) ? [DEBUG_CHUNK] : []), SAVE_GATE_CHUNK, SAVE_MIGRATIONS_CHUNK, START_CHUNK],
+          groups: [
+            ...(isDebugMode(mode) ? [DEBUG_CHUNK] : []),
+            VISITORS_CHUNK,
+            SAVE_GATE_CHUNK,
+            SAVE_MIGRATIONS_CHUNK,
+            START_CHUNK,
+          ],
         },
       },
     },

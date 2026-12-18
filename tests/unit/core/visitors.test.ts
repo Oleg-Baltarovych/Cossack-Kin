@@ -1,6 +1,6 @@
 // Visitors' timetable (plan M2-21, SPEC §2.6): a pure function of (seed, time) — slots like the wind, never state.
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { VISITOR_IDS, VISITOR_SCHEDULE, type VisitorId } from '../../../src/content/visitors.ts';
 import { visitOfSlot, visitorAt, visitSlot } from '../../../src/core/systems/visitors.ts';
@@ -82,13 +82,33 @@ describe('visitorAt (M2-21)', () => {
 });
 
 describe('visitors never touch the economy or the state (M2-21)', () => {
-  it('no core module imports the visitors but the schedule itself (it reads the content table)', () => {
-    const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
-      );
-    const importers = files('src/core').filter((f) => /from '[^']*visitors\.ts'/.test(readFileSync(f, 'utf8')));
-    expect(importers.map((f) => f.replace(/\\/g, '/'))).toEqual(['src/core/systems/visitors.ts']);
+  // Save v9 (M6-06, ADR 026): the gate bounds `visitors.slot` (`visitSlot`) and the state names a buff by its visitor
+  // id (a type only); the economy reads the buff from M6-08 on — until then nothing else in core reaches the visitors.
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
+    );
+  /** The core files importing `target` (repo path), split by `import type` and value imports. */
+  const importersOf = (target: string): { values: string[]; types: string[] } => {
+    const out = { values: [] as string[], types: [] as string[] };
+    for (const f of files('src/core')) {
+      for (const m of readFileSync(f, 'utf8').matchAll(/^import (type )?[^;]*? from '([^']+)';/gms)) {
+        const spec = m[2] ?? '';
+        if (!spec.startsWith('.') || join(dirname(f), spec).replace(/\\/g, '/') !== target) continue;
+        (m[1] === undefined ? out.values : out.types).push(f.replace(/\\/g, '/'));
+      }
+    }
+    return out;
+  };
+
+  it('only the gate imports the timetable (`visitSlot`)', () => {
+    expect(importersOf('src/core/systems/visitors.ts')).toEqual({ values: ['src/core/save/gate.ts'], types: [] });
+  });
+
+  it('the content visitors: the timetable and the gate read them; the state names them by type only', () => {
+    const { values, types } = importersOf('src/content/visitors.ts');
+    expect(values.sort()).toEqual(['src/core/save/gate.ts', 'src/core/systems/visitors.ts']);
+    expect(types).toEqual(['src/core/state.ts']);
   });
 
   it('the content durations fit their slot (a visit never spills into the next one)', () => {

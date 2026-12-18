@@ -94,21 +94,26 @@ describe('migration v7 → v8 (M8-06b)', () => {
     }
   });
 
-  it('every older fixture (v1…v7, v6-land2) walks to v8 and passes the gate', () => {
+  it('every older fixture (v1…v7, v6-land2) walks to the current version and passes the gate', () => {
     for (const name of ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v6-land2', 'v7']) {
       const r = decodeSave(raw(name), MIGRATIONS);
       if (!r.ok) throw new Error(`${name}: ${r.reason}`);
-      expect(r.state.version, name).toBe(8);
+      expect(r.state.version, name).toBe(STATE_VERSION);
       expect(reason(json(r.state)), name).toBe('ok');
     }
   });
 
-  it('a v9 save (envelope or payload) is «newer»: refused, and blocks both slots', () => {
+  it('a save newer than this build (envelope or payload) is «newer»: refused, and blocks both slots', () => {
     const g = game({});
-    expect(STATE_VERSION).toBe(8);
-    expect(decodeSave(envelope(g, 9), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
-    expect(decodeSave(envelope({ ...g, version: 9 }, 8), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(envelope(g, 8), envelope({ ...g, version: 9 }, 9), MIGRATIONS)).toEqual({ kind: 'newer' });
+    const newer = STATE_VERSION + 1;
+    expect(decodeSave(envelope(g, newer), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
+    expect(decodeSave(envelope({ ...g, version: newer }, STATE_VERSION), MIGRATIONS)).toEqual({
+      ok: false,
+      reason: 'newer',
+    });
+    expect(chooseSave(envelope(g, STATE_VERSION), envelope({ ...g, version: newer }, newer), MIGRATIONS)).toEqual({
+      kind: 'newer',
+    });
   });
 });
 
@@ -141,7 +146,7 @@ describe('validateState v8: ads.at (M8-06b)', () => {
   it('decode → encode → decode: a game with per-placement times comes back the same', () => {
     const g = game({ total: 2, at: { gift: T0 + HOUR, fair: T0 + HOUR + MIN }, counts: { gift: 1, fair: 1 } });
     expect(reason(g)).toBe('ok');
-    const first = decodeSave(envelope(g, 8), MIGRATIONS);
+    const first = decodeSave(envelope(g, STATE_VERSION), MIGRATIONS);
     if (!first.ok) throw new Error(first.reason);
     const again = decodeSave(encodeSave(first.state, first.seq), MIGRATIONS);
     if (!again.ok) throw new Error(again.reason);
@@ -152,10 +157,10 @@ describe('validateState v8: ads.at (M8-06b)', () => {
 
 describe('the v8 fixture (M8-06b)', () => {
   it('v8.json (captured: seed 7, 8 days, then a gift and a fair a minute apart) holds a time per placement', () => {
-    const boot = chooseSave(raw('v8'), null, null);
+    const boot = chooseSave(raw('v8'), null, MIGRATIONS);
     if (boot.kind !== 'loaded') throw new Error(boot.kind);
     const s = boot.state;
-    expect(s.version).toBe(8);
+    expect(s.version).toBe(STATE_VERSION);
     const gift = s.ads.at.gift ?? 0;
     expect(s.ads.at).toEqual({ gift, fair: gift + MIN });
     expect(s.ads.counts).toEqual({ gift: 1, fair: 1 });

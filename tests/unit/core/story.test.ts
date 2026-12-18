@@ -321,6 +321,11 @@ describe('stats (M2-22, SPEC §3.10)', () => {
       dailyClaims: 0,
       weeklyClaims: 0,
       storms: 0,
+      // v9 (M6-06): no meta action ran.
+      storks: 0,
+      newsAnswered: 0,
+      visitorBuffs: 0,
+      achievementsClaimed: 0,
     });
   });
 

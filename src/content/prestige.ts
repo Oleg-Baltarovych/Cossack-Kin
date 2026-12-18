@@ -100,6 +100,12 @@ export const RESETTLE = {
   boosts: { rule: 'carry' },
   shop: { rule: 'carry' },
   purchases: { rule: 'carry' },
+  // v9 (M6-06, ADR 026): the meta ledgers belong to the player; a traveller's buff runs on (`boosts` above: a buff
+  // doubled by an ad is never lost to a move).
+  stork: { rule: 'carry' },
+  visitors: { rule: 'carry' },
+  news: { rule: 'carry' },
+  achievements: { rule: 'carry' },
 } as const satisfies Readonly<Record<string, ResettleRow>>;
 
 /** A row of `RESETTLE`: a `GameState` field, or `field.part`. */
