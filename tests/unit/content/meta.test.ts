@@ -9,12 +9,13 @@ import {
   NEWS_REWARDS,
   NOTIFY,
   NOTIFY_SOURCES,
+  STORK,
   VISITOR_BUFFS,
   type AchievementCounterKey,
   type AchievementDef,
   type AchievementNameKey,
 } from '../../../src/content/meta.ts';
-import { DEAL, STORK, WEATHER, WEATHER_IDS, type WeatherEffects } from '../../../src/content/meta-time.ts';
+import { DEAL, WEATHER, WEATHER_IDS, type WeatherEffects } from '../../../src/content/meta-time.ts';
 import { ADS } from '../../../src/content/monetization.ts';
 import { VISITOR_IDS } from '../../../src/content/visitors.ts';
 import { createInitialState } from '../../../src/core/state.ts';

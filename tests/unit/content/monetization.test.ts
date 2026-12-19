@@ -24,7 +24,7 @@ import {
   type ProductDef,
   type ProductGrant,
 } from '../../../src/content/products.ts';
-import { STORK } from '../../../src/content/meta-time.ts';
+import { STORK } from '../../../src/content/meta.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 

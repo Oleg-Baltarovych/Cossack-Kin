@@ -407,11 +407,7 @@ export function weatherMultAt(state: GameState, now: number, id: BuildingId): nu
 
 /** Whether some weather of `land` lifts building `id` (its income then varies with the time). */
 export function weatherTouches(land: LandDef, id: BuildingId): boolean {
-  const effects: WeatherEffects = WEATHER.effects[land.id];
-  return WEATHER_IDS.some((w) => {
-    const e = effects[w];
-    return e !== undefined && lifts(land, e, id);
-  });
+  return WEATHER_IDS.some((w) => weatherMultOn(land, w, id) !== 1);
 }
 
 /** The deal of the day at `now`, or null while the land's fair building does not stand (Q7). */

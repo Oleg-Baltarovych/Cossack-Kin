@@ -11,7 +11,7 @@ import { validateState } from '../../../src/core/save/gate.ts';
 import { chooseSave } from '../../../src/core/save/load.ts';
 import { migrate, MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { createInitialState, STATE_VERSION, TZ_OFFSET_MIN } from '../../../src/core/state.ts';
-import { storkSlot } from '../../../src/core/systems/meta-time.ts';
+import { storkSlot } from '../../../src/core/systems/stork.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
 import { visitSlot } from '../../../src/core/systems/visitors.ts';
 

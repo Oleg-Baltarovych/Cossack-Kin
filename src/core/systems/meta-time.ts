@@ -5,22 +5,13 @@
 //   seasonAt  — the local month (`tzOffsetMin`, minutes east of UTC) → season by content.
 //   holidayAt — fixed local spans from content (the new church calendar of the OCU/UGCC) and Easter by the Julian
 //               paschalion converted to the Gregorian date.
-//   storkAt   — 10-min slots, one flight per slot, wholly inside the slot's first `spanSec`.
 //   dealOf    — one building of the land per local day (rendezvous pick: stable as content grows).
 // Must not import `systems/visitors.ts` (plan M6-03 guard; M6-08 adds the visitor buff there, reading these).
 // Calendar arithmetic is Howard Hinnant's days↔civil algorithm and Meeus's Julian Easter: their constants are the
 // algorithms' own, not balance numbers. Times are milliseconds (epoch), like `now` everywhere in the core.
 import { HOLIDAY_IDS, HOLIDAYS, type HolidayId, type MonthDayHour } from '../../content/holidays.ts';
 import { landOf, type BuildingIdOf, type VillageId } from '../../content/lands.ts';
-import {
-  DEAL,
-  SEASON_OF_MONTH,
-  STORK,
-  WEATHER,
-  WEATHER_IDS,
-  type Season,
-  type WeatherId,
-} from '../../content/meta-time.ts';
+import { DEAL, SEASON_OF_MONTH, WEATHER, WEATHER_IDS, type Season, type WeatherId } from '../../content/meta-time.ts';
 import { hash32, hashUnit, pickStable } from '../rng.ts';
 import { dayAt } from './quests.ts';
 
@@ -88,6 +79,12 @@ export function seasonAt(t: number, tzOffsetMin: number): Season {
  * the Julian 22 March – 25 April window for every year 1900–2199.
  */
 export function orthodoxEaster(year: number): { readonly month: number; readonly day: number } {
+  const g = civilFromDays(easterDay(year));
+  return { month: g.month, day: g.day };
+}
+
+/** Easter Sunday of `year` as days since 1970-01-01 (`orthodoxEaster`'s computus; the holiday spans read it). */
+function easterDay(year: number): number {
   const a = year % 4;
   const b = year % 7;
   const c = year % 19;
@@ -96,8 +93,7 @@ export function orthodoxEaster(year: number): { readonly month: number; readonly
   const julianMonth = Math.floor((d + e + 114) / 31);
   const julianDay = ((d + e + 114) % 31) + 1;
   const gap = Math.floor(year / 100) - Math.floor(year / 400) - 2;
-  const g = civilFromDays(daysFromCivil(year, julianMonth, julianDay) + gap);
-  return { month: g.month, day: g.day };
+  return daysFromCivil(year, julianMonth, julianDay) + gap;
 }
 
 /** Local ms of a moment of `year`. */
@@ -107,47 +103,48 @@ const momentMs = (year: number, m: MonthDayHour): number =>
 const before = (a: MonthDayHour, b: MonthDayHour): boolean =>
   a.month !== b.month ? a.month < b.month : a.day !== b.day ? a.day < b.day : a.hour < b.hour;
 
-/** Whether local ms `local` (in local year `year`) falls in the holiday `id`. */
-function inHoliday(id: HolidayId, local: number, year: number): boolean {
+/**
+ * The local [start, end) spans (ms) of holiday `id` that touch local year `year`: a span that wraps over New Year may
+ * have begun the year before. Easter is recomputed per call (~20 integer ops; no cache needed).
+ */
+function spans(id: HolidayId, year: number): (readonly [number, number])[] {
   const dates = HOLIDAYS[id].dates;
   if (dates.kind === 'easter') {
-    // Recomputed per call: ~20 integer ops, and callers sample holidays at day boundaries — no cache needed.
-    const e = orthodoxEaster(year);
-    const start = daysFromCivil(year, e.month, e.day) * MS_PER_DAY;
-    return local >= start && local < start + dates.days * MS_PER_DAY;
+    const start = easterDay(year) * MS_PER_DAY;
+    return [[start, start + dates.days * MS_PER_DAY]];
   }
   const wraps = before(dates.to, dates.from);
-  // A span that wraps over New Year may have begun last year.
-  for (const y of wraps ? [year - 1, year] : [year]) {
-    const start = momentMs(y, dates.from);
-    const end = momentMs(wraps ? y + 1 : y, dates.to);
-    if (local >= start && local < end) return true;
-  }
-  return false;
+  return (wraps ? [year - 1, year] : [year]).map((y) => [
+    momentMs(y, dates.from),
+    momentMs(wraps ? y + 1 : y, dates.to),
+  ]);
 }
+
+/** The local year of local ms `local`. */
+const yearOf = (local: number): number => civilFromDays(Math.floor(local / MS_PER_DAY)).year;
 
 /** The holiday at `t` by the player's local date and hour, or null on an ordinary day. */
 export function holidayAt(t: number, tzOffsetMin: number): HolidayId | null {
   const local = localMs(t, tzOffsetMin);
-  const year = civilFromDays(Math.floor(local / MS_PER_DAY)).year;
-  return HOLIDAY_IDS.find((id) => inHoliday(id, local, year)) ?? null;
+  return HOLIDAY_IDS.find((id) => spans(id, yearOf(local)).some(([s, e]) => local >= s && local < e)) ?? null;
 }
 
 /**
- * Every time in (from, to] a local day begins (the deal of the day changes) or the holiday changes, in order — the
- * `advance` breakpoints of the day's multipliers (M6-07). Holidays begin and end on whole local hours, so the scan
- * walks local hours: linear in `to − from`, like `weatherChanges` (callers pass a capped span).
+ * Every time in (from, to] a local day begins (the deal of the day changes) or a holiday begins or ends, in order —
+ * the `advance` breakpoints of the day's multipliers (M6-07): the midnights by day arithmetic, the holidays straight
+ * from their content spans. Linear in the days of `to − from` (callers pass a capped span).
  */
 export function dayChanges(from: number, to: number, tzOffsetMin: number): number[] {
-  const out: number[] = [];
   const shift = tzOffsetMin * MS_PER_MIN;
-  let prev = holidayAt(from, tzOffsetMin);
-  for (let b = (Math.floor((from + shift) / MS_PER_HOUR) + 1) * MS_PER_HOUR - shift; b <= to; b += MS_PER_HOUR) {
-    const next = holidayAt(b, tzOffsetMin);
-    if (next !== prev || (b + shift) % MS_PER_DAY === 0) out.push(b);
-    prev = next;
-  }
-  return out;
+  const out: number[] = [];
+  for (let b = (Math.floor((from + shift) / MS_PER_DAY) + 1) * MS_PER_DAY - shift; b <= to; b += MS_PER_DAY)
+    out.push(b);
+  for (let y = yearOf(from + shift); y <= yearOf(to + shift); y++)
+    for (const id of HOLIDAY_IDS)
+      for (const span of spans(id, y))
+        for (const local of span) if (local - shift > from && local - shift <= to) out.push(local - shift);
+  // A holiday edge at a midnight is one cut.
+  return [...new Set(out)].sort((x, y) => x - y);
 }
 
 // ---- Weather ----
@@ -185,34 +182,6 @@ export function weatherChanges(seed: number, from: number, to: number): number[]
     prev = next;
   }
   return out;
-}
-
-// ---- Stork ----
-
-/** A stork's flight: its slot, from `start` (inclusive) to `end` (exclusive), ms. */
-export interface StorkFlight {
-  readonly slot: number;
-  readonly start: number;
-  readonly end: number;
-}
-
-const STORK_SLOT_MS = STORK.slotSec * MS_PER_SEC;
-
-/** The stork slot time `t` falls in. */
-export const storkSlot = (t: number): number => Math.floor(t / STORK_SLOT_MS);
-
-/** The flight of slot `slot`: it starts on a whole second and ends within the slot's first `spanSec`. */
-export function storkFlight(seed: number, slot: number): StorkFlight {
-  const leeway = STORK.spanSec - STORK.flightSec;
-  const offsetSec = Math.floor(hashUnit(hash32(seed, STORK.salt), slot) * (leeway + 1));
-  const start = slot * STORK_SLOT_MS + offsetSec * MS_PER_SEC;
-  return { slot, start, end: start + STORK.flightSec * MS_PER_SEC };
-}
-
-/** The stork in the air at `t`, or null between flights. */
-export function storkAt(seed: number, t: number): StorkFlight | null {
-  const f = storkFlight(seed, storkSlot(t));
-  return t >= f.start && t < f.end ? f : null;
 }
 
 // ---- Deal of the day ----

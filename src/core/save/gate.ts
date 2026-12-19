@@ -51,7 +51,7 @@ import { VISITOR_IDS } from '../../content/visitors.ts';
 import { LANDS, landOf, type BuildingId, type VillageId } from '../../content/lands.ts';
 import { Big } from '../big.ts';
 import { weekOfDay, type Triple } from '../systems/daily.ts';
-import { storkSlot } from '../systems/meta-time.ts';
+import { storkSlot } from '../systems/stork.ts';
 import { chainSteps, dayAt } from '../systems/quests.ts';
 import { visitSlot } from '../systems/visitors.ts';
 import {

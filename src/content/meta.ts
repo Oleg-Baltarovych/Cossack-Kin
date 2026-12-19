@@ -1,10 +1,31 @@
 // Meta of the day (SPEC §2.6, §3.3, §3.9; plan M6 §0, Q5, Q6, Q8–Q10; ADR 026, 027): visitor buffs, news rewards,
-// notifications and achievements — read by the save gate and the lazy meta actions. The numbers the start reads (the
+// notifications, achievements and the stork (its timetable is `core/systems/stork.ts`'s, read by the gate and the
+// stork's actions) — read by the save gate and the lazy meta actions. The numbers the start reads (the
 // weather, the stork's timetable, the deal, the seasons) live in `content/meta-time.ts` (M6-07): a module the start
 // imports goes into the start chunk with every export a lazy chunk uses, so these rows stay out of it. Every number is
 // a first pass («гіпотеза») for the M6-11 bot.
 import type { Reward } from './rewards.ts';
 import type { VisitorId } from './visitors.ts';
+
+/** The stork (SPEC §3.3, Q4): one possible flight per slot, wholly inside the slot's first `spanSec`. */
+export const STORK = {
+  /** A slot; a flight begins in each, so the gap between two flights is slotSec ± (spanSec − flightSec). */
+  slotSec: 600,
+  /** The part of the slot the whole flight lies in (the first 5 min: gaps stay inside SPEC §3.3's 5–15 min). */
+  spanSec: 300,
+  /** How long the stork is in the air — the catch window. Hypothesis: the render (M6-15) may retune it. */
+  flightSec: 20,
+  /** The stream of the flight's start (the reward is `hash32(seed, slot)`, ADR 026 — a separate stream). */
+  salt: 0x5707,
+  /** The share of catches that pay 1 pysanka (`hash32(seed, slot)` below it, Q4); the rest pay `incomeSec`. */
+  pysankaChance: 0.15,
+  /** A catch that pays income: this many seconds of steady income. */
+  incomeSec: 60,
+  /** «▶ 10 хв» on an income catch (SPEC §4.3): the catch is topped up to this many seconds of steady income… */
+  adIncomeSec: 600,
+  /** …within this many seconds after the tap. */
+  adWindowSec: 60,
+} as const;
 
 // ── Visitor buffs (SPEC §2.6, Q6) ───────────────────────────────────────────────────────────────────────────────────
 
