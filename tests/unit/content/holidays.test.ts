@@ -69,4 +69,14 @@ describe('HOLIDAYS', () => {
       expect(MAIN_TABLES.uk, id).not.toHaveProperty([nameKey]);
     }
   });
+
+  it('every pysanky multiplier is a whole number ≥ 1 (pysanky are counted in units)', () => {
+    for (const id of HOLIDAY_IDS) {
+      const e = HOLIDAYS[id].effect;
+      if (e.kind !== 'pysankyMult') continue;
+      expect(Number.isInteger(e.mult), id).toBe(true);
+      expect(e.mult, id).toBeGreaterThanOrEqual(1);
+    }
+    expect(HOLIDAY_IDS.some((id) => HOLIDAYS[id].effect.kind === 'pysankyMult')).toBe(true);
+  });
 });

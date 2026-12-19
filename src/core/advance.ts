@@ -15,6 +15,7 @@
 // At the end the due story beats fire (`checkStory`, M2-22): `integrate` is the same step without them, for
 // `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps. Last, a new
 // day/week of the daily quests begins (`rollPeriods`, M8-05: picks and bases only — time grants nothing).
+// Cost: `integrate` is O(cuts in the gap: weather slots, midnights, wind), so callers cap the window (`applyOffline`).
 import { landOf } from '../content/lands.ts';
 import { Big } from './big.ts';
 import type { GameEvent } from './events.ts';

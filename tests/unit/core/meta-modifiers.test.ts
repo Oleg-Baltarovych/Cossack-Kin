@@ -27,7 +27,7 @@ import { rewardRates } from '../../../src/core/systems/reward.ts';
 import { netBaseDucats } from '../../../src/core/systems/village-mechanics/nets.ts';
 import type { RaidRoll, RaidSlot } from '../../../src/core/systems/raids.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
-import { isWindLand, windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { isWindLand, windBreakpoints, windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { LAND1_BEAT_IDS, withOwnLevels } from './land1.ts';
 import { bloomedLand2 } from './prestige-states.ts';
 
@@ -266,6 +266,61 @@ describe('breakpoints: offline stays analytic (AC 2)', () => {
     const straight = advance(s, POKROVA + 2 * HOUR).state;
     expect(relDiff(fwd.currencies.glory, straight.currencies.glory)).toBeLessThan(1e-9);
     expect(relDiff(fwd.currencies.ducats, straight.currencies.ducats)).toBeLessThan(1e-9);
+  });
+});
+
+describe('breakpoints at the local edges of the player zone (review M6-07)', () => {
+  /** Each side of the edge (short: the wind must hold still over it). */
+  const SPAN = 15 * MIN;
+  /** A land-1 game in zone `tz` at `from`: a seed whose deal moves at the local midnight `edge`, the weather and wind steady. */
+  function zoned(tz: number, from: number, edge: number): GameState {
+    for (let seed = 1; seed < 2000; seed++) {
+      if (dealAt(seed, edge - 1, tz, 'khortytsia') === dealAt(seed, edge, tz, 'khortytsia')) continue;
+      // No weather or wind change in the span: their cuts would hide a missing local edge.
+      if (weatherChanges(seed, from, edge + SPAN).length + windBreakpoints(seed, from, edge + SPAN).length > 0)
+        continue;
+      const s = midGame(seed, from);
+      return { ...s, settings: { ...s.settings, tzOffsetMin: tz } };
+    }
+    throw new Error('no seed whose deal moves at the edge');
+  }
+
+  /** One `advance` from `s` to `to`, and 0.1 s ticks over the same span. */
+  function onceAndTicked(s: GameState, to: number): { once: GameState; ticked: GameState } {
+    const once = advance(s, to).state;
+    let ticked = s;
+    for (let t = s.time.lastSeen + 100; t <= to; t += 100) ticked = advance(ticked, t).state;
+    return { once, ticked };
+  }
+
+  function expectSame({ once, ticked }: { once: GameState; ticked: GameState }): void {
+    expect(relDiff(ticked.currencies.ducats, once.currencies.ducats)).toBeLessThan(1e-3);
+    expect(relDiff(ticked.currencies.glory, once.currencies.glory)).toBeLessThan(1e-3);
+    expect(ticked.daily).toEqual(once.daily);
+  }
+
+  it('UTC+2 across the end of Koliada (07.01 00:00 local = 06.01 22:00 UTC): ticks = one advance', () => {
+    const edge = Date.UTC(2027, 0, 6, 22);
+    const s = zoned(120, edge - SPAN, edge);
+    expect(holidayAt(edge - 1, 120)).toBe('koliada');
+    expect(holidayAt(edge, 120)).toBeNull();
+    expectSame(onceAndTicked(s, edge + SPAN));
+  });
+
+  it('UTC−5 across the start of Pokrova (01.10 00:00 local = 01.10 05:00 UTC): ticks = one advance', () => {
+    const edge = Date.UTC(2026, 9, 1, 5);
+    const s = zoned(-300, edge - SPAN, edge);
+    expect(holidayAt(edge - 1, -300)).toBeNull();
+    expect(holidayAt(edge, -300)).toBe('pokrova');
+    expectSame(onceAndTicked(s, edge + SPAN));
+  });
+
+  it('UTC+3 across the end of Easter week (19.04.2026 00:00 local = 18.04 21:00 UTC): ticks = one advance', () => {
+    const edge = Date.UTC(2026, 3, 18, 21);
+    const s = zoned(180, edge - SPAN, edge);
+    expect(holidayAt(edge - 1, 180)).toBe('easter');
+    expect(holidayAt(edge, 180)).toBeNull();
+    expectSame(onceAndTicked(s, edge + SPAN));
   });
 });
 

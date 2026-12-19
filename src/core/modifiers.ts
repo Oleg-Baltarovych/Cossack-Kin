@@ -424,7 +424,7 @@ export function dealMultAt(state: GameState, now: number, id: BuildingId): numbe
 
 /**
  * The holiday's multiplier of `kind` at `now` in the player's zone: glory (Kupala, Pokrova — `collectModifiers`) or
- * the pysanky of play (Koliada — `earnPlayPysanky`); 1 on an ordinary day or a holiday of another effect.
+ * the pysanky of play (Koliada — `playPysanky`); 1 on an ordinary day or a holiday of another effect.
  */
 export function holidayMultAt(state: GameState, now: number, kind: 'gloryMult' | 'pysankyMult'): number {
   const id = holidayAt(now, state.settings.tzOffsetMin);

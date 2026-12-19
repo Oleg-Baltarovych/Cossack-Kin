@@ -57,6 +57,7 @@ function systemReady(s: GameState, x: SystemId): boolean {
 export function poolNeeds(s: GameState): readonly PoolNeed[] {
   const land = landOf(s.village.id);
   const calm = isWindLand(land) && levelOf(s.village, land.mechanic.building) < land.bloomGoal.windmillLevel;
+  // `maxSeen`: the clock the rolled day comes from (`dayAt(maxSeen)`), so the pick sees that day's holiday.
   const holiday = holidayAt(s.time.maxSeen, s.settings.tzOffsetMin);
   return [...choreSystems(s), ...(calm ? [] : [land.mechanic.kind]), ...(holiday === null ? [] : [holiday])];
 }

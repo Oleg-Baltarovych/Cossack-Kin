@@ -70,7 +70,7 @@ export function earnPysanky(state: GameState, n: number): GameState {
  * `earnPysanky` as written (review M6-04 a). The pysanky granted.
  */
 export function playPysanky(state: GameState, n: number): number {
-  return n * holidayMultAt(state, state.time.lastSeen, 'pysankyMult');
+  return Math.floor(n * holidayMultAt(state, state.time.lastSeen, 'pysankyMult'));
 }
 
 /** Credits `reward` to `state` now. */
