@@ -6,7 +6,7 @@ import { landOf } from '../../../src/content/lands.ts';
 import { LEGACY_NODES, legacyPrice } from '../../../src/content/legacy-tree.ts';
 import { CALENDAR_LAND2, PACING, type CalendarEntry } from '../../../src/content/pacing.ts';
 import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
-import { createInitialState } from '../../../src/core/state.ts';
+import { createInitialState, freshVillage } from '../../../src/core/state.ts';
 import { Big } from '../../../src/core/big.ts';
 import { regaliaFor } from '../../../src/core/systems/prestige.ts';
 import { legacyChoice } from '../../../tools/lib/balance/legacy-policy.ts';
@@ -121,7 +121,23 @@ describe('two lands in one run (seed 1)', () => {
     expect(r.final.stats.netsHauled).toBeGreaterThan(0);
     const second = r.sessions.filter((s) => s.index > (r.lands[1]?.enteredSession ?? Infinity));
     expect(second.some((s) => s.nets.sets > 0)).toBe(true);
-    expect(second.every((s) => s.actions <= PACING.sessionActions.max)).toBe(true);
+    // The report's own corridor gate (median), not every session: one busy session is the pacing, not a bug (owner 2026-12-19).
+    const gate = evaluate([r]).find((c) => c.id === 'sessionActions land 2 (median, after the entry session)');
+    expect(gate?.ok).toBe(true);
+  });
+
+  it('never counts a net set or haul as an economy action', () => {
+    // Land 2 with nothing to buy (no ducats, no taps, no claims): the only thing the bot can do is set a net.
+    const base = createInitialState({ seed: 1, now: DEFAULT_EPOCH });
+    const initial = {
+      ...base,
+      village: freshVillage('velykyi-luh'),
+      currencies: { ...base.currencies, ducats: Big.ZERO },
+    };
+    const first = simulate({ seed: 1, days: 1, initial, taps: false, daily: false, sinks: false, autoBuy: false })
+      .sessions[0];
+    expect(first?.nets.sets).toBeGreaterThan(0);
+    expect(first?.actions).toBe(0);
   });
 
   it('the day log keeps the move day whole: no day earns less than its raid loot or below zero (M6-02)', () => {
