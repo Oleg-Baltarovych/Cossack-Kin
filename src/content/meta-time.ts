@@ -23,10 +23,10 @@ export const WEATHER = {
    * temporary multiplier outside `steadyModifiers` (ADR 026, as the fair).
    */
   effects: {
-    khortytsia: { rain: { to: 'foodBuildings', mult: 1.15 }, clear: { to: 'building', building: 'apiary', mult: 1.2 } },
+    khortytsia: { rain: { to: 'foodBuildings', mult: 1.08 }, clear: { to: 'building', building: 'apiary', mult: 1.1 } },
     'velykyi-luh': {
-      rain: { to: 'foodBuildings', mult: 1.15 },
-      clear: { to: 'building', building: 'bort', mult: 1.2 },
+      rain: { to: 'foodBuildings', mult: 1.08 },
+      clear: { to: 'building', building: 'bort', mult: 1.1 },
     },
   } satisfies { readonly [L in VillageId]: WeatherEffects<L> },
 } as const;
@@ -53,7 +53,7 @@ export const DEAL = {
    * The deal building's income × `mult` until the end of the local day; only while the land's fair building
    * (`LandDef.fairBuilding`) stands at level ≥ 1 (Q7) — outside `steadyModifiers` (ADR 026).
    */
-  mult: 1.25,
+  mult: 1.1,
 } as const;
 
 /** The season (SPEC §6.3, Q2): only the look — no economy reads it (Колядки read the winter months, M6-10). */
