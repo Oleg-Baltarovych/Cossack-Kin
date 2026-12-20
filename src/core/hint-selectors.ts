@@ -10,7 +10,7 @@ import { landOf, type BuildingId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { offer, type BuyMode, type Offer } from './economy.ts';
 import { levelOf, withLevel } from './levels.ts';
-import { collectModifiers, farmIncomeRate, sichUnlocked, steadyModifiers } from './modifiers.ts';
+import { collectModifiers, farmIncomeRate, sichUnlocked, steadyModifiers, weatherTouches } from './modifiers.ts';
 import type { GameState } from './state.ts';
 import { isWindLand } from './systems/village-mechanics/wind.ts';
 import { gloryRate } from './systems/army.ts';
@@ -93,10 +93,16 @@ export function timeToAfford(state: GameState, price: Big, currency: AffordCurre
   return short.div(rate).toNumber();
 }
 
-/** The time of `currency` depends on the wind (a windmill stands: its income is the breeze's, the real one varies). */
+/**
+ * The time of `currency` is an estimate: the ducats of a standing building the time moves — the windmill (the wind), a
+ * building some weather lifts, the fair building (the deal of the day lifts one of the buildings; M6-07). The time is
+ * measured on the steady income; the real one varies.
+ */
 export function affordApprox(state: GameState, currency: AffordCurrency): boolean {
   const land = landOf(state.village.id);
-  return currency === 'ducats' && isWindLand(land) && levelOf(state.village, land.mechanic.building) > 0;
+  const moved = (id: BuildingId): boolean =>
+    id === land.fairBuilding || weatherTouches(land, id) || (isWindLand(land) && id === land.mechanic.building);
+  return currency === 'ducats' && land.buildingIds.some((id) => levelOf(state.village, id) > 0 && moved(id));
 }
 
 /**
@@ -110,7 +116,7 @@ function shownSec(sec: number): number {
   return Math.max(1, Math.ceil(sec / AFFORD.roundSec - ROUND_SLACK)) * AFFORD.roundSec;
 }
 
-/** What a row shows for an offer out of reach (UI-10, Q8): how much is missing and the time to it, ≈ when windy. */
+/** What a row shows for an offer out of reach (UI-10, Q8): how much is missing and the time to it, ≈ when it varies. */
 export interface Shortfall {
   /** Missing amount; null when the offer is in reach, at the cap or closed by a condition. */
   readonly shortBy: Big | null;
@@ -119,7 +125,7 @@ export interface Shortfall {
    * past `AFFORD.maxShowSec` (the row then says «Бракує N» alone).
    */
   readonly affordInSec: number | null;
-  /** The time is an estimate («≈»): a windmill stands. */
+  /** The time is an estimate («≈»): a building the wind, the weather or the deal moves stands (`affordApprox`). */
   readonly affordApprox: boolean;
   /** The price comes in under one `AFFORD.roundSec` (the row says «< 1 хв», not «≈ 1 хв»). */
   readonly affordUnder: boolean;

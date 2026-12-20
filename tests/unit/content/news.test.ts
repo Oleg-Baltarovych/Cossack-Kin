@@ -2,7 +2,8 @@
 // reward from `NEWS_REWARDS`, never one strictly better than the other; whole strings in the lazy `news` area (uk, en)
 // that fit the news card at 360 px (normal and larger text); every season has enough items to draw from.
 import { describe, expect, it } from 'vitest';
-import { NEWS_DRAW, NEWS_REWARDS, SEASON_OF_MONTH, type NewsRewardId, type Season } from '../../../src/content/meta.ts';
+import { NEWS_DRAW, NEWS_REWARDS, type NewsRewardId } from '../../../src/content/meta.ts';
+import { SEASON_OF_MONTH, type Season } from '../../../src/content/meta-time.ts';
 import { NEWS, type NewsCardFit, type NewsDef, type NewsKey } from '../../../src/content/news.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 

@@ -15,7 +15,10 @@ import { land1 } from './land1.ts';
 import {
   buildingMultOf,
   collectModifiers,
+  dealMultAt,
   foldSources,
+  holidayMultAt,
+  weatherMultAt,
   modifierSources,
   sichUnlocked,
   steadyModifiers,
@@ -23,6 +26,7 @@ import {
   type ModSourceRef,
   type Modifiers,
 } from '../../../src/core/modifiers.ts';
+import type { BuildingId } from '../../../src/content/lands.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { DAY, GOLDEN_RELICS, randomState, SAMPLES, STATES, T0 } from './modifier-samples.ts';
@@ -36,6 +40,17 @@ interface GoldenRow {
 const GOLDEN = JSON.parse(
   readFileSync(new URL('../../fixtures/golden/modifier-fields-m4-03.json', import.meta.url), 'utf8'),
 ) as readonly GoldenRow[];
+
+/**
+ * The golden live fold with the day's multipliers on top (M6-07, ADR 026): each building × its weather × the deal, glory
+ * × the holiday — applied after the fold, so the golden values themselves stay exact.
+ */
+function withDay(state: GameState, now: number, live: Modifiers): Modifiers {
+  const buildingMult: Partial<Record<BuildingId, number>> = {};
+  for (const id of KHORTYTSIA_BUILDING_IDS)
+    buildingMult[id] = buildingMultOf(live, id) * weatherMultAt(state, now, id) * dealMultAt(state, now, id);
+  return { ...live, gloryMult: live.gloryMult * holidayMultAt(state, now, 'gloryMult'), buildingMult };
+}
 
 describe('modifierSources: states without culture and heroes fold to the M4-03 values (golden)', () => {
   it('the random states do exercise the sources (unlocked Sich buildings, relics, locked levels)', () => {
@@ -52,9 +67,10 @@ describe('modifierSources: states without culture and heroes fold to the M4-03 v
   it.each(SAMPLES.map((x, i) => [i + 1, x, GOLDEN[i]] as const))(
     'state %i: collectModifiers and steadyModifiers = the golden values',
     (_, x, golden) => {
-      expect(golden?.now).toBe(x.now);
-      expect(collectModifiers(x.state, x.now)).toStrictEqual(golden?.live);
-      expect(steadyModifiers(x.state)).toStrictEqual(golden?.steady);
+      if (!golden) throw new Error('a golden row per state');
+      expect(golden.now).toBe(x.now);
+      expect(collectModifiers(x.state, x.now)).toStrictEqual(withDay(x.state, x.now, golden.live));
+      expect(steadyModifiers(x.state)).toStrictEqual(golden.steady);
     },
   );
 

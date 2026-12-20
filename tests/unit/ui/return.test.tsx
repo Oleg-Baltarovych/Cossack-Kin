@@ -16,7 +16,8 @@ const T0 = 1_763_400_000_000;
 const HOUR = 3600_000;
 
 function farm(lang: GameState['settings']['lang'] = 'uk', infantry = 0): GameState {
-  const s = createInitialState({ seed: 9, now: T0 });
+  // Seed 16: no rain in the 4 h after T0 (M6-07: rain lifts the field and the garden; the sums below are by hand).
+  const s = createInitialState({ seed: 16, now: T0 });
   return {
     ...s,
     village: withOwnLevels(s.village, { field: 20, garden: 10 }),

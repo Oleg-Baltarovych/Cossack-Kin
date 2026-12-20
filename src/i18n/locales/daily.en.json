@@ -51,6 +51,18 @@
     "one": "Haul in {count} net",
     "other": "Haul in {count} nets"
   },
+  "quest.daily.easterTaps150.title": {
+    "one": "Paint pysanky: {count} tap",
+    "other": "Paint pysanky: {count} taps"
+  },
+  "quest.daily.easterPurchases30.title": {
+    "one": "Bake paskas: {count} purchase",
+    "other": "Bake paskas: {count} purchases"
+  },
+  "quest.daily.easterLevels60.title": {
+    "one": "Ready for the feast: {count} level",
+    "other": "Ready for the feast: {count} levels"
+  },
   "quest.weekly.levels300.title": {
     "one": "Buy {count} level",
     "other": "Buy {count} levels"

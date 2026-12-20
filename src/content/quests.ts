@@ -13,6 +13,7 @@
 // inserted after `khortytsia.hire1` with save v4 — the v3 → v4 migration shifts the saved indices past `hire1` by one;
 // and the second (plan M4 Q12): `khortytsia.culture1` after `khortytsia.tavern1` with save v5 (004 shifts past it).
 // Goals and rewards may be retuned.
+import type { HolidayId } from './holidays.ts';
 import type { Reward } from './rewards.ts';
 import type { SichBuildingId } from './sich.ts';
 import type { BuildingId, LandMechanic, VillageId } from './lands.ts';
@@ -344,13 +345,19 @@ export const CHORES = {
 // Goal sizes are a first pass («гіпотеза») for the M8-09 bot.
 // FROZEN ONCE SHIPPED: the ids and their order (a stored pick names them; the hash picks by position) — append only.
 
-/** What a pool quest may need: a system, as a chore (`BUILD_SYSTEMS`), or the current land's mechanic (its `kind`). */
-export type PoolNeed = SystemId | LandMechanic['kind'];
+/**
+ * What a pool quest may need: a system, as a chore (`BUILD_SYSTEMS`), the current land's mechanic (its `kind`), or the
+ * holiday of the day (M6-07: Easter's rows).
+ */
+export type PoolNeed = SystemId | LandMechanic['kind'] | HolidayId;
 
 export interface PoolQuestDef<Id extends string = string> {
   readonly id: Id;
   readonly goal: { readonly kind: 'count'; readonly stat: StatId; readonly n: number };
-  /** Offered only on a day the game can do it: the system is ready (as a chore), or the land's mechanic is this. */
+  /**
+   * Offered only on a day the game can do it: the system is ready (as a chore), the land's mechanic is this, or the
+   * day is this holiday.
+   */
   readonly requires?: PoolNeed;
   readonly titleKey: string;
 }
@@ -369,6 +376,9 @@ export const DAILY_QUEST_IDS = [
   'daily.hero1',
   'daily.nets3',
   'daily.hauls3',
+  'daily.easterTaps150',
+  'daily.easterPurchases30',
+  'daily.easterLevels60',
 ] as const;
 export type DailyQuestId = (typeof DAILY_QUEST_IDS)[number];
 
@@ -452,6 +462,25 @@ const DAILY_POOL: readonly PoolQuestDef<DailyQuestId>[] = [
     goal: { kind: 'count', stat: 'netsHauled', n: 3 },
     requires: 'nets',
     titleKey: 'quest.daily.hauls3.title',
+  },
+  // Easter week (Q1, M6-07): 3 rows only its days may pick — outside `needs` on any other day, so no pick moves.
+  {
+    id: 'daily.easterTaps150',
+    goal: { kind: 'count', stat: 'taps', n: 150 },
+    requires: 'easter',
+    titleKey: 'quest.daily.easterTaps150.title',
+  },
+  {
+    id: 'daily.easterPurchases30',
+    goal: { kind: 'count', stat: 'purchases', n: 30 },
+    requires: 'easter',
+    titleKey: 'quest.daily.easterPurchases30.title',
+  },
+  {
+    id: 'daily.easterLevels60',
+    goal: { kind: 'count', stat: 'levelsBought', n: 60 },
+    requires: 'easter',
+    titleKey: 'quest.daily.easterLevels60.title',
   },
 ];
 

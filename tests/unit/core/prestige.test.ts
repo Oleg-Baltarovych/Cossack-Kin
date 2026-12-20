@@ -31,7 +31,7 @@ import { newQuests } from '../../../src/core/systems/quests.ts';
 import { adOffer, applyAds } from '../../../src/core/systems/ads.ts';
 import { ADS } from '../../../src/content/monetization.ts';
 import { ACHIEVEMENTS, VISITOR_BUFFS } from '../../../src/content/meta.ts';
-import { storkSlot } from '../../../src/core/systems/meta-time.ts';
+import { storkSlot } from '../../../src/core/systems/stork.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
 import { visitSlot } from '../../../src/core/systems/visitors.ts';
 import { bloomed, moved } from './prestige-states.ts';

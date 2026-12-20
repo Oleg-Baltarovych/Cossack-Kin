@@ -21,7 +21,16 @@ import {
   type RankedEffect,
 } from '../content/effects.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
+import { HOLIDAYS } from '../content/holidays.ts';
 import { LEGACY_NODES, type LegacyNodeId } from '../content/legacy-tree.ts';
+import {
+  DEAL,
+  WEATHER,
+  WEATHER_IDS,
+  type WeatherEffect,
+  type WeatherEffects,
+  type WeatherId,
+} from '../content/meta-time.ts';
 import { PRESTIGE } from '../content/prestige.ts';
 import { RELIC_DEFS, type RelicEffect, type RelicId } from '../content/relics.ts';
 import { SICH_BUILDINGS, type SichBuilding, type SichBuildingId } from '../content/sich.ts';
@@ -31,6 +40,7 @@ import type { Big } from './big.ts';
 import { incomeRate } from './economy.ts';
 import { levelOf, type LandVillage } from './levels.ts';
 import type { GameState } from './state.ts';
+import { dealAt, holidayAt, weatherAt } from './systems/meta-time.ts';
 import { isWindLand, windLookAt } from './systems/village-mechanics/wind.ts';
 
 export interface Modifiers {
@@ -372,18 +382,81 @@ export function fairMultAt(state: Pick<GameState, 'boosts'>, now: number): numbe
   return now < state.boosts.fairUntil ? FAIR_INCOME_MULT : 1;
 }
 
-/** All multipliers in force at `now` (ms) (SPEC §9.6): the wind on the windmill and the fair depend on the time. */
+// The day's multipliers (M6-07, ADR 026, SPEC §2.6, §3.9): weather, the deal of the day, the holiday — pure functions
+// of (seed, time, zone), like the fair applied on top of the fold in `collectModifiers` only; `advance` cuts at their
+// boundaries (`weatherChanges`, `dayChanges`). Bonuses only: a weather or holiday without an effect gives × 1.
+
+/** Whether the weather effect `e` lifts building `id` of `land` (every food building, or its one building). */
+function lifts(land: LandDef, e: WeatherEffect, id: BuildingId): boolean {
+  return e.to === 'building'
+    ? e.building === id
+    : land.buildings.some((b) => b.id === id && b.kharchPerLevel !== undefined);
+}
+
+/** The weather `w`'s multiplier on building `id` of `land` (Q3; fog — the look alone). */
+function weatherMultOn(land: LandDef, w: WeatherId, id: BuildingId): number {
+  const effects: WeatherEffects = WEATHER.effects[land.id];
+  const e = effects[w];
+  return e !== undefined && lifts(land, e, id) ? e.mult : 1;
+}
+
+/** The weather's multiplier on building `id` at `now` (the sources window's `weather`). */
+export function weatherMultAt(state: GameState, now: number, id: BuildingId): number {
+  return weatherMultOn(landOf(state.village.id), weatherAt(state.seed, now), id);
+}
+
+/** Whether some weather of `land` lifts building `id` (its income then varies with the time). */
+export function weatherTouches(land: LandDef, id: BuildingId): boolean {
+  return WEATHER_IDS.some((w) => weatherMultOn(land, w, id) !== 1);
+}
+
+/** The deal of the day at `now`, or null while the land's fair building does not stand (Q7). */
+export function dealBuildingAt(state: GameState, now: number): BuildingId | null {
+  const land = landOf(state.village.id);
+  if (levelOf(state.village, land.fairBuilding) < 1) return null;
+  return dealAt(state.seed, now, state.settings.tzOffsetMin, land.id);
+}
+
+/** The deal's multiplier on building `id` at `now` (the sources window's `deal`). */
+export function dealMultAt(state: GameState, now: number, id: BuildingId): number {
+  return dealBuildingAt(state, now) === id ? DEAL.mult : 1;
+}
+
+/**
+ * The holiday's multiplier of `kind` at `now` in the player's zone: glory (Kupala, Pokrova — `collectModifiers`) or
+ * the pysanky of play (Koliada — `playPysanky`); 1 on an ordinary day or a holiday of another effect.
+ */
+export function holidayMultAt(state: GameState, now: number, kind: 'gloryMult' | 'pysankyMult'): number {
+  const id = holidayAt(now, state.settings.tzOffsetMin);
+  const e = id === null ? null : HOLIDAYS[id].effect;
+  return e !== null && e.kind === kind ? e.mult : 1;
+}
+
+/**
+ * All multipliers in force at `now` (ms) (SPEC §9.6): the wind on the windmill, the fair, the weather, the deal of the
+ * day and the holiday depend on the time.
+ */
 export function collectModifiers(state: GameState, now: number): Modifiers {
   const land = landOf(state.village.id);
   // A land without wind turns nothing with it: the steady ×1.
   const mods = modifiersUnder(state, isWindLand(land) ? windLookAt(state.seed, now, land).windmillMult : 1);
-  const fair = fairMultAt(state, now);
-  return fair === 1 ? mods : { ...mods, incomeMult: mods.incomeMult * fair };
+  const weather = weatherAt(state.seed, now);
+  const deal = dealBuildingAt(state, now);
+  const buildingMult: Partial<Record<BuildingId, number>> = {};
+  for (const id of land.buildingIds)
+    buildingMult[id] = buildingMultOf(mods, id) * weatherMultOn(land, weather, id) * (id === deal ? DEAL.mult : 1);
+  return {
+    ...mods,
+    incomeMult: mods.incomeMult * fairMultAt(state, now),
+    gloryMult: mods.gloryMult * holidayMultAt(state, now, 'gloryMult'),
+    buildingMult,
+  };
 }
 
 /**
- * The multipliers without the wind of the moment (the windmill at ×1, a breeze) and without the fair day: the rate a
- * reward in minutes is measured by, so it does not depend on when it is granted (plan M2-22: online = offline).
+ * The multipliers without the wind of the moment (the windmill at ×1, a breeze) and without the day's multipliers
+ * (the fair, the weather, the deal, the holiday): the rate a reward in minutes is measured by, so it does not depend
+ * on when it is granted (plan M2-22: online = offline).
  */
 export function steadyModifiers(state: GameState): Modifiers {
   return modifiersUnder(state, 1);

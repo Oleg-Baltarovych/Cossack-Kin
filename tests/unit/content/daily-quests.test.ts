@@ -2,6 +2,7 @@
 // stats, `requires` gates the build can meet (a system, or the current land's mechanic), every land can draw a full
 // day and a full week, rewards scale-free, titles in the lazy `daily` area table (uk + en).
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import { HOLIDAY_IDS } from '../../../src/content/holidays.ts';
 import { LANDS } from '../../../src/content/lands.ts';
 import { PACING } from '../../../src/content/pacing.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
@@ -92,11 +93,14 @@ describe.each(POOLS)('%s quest pool (M8-03)', (kind, config, ids, shipped, min) 
     }
   });
 
-  it("a gate is one the build can meet (a build system or some land's mechanic); a gated stat carries its gate", () => {
-    const meetable: readonly string[] = [...BUILD_SYSTEMS, ...mechanics];
+  it("a gate is one the build can meet (a build system, some land's mechanic or a holiday); a gated stat carries its gate", () => {
+    const holidays: readonly (string | undefined)[] = HOLIDAY_IDS;
+    const meetable: readonly string[] = [...BUILD_SYSTEMS, ...mechanics, ...HOLIDAY_IDS];
     for (const q of pool) {
       if (q.requires !== undefined) expect(meetable, q.id).toContain(q.requires);
-      expect(q.requires, q.id).toBe(STAT_NEEDS[q.goal.stat]);
+      // A holiday row (Easter, M6-07) counts a stat any day can grow: the holiday is its only gate.
+      if (holidays.includes(q.requires)) expect(STAT_NEEDS[q.goal.stat], q.id).toBeUndefined();
+      else expect(q.requires, q.id).toBe(STAT_NEEDS[q.goal.stat]);
     }
   });
 

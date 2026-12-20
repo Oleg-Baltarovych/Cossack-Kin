@@ -9,7 +9,7 @@ import type { GameEvent } from '../events.ts';
 import { next, type Rng } from '../rng.ts';
 import type { GameState } from '../state.ts';
 import { questDay } from './quests.ts';
-import { earnPysanky } from './reward.ts';
+import { earnPysanky, playPysanky } from './reward.ts';
 import {
   canStart,
   heldRelics,
@@ -133,12 +133,14 @@ export function claimedPity(state: GameState, raid: RaidRoll): number {
 
 /**
  * Grants the returned `raid` of `slot`: its loot exactly as rolled (shown = granted), its relic; the slot is free.
- * `mult` (the ×2 placement, M8-06) multiplies the ducats and glory rolled — pysanky and the relic stay as rolled.
+ * `mult` (the ×2 placement, M8-06) multiplies the ducats and glory rolled — the relic stays as rolled; the pysanky take
+ * the holiday's (Koliada ×2 at the claim, `playPysanky`; the chest shows the event's).
  */
 function grantRaid(state: GameState, slot: number, raid: RaidRoll, mult = 1): Claimed {
   const { success } = raid;
-  const loot =
+  const rolled =
     mult === 1 ? raid.loot : { ...raid.loot, ducats: raid.loot.ducats.mul(mult), glory: raid.loot.glory.mul(mult) };
+  const loot = { ...rolled, pysanky: playPysanky(state, rolled.pysanky) };
   const c = state.currencies;
   const events: GameEvent[] = [
     {

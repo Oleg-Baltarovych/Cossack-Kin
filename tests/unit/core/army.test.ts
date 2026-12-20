@@ -4,15 +4,7 @@ import { KHORTYTSIA } from '../../../src/content/villages/khortytsia.ts';
 import { Big } from '../../../src/core/big.ts';
 import { collectModifiers, maxCossacks } from '../../../src/core/modifiers.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
-import {
-  armyPower,
-  canHire,
-  gloryGain,
-  gloryRate,
-  hireBulkCost,
-  hireCost,
-  hireCount,
-} from '../../../src/core/systems/army.ts';
+import { armyPower, canHire, gloryRate, hireBulkCost, hireCost, hireCount } from '../../../src/core/systems/army.ts';
 import { withOwnLevels } from './land1.ts';
 
 const close = (a: number, b: number, rel = 1e-9): boolean => Math.abs(a - b) <= rel * Math.max(1, Math.abs(b));
@@ -125,15 +117,5 @@ describe('army power and passive glory (M1-08)', () => {
     expect(close(armyPower(s, m), power)).toBe(true);
     expect(close(gloryRate(s, m).toNumber(), power * ARMY.gloryPerPower * m.gloryMult)).toBe(true);
     expect(gloryRate(with_(0, 0, 0), collectModifiers(base, NOW)).isZero()).toBe(true);
-  });
-
-  it('glory grows linearly with time up to the store cap, then stops', () => {
-    const rate = Big.from(2);
-    const cap = 3600;
-    expect(gloryGain(rate, 0, cap).isZero()).toBe(true);
-    expect(gloryGain(rate, 100, cap).toNumber()).toBe(200);
-    expect(gloryGain(rate, 1800, cap).toNumber()).toBe(3600);
-    expect(gloryGain(rate, cap, cap).toNumber()).toBe(7200);
-    expect(gloryGain(rate, 10 * cap, cap).toNumber()).toBe(7200);
   });
 });

@@ -404,7 +404,7 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
   const same = (src: ModSource, f: BreakdownField): boolean =>
     typeof f === 'string' ? src.field === f : src.field === 'buildingMult' && src.building === f.building;
 
-  it('for every field of 30 states: value = collectModifiers, base ± Σ shares (× wind) = value', () => {
+  it('for every field of 30 states: value = collectModifiers, base ± Σ shares (× wind, fair, weather, deal, holiday) = value', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const s = sample(seed);
       const mods = collectModifiers(s, s.time.lastSeen);
@@ -414,7 +414,7 @@ describe('modifierBreakdown (M4-07, П3): sources with shares, folded = the fiel
         expect(b.value, JSON.stringify(f)).toBe(field);
         let folded = b.base;
         for (const x of b.sources) folded += b.reducing ? -x.share : x.share;
-        expect(folded * b.wind).toBe(field);
+        expect(folded * b.wind * b.weather * b.deal * b.fair * b.holiday).toBe(field);
         expect(b.sources.map((x) => x.source)).toEqual(
           modifierSources(s)
             .filter((x) => same(x, f))

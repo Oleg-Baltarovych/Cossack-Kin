@@ -10,9 +10,12 @@
 // net ready (`readyNets`, `NetsReady`), and the water's slot changes give `WaterChanged` for render (no rate reads it).
 // The fair day (M8-06): `boosts.fairUntil ∈ (lastSeen, now)` is one more cut of the rates (×`FAIR_INCOME_MULT` before it,
 // `fairMultAt`), and `FairEnded` comes for render.
+// The day's multipliers (M6-07, ADR 026): every weather change (`weatherChanges`, with `WeatherChanged` for render and
+// audio), every local midnight (the deal of the day) and every holiday boundary (`dayChanges`) cut the rates too.
 // At the end the due story beats fire (`checkStory`, M2-22): `integrate` is the same step without them, for
 // `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps. Last, a new
 // day/week of the daily quests begins (`rollPeriods`, M8-05: picks and bases only — time grants nothing).
+// Cost: `integrate` is O(cuts in the gap: weather slots, midnights, wind), so callers cap the window (`applyOffline`).
 import { landOf } from '../content/lands.ts';
 import { Big } from './big.ts';
 import type { GameEvent } from './events.ts';
@@ -22,6 +25,7 @@ import { levelOf } from './levels.ts';
 import { gloryRate } from './systems/army.ts';
 import { returnRaids } from './systems/raids.ts';
 import { rollPeriods } from './systems/day-roll.ts';
+import { dayChanges, weatherAt, weatherChanges } from './systems/meta-time.ts';
 import { checkStory } from './systems/story.ts';
 import { netsWaterChanges, readyNets } from './systems/village-mechanics/nets.ts';
 import {
@@ -52,9 +56,9 @@ export function advance(state: GameState, now: number): AdvanceResult {
   };
 }
 
-type TimeChanged = Extract<GameEvent, { type: 'WindChanged' | 'WaterChanged' | 'FairEnded' }>;
+type TimeChanged = Extract<GameEvent, { type: 'WindChanged' | 'WaterChanged' | 'WeatherChanged' | 'FairEnded' }>;
 
-/** The wind's, the water's and the fair's events and the raids' and nets' returns merged by time; the weather first on a tie (the sort is stable). */
+/** The wind's, the water's, the weather's and the fair's events and the raids' and nets' returns merged by time; the weather first on a tie (the sort is stable). */
 function inTimeOrder(
   changes: readonly TimeChanged[],
   returns: readonly { readonly at: number; readonly event: GameEvent }[],
@@ -67,7 +71,7 @@ function inTimeOrder(
   return timed.sort((x, y) => x.at - y.at).map((x) => x.event);
 }
 
-/** `advance` without the story check, the raids and the nets: income, glory, storms, wind, water and fair events only. */
+/** `advance` without the story check, the raids and the nets: income, glory, storms, wind, water, weather and fair events only. */
 export function integrate(state: GameState, now: number): { state: GameState; events: readonly TimeChanged[] } {
   const from = state.time.lastSeen;
   // A non-finite clock is invalid input: Infinity would never end the wind scan, NaN would poison lastSeen.
@@ -86,21 +90,29 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
           from: windAt(state.seed, at - 1, wind),
           to: windAt(state.seed, at, wind),
         }));
+  // The weather (M6-07): each change cuts the rates and tells render and audio.
+  const weather = weatherChanges(state.seed, from, now);
+  for (const at of weather)
+    events.push({ type: 'WeatherChanged', at, from: weatherAt(state.seed, at - 1), to: weatherAt(state.seed, at) });
   // The fair day (M8-06) ends at `fairUntil`: one more cut of the rates, and an event for render only.
   const fairUntil = state.boosts.fairUntil;
   const fairEnds = fairUntil > from && fairUntil <= now;
-  const segments = fairEnds && fairUntil < now ? [...cuts, fairUntil].sort((x, y) => x - y) : cuts;
-  if (fairEnds) {
-    events.push({ type: 'FairEnded', at: fairUntil });
-    events.sort((x, y) => x.at - y.at);
-  }
+  if (fairEnds) events.push({ type: 'FairEnded', at: fairUntil });
+  // Stable: the wind (or the water) first on a tie, as before.
+  events.sort((x, y) => x.at - y.at);
+  const segments = [
+    ...cuts,
+    ...weather,
+    ...dayChanges(from, now, state.settings.tzOffsetMin),
+    ...(fairEnds ? [fairUntil] : []),
+  ].sort((x, y) => x - y);
   let ducats = Big.ZERO;
   let glory = Big.ZERO;
   let storms = 0;
   let t0 = from;
   for (const t1 of [...segments, now]) {
     if (t1 > t0) {
-      // The wind and the fair are constant on (t0, t1]: the modifiers at the segment's start hold for all of it.
+      // The wind, the fair and the day's multipliers are constant on (t0, t1]: the modifiers at its start hold.
       const mods = collectModifiers(state, t0);
       const sec = (t1 - t0) / MS_PER_SEC;
       ducats = ducats.add(farmIncomeRate(state, mods).mul(sec));

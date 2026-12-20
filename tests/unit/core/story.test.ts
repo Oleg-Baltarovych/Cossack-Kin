@@ -15,6 +15,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { gloryRate } from '../../../src/core/systems/army.ts';
 import { dueBeats } from '../../../src/core/systems/story.ts';
 import { grantReward, rewardAmount, rewardRates, type Granted } from '../../../src/core/systems/reward.ts';
+import { weatherAt } from '../../../src/core/systems/meta-time.ts';
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { withOwnLevels } from './land1.ts';
 import { land1, type Land1Village } from './land1.ts';
@@ -239,9 +240,11 @@ describe('rewards in minutes (M2-22 AC, SPEC §3.10)', () => {
   });
 
   it('the rates are the steady ones: the glory rate, and the income at a breeze (the wind of the moment does not count)', () => {
-    const s = wealthy();
+    // No fair (no deal of the day), and a breeze in the fog (no weather bonus, M6-07): the steady moment.
+    const w = wealthy();
+    const s = { ...w, village: withOwnLevels(w.village, { fair: 0 }) };
     let breeze = T0;
-    while (windAt(s.seed, breeze) !== 'breeze') breeze += 60 * SEC;
+    while (windAt(s.seed, breeze) !== 'breeze' || weatherAt(s.seed, breeze) !== 'fog') breeze += 60 * SEC;
     const r = rewardRates(s);
     expect(rel(r.income, farmIncomeRate(s, collectModifiers(s, breeze)))).toBeLessThan(TOL);
     expect(rel(r.glory, gloryRate(s, collectModifiers(s, breeze)))).toBeLessThan(TOL);

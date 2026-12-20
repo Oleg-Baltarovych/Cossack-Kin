@@ -59,6 +59,7 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { canHire } from '../../../src/core/systems/army.ts';
 import { bloomStatus } from '../../../src/core/systems/bloom.ts';
 import { chainQuest, choreQuest, questRef } from '../../../src/core/systems/quests.ts';
+import { playPysanky } from '../../../src/core/systems/reward.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
 import { regaliaLifetime } from '../../../src/core/systems/prestige.ts';
 import { canStart, openSlotCount, previewRaid } from '../../../src/core/systems/raids.ts';
@@ -720,6 +721,8 @@ export function simulate(options: SimOptions): SimResult {
     if (x?.kind !== 'returned') return;
     const { success, loot, tier: tierId } = x.raid;
     const ducats = loot.ducats.toNumber() * mult;
+    // The pysanky as granted: Koliada doubles them at the claim (M6-07).
+    const pysanky = playPysanky(before, loot.pysanky);
     raidClaims.push({
       session: sessionOf(t, starts),
       t: sec(t),
@@ -728,14 +731,14 @@ export function simulate(options: SimOptions): SimResult {
       success,
       ducats,
       glory: loot.glory.toNumber() * mult,
-      pysanky: loot.pysanky,
+      pysanky,
       relic: loot.relic,
     });
     day.raidDucats += ducats;
     if (here().bloomSec === null) here().raidDucats += ducats;
     day.claimed += 1;
     day.won += success ? 1 : 0;
-    day.pysanky += loot.pysanky;
+    day.pysanky += pysanky;
   };
   /** Starts the best raid from `slot` if one can start; whether it did. */
   const sendRaid = (slot: number, t: number, counts: RaidCounts): RaidTierId | null => {

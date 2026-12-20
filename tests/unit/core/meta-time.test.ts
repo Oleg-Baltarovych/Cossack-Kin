@@ -3,21 +3,21 @@
 import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../../../src/content/holidays.ts';
 import { landOf, LANDS } from '../../../src/content/lands.ts';
-import { SEASON_OF_MONTH, STORK, WEATHER, WEATHER_IDS, type WeatherId } from '../../../src/content/meta.ts';
+import { STORK } from '../../../src/content/meta.ts';
+import { SEASON_OF_MONTH, WEATHER, WEATHER_IDS, type WeatherId } from '../../../src/content/meta-time.ts';
 import {
+  dayChanges,
   dealAt,
   dealOf,
   holidayAt,
   localDate,
   orthodoxEaster,
   seasonAt,
-  storkAt,
-  storkFlight,
-  storkSlot,
   weatherAt,
   weatherChanges,
 } from '../../../src/core/systems/meta-time.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
+import { storkAt, storkFlight, storkSlot } from '../../../src/core/systems/stork.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -346,5 +346,35 @@ describe('dealOf', () => {
     const month = (seed: number): string[] => Array.from({ length: 30 }, (_, i) => dealOf(seed, day + i, land.id));
     expect(new Set(month(1)).size).toBeGreaterThan(1);
     expect(month(1)).not.toEqual(month(2));
+  });
+});
+
+describe('dayChanges (M6-07: the breakpoints of the deal and the holidays)', () => {
+  /** The reference: every local hour boundary where the holiday changes or a local day begins. */
+  function scan(from: number, to: number, tz: number): number[] {
+    const out: number[] = [];
+    let prev = holidayAt(from, tz);
+    for (let b = (Math.floor((from + tz * MIN) / HOUR) + 1) * HOUR - tz * MIN; b <= to; b += HOUR) {
+      const next = holidayAt(b, tz);
+      if (next !== prev || dayAt(b, tz) !== dayAt(b - 1, tz)) out.push(b);
+      prev = next;
+    }
+    return out;
+  }
+
+  it('equals the hour-by-hour scan over 2025–2027, in four zones, from the content spans', () => {
+    for (const tz of [-720, 0, 330, 840]) {
+      // Ten-day windows at odd offsets cover every holiday edge, the Easter week and New Year's wrap.
+      for (let from = Date.UTC(2025, 0, 1) + 7 * MIN; from < Date.UTC(2027, 11, 31); from += 9 * DAY) {
+        const to = from + 10 * DAY;
+        expect(dayChanges(from, to, tz), `${String(tz)} ${new Date(from).toISOString()}`).toEqual(scan(from, to, tz));
+      }
+    }
+  });
+
+  it('is (from, to]: a boundary at `from` is not a change, one at `to` is', () => {
+    const midnight = Date.UTC(2026, 9, 1); // Pokrova begins
+    expect(dayChanges(midnight, midnight + HOUR, 0)).toEqual([]);
+    expect(dayChanges(midnight - HOUR, midnight, 0)).toEqual([midnight]);
   });
 });
