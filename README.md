@@ -2,7 +2,7 @@
 
 An atmospheric pixel-art idle game for mobile. You revive a Cossack settlement on the Dnipro: grow the household, send Cossacks on raids, learn music and customs, meet the heroes of the Sich, and later move your kin from land to land. The world has living skies, weather, light shafts and a real day–night cycle.
 
-> **Status: in development (В розробці).** Milestones M0–M3 are done and **M4 «Культура і герої»** is in progress. Android comes first, then iOS. A web build is used for development and demos.
+> **Status: in development (В розробці).** Milestones M0–M5 and M8 (monetization) are done except their checks on a real device, the M7 audio is built and waits for its device pass, and **M6 (weather, holidays, events)** is in progress. Android comes first, then iOS. A web build is used for development and demos.
 
 <p align="center">
   <img src="tests/e2e/__screenshots__/specs/screens.spec.ts/khortytsia-farm-1300-clear-390x844-3-linux.png" width="200" alt="The farm at noon">
@@ -27,10 +27,15 @@ An atmospheric pixel-art idle game for mobile. You revive a Cossack settlement o
   - hire Cossacks, then send squads on raids of 5 minutes to 8 hours from a map of the land;
   - every outcome is rolled once at the start and is shown honestly on the card;
   - loot chests and a relic collection.
-- **Culture and heroes (M4, in progress):**
+- **Culture and heroes (M4):**
   - two culture trees, «Музика» and «Звичаї»;
   - three heroes: the otaman, the Kobzar and the Kharakternyk, who arrive through the story and stand in the world;
   - a «where does this bonus come from» breakdown behind every number.
+- **The second land (M5):**
+  - the kin resettles from Khortytsia to the Velykyi Luh, with a legacy tree that carries over;
+  - a water mechanic of its own: nets, and a level that rises and falls.
+- **Fair monetization (M8):** every ad is optional and shows its reward up front, with no forced ads or banners, plus a small shop.
+- **Sound (M7):** folk-style music, ambience and effects, synthesised in the browser with no audio files.
 - **Atmosphere:**
   - six time-of-day keys with palette-locked colour grading;
   - weather, light shafts and seasons;
@@ -46,7 +51,7 @@ An atmospheric pixel-art idle game for mobile. You revive a Cossack settlement o
 - **The UI and the world stay separate.** The UI reads the store via `useSyncExternalStore` and only dispatches actions. Render only reacts to store events and never mutates game state.
 - **Quality gates:**
   - strict TypeScript (`noUncheckedIndexedAccess`) with no `any`;
-  - about 2,200 unit tests (Vitest), with test-first core logic;
+  - about 4,000 unit tests (Vitest), with test-first core logic;
   - Playwright e2e on 3 phone sizes;
   - screenshot baselines and a pixel-grid check;
   - draw-call and start-bundle budgets;
