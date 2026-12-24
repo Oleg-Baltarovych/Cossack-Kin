@@ -200,40 +200,51 @@ function gift(s: GameState): Granted {
 }
 
 /**
- * «▶ 10 хв» on the stork (SPEC §4.3): the last catch, if it paid income, topped up to `incomeSec` of the reward within
- * `windowSec` after its flight. Cap `per: 'catch'` here, not in `place`: an ad of this placement since the flight began
+ * «▶ 10 хв» on the stork (SPEC §4.3): the last catch, if it paid income, topped up to `incomeSec` of the reward — offered
+ * (`offered`: the show's start) until `windowSec` after its flight ends. Cap `per: 'catch'` here, not in `place`: an ad of this placement since the flight began
  * was this catch's (flights `slotSec` apart, windows shorter).
  */
-function topUpStork(s: GameState, ref: number | undefined, at: number): Granted | RejectReason {
+function topUpStork(s: GameState, ref: number | undefined, offered: number): Granted | RejectReason {
   const def = ADS.placements.stork.reward;
   if (ref === undefined || ref < 0 || ref !== s.stork.slot || storkPaysPysanka(s.seed, ref)) return 'locked';
   const f = storkFlight(s.seed, ref);
-  if (at >= f.end + def.windowSec * MS_PER_SEC) return 'locked';
+  if (offered >= f.end + def.windowSec * MS_PER_SEC) return 'locked';
   if ((s.ads.at.stork ?? -Infinity) >= f.start) return 'cap';
   const g = incomeFor(s, def.incomeSec - STORK.incomeSec);
   return { state: g.state, events: [{ type: 'StorkToppedUp', slot: ref, granted: g.granted }] };
 }
 
 /**
- * «▶ ×2 тривалість» on a visitor (SPEC §4.3): the running buff of the visit last tapped lasts × `mult`. Cap
- * `per: 'visit'` here, not in `place`: the buff's own `doubled`. A buff from another visit (or a news answer) is not it.
+ * «▶ ×2 тривалість» on a visitor (SPEC §4.3): the buff of the visit last tapped, running when offered (`offered`: the
+ * show's start), gets `mult − 1` lengths more — from its end, or from `at` when it ended during the ad (the player keeps
+ * the whole extra length). Cap `per: 'visit'` here, not in `place`: the buff's own `doubled`. A buff from another visit
+ * (or a news answer) is not it.
  */
-function doubleVisitorBuff(s: GameState, ref: number | undefined, at: number): Granted | RejectReason {
+function doubleVisitorBuff(s: GameState, ref: number | undefined, at: number, offered: number): Granted | RejectReason {
   const b = s.boosts.visitor;
   const v = ref === undefined || ref !== s.visitors.slot ? null : visitOfSlot(s.seed, ref);
   const len = VISITOR_BUFFS.durationSec * MS_PER_SEC;
-  if (v === null || b === null || b.id !== v.visitor || at >= b.until) return 'locked';
+  if (v === null || b === null || b.id !== v.visitor || offered >= b.until) return 'locked';
   if (b.until - (b.doubled ? 2 : 1) * len < v.start) return 'locked';
   if (b.doubled) return 'cap';
-  const until = b.until + (ADS.placements.visitor.reward.mult - 1) * len;
+  const until = Math.max(b.until, at) + (ADS.placements.visitor.reward.mult - 1) * len;
   return {
     state: { ...s, boosts: { ...s.boosts, visitor: { ...b, until, doubled: true } } },
     events: [{ type: 'VisitorBuffDoubled', id: b.id, until }],
   };
 }
 
-/** The placement's own grant on `s` at `at`: its result, or why not ('cap' — its own cap). */
-function grant(s: GameState, placement: AdPlacement, ref: number | undefined, at: number): Granted | RejectReason {
+/**
+ * The placement's own grant on `s` at `at`, offered at `offered` (≤ at: the show's start): its result, or why not
+ * ('cap' — its own cap).
+ */
+function grant(
+  s: GameState,
+  placement: AdPlacement,
+  ref: number | undefined,
+  at: number,
+  offered: number,
+): Granted | RejectReason {
   switch (placement) {
     case 'return':
       return doubleReturn(s);
@@ -255,9 +266,9 @@ function grant(s: GameState, placement: AdPlacement, ref: number | undefined, at
     case 'gift':
       return gift(s);
     case 'stork':
-      return topUpStork(s, ref, at);
+      return topUpStork(s, ref, offered);
     case 'visitor':
-      return doubleVisitorBuff(s, ref, at);
+      return doubleVisitorBuff(s, ref, at, offered);
     // M6-09 grants the news.
     case 'news':
       return 'locked';
@@ -289,12 +300,13 @@ function place(
   at: number,
   t: number,
   noAds: boolean,
+  offered = at,
 ): Counted | Refusal {
   const ads = today(s);
   const cap = ADS.placements[placement].cap;
   // A day's cap here; the per-raid, per-catch and per-visit caps are their grants' own ('cap').
   if (cap.per === 'day' && (ads.counts[placement] ?? 0) >= cap.n) return { kind: 'capped' };
-  const g = grant(s, placement, ref, at);
+  const g = grant(s, placement, ref, at, offered);
   if (typeof g === 'string') return refusal(g);
   if (ads.total >= ADS.dailyTotal) return { kind: 'capped' };
   const wait = cooling(ads, placement, t, noAds);
@@ -312,6 +324,15 @@ function placeAll(s: GameState, at: number, t: number): Counted | Refusal {
   const wait = cooling(ads, 'raidDouble', t, true);
   if (wait !== null) return wait;
   return { state: counted(g.state, ads, 'raidDouble', n, at), events: g.events, n };
+}
+
+/**
+ * The moment an offer is judged at (review M6-08): the show's start, if it is a number no later than the action's time
+ * `at` and within the show limit before it — so an ad offered inside a window and finished after it still pays, and a
+ * forged or future start opens nothing; else `at`.
+ */
+function offeredAt(shownAt: number | undefined, at: number): number {
+  return shownAt !== undefined && shownAt <= at && at - shownAt <= ADS.showLimitSec * MS_PER_SEC ? shownAt : at;
 }
 
 /** `s` rolled to the day of its own time (a view: a zone moved east with no tick since). */
@@ -357,7 +378,7 @@ export function applyAds(state: GameState, action: AdAction, now: number, rights
     const t = now < at ? now : at;
     const r =
       action.type === 'adReward'
-        ? place(s, action.placement, action.ref, at, t, proof === 'noAds')
+        ? place(s, action.placement, action.ref, at, t, proof === 'noAds', offeredAt(action.shownAt, at))
         : placeAll(s, at, t);
     if (!('state' in r)) return r.kind === 'locked' ? r.reason : r.kind === 'capped' ? 'cap' : 'cooldown';
     const placement = action.type === 'adReward' ? action.placement : 'raidDouble';

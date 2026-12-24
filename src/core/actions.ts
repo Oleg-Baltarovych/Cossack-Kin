@@ -126,7 +126,18 @@ export type AdProof = 'rewarded' | 'noAds';
  * the other placements take none (the return window's ×2 is the `return` placement).
  */
 export type AdAction =
-  | { readonly type: 'adReward'; readonly placement: AdPlacement; readonly ref?: number; readonly proof: AdProof }
+  | {
+      readonly type: 'adReward';
+      readonly placement: AdPlacement;
+      readonly ref?: number;
+      readonly proof: AdProof;
+      /**
+       * The game time the show began (review M6-08): a placement with a window (the stork, the visitor) judges it then,
+       * so an ad offered inside and finished after still pays. Taken only ≤ the action's time and within
+       * `ADS.showLimitSec` of it; else (or absent) the action's time.
+       */
+      readonly shownAt?: number;
+    }
   /** «Забрати все ×2» (Q14): every returned raid ×2, each counted as a `raidDouble`; «Без реклами» only. */
   | { readonly type: 'claimAllRaidsDouble'; readonly proof: 'noAds' };
 

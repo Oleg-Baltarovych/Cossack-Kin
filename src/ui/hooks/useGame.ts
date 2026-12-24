@@ -105,6 +105,11 @@ export function useGameHandle(): {
   return useGameContext();
 }
 
+/** The provider's game clock (ms): what an action will be sent at — an ad's show start (`adReward.shownAt`). */
+export function useGameClock(): () => number {
+  return useGameContext().now;
+}
+
 /** Dispatches a player action at the provider's `now`; returns its events (a tap shows its number from `Tapped`). */
 export function useAct(): (action: CoreAction) => readonly GameEvent[] {
   const { store, now } = useGameContext();

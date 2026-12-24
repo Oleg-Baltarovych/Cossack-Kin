@@ -97,6 +97,12 @@ export const ADS = {
   dailyTotal: 25,
   /** Between two watched ads; «Без реклами» has none (Q10) — every daily cap and the gift's 2 h still hold. */
   cooldownSec: { watched: 30, noAds: 0 },
+  /**
+   * The longest a show may take (s): a show that never settles frees the placements after it (`ui/adPlace.ts`), and
+   * core judges an offer's window at the show's start (`shownAt`) only within it — a long ad plus the adapter's close
+   * wait.
+   */
+  showLimitSec: 300,
   placements: {
     /** The return window: ×2 the offline report, only after ≥ 15 min away, at most `returnDoubleCapSec` of it (Q16). */
     return: {
@@ -123,7 +129,7 @@ export const ADS = {
     weeklyDouble: { cap: { per: 'week', n: 1 }, reward: { kind: 'weeklyChestDouble', mult: 2 } },
     /** «Дарунок» in the shop: `pysanky` a view, `cooldownSec` between two (for «Без реклами» as well). */
     gift: { cap: { per: 'day', n: 3 }, reward: { kind: 'gift', pysanky: 5, cooldownSec: 2 * H } },
-    /** «▶ 10 хв» on an income catch only (Q4): topped up to `incomeSec` of steady income within `windowSec` of the tap. */
+    /** «▶ 10 хв» on an income catch only (Q4): topped up to `incomeSec` of steady income, offered until `windowSec` after the flight ends. */
     stork: {
       cap: { per: 'catch', n: 1 },
       reward: { kind: 'storkIncome', incomeSec: STORK.adIncomeSec, windowSec: STORK.adWindowSec },
@@ -136,6 +142,7 @@ export const ADS = {
 } as const satisfies {
   dailyTotal: number;
   cooldownSec: { watched: number; noAds: number };
+  showLimitSec: number;
   placements: { readonly [P in AdPlacement]: AdPlacementDef<P> };
 };
 

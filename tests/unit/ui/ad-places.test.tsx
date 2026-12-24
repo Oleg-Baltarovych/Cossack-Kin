@@ -22,7 +22,13 @@ import { ReturnModal } from '../../../src/ui/components/ReturnModal.tsx';
 import { RaidsBlock } from '../../../src/ui/components/Raids.tsx';
 import { FROZEN_NOW, presetState } from '../../../src/ui/debug/gameDebug.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
-import { AD_HUSH, AD_HUSH_ATTR as AD_HUSH_ATTR_UI, AD_SHOW_LIMIT_MS } from '../../../src/ui/adPlace.ts';
+import { AD_HUSH, AD_HUSH_ATTR as AD_HUSH_ATTR_UI, AD_SHOW_LIMIT_MS, usePlace } from '../../../src/ui/adPlace.ts';
+import { STORK } from '../../../src/content/meta.ts';
+import { applyAny } from '../../../src/core/action-groups.ts';
+import { advance } from '../../../src/core/advance.ts';
+import type { GameEvent } from '../../../src/core/events.ts';
+import { hashUnit } from '../../../src/core/rng.ts';
+import { storkFlight, storkSlot } from '../../../src/core/systems/stork.ts';
 import { AD_HUSH_ATTR, AD_HUSH_EVENT } from '../../../src/audio/config.ts';
 
 /** The audio chunk's entry, counted if anything imports it (the hush must never load it — M7-11). */
@@ -555,5 +561,48 @@ describe('the ad hush (M7-11, SPEC §7.4)', () => {
     expect(heard).toEqual([true, false]);
     expect(audioLoaded.count).toBe(0);
     stop();
+  });
+});
+
+describe('a window placement judged at the show’s start (review M6-08)', () => {
+  /** A button on `usePlace(placement, ref)`. */
+  function Probe({ placement, slot }: { placement: 'stork'; slot: number }): ReactNode {
+    const p = usePlace(placement, slot);
+    return (
+      <button type="button" onClick={() => p.run(null)}>
+        go
+      </button>
+    );
+  }
+
+  it('the stork’s «▶ 10 хв» offered inside its window and finished after it still pays', async () => {
+    let s = presetState('daily', 1, FROZEN_NOW);
+    let slot = storkSlot(s.time.lastSeen) + 1;
+    while (hashUnit(s.seed, slot) < STORK.pysankaChance) slot++;
+    const f = storkFlight(s.seed, slot);
+    s = applyAny(s, { type: 'catchStork', slot }, f.start).state;
+    const shown = f.end + STORK.adWindowSec * 1000 - 1000;
+    s = advance(s, shown).state;
+    let finish: (r: AdResult) => void = () => undefined;
+    const ads = fakeAds({ hold: new Promise((r) => (finish = r)) });
+    const clock = { t: shown };
+    const store = createStore(s);
+    render(
+      <GameProvider store={store} now={() => clock.t}>
+        <AdsContext value={ads}>
+          <Probe placement="stork" slot={slot} />
+        </AdsContext>
+      </GameProvider>,
+    );
+    const events: GameEvent[] = [];
+    store.onEvent((e) => events.push(e));
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    clock.t = shown + 40_000; // the ad ends past the window
+    await act(async () => {
+      finish('rewarded');
+      await Promise.resolve();
+    });
+    expect(events.filter((e) => e.type === 'StorkToppedUp')).toHaveLength(1);
+    expect(events.some((e) => e.type === 'ActionRejected')).toBe(false);
   });
 });

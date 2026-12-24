@@ -53,12 +53,11 @@ function run(s: GameState, a: Action, now: number): { state: GameState; events: 
   expect(gate(r.state), a.type).toBe('ok');
   return r;
 }
-const ad = (placement: 'stork' | 'visitor', ref: number): Action => ({
-  type: 'adReward',
-  placement,
-  ref,
-  proof: 'rewarded',
-});
+const ad = (placement: 'stork' | 'visitor', ref: number, shownAt?: number): Action =>
+  shownAt === undefined
+    ? { type: 'adReward', placement, ref, proof: 'rewarded' }
+    : { type: 'adReward', placement, ref, proof: 'rewarded', shownAt };
+const SHOW_LIMIT_MS = ADS.showLimitSec * SEC;
 
 /** A land-1 game at `now` with income and glory (every beat seen, the farm levelled, an army). */
 function game(seed: number, now: number): GameState {
@@ -412,5 +411,45 @@ describe('«Злови лелеку» in the daily pool (SPEC §3.10)', () => {
     const s = game(10, ORDINARY);
     expect(poolNeeds(s)).not.toContain('storks');
     expect(poolNeeds({ ...s, stats: { ...s.stats, storks: 1 } })).toContain('storks');
+  });
+});
+
+describe("a watched ad always pays (review M6-08): the window is the offer's, at the show's start", () => {
+  it('the stork: offered inside the window, granted after it ends — paid; a forged start never opens it', () => {
+    const slot = storkSlotFrom(11, ORDINARY, false);
+    const f = storkFlight(11, slot);
+    const caught = run(advance(game(11, ORDINARY), f.start).state, { type: 'catchStork', slot }, f.start).state;
+    const close = f.end + STORK.adWindowSec * SEC;
+    const shown = close - SEC;
+    expect(adOffer(advance(caught, shown).state, 'stork', slot, shown, { noAds: false }).kind).toBe('ready');
+    const end = close + 40 * SEC;
+    const paid = run(caught, ad('stork', slot, shown), end);
+    expect(of(paid.events, 'StorkToppedUp')).toHaveLength(1);
+    // No show start (an old caller), one after the action, one past the show limit: the action's own time.
+    expect(rejected(run(caught, ad('stork', slot), end).events)).toBe('locked');
+    expect(rejected(run(caught, ad('stork', slot, end + SEC), end).events)).toBe('locked');
+    const late = shown + SHOW_LIMIT_MS + SEC;
+    expect(rejected(run(caught, ad('stork', slot, shown), late).events)).toBe('locked');
+    // The cap still holds: the same catch again, past the cooldown.
+    const again = end + (ADS.cooldownSec.watched + 1) * SEC;
+    expect(rejected(run(paid.state, ad('stork', slot, shown), again).events)).toBe('cap');
+  });
+
+  it('the visitor: offered while the buff runs, granted after its end — the full extra length from the grant', () => {
+    const v = visitOfKind(12, ORDINARY, 'income');
+    const tapped = run(advance(game(12, ORDINARY), v.start).state, { type: 'tapVisitor', slot: v.slot }, v.start).state;
+    const until = tapped.boosts.visitor?.until ?? 0;
+    const shown = until - SEC;
+    const end = until + 40 * SEC;
+    const paid = run(tapped, ad('visitor', v.slot, shown), end);
+    const extra = (ADS.placements.visitor.reward.mult - 1) * BUFF_MS;
+    expect(paid.state.boosts.visitor).toEqual({ id: v.visitor, until: end + extra, doubled: true });
+    expect(of(paid.events, 'VisitorBuffDoubled')[0]?.until).toBe(end + extra);
+    // Granted inside the buff: from its end, as before.
+    expect(run(tapped, ad('visitor', v.slot, shown), until - 1).state.boosts.visitor?.until).toBe(until + extra);
+    expect(rejected(run(tapped, ad('visitor', v.slot), end).events)).toBe('locked');
+    expect(rejected(run(tapped, ad('visitor', v.slot, end + SEC), end).events)).toBe('locked');
+    const again = end + (ADS.cooldownSec.watched + 1) * SEC;
+    expect(rejected(run(paid.state, ad('visitor', v.slot, shown), again).events)).toBe('cap');
   });
 });

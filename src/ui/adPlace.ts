@@ -11,7 +11,7 @@
 // while one shows, and the sound is hushed until the ad is off the screen (`AD_HUSH`; not for «Без реклами» — no ad
 // shows). A show that never settles frees everything after `AD_SHOW_LIMIT_MS`.
 import { useCallback, useContext, useState, useSyncExternalStore } from 'react';
-import type { AdPlacement } from '../content/monetization.ts';
+import { ADS, type AdPlacement } from '../content/monetization.ts';
 import type { GameEvent } from '../core/events.ts';
 import type { GameState } from '../core/state.ts';
 import { adOffer, applyAds } from '../core/systems/ads.ts';
@@ -19,7 +19,7 @@ import { calendarDay } from '../core/systems/daily.ts';
 import type { AdResult, AdsService } from '../platform/ads.ts';
 import { AdsContext } from './adsHost.ts';
 import { useFlightOrigin } from './components/CoinFlight.tsx';
-import { sameView, useDispatchWith, useGame } from './hooks/useGame.ts';
+import { sameView, useDispatchWith, useGame, useGameClock } from './hooks/useGame.ts';
 
 export type PlaceState =
   | { readonly kind: 'hidden' }
@@ -58,9 +58,10 @@ const hush = (on: boolean): void => {
 
 /**
  * A show that never settles (an SDK bug) frees the placements and the sound after this long (ms) and says «Реклама
- * недоступна»; its late `rewarded` still grants. Generous: a long ad plus the adapter's own close wait (`CLOSE_WAIT_MS`).
+ * недоступна»; its late `rewarded` still grants. Content's `ADS.showLimitSec` (core judges an offer at the show's start
+ * within it): a long ad plus the adapter's own close wait (`CLOSE_WAIT_MS`).
  */
-export const AD_SHOW_LIMIT_MS = 300_000;
+export const AD_SHOW_LIMIT_MS = ADS.showLimitSec * 1000;
 
 // One show at a time, across every placement on screen.
 let showing = false;
@@ -116,16 +117,24 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
   const offer = useGame(select, sameView);
   const [failed, setFailed] = useState(false);
   const send = useDispatchWith();
+  const clock = useGameClock();
   const withOrigin = useFlightOrigin();
   const shown = avail === 'noAds' || (avail === 'ads' && open);
   const state = shown ? offer : HIDDEN;
   const run = (from: Element | null, then?: (events: readonly GameEvent[]) => void): void => {
     if (ads === null || showing) return;
+    // The offer is judged when the show begins (an ad offered inside a window and finished after it still pays).
+    const shownAt = clock();
     const grant = (proof: 'rewarded' | 'noAds'): void => {
       let out: readonly GameEvent[] = [];
       const dispatch = (): void => {
         out = send((s, at) =>
-          applyAds(s, { type: 'adReward', placement, ...(ref === undefined ? {} : { ref }), proof }, at, ads.rights()),
+          applyAds(
+            s,
+            { type: 'adReward', placement, ...(ref === undefined ? {} : { ref }), proof, shownAt },
+            at,
+            ads.rights(),
+          ),
         );
       };
       if (from) withOrigin(from, dispatch);
