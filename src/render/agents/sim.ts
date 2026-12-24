@@ -85,6 +85,7 @@ import {
 import type { HeroId } from '../../content/heroes.ts';
 import type { VisitorId } from '../../content/visitors.ts';
 import type { VisualTiers } from '../../core/selectors.ts';
+import { visitHours } from '../../core/systems/visitors.ts';
 import { checkGraph, findPath, mayEnter, nodeOf } from './graph.ts';
 
 /** Simulation steps per second (fixed, so stepping does not depend on the frame rate). */
@@ -1287,9 +1288,9 @@ const routeLength = (route: VisitRoute): number => route.along[route.along.lengt
  * for the time its route takes at its speed, staying at the spot, and walking the route back out over the visit's last
  * stretch. The same visit time always gives the same pose. Shared activity objects: nothing is allocated but the
  * route, once per visit.
- * Day only, cosmetically: a visit is taken up only when first seen in the village's hours (`VILLAGER_DAY`) — a visit
- * the timetable has at night stays out of sight — and one taken up runs to its end whatever the hour, so nobody
- * vanishes mid-walk at dusk. (The core timetable is hour-blind: the core has no local time zone until save v2.)
+ * Day only: a visit is taken up only when first seen in the visitors' hours (`visitHours`, shared with the core's tap,
+ * M6-08) — a visit the timetable has at night stays out of sight — and one taken up runs to its end whatever the hour,
+ * so nobody vanishes mid-walk at dusk (the timetable is hour-blind; the tap checks the hours itself, `visibleVisit`).
  */
 function visitorStep(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: VisitorSpawn): void {
   const v = ctx.visit;
@@ -1299,7 +1300,7 @@ function visitorStep(ctx: AgentContext, pool: AgentPool, agent: Agent, spawn: Vi
   }
   if (agent.routeSlot !== v.slot) {
     // The hero who stayed in this visitor's place (M4-15): no new visit while he is there.
-    if (!workingHours(ctx.minutes) || (spawn.hero !== undefined && heroHere(ctx, spawn.hero))) {
+    if (!visitHours(ctx.minutes) || (spawn.hero !== undefined && heroHere(ctx, spawn.hero))) {
       agent.activity = AWAY;
       return;
     }

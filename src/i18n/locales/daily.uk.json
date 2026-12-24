@@ -95,6 +95,12 @@
     "many": "Прибери до свята: {count} рівнів",
     "other": "Прибери до свята: {count} рівня"
   },
+  "quest.daily.storks2.title": {
+    "one": "Злови {count} лелеку",
+    "few": "Злови {count} лелеки",
+    "many": "Злови {count} лелек",
+    "other": "Злови {count} лелеки"
+  },
   "quest.weekly.levels300.title": {
     "one": "Купи {count} рівень",
     "few": "Купи {count} рівні",

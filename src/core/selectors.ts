@@ -16,6 +16,7 @@ import { levelOf } from './levels.ts';
 import {
   buildingMultOf,
   collectModifiers,
+  costMultOf,
   cultureBranchOpen,
   defence,
   farmIncomeRate,
@@ -146,7 +147,7 @@ export function farmRowView(state: GameState, id: BuildingId, mode: BuyMode): Fa
   if (!b) throw new Error(`selectors: no farm building ${id} in ${village.id}`);
   const mods = collectModifiers(state, state.time.lastSeen);
   const level = levelOf(state.village, id);
-  const o = offer(b, level, FARM.levelMax, state.currencies.ducats, village.scale, mode, mods.costMult);
+  const o = offer(b, level, FARM.levelMax, state.currencies.ducats, village.scale, mode, costMultOf(mods, id));
   const mult = buildingMultOf(mods, id) * mods.incomeMult;
   const now = prodRate(b, level, village.scale, mult);
   const next = nextMilestone(level);
@@ -499,6 +500,8 @@ function goalTarget(state: GameState, goal: QuestGoal): QuestTarget {
         // v7 (M8-04): counted for the daily/weekly pools; no single control leads to them.
         case 'tiersReached':
         case 'storms':
+        // M6-08: the stork flies in the sky, no control leads to it.
+        case 'storks':
           return { kind: 'none' };
       }
   }

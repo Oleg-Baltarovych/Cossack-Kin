@@ -39,7 +39,7 @@ const IDLE: RaidSlot = { kind: 'idle' };
 const WATCHED: AdRights = { noAds: false };
 const NO_ADS: AdRights = { noAds: true };
 const FAIR = ADS.placements.fair.reward;
-/** M6's placements: appended by M6-04, granted from M6-08/09. */
+/** M6's placements: appended by M6-04; the stork and the visitor granted from M6-08 (meta-actions.test), the news M6-09. */
 const M6_PLACEMENTS: readonly AdPlacement[] = ['stork', 'news', 'visitor'];
 const RETURN = ADS.placements.return.reward;
 
@@ -171,7 +171,7 @@ describe('preview = grant on every placement (AC 1)', () => {
     );
   });
 
-  it("M6's placements (content M6-04) are locked until their systems grant them: nothing changes", () => {
+  it("M6's placements with nothing to act on (no catch, no visit tapped; the news until M6-09) are locked: nothing changes", () => {
     const { s, now } = ready();
     for (const placement of M6_PLACEMENTS) {
       expect(adOffer(s, placement, 0, now, WATCHED), placement).toEqual({ kind: 'locked', reason: 'locked' });

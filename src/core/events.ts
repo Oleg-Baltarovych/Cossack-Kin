@@ -9,6 +9,7 @@ import type { RelicId } from '../content/relics.ts';
 import type { WeatherId } from '../content/meta-time.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
 import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
+import type { VisitorId } from '../content/visitors.ts';
 import type { Big } from './big.ts';
 import type { BuildingId, VillageId } from '../content/lands.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
@@ -76,7 +77,13 @@ export type RejectReason =
    */
   | 'full'
   /** adReward `raidDouble`: the raid brought no ducats nor glory — nothing to double. */
-  | 'nothing';
+  | 'nothing'
+  /** catchStork: no stork of that slot in the air at the action's time (M6-08). */
+  | 'notFlying'
+  /** catchStork: that slot's stork is caught already. */
+  | 'caught'
+  /** tapVisitor: no visit of that slot on screen at the action's time (none, another slot, or at night). */
+  | 'notVisiting';
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
@@ -207,6 +214,22 @@ export type GameEvent =
   | { readonly type: 'PurchaseGranted'; readonly productId: ProductId; readonly pysanky: number }
   /** The cached entitlements changed (`setEntitlements`, or a granted «Без реклами»/starter pack). */
   | { readonly type: 'EntitlementsChanged'; readonly noAds: boolean; readonly starter: boolean }
+  /** A stork was caught (action only, M6-08): its reward, fixed by the slot (ADR 026). */
+  | { readonly type: 'StorkCaught'; readonly slot: number; readonly granted: Granted }
+  /** «▶ 10 хв» (ad action only): the income catch of `slot` topped up by `granted`. */
+  | { readonly type: 'StorkToppedUp'; readonly slot: number; readonly granted: Granted }
+  /** A visitor was tapped (action only): a buff until `until` (null: paid at once, `granted`). */
+  | {
+      readonly type: 'VisitorTapped';
+      readonly slot: number;
+      readonly visitor: VisitorId;
+      readonly until: number | null;
+      readonly granted: Granted | null;
+    }
+  /** «▶ ×2 тривалість» (ad action only): the visitor buff now runs until `until`. */
+  | { readonly type: 'VisitorBuffDoubled'; readonly id: VisitorId; readonly until: number }
+  /** The visitor buff ended at `at` (from time; `advance` cut the rates there). */
+  | { readonly type: 'VisitorBuffEnded'; readonly at: number; readonly id: VisitorId }
   | { readonly type: 'ActionRejected'; readonly action: string; readonly reason: RejectReason }
   /** The whole state was replaced (a loaded save or a reset): listeners re-read it from scratch. */
   | { readonly type: 'StateReplaced' };

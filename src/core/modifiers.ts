@@ -11,7 +11,7 @@ import {
   type CultureNode,
   type CultureNodeId,
 } from '../content/culture.ts';
-import { ARMY, DEFENCE, FAIR_INCOME_MULT, FOOD, OFFLINE } from '../content/economy.ts';
+import { ARMY, DEFENCE, FAIR_INCOME_MULT, FARM, FOOD, OFFLINE } from '../content/economy.ts';
 import {
   EFFECT_FLOORS,
   EFFECT_KINDS,
@@ -25,10 +25,13 @@ import { HOLIDAYS } from '../content/holidays.ts';
 import { LEGACY_NODES, type LegacyNodeId } from '../content/legacy-tree.ts';
 import {
   DEAL,
+  TEMPORARY_MAX,
+  VISITOR_BUFFS,
   WEATHER,
   WEATHER_IDS,
   type WeatherEffect,
   type WeatherEffects,
+  type VisitorBuff,
   type WeatherId,
 } from '../content/meta-time.ts';
 import { PRESTIGE } from '../content/prestige.ts';
@@ -37,7 +40,7 @@ import { SICH_BUILDINGS, type SichBuilding, type SichBuildingId } from '../conte
 import { STORY_BEATS, type StoryBeatId } from '../content/story.ts';
 import { landOf, type BuildingId, type FarmEffect, type LandDef, type VillageId } from '../content/lands.ts';
 import type { Big } from './big.ts';
-import { incomeRate } from './economy.ts';
+import { cost, incomeRate } from './economy.ts';
 import { levelOf, type LandVillage } from './levels.ts';
 import type { GameState } from './state.ts';
 import { dealAt, holidayAt, weatherAt } from './systems/meta-time.ts';
@@ -70,10 +73,15 @@ export interface Modifiers {
    * `RAIDS.minTimeMult`, the bound of the v5 gate's `returnAt` window.
    */
   readonly raidTimeMult: number;
+  /**
+   * The korobeinyk's buff (M6-08): the building whose next level is the land's cheapest pays `mult` × its price, on top
+   * of `costMult` (`costMultOf`); null without it. Time-varying: `collectModifiers` only.
+   */
+  readonly cheapCut: { readonly id: BuildingId; readonly mult: number } | null;
 }
 
-/** The scalar `Modifiers` fields (every one but the per-building `buildingMult`). */
-export type ScalarField = Exclude<keyof Modifiers, 'buildingMult'>;
+/** The scalar `Modifiers` fields (every one but the per-building `buildingMult` and `cheapCut`). */
+export type ScalarField = Exclude<keyof Modifiers, 'buildingMult' | 'cheapCut'>;
 
 /** Content's effect fields are scalar `Modifiers` fields (ADR 013): a renamed field fails to compile here. */
 const EFFECT_FIELD: Readonly<Record<EffectField, ScalarField>> = {
@@ -432,9 +440,48 @@ export function holidayMultAt(state: GameState, now: number, kind: 'gloryMult' |
   return e !== null && e.kind === kind ? e.mult : 1;
 }
 
+/** The visitor buff running at `now` (M6-08: until `boosts.visitor.until`), or null. */
+function visitorBuffAt(state: Pick<GameState, 'boosts'>, now: number): VisitorBuff | null {
+  const v = state.boosts.visitor;
+  return v !== null && now < v.until ? VISITOR_BUFFS.buffs[v.id] : null;
+}
+
+/**
+ * The visitor buff's multiplier on `field` at `now` (M6-08; the sources window's `visitor`): the potter's income, the
+ * kobzar's glory — each kept within `TEMPORARY_MAX` over the day's other multiplier of that field (the fair day, the
+ * holiday) — and the lirnyk's culture prices; 1 elsewhere.
+ */
+export function visitorMultAt(state: GameState, now: number, field: ScalarField): number {
+  const b = visitorBuffAt(state, now);
+  if (b?.kind === 'income' && field === 'incomeMult')
+    return Math.min(b.mult, TEMPORARY_MAX.income / fairMultAt(state, now));
+  if (b?.kind === 'glory' && field === 'gloryMult')
+    return Math.min(b.mult, TEMPORARY_MAX.glory / holidayMultAt(state, now, 'gloryMult'));
+  return b?.kind === 'cultureCost' && field === 'cultureCostMult' ? 1 - b.cut : 1;
+}
+
+/** The land's building whose next level costs least (below the max; the first on a tie), or null when all are maxed. */
+export function cheapestBuilding(state: GameState): BuildingId | null {
+  const land = landOf(state.village.id);
+  let id: BuildingId | null = null;
+  let price: Big | null = null;
+  for (const b of land.buildings) {
+    const level = levelOf(state.village, b.id);
+    if (level >= FARM.levelMax) continue;
+    const p = cost(b, level, land.scale);
+    if (price === null || p.lt(price)) [id, price] = [b.id, p];
+  }
+  return id;
+}
+
+/** The price multiplier of building `id`'s levels under `mods`: `costMult`, × the korobeinyk's cut on the cheapest. */
+export function costMultOf(mods: Modifiers, id: BuildingId): number {
+  return mods.costMult * (mods.cheapCut?.id === id ? mods.cheapCut.mult : 1);
+}
+
 /**
  * All multipliers in force at `now` (ms) (SPEC §9.6): the wind on the windmill, the fair, the weather, the deal of the
- * day and the holiday depend on the time.
+ * day, the holiday and the visitor buff depend on the time.
  */
 export function collectModifiers(state: GameState, now: number): Modifiers {
   const land = landOf(state.village.id);
@@ -445,11 +492,15 @@ export function collectModifiers(state: GameState, now: number): Modifiers {
   const buildingMult: Partial<Record<BuildingId, number>> = {};
   for (const id of land.buildingIds)
     buildingMult[id] = buildingMultOf(mods, id) * weatherMultOn(land, weather, id) * (id === deal ? DEAL.mult : 1);
+  const b = visitorBuffAt(state, now);
+  const cheap = b?.kind === 'cheapestCost' ? cheapestBuilding(state) : null;
   return {
     ...mods,
-    incomeMult: mods.incomeMult * fairMultAt(state, now),
-    gloryMult: mods.gloryMult * holidayMultAt(state, now, 'gloryMult'),
+    incomeMult: mods.incomeMult * fairMultAt(state, now) * visitorMultAt(state, now, 'incomeMult'),
+    gloryMult: mods.gloryMult * holidayMultAt(state, now, 'gloryMult') * visitorMultAt(state, now, 'gloryMult'),
+    cultureCostMult: mods.cultureCostMult * visitorMultAt(state, now, 'cultureCostMult'),
     buildingMult,
+    cheapCut: b?.kind === 'cheapestCost' && cheap !== null ? { id: cheap, mult: 1 - b.cut } : null,
   };
 }
 
@@ -485,7 +536,7 @@ export function foldSources(sources: readonly ModSource[], land: LandDef, windmi
   // The wind of the moment on its building (a land without the wind has none).
   const m = land.mechanic;
   if (m.kind === 'wind') buildingMult[m.building] = (buildingMult[m.building] ?? 1) * windmillMult;
-  return { ...fields, buildingMult };
+  return { ...fields, buildingMult, cheapCut: null };
 }
 
 /** A building's own multiplier under `mods` (1 for a building of another land: it stands nowhere here). */

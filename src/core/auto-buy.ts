@@ -9,7 +9,7 @@ import { applyAction, type ActionResult } from './actions.ts';
 import type { Big } from './big.ts';
 import { cost } from './economy.ts';
 import { levelOf } from './levels.ts';
-import { collectModifiers } from './modifiers.ts';
+import { collectModifiers, costMultOf } from './modifiers.ts';
 import type { GameState } from './state.ts';
 
 const MS_PER_SEC = 1000;
@@ -33,13 +33,13 @@ export function autoBuyEveryMs(state: GameState): number | null {
 export function autoBuyStep(state: GameState, now: number): ActionResult | null {
   if (autoBuyEveryMs(state) === null) return null;
   const land = landOf(state.village.id);
-  const mult = collectModifiers(state, state.time.lastSeen).costMult;
+  const mods = collectModifiers(state, state.time.lastSeen);
   let id = null;
   let price: Big | null = null;
   for (const b of land.buildings) {
     const level = levelOf(state.village, b.id);
     if (level >= FARM.levelMax) continue;
-    const p = cost(b, level, land.scale, mult);
+    const p = cost(b, level, land.scale, costMultOf(mods, b.id));
     if (price === null || p.lt(price)) [id, price] = [b.id, p];
   }
   if (id === null || price === null || state.currencies.ducats.lt(price)) return null;

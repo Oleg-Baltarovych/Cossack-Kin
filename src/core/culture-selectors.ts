@@ -35,7 +35,7 @@ import {
   heroLevel,
   modifierSources,
   reducingField,
-  steadyModifiers,
+  visitorMultAt,
   buildingMultOf,
   type ModSource,
   type Modifiers,
@@ -317,7 +317,8 @@ function nodeState(
 }
 
 export function cultureView(state: GameState): CultureView {
-  const mult = steadyModifiers(state).cultureCostMult;
+  // The price the rank is sold at now (a lirnyk's buff lowers it, M6-08).
+  const mult = collectModifiers(state, state.time.lastSeen).cultureCostMult;
   const tier = shownTier(state);
   const now = meter(state, tier);
   const nodeView = (node: CultureNode): CultureNodeView => {
@@ -404,7 +405,8 @@ export function heroesView(state: GameState, mode: BuyMode): readonly HeroView[]
  * never light it. Each node and hero lights it at most once a game.
  */
 export function cultureClaimable(state: GameState): boolean {
-  const mult = steadyModifiers(state).cultureCostMult;
+  // The price the rank is sold at now (a lirnyk's buff lowers it, M6-08).
+  const mult = collectModifiers(state, state.time.lastSeen).cultureCostMult;
   const node = CULTURE_NODES.some((n) => {
     const x = nodeState(n, state, mult);
     return x.rank === 0 && x.blocked === null;
@@ -444,6 +446,8 @@ export interface ModifierBreakdown {
   readonly deal: number;
   /** The holiday's multiplier on `gloryMult` (Kupala, Pokrova; M6-07); 1 elsewhere. */
   readonly holiday: number;
+  /** The visitor buff on its field (income, glory, culture prices; M6-08), within `TEMPORARY_MAX`; 1 elsewhere. */
+  readonly visitor: number;
   /** The field the economy uses at `lastSeen` (= `collectModifiers`). */
   readonly value: number;
   /**
@@ -482,7 +486,8 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
     const base = bare[field];
     const cut = field === 'offlineCapSec' && base + total > mods[field] ? mods[field] : null;
     const reducing = reducingField(field);
-    return { ...common, cut, reducing, base, wind: 1, fair, weather: 1, deal: 1, holiday, value: mods[field] };
+    const visitor = visitorMultAt(state, at, field);
+    return { ...common, cut, reducing, base, wind: 1, fair, weather: 1, deal: 1, holiday, visitor, value: mods[field] };
   }
   const wind =
     isWindLand(land) && field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
@@ -495,6 +500,7 @@ export function modifierBreakdown(state: GameState, field: BreakdownField): Modi
     weather: weatherMultAt(state, at, field.building),
     deal: dealMultAt(state, at, field.building),
     holiday: 1,
+    visitor: 1,
     value: buildingMultOf(mods, field.building),
   };
 }
@@ -514,11 +520,12 @@ export type SourcesAmount =
  */
 export function sourcesAmount(state: GameState, field: AmountField): SourcesAmount {
   const mods = collectModifiers(state, state.time.lastSeen);
-  // The fair day multiplies income and a holiday glory on top of the sources (M8-06, M6-07): «without these bonuses»
-  // keeps them.
+  // The fair day multiplies income, a holiday glory and a visitor buff either on top of the sources (M8-06, M6-07,
+  // M6-08): «without these bonuses» keeps them.
   const at = state.time.lastSeen;
-  const top =
+  const day =
     field === 'incomeMult' ? fairMultAt(state, at) : field === 'gloryMult' ? holidayMultAt(state, at, 'gloryMult') : 1;
+  const top = day * visitorMultAt(state, at, field);
   const bare: Modifiers = { ...mods, [field]: top };
   switch (field) {
     case 'incomeMult':

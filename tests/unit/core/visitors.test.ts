@@ -83,7 +83,8 @@ describe('visitorAt (M2-21)', () => {
 
 describe('visitors never touch the economy or the state (M2-21)', () => {
   // Save v9 (M6-06, ADR 026): the gate bounds `visitors.slot` (`visitSlot`) and the state names a buff by its visitor
-  // id (a type only); the economy reads the buff from M6-08 on — until then nothing else in core reaches the visitors.
+  // id (a type only). M6-08: the lazy tap and its ad read the timetable (`visibleVisit`, `visitOfSlot`); the economy
+  // reads only the stored buff (`VISITOR_BUFFS`, start content) — the timetable stays out of the start chunk.
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
@@ -101,14 +102,20 @@ describe('visitors never touch the economy or the state (M2-21)', () => {
     return out;
   };
 
-  it('only the gate imports the timetable (`visitSlot`)', () => {
-    expect(importersOf('src/core/systems/visitors.ts')).toEqual({ values: ['src/core/save/gate.ts'], types: [] });
+  it('only the gate and the lazy tap and ad import the timetable', () => {
+    const { values, types } = importersOf('src/core/systems/visitors.ts');
+    expect(values.sort()).toEqual([
+      'src/core/save/gate.ts',
+      'src/core/systems/ads.ts',
+      'src/core/systems/meta-actions.ts',
+    ]);
+    expect(types).toEqual([]);
   });
 
-  it('the content visitors: the timetable and the gate read them; the state names them by type only', () => {
+  it('the content visitors: the timetable and the gate read them; the state and its events name them by type only', () => {
     const { values, types } = importersOf('src/content/visitors.ts');
     expect(values.sort()).toEqual(['src/core/save/gate.ts', 'src/core/systems/visitors.ts']);
-    expect(types).toEqual(['src/core/state.ts']);
+    expect(types.sort()).toEqual(['src/core/events.ts', 'src/core/state.ts']);
   });
 
   it('the content durations fit their slot (a visit never spills into the next one)', () => {

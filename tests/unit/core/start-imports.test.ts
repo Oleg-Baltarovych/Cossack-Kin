@@ -22,6 +22,8 @@ const LAZY_REDUCERS = [
   'src/core/systems/ads.ts',
   // M8-10: the shop's sinks, cosmetics and purchases (the start holds only `openSlotCount` and the `shop` source).
   'src/core/systems/shop.ts',
+  // M6-08: the stork's and the visitors' actions (the start holds only the buff's multiplier and breakpoint).
+  'src/core/systems/meta-actions.ts',
   'src/core/action-groups.ts',
   // The «Край» tab's views import both reducer modules (M5-09).
   'src/core/kray-selectors.ts',

@@ -205,8 +205,15 @@ describe('breakpoints: offline stays analytic (AC 2)', () => {
     throw new Error('no seed with 10 weather changes');
   })();
 
-  it('8 h of 0.1 s ticks = one applyOffline over ≥ 10 weather changes, a deal day and the Pokrova boundary', () => {
+  /** M6-08: a visitor's buff running from the start, ending inside the window (one more cut of the rates). */
+  const buffed = (id: 'hanchar' | 'kobzar'): GameState => {
     const s = midGame(seed, EVE_OF_POKROVA);
+    const visitor = { id, until: EVE_OF_POKROVA + 25 * MIN, doubled: false };
+    return { ...s, boosts: { ...s.boosts, visitor }, stats: { ...s.stats, visitorBuffs: 1 } };
+  };
+
+  it('8 h of 0.1 s ticks = one applyOffline over ≥ 10 weather changes, a deal day, the Pokrova boundary and a buff end', () => {
+    const s = buffed('hanchar');
     const end = EVE_OF_POKROVA + 8 * HOUR;
     expect(holidayAt(EVE_OF_POKROVA, 0)).toBeNull();
     expect(holidayAt(end, 0)).toBe('pokrova');
@@ -232,8 +239,8 @@ describe('breakpoints: offline stays analytic (AC 2)', () => {
     expect(report.glory.gt(before.mul(1.1))).toBe(true);
   });
 
-  it('one advance = 288 000 ticks of income and glory across the same boundaries', () => {
-    const s = midGame(seed, EVE_OF_POKROVA);
+  it('one advance = 288 000 ticks of income and glory across the same boundaries (and a glory buff end)', () => {
+    const s = buffed('kobzar');
     const end = EVE_OF_POKROVA + 8 * HOUR;
     const once = advance(s, end).state;
     let ticked = s;

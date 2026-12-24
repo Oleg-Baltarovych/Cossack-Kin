@@ -11,7 +11,8 @@
 // The fair day (M8-06): `boosts.fairUntil ∈ (lastSeen, now)` is one more cut of the rates (×`FAIR_INCOME_MULT` before it,
 // `fairMultAt`), and `FairEnded` comes for render.
 // The day's multipliers (M6-07, ADR 026): every weather change (`weatherChanges`, with `WeatherChanged` for render and
-// audio), every local midnight (the deal of the day) and every holiday boundary (`dayChanges`) cut the rates too.
+// audio), every local midnight (the deal of the day) and every holiday boundary (`dayChanges`) cut the rates too, and
+// so does the end of the visitor buff (M6-08, `VisitorBuffEnded`).
 // At the end the due story beats fire (`checkStory`, M2-22): `integrate` is the same step without them, for
 // `applyOffline`, which integrates the capped window and then checks the beats on the state it keeps. Last, a new
 // day/week of the daily quests begins (`rollPeriods`, M8-05: picks and bases only — time grants nothing).
@@ -56,7 +57,10 @@ export function advance(state: GameState, now: number): AdvanceResult {
   };
 }
 
-type TimeChanged = Extract<GameEvent, { type: 'WindChanged' | 'WaterChanged' | 'WeatherChanged' | 'FairEnded' }>;
+type TimeChanged = Extract<
+  GameEvent,
+  { type: 'WindChanged' | 'WaterChanged' | 'WeatherChanged' | 'FairEnded' | 'VisitorBuffEnded' }
+>;
 
 /** The wind's, the water's, the weather's and the fair's events and the raids' and nets' returns merged by time; the weather first on a tie (the sort is stable). */
 function inTimeOrder(
@@ -98,6 +102,10 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
   const fairUntil = state.boosts.fairUntil;
   const fairEnds = fairUntil > from && fairUntil <= now;
   if (fairEnds) events.push({ type: 'FairEnded', at: fairUntil });
+  // The visitor buff (M6-08) ends at its `until`: a cut of the rates too.
+  const v = state.boosts.visitor;
+  const buffEnd = v !== null && v.until > from && v.until <= now ? v.until : null;
+  if (v !== null && buffEnd !== null) events.push({ type: 'VisitorBuffEnded', at: buffEnd, id: v.id });
   // Stable: the wind (or the water) first on a tie, as before.
   events.sort((x, y) => x.at - y.at);
   const segments = [
@@ -105,6 +113,7 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
     ...weather,
     ...dayChanges(from, now, state.settings.tzOffsetMin),
     ...(fairEnds ? [fairUntil] : []),
+    ...(buffEnd === null ? [] : [buffEnd]),
   ].sort((x, y) => x - y);
   let ducats = Big.ZERO;
   let glory = Big.ZERO;

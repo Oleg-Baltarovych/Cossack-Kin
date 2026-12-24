@@ -63,6 +63,10 @@
     "one": "Ready for the feast: {count} level",
     "other": "Ready for the feast: {count} levels"
   },
+  "quest.daily.storks2.title": {
+    "one": "Catch {count} stork",
+    "other": "Catch {count} storks"
+  },
   "quest.weekly.levels300.title": {
     "one": "Buy {count} level",
     "other": "Buy {count} levels"

@@ -10,7 +10,14 @@ import { landOf, type BuildingId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { offer, type BuyMode, type Offer } from './economy.ts';
 import { levelOf, withLevel } from './levels.ts';
-import { collectModifiers, farmIncomeRate, sichUnlocked, steadyModifiers, weatherTouches } from './modifiers.ts';
+import {
+  collectModifiers,
+  costMultOf,
+  farmIncomeRate,
+  sichUnlocked,
+  steadyModifiers,
+  weatherTouches,
+} from './modifiers.ts';
 import type { GameState } from './state.ts';
 import { isWindLand } from './systems/village-mechanics/wind.ts';
 import { gloryRate } from './systems/army.ts';
@@ -159,7 +166,7 @@ export function nearestShort(state: GameState, mode: BuyMode, list: 'sich'): Sic
 export function nearestShort(state: GameState, mode: BuyMode, list: ShortList): BuildingId | SichBuildingId | null {
   const village = landOf(state.village.id);
   if (list === 'farm') {
-    const costMult = collectModifiers(state, state.time.lastSeen).costMult;
+    const mods = collectModifiers(state, state.time.lastSeen);
     return (
       village.buildings.find((b) => {
         const o = offer(
@@ -169,7 +176,7 @@ export function nearestShort(state: GameState, mode: BuyMode, list: ShortList): 
           state.currencies.ducats,
           village.scale,
           mode,
-          costMult,
+          costMultOf(mods, b.id),
         );
         return o.count > 0 && !o.affordable;
       })?.id ?? null

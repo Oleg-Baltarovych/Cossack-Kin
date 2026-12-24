@@ -6,7 +6,8 @@
 //           entitlement the platform passes in (`AdRights`: Play's answer at start, its cache only when offline) says
 //           so. The save's `purchases.cache` is never read here (a hand-edited cache grants nothing).
 //   caps    the placement's own (a day's count in `ads.counts`, a raid's `hurries`, the calendar's `doubledDay`, the
-//           week's `doubled`, the daily set's `rerolls.ad`; a return and a raid's ×2 are once by their claim), then
+//           week's `doubled`, the daily set's `rerolls.ad`; a return and a raid's ×2 are once by their claim; a stork's
+//           top-up once a catch, a visitor's ×2 once a visit — in their grants, M6-08), then
 //           `ADS.dailyTotal` a day for all, then the cooldown: 30 s after the latest ad of any placement (`max(ads.at)`;
 //           none with «Без реклами», Q10), and for the gift also 2 h from the last gift (`ads.at.gift`; for both proofs)
 //           — blocked while the clock is before the later end (so also while it is behind either time).
@@ -29,6 +30,11 @@ import { claimAllRaids, claimRaid } from './raids-actions.ts';
 import type { RaidHurries, RaidSlot } from './raids.ts';
 import { earnPysanky, rewardRates } from './reward.ts';
 import { steadyModifiers } from '../modifiers.ts';
+import { STORK } from '../../content/meta.ts';
+import { VISITOR_BUFFS } from '../../content/meta-time.ts';
+import { incomeFor, storkPaysPysanka } from './meta-actions.ts';
+import { storkFlight } from './stork.ts';
+import { visitOfSlot } from './visitors.ts';
 
 const MS_PER_SEC = 1000;
 
@@ -193,6 +199,39 @@ function gift(s: GameState): Granted {
   };
 }
 
+/**
+ * «▶ 10 хв» on the stork (SPEC §4.3): the last catch, if it paid income, topped up to `incomeSec` of the reward within
+ * `windowSec` after its flight. Cap `per: 'catch'` here, not in `place`: an ad of this placement since the flight began
+ * was this catch's (flights `slotSec` apart, windows shorter).
+ */
+function topUpStork(s: GameState, ref: number | undefined, at: number): Granted | RejectReason {
+  const def = ADS.placements.stork.reward;
+  if (ref === undefined || ref < 0 || ref !== s.stork.slot || storkPaysPysanka(s.seed, ref)) return 'locked';
+  const f = storkFlight(s.seed, ref);
+  if (at >= f.end + def.windowSec * MS_PER_SEC) return 'locked';
+  if ((s.ads.at.stork ?? -Infinity) >= f.start) return 'cap';
+  const g = incomeFor(s, def.incomeSec - STORK.incomeSec);
+  return { state: g.state, events: [{ type: 'StorkToppedUp', slot: ref, granted: g.granted }] };
+}
+
+/**
+ * «▶ ×2 тривалість» on a visitor (SPEC §4.3): the running buff of the visit last tapped lasts × `mult`. Cap
+ * `per: 'visit'` here, not in `place`: the buff's own `doubled`. A buff from another visit (or a news answer) is not it.
+ */
+function doubleVisitorBuff(s: GameState, ref: number | undefined, at: number): Granted | RejectReason {
+  const b = s.boosts.visitor;
+  const v = ref === undefined || ref !== s.visitors.slot ? null : visitOfSlot(s.seed, ref);
+  const len = VISITOR_BUFFS.durationSec * MS_PER_SEC;
+  if (v === null || b === null || b.id !== v.visitor || at >= b.until) return 'locked';
+  if (b.until - (b.doubled ? 2 : 1) * len < v.start) return 'locked';
+  if (b.doubled) return 'cap';
+  const until = b.until + (ADS.placements.visitor.reward.mult - 1) * len;
+  return {
+    state: { ...s, boosts: { ...s.boosts, visitor: { ...b, until, doubled: true } } },
+    events: [{ type: 'VisitorBuffDoubled', id: b.id, until }],
+  };
+}
+
 /** The placement's own grant on `s` at `at`: its result, or why not ('cap' — its own cap). */
 function grant(s: GameState, placement: AdPlacement, ref: number | undefined, at: number): Granted | RejectReason {
   switch (placement) {
@@ -215,11 +254,12 @@ function grant(s: GameState, placement: AdPlacement, ref: number | undefined, at
       return doubleWeekly(s);
     case 'gift':
       return gift(s);
-    // M6's placements (content M6-04): nothing to act on until their systems grant them (M6-08 stork and visitor,
-    // M6-09 news).
     case 'stork':
-    case 'news':
+      return topUpStork(s, ref, at);
     case 'visitor':
+      return doubleVisitorBuff(s, ref, at);
+    // M6-09 grants the news.
+    case 'news':
       return 'locked';
   }
 }
@@ -252,6 +292,7 @@ function place(
 ): Counted | Refusal {
   const ads = today(s);
   const cap = ADS.placements[placement].cap;
+  // A day's cap here; the per-raid, per-catch and per-visit caps are their grants' own ('cap').
   if (cap.per === 'day' && (ads.counts[placement] ?? 0) >= cap.n) return { kind: 'capped' };
   const g = grant(s, placement, ref, at);
   if (typeof g === 'string') return refusal(g);
@@ -278,10 +319,12 @@ const rolled = (s: GameState): GameState => rollPeriods(s, s.time.lastSeen, s.ti
 
 const offerOf = (r: Counted | Refusal): AdOffer => ('state' in r ? { kind: 'ready', events: r.events } : r);
 
-/** The refs `placement` can be offered on (`adOffer`'s `ref`): each raid slot, each daily quest, or none. */
+/** The refs `placement` can be offered on (`adOffer`'s `ref`): each raid slot, each daily quest, the last stork or visit, or none. */
 export function adRefs(state: GameState, placement: AdPlacement): readonly (number | undefined)[] {
   if (placement === 'raidHurry' || placement === 'raidDouble') return state.raids.slots.map((_, i) => i);
   if (placement === 'dailyReroll') return state.quests.daily.ids.map((_, i) => i);
+  if (placement === 'stork') return [state.stork.slot];
+  if (placement === 'visitor') return [state.visitors.slot];
   return [undefined];
 }
 
