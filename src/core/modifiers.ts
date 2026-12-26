@@ -12,14 +12,7 @@ import {
   type CultureNodeId,
 } from '../content/culture.ts';
 import { ARMY, DEFENCE, FAIR_INCOME_MULT, FARM, FOOD, OFFLINE } from '../content/economy.ts';
-import {
-  EFFECT_FLOORS,
-  EFFECT_KINDS,
-  EFFECT_TARGETS,
-  type EffectField,
-  type EffectKind,
-  type RankedEffect,
-} from '../content/effects.ts';
+import { EFFECT_FLOORS, EFFECT_KINDS, EFFECT_TARGETS, type EffectKind, type RankedEffect } from '../content/effects.ts';
 import { HEROES, type HeroId } from '../content/heroes.ts';
 import { HOLIDAYS } from '../content/holidays.ts';
 import { LEGACY_NODES, type LegacyNodeId } from '../content/legacy-tree.ts';
@@ -73,6 +66,10 @@ export interface Modifiers {
    * `RAIDS.minTimeMult`, the bound of the v5 gate's `returnAt` window.
    */
   readonly raidTimeMult: number;
+  /** The pysanky of play in the winter months («Колядки», M6-10): `playPysanky` alone reads it, and only in season. */
+  readonly pysankyMult: number;
+  /** × the fair day's own multiplier («Троїсті музики», M6-10): `fairMultAt` alone reads it, only while a fair runs. */
+  readonly fairMult: number;
   /**
    * The korobeinyk's buff (M6-08): the building whose next level is the land's cheapest pays `mult` × the whole
    * purchase, on top of `costMult` (`costMultOf`); null without the buff, `id` null when every building is maxed.
@@ -83,21 +80,6 @@ export interface Modifiers {
 
 /** The scalar `Modifiers` fields (every one but the per-building `buildingMult` and `cheapCut`). */
 export type ScalarField = Exclude<keyof Modifiers, 'buildingMult' | 'cheapCut'>;
-
-/** Content's effect fields are scalar `Modifiers` fields (ADR 013): a renamed field fails to compile here. */
-const EFFECT_FIELD: Readonly<Record<EffectField, ScalarField>> = {
-  incomeMult: 'incomeMult',
-  gloryMult: 'gloryMult',
-  powerMult: 'powerMult',
-  lootMult: 'lootMult',
-  relicChanceMult: 'relicChanceMult',
-  offlineMult: 'offlineMult',
-  offlineCapSec: 'offlineCapSec',
-  gloryCapSec: 'gloryCapSec',
-  costMult: 'costMult',
-  cultureCostMult: 'cultureCostMult',
-  raidTimeMult: 'raidTimeMult',
-};
 
 /**
  * Who gives a share. Culture nodes count only in an open branch, heroes only once they came (M4-05): each ranked
@@ -136,6 +118,8 @@ const BASE: Readonly<Record<ScalarField, number>> = {
   lootMult: 1,
   relicChanceMult: 1,
   raidTimeMult: 1,
+  pysankyMult: 1,
+  fairMult: 1,
 };
 
 /** The reducing fields and their floors: `EFFECT_FLOORS` through `EFFECT_TARGETS` (content bounds Σ, ADR 013). */
@@ -148,7 +132,7 @@ const FLOOR_LIST: readonly (readonly [ScalarField, number])[] = (() => {
     const target = EFFECT_TARGETS[kind];
     switch (target.to) {
       case 'field':
-        floors.push([EFFECT_FIELD[target.field], floor]);
+        floors.push([target.field, floor]);
         break;
       case 'foodBuildings':
         // A content error (content test `culture.test.ts`): a per-building multiplier only grows.
@@ -347,7 +331,7 @@ export function modifierSources(state: GameState): ModSource[] {
       const target = EFFECT_TARGETS[e.kind];
       switch (target.to) {
         case 'field':
-          add({ field: EFFECT_FIELD[target.field], source, share });
+          add({ field: target.field, source, share });
           break;
         case 'foodBuildings':
           for (const b of village.buildings)
@@ -383,12 +367,21 @@ export function modifierSources(state: GameState): ModSource[] {
 }
 
 /**
- * The fair day's income multiplier at `now` (ms): `FAIR_INCOME_MULT` while `boosts.fairUntil` runs, else 1 (SPEC §4.3,
+ * What a fair day multiplies income by while it runs: `FAIR_INCOME_MULT` × the field `fairMult` («Троїсті музики»,
+ * M6-10) — the ad row names it before the fair starts too. Learned ranks change only by an action, so it is constant
+ * between the breakpoints of `advance`.
+ */
+export function fairDayMult(state: GameState, mods: Modifiers = steadyModifiers(state)): number {
+  return FAIR_INCOME_MULT * mods.fairMult;
+}
+
+/**
+ * The fair day's income multiplier at `now` (ms): `fairDayMult` while `boosts.fairUntil` runs, else 1 (SPEC §4.3,
  * M8-06). Like the wind it varies with time, so it is no `ModSource`: `collectModifiers` applies it on top of the
  * fold, `steadyModifiers` never (rewards, raid loot and nets do not double), `advance` cuts at `fairUntil`.
  */
-export function fairMultAt(state: Pick<GameState, 'boosts'>, now: number): number {
-  return now < state.boosts.fairUntil ? FAIR_INCOME_MULT : 1;
+export function fairMultAt(state: GameState, now: number, mods?: Modifiers): number {
+  return now < state.boosts.fairUntil ? fairDayMult(state, mods) : 1;
 }
 
 // The day's multipliers (M6-07, ADR 026, SPEC §2.6, §3.9): weather, the deal of the day, the holiday — pure functions
@@ -433,7 +426,7 @@ export function dealMultAt(state: GameState, now: number, id: BuildingId): numbe
 
 /**
  * The holiday's multiplier of `kind` at `now` in the player's zone: glory (Kupala, Pokrova — `collectModifiers`) or
- * the pysanky of play (Koliada — `playPysanky`); 1 on an ordinary day or a holiday of another effect.
+ * the pysanky of play (Koliada — `systems/play-pysanky.ts`); 1 on an ordinary day or a holiday of another effect.
  */
 export function holidayMultAt(state: GameState, now: number, kind: 'gloryMult' | 'pysankyMult'): number {
   const id = holidayAt(now, state.settings.tzOffsetMin);
@@ -452,13 +445,14 @@ function visitorBuffAt(state: Pick<GameState, 'boosts'>, now: number): LastingBu
 
 /**
  * The visitor buff's multiplier on `field` at `now` (M6-08; the sources window's `visitor`): the potter's income, the
- * kobzar's glory — each kept within `TEMPORARY_MAX` over the day's other multiplier of that field (the fair day, the
- * holiday) — and the lirnyk's culture prices; 1 elsewhere.
+ * kobzar's glory — each kept within `TEMPORARY_MAX` over the day's other multiplier of that field (the fair day as
+ * written, without «Троїсті музики»: a learned share never turns the buff into a cut; the holiday) — and the lirnyk's
+ * culture prices; 1 elsewhere.
  */
 export function visitorMultAt(state: GameState, now: number, field: ScalarField): number {
   const b = visitorBuffAt(state, now);
   if (b?.kind === 'income' && field === 'incomeMult')
-    return Math.min(b.mult, TEMPORARY_MAX.income / fairMultAt(state, now));
+    return Math.min(b.mult, TEMPORARY_MAX.income / (now < state.boosts.fairUntil ? FAIR_INCOME_MULT : 1));
   if (b?.kind === 'glory' && field === 'gloryMult')
     return Math.min(b.mult, TEMPORARY_MAX.glory / holidayMultAt(state, now, 'gloryMult'));
   return b?.kind === 'cultureCost' && field === 'cultureCostMult' ? 1 - b.cut : 1;
@@ -499,7 +493,7 @@ export function collectModifiers(state: GameState, now: number): Modifiers {
   const b = visitorBuffAt(state, now);
   return {
     ...mods,
-    incomeMult: mods.incomeMult * fairMultAt(state, now) * visitorMultAt(state, now, 'incomeMult'),
+    incomeMult: mods.incomeMult * fairMultAt(state, now, mods) * visitorMultAt(state, now, 'incomeMult'),
     gloryMult: mods.gloryMult * holidayMultAt(state, now, 'gloryMult') * visitorMultAt(state, now, 'gloryMult'),
     cultureCostMult: mods.cultureCostMult * visitorMultAt(state, now, 'cultureCostMult'),
     buildingMult,

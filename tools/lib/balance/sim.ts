@@ -59,7 +59,6 @@ import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { canHire } from '../../../src/core/systems/army.ts';
 import { bloomStatus } from '../../../src/core/systems/bloom.ts';
 import { chainQuest, choreQuest, questRef } from '../../../src/core/systems/quests.ts';
-import { playPysanky } from '../../../src/core/systems/reward.ts';
 import { culturePrice, heroPrice } from '../../../src/core/systems/culture.ts';
 import { regaliaLifetime } from '../../../src/core/systems/prestige.ts';
 import { canStart, openSlotCount, previewRaid } from '../../../src/core/systems/raids.ts';
@@ -446,6 +445,8 @@ function scalarFields(mods: Modifiers): Record<ScalarField, number> {
     lootMult: mods.lootMult,
     relicChanceMult: mods.relicChanceMult,
     raidTimeMult: mods.raidTimeMult,
+    pysankyMult: mods.pysankyMult,
+    fairMult: mods.fairMult,
   };
   return fields;
 }
@@ -694,6 +695,9 @@ export function simulate(options: SimOptions): SimResult {
     pysankyBy[key] = (pysankyBy[key] ?? 0) + d;
   };
 
+  /** The pysanky each slot's last claim granted (`RaidClaimed`: the holiday and «Колядки» counted). */
+  const claimedPysanky = new Map<number, number>();
+
   const act = (action: Action, t: number): { ok: boolean; noticeable: number } => {
     const r = applyAny(state, action, t, BOT_RIGHTS);
     if (r.events.some((e) => e.type === 'ActionRejected')) return { ok: false, noticeable: 0 };
@@ -701,7 +705,8 @@ export function simulate(options: SimOptions): SimResult {
     book(action, r.state);
     state = r.state;
     for (const e of r.events)
-      if (e.type === 'AdRewarded') {
+      if (e.type === 'RaidClaimed') claimedPysanky.set(e.slot, e.granted.pysanky);
+      else if (e.type === 'AdRewarded') {
         adsBy[e.placement] = (adsBy[e.placement] ?? 0) + 1;
         sessionAds += 1;
       } else if (e.type === 'SinkBought')
@@ -721,8 +726,7 @@ export function simulate(options: SimOptions): SimResult {
     if (x?.kind !== 'returned') return;
     const { success, loot, tier: tierId } = x.raid;
     const ducats = loot.ducats.toNumber() * mult;
-    // The pysanky as granted: Koliada doubles them at the claim (M6-07).
-    const pysanky = playPysanky(before, loot.pysanky);
+    const pysanky = claimedPysanky.get(slot) ?? 0;
     raidClaims.push({
       session: sessionOf(t, starts),
       t: sec(t),

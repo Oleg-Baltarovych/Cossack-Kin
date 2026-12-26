@@ -9,7 +9,7 @@ import { PYSANKY_LEDGER_MAX, PYSANKY_MAX } from '../../content/numbers.ts';
 import { REWARD, type Reward } from '../../content/rewards.ts';
 import { landOf, type LandDef } from '../../content/lands.ts';
 import { Big } from '../big.ts';
-import { farmIncomeRate, holidayMultAt, steadyModifiers } from '../modifiers.ts';
+import { farmIncomeRate, steadyModifiers } from '../modifiers.ts';
 import type { GameState } from '../state.ts';
 import { gloryRate } from './army.ts';
 
@@ -62,15 +62,6 @@ export function earnPysanky(state: GameState, n: number): GameState {
     currencies: { ...state.currencies, pysanky: pysanky + gain },
     stats: { ...state.stats, pysankyEarned: pysankyEarned + gain },
   };
-}
-
-/**
- * The pysanky of play (`n` as rolled: a raid's loot, the stork, the news) × the holiday's (Koliada ×2, Q1) at `at` —
- * the action's time `lastSeen`, or the start of the ad it was offered with. Purchases, «Дарунок», the calendar and the daily/weekly quests pay through
- * `earnPysanky` as written (review M6-04 a). The pysanky granted.
- */
-export function playPysanky(state: GameState, n: number, at = state.time.lastSeen): number {
-  return Math.floor(n * holidayMultAt(state, at, 'pysankyMult'));
 }
 
 /** Credits `reward` to `state` now. */

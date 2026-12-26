@@ -1,4 +1,4 @@
-// The culture icons 16×16 (plan M4-10): the 12 nodes and 2 branches of the culture tree (src/content/culture.ts).
+// The culture icons 16×16 (plan M4-10): the 14 nodes and 2 branches of the culture tree (src/content/culture.ts).
 // Drawn like the UI icons (`../../ui/icon`: the same outline, top-left light, ≤ 16 colours / 4 ramps) but packed in a
 // DOM-only `culture` atlas of their own: growing `ui` changed how Chrome rasterised the HUD's icons (loot, M3-12), and
 // Pixi loads only the world atlases. Each icon is a pixel grid, every px shaded by hand (flat); `Icon.finish` adds the
@@ -19,6 +19,8 @@ export const CULTURE_ICONS = [
   'customs-obzhynky',
   'customs-kupala',
   'customs-didukh',
+  'music-koliadky',
+  'music-troisti',
   'music',
   'customs',
 ] as const;
@@ -524,6 +526,83 @@ function didukh(i: Icon): void {
 }
 
 /**
+ * Колядки: the carollers' звізда — a gold star of eight thin points (the four straight ones long) round a crimson heart,
+ * carried on a pole with two ribbons.
+ */
+function koliadky(i: Icon): void {
+  paint(
+    i,
+    [
+      '................',
+      '.......Y........',
+      '.......Y........',
+      '...Y..YYy..y....',
+      '....Y.YYy.y.....',
+      '.....YRRRy......',
+      '.YYYYYRZRyyyyy..',
+      '.....yRRRo......',
+      '....y.yyo.o.....',
+      '...y..yyo..o....',
+      '.....C.o.c......',
+      '.....C.w.c......',
+      '....C..w..c.....',
+      '.......w........',
+      '.......w........',
+      '................',
+    ],
+    {
+      Z: ['gold', 5],
+      Y: ['gold', 5],
+      y: ['gold', 4],
+      o: ['gold', 3],
+      R: ['crimson', 4],
+      C: ['crimson', 4],
+      c: ['crimson', 3],
+      w: ['wood', 4],
+    },
+  );
+}
+
+/**
+ * Троїсті музики: the fiddle (a waisted body under a dark fingerboard, two sound holes, a scroll) in front of the
+ * бубон — a pale skin in a wooden hoop with brass jingles: the trio's voice and its beat.
+ */
+function troisti(i: Icon): void {
+  paint(
+    i,
+    [
+      '................',
+      '...bb...........',
+      '...bdb..........',
+      '....d...bbbbb...',
+      '....d..bPPPPPbb.',
+      '....d.gPPPPPPPpg',
+      '....d.bPPPPPPppb',
+      '..ddeeb.PPPPpppb',
+      '.ddexeeb.PPppppb',
+      '.ddexeeb.Ppppqqg',
+      '..dexeb.Ppppqqb.',
+      '.ddxexeb.bqqqbb.',
+      '.ddeeeeb..bbbb..',
+      '.ddebeeb........',
+      '..ddeeb.........',
+      '................',
+    ],
+    {
+      a: ['wood', 2],
+      b: ['wood', 2],
+      d: ['wood', 5],
+      e: ['wood', 4],
+      x: ['ink', 2],
+      P: ['plaster', 6],
+      p: ['plaster', 5],
+      q: ['plaster', 4],
+      g: ['gold', 4],
+    },
+  );
+}
+
+/**
  * Музика (branch): a сопілка (folk flute) on the slant — a 2-px body under a pale rim (top left), four dark finger
  * holes, the pale window by the mouthpiece, a crimson ribbon tied at its foot with a bent tail.
  */
@@ -598,6 +677,8 @@ const DRAW: Readonly<Record<CultureIconId, (i: Icon) => void>> = {
   'customs-obzhynky': obzhynky,
   'customs-kupala': kupala,
   'customs-didukh': didukh,
+  'music-koliadky': koliadky,
+  'music-troisti': troisti,
   music,
   customs,
 };

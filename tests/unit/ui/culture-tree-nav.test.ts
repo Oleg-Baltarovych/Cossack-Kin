@@ -8,7 +8,7 @@ const walk = (from: Parameters<typeof treeStep>[1], ...keys: TreeKey[]) =>
   keys.reduce((at, k) => treeStep(TREE_CELLS, at, k), from);
 
 describe('culture tree keyboard steps (M4-13)', () => {
-  it('lays both branches out: root, two, two, top — the second branch under the first', () => {
+  it('lays both branches out: root, two, two, top, «Музика» a pair past it — the second branch under the first', () => {
     expect(TREE_CELLS.map((c) => [c.id, c.row, c.col])).toEqual([
       ['music.dumy', 0, null],
       ['music.maidan', 1, 0],
@@ -16,12 +16,14 @@ describe('culture tree keyboard steps (M4-13)', () => {
       ['music.bandura', 2, 0],
       ['music.lirnyky', 2, 1],
       ['music.great', 3, null],
-      ['customs.vechornytsi', 4, null],
-      ['customs.toloka', 5, 0],
-      ['customs.hostyna', 5, 1],
-      ['customs.obzhynky', 6, 0],
-      ['customs.kupala', 6, 1],
-      ['customs.didukh', 7, null],
+      ['music.koliadky', 4, 0],
+      ['music.troisti', 4, 1],
+      ['customs.vechornytsi', 5, null],
+      ['customs.toloka', 6, 0],
+      ['customs.hostyna', 6, 1],
+      ['customs.obzhynky', 7, 0],
+      ['customs.kupala', 7, 1],
+      ['customs.didukh', 8, null],
     ]);
   });
 
@@ -29,7 +31,9 @@ describe('culture tree keyboard steps (M4-13)', () => {
     expect(walk('music.dumy', 'ArrowDown')).toBe('music.maidan');
     expect(walk('music.campaign', 'ArrowDown')).toBe('music.lirnyky');
     expect(walk('music.lirnyky', 'ArrowDown')).toBe('music.great');
-    expect(walk('music.great', 'ArrowDown')).toBe('customs.vechornytsi');
+    expect(walk('music.great', 'ArrowDown')).toBe('music.koliadky');
+    expect(walk('music.koliadky', 'ArrowDown')).toBe('customs.vechornytsi');
+    expect(walk('music.troisti', 'ArrowDown')).toBe('customs.vechornytsi');
     expect(walk('customs.didukh', 'ArrowDown')).toBe('customs.didukh');
     expect(walk('music.maidan', 'ArrowDown')).toBe('music.bandura');
     expect(walk('customs.hostyna', 'ArrowDown')).toBe('customs.kupala');
@@ -41,7 +45,9 @@ describe('culture tree keyboard steps (M4-13)', () => {
   });
 
   it('up mirrors down; left and right stay in the row', () => {
-    expect(walk('customs.vechornytsi', 'ArrowUp')).toBe('music.great');
+    expect(walk('customs.vechornytsi', 'ArrowUp')).toBe('music.koliadky');
+    expect(walk('music.troisti', 'ArrowUp')).toBe('music.great');
+    expect(walk('music.koliadky', 'ArrowRight')).toBe('music.troisti');
     expect(walk('music.great', 'ArrowUp')).toBe('music.bandura');
     expect(walk('music.lirnyky', 'ArrowUp')).toBe('music.campaign');
     expect(walk('music.maidan', 'ArrowUp')).toBe('music.dumy');

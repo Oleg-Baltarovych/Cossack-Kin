@@ -29,6 +29,9 @@ const LAZY_REDUCERS = [
   'src/content/news.ts',
   'src/core/systems/season.ts',
   'src/content/season.ts',
+  // M6-10: the pysanky of play read the season («Колядки»); the tree's icons are the lazy tab's.
+  'src/core/systems/play-pysanky.ts',
+  'src/ui/cultureIcons.ts',
   'src/core/action-groups.ts',
   // The «Край» tab's views import both reducer modules (M5-09).
   'src/core/kray-selectors.ts',

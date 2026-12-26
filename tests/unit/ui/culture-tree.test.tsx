@@ -66,12 +66,15 @@ const reason = (b: HTMLElement): string | null | undefined =>
 afterEach(cleanup);
 
 describe('culture tree (M4-13)', () => {
-  it('both branches whole: six nodes each, root → 2 → 2 → top, each with its ranks and state in its label', async () => {
+  it('both branches whole: root → 2 → 2 → top, «Музика» two more past it, each with its ranks and state in its label', async () => {
     const s = culture();
     const panel = await openCulture(createStore(s));
-    for (const name of ['Музика', 'Звичаї']) {
+    for (const [name, nodes] of [
+      ['Музика', 8],
+      ['Звичаї', 6],
+    ] as const) {
       const group = within(panel).getByRole('group', { name });
-      expect(within(group).getAllByRole('button')).toHaveLength(6);
+      expect(within(group).getAllByRole('button')).toHaveLength(nodes);
     }
     const learnable = nodeOf(s, (n) => n.blocked === null);
     expect(button(panel, learnable.id).getAttribute('aria-label')).toMatch(/: ранг 0 з \d+, можна вивчити$/);
@@ -129,6 +132,21 @@ describe('culture tree (M4-13)', () => {
     const panel = await openCulture(createStore(culture()));
     fireEvent.click(button(panel, 'music.bandura'));
     expect(card().textContent).toContain('Бандура — багатострунний щипковий інструмент');
+  });
+
+  it('«Колядки»: the card says when the bonus works, before and at the max; its lock names «Велика дума» (M6-10)', async () => {
+    const months = /взимку \(грудень–лютий\)/u;
+    const panel = await openCulture(createStore(culture()));
+    fireEvent.click(button(panel, 'music.koliadky'));
+    expect(within(card()).getByRole('listitem').textContent).toMatch(months);
+    expect(reason(within(card()).getByRole('button', { name: /^Вивчити/ }))).toBe('Спершу вивчіть «Велика дума»');
+    cleanup();
+    const s = culture();
+    const full = { ...s, culture: { ...s.culture, 'music.great': 1, 'music.koliadky': 3 } };
+    const again = await openCulture(createStore(full));
+    fireEvent.click(button(again, 'music.koliadky'));
+    expect(within(card()).getByRole('listitem').textContent).toMatch(/^\+30\s% писанок/u);
+    expect(within(card()).getByRole('listitem').textContent).toMatch(months);
   });
 
   it('×10 on the shared picker: a node still learns one rank a press', async () => {

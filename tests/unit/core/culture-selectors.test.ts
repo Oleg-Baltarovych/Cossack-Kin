@@ -159,7 +159,14 @@ const amountNum = (a: EffectAmount, which: 'now' | 'after'): number => {
 };
 
 /** The kinds whose absolute number is the percent itself (no own quantity on a card). */
-const RELATIVE_ONLY: ReadonlySet<EffectKind> = new Set(['loot', 'relicChance', 'cost', 'cultureCost']);
+const RELATIVE_ONLY: ReadonlySet<EffectKind> = new Set([
+  'loot',
+  'relicChance',
+  'cost',
+  'cultureCost',
+  'pysankyMult',
+  'fairMult',
+]);
 
 describe('effectPercent (M4-07): half-percent steps, floored', () => {
   it('hero and defence shares keep their half percent; whole shares as wholePercent', () => {
@@ -178,7 +185,9 @@ describe('effectPercent (M4-07): half-percent steps, floored', () => {
 describe('preview = the state after the real action (M4-07, П4)', () => {
   it.each(EFFECT_KINDS.map((k) => [k] as const))('%s', (kind) => {
     const o = ownerOf(kind);
-    const s = late({ culture: RANK1, heroes: Object.fromEntries(HERO_IDS.map((id) => [id, 2])) });
+    // With the tops learned: the nodes past a top (M6-10) can be bought too.
+    const culture = { ...RANK1, 'music.great': 1, 'customs.didukh': 1 };
+    const s = late({ culture, heroes: Object.fromEntries(HERO_IDS.map((id) => [id, 2])) });
     const before = previewOf(s, o, kind);
     const r = applyAny(s, actionOf(o), s.time.lastSeen);
     expect(r.events.some((e) => e.type === 'ActionRejected')).toBe(false);

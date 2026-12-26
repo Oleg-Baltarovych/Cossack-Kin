@@ -1,4 +1,4 @@
-// Culture icons (plan M4-10): the 12 nodes and 2 branches of the culture tree, 16×16 in 18×18 frames in their own
+// Culture icons (plan M4-10): the 14 nodes and 2 branches of the culture tree, 16×16 in 18×18 frames in their own
 // DOM-only `culture` atlas (the `ui` sheet does not grow, like `loot`); drawn like the UI icons (binary alpha, ≤ 16
 // colours and ≤ 4 ramps, an ink outline). Every node and branch of the content has its frame, and the DOM knows the ids.
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,8 @@ import culture, { CULTURE_ICONS } from '../../../assets-src/gen/culture/icon/ind
 import { ICON_FRAME } from '../../../assets-src/gen/ui/icon/index.ts';
 import { loadPalette } from '../../../assets-src/gen/lib/palette.ts';
 import { CULTURE_BRANCH_IDS, CULTURE_NODES } from '../../../src/content/culture.ts';
-import { CULTURE_ICON, CULTURE_ICON_IDS, parseIconAtlas } from '../../../src/ui/icons.ts';
+import { CULTURE_ICON } from '../../../src/ui/cultureIcons.ts';
+import { CULTURE_ICON_IDS, parseIconAtlas } from '../../../src/ui/icons.ts';
 import { WORLD_ATLASES } from '../../../src/render/atlases.ts';
 import { renderGenerator } from '../../../tools/lib/sprites/atlas.ts';
 import { colorStats } from '../../../tools/lib/sprites/contact-sheet.ts';

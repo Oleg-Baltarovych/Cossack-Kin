@@ -18,10 +18,12 @@ export const EFFECT_KINDS = [
   'cost',
   'cultureCost',
   'raidTime',
+  'pysankyMult',
+  'fairMult',
 ] as const;
 export type EffectKind = (typeof EFFECT_KINDS)[number];
 
-/** The scalar `Modifiers` fields an effect can name (core checks them against `keyof Modifiers`, M4-03). */
+/** The scalar `Modifiers` fields an effect can name (core uses them as `ScalarField`: a renamed field fails to compile). */
 export type EffectField =
   | 'incomeMult'
   | 'gloryMult'
@@ -33,7 +35,9 @@ export type EffectField =
   | 'gloryCapSec'
   | 'costMult'
   | 'cultureCostMult'
-  | 'raidTimeMult';
+  | 'raidTimeMult'
+  | 'pysankyMult'
+  | 'fairMult';
 
 export type EffectTarget =
   /** One scalar field. `costMult` prices buildings and hires alike, so `cost` lowers both through that one field. */
@@ -55,6 +59,8 @@ export const EFFECT_TARGETS: Readonly<Record<EffectKind, EffectTarget>> = {
   cost: { to: 'field', field: 'costMult' },
   cultureCost: { to: 'field', field: 'cultureCostMult' },
   raidTime: { to: 'field', field: 'raidTimeMult' },
+  pysankyMult: { to: 'field', field: 'pysankyMult' },
+  fairMult: { to: 'field', field: 'fairMult' },
 };
 
 /** Always positive: a reducing kind (`EFFECT_FLOORS`) subtracts its share, every other kind adds it. */

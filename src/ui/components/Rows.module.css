@@ -454,6 +454,11 @@
   min-width: min-content;
 }
 
+/* Who raises the fair's × («+15 % · Троїсті музики», M6-10): a line like the note, spaced by the row's gap alone. */
+.fair > p {
+  margin: 0;
+}
+
 .fairNote {
   flex: 1 1 100%;
   color: var(--ui-calm);

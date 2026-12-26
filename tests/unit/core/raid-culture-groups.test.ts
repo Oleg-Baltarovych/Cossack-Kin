@@ -34,12 +34,15 @@ const digest = (r: ActionResult): string =>
 
 const SLOTS = Array.from({ length: RAIDS.maxSlots + 1 }, (_, slot) => slot);
 
+/** The nodes of the recording (M4): ids are append-only, a later node (M6-10) has no digest of the old `applyAction`. */
+const RECORDED_NODES = CULTURE_NODE_IDS.slice(0, 12);
+
 const ACTIONS: readonly Action[] = [
   ...SLOTS.flatMap((slot) => RAID_TIER_IDS.map((tier): Action => ({ type: 'startRaid', slot, tier }))),
   ...SLOTS.map((slot): Action => ({ type: 'claimRaid', slot })),
   ...SLOTS.map((slot): Action => ({ type: 'claimRaid', slot, again: true })),
   { type: 'claimAllRaids' },
-  ...CULTURE_NODE_IDS.map((id): Action => ({ type: 'buyCulture', id })),
+  ...RECORDED_NODES.map((id): Action => ({ type: 'buyCulture', id })),
   ...HERO_IDS.flatMap((id) => BUY_MODES.map((mode): Action => ({ type: 'levelHero', id, mode }))),
 ];
 

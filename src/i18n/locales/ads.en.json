@@ -18,10 +18,10 @@
     "one": "Collect all ×2 · {count} squad",
     "other": "Collect all ×2 · {count} squads"
   },
-  "ui.ads.fair.on": "Fair day: income ×2 for {time} more",
-  "ui.ads.fair.off": "Fair day: income ×2 for {time}",
+  "ui.ads.fair.on": "Fair day: income ×{mult} for {time} more",
+  "ui.ads.fair.off": "Fair day: income ×{mult} for {time}",
   "ui.ads.fair.more": "+{time}",
-  "ui.ads.fair.what": "a fair day, income ×2 for {time}",
+  "ui.ads.fair.what": "a fair day, income ×{mult} for {time}",
   "ui.ads.reroll": "Swap",
   "ui.ads.reroll.what": "another task instead of «{title}»",
   "ui.ads.calendar.what": "double today's reward",

@@ -28,11 +28,13 @@ import {
 import { ADS } from '../../content/monetization.ts';
 import type { GameEvent } from '../../core/events.ts';
 import type { GameState } from '../../core/state.ts';
+import { fairDayMult } from '../../core/modifiers.ts';
 import { countdownShown, formatCountdown } from '../../i18n/index.ts';
 import { useAdPreview, usePlace, type Place } from '../adPlace.ts';
 import { grantedText } from '../rewards.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
+import { SourceLines } from './SourceLines.tsx';
 import a11y from '../a11y.module.css';
 import raids from './Raids.module.css';
 import ret from './ReturnModal.module.css';
@@ -272,27 +274,32 @@ function ReturnDouble({ onInstant }: { readonly onInstant: (on: boolean) => void
 const selectFairLeft = (s: GameState): number =>
   countdownShown(Math.max(0, (s.boosts.fairUntil - s.time.lastSeen) / MS_PER_SEC));
 
+const selectFairMult = (s: GameState): number => fairDayMult(s);
+
 function FairLine() {
   const text = useText();
   const place = usePlace('fair');
   const left = useGame(useCallback(selectFairLeft, []));
   const add = text.dur(ADS.placements.fair.reward.fairSec);
+  // What the fair is worth to this player: «Троїсті музики» raises it (M6-10), and the line under it says who does.
+  const mult = text.num(useGame(selectFairMult));
   if (left === 0 && place.state.kind === 'hidden' && !place.failed) return null;
   return (
     <div className={rows.fair} data-fair="">
       <span>
         {left > 0
-          ? text.t('ui.ads.fair.on', { time: formatCountdown(text.lang, left) })
-          : text.t('ui.ads.fair.off', { time: add })}
+          ? text.t('ui.ads.fair.on', { mult, time: formatCountdown(text.lang, left) })
+          : text.t('ui.ads.fair.off', { mult, time: add })}
       </span>
       <AdScope>
         <AdButton
           place={place}
           words={text.t('ui.ads.fair.more', { time: add })}
-          what={text.t('ui.ads.fair.what', { time: add })}
+          what={text.t('ui.ads.fair.what', { mult, time: add })}
           className={[raids.button, raids.second].join(' ')}
           noteClass={rows.fairNote}
         />
+        <SourceLines field="fairMult" className={rows.fairNote} />
         <AdNote className={rows.fairNote} />
       </AdScope>
     </div>

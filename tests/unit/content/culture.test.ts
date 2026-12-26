@@ -6,12 +6,13 @@ import {
   CULTURE_BRANCHES,
   CULTURE_NODE_IDS,
   CULTURE_NODES,
+  maxRankByLand,
   type CultureNode,
 } from '../../../src/content/culture.ts';
-import { OFFLINE } from '../../../src/content/economy.ts';
+import { FAIR_INCOME_MULT, OFFLINE } from '../../../src/content/economy.ts';
 import { EFFECT_FLOORS, EFFECT_KINDS, EFFECT_TARGETS, type EffectKind } from '../../../src/content/effects.ts';
 import { HERO_IDS, HEROES } from '../../../src/content/heroes.ts';
-import { landOf, type LandDef } from '../../../src/content/lands.ts';
+import { LANDS, landOf, type LandDef } from '../../../src/content/lands.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { RELIC_DEFS } from '../../../src/content/relics.ts';
 import { STORY_BEATS } from '../../../src/content/story.ts';
@@ -20,6 +21,8 @@ const locale = (lang: 'uk' | 'en'): Readonly<Record<string, unknown>> => allStri
 
 const unique = (ids: readonly string[]): boolean => new Set(ids).size === ids.length;
 const nodesOf = (branch: string): CultureNode[] => CULTURE_NODES.filter((n) => n.branch === branch);
+/** The row of the branch's top: the crown of the tree as M4 built it; a grown branch goes on below it (M6-10). */
+const TOP_ROW = 4;
 const rowOf = (branch: string, row: number): CultureNode[] => nodesOf(branch).filter((n) => n.row === row);
 
 /**
@@ -67,7 +70,7 @@ describe('culture nodes (M4-02, plan §3, SPEC §3.5)', () => {
     for (const n of CULTURE_NODES) expect(n.id.startsWith(`${n.branch}.`), n.id).toBe(true);
   });
 
-  it('each branch: at least 6 nodes (SPEC §3.5 «6–8»), one root in row 1, a single top in its last row', () => {
+  it('each branch: at least 6 nodes (SPEC §3.5 «6–8»), one root in row 1, a single top in row 4; past it, pairs that need it', () => {
     for (const branch of CULTURE_BRANCH_IDS) {
       const nodes = nodesOf(branch);
       const last = Math.max(...nodes.map((n) => n.row));
@@ -76,10 +79,47 @@ describe('culture nodes (M4-02, plan §3, SPEC §3.5)', () => {
         rowOf(branch, 1).map((n) => n.requires),
         branch,
       ).toEqual([{ kind: 'root' }]);
-      expect(rowOf(branch, last).length, branch).toBe(1);
-      // No gaps: every row between the root and the top has a node.
+      expect(last, branch).toBeGreaterThanOrEqual(TOP_ROW);
+      expect(rowOf(branch, TOP_ROW).length, branch).toBe(1);
+      for (let row = TOP_ROW + 1; row <= last; row += 1) expect(rowOf(branch, row).length, branch).toBe(2);
+      // No gaps: every row from the root to the last has a node.
       for (let row = 1; row <= last; row += 1)
         expect(rowOf(branch, row).length, `${branch} ${String(row)}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('M6-10: «Колядки» and «Троїсті музики» are appended to «Музика» — the shipped ids keep their places', () => {
+    expect(CULTURE_NODE_IDS.slice(0, 12)).toEqual([
+      'music.dumy',
+      'music.maidan',
+      'music.campaign',
+      'music.bandura',
+      'music.lirnyky',
+      'music.great',
+      'customs.vechornytsi',
+      'customs.toloka',
+      'customs.hostyna',
+      'customs.obzhynky',
+      'customs.kupala',
+      'customs.didukh',
+    ]);
+    expect(rowOf('music', TOP_ROW + 1).map((n) => [n.id, n.effects.map((e) => e.kind)])).toEqual([
+      ['music.koliadky', ['pysankyMult']],
+      ['music.troisti', ['fairMult']],
+    ]);
+    // Q3 of M4: the season and the fair they waited for are the only sources of their fields.
+    expect(maxSum('pysankyMult')).toBeGreaterThan(0);
+    expect(maxSum('fairMult')).toBeGreaterThan(0);
+  });
+
+  it('the learned share of the fair stays small in every land: the fair day never triples income', () => {
+    for (const { id: land } of LANDS) {
+      const share = CULTURE_NODES.reduce(
+        (sum, n) =>
+          sum + n.effects.reduce((a, e) => a + (e.kind === 'fairMult' ? e.perRank : 0), 0) * maxRankByLand(n, land),
+        0,
+      );
+      expect(FAIR_INCOME_MULT * (1 + share), land).toBeLessThan(3);
     }
   });
 
@@ -97,8 +137,7 @@ describe('culture nodes (M4-02, plan §3, SPEC §3.5)', () => {
         expect(m?.branch, `${n.id} → ${id}`).toBe(n.branch);
         expect(m?.row, `${n.id} → ${id}`).toBe(n.row - 1);
       }
-      const last = Math.max(...nodesOf(n.branch).map((m) => m.row));
-      if (n.row === last) {
+      if (n.row === TOP_ROW) {
         expect(r.kind, n.id).toBe('allOf');
         expect([...r.ids].sort(), n.id).toEqual(
           rowOf(n.branch, n.row - 1)
