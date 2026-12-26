@@ -4,6 +4,7 @@
 // weather, the stork's timetable, the deal, the seasons) live in `content/meta-time.ts` (M6-07): a module the start
 // imports goes into the start chunk with every export a lazy chunk uses, so these rows stay out of it. Every number is
 // a first pass («гіпотеза») for the M6-11 bot.
+import { VISITOR_LASTING, type LastingBuff } from './meta-time.ts';
 import type { Reward } from './rewards.ts';
 import type { VisitorId } from './visitors.ts';
 
@@ -29,9 +30,25 @@ export const STORK = {
   adWindowSec: 60,
 } as const;
 
-// ── Visitor buffs (SPEC §2.6, Q6): `content/meta-time.ts` (M6-08: the start folds the running buff) ───────────────
+// ── Visitor buffs (SPEC §2.6, Q6; the lasting ones in `content/meta-time.ts`: the start folds the running buff) ─────
 
-export { VISITOR_BUFFS, type VisitorBuff } from './meta-time.ts';
+/**
+ * What a visitor's tap gives: a buff of `durationSec` (`VISITOR_LASTING`), or at once some minutes of steady income
+ * (the chumak).
+ */
+export type VisitorBuff =
+  | LastingBuff
+  /** At once: a reward (minutes of steady income), no buff. */
+  | { readonly kind: 'now'; readonly reward: Extract<Reward, { readonly kind: 'incomeMinutes' }> };
+
+export const VISITOR_BUFFS = {
+  /** How long a buff lasts (30 min). */
+  durationSec: 1800,
+  buffs: { ...VISITOR_LASTING, chumak: { kind: 'now', reward: { kind: 'incomeMinutes', minutes: 10 } } },
+} as const satisfies {
+  readonly durationSec: number;
+  readonly buffs: { readonly [V in VisitorId]: VisitorBuff };
+};
 
 // ── News rewards (SPEC §2.6, Q5) ────────────────────────────────────────────────────────────────────────────────────
 

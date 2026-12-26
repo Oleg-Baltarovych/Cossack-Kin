@@ -5,8 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { CULTURE_NODES } from '../../../src/content/culture.ts';
 import { ADS } from '../../../src/content/monetization.ts';
-import { STORK } from '../../../src/content/meta.ts';
-import { TEMPORARY_MAX, VISITOR_BUFFS } from '../../../src/content/meta-time.ts';
+import { STORK, VISITOR_BUFFS } from '../../../src/content/meta.ts';
+import { TEMPORARY_MAX } from '../../../src/content/meta-time.ts';
 import { DAILY } from '../../../src/content/quests.ts';
 import { VISITOR_SCHEDULE, type VisitorId } from '../../../src/content/visitors.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';

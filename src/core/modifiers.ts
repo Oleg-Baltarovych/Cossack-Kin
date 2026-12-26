@@ -26,12 +26,12 @@ import { LEGACY_NODES, type LegacyNodeId } from '../content/legacy-tree.ts';
 import {
   DEAL,
   TEMPORARY_MAX,
-  VISITOR_BUFFS,
+  VISITOR_LASTING,
   WEATHER,
   WEATHER_IDS,
+  type LastingBuff,
   type WeatherEffect,
   type WeatherEffects,
-  type VisitorBuff,
   type WeatherId,
 } from '../content/meta-time.ts';
 import { PRESTIGE } from '../content/prestige.ts';
@@ -42,7 +42,7 @@ import { landOf, type BuildingId, type FarmEffect, type LandDef, type VillageId 
 import type { Big } from './big.ts';
 import { cost, incomeRate } from './economy.ts';
 import { levelOf, type LandVillage } from './levels.ts';
-import type { GameState } from './state.ts';
+import type { GameState, VisitorBoost } from './state.ts';
 import { dealAt, holidayAt, weatherAt } from './systems/meta-time.ts';
 import { isWindLand, windLookAt } from './systems/village-mechanics/wind.ts';
 
@@ -74,10 +74,11 @@ export interface Modifiers {
    */
   readonly raidTimeMult: number;
   /**
-   * The korobeinyk's buff (M6-08): the building whose next level is the land's cheapest pays `mult` × its price, on top
-   * of `costMult` (`costMultOf`); null without it. Time-varying: `collectModifiers` only.
+   * The korobeinyk's buff (M6-08): the building whose next level is the land's cheapest pays `mult` × the whole
+   * purchase, on top of `costMult` (`costMultOf`); null without the buff, `id` null when every building is maxed.
+   * Time-varying: `collectModifiers` only.
    */
-  readonly cheapCut: { readonly id: BuildingId; readonly mult: number } | null;
+  readonly cheapCut: { readonly id: BuildingId | null; readonly mult: number } | null;
 }
 
 /** The scalar `Modifiers` fields (every one but the per-building `buildingMult` and `cheapCut`). */
@@ -440,10 +441,13 @@ export function holidayMultAt(state: GameState, now: number, kind: 'gloryMult' |
   return e !== null && e.kind === kind ? e.mult : 1;
 }
 
+/** The lasting buffs by visitor (the chumak leaves none). */
+const LASTING: Readonly<Partial<Record<VisitorBoost['id'], LastingBuff>>> = VISITOR_LASTING;
+
 /** The visitor buff running at `now` (M6-08: until `boosts.visitor.until`), or null. */
-function visitorBuffAt(state: Pick<GameState, 'boosts'>, now: number): VisitorBuff | null {
+function visitorBuffAt(state: Pick<GameState, 'boosts'>, now: number): LastingBuff | null {
   const v = state.boosts.visitor;
-  return v !== null && now < v.until ? VISITOR_BUFFS.buffs[v.id] : null;
+  return v !== null && now < v.until ? (LASTING[v.id] ?? null) : null;
 }
 
 /**
@@ -493,14 +497,13 @@ export function collectModifiers(state: GameState, now: number): Modifiers {
   for (const id of land.buildingIds)
     buildingMult[id] = buildingMultOf(mods, id) * weatherMultOn(land, weather, id) * (id === deal ? DEAL.mult : 1);
   const b = visitorBuffAt(state, now);
-  const cheap = b?.kind === 'cheapestCost' ? cheapestBuilding(state) : null;
   return {
     ...mods,
     incomeMult: mods.incomeMult * fairMultAt(state, now) * visitorMultAt(state, now, 'incomeMult'),
     gloryMult: mods.gloryMult * holidayMultAt(state, now, 'gloryMult') * visitorMultAt(state, now, 'gloryMult'),
     cultureCostMult: mods.cultureCostMult * visitorMultAt(state, now, 'cultureCostMult'),
     buildingMult,
-    cheapCut: b?.kind === 'cheapestCost' && cheap !== null ? { id: cheap, mult: 1 - b.cut } : null,
+    cheapCut: b?.kind === 'cheapestCost' ? { id: cheapestBuilding(state), mult: 1 - b.cut } : null,
   };
 }
 

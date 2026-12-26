@@ -9,8 +9,7 @@
 //   visitor  one tap a visit, only a visit render can show (`visibleVisit`: the visitors' hours in the player's zone);
 //            a buff of `VISITOR_BUFFS.durationSec` from the tap replaces the running one (buffs never stack, M6-06
 //            review); the chumak pays his minutes of steady income at once and leaves the running buff alone.
-import { STORK } from '../../content/meta.ts';
-import { VISITOR_BUFFS } from '../../content/meta-time.ts';
+import { STORK, VISITOR_BUFFS } from '../../content/meta.ts';
 import { applyWith, type ActionResult, type MetaAction } from '../actions.ts';
 import type { GameEvent, RejectReason } from '../events.ts';
 import { hashUnit } from '../rng.ts';

@@ -104,8 +104,8 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
   if (fairEnds) events.push({ type: 'FairEnded', at: fairUntil });
   // The visitor buff (M6-08) ends at its `until`: a cut of the rates too.
   const v = state.boosts.visitor;
-  const buffEnd = v !== null && v.until > from && v.until <= now ? v.until : null;
-  if (v !== null && buffEnd !== null) events.push({ type: 'VisitorBuffEnded', at: buffEnd, id: v.id });
+  const buffEnds = v !== null && v.until > from && v.until <= now ? v : null;
+  if (buffEnds) events.push({ type: 'VisitorBuffEnded', at: buffEnds.until, id: buffEnds.id });
   // Stable: the wind (or the water) first on a tie, as before.
   events.sort((x, y) => x.at - y.at);
   const segments = [
@@ -113,7 +113,7 @@ export function integrate(state: GameState, now: number): { state: GameState; ev
     ...weather,
     ...dayChanges(from, now, state.settings.tzOffsetMin),
     ...(fairEnds ? [fairUntil] : []),
-    ...(buffEnd === null ? [] : [buffEnd]),
+    ...(buffEnds ? [buffEnds.until] : []),
   ].sort((x, y) => x - y);
   let ducats = Big.ZERO;
   let glory = Big.ZERO;
