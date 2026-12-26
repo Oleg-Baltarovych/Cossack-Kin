@@ -4,6 +4,7 @@
 // are arbitrary constants that separate the hash streams of one seed. Every number is a first pass («гіпотеза») for
 // the M6-11 bot.
 import type { BuildingIdOf, VillageId } from './lands.ts';
+import type { VisitorId } from './visitors.ts';
 
 /** The weather of a slot (SPEC §2.6, Q3): a thunderstorm is a render variant of rain, winter rain is drawn as snow. */
 export type WeatherId = 'clear' | 'rain' | 'fog';
@@ -74,3 +75,30 @@ export const SEASON_OF_MONTH = [
   'autumn',
   'winter',
 ] as const satisfies readonly Season[];
+
+// ── Visitor buffs (SPEC §2.6, Q6; M6-08: the start folds the running buff, `collectModifiers`) ───────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A buff a visitor's tap leaves for `VISITOR_BUFFS.durationSec` (meta.ts; one a visit, «▶ ×2 тривалість» once a
+ * visit, SPEC §4.3). All small, all temporary — never a lasting ×N.
+ */
+export type LastingBuff =
+  /** Glory gain × `mult`. */
+  | { readonly kind: 'glory'; readonly mult: number }
+  /** Steady income × `mult`. */
+  | { readonly kind: 'income'; readonly mult: number }
+  /** Culture rank prices × (1 − `cut`). */
+  | { readonly kind: 'cultureCost'; readonly cut: number }
+  /** The whole purchase of the land's cheapest building (×1/×10/×25/MAX) × (1 − `cut`) (owner, 2026-12-24). */
+  | { readonly kind: 'cheapestCost'; readonly cut: number };
+
+/**
+ * The buffs that last, the part of `VISITOR_BUFFS` the start folds (`collectModifiers`); the chumak's instant reward
+ * and the length live in meta.ts (review M6-08: the start carries only what it reads).
+ */
+export const VISITOR_LASTING = {
+  kobzar: { kind: 'glory', mult: 1.25 },
+  lirnyk: { kind: 'cultureCost', cut: 0.1 },
+  korobeinyk: { kind: 'cheapestCost', cut: 0.2 },
+  hanchar: { kind: 'income', mult: 1.1 },
+} as const satisfies { readonly [V in VisitorId]?: LastingBuff };

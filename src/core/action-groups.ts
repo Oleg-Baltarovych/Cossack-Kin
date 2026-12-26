@@ -7,6 +7,7 @@ import { applyAction, type Action, type ActionResult } from './actions.ts';
 import { applyAds, type AdRights } from './systems/ads.ts';
 import { applyCulture } from './systems/culture-actions.ts';
 import { applyDaily } from './systems/daily-actions.ts';
+import { applyMeta } from './systems/meta-actions.ts';
 import { applyPrestige } from './systems/prestige.ts';
 import { applyRaids } from './systems/raids-actions.ts';
 import { applyShop } from './systems/shop.ts';
@@ -50,6 +51,9 @@ export function applyAny(state: GameState, action: Action, now: number, rights: 
     case 'grantPurchase':
     case 'setEntitlements':
       return applyShop(state, action, now);
+    case 'catchStork':
+    case 'tapVisitor':
+      return applyMeta(state, action, now);
     default:
       return applyAction(state, action, now);
   }

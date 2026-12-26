@@ -25,7 +25,7 @@ import { advance } from './advance.ts';
 import { Big } from './big.ts';
 import { bulkCost, buyCount, tier, type BuyMode } from './economy.ts';
 import type { GameEvent, RejectReason } from './events.ts';
-import { collectModifiers, farmIncomeRate, sichUnlocked } from './modifiers.ts';
+import { collectModifiers, costMultOf, farmIncomeRate, sichUnlocked } from './modifiers.ts';
 import { levelOf, withLevel } from './levels.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
 import { creditReport } from './offline.ts';
@@ -126,7 +126,18 @@ export type AdProof = 'rewarded' | 'noAds';
  * the other placements take none (the return window's ×2 is the `return` placement).
  */
 export type AdAction =
-  | { readonly type: 'adReward'; readonly placement: AdPlacement; readonly ref?: number; readonly proof: AdProof }
+  | {
+      readonly type: 'adReward';
+      readonly placement: AdPlacement;
+      readonly ref?: number;
+      readonly proof: AdProof;
+      /**
+       * The game time the show began (review M6-08): a placement with a window (the stork, the visitor) judges it then,
+       * so an ad offered inside and finished after still pays. Taken only ≤ the action's time and within
+       * `ADS.showLimitSec` of it; else (or absent) the action's time.
+       */
+      readonly shownAt?: number;
+    }
   /** «Забрати все ×2» (Q14): every returned raid ×2, each counted as a `raidDouble`; «Без реклами» only. */
   | { readonly type: 'claimAllRaidsDouble'; readonly proof: 'noAds' };
 
@@ -159,9 +170,24 @@ export type ShopAction =
   /** The entitlements Play reported now (at start, on «Відновити покупки»): the save's cache. */
   | { readonly type: 'setEntitlements'; readonly noAds: boolean; readonly starter: boolean };
 
+/**
+ * The meta of the world (SPEC §2.6, §3.3; M6-08), reduced by `applyMeta` (systems/meta-actions.ts): a tap on the stork
+ * of `slot` (`storkSlot`), on the visitor of visit slot `slot` (`visitSlot`).
+ */
+export type MetaAction =
+  { readonly type: 'catchStork'; readonly slot: number } | { readonly type: 'tapVisitor'; readonly slot: number };
+
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
 export type Action =
-  CoreAction | RaidAction | CultureAction | PrestigeAction | NetsAction | DailyAction | AdAction | ShopAction;
+  | CoreAction
+  | RaidAction
+  | CultureAction
+  | PrestigeAction
+  | NetsAction
+  | DailyAction
+  | AdAction
+  | ShopAction
+  | MetaAction;
 
 export interface ActionResult {
   readonly state: GameState;
@@ -185,7 +211,9 @@ function buyBuilding(
   const level = levelOf(s.village, b.id);
   if (level >= FARM.levelMax) return 'max';
   const mods = collectModifiers(s, now);
-  const n = buyCount(b, level, s.currencies.ducats, village.scale, FARM.levelMax, a.mode, mods.costMult);
+  // The korobeinyk's cut (M6-08) prices the whole purchase of the cheapest building.
+  const mult = costMultOf(mods, b.id);
+  const n = buyCount(b, level, s.currencies.ducats, village.scale, FARM.levelMax, a.mode, mult);
   if (n === 0) return 'ducats';
   const to = level + n;
   const events: GameEvent[] = [{ type: 'BuildingUpgraded', id: b.id, from: level, to }];
@@ -197,7 +225,7 @@ function buyBuilding(
       ...s,
       currencies: {
         ...s.currencies,
-        ducats: s.currencies.ducats.sub(bulkCost(b, level, n, village.scale, mods.costMult)),
+        ducats: s.currencies.ducats.sub(bulkCost(b, level, n, village.scale, mult)),
       },
       village: withLevel(s.village, b.id, to),
       stats: {

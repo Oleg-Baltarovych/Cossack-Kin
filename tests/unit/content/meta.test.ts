@@ -15,9 +15,11 @@ import {
   type AchievementDef,
   type AchievementNameKey,
 } from '../../../src/content/meta.ts';
-import { DEAL, WEATHER, WEATHER_IDS, type WeatherEffects } from '../../../src/content/meta-time.ts';
+import { VILLAGER_DAY } from '../../../src/content/agents.ts';
+import { FAIR_INCOME_MULT } from '../../../src/content/economy.ts';
+import { DEAL, TEMPORARY_MAX, WEATHER, WEATHER_IDS, type WeatherEffects } from '../../../src/content/meta-time.ts';
 import { ADS } from '../../../src/content/monetization.ts';
-import { VISITOR_IDS } from '../../../src/content/visitors.ts';
+import { VISITOR_IDS, VISITOR_SCHEDULE } from '../../../src/content/visitors.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 
@@ -197,6 +199,19 @@ describe('visitor buffs and news rewards (Q5, Q6; SPEC §2.6)', () => {
       }
       expect(meta?.uk, id).toHaveProperty([`visitor.${id}.buff`]);
       expect(meta?.en, id).toHaveProperty([`visitor.${id}.buff`]);
+    }
+  });
+
+  it("the visitors keep the villagers' hours (render and core read one day: review M6-08)", () => {
+    expect(VISITOR_SCHEDULE.hours).toEqual({ from: VILLAGER_DAY.from, until: VILLAGER_DAY.until });
+  });
+
+  it("the fair day and every holiday multiplier alone stay within their TEMPORARY_MAX (the visitor clamp's room)", () => {
+    expect(FAIR_INCOME_MULT).toBeLessThanOrEqual(TEMPORARY_MAX.income);
+    for (const id of HOLIDAY_IDS) {
+      const e = HOLIDAYS[id].effect;
+      if (e.kind === 'gloryMult') expect(e.mult, id).toBeLessThanOrEqual(TEMPORARY_MAX.glory);
+      else if (e.kind === 'pysankyMult') expect(e.mult, id).toBeLessThanOrEqual(TEMPORARY_MAX.pysanky);
     }
   });
 

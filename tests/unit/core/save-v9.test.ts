@@ -148,9 +148,11 @@ describe('validateState v9: the gate of ADR 026', () => {
 
   it('visitors.slot: −1 … the visit slot of maxSeen', () => {
     const last = visitSlot(NOW);
-    expect(reason(game({ visitors: { slot: last } }))).toBe('ok');
-    expect(reason(game({ visitors: { slot: last + 1 } }))).toBe('range at visitors.slot');
-    expect(reason(game({ visitors: { slot: -2 } }))).toBe('range at visitors.slot');
+    expect(reason(game({ visitors: { slot: last } }, { visitorBuffs: 1 }))).toBe('ok');
+    // A tapped visit was counted (M6-08: every tap, the chumak's too).
+    expect(reason(game({ visitors: { slot: last } }))).toBe('range at stats.visitorBuffs');
+    expect(reason(game({ visitors: { slot: last + 1 } }, { visitorBuffs: 1 }))).toBe('range at visitors.slot');
+    expect(reason(game({ visitors: { slot: -2 } }, { visitorBuffs: 1 }))).toBe('range at visitors.slot');
     expect(reason(game({ visitors: null }))).toBe('type at visitors');
   });
 

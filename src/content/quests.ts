@@ -45,7 +45,9 @@ export type StatId =
    * v7 (M8-04): storms weathered in any land, all told (SPEC §3.10 «Пережий 5 бур»); land 1's `stormsSurvived` belongs
    * to the land and starts again on a move.
    */
-  | 'storms';
+  | 'storms'
+  /** v9 (M6-08): storks caught, all told (an action only: time catches none). */
+  | 'storks';
 
 /** `stat` grown by `n` since the quest began. */
 export interface CountGoal {
@@ -59,10 +61,11 @@ export type QuestGoal = LevelGoal | CountGoal;
 /**
  * Systems a quest can need that this build may not have: a chore with `requires` is offered only when its system is in
  * `BUILD_SYSTEMS` (and the game can use it now — core `choreSystems`). Raids came with M3 (plan M3-07: «Відправ
- * похід», «Заверши 2 походи»), culture and heroes with M4 (M4-08: a rank to learn / a hero to level), storks with M6.
+ * похід», «Заверши 2 походи»), culture and heroes with M4 (M4-08: a rank to learn / a hero to level), storks with M6
+ * (M6-08: once one is caught).
  */
 export type SystemId = 'raids' | 'culture' | 'heroes' | 'storks';
-export const BUILD_SYSTEMS: readonly SystemId[] = ['raids', 'culture', 'heroes'];
+export const BUILD_SYSTEMS: readonly SystemId[] = ['raids', 'culture', 'heroes', 'storks'];
 
 export const CHAIN_STEP_IDS = [
   'khortytsia.field1',
@@ -379,6 +382,7 @@ export const DAILY_QUEST_IDS = [
   'daily.easterTaps150',
   'daily.easterPurchases30',
   'daily.easterLevels60',
+  'daily.storks2',
 ] as const;
 export type DailyQuestId = (typeof DAILY_QUEST_IDS)[number];
 
@@ -481,6 +485,13 @@ const DAILY_POOL: readonly PoolQuestDef<DailyQuestId>[] = [
     goal: { kind: 'count', stat: 'levelsBought', n: 60 },
     requires: 'easter',
     titleKey: 'quest.daily.easterLevels60.title',
+  },
+  // «Злови лелеку» (SPEC §3.10, M6-08): only once the first stork is caught (`systemReady`).
+  {
+    id: 'daily.storks2',
+    goal: { kind: 'count', stat: 'storks', n: 2 },
+    requires: 'storks',
+    titleKey: 'quest.daily.storks2.title',
   },
 ];
 

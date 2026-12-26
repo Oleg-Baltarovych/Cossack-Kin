@@ -860,7 +860,9 @@ function slotOf(value: unknown, path: string, last: number): { slot: number } {
 /** The v9 ledgers against their counters: each kept trace was counted; a news day only with a news answered. */
 function v9Counters(state: GameState): void {
   const { stats, news } = state;
-  if (state.boosts.visitor !== null && stats.visitorBuffs < 1) fail('range', '$.stats.visitorBuffs');
+  // A buff, or a visit tapped (M6-08: every tap counts, the chumak's too), was counted.
+  if ((state.boosts.visitor !== null || state.visitors.slot >= 0) && stats.visitorBuffs < 1)
+    fail('range', '$.stats.visitorBuffs');
   if (state.stork.slot >= 0 && stats.storks < 1) fail('range', '$.stats.storks');
   if (news.day >= 0 && stats.newsAnswered < 1) fail('range', '$.stats.newsAnswered');
   if (news.n > 0 !== news.day >= 0) fail('range', '$.news.day');
