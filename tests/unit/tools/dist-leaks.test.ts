@@ -428,3 +428,15 @@ describe('two-word __CK_ markers are release checks, not debug leaks', () => {
     expect(audioInStart('let r=new OfflineAudioContext(2,n,48e3)')).toEqual([]);
   });
 });
+
+describe('the web demo page (demo/index.html)', () => {
+  const html = readFileSync('demo/index.html', 'utf8');
+
+  it('keeps its strict CSP and has no inline script or style (check:dist scans only the game under it)', () => {
+    const csp = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)?.[1];
+    expect(csp).toBe(
+      "default-src 'none'; script-src 'self'; style-src 'self'; frame-src 'self'; img-src data:; base-uri 'none'; form-action 'none'",
+    );
+    expect(html).not.toMatch(/<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc=)/i);
+  });
+});

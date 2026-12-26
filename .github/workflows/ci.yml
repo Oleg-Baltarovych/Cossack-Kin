@@ -22,7 +22,8 @@ permissions:
 
 concurrency:
   # event_name: the nightly run must not cancel (or be cancelled by) a push run on main.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  # A push to main has its own group: a docs-only merge must not cancel the run that deploys the code before it.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -281,7 +282,7 @@ jobs:
   demo-build:
     name: Web demo (build)
     needs: [check, e2e, secrets]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Oleg-Baltarovych/Cossack-Kin'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -313,6 +314,9 @@ jobs:
   demo-deploy:
     name: Web demo (deploy)
     needs: demo-build
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
