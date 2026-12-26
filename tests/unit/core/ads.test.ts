@@ -22,7 +22,8 @@ import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState, type Stats } from '../../../src/core/state.ts';
 import { adOffer, adRefs, allRaidsDoubleOffer, applyAds, type AdRights } from '../../../src/core/systems/ads.ts';
 import { rerollPick } from '../../../src/core/systems/daily-actions.ts';
-import { dayAt, questDay } from '../../../src/core/systems/quests.ts';
+import { weekOfDay, weekStartDay } from '../../../src/core/systems/daily.ts';
+import { dayAt, dayStart, questDay } from '../../../src/core/systems/quests.ts';
 import { previewRaid, raidTier, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';
 import { rewardRates } from '../../../src/core/systems/reward.ts';
 import { netBaseDucats } from '../../../src/core/systems/village-mechanics/nets.ts';
@@ -142,6 +143,12 @@ function placements(s: GameState, now: number): readonly (readonly [AdReward, st
   ] as const;
 }
 
+const withAds = (s: GameState, ads: Partial<GameState['ads']>, rewarded: number): GameState => ({
+  ...s,
+  ads: { day: questDay(s), total: 0, at: {}, counts: {}, ...ads },
+  stats: { ...s.stats, adsRewarded: rewarded },
+});
+
 describe('preview = grant on every placement (AC 1)', () => {
   it('the offer of each placement is exactly what the reward grants, then counted', () => {
     const { s, now } = ready();
@@ -250,12 +257,6 @@ describe('«Без реклами»: the proof counts only with the live entitle
 });
 
 describe('caps at their edges (SPEC §4.3)', () => {
-  const withAds = (s: GameState, ads: Partial<GameState['ads']>, rewarded: number): GameState => ({
-    ...s,
-    ads: { day: questDay(s), total: 0, at: {}, counts: {}, ...ads },
-    stats: { ...s.stats, adsRewarded: rewarded },
-  });
-
   it('24 of 25 today → one more; 25 → capped', () => {
     const { s, now } = ready();
     const at24 = withAds(s, { total: 24, counts: { return: 24 } }, 24);
@@ -444,6 +445,64 @@ describe('the return window ×2 (SPEC §3.8, Q16)', () => {
     expect(adOffer(back, 'return', undefined, t, WATCHED)).toEqual({ kind: 'locked', reason: 'locked' });
     const enough = applyOffline(s0, t + RETURN.returnMinAwaySec * SEC).state;
     expect(adOffer(enough, 'return', undefined, enough.time.lastSeen, WATCHED).kind).toBe('ready');
+  });
+});
+
+describe('an ad is not offered on what may be gone before it ends (`ADS.closingSec`)', () => {
+  const closing = ADS.closingSec * SEC;
+  /** `s` moved so that `end` is `left` ms after its last tick. */
+  const before = (s: GameState, end: number, left: number): GameState => advance(s, end - left).state;
+  const nextDay = (s: GameState): number => dayStart(questDay(s) + 1, s.settings.tzOffsetMin);
+
+  it('a raid about to return: hurried up to the margin, then no offer; «Без реклами» (no show) still', () => {
+    const { s } = ready();
+    const back = slotRaid(s, 0).returnAt;
+    const open = before(s, back, closing);
+    expect(adOffer(open, 'raidHurry', 0, back - closing, WATCHED).kind).toBe('ready');
+    const shut = before(s, back, closing - 1);
+    expect(adOffer(shut, 'raidHurry', 0, back - closing + 1, WATCHED)).toEqual({ kind: 'locked', reason: 'locked' });
+    expect(adOffer(shut, 'raidHurry', 0, back - closing + 1, NO_ADS).kind).toBe('ready');
+  });
+
+  it('the margin only hides the offer: a watched ad is paid while its raid is on the road, however long it ran', () => {
+    const { s } = ready();
+    const back = slotRaid(s, 0).returnAt;
+    // Begun in time; tapped just past the margin (the button a tick old); a show past `showLimitSec`; no start given.
+    const tooLong = back - SEC - (ADS.showLimitSec + 60) * SEC;
+    for (const shownAt of [back - closing, back - closing + 50, tooLong, undefined]) {
+      const action = { ...reward('raidHurry', 0), ...(shownAt === undefined ? {} : { shownAt }) };
+      expect(of(run(s, action, back - SEC).events, 'RaidHurried'), String(shownAt)).toHaveLength(1);
+    }
+  });
+
+  it('inside the margin a used-up day still says so', () => {
+    const { s } = ready();
+    const back = slotRaid(s, 0).returnAt;
+    const shut = withAds(before(s, back, closing - 1), { total: ADS.dailyTotal, counts: {} }, ADS.dailyTotal);
+    expect(adOffer(shut, 'raidHurry', 0, back - closing + 1, WATCHED).kind).toBe('capped');
+  });
+
+  it('the day’s places close before midnight, the weekly chest only before the week’s last one', () => {
+    const { s, now } = ready();
+    const end = nextDay(s);
+    const late = before(s, end, closing - 1);
+    const at = end - closing + 1;
+    const i = rerollable(s, now);
+    expect(adOffer(before(s, end, closing), 'calendarDouble', undefined, end - closing, WATCHED).kind).toBe('ready');
+    expect(adOffer(late, 'calendarDouble', undefined, at, WATCHED).kind).toBe('locked');
+    expect(adOffer(late, 'dailyReroll', i, at, WATCHED).kind).toBe('locked');
+    expect(adOffer(late, 'calendarDouble', undefined, at, NO_ADS).kind).toBe('ready');
+    // Not the week's last day yet: the chest stays offered through this midnight.
+    const week = s.quests.weekly.week;
+    expect(weekOfDay(questDay(s) + 1)).toBe(week);
+    expect(adOffer(late, 'weeklyDouble', undefined, at, WATCHED).kind).toBe('ready');
+    const monday = dayStart(weekStartDay(week + 1), s.settings.tzOffsetMin);
+    expect(adOffer(before(s, monday, closing), 'weeklyDouble', undefined, monday - closing, WATCHED).kind).toBe(
+      'ready',
+    );
+    expect(adOffer(before(s, monday, closing - 1), 'weeklyDouble', undefined, monday - closing + 1, WATCHED).kind).toBe(
+      'locked',
+    );
   });
 });
 
