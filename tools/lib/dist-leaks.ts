@@ -270,6 +270,11 @@ export function checkSaveChunks(files: readonly string[], sizeOf: (path: string)
 const attr = (tag: string, name: string): string | undefined =>
   new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i').exec(tag)?.[2];
 
+/** `index.html` of a build with a sub-path `base` (the web demo) as the root build has it, for the checks below. */
+export function withoutBase(html: string, base: string): string {
+  return base === '/' ? html : html.replaceAll(`="${base}`, '="/');
+}
+
 /**
  * Scripts that load before the first paint: every `<script src>` and `<link rel="modulepreload">` in index.html, as
  * dist-relative paths (leading `./` or `/` dropped). Lazy chunks (the Pixi world, ui/App.tsx) are not listed there.

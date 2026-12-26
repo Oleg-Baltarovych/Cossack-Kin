@@ -22,7 +22,8 @@ permissions:
 
 concurrency:
   # event_name: the nightly run must not cancel (or be cancelled by) a push run on main.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  # A push to main has its own group: a docs-only merge must not cancel the run that deploys the code before it.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -274,6 +275,59 @@ jobs:
           path: tests/e2e/__screenshots__/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The public web demo (GitHub Pages): every push to main whose checks passed. Docs-only pushes skip the e2e, so they
+  # deploy nothing. Built and opened at its real sub-path here, with the read-only token; `demo-deploy` holds the
+  # Pages token and runs no repository code.
+  demo-build:
+    name: Web demo (build)
+    needs: [check, e2e, secrets]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Oleg-Baltarovych/Cossack-Kin'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium (with retries)
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning title=playwright install::attempt $attempt failed, retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+      - run: pnpm build:demo
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist-demo/
+
+  demo-deploy:
+    name: Web demo (deploy)
+    needs: demo-build
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   secrets:
     name: Secret scan (gitleaks)

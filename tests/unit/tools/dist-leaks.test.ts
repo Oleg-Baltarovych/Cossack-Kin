@@ -20,6 +20,7 @@ import {
   PROD_START_CEILING_BYTES,
   checkIndexHtml,
   entryScripts,
+  withoutBase,
   findLeaks,
   isForbiddenFile,
 } from '../../../tools/lib/dist-leaks.ts';
@@ -195,6 +196,12 @@ describe('entry chunk budget (M2-04)', () => {
 
   it('finds the entry script and its modulepreloads (what loads before the first paint)', () => {
     expect(entryScripts(html)).toEqual(['assets/index-AB12.js', 'assets/vendor-CD34.js']);
+  });
+
+  it('reads a build with a sub-path base (the web demo) as the root build', () => {
+    const demo = html.replaceAll('="/', '="/Cossack-Kin/play/');
+    expect(entryScripts(withoutBase(demo, '/Cossack-Kin/play/'))).toEqual(entryScripts(html));
+    expect(entryScripts(withoutBase(demo, '/'))).not.toEqual(entryScripts(html));
   });
 
   it("accepts ' quotes and ./ or / prefixes, ignores other links and inline scripts", () => {
@@ -419,5 +426,17 @@ describe('two-word __CK_ markers are release checks, not debug leaks', () => {
 
   it('OfflineAudioContext (the dev/test render hook) is not the live context', () => {
     expect(audioInStart('let r=new OfflineAudioContext(2,n,48e3)')).toEqual([]);
+  });
+});
+
+describe('the web demo page (demo/index.html)', () => {
+  const html = readFileSync('demo/index.html', 'utf8');
+
+  it('keeps its strict CSP and has no inline script or style (check:dist scans only the game under it)', () => {
+    const csp = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(html)?.[1];
+    expect(csp).toBe(
+      "default-src 'none'; script-src 'self'; style-src 'self'; frame-src 'self'; img-src data:; base-uri 'none'; form-action 'none'",
+    );
+    expect(html).not.toMatch(/<style|\sstyle=|\son\w+=|<script(?![^>]*\ssrc=)/i);
   });
 });

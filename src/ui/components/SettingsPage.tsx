@@ -467,7 +467,8 @@ export function SettingsPage() {
 
       <OfflineLimit />
       <RestorePurchases />
-      <Privacy />
+      {/* The web demo collects nothing, and the policy has no address yet (content/links.ts). */}
+      {import.meta.env.MODE !== 'demo' && <Privacy />}
       <SaveTransfer />
     </section>
   );
