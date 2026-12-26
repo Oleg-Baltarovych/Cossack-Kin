@@ -54,7 +54,7 @@ Implications of the choice (for the owner, not for publication):
 The current version of the game sends **no analytics** of its own. TODO(M9): if a future version adds analytics, it will be off until you consent where consent is required, will contain no names, contact details, payment amounts or order ids, and this policy will be updated before that version is released.
 
 ## 8. Notifications
-The current version shows no notifications. TODO(M9): future reminders (for example "your squad has returned") will be **local notifications** created on your device, only with your permission; no data leaves the device for them.
+If you say yes, the game shows reminders (for example "your squad has returned"). They are **local notifications** created on your device, only with your permission; no data leaves the device for them. You can turn them off in the game's Settings or in your phone's settings.
 
 ## 9. Your choices and deleting your data
 - **In the game:** Settings › «Reset progress» deletes your progress and its kept copies from the device. Uninstalling the app deletes everything the game stored.

@@ -15,6 +15,12 @@
 - **Consent:** `ck.prefs` v2 adds `notify: 'unset' | 'on' | 'off'` (ADR 016: a new key bumps `v`; v1 reads as `unset`). An in-game card after the first returned raid asks first; only «Так» opens the system prompt; a refusal or «Ні» → `off`; a switch in Settings, with an explanation when the system permission is denied.
 - **Device gate:** the owner checks consent, quiet hours, the cap, Doze delivery, tap → game, reboot (M6-18).
 
+## As built (M6-12)
+- **The planner is a lazy chunk** (`ui/notifier.ts`: planner, sources, mock), not start code as decided above: in the start it cost ≈ 2.8 KB against the task's 900 B. Native and dev/test load it at boot; the web production build never does.
+- **The day's cap counts what was already shown** (this ADR was silent): the adapter keeps `[id, at]` of its schedules in `ck.notify` (device only, 2 days); a planned alert whose time has passed counts as shown. An alert already due is dropped, not moved.
+- Local time is the device's own zone at the alert's moment (DST-safe), not `tzOffsetMin`.
+- 8.3.1 traps: a notification is exact by default (`isExactNotification: false` is required, else the «Alarms & reminders» settings open); `schedule` opens the system prompt by itself (the permission is checked first); its manifest declares `SCHEDULE_EXACT_ALARM` (removed in ours). After a reboot the plugin shows the alerts missed while the phone was off, whatever the hour: not ours to control (M6-18).
+
 ## Alternatives considered
 - System prompt at first start — §3.9 and Play guidance; a refused prompt is hard to undo.
 - Cap per source only — up to 2 × sources a day; breaks §3.9.
