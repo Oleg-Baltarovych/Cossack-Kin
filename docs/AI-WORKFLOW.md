@@ -23,10 +23,10 @@ which other flows call as steps; heavy work (`/release-check`) runs only on expl
 | Agent | Model | Access | Owns | Never does |
 |---|---|---|---|---|
 | `architect` | opus | read + write `docs/` only | plans, ADRs, SPEC/CONTEXT consistency, state & save design, boundaries | application code |
-| `lead-developer` | inherit | full (no git commit/push) | implementing approved plans across core/content/render/ui/platform, screenshots | redesign without the architect, commits |
+| `lead-developer` | inherit | full (local commits on the task branch, no push) | implementing approved plans across core/content/render/ui/platform, screenshots | redesign without the architect, push or merge |
 | `test-writer` | sonnet | edits tests only, runs tests | test-first core logic, offline equivalence, migrations, e2e | production code |
 | `balance-designer` | sonnet | edits `src/content/` only, runs `pnpm balance` | pacing inside the SPEC corridor | formulas in core |
-| `code-reviewer` | sonnet | read-only | purity, determinism, data/logic split, events, save versioning, types, tests | edits |
+| `code-reviewer` | sonnet | read-only + `git diff/log/show/status` (enforced by `git-read-only.mjs`) | purity, determinism, data/logic split, events, save versioning, types, tests | edits |
 | `ui-reviewer` | sonnet | read-only | mobile UX, pixel-perfect DOM, i18n/plurals, a11y settings, states | edits |
 | `art-director` | opus | read-only (+ run screenshot spec) | atmosphere, pixel discipline, palette, readability, cultural authenticity | edits |
 | `security-reviewer` | opus | read-only (+ audit/grep) | supply chain, CI hardening, untrusted input (save import, URL params), CSP/XSS, debug code in prod, mobile hardening, secrets | edits |
@@ -68,10 +68,10 @@ Procedures (model-invocable, used inside flows): `/sprite`, `/new-village`, `/ba
 5. `gh pr merge <N> --merge`; the branch is deleted on merge. `/ship` runs steps 2–5 after `/verify` and the user's approval.
 
 ## Guardrails (`.claude/settings.json`, `.claude/hooks/`)
-- `guard-paths.mjs`: blocks any access to `.env*`, keystores and signing properties; blocks edits to generated `public/atlases/` and to committed save fixtures.
+- `guard-paths.mjs` (file tools, Grep, Bash, PowerShell; `onFailure: block`, so a guard that cannot run stops the call): blocks any access to `.env*`, keystores and signing properties; blocks edits to generated `public/atlases/` and to committed save fixtures.
 - `core-purity.mjs`: after each edit in `src/core/`, flags framework imports, clock reads, `Math.random`, browser globals and timers.
 - `format.mjs`: Prettier on the edited file (skips atlases, fixtures, `assets-src/`).
-- Permissions: checks, tests, balance, sprites, read-only git, local branch work (`git add`, `git commit`, `git switch`, `git checkout -b`, `git fetch origin`, `git pull --ff-only`) and read-only `gh run`/`gh pr` are allowed; dependency changes, Capacitor/Gradle/adb, pushes, merges, rebases, branch deletion, `--force`/`--amend`/`restore`/plain `checkout` (they can drop work or stage ignored files) and GitHub repo/PR creation ask; force-push, hard reset and `git clean` are denied.
+- Permissions: checks, tests, balance, sprites, read-only git, local branch work (`git add`, `git commit`, `git switch`, `git checkout -b`, `git fetch origin`, `git pull --ff-only`) and read-only `gh run`/`gh pr` are allowed; dependency changes, Capacitor/Gradle/adb, pushes, merges, rebases, branch deletion, `--force`/`--amend`/`restore`/plain `checkout` (they can drop work or stage ignored files) and GitHub repo/PR creation ask; force-push, hard reset and `git clean` are denied. The ask and deny lists are the same for Bash and PowerShell (change both).
 
 ## Plugins & external tools
 Enabled at project scope (`enabledPlugins`, `extraKnownMarketplaces` in `.claude/settings.json`). On a fresh clone: trust the folder, then

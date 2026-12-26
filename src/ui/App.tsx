@@ -151,6 +151,7 @@ export function App({ game }: { game: Game }) {
         : render.startWorld(host, seen, game.sceneTiers, game.sceneVariants, game.sceneVisitors, lessMotion(), signal);
     },
     // `land` and `view` only restart the world: startWorld reads the land from the store (M5-19: or the view).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `land` is a restart trigger, not a value read here
     [game, land, view],
   );
   const { world, failed, retry } = useWorld(hostRef, startWorld);
