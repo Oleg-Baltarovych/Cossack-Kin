@@ -44,13 +44,22 @@ import type { Big } from '../../../src/core/big.ts';
 import { bulkCost, cost, tier, type Priced } from '../../../src/core/economy.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import {
+  collectModifiers,
   cultureBranchOpen,
+  dealBuildingAt,
   sichUnlocked,
   steadyModifiers,
   type Modifiers,
   type ScalarField,
+  weatherMultAt,
 } from '../../../src/core/modifiers.ts';
-import { cultureAsked, cultureChoice, expectedLoot } from './culture-policy.ts';
+import { cultureAsked, cultureChoice, dayValue, expectedLoot, flavourChoice } from './culture-policy.ts';
+import { emptySplit, sampleAway, sampleOnline, type IncomeSplit } from './income-split.ts';
+import { claimable, flightToCatch, newsPick, visitToTap } from './meta-policy.ts';
+import { STORK } from '../../../src/content/meta.ts';
+import { newsView } from '../../../src/core/meta-selectors.ts';
+import { newsWaiting } from '../../../src/core/systems/daily.ts';
+import { newsRef } from '../../../src/core/systems/meta-actions.ts';
 import { legacyChoice, type LegacyContext } from './legacy-policy.ts';
 import { bestOffer } from '../../../src/core/hint-selectors.ts';
 import { tick } from '../../../src/core/offline.ts';
@@ -65,6 +74,7 @@ import { canStart, openSlotCount, previewRaid } from '../../../src/core/systems/
 import {
   BOT_RIGHTS,
   DAILY_CLAIMS,
+  newsAdMode,
   nextAd,
   PAYER_BASKET,
   payerPurchases,
@@ -81,6 +91,14 @@ import { isWindLand, stormStarts } from '../../../src/core/systems/village-mecha
 import { levelOf } from '../../../src/core/levels.ts';
 
 const MS = 1000;
+/** The income split is sampled once per this many seconds of a session. */
+const SPLIT_EVERY_SEC = 60;
+
+/** Whether the weather of the state's time lifts a building that stands (the bot «sees» its first weather bonus). */
+const weatherSeen = (s: GameState): boolean =>
+  landOf(s.village.id).buildingIds.some(
+    (id) => levelOf(s.village, id) > 0 && weatherMultAt(s, s.time.lastSeen, id) > 1,
+  );
 
 const HOUR_MS = 3600 * MS;
 
@@ -89,8 +107,23 @@ const DAY_MS = 24 * HOUR_MS;
 const HIRE_SHARE = 0.25;
 /** Safety bound on presses per 2-s step (each press is one action; the loop ends when nothing is affordable). */
 const MAX_PRESSES_PER_STEP = 40;
-/** Monday 2026-01-05 00:00 UTC: day 0 of every run (any fixed date; only the wind schedule depends on it). */
-export const DEFAULT_EPOCH = Date.UTC(2026, 0, 5);
+/**
+ * Monday 2026-03-02 00:00 UTC: day 0 of a run by default — no holiday within the run's 18 days, and not winter (so
+ * «Колядки» is off). `--start-date` moves it; the schedules (wind, weather, stork, visitors) follow the date.
+ */
+export const DEFAULT_EPOCH = Date.UTC(2026, 2, 2);
+/** Thursday 2026-12-24 (Святвечір): the worst case for the pysanky — Koliada's ×2 for two weeks, winter. */
+export const KOLIADA_EPOCH = Date.UTC(2026, 11, 24);
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** `--start-date YYYY-MM-DD` as UTC midnight; throws on anything that is no date. */
+export function parseStartDate(text: string): number {
+  const t = ISO_DATE.test(text) ? Date.parse(`${text}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== text)
+    throw new Error(`start-date: «${text}» is not a YYYY-MM-DD date`);
+  return t;
+}
 
 export interface SimOptions {
   readonly seed: number;
@@ -119,7 +152,15 @@ export interface SimOptions {
   readonly daily?: boolean;
   /** Spend the pysanky on the sinks by Q6's order, in every profile (default true; false = a lever). */
   readonly sinks?: boolean;
+  /**
+   * Play M6's meta (default true; false = a lever): catch the stork, tap the visitors, answer the news, claim the
+   * achievements (and, with ads, watch their placements). The weather, the deal and the holidays are the core's.
+   */
+  readonly meta?: boolean;
 }
+
+/** The M6 records of SPEC §2.4: what the run first met, by the session it met it in (report only). */
+export type MetaFirst = 'stork' | 'weather' | 'visitor' | 'deal' | 'news' | 'achievement';
 
 export interface Novelty {
   readonly session: number;
@@ -250,6 +291,10 @@ export interface DayLog {
   readonly pysankyHeld: number;
   /** Rewarded ads watched that day, by placement. */
   readonly ads: Readonly<Partial<Record<AdPlacement, number>>>;
+  /** Storks caught that day. */
+  readonly storks: number;
+  /** Of the pysanky of play (raids, stork, news): what the holiday and «Колядки» added. */
+  readonly seasonPysanky: number;
 }
 
 /** One sink bought (M8-09). */
@@ -286,6 +331,10 @@ export interface SimResult {
   readonly tribute: readonly TributeLog[];
   /** Every sink bought, in order (M8-09). */
   readonly sinks: readonly SinkLog[];
+  /** Session (1-based) of the first of each M6 system the run met. */
+  readonly metaFirsts: Readonly<Partial<Record<MetaFirst, number>>>;
+  /** Passive income and glory and what the temporary multipliers added to them. */
+  readonly income: Readonly<IncomeSplit>;
   /** The game at the end of the run (save fixtures are captured from it: tools/capture-save.ts). */
   readonly final: GameState;
 }
@@ -462,12 +511,17 @@ function nextAction(
   prices: PriceCache,
   reviewCulture: boolean,
   heroesPressed: ReadonlySet<HeroId>,
+  /** Buy the M6-10 nodes by their rule (`flavourChoice`), and whether the land has bloomed. */
+  meta: boolean,
+  bloomed: boolean,
 ): Action | null {
   const hire = hireCount(s, now);
   if (hire > 0) return { type: 'hire', n: hire };
   // Culture and heroes after the raids (claimed before the presses) and before the Sich (culture-policy.ts).
   const culture = reviewCulture ? cultureChoice(s, heroesPressed) : null;
   if (culture) return culture.action;
+  const flavour = reviewCulture && meta ? flavourChoice(s, bloomed) : null;
+  if (flavour) return flavour;
   const village = landOf(s.village.id);
   // Glory: level the open Sich evenly (bloom wants all of them at 25), the cheaper first on a tie.
   const open = visibleSichIds(s)
@@ -505,6 +559,15 @@ export function simulate(options: SimOptions): SimResult {
   const sinks = options.sinks ?? true;
   const ads = watchesAds(profile);
   const spendAll = profile === 'payer';
+  const meta = options.meta ?? true;
+  const metaFirsts: Partial<Record<MetaFirst, number>> = {};
+  const income = emptySplit();
+  /** The day's storks caught and the pysanky the holiday and «Колядки» added. */
+  let dayStorks = 0;
+  let daySeason = 0;
+  const first = (id: MetaFirst, t: number): void => {
+    metaFirsts[id] ??= sessionOf(t, starts);
+  };
   let lastBasketAt: number | null = null;
 
   const novelties: Novelty[] = [];
@@ -676,7 +739,12 @@ export function simulate(options: SimOptions): SimResult {
       if (e.type === 'CultureBought') {
         const node = CULTURE_NODES.find((n) => n.id === e.id);
         if (node)
-          spent.culture += culturePrice(node, e.from, v.gloryScale, steadyModifiers(before).cultureCostMult).toNumber();
+          spent.culture += culturePrice(
+            node,
+            e.from,
+            v.gloryScale,
+            collectModifiers(before, before.time.lastSeen).cultureCostMult,
+          ).toNumber();
       } else if (e.type === 'HeroLevelled') {
         const hero = HEROES.find((h) => h.id === e.id);
         if (hero) spent.heroes += heroPrice(hero, e.from, e.to - e.from, v.gloryScale).toNumber();
@@ -706,6 +774,16 @@ export function simulate(options: SimOptions): SimResult {
     state = r.state;
     for (const e of r.events)
       if (e.type === 'RaidClaimed') claimedPysanky.set(e.slot, e.granted.pysanky);
+      else if (e.type === 'StorkCaught') {
+        dayStorks += 1;
+        first('stork', t);
+        if (e.granted.currency === 'pysanky') daySeason += e.granted.amount - STORK.pysanky;
+      } else if (e.type === 'VisitorTapped') first('visitor', t);
+      else if (e.type === 'NewsAnswered') {
+        first('news', t);
+        const mult = action.type === 'adReward' ? ADS.placements.news.reward.mult : 1;
+        if (e.granted?.currency === 'pysanky') daySeason += e.granted.amount - mult;
+      } else if (e.type === 'AchievementClaimed') first('achievement', t);
       else if (e.type === 'AdRewarded') {
         adsBy[e.placement] = (adsBy[e.placement] ?? 0) + 1;
         sessionAds += 1;
@@ -727,6 +805,7 @@ export function simulate(options: SimOptions): SimResult {
     const { success, loot, tier: tierId } = x.raid;
     const ducats = loot.ducats.toNumber() * mult;
     const pysanky = claimedPysanky.get(slot) ?? 0;
+    daySeason += pysanky - loot.pysanky;
     raidClaims.push({
       session: sessionOf(t, starts),
       t: sec(t),
@@ -815,6 +894,28 @@ export function simulate(options: SimOptions): SimResult {
       if (cur.mechanic.slots[slot]?.kind === 'idle' && tone !== null && act({ type: 'setNets', slot, tone }, t).ok)
         counts.sets += 1;
     }
+  };
+
+  /**
+   * The meta at this step (M6-11): the stork in the air, the visitor in the village, the news waiting (the ads bot
+   * answers it by the ad's ×2, or waits out the cooldown until the session's `last` step), and, when `claims`, every
+   * achievement done. Not «дії»: none is a purchase or a hire.
+   */
+  const playMeta = (t: number, claims: boolean, last: boolean): void => {
+    if (!meta) return;
+    const flight = flightToCatch(state);
+    if (flight !== null) act({ type: 'catchStork', slot: flight }, t);
+    const visit = visitToTap(state);
+    if (visit !== null) act({ type: 'tapVisitor', slot: visit }, t);
+    const news = newsWaiting(state) ? newsView(state) : null;
+    if (news) {
+      const pick = newsPick(state, news.answers, dayValue(state));
+      const ref = newsRef(news.n, pick);
+      const mode = ads ? newsAdMode(state, ref, t) : 'plain';
+      if (mode === 'ad') act({ type: 'adReward', placement: 'news', ref, proof: 'rewarded' }, t);
+      else if (mode === 'plain' || last) act({ type: 'answerNews', n: news.n, pick }, t);
+    }
+    if (claims) for (const id of claimable(state)) act({ type: 'claimAchievement', id }, t);
   };
 
   /** The legacy rank bought next with the regalia at hand, by the options' policy (null: none). */
@@ -938,6 +1039,7 @@ export function simulate(options: SimOptions): SimResult {
     const nextAt = starts[i + 1] ?? start + DAY_MS / PACING.sessionsPerDay;
     sessionAds = 0;
     for (let t = start; t < start + sessionMs; t += stepMs) {
+      if (t === start && i > 0) sampleAway(income, state, t);
       let stepNoticeable = advanceTo(t);
       const last = t + stepMs >= start + sessionMs;
       const report = state.returnReport;
@@ -966,6 +1068,11 @@ export function simulate(options: SimOptions): SimResult {
         for (const a of bought)
           if (act(a, t).ok && a.type === 'grantPurchase' && a.productId === PAYER_BASKET) lastBasketAt = t;
       }
+      // Income by source, a sample a minute (report only).
+      if ((t - start) % (SPLIT_EVERY_SEC * MS) === 0) sampleOnline(income, state, SPLIT_EVERY_SEC);
+      playMeta(t, t === start || last, last);
+      if (!metaFirsts.weather && weatherSeen(state)) first('weather', t);
+      if (!metaFirsts.deal && dealBuildingAt(state, t) !== null) first('deal', t);
       claimRaids(t, raids);
       tendNets(t, nextAt, netCounts);
       claimAll(t, claims);
@@ -974,7 +1081,15 @@ export function simulate(options: SimOptions): SimResult {
         for (let id = sinkChoice(state, spendAll); id !== null; id = sinkChoice(state, spendAll))
           if (!act({ type: 'buySink', id }, t).ok) break;
       for (let p = 0; p < MAX_PRESSES_PER_STEP; p += 1) {
-        const a = nextAction(state, t, prices, t === start || cultureAsked(state), heroesPressed);
+        const a = nextAction(
+          state,
+          t,
+          prices,
+          t === start || cultureAsked(state),
+          heroesPressed,
+          meta,
+          here().bloomSec !== null,
+        );
         if (!a) break;
         const r = act(a, t);
         if (!r.ok) break;
@@ -1056,7 +1171,11 @@ export function simulate(options: SimOptions): SimResult {
         pysankyBy: withOther(pysankyBy, state.currencies.pysanky - pysankyAtDay),
         pysankyHeld: state.currencies.pysanky,
         ads: adsBy,
+        storks: dayStorks,
+        seasonPysanky: daySeason,
       });
+      dayStorks = 0;
+      daySeason = 0;
       pysankyBy = {};
       adsBy = {};
       pysankyAtDay = state.currencies.pysanky;
@@ -1088,6 +1207,8 @@ export function simulate(options: SimOptions): SimResult {
     legacy,
     tribute,
     sinks: sinkLog,
+    metaFirsts,
+    income,
     final: state,
   };
 }

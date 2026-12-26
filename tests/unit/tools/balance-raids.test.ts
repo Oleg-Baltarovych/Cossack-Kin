@@ -63,6 +63,9 @@ describe('bestRaid: the offer with the highest expected loot the army can start 
     return cur('ducats') + cur('glory');
   };
 
+  /** A day whose rumour sits on neither compared tier: the board is a pure function of (seed, day). */
+  const BOARD_AT = Date.UTC(2026, 0, 5) + PACING.sessionStartHours[0] * HOUR;
+
   it('one Cossack: only the scouting; none without an army', () => {
     expect(bestRaid(army(1), 0)).toBe('m5');
     expect(bestRaid(army(0), 0)).toBeNull();
@@ -72,11 +75,11 @@ describe('bestRaid: the offer with the highest expected loot the army can start 
     // One Cossack = 1 power in a new game (powerMult 1). Below ½ P of the 1-h raid it cannot start.
     const p30 = raidTier('m30').power;
     const p1h = raidTier('h1').power;
-    const below = army(Math.ceil(RAIDS.minPowerShare * p1h) - 1);
+    const below = army(Math.ceil(RAIDS.minPowerShare * p1h) - 1, BOARD_AT);
     expect(below.army.infantry).toBeGreaterThanOrEqual(p30);
     expect(bestRaid(below, 0)).toBe('m30');
     // At 60 % of P the 1-h raid is a gamble, but its expected loot is already the higher one.
-    const risky = army(Math.ceil(0.6 * p1h));
+    const risky = army(Math.ceil(0.6 * p1h), BOARD_AT);
     expect(previewRaid(risky, 'h1').chance).toBeLessThan(1);
     expect(ev(risky, 'h1')).toBeGreaterThan(ev(risky, 'm30'));
     expect(bestRaid(risky, 0)).toBe('h1');

@@ -55,14 +55,14 @@ export function expectedLoot(p: RaidPreview, k: 'ducats' | 'glory'): number {
   return p.chance * p.success[k].toNumber() + (1 - p.chance) * p.failure[k].toNumber();
 }
 
-interface DayValue {
+export interface DayValue {
   /** In purchasing power: ducats ÷ costMult. */
   readonly ducats: number;
   readonly glory: number;
 }
 
 /** What one day of the bot's rhythm brings from `s` (its income, offline returns and raids), through the core. */
-function dayValue(s: GameState): DayValue {
+export function dayValue(s: GameState): DayValue {
   const mods = steadyModifiers(s);
   const onlineSec = PACING.sessionSec * PACING.sessionsPerDay;
   let ducats = farmIncomeRate(s, mods).toNumber() * onlineSec;
@@ -151,6 +151,27 @@ export function cultureCandidates(s: GameState, pressed: ReadonlySet<HeroId> = N
       out.push({ type: 'levelHero', id: h.id, mode: 1 });
   }
   return out;
+}
+
+/** The share of a day's glory income a node `dayValue` cannot see may cost before the land's Bloom (plan M6-11). */
+export const FLAVOUR_PRICE_DAYS = 0.5;
+
+/** Effects `dayValue` cannot see: the pysanky of play and the fair day, which is an ad's. */
+const UNSEEN: ReadonlySet<string> = new Set(['pysankyMult', 'fairMult']);
+
+/**
+ * The M6-10 node the bot buys by rule, or null: its effects are outside `dayValue` (no payback to rank it by), so it is
+ * bought once it costs at most `FLAVOUR_PRICE_DAYS` of the day's glory income, or after the land's Bloom (`bloomed`).
+ */
+export function flavourChoice(s: GameState, bloomed: boolean): Action | null {
+  const unseen = cultureCandidates(s).filter(
+    (a) =>
+      a.type === 'buyCulture' && CULTURE_NODES.find((n) => n.id === a.id)?.effects.every((e) => UNSEEN.has(e.kind)),
+  );
+  if (unseen.length === 0) return null;
+  if (bloomed) return unseen[0] ?? null;
+  const limit = dayValue(s).glory * FLAVOUR_PRICE_DAYS;
+  return unseen.find((a) => (priceOf(s, a)?.toNumber() ?? Infinity) <= limit) ?? null;
 }
 
 /** Whether an unfinished chain step or chore of `s` asks for a culture rank or a hero level. */

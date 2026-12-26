@@ -25,6 +25,8 @@ export const PACING = {
   payerMaxSpeedup: 1.75,
   /** Profile free (M8, Q6): pysanky earned a day, the mean over the days up to the last Bloom (SPEC §2.3 «≈ 15–25»). */
   pysankyPerDay: { min: 15, max: 25 },
+  /** The same gate for a game started at Koliada, two weeks of ×2 once a year (owner 2026-12-27, M6-11). */
+  pysankyPerDayKoliada: { min: 15, max: 30 },
   /** Profile free: the 3rd raid slot bought by this day of the run (SPEC §2.3 «до дня ~14»). */
   raidSlotMaxDay: 14,
   /** Report only: share of the ducats earned that came from raid loot (plan M3 §4: ≈ 5–15 %). */
@@ -145,10 +147,11 @@ export const CALENDAR_LAND2: readonly CalendarEntry[] = [
   { id: 'resettle', kind: 'resettle', ref: '', sessions: { min: 8, max: 12 } },
   // Q18: the move is on the Bloom step, so the entry shares the Bloom / move window (S8–S12, SPEC §2.4 rows S9–S10).
   { id: 'land-entered', kind: 'landEntered', ref: 'velykyi-luh', sessions: { min: 8, max: 12 } },
-  // S11–S14 · Д6–7 (SPEC §2.4): the land's first novelties — «Острів серед плавнів» and the first net.
-  { id: 'beat-island', kind: 'storyBeat', ref: 'velykyi-luh.island', sessions: { min: 11, max: 14 } },
+  // The land's first novelties — «Острів серед плавнів» and the first net — come with the entry, so they are counted
+  // from it (owner 2026-12-27, M6-11: S11–S14 refused the moves on S8–S10 the entry's own window allows).
+  { id: 'beat-island', kind: 'storyBeat', ref: 'velykyi-luh.island', sessions: { min: 1, max: 2 }, fromEntry: true },
   { id: 'legacy-node', kind: 'legacyNode', ref: '', sessions: { min: 1, max: 1 }, fromEntry: true },
-  { id: 'nets-first', kind: 'netsFirst', ref: '', sessions: { min: 11, max: 14 } },
+  { id: 'nets-first', kind: 'netsFirst', ref: '', sessions: { min: 1, max: 2 }, fromEntry: true },
   {
     id: 'beat-fishermen',
     kind: 'storyBeat',
@@ -172,3 +175,17 @@ export const CALENDAR_LAND2: readonly CalendarEntry[] = [
   { id: 'bloom-2', kind: 'bloom', ref: 'velykyi-luh', sessions: { min: 12, max: 17 }, fromEntry: true },
   { id: 'beat-sea', kind: 'storyBeat', ref: 'velykyi-luh.bloom', sessions: { min: 12, max: 17 }, fromEntry: true },
 ];
+
+/**
+ * The M6 records of SPEC §2.4: the session the run first meets each (the stork's first catch, the weather's first
+ * bonus, a visitor's buff, the deal of the day, the news), and the first achievement. The balance report shows them
+ * against these windows; none is a gate, and none counts as a novelty of the gates above.
+ */
+export const RECORDS_M6 = [
+  { id: 'stork', sessions: { min: 1, max: 2 } },
+  { id: 'weather', sessions: { min: 1, max: 4 } },
+  { id: 'visitor', sessions: { min: 1, max: 5 } },
+  { id: 'deal', sessions: { min: 5, max: 8 } },
+  { id: 'news', sessions: { min: 7, max: 8 } },
+  { id: 'achievement', sessions: null },
+] as const;

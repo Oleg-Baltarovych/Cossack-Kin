@@ -53,12 +53,13 @@ export const SICH_SPECIAL_EFFECTS: { readonly [L in VillageId]: SichEffects } = 
   'velykyi-luh': { defencePerLevel: 1, gloryPerLevel: 0.01 },
 };
 
-// Bases, growths and effect sizes: гіпотеза (SPEC gives only the effect types).
+// Bases, growths and effect sizes: гіпотеза (SPEC gives only the effect types). M6-11: growths +0.02 — many small Sich
+// presses kept S3–S8 over 15 actions at a Koliada start (12 seeds: 15.5 → 13.25).
 export const SICH_BUILDINGS: readonly SichBuilding[] = [
   {
     id: 'kurins',
     base: 50,
-    growth: 1.16,
+    growth: 1.18,
     unlock: { kind: 'start' },
     effects: { defencePerLevel: 1, cossacksPerLevel: 1 },
     nameKey: 'sich.kurins.name',
@@ -67,7 +68,7 @@ export const SICH_BUILDINGS: readonly SichBuilding[] = [
   {
     id: 'maidan',
     base: 80,
-    growth: 1.17,
+    growth: 1.19,
     unlock: { kind: 'start' },
     effects: { defencePerLevel: 1, powerPerLevel: 0.02 },
     nameKey: 'sich.maidan.name',
@@ -76,7 +77,7 @@ export const SICH_BUILDINGS: readonly SichBuilding[] = [
   {
     id: 'walls',
     base: 100,
-    growth: 1.17,
+    growth: 1.19,
     unlock: { kind: 'start' },
     effects: { defencePerLevel: 3 },
     nameKey: 'sich.walls.name',
@@ -85,7 +86,7 @@ export const SICH_BUILDINGS: readonly SichBuilding[] = [
   {
     id: 'treasury',
     base: 150,
-    growth: 1.18,
+    growth: 1.2,
     unlock: { kind: 'start' },
     // lootPerLevel: гіпотеза (M3-08) — ≈ +25 % loot by the Розквіт (treasury ≈ 25), more than one relic's +10 %.
     effects: { defencePerLevel: 1, gloryCapSecPerLevel: 600, lootPerLevel: 0.01 },
@@ -95,7 +96,7 @@ export const SICH_BUILDINGS: readonly SichBuilding[] = [
   {
     id: 'church',
     base: 500,
-    growth: 1.18,
+    growth: 1.2,
     unlock: { kind: 'farmAll', level: 25 },
     effects: { defencePerLevel: 1, gloryPerLevel: 0.02 },
     nameKey: 'sich.church.name',
@@ -104,7 +105,7 @@ export const SICH_BUILDINGS: readonly SichBuilding[] = [
   {
     id: 'cannonry',
     base: 1000,
-    growth: 1.2,
+    growth: 1.22,
     unlock: { kind: 'land', land: 5 },
     effects: { defencePerLevel: 1, powerPerLevel: 0.03 },
     nameKey: 'sich.cannonry.name',
@@ -113,7 +114,7 @@ export const SICH_BUILDINGS: readonly SichBuilding[] = [
   {
     id: 'special',
     base: 300,
-    growth: 1.18,
+    growth: 1.2,
     unlock: { kind: 'start' },
     // Land 1's (the watchtower); the special of each land: SICH_SPECIAL_EFFECTS.
     effects: SICH_SPECIAL_EFFECTS.khortytsia,

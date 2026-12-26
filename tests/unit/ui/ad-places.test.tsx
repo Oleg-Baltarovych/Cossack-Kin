@@ -9,6 +9,8 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from '../../../src/core/state.ts';
 import { CALENDAR } from '../../../src/content/monetization.ts';
+import { CULTURE_NODES } from '../../../src/content/culture.ts';
+import { FAIR_INCOME_MULT } from '../../../src/content/economy.ts';
 import { calendarDay } from '../../../src/core/systems/daily.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { applyAds } from '../../../src/core/systems/ads.ts';
@@ -154,15 +156,20 @@ describe('a placement’s states (M8-08)', () => {
     expect((await screen.findByText(/^Ярмарковий день/u)).textContent).toMatch(/дохід ×2 на/u);
     expect(document.querySelector('[data-source-line="fairMult"]')).toBeNull();
     cleanup();
-    const learned = { ...s, culture: { ...s.culture, 'music.troisti': 3 } };
+    const rank = 3;
+    const share = (CULTURE_NODES.find((n) => n.id === 'music.troisti')?.effects[0]?.perRank ?? 0) * rank;
+    const times = String(Number((FAIR_INCOME_MULT * (1 + share)).toFixed(2))).replace('.', ',');
+    const learned = { ...s, culture: { ...s.culture, 'music.troisti': rank } };
     const store = mount(learned, fakeAds(), <AdPlaces place="fair" />);
-    expect((await screen.findByText(/^Ярмарковий день/u)).textContent).toMatch(/дохід ×2,3 на/u);
-    expect(document.querySelector('[data-source-line="fairMult"]')?.textContent).toMatch(/^\+15\s%.*Троїсті музики$/u);
+    expect((await screen.findByText(/^Ярмарковий день/u)).textContent).toMatch(new RegExp(`дохід ×${times} на`, 'u'));
+    expect(document.querySelector('[data-source-line="fairMult"]')?.textContent).toMatch(
+      new RegExp(`^\\+${String(Math.round(share * 100))}\\s%.*Троїсті музики$`, 'u'),
+    );
     act(() => {
       const now = store.getState();
       store.replace({ ...now, boosts: { ...now.boosts, fairUntil: now.time.lastSeen + 20 * MIN } });
     });
-    expect(screen.getByText(/^Ярмарковий день/u).textContent).toMatch(/дохід ×2,3 ще 20\s/u);
+    expect(screen.getByText(/^Ярмарковий день/u).textContent).toMatch(new RegExp(`дохід ×${times} ще 20\\s`, 'u'));
   });
 
   it('cooldown: «Дарунок» counts down («Ще 1 година 50 хвилин до наступної») to the end of its 2 h, off meanwhile', async () => {

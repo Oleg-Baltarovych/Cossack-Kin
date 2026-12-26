@@ -71,11 +71,14 @@ export const returnAdMode = (s: GameState, now: number): AdMode => modeOf(s, 're
 export const raidAdMode = (s: GameState, slot: number, now: number): AdMode => modeOf(s, 'raidDouble', slot, now);
 
 /**
- * The order of the placements `nextAd` fills, after the return and the raids' ×2 (taken at their claims): the
+ * The order of the placements `nextAd` fills, after the return and the raids' ×2 (taken at their claims) and the
+ * news' ×2 (taken at its answer): the stork's top-up and the visitor's ×2 (their windows are short), then the
  * pysanky of the calendar and the week, the gift, then the fair (time-limited: it stacks up to 4 h ahead), «Швидше»
  * on each raid on the road, the daily reroll last.
  */
 export const AD_ORDER: readonly AdPlacement[] = [
+  'stork',
+  'visitor',
   'calendarDouble',
   'weeklyDouble',
   'gift',
@@ -91,8 +94,13 @@ function refsOf(s: GameState, placement: AdPlacement): readonly (number | undefi
     const d = s.quests.daily;
     return d.ids.flatMap((id, i) => (d.claimed[i] || poolDone(DAILY.pool, id, d.base[i] ?? 0, s.stats) ? [] : [i]));
   }
+  if (placement === 'stork') return [s.stork.slot];
+  if (placement === 'visitor') return [s.visitors.slot];
   return [undefined];
 }
+
+/** The news' ×2 (`ref`: the news and its answer): by an ad, or wait for the cooldown, or the plain answer. */
+export const newsAdMode = (s: GameState, ref: number, now: number): AdMode => modeOf(s, 'news', ref, now);
 
 /** The ad the ads bot watches now (null: none is ready), in `AD_ORDER`. */
 export function nextAd(s: GameState, now: number): Action | null {
@@ -157,13 +165,27 @@ export function payerPurchases(s: GameState, now: number, lastBasketAt: number |
 
 /** Where the pysanky of an action came from (> 0) or went (< 0), for the report's ledger. */
 export type PysankyKey =
-  'calendar' | 'daily' | 'weekly' | 'raids' | 'quests' | 'ads' | 'purchases' | ShopSinkId | 'other';
+  | 'calendar'
+  | 'daily'
+  | 'weekly'
+  | 'raids'
+  | 'quests'
+  | 'stork'
+  | 'news'
+  | 'achievements'
+  | 'ads'
+  | 'purchases'
+  | ShopSinkId
+  | 'other';
 export const PYSANKY_SOURCES: readonly PysankyKey[] = [
   'calendar',
   'daily',
   'weekly',
   'raids',
   'quests',
+  'stork',
+  'news',
+  'achievements',
   'ads',
   'purchases',
   'other',
@@ -186,7 +208,13 @@ export function pysankyKey(action: Action): PysankyKey {
     case 'claimQuest':
       return 'quests';
     case 'adReward':
-      return action.placement === 'raidDouble' ? 'raids' : 'ads';
+      return action.placement === 'raidDouble' ? 'raids' : action.placement === 'news' ? 'news' : 'ads';
+    case 'catchStork':
+      return 'stork';
+    case 'answerNews':
+      return 'news';
+    case 'claimAchievement':
+      return 'achievements';
     case 'grantPurchase':
       return 'purchases';
     case 'buySink':

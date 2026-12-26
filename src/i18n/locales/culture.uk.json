@@ -75,7 +75,7 @@
   "effect.cultureCost": "знижка {value} % на культуру",
   "effect.raidTime": "походи коротші на {value} %",
   "effect.pysankyMult": "+{value} % писанок із походів, вістей і від лелеки взимку (грудень–лютий)",
-  "effect.fairMult": "+{value} % до множника ярмаркового дня",
+  "effect.fairMult": "+{value} % до множника ярмаркового дня (його запускає перегляд реклами або «Без реклами»)",
   "effect.income.change": "+{now} % → +{after} % доходу",
   "effect.foodIncome.change": "+{now} % → +{after} % доходу харчових будівель",
   "effect.glory.change": "+{now} % → +{after} % слави",
@@ -89,5 +89,5 @@
   "effect.cultureCost.change": "знижка {now} % → {after} % на культуру",
   "effect.raidTime.change": "походи коротші: {now} % → {after} %",
   "effect.pysankyMult.change": "+{now} % → +{after} % писанок із походів, вістей і від лелеки взимку (грудень–лютий)",
-  "effect.fairMult.change": "+{now} % → +{after} % до множника ярмаркового дня"
+  "effect.fairMult.change": "+{now} % → +{after} % до множника ярмаркового дня (його запускає перегляд реклами або «Без реклами»)"
 }

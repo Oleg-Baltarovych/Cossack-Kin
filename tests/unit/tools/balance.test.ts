@@ -12,6 +12,7 @@ import { cost, prod } from '../../../src/core/economy.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { chainQuest, choreQuest } from '../../../src/core/systems/quests.ts';
 import { windLookAt } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { emptySplit } from '../../../tools/lib/balance/income-split.ts';
 import { evaluate, longestZeroRun, renderReport, type Corridor } from '../../../tools/lib/balance/report.ts';
 import {
   crossedTiers,
@@ -31,7 +32,8 @@ describe('simulate (M1-14, SPEC §12.3)', () => {
     const field = KHORTYTSIA.buildings.find((b) => b.id === 'field');
     if (!field) throw new Error('no field');
     const paidAfter = cost(field, 1, KHORTYTSIA.scale).toNumber() / prod(field, 1, KHORTYTSIA.scale).toNumber();
-    const s = createInitialState({ seed: 1, now: DEFAULT_EPOCH + 8 * HOUR });
+    // A first slot without rain (the weather lifts the field) and no stork to pay for the level.
+    const s = createInitialState({ seed: 1, now: Date.UTC(2026, 0, 5) + 8 * HOUR });
     // The chain is out of the way (a claimed step would pay for the level at once, M2-27).
     const initial = {
       ...s,
@@ -39,7 +41,7 @@ describe('simulate (M1-14, SPEC §12.3)', () => {
       village: withOwnLevels(s.village, { field: 1 }),
       quests: { ...s.quests, chain: { kind: 'done' as const } },
     };
-    const r = simulate({ seed: 1, days: 1, taps: false, initial });
+    const r = simulate({ seed: 1, days: 1, taps: false, initial, meta: false });
     expect(r.firstPurchaseSec).toBe(Math.ceil(paidAfter / PACING.tapEverySec) * PACING.tapEverySec);
   });
 
@@ -107,6 +109,8 @@ describe('sessions and novelty (M1-14, SPEC §2.3–2.4)', () => {
       profile: 'free',
       spends: false,
       sinks: [],
+      metaFirsts: {},
+      income: emptySplit(),
       days: 7,
       firstPurchaseSec: 0,
       firstRaidSec: 0,
@@ -266,6 +270,8 @@ describe('report-only pacing lines (M2-27)', () => {
     profile: 'free',
     spends: false,
     sinks: [],
+    metaFirsts: {},
+    income: emptySplit(),
     days: 7,
     firstPurchaseSec: 0,
     firstRaidSec: 0,
@@ -321,6 +327,8 @@ describe('S1 is onboarding (owner 2026-11-22, SPEC §2.3): the 5–15 corridor c
       profile: 'free',
       spends: false,
       sinks: [],
+      metaFirsts: {},
+      income: emptySplit(),
       days: 2,
       firstPurchaseSec: 0,
       firstRaidSec: 0,
