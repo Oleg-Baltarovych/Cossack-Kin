@@ -2,6 +2,8 @@
 
 An atmospheric pixel-art idle game for mobile. You revive a Cossack settlement on the Dnipro: grow the household, send Cossacks on raids, learn music and customs, meet the heroes of the Sich, and later move your kin from land to land. The world has living skies, weather, light shafts and a real day–night cycle.
 
+**[▶ Play the web demo](https://oleg-baltarovych.github.io/Cossack-Kin/)** (in development; it opens in Ukrainian, English is in the settings)
+
 > **Status: in development (В розробці).** Milestones M0–M5 and M8 (monetization) are done except their checks on a real device, the M7 audio is built and waits for its device pass, and **M6 (weather, holidays, events)** is in progress. Android comes first, then iOS. A web build is used for development and demos.
 
 <p align="center">
@@ -73,6 +75,7 @@ pnpm install
 pnpm dev                                  # Vite dev server (generates the atlases first)
 pnpm typecheck && pnpm test && pnpm lint  # the checks every change must pass
 pnpm build && pnpm check:dist             # production build + dist guard
+pnpm build:demo                           # the GitHub Pages demo, built and opened at its sub-path
 pnpm e2e                                  # Playwright (first time: pnpm exec playwright install chromium)
 pnpm balance --check                      # balance simulation against the pacing corridor
 ```
@@ -91,5 +94,9 @@ tools         sprites, LUTs, balance bot, dist checks
 tests         unit (Vitest), e2e + screenshot baselines (Playwright)
 docs          SPEC, ADRs, milestone plans, art bible, working context
 ```
+
+## Licence
+
+The source is public for review as part of my portfolio. It is **not open source**: all rights reserved, see [LICENSE](LICENSE).
 
 Third-party code notices: [THIRD_PARTY.md](THIRD_PARTY.md). Art licences: [docs/art/LICENSES.md](docs/art/LICENSES.md).

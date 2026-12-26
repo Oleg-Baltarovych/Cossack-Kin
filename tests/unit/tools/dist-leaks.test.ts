@@ -20,6 +20,7 @@ import {
   PROD_START_CEILING_BYTES,
   checkIndexHtml,
   entryScripts,
+  withoutBase,
   findLeaks,
   isForbiddenFile,
 } from '../../../tools/lib/dist-leaks.ts';
@@ -195,6 +196,12 @@ describe('entry chunk budget (M2-04)', () => {
 
   it('finds the entry script and its modulepreloads (what loads before the first paint)', () => {
     expect(entryScripts(html)).toEqual(['assets/index-AB12.js', 'assets/vendor-CD34.js']);
+  });
+
+  it('reads a build with a sub-path base (the web demo) as the root build', () => {
+    const demo = html.replaceAll('="/', '="/Cossack-Kin/play/');
+    expect(entryScripts(withoutBase(demo, '/Cossack-Kin/play/'))).toEqual(entryScripts(html));
+    expect(entryScripts(withoutBase(demo, '/'))).not.toEqual(entryScripts(html));
   });
 
   it("accepts ' quotes and ./ or / prefixes, ignores other links and inline scripts", () => {
