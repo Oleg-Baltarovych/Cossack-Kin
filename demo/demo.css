@@ -1,0 +1,104 @@
+/* The demo page around the game (GitHub Pages only). Colours: the master palette's ink, wood, plaster and gold. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  background: #140e17;
+  color: #e5ddd3;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  background: #3b2419;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+.status {
+  padding: 2px 8px;
+  background: #ffd458;
+  color: #140e17;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hint {
+  flex: 1 1 320px;
+  font-size: 14px;
+}
+
+a {
+  color: #ffd458;
+}
+
+main {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* demo.js sets the size for the screen's pixel ratio; this is the size without it. */
+iframe {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 390px;
+  height: 100%;
+  max-height: 844px;
+  border: 0;
+  transform: translateX(-50%);
+  transform-origin: top center;
+}
+
+/* A phone: the game takes the whole width, and one thin line stays above it. */
+@media (max-width: 600px) {
+  header {
+    flex-wrap: nowrap;
+    padding: 4px 12px;
+  }
+
+  h1,
+  a {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  a {
+    margin-left: auto;
+  }
+
+  iframe {
+    left: 0;
+    width: 100%;
+    max-height: none;
+    transform: none;
+  }
+}

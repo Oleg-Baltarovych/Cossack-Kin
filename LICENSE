@@ -1,0 +1,20 @@
+Copyright (c) 2026 Oleg Baltarovych. All rights reserved.
+
+This repository is public so that its source can be read and reviewed as part
+of the author's portfolio. It is not open source.
+
+You may view the contents of this repository on GitHub, and fork it there as
+GitHub's Terms of Service allow, and play the demo published by the author.
+
+Without prior written permission from the author you may not otherwise copy,
+modify, publish, distribute, sublicense, sell or use any part of it (code,
+artwork, music, texts, game design or name) in another product or service, or
+publish builds of the game.
+
+Third-party components keep their own licences, which this notice does not
+limit: see THIRD_PARTY.md, src/ui/fonts/OFL.txt and the licences of the
+packages listed in package.json.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.

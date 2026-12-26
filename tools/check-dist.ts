@@ -22,6 +22,7 @@ import {
   isForbiddenFile,
   releaseLeaks,
   entryScripts,
+  withoutBase,
   nativeInStart,
   PROD_START_CEILING_BYTES,
 } from './lib/dist-leaks.ts';
@@ -29,6 +30,8 @@ import {
 // `--release`: also refuse what only a store release must not carry (the test-ads opt-in, `releaseLeaks`).
 const args = process.argv.slice(2);
 const RELEASE = args.includes('--release');
+// `--base=/path/`: the build's Vite `base` (the web demo lives in a sub-path, tools/build-demo.ts).
+const BASE = args.find((a) => a.startsWith('--base='))?.slice('--base='.length) ?? '/';
 const DIST = args.find((a) => !a.startsWith('--')) ?? 'dist';
 const SCANNED = new Set(['.js', '.mjs', '.css', '.html']);
 
@@ -43,7 +46,9 @@ function* files(dir: string): Generator<string> {
 // The start scripts (index.html's entry chunks) get the start-only leak patterns too.
 const indexHtml = join(DIST, 'index.html');
 const startScripts = new Set(
-  existsSync(indexHtml) ? entryScripts(readFileSync(indexHtml, 'utf8')).map((p) => join(DIST, p)) : [],
+  existsSync(indexHtml)
+    ? entryScripts(withoutBase(readFileSync(indexHtml, 'utf8'), BASE)).map((p) => join(DIST, p))
+    : [],
 );
 
 let problems = 0;
@@ -88,19 +93,22 @@ for (const problem of checkSongChunks(assets, sizeInDist)) report(join(DIST, 'as
 const required: readonly (readonly [string, (text: string) => string[]])[] = [
   [
     'index.html',
-    (html) => [
-      ...checkIndexHtml(html),
-      ...checkEntryChunks(html, sizeInDist, PROD_START_CEILING_BYTES),
-      ...checkStartShape(html, { debug: false }),
-      ...entryScripts(html).flatMap((p) =>
-        sizeInDist(p) === undefined
-          ? []
-          : [
-              ...nativeInStart(readFileSync(join(DIST, p), 'utf8')),
-              ...audioInStart(readFileSync(join(DIST, p), 'utf8')),
-            ],
-      ),
-    ],
+    (page) => {
+      const html = withoutBase(page, BASE);
+      return [
+        ...checkIndexHtml(html),
+        ...checkEntryChunks(html, sizeInDist, PROD_START_CEILING_BYTES),
+        ...checkStartShape(html, { debug: false }),
+        ...entryScripts(html).flatMap((p) =>
+          sizeInDist(p) === undefined
+            ? []
+            : [
+                ...nativeInStart(readFileSync(join(DIST, p), 'utf8')),
+                ...audioInStart(readFileSync(join(DIST, p), 'utf8')),
+              ],
+        ),
+      ];
+    },
   ],
   [join('atlases', 'index.json'), checkAtlasIndex],
 ];
