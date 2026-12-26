@@ -68,7 +68,7 @@ export interface Modifiers {
   readonly raidTimeMult: number;
   /** The pysanky of play in the winter months («Колядки», M6-10): `playPysanky` alone reads it, and only in season. */
   readonly pysankyMult: number;
-  /** × the fair day's own multiplier («Троїсті музики», M6-10): `fairMultAt` alone reads it, only while a fair runs. */
+  /** × the fair day's own multiplier («Троїсті музики», M6-10): read through `fairDayMult` alone. */
   readonly fairMult: number;
   /**
    * The korobeinyk's buff (M6-08): the building whose next level is the land's cheapest pays `mult` × the whole

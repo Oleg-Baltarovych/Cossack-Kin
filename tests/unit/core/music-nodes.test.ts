@@ -191,22 +191,30 @@ describe('«Колядки»: the pysanky of play in winter (M6-10)', () => {
     expect(bonuses).toBeGreaterThan(0);
   });
 
-  it('a raid rolled in autumn and claimed in winter: the claim’s season; «Забрати все» rounds each on its own count', () => {
-    const base = game(WINTER, { 'music.koliadky': 3 });
+  it('a raid rolled in autumn and claimed in winter: the claim’s season, and the other way round; «Забрати все» rounds each on its own count', () => {
+    const base = game(AUTUMN, { 'music.koliadky': 3 });
     const { state } = applyAny(
       { ...base, army: { infantry: 2000 }, stats: { ...base.stats, hires: 2000 } },
       { type: 'startRaid', slot: 0, tier: 'm5' },
-      WINTER,
+      AUTUMN,
     );
     const x = state.raids.slots[0];
     if (x?.kind !== 'running') throw new Error('test setup: the raid did not start');
     const raid = { ...x.raid, success: true, loot: { ...x.raid.loot, pysanky: 3, relic: null } };
     const back = { kind: 'returned', raid } as const;
-    const s: GameState = { ...state, raids: { ...state.raids, slots: [back, back, { kind: 'idle' }] } };
+    const at = (now: number): GameState => ({
+      ...state,
+      time: { ...state.time, lastSeen: now },
+      raids: { ...state.raids, slots: [back, back, { kind: 'idle' }] },
+    });
+    const autumn = applyAny(at(AUTUMN), { type: 'claimAllRaids' }, AUTUMN);
+    expect(of(autumn.events, 'RaidClaimed').map((e) => e.granted.pysanky)).toEqual([3, 3]);
+    const s = at(WINTER);
     const all = applyAny(s, { type: 'claimAllRaids' }, WINTER);
     const claims = of(all.events, 'RaidClaimed').map((e) => e.granted.pysanky);
     const first = playPysanky(s, 3);
     expect(claims).toEqual([first, playPysanky(earned(s, first), 3)]);
+    expect((claims[0] ?? 0) + (claims[1] ?? 0)).toBeGreaterThan(6);
     expect(all.state.stats.pysankyEarned).toBe(claims[0] === undefined ? -1 : claims[0] + (claims[1] ?? 0));
   });
 });

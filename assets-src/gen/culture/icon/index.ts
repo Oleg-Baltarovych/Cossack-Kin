@@ -565,7 +565,7 @@ function koliadky(i: Icon): void {
 
 /**
  * Троїсті музики: the fiddle (a waisted body under a dark fingerboard, two sound holes, a scroll) in front of the
- * бубон — a pale skin in a wooden hoop with brass jingles: the trio's voice and its beat.
+ * бубон — a pale skin in a wooden hoop, lit at the upper left, with brass jingles: the trio's voice and its beat.
  */
 function troisti(i: Icon): void {
   paint(
@@ -573,24 +573,25 @@ function troisti(i: Icon): void {
     [
       '................',
       '...bb...........',
-      '...bdb..........',
-      '....d...bbbbb...',
-      '....d..bPPPPPbb.',
-      '....d.gPPPPPPPpg',
-      '....d.bPPPPPPppb',
-      '..ddeeb.PPPPpppb',
-      '.ddexeeb.PPppppb',
-      '.ddexeeb.Ppppqqg',
-      '..dexeb.Ppppqqb.',
-      '.ddxexeb.bqqqbb.',
-      '.ddeeeeb..bbbb..',
+      '...bnb..........',
+      '....n...hhhbb...',
+      '....n..hPPPPpb..',
+      '....n.gPPPPPppg.',
+      '....n.hPPPPpppb.',
+      '..ddeeb.PPPpppb.',
+      '.ddexeeb.PPpppb.',
+      '.ddexeeb.ppppqg.',
+      '..dexeb.ppppqb..',
+      '.ddxexeb.bbbb...',
+      '.ddeeeeb........',
       '.ddebeeb........',
       '..ddeeb.........',
       '................',
     ],
     {
-      a: ['wood', 2],
       b: ['wood', 2],
+      n: ['wood', 3],
+      h: ['wood', 4],
       d: ['wood', 5],
       e: ['wood', 4],
       x: ['ink', 2],
