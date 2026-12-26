@@ -8,7 +8,7 @@ import { landOf } from '../../content/lands.ts';
 import { applyWith, type ActionResult, type CultureAction } from '../actions.ts';
 import { buyCount, type BuyMode } from '../economy.ts';
 import type { RejectReason } from '../events.ts';
-import { cultureNodeOpen, heroLevel, steadyModifiers } from '../modifiers.ts';
+import { collectModifiers, cultureNodeOpen, heroLevel } from '../modifiers.ts';
 import type { GameState } from '../state.ts';
 import { culturePrereqMet, culturePrice, heroPrice } from './culture.ts';
 
@@ -24,7 +24,7 @@ export function applyCulture(state: GameState, action: CultureAction, now: numbe
   });
 }
 
-/** One rank of `id`. The price needs no time: `cultureCostMult` does not depend on the wind (steady modifiers). */
+/** One rank of `id`, at the price of the moment (`lastSeen`: a lirnyk's buff lowers it, M6-08). */
 export function buyCulture(s: GameState, id: CultureNodeId): ActionResult | RejectReason {
   const node = CULTURE_NODES.find((n) => n.id === id);
   if (!node || !cultureNodeOpen(node, s)) return 'locked';
@@ -32,7 +32,12 @@ export function buyCulture(s: GameState, id: CultureNodeId): ActionResult | Reje
   // The current land's top rank (Q11: deeper ranks from land 2; the save gate takes the deepest of any land).
   if (rank >= maxRankByLand(node, s.village.id)) return 'max';
   if (!culturePrereqMet(node, s)) return 'prereq';
-  const price = culturePrice(node, rank, landOf(s.village.id).gloryScale, steadyModifiers(s).cultureCostMult);
+  const price = culturePrice(
+    node,
+    rank,
+    landOf(s.village.id).gloryScale,
+    collectModifiers(s, s.time.lastSeen).cultureCostMult,
+  );
   if (s.currencies.glory.lt(price)) return 'glory';
   const to = rank + 1;
   return {

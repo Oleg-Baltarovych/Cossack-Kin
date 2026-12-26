@@ -57,6 +57,7 @@ const STAT_NEEDS: Readonly<Record<string, string | undefined>> = {
   netsSet: 'nets',
   netsHauled: 'nets',
   storms: 'wind',
+  storks: 'storks',
 };
 
 const POOLS = [

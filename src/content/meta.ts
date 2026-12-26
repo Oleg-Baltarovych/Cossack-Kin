@@ -4,6 +4,7 @@
 // weather, the stork's timetable, the deal, the seasons) live in `content/meta-time.ts` (M6-07): a module the start
 // imports goes into the start chunk with every export a lazy chunk uses, so these rows stay out of it. Every number is
 // a first pass («гіпотеза») for the M6-11 bot.
+import { VISITOR_LASTING, type LastingBuff } from './meta-time.ts';
 import type { Reward } from './rewards.ts';
 import type { VisitorId } from './visitors.ts';
 
@@ -19,42 +20,34 @@ export const STORK = {
   salt: 0x5707,
   /** The share of catches that pay 1 pysanka (`hash32(seed, slot)` below it, Q4); the rest pay `incomeSec`. */
   pysankaChance: 0.15,
+  /** What a pysanka catch pays (before the holiday's ×, `playPysanky`). */
+  pysanky: 1,
   /** A catch that pays income: this many seconds of steady income. */
   incomeSec: 60,
   /** «▶ 10 хв» on an income catch (SPEC §4.3): the catch is topped up to this many seconds of steady income… */
   adIncomeSec: 600,
-  /** …within this many seconds after the tap. */
+  /**
+   * …offered until this many seconds after the flight ends (`storkFlight(...).end`, not the tap); a watched ad is
+   * judged at its show's start (`adReward.shownAt`, review M6-08).
+   */
   adWindowSec: 60,
 } as const;
 
-// ── Visitor buffs (SPEC §2.6, Q6) ───────────────────────────────────────────────────────────────────────────────────
+// ── Visitor buffs (SPEC §2.6, Q6; the lasting ones in `content/meta-time.ts`: the start folds the running buff) ─────
 
 /**
- * What a visitor's tap gives: a buff of `VISITOR_BUFFS.durationSec` (one a visit; «▶ ×2 тривалість» once a visit,
- * SPEC §4.3), or at once some minutes of steady income (the chumak). All small, all temporary — never a lasting ×N.
+ * What a visitor's tap gives: a buff of `durationSec` (`VISITOR_LASTING`), or at once some minutes of steady income
+ * (the chumak).
  */
 export type VisitorBuff =
-  /** Glory gain × `mult`. */
-  | { readonly kind: 'glory'; readonly mult: number }
-  /** Steady income × `mult`. */
-  | { readonly kind: 'income'; readonly mult: number }
-  /** Culture rank prices × (1 − `cut`). */
-  | { readonly kind: 'cultureCost'; readonly cut: number }
-  /** The price of the land's cheapest next level × (1 − `cut`). */
-  | { readonly kind: 'cheapestCost'; readonly cut: number }
+  | LastingBuff
   /** At once: a reward (minutes of steady income), no buff. */
   | { readonly kind: 'now'; readonly reward: Extract<Reward, { readonly kind: 'incomeMinutes' }> };
 
 export const VISITOR_BUFFS = {
   /** How long a buff lasts (30 min). */
   durationSec: 1800,
-  buffs: {
-    kobzar: { kind: 'glory', mult: 1.25 },
-    lirnyk: { kind: 'cultureCost', cut: 0.1 },
-    chumak: { kind: 'now', reward: { kind: 'incomeMinutes', minutes: 10 } },
-    korobeinyk: { kind: 'cheapestCost', cut: 0.2 },
-    hanchar: { kind: 'income', mult: 1.1 },
-  },
+  buffs: { ...VISITOR_LASTING, chumak: { kind: 'now', reward: { kind: 'incomeMinutes', minutes: 10 } } },
 } as const satisfies {
   readonly durationSec: number;
   readonly buffs: { readonly [V in VisitorId]: VisitorBuff };

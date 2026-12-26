@@ -19,6 +19,11 @@ export const VISITOR_SCHEDULE = {
   salt: 0x7151,
   /** The least a visitor stays at its spot between walking in and out (content test against the land's routes). */
   minStayS: 90,
+  /**
+   * The visitors' day, local minutes after midnight (M6-08; = the villagers' hours, `VILLAGER_DAY`): render takes up a
+   * visit first seen in them, and only such a visit can be tapped (core `visibleVisit`).
+   */
+  hours: { from: 6 * 60, until: 21 * 60 },
   visitors: {
     kobzar: { weight: 3, durationS: 420 },
     lirnyk: { weight: 2, durationS: 330 },
@@ -31,6 +36,7 @@ export const VISITOR_SCHEDULE = {
   readonly chance: number;
   readonly salt: number;
   readonly minStayS: number;
+  readonly hours: { readonly from: number; readonly until: number };
   readonly visitors: Readonly<Record<VisitorId, { readonly weight: number; readonly durationS: number }>>;
 };
 

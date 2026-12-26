@@ -80,6 +80,7 @@ function expected(goal: QuestGoal): QuestTarget {
     case 'netsHauled':
     case 'tiersReached':
     case 'storms':
+    case 'storks':
       return { kind: 'none' };
   }
 }

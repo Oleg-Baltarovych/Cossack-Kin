@@ -44,8 +44,10 @@ function systemReady(s: GameState, x: SystemId): boolean {
       return learnableNode(s) !== null;
     case 'heroes':
       return levellableHero(s) !== null;
+    // The stork flies all day; a stork quest only once the player has met one (M6-08, SPEC §2.4 S2 — a game
+    // without a catch picks its days as before).
     case 'storks':
-      return true;
+      return s.stats.storks > 0;
   }
 }
 

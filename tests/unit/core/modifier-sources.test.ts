@@ -49,7 +49,8 @@ function withDay(state: GameState, now: number, live: Modifiers): Modifiers {
   const buildingMult: Partial<Record<BuildingId, number>> = {};
   for (const id of KHORTYTSIA_BUILDING_IDS)
     buildingMult[id] = buildingMultOf(live, id) * weatherMultAt(state, now, id) * dealMultAt(state, now, id);
-  return { ...live, gloryMult: live.gloryMult * holidayMultAt(state, now, 'gloryMult'), buildingMult };
+  // M6-08: no visitor buff in these states, so no korobeinyk's cut (a field the M4-03 rows predate).
+  return { ...live, gloryMult: live.gloryMult * holidayMultAt(state, now, 'gloryMult'), buildingMult, cheapCut: null };
 }
 
 describe('modifierSources: states without culture and heroes fold to the M4-03 values (golden)', () => {
@@ -70,7 +71,7 @@ describe('modifierSources: states without culture and heroes fold to the M4-03 v
       if (!golden) throw new Error('a golden row per state');
       expect(golden.now).toBe(x.now);
       expect(collectModifiers(x.state, x.now)).toStrictEqual(withDay(x.state, x.now, golden.live));
-      expect(steadyModifiers(x.state)).toStrictEqual(golden.steady);
+      expect(steadyModifiers(x.state)).toStrictEqual({ ...golden.steady, cheapCut: null });
     },
   );
 
@@ -92,7 +93,7 @@ describe('modifierSources: states without culture and heroes fold to the M4-03 v
 });
 
 /** The base of each scalar field and whether it is a reduction (`EFFECT_FLOORS` via `EFFECT_TARGETS`). */
-const BASE: Readonly<Record<Exclude<keyof Modifiers, 'buildingMult'>, number>> = {
+const BASE: Readonly<Record<Exclude<keyof Modifiers, 'buildingMult' | 'cheapCut'>, number>> = {
   incomeMult: 1,
   costMult: 1,
   cultureCostMult: 1,
@@ -121,6 +122,7 @@ describe('foldSources: base ± shares, floors, the wind (M4-03)', () => {
     expect(NONE).toStrictEqual({
       ...BASE,
       buildingMult: Object.fromEntries(KHORTYTSIA_BUILDING_IDS.map((id) => [id, 1])),
+      cheapCut: null,
     });
     expect(foldSources([], KHORTYTSIA, 1.5).buildingMult.windmill).toBe(1.5);
   });
