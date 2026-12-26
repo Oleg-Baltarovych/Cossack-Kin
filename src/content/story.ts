@@ -18,7 +18,7 @@ export const STORY_BEAT_IDS = [
   // M4-08 (plan M4 Q4, Q5): the heroes' beats, appended — an id once shipped is never renamed or reordered.
   'khortytsia.kobzar',
   'khortytsia.kharakternyk',
-  // M5-04: land 2 (Великий Луг, SPEC §2.5), appended. A beat fires only in its own land (`dueBeats`).
+  // M5-04: land 2 (Великий Луг, SPEC §2.5), appended. A beat fires only in its own land, but for the won raids (`dueBeats`).
   'velykyi-luh.island',
   'velykyi-luh.fishermen',
   'velykyi-luh.vechornytsi',
@@ -49,8 +49,8 @@ export type StoryTrigger =
   /** The land's mechanic reached step `step` (SPEC §2.4: three steps per land; land 2's derive from the catch). */
   | { readonly kind: 'mechanicStep'; readonly step: number }
   /**
-   * Raids won in this land, all told (`stats.raidsWon`, M4-08): raised by the claim of a won raid, never by its return,
-   * so only an action meets it (a hero beat may use it — rules/core.md).
+   * Raids won, all lands together (`stats.raidsWon`, M4-08): raised by the claim of a won raid, never by its return,
+   * so only an action meets it (a hero beat may use it — rules/core.md). It still fires after a move (`dueBeats`).
    */
   | { readonly kind: 'raidsWon'; readonly count: number }
   | { readonly kind: 'bloom' };

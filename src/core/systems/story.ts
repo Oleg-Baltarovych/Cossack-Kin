@@ -13,8 +13,9 @@ import { grantReward } from './reward.ts';
 import { netsStepAt } from './village-mechanics/nets.ts';
 import { landOf } from '../../content/lands.ts';
 
-/** What a trigger reads: the land, the hire and won-raid counters (narrow, so a raw v1 save can be checked too). */
-export type StoryFacts = BloomFacts & { readonly stats: Pick<Stats, 'hires' | 'raidsWon'> };
+/** What a trigger reads: the land, the lands left behind, the hire and won-raid counters. */
+export type StoryFacts = BloomFacts &
+  Pick<GameState, 'completedVillages'> & { readonly stats: Pick<Stats, 'hires' | 'raidsWon'> };
 
 export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
   switch (t.kind) {
@@ -44,9 +45,16 @@ export function triggerMet(facts: StoryFacts, t: StoryTrigger): boolean {
   }
 }
 
-/** The beats of the village's land that are due and not seen yet, in content order (another land's never fire). */
+/**
+ * The beats due and not seen yet, in content order: those of the village's land, and the won-raids beat of a land left
+ * behind — its counter is the kin's, so a move before it is met only delays the Характерник (M6-11, owner). No other
+ * beat fires outside its land.
+ */
 export function dueBeats(facts: StoryFacts, seen: readonly string[]): StoryBeat[] {
-  return STORY_BEATS.filter((b) => b.land === facts.village.id && !seen.includes(b.id) && triggerMet(facts, b.trigger));
+  const here = (b: StoryBeat): boolean =>
+    b.land === facts.village.id ||
+    (b.trigger.kind === 'raidsWon' && facts.completedVillages.some((v) => v.id === b.land));
+  return STORY_BEATS.filter((b) => !seen.includes(b.id) && here(b) && triggerMet(facts, b.trigger));
 }
 
 /**

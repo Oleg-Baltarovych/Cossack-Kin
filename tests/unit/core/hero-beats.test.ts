@@ -19,6 +19,7 @@ import { validateState } from '../../../src/core/save/gate.ts';
 import type { RaidSlot } from '../../../src/core/systems/raids.ts';
 import { levelOf } from '../../../src/core/levels.ts';
 import { withOwnLevels } from './land1.ts';
+import { moved } from './prestige-states.ts';
 
 const T0 = 1_763_400_000_000;
 const SEC = 1000;
@@ -224,5 +225,40 @@ describe('«Характерник на Січі»: the last raid won is counted
     const rel = (a: Big, b: Big): number => Math.abs(a.sub(b).div(b).toNumber());
     expect(rel(online.currencies.ducats, offline.currencies.ducats)).toBeLessThan(1e-9);
     expect(rel(online.currencies.glory, offline.currencies.glory)).toBeLessThan(1e-9);
+  });
+});
+
+describe('a move before the Характерник’s raids are won (M6-11, owner 2026-12-27): he comes in the next land', () => {
+  /** Land 2 after a real move, the Характерник not yet come, `won` raids won and a won raid waiting to be claimed. */
+  function luh(won: number): GameState {
+    const m = moved(3);
+    const { kharakternyk: _, ...heroes } = m.heroes;
+    const back = raidIn('returned', m.time.lastSeen - HOUR, true);
+    return {
+      ...m,
+      heroes,
+      story: { seen: m.story.seen.filter((id) => id !== 'khortytsia.kharakternyk') },
+      stats: { ...m.stats, raidsSent: 100, raidsDone: 50, raidsWon: won },
+      raids: { ...m.raids, slots: m.raids.slots.map((x, i) => (i === 0 ? back : x)) },
+    };
+  }
+  const claim = (s: GameState) => applyAny(s, { type: 'claimRaid', slot: 0 }, s.time.lastSeen);
+
+  it('the claim of the last won raid brings him, once, into a save the gate accepts', () => {
+    const s = luh(WINS - 1);
+    expect(s.village.id).toBe('velykyi-luh');
+    const r = claim(s);
+    expect(story(r.events)).toEqual(expect.arrayContaining(KHARAKTERNYK));
+    expect(r.state.heroes.kharakternyk).toBe(1);
+    expect(story(advance(r.state, r.state.time.lastSeen + HOUR).events)).toEqual([]);
+    expect(validateState(JSON.parse(JSON.stringify(r.state))).ok).toBe(true);
+  });
+
+  it('one win short he does not come, and no other beat of land 1 ever does', () => {
+    expect(claim(luh(WINS - 2)).state.heroes.kharakternyk).toBeUndefined();
+    const s = luh(WINS);
+    const r = advance({ ...s, story: { seen: [] } }, s.time.lastSeen + SEC);
+    const old = story(r.events).filter((e) => JSON.stringify(e).includes('khortytsia.'));
+    expect(old).toEqual([KHARAKTERNYK[0]]);
   });
 });
