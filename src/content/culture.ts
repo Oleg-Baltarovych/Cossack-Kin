@@ -240,7 +240,7 @@ export const CULTURE_NODES: readonly CultureNode[] = (
       requires: anyOf('music.great'),
       maxRank: 3,
       base: 160000,
-      growth: 3,
+      growth: 2,
       effects: [{ kind: 'pysankyMult', perRank: 0.1 }],
     },
     {
@@ -250,8 +250,8 @@ export const CULTURE_NODES: readonly CultureNode[] = (
       requires: anyOf('music.great'),
       maxRank: 3,
       base: 160000,
-      growth: 3,
-      effects: [{ kind: 'fairMult', perRank: 0.05 }],
+      growth: 2,
+      effects: [{ kind: 'fairMult', perRank: 0.08 }],
     },
   ] satisfies readonly NodeData[]
 ).map((n) => ({
