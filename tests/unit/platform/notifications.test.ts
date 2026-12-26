@@ -1,8 +1,8 @@
 // The notification hook (plan M3 §0.1 П6, M3-16; M5-18): after a raid starts, a claim, a net set or hauled, a move, a
 // replaced state, a resume or a language change the platform replans every source («timers → text»): `raidAlerts` →
 // `raid.0…k-1`, `netAlerts` → `net.0…k-1` (the same id replaces), then it cancels the rest, so there is never a moment
-// without the alert. Only future moments are planned. No permission and no plugin yet (M6/M9): the web/dev service
-// only remembers the plan.
+// without the alert. Only future moments are planned. The mock service only remembers the plan; the quiet hours, the
+// daily limit and the consent have their own file (notify-plan.test.ts): here the player agreed and it is midday.
 import { describe, expect, it, vi } from 'vitest';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
@@ -58,9 +58,14 @@ const nets = alertSource('net', NETS.maxNets, netAlerts, (a: NetAlert) => ({
   body: '',
 }));
 type Host = Pick<GameStore, 'getState' | 'onEvents' | 'subscribe'>;
+/** The player's consent, and a zone where `NOW` is midday. */
+const AGREED = {
+  prefs: { get: () => ({ notify: 'on' as const }), subscribe: () => () => undefined },
+  offsetAt: () => 0,
+};
 /** The raids alone (the M3-16 cases). */
 const startRaids = (store: Host, service: NotificationService, t: RaidAlertText, now: () => number) =>
-  startNotifications(store, service, [raids(t)], now);
+  startNotifications(store, service, [raids(t)], { ...AGREED, now });
 
 /** Lets the service's promise chain run. */
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -80,6 +85,7 @@ function recorder(): NotificationService & { calls: string[] } {
     },
     permission: () => Promise.resolve('prompt'),
     requestPermission: () => Promise.resolve('denied'),
+    shown: () => [],
   };
 }
 
@@ -252,10 +258,15 @@ describe('raid notifications (M3-16)', () => {
     expect(service.planned()).toHaveLength(1);
   });
 
-  it('the mock asks nothing: permission «prompt», a request «denied» (the real prompt is M6)', async () => {
-    const service = mockNotifications();
-    expect(await service.permission()).toBe('prompt');
-    expect(await service.requestPermission()).toBe('denied');
+  it.each([
+    ['off', 'prompt', 'denied'],
+    ['ask', 'prompt', 'granted'],
+    ['denied', 'denied', 'denied'],
+  ] as const)('the mock «%s»: permission «%s», a request «%s», then it stays', async (mode, before, after) => {
+    const service = mockNotifications(mode);
+    expect(await service.permission()).toBe(before);
+    expect(await service.requestPermission()).toBe(after);
+    expect(await service.permission()).toBe(after);
   });
 });
 
@@ -274,7 +285,7 @@ describe('net notifications (M5-18): the same planner, another source', () => {
     const store = createStore(state);
     const service = recorder();
     const c = clock(now);
-    startNotifications(store, service, [raids(text), nets], c.now);
+    startNotifications(store, service, [raids(text), nets], { ...AGREED, now: c.now });
     await settle();
     // The carried squad on the road keeps its own alert beside the net's.
     expect(service.calls.filter((x) => x.includes(' raid.'))).toEqual([
@@ -299,7 +310,10 @@ describe('net notifications (M5-18): the same planner, another source', () => {
     const s = moved(7);
     const store = createStore(s);
     const service = mockNotifications();
-    startNotifications(store, service, [raids(text), nets], clock(s.time.lastSeen).now);
+    startNotifications(store, service, [raids(text), nets], {
+      ...AGREED,
+      now: clock(s.time.lastSeen).now,
+    });
     await settle();
     const netPlan = () => service.planned().filter((p) => p.id.startsWith('net.'));
     expect(netPlan()).toEqual([]);

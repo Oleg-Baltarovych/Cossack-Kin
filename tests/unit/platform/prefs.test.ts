@@ -11,7 +11,9 @@ import {
   type Prefs,
 } from '../../../src/platform/prefs.ts';
 
-const CUSTOM: Prefs = { v: 1, motion: 'less', text: 'large', vibration: false, music: 3, sfx: 10 };
+const CUSTOM: Prefs = { v: 2, motion: 'less', text: 'large', vibration: false, music: 3, sfx: 10, notify: 'on' };
+/** What a game before M6-12 wrote for the same choices. */
+const V1 = { v: 1, motion: 'less', text: 'large', vibration: false, music: 3, sfx: 10 };
 
 /** A localStorage stand-in that counts writes. */
 function fakeStorage(initial: Record<string, string> = {}) {
@@ -31,7 +33,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
 describe('parsePrefs', () => {
   it('nothing stored → the defaults (motion follows the system, normal text, vibration on)', () => {
     expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
-    expect(DEFAULT_PREFS).toMatchObject({ v: 1, motion: 'system', text: 'normal', vibration: true });
+    expect(DEFAULT_PREFS).toMatchObject({ v: 2, motion: 'system', text: 'normal', vibration: true, notify: 'unset' });
   });
 
   it('a valid record reads back as written', () => {
@@ -46,7 +48,10 @@ describe('parsePrefs', () => {
     ['an array', JSON.stringify([CUSTOM])],
     ['a __proto__ key', JSON.stringify(CUSTOM).replace('{', '{"__proto__":{"text":"large"},')],
     ['an unknown key', JSON.stringify({ ...CUSTOM, extra: 1 })],
-    ['a missing key', JSON.stringify({ v: 1, motion: 'less', text: 'large', vibration: false, music: 3 })],
+    ['a missing key', JSON.stringify({ ...V1, v: 2 })],
+    ['a v1 record with a missing key', JSON.stringify({ v: 1, motion: 'less', text: 'large', vibration: false })],
+    ['a v1 record with an unknown key', JSON.stringify({ ...V1, haptics: 'strong' })],
+    ['an unknown consent', JSON.stringify({ ...CUSTOM, notify: 'maybe' })],
     ['an unknown motion', JSON.stringify({ ...CUSTOM, motion: 'none' })],
     ['an unknown text size', JSON.stringify({ ...CUSTOM, text: 'huge' })],
     ['a string for a boolean', JSON.stringify({ ...CUSTOM, vibration: 'true' })],
@@ -54,10 +59,14 @@ describe('parsePrefs', () => {
     ['a negative volume', JSON.stringify({ ...CUSTOM, sfx: -1 })],
     ['a fractional volume', JSON.stringify({ ...CUSTOM, music: 2.5 })],
     ['an older version', JSON.stringify({ ...CUSTOM, v: 0 })],
-    ['a newer version', JSON.stringify({ ...CUSTOM, v: 2 })],
-    ['a string version', JSON.stringify({ ...CUSTOM, v: '1' })],
+    ['a newer version', JSON.stringify({ ...CUSTOM, v: 3 })],
+    ['a string version', JSON.stringify({ ...CUSTOM, v: '2' })],
   ])('%s → the defaults, no throw', (_, raw) => {
     expect(parsePrefs(raw)).toEqual(DEFAULT_PREFS);
+  });
+
+  it('a v1 record keeps every choice; notifications are not asked about yet (ADR 027)', () => {
+    expect(parsePrefs(JSON.stringify(V1))).toEqual({ ...V1, v: 2, notify: 'unset' });
   });
 
   it('a record over the size limit → the defaults, even when it would parse', () => {
@@ -90,8 +99,15 @@ describe('webPrefs', () => {
     expect(parsePrefs(s.data.get(PREFS_KEY) ?? null)).toEqual({ ...CUSTOM, text: 'normal' });
   });
 
+  it('a v1 record is written as v2 with the next change, the other choices kept', () => {
+    const s = fakeStorage({ [PREFS_KEY]: JSON.stringify(V1) });
+    const prefs = webPrefs(() => s);
+    prefs.save({ ...prefs.load(), notify: 'off' });
+    expect(JSON.parse(s.data.get(PREFS_KEY) ?? '')).toEqual({ ...V1, v: 2, notify: 'off' });
+  });
+
   it('a newer record is never written over (the defaults stay in memory)', () => {
-    const newer = JSON.stringify({ ...CUSTOM, v: 2, haptics: 'strong' });
+    const newer = JSON.stringify({ ...CUSTOM, v: 3, haptics: 'strong' });
     const s = fakeStorage({ [PREFS_KEY]: newer });
     const prefs = webPrefs(() => s);
     expect(prefs.load()).toEqual(DEFAULT_PREFS);
@@ -101,7 +117,7 @@ describe('webPrefs', () => {
   });
 
   it('a record over the size limit is never written over (it may be a newer one that grew)', () => {
-    const big = JSON.stringify({ ...CUSTOM, v: 2, notes: 'x'.repeat(PREFS_MAX_CHARS) });
+    const big = JSON.stringify({ ...CUSTOM, v: 3, notes: 'x'.repeat(PREFS_MAX_CHARS) });
     const s = fakeStorage({ [PREFS_KEY]: big });
     const prefs = webPrefs(() => s);
     expect(prefs.load()).toEqual(DEFAULT_PREFS);
@@ -110,7 +126,7 @@ describe('webPrefs', () => {
     expect(s.data.get(PREFS_KEY)).toBe(big);
   });
 
-  it('a v1 record with an extra key is replaced: new keys need a v bump (ADR 016)', () => {
+  it('a record with an extra key is replaced: new keys need a v bump (ADR 016)', () => {
     const s = fakeStorage({ [PREFS_KEY]: JSON.stringify({ ...CUSTOM, haptics: 'strong' }) });
     const prefs = webPrefs(() => s);
     expect(prefs.load()).toEqual(DEFAULT_PREFS);

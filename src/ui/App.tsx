@@ -2,6 +2,7 @@
 // React started (ui/game.ts, main.tsx); here it runs: the loop while the page is visible, autosave, the world.
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useReducer,
@@ -17,9 +18,7 @@ import { startAutosave } from '../platform/autosave.ts';
 import { chunksLoaded } from '../platform/chunkReload.ts';
 import { webHaptics } from '../platform/haptics.ts';
 import { driveGame, startHaptics } from '../platform/lifecycle.ts';
-import { startNotifications } from '../platform/notifications.ts';
 import type { WorldApp } from '../render/index.ts';
-import { ALERTS } from './alerts.ts';
 import { connectAppBack } from './backStack.ts';
 import { BootNotice } from './components/BootNotice.tsx';
 import { CoinFlight, type BuildingAt } from './components/CoinFlight.tsx';
@@ -49,8 +48,8 @@ import { useWorld, type StartWorld } from './hooks/useWorld.ts';
 import { LandViewContext, type ViewedLand } from './landView.ts';
 import { lessMotion, onMotionChange } from './motion.ts';
 import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pageWindow.ts';
-import { appPrefs } from './prefs.ts';
-import { preloadRaidUi, RAID_CHEST } from './raidChunks.ts';
+import { appPrefs, usePrefs } from './prefs.ts';
+import { NOTIFY_CARD, preloadRaidUi, RAID_CHEST } from './raidChunks.ts';
 import { chestQueue, EMPTY_CHESTS } from './raidReveal.ts';
 import { SourcesContext, type HudTopic } from './sources.ts';
 import { EMPTY_QUEUE, shownBeat, storyQueue, type StoryLead } from './storyQueue.ts';
@@ -67,13 +66,16 @@ const RAID_MAP = retryable<RaidMapProps>(() =>
 const landView = () => import('./components/LandView.tsx');
 const LAND_VIEW = retryable<LandViewProps>(() => landView().then((m) => ({ default: m.LandView })));
 
+/** A raid of the player's has come back at least once (claimed or with its chest waiting). */
+const selectRaidBack = (s: GameState): boolean =>
+  s.stats.raidsDone > 0 || s.raids.slots.some((x) => x.kind === 'returned');
 const selectFirstBuy = (s: GameState): boolean => firstBuyTarget(s) !== null;
 
 export function App({ game }: { game: Game }) {
   const hostRef = useRef<HTMLDivElement>(null);
 
-  // The loop runs while the page is visible; pausing it (hidden, pagehide) saves. «Загін повернувся» is replanned after
-  // a raid starts, a claim, a replaced state, a language change and each resume (M3-16; shown from M6/M9).
+  // The loop runs while the page is visible; pausing it (hidden, pagehide) saves. The notifications (ADR 027) are planned
+  // again on each pause — «Комора майже повна» counts from the leaving — and each resume, besides the planner's own events.
   // One pulse per purchase or claim of the player's (UI-04, Q10), while the device pref allows it. Sound (ADR 025): the
   // `audio` chunk loads on the first gesture, if a slider is above 0; it reads the prefs and the store's batches (SFX,
   // M7-10) — one effect with the vibration (fewer start bytes, M7 Δ ≤ 400 B). `game` is made once per page
@@ -96,18 +98,31 @@ export function App({ game }: { game: Game }) {
   }, [game]);
 
   useEffect(() => {
-    const alerts = startNotifications(game.store, game.notifications, ALERTS, game.now);
-    if (!game.live) return alerts.stop;
+    if (!game.live) return undefined;
     const save = (): void => {
       game.saver.save(game.store.getState());
     };
-    const stopLoop = driveGame(game.store, { now: game.now, onPause: save, onResume: alerts.replan });
+    const replan = (): void => {
+      game.notifications?.then(
+        (n) => {
+          n.replan();
+        },
+        () => undefined,
+      );
+    };
+    const stopLoop = driveGame(game.store, {
+      now: game.now,
+      onPause: () => {
+        save();
+        replan();
+      },
+      onResume: replan,
+    });
     const stopAutosave = startAutosave(game.store, game.saver);
     return () => {
       stopAutosave();
       stopLoop();
       save();
-      alerts.stop();
     };
   }, [game]);
 
@@ -180,7 +195,13 @@ export function App({ game }: { game: Game }) {
 
   // The settings page's export / import / reset (UI-12) run on the page's saver; «Відновити покупки» on its purchases.
   const transferHost = useMemo<TransferHost>(
-    () => ({ saver: game.saver, notice: game.notice, purchases: game.purchases, play: game.play }),
+    () => ({
+      saver: game.saver,
+      notice: game.notice,
+      purchases: game.purchases,
+      play: game.play,
+      notify: game.notifies ? game.notifications : null,
+    }),
     [game],
   );
 
@@ -213,6 +234,7 @@ export function App({ game }: { game: Game }) {
  * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
  * wait for it, the save notice and the return window close it. The HUD's «Харч» and «Оборона» open the same window
  * with a short explanation (UI-09).
+ * «Сповіщати?» (M6-12) comes on its own after every other window, once a raid has come back.
  * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card (a Bloom's «До Краю»
  * to «Край», M5-15); a fresh game lights
  * its first purchase's row once, when no window is open (after the welcome scene).
@@ -275,8 +297,18 @@ export function GameUi({
   const mapOpen = mapSlot !== null && !away && !noticeOpen && chest === null;
   const sourcesOpen = sources !== null && !away && !noticeOpen && chest === null && !mapOpen;
   const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null || pageWindowOpen);
-  const windowOpen = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null || pageWindowOpen;
+  const busy = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null || pageWindowOpen;
+  // «Сповіщати?» (M6-12), the last in the queue: once the first raid is back, until the player answers.
+  const { notify: notifier } = useContext(TransferHostContext) ?? {};
+  const raidBack = useGame(selectRaidBack);
+  const { notify } = usePrefs();
+  const [asked, setAsked] = useState(false);
+  const asking = !!notifier && notify === 'unset' && raidBack && !asked && !busy && !view;
+  const windowOpen = busy || asking;
   useDialogFocus(windowOpen);
+  const closeAsk = useCallback(() => {
+    setAsked(true);
+  }, []);
   const chestKey = chest?.key;
   const closeChest = useCallback(() => {
     if (chestKey !== undefined) toChests({ type: 'close', key: chestKey });
@@ -399,6 +431,11 @@ export function GameUi({
         {chest && (
           <div key={chest.key} className={styles.chestSlot}>
             <LazySlot of={RAID_CHEST} props={{ chest, onClose: closeChest }} onClose={closeChest} />
+          </div>
+        )}
+        {asking && (
+          <div className={styles.chestSlot}>
+            <LazySlot of={NOTIFY_CARD} props={{ notifier, onClose: closeAsk }} onClose={closeAsk} />
           </div>
         )}
         {beat && (

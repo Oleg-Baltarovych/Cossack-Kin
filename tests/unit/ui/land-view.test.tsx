@@ -11,7 +11,6 @@ import { levelOf } from '../../../src/core/levels.ts';
 import type { GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { mockAds } from '../../../src/platform/ads.ts';
-import { mockNotifications } from '../../../src/platform/notifications.ts';
 import type { Saver } from '../../../src/platform/saves.ts';
 import { NBSP } from '../../../src/i18n/index.ts';
 import { App } from '../../../src/ui/App.tsx';
@@ -74,7 +73,8 @@ function mount(state: GameState): GameStore {
         saver,
         purchases: () => Promise.reject(new Error('no purchases in this test')),
         play: false,
-        notifications: mockNotifications(),
+        notifications: null,
+        notifies: false,
         notice: 'none',
         ads: mockAds('off', () => ({ noAds: false })),
       }}

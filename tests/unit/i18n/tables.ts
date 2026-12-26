@@ -14,6 +14,8 @@ import enMeta from '../../../src/i18n/locales/meta.en.json';
 import ukMeta from '../../../src/i18n/locales/meta.uk.json';
 import enNews from '../../../src/i18n/locales/news.en.json';
 import ukNews from '../../../src/i18n/locales/news.uk.json';
+import enNotify from '../../../src/i18n/locales/notify.en.json';
+import ukNotify from '../../../src/i18n/locales/notify.uk.json';
 import enPrestige from '../../../src/i18n/locales/prestige.en.json';
 import ukPrestige from '../../../src/i18n/locales/prestige.uk.json';
 import enTable from '../../../src/i18n/locales/en.json';
@@ -51,6 +53,8 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   meta: { uk: ukMeta, en: enMeta },
   // M6-05: «Вісті дня» (the lazy news card, M6-15).
   news: { uk: ukNews, en: enNews },
+  // M6-12: the notifications' question (in the raid chest's chunk) and the Android channel's name (native).
+  notify: { uk: ukNotify, en: enNotify },
 };
 
 /** One language's every string: the start table and all area tables. */

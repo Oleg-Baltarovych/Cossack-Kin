@@ -1,0 +1,8 @@
+{
+  "ui.notify.channel": "News from the village",
+  "ui.notify.title": "Notify you?",
+  "ui.notify.body": "Shall we tell you when a squad is back, a daily reward is waiting or the storehouse is almost full?",
+  "ui.notify.rules": "At most {perDay} a day and never from {quietStart}:00 to {quietEnd}:00. You can change it in Settings.",
+  "ui.notify.yes": "Yes",
+  "ui.notify.no": "No"
+}

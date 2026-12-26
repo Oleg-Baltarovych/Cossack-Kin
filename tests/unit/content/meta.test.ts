@@ -7,8 +7,6 @@ import { LANDS } from '../../../src/content/lands.ts';
 import {
   ACHIEVEMENTS,
   NEWS_REWARDS,
-  NOTIFY,
-  NOTIFY_SOURCES,
   STORK,
   VISITOR_BUFFS,
   type AchievementCounterKey,
@@ -17,7 +15,15 @@ import {
 } from '../../../src/content/meta.ts';
 import { VILLAGER_DAY } from '../../../src/content/agents.ts';
 import { FAIR_INCOME_MULT } from '../../../src/content/economy.ts';
-import { DEAL, TEMPORARY_MAX, WEATHER, WEATHER_IDS, type WeatherEffects } from '../../../src/content/meta-time.ts';
+import {
+  DEAL,
+  NOTIFY,
+  NOTIFY_SOURCES,
+  TEMPORARY_MAX,
+  WEATHER,
+  WEATHER_IDS,
+  type WeatherEffects,
+} from '../../../src/content/meta-time.ts';
 import { ADS } from '../../../src/content/monetization.ts';
 import { VISITOR_IDS, VISITOR_SCHEDULE } from '../../../src/content/visitors.ts';
 import { createInitialState } from '../../../src/core/state.ts';
@@ -227,7 +233,10 @@ describe('visitor buffs and news rewards (Q5, Q6; SPEC §2.6)', () => {
 describe('notifications (Q9; SPEC §3.9, ADR 027)', () => {
   it('quiet hours are local hours, a cap a day, every source ranked once', () => {
     for (const h of [NOTIFY.quietStart, NOTIFY.quietEnd]) expect(Number.isInteger(h) && h >= 0 && h <= 23).toBe(true);
-    expect(NOTIFY.quietStart).not.toBe(NOTIFY.quietEnd);
+    // The planner reads the quiet hours as one night across midnight.
+    expect(NOTIFY.quietStart).toBeGreaterThan(NOTIFY.quietEnd);
+    expect(NOTIFY.storeShare).toBeGreaterThan(0);
+    expect(NOTIFY.storeShare).toBeLessThan(1);
     expect(whole(NOTIFY.perDay)).toBe(true);
     // A permutation of the sources: each ranked exactly once.
     expect([...NOTIFY.priority].sort()).toEqual([...NOTIFY_SOURCES].sort());
