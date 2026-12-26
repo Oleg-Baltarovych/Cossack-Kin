@@ -10,9 +10,9 @@ try {
 }
 
 const readOnly = /^git (?:diff|log|show|status)(?: |$)/.test(command);
-// No second command, substitution or redirect; no option that writes a file or runs a program.
+// No second command, substitution or redirect; no option that writes a file, runs a program or reads outside the repo.
 const shell = /[;&|<>$`\r\n]/.test(command);
-const unsafe = /(?:^|\s)["']?--(?:output|ext-diff|textconv)/.test(command);
+const unsafe = /(?:^|\s)--(?:output|ext-diff|textconv|no-index)/.test(command.replace(/["'\\]/g, ''));
 
 if (!readOnly || shell || unsafe) {
   process.stderr.write(

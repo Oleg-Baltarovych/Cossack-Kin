@@ -26,20 +26,28 @@ const SECRETS_HINT =
 // Shells: block commands that reference a .env file (anything but .env.example) or a concrete keystore/signing file.
 if (tool === 'Bash' || tool === 'PowerShell') {
   const command = String(input?.tool_input?.command ?? '');
-  if (/(?:^|[\s'"=<>|;&(/\\])\.env(?:\.(?!example\b)[\w-]+)*(?=$|[\s'"<>|;&)])/i.test(command)) {
-    block(`command references a .env file. ${SECRETS_HINT}`);
+  // `.env` not followed by a word (`.environment`), wildcards and PowerShell's comma lists included.
+  if (/(?:^|[\s'"=<>|;&(/\\,:{`])\.env(?![\w-]|\.example(?![\w.-]))/i.test(command)) {
+    block(`command references a .env file. ${SECRETS_HINT} A text that only mentions it goes in a file (Write).`);
   }
-  if (/[\w-]+\.(?:jks|keystore|p12)\b|(?:^|[\s'"/\\])(?:key|keystore)\.properties\b/i.test(command)) {
+  if (
+    /[\w*?\]-]\.(?:jks|keystore|p12)\b|(?:^|[\s'"/\\,=:({`])(?:key|keystore)\.properties\b|\*\.properties\b/i.test(command)
+  ) {
     block(`command references a keystore / signing file. ${SECRETS_HINT}`);
   }
   process.exit(0);
 }
 
-// Grep: a `glob` overrides ripgrep's hidden/ignored-file rules, so it may not name a secret; `path` is checked below.
+// Grep: a `glob` overrides ripgrep's hidden/ignored-file rules, so it may neither name a secret nor match every file
+// (an exclusion, `!…`, may); `path` is checked below.
 if (tool === 'Grep') {
   const glob = String(input?.tool_input?.glob ?? '');
-  if (/(?:^|[/\\{,\s!])\.env(?!\.example\b)/i.test(glob) || /\.(?:jks|keystore|p12)\b|key(?:store)?\.properties\b/i.test(glob)) {
-    block(`glob names a secrets or signing file. ${SECRETS_HINT}`);
+  const secret =
+    /(?:^|[/\\{,\s])\.env(?!\.example\b)|\.(?:jks|keystore|p12)\b|key(?:store)?\.properties\b|\*\.(?:properties|env)\b/i;
+  const inBraces = /\{[^}]*\b(?:jks|keystore|p12|properties|env)\b/i;
+  const everything = /^(?:\*\*\/)?\.?\*+$/;
+  if (!glob.startsWith('!') && (secret.test(glob) || inBraces.test(glob) || everything.test(glob))) {
+    block(`glob names or matches a secrets or signing file; name the file types you need. ${SECRETS_HINT}`);
   }
 }
 
