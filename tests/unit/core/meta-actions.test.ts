@@ -13,11 +13,21 @@ import { applyAny } from '../../../src/core/action-groups.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import type { Big } from '../../../src/core/big.ts';
-import { cost } from '../../../src/core/economy.ts';
-import { modifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { bulkCost, cost } from '../../../src/core/economy.ts';
+import { autoBuyEveryMs, autoBuyStep } from '../../../src/core/auto-buy.ts';
+import { FARM } from '../../../src/content/economy.ts';
+import { cultureClaimable, cultureView, modifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { nearestShort } from '../../../src/core/hint-selectors.ts';
+import { farmRowView } from '../../../src/core/selectors.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { levelOf } from '../../../src/core/levels.ts';
-import { cheapestBuilding, collectModifiers, cultureNodeOpen, steadyModifiers } from '../../../src/core/modifiers.ts';
+import {
+  cheapestBuilding,
+  collectModifiers,
+  costMultOf,
+  cultureNodeOpen,
+  steadyModifiers,
+} from '../../../src/core/modifiers.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
 import { hashUnit } from '../../../src/core/rng.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
@@ -262,10 +272,10 @@ describe('tapVisitor (SPEC §2.6, Q6)', () => {
     const s = advance(game(4, ORDINARY), v.start - 2 * SEC).state;
     expect(rejected(run(s, { type: 'tapVisitor', slot: v.slot }, v.start - SEC).events)).toBe('notVisiting');
     expect(rejected(run(s, { type: 'tapVisitor', slot: v.slot + 1 }, v.start).events)).toBe('notVisiting');
-    // The same visit, 12 h away in local time: its start and the tap fall at night.
-    const night = { ...s, settings: { ...s.settings, tzOffsetMin: 12 * 60 } };
-    const local = (((v.start / MIN + 12 * 60) % 1440) + 1440) % 1440;
-    if (local >= VISITOR_SCHEDULE.hours.from && local < VISITOR_SCHEDULE.hours.until) return; // a day visit in both zones
+    // The same visit in a zone where it starts at 02:00 local: its start and the tap fall at night.
+    const utc = Math.floor(v.start / MIN) % 1440;
+    const tz = 2 * 60 - utc < -12 * 60 ? 2 * 60 - utc + 1440 : 2 * 60 - utc;
+    const night = { ...s, settings: { ...s.settings, tzOffsetMin: tz } };
     expect(rejected(run(night, { type: 'tapVisitor', slot: v.slot }, v.start + SEC).events)).toBe('notVisiting');
   });
 });
@@ -337,29 +347,46 @@ describe('the buff in the economy: on top of the fold, never steady (ADR 026)', 
     expect(rejected(run(poor(null), { type: 'buyBuilding', id, mode: 1 }, ORDINARY + SEC).events)).toBe('ducats');
     const bought = run(poor('korobeinyk'), { type: 'buyBuilding', id, mode: 1 }, ORDINARY + SEC);
     expect(of(bought.events, 'BuildingUpgraded')).toHaveLength(1);
-    const other = land.buildings.find((x) => x.id !== id && levelOf(s0.village, x.id) > 0);
-    if (other !== undefined)
-      expect(collectModifiers(s('korobeinyk'), ORDINARY + SEC).costMult).toBe(steadyModifiers(s0).costMult);
+    // Another building: the steady price, charged in full.
+    const other = land.buildings.find((x) => x.id !== id);
+    if (other === undefined) throw new Error('a second building');
+    const mods = collectModifiers(s('korobeinyk'), ORDINARY + SEC);
+    expect(costMultOf(mods, other.id)).toBe(steadyModifiers(s0).costMult);
+    expect(costMultOf(mods, id)).toBeCloseTo(steadyModifiers(s0).costMult * (1 - k.cut), 12);
+    const fullOther = cost(other, levelOf(s0.village, other.id), land.scale, steadyModifiers(s0).costMult);
+    const rich = s('korobeinyk');
+    const r2 = run(rich, { type: 'buyBuilding', id: other.id, mode: 1 }, ORDINARY + SEC);
+    expect(of(r2.events, 'BuildingUpgraded')).toHaveLength(1);
+    expect(rel(rich.currencies.ducats.sub(r2.state.currencies.ducats), fullOther)).toBeLessThan(1e-12);
   });
 
-  it('within TEMPORARY_MAX: the fair day and the potter, Pokrova and the kobzar', () => {
+  it('within TEMPORARY_MAX, exactly: the fair day eats the potter, Pokrova the kobzar; Kupala keeps all of it', () => {
     const pokrova = Date.UTC(2026, 9, 1, 12);
-    const s = game(7, pokrova);
-    const at = pokrova + MIN;
-    const fair = {
-      ...s,
-      boosts: { fairUntil: at + HOUR, visitor: { id: 'hanchar' as const, until: at + HOUR, doubled: false } },
+    const kupala = Date.UTC(2026, 5, 23, 23);
+    const ratio = (
+      t: number,
+      visitor: { id: VisitorId } | null,
+      fairUntil: number,
+      field: 'incomeMult' | 'gloryMult',
+    ) => {
+      const s = game(7, t);
+      const x: GameState = {
+        ...s,
+        boosts: { fairUntil, visitor: visitor && { id: visitor.id, until: t + 2 * HOUR, doubled: false } },
+      };
+      return collectModifiers(x, t + MIN)[field] / steadyModifiers(x)[field];
     };
-    expect(collectModifiers(fair, at).incomeMult / steadyModifiers(fair).incomeMult).toBeLessThanOrEqual(
-      TEMPORARY_MAX.income + 1e-12,
-    );
-    const glory = {
-      ...s,
-      boosts: { fairUntil: 0, visitor: { id: 'kobzar' as const, until: at + HOUR, doubled: false } },
-    };
-    expect(collectModifiers(glory, at).gloryMult / steadyModifiers(glory).gloryMult).toBeLessThanOrEqual(
-      TEMPORARY_MAX.glory + 1e-12,
-    );
+    const hanchar = VISITOR_BUFFS.buffs.hanchar.mult;
+    const kobzar = VISITOR_BUFFS.buffs.kobzar.mult;
+    // Income: the potter alone ×1.1; on a fair day ×2 × min(1.1, 2 / 2) = ×2.
+    expect(ratio(ORDINARY, { id: 'hanchar' }, 0, 'incomeMult')).toBeCloseTo(hanchar, 12);
+    expect(ratio(ORDINARY, { id: 'hanchar' }, ORDINARY + HOUR, 'incomeMult')).toBeCloseTo(TEMPORARY_MAX.income, 12);
+    expect(ratio(ORDINARY, null, ORDINARY + HOUR, 'incomeMult')).toBeCloseTo(TEMPORARY_MAX.income, 12);
+    // Glory: Pokrova ×2 × min(1.25, 1) = ×2; Kupala ×1.5 × min(1.25, 2 / 1.5) = ×1.875 (the clamp does not bite).
+    expect(ratio(pokrova, { id: 'kobzar' }, 0, 'gloryMult')).toBeCloseTo(TEMPORARY_MAX.glory, 12);
+    expect(ratio(kupala, null, 0, 'gloryMult')).toBeCloseTo(1.5, 12);
+    expect(ratio(kupala, { id: 'kobzar' }, 0, 'gloryMult')).toBeCloseTo(1.5 * kobzar, 12);
+    expect(ratio(ORDINARY, { id: 'kobzar' }, 0, 'gloryMult')).toBeCloseTo(kobzar, 12);
   });
 
   it('the end is a breakpoint: VisitorBuffEnded once, and 0.1 s ticks = one advance across it', () => {
@@ -451,5 +478,205 @@ describe("a watched ad always pays (review M6-08): the window is the offer's, at
     expect(rejected(run(tapped, ad('visitor', v.slot, end + SEC), end).events)).toBe('locked');
     const again = end + (ADS.cooldownSec.watched + 1) * SEC;
     expect(rejected(run(paid.state, ad('visitor', v.slot, shown), again).events)).toBe('cap');
+  });
+});
+
+describe('preview = charge under a buff (review M6-08): the row, the hint and the culture card price what the buy spends', () => {
+  const T = ORDINARY + SEC;
+  const buffedAt = (s0: GameState, id: VisitorId | null): GameState =>
+    id === null
+      ? s0
+      : {
+          ...s0,
+          boosts: { ...s0.boosts, visitor: { id, until: ORDINARY + 20 * MIN, doubled: false } },
+          stats: { ...s0.stats, visitorBuffs: 1 },
+        };
+  /** A land-1 game at `T` where every building but the cheapest stands at the cap (the hint can name only it). */
+  function onlyCheapest(seed: number): { s0: GameState; id: ReturnType<typeof cheapestBuilding> & string } {
+    const g = advance(game(seed, ORDINARY), T).state;
+    const id = cheapestBuilding(g);
+    if (id === null) throw new Error('a building to buy');
+    const capped = Object.fromEntries(
+      landOf(g.village.id)
+        .buildings.filter((b) => b.id !== id)
+        .map((b) => [b.id, FARM.levelMax]),
+    );
+    const s0 = { ...g, village: withOwnLevels(g.village, capped) };
+    expect(cheapestBuilding(s0)).toBe(id);
+    return { s0, id };
+  }
+  const withDucats = (s: GameState, d: Big): GameState => ({ ...s, currencies: { ...s.currencies, ducats: d } });
+
+  it('farmRowView ×1/×10/×25/MAX under the korobeinyk: its count and price are the levels and ducats the buy takes', () => {
+    const { s0, id } = onlyCheapest(13);
+    const land = landOf(s0.village.id);
+    const b = land.buildings.find((x) => x.id === id);
+    if (b === undefined) throw new Error(id);
+    // A purse for 30 discounted levels (MAX buys them all; the ducats left keep the sums exact in Big).
+    const cut = steadyModifiers(s0).costMult * (1 - VISITOR_BUFFS.buffs.korobeinyk.cut);
+    const purse = bulkCost(b, levelOf(s0.village, id), 30, land.scale, cut).mul(1 + 1e-9);
+    const rich = withDucats(buffedAt(s0, 'korobeinyk'), purse);
+    expect(farmRowView(rich, id, 'max').count).toBe(30);
+    for (const mode of [1, 10, 25, 'max'] as const) {
+      const v = farmRowView(rich, id, mode);
+      const r = run(rich, { type: 'buyBuilding', id, mode }, T);
+      expect(levelOf(r.state.village, id) - levelOf(rich.village, id), String(mode)).toBe(v.count);
+      expect(rel(rich.currencies.ducats.sub(r.state.currencies.ducats), v.price), String(mode)).toBeLessThan(1e-12);
+    }
+  });
+
+  it('MAX with the cut buys the levels the discounted purse covers (more than without), at the discounted sum', () => {
+    const { s0, id } = onlyCheapest(14);
+    const land = landOf(s0.village.id);
+    const b = land.buildings.find((x) => x.id === id);
+    if (b === undefined) throw new Error(id);
+    const level = levelOf(s0.village, id);
+    const steady = steadyModifiers(s0).costMult;
+    const cut = steady * (1 - VISITOR_BUFFS.buffs.korobeinyk.cut);
+    // A purse of exactly 5 discounted levels: 4 at the full price (the cut is 20 %, five discounted < five full).
+    const purse = bulkCost(b, level, 5, land.scale, cut).mul(1 + 1e-9);
+    const plain = run(withDucats(s0, purse), { type: 'buyBuilding', id, mode: 'max' }, T);
+    const cheap = run(withDucats(buffedAt(s0, 'korobeinyk'), purse), { type: 'buyBuilding', id, mode: 'max' }, T);
+    const bought = (r: { state: GameState }): number => levelOf(r.state.village, id) - level;
+    expect(bought(cheap)).toBe(5);
+    expect(bought(plain)).toBeLessThan(5);
+    expect(rel(purse.sub(cheap.state.currencies.ducats), bulkCost(b, level, 5, land.scale, cut))).toBeLessThan(1e-12);
+  });
+
+  it('nearestShort: a purse of the discounted price is short without the korobeinyk, not with him', () => {
+    const { s0, id } = onlyCheapest(15);
+    const land = landOf(s0.village.id);
+    const b = land.buildings.find((x) => x.id === id);
+    if (b === undefined) throw new Error(id);
+    const k = withDucats(buffedAt(s0, 'korobeinyk'), farmRowView(buffedAt(s0, 'korobeinyk'), id, 1).price);
+    expect(nearestShort(k, 1, 'farm')).toBeNull();
+    expect(of(run(k, { type: 'buyBuilding', id, mode: 1 }, T).events, 'BuildingUpgraded')).toHaveLength(1);
+    const plain = withDucats(s0, k.currencies.ducats);
+    expect(nearestShort(plain, 1, 'farm')).toBe(id);
+    expect(rejected(run(plain, { type: 'buyBuilding', id, mode: 1 }, T).events)).toBe('ducats');
+  });
+
+  it('«Господар» buys with the cut: a purse covering only the discounted price buys under the korobeinyk', () => {
+    const { s0, id } = onlyCheapest(16);
+    const steward = (x: GameState): GameState => ({
+      ...x,
+      legacyTree: { ...x.legacyTree, steward: 1 },
+      settings: { ...x.settings, autoBuy: true },
+    });
+    const k = steward(buffedAt(s0, 'korobeinyk'));
+    expect(autoBuyEveryMs(k)).not.toBeNull();
+    const purse = farmRowView(k, id, 1).price;
+    const bought = autoBuyStep(withDucats(k, purse), T);
+    expect(bought?.events.filter((e) => e.type === 'BuildingUpgraded')).toHaveLength(1);
+    expect(autoBuyStep(withDucats(steward(s0), purse), T)).toBeNull();
+  });
+
+  it('cultureView prices a rank as the lirnyk sells it; the red dot keeps the steady price (lit once, not by a buff)', () => {
+    const s0 = advance(game(17, ORDINARY), T).state;
+    const node = CULTURE_NODES.find((n) => n.row === 1 && cultureNodeOpen(n, s0));
+    if (node === undefined) throw new Error('a root culture node');
+    const full = culturePrice(node, 0, 1, steadyModifiers(s0).cultureCostMult);
+    const cheap = full.mul(1 - VISITOR_BUFFS.buffs.lirnyk.cut);
+    // Glory for the discounted rank only.
+    const l = { ...buffedAt(s0, 'lirnyk'), currencies: { ...s0.currencies, glory: cheap.mul(1 + 1e-9) } };
+    const card = cultureView(l)
+      .branches.flatMap((b) => b.nodes)
+      .find((n) => n.id === node.id);
+    expect(card?.blocked).toBeNull();
+    const price = card?.price;
+    if (price == null) throw new Error('a price on the card');
+    const r = run(l, { type: 'buyCulture', id: node.id }, T);
+    expect(of(r.events, 'CultureBought')).toHaveLength(1);
+    expect(rel(l.currencies.glory.sub(r.state.currencies.glory), price)).toBeLessThan(1e-12);
+    expect(rel(price, cheap)).toBeLessThan(1e-12);
+    // The dot reads the steady price: this purse lights nothing; a full one does.
+    const others = (x: GameState): GameState => ({
+      ...x,
+      culture: Object.fromEntries(CULTURE_NODES.filter((n) => n.id !== node.id).map((n) => [n.id, n.maxRank])),
+    });
+    expect(cultureClaimable(others(l))).toBe(false);
+    expect(cultureClaimable(others({ ...l, currencies: { ...l.currencies, glory: full.mul(1 + 1e-9) } }))).toBe(true);
+  });
+});
+
+describe('a visit at the edge of the visitors’ day (review M6-08): its start or the tap in the hours', () => {
+  /**
+   * A visit (seed 1) and a zone that puts the local `edge` (minutes) at its middle — in whole-quarter zones a visit
+   * never crosses an hour (it lies inside its 15-min slot), so the edge case needs a zone such as UTC+0:05.
+   */
+  function across(edge: number): { v: Visit; tz: number; at: number } {
+    const v = visitFrom(1, ORDINARY, () => true);
+    const mid = Math.floor((v.start + v.end) / 2 / MIN) * MIN;
+    const utc = (mid / MIN) % 1440;
+    let tz = edge - utc;
+    if (tz < -12 * 60) tz += 1440;
+    if (tz > 14 * 60) tz -= 1440;
+    return { v, tz, at: mid };
+  }
+  const zoned = (g: GameState, tz: number): GameState => ({ ...g, settings: { ...g.settings, tzOffsetMin: tz } });
+
+  it('begun before 06:00, tapped after: taken; tapped before: notVisiting', () => {
+    const { v, tz, at } = across(VISITOR_SCHEDULE.hours.from);
+    const s = advance(zoned(game(1, v.start - MIN), tz), v.start).state;
+    expect(rejected(run(s, { type: 'tapVisitor', slot: v.slot }, at - SEC).events)).toBe('notVisiting');
+    expect(of(run(s, { type: 'tapVisitor', slot: v.slot }, at).events, 'VisitorTapped')).toHaveLength(1);
+  });
+
+  it('begun before 21:00, tapped after: taken (render took it up by day and keeps it walking)', () => {
+    const { v, tz, at } = across(VISITOR_SCHEDULE.hours.until);
+    const s = advance(zoned(game(1, v.start - MIN), tz), v.start).state;
+    expect(of(run(s, { type: 'tapVisitor', slot: v.slot }, at + SEC).events, 'VisitorTapped')).toHaveLength(1);
+  });
+});
+
+describe('the kobzar visit while the hero Кобзар is in the village (owner, 2026-12-24): the hero gives the buff', () => {
+  it('a kobzar slot is tapped as usual with the hero present: the glory buff runs', () => {
+    const v = visitFrom(18, ORDINARY, (id) => id === 'kobzar');
+    const g = game(18, ORDINARY);
+    const s = advance({ ...g, heroes: { ...g.heroes, kobzar: 1 } }, v.start).state;
+    const r = run(s, { type: 'tapVisitor', slot: v.slot }, v.start + SEC);
+    expect(r.state.boosts.visitor).toEqual({ id: 'kobzar', until: v.start + SEC + BUFF_MS, doubled: false });
+  });
+});
+
+describe('applyOffline with a buff ending inside a fair window and inside Pokrova (review M6-08)', () => {
+  const POKROVA = Date.UTC(2026, 9, 1, 12);
+  const at = (s: GameState, id: 'hanchar' | 'kobzar', until: number, fairUntil: number): GameState => ({
+    ...s,
+    boosts: { fairUntil, visitor: { id, until, doubled: false } },
+    stats: { ...s.stats, visitorBuffs: 1 },
+  });
+
+  it('ducats: the potter inside a fair day adds nothing offline (clamped), and offline = the ticks', () => {
+    const t0 = ORDINARY;
+    const g = game(19, t0);
+    const end = t0 + 2 * HOUR;
+    const fair = { ...g, boosts: { ...g.boosts, fairUntil: t0 + HOUR } };
+    const s = at(g, 'hanchar', t0 + 25 * MIN, t0 + HOUR);
+    const off = applyOffline(s, end).state.returnReport;
+    const base = applyOffline(fair, end).state.returnReport;
+    if (off === null || base === null) throw new Error('return reports expected');
+    expect(rel(off.ducats, base.ducats)).toBeLessThan(1e-9);
+    let ticked = s;
+    for (let t = t0 + SEC; t <= end; t += SEC) ticked = advance(ticked, t).state;
+    const ducats = ticked.currencies.ducats.sub(s.currencies.ducats);
+    expect(rel(off.ducats, ducats.mul(collectModifiers(s, t0).offlineMult))).toBeLessThan(1e-6);
+    // Without the fair the same buff pays offline.
+    const bare = applyOffline(at(g, 'hanchar', t0 + 25 * MIN, 0), end).state.returnReport;
+    const none = applyOffline(g, end).state.returnReport;
+    expect(bare?.ducats.gt(none?.ducats ?? bare.ducats)).toBe(true);
+  });
+
+  it('glory: the kobzar inside Pokrova adds nothing offline (clamped); on an ordinary day he does', () => {
+    const g = game(20, POKROVA);
+    const end = POKROVA + 2 * HOUR;
+    const off = applyOffline(at(g, 'kobzar', POKROVA + 25 * MIN, 0), end).state.returnReport;
+    const base = applyOffline(g, end).state.returnReport;
+    if (off === null || base === null) throw new Error('return reports expected');
+    expect(rel(off.glory, base.glory)).toBeLessThan(1e-9);
+    const o = game(20, ORDINARY);
+    const buffed = applyOffline(at(o, 'kobzar', ORDINARY + 25 * MIN, 0), ORDINARY + 2 * HOUR).state.returnReport;
+    const plain = applyOffline(o, ORDINARY + 2 * HOUR).state.returnReport;
+    expect(buffed?.glory.gt(plain?.glory ?? buffed.glory)).toBe(true);
   });
 });

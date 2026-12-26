@@ -35,6 +35,7 @@ import {
   heroLevel,
   modifierSources,
   reducingField,
+  steadyModifiers,
   visitorMultAt,
   buildingMultOf,
   type ModSource,
@@ -405,8 +406,8 @@ export function heroesView(state: GameState, mode: BuyMode): readonly HeroView[]
  * never light it. Each node and hero lights it at most once a game.
  */
 export function cultureClaimable(state: GameState): boolean {
-  // The price the rank is sold at now (a lirnyk's buff lowers it, M6-08).
-  const mult = collectModifiers(state, state.time.lastSeen).cultureCostMult;
+  // The steady price (review M6-08): a lirnyk's 30 min never lights the dot, so it lights once and not again later.
+  const mult = steadyModifiers(state).cultureCostMult;
   const node = CULTURE_NODES.some((n) => {
     const x = nodeState(n, state, mult);
     return x.rank === 0 && x.blocked === null;
