@@ -24,6 +24,11 @@ const LAZY_REDUCERS = [
   'src/core/systems/shop.ts',
   // M6-08: the stork's and the visitors' actions (the start holds only the buff's multiplier and breakpoint).
   'src/core/systems/meta-actions.ts',
+  // M6-09: the news and achievement views, and the pool of news (the start holds only the «Ще» dot, `newsWaiting`).
+  'src/core/meta-selectors.ts',
+  'src/content/news.ts',
+  'src/core/systems/season.ts',
+  'src/content/season.ts',
   'src/core/action-groups.ts',
   // The «Край» tab's views import both reducer modules (M5-09).
   'src/core/kray-selectors.ts',

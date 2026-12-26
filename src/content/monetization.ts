@@ -25,8 +25,7 @@ export const PURCHASES_GRANTED_MAX = 200;
 // ── Rewarded ads (SPEC §4.3) ────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The placements of M8, then M6's (stork, news of the day, visitor — M6-04; granted from M6-08/09, until then core
- * offers them as locked): `ads.counts` is sparse (`Partial<Record<AdPlacement, n>>`, ADR 022), so they need no save
+ * The placements of M8, then M6's (stork, news of the day, visitor — M6-04): `ads.counts` is sparse (`Partial<Record<AdPlacement, n>>`, ADR 022), so they need no save
  * bump.
  */
 export const AD_PLACEMENTS = [
@@ -134,7 +133,7 @@ export const ADS = {
       cap: { per: 'catch', n: 1 },
       reward: { kind: 'storkIncome', incomeSec: STORK.adIncomeSec, windowSec: STORK.adWindowSec },
     },
-    /** The chosen answer's reward × `mult` (a buff: its duration), once a local day. */
+    /** The waiting news answered with the chosen reward × `mult` (a buff: its duration), once a local day. */
     news: { cap: { per: 'day', n: 1 }, reward: { kind: 'newsDouble', mult: 2 } },
     /** A visitor's buff lasts × `mult`, once a visit. */
     visitor: { cap: { per: 'visit', n: 1 }, reward: { kind: 'visitorDouble', mult: 2 } },

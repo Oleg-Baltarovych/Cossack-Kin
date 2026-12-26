@@ -65,12 +65,12 @@ export function earnPysanky(state: GameState, n: number): GameState {
 }
 
 /**
- * The pysanky of play (`n` as rolled: a raid's loot; M6-08/09: the stork, the news) × the holiday's (Koliada ×2, Q1)
- * at the action's time `lastSeen`. Purchases, «Дарунок», the calendar and the daily/weekly quests pay through
+ * The pysanky of play (`n` as rolled: a raid's loot, the stork, the news) × the holiday's (Koliada ×2, Q1) at `at` —
+ * the action's time `lastSeen`, or the start of the ad it was offered with. Purchases, «Дарунок», the calendar and the daily/weekly quests pay through
  * `earnPysanky` as written (review M6-04 a). The pysanky granted.
  */
-export function playPysanky(state: GameState, n: number): number {
-  return Math.floor(n * holidayMultAt(state, state.time.lastSeen, 'pysankyMult'));
+export function playPysanky(state: GameState, n: number, at = state.time.lastSeen): number {
+  return Math.floor(n * holidayMultAt(state, at, 'pysankyMult'));
 }
 
 /** Credits `reward` to `state` now. */

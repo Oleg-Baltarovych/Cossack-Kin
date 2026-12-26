@@ -7,6 +7,7 @@
 //         mechanic) and whose counter still has room for `n` (`room`: tiers, culture ranks, hero levels left).
 //         A reroll takes k = 3 + rerolls used that day, among the entries offered and not held.
 //         FROZEN ONCE SHIPPED (a schedule a seed made must stay): pinned by the golden test (daily.test.ts).
+import { NEWS_DRAW } from '../../content/meta-time.ts';
 import { CALENDAR, DAILY, WEEKLY, type PoolNeed, type PoolQuestDef, type StatId } from '../../content/quests.ts';
 import { hash32 } from '../rng.ts';
 import type { DailyQuestsState, GameState, Stats, WeeklyQuestsState } from '../state.ts';
@@ -143,6 +144,16 @@ export function calendarDay(s: Pick<GameState, 'time' | 'settings' | 'quests'>):
   const day = s.quests.daily.day;
   return [day, day - dayAt(s.time.created, s.settings.tzOffsetMin) + 1 >= CALENDAR.opensOnGameDay];
 }
+
+/**
+ * The local day the waiting news opened, or will open (M6-09, Q5): the day after the last answer, not before the
+ * game's `NEWS_DRAW.opensOnGameDay`. Fixed for as long as the news waits.
+ */
+export const newsOpens = (s: GameState): number =>
+  Math.max(s.news.day + 1, dayAt(s.time.created, s.settings.tzOffsetMin) + NEWS_DRAW.opensOnGameDay - 1);
+
+/** A news waits for its answer (the «Ще» dot). */
+export const newsWaiting = (s: GameState): boolean => s.quests.daily.day >= newsOpens(s);
 
 const PLACES = [0, 1, 2] as const;
 

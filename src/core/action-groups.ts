@@ -53,6 +53,8 @@ export function applyAny(state: GameState, action: Action, now: number, rights: 
       return applyShop(state, action, now);
     case 'catchStork':
     case 'tapVisitor':
+    case 'answerNews':
+    case 'claimAchievement':
       return applyMeta(state, action, now);
     default:
       return applyAction(state, action, now);

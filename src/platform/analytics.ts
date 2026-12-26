@@ -6,14 +6,17 @@
 // currency amounts (§13). M8-16 adds the §13 events the store's events carry: `ad_rewarded` /
 // `ad_reward_skipped_noads` (placement), `daily_claim` (the calendar's step), `quest_claim` (id, kind — the chain, the
 // chores, the daily and weekly quests), `iap_completed` (productId: no price, no token, no order id),
-// `pysanky_earned` (source, count), `pysanky_spent` (sink, count). The §13 events of the platform and the UI (offers
+// `pysanky_earned` (source, count), `pysanky_spent` (sink, count). M6-09: `stork_caught`, `visitor_tapped` (id),
+// `news_choice` (id, answer). The §13 events of the platform and the UI (offers
 // shown, ads started/failed, the shop opened, a purchase started/failed/restored/revoked) need a production hook,
 // and come with the real SDK (consent first, ADR 006) in M9.
 import type { VillageId } from '../content/lands.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
 import { SINKS, type AdPlacement, type SinkId } from '../content/monetization.ts';
+import type { NewsId } from '../content/news.ts';
 import type { ProductId } from '../content/products.ts';
 import { STORY_BEATS } from '../content/story.ts';
+import type { VisitorId } from '../content/visitors.ts';
 import type { GameEvent } from '../core/events.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
@@ -31,7 +34,10 @@ export type PysankySource =
   | 'purchase'
   | 'quest'
   | 'raid'
-  | 'story';
+  | 'story'
+  | 'stork'
+  | 'news'
+  | 'achievement';
 
 /** SPEC §13: each event's props (the union grows with the SDK in M9). */
 export interface AnalyticsEvents {
@@ -44,6 +50,9 @@ export interface AnalyticsEvents {
   readonly daily_claim: { readonly step: number };
   readonly quest_claim: { readonly id: string; readonly kind: 'chain' | 'chore' | 'daily' | 'weekly' };
   readonly iap_completed: { readonly productId: ProductId };
+  readonly stork_caught: Readonly<Record<string, never>>;
+  readonly visitor_tapped: { readonly id: VisitorId };
+  readonly news_choice: { readonly id: NewsId; readonly answer: 'a' | 'b' };
   readonly pysanky_earned: { readonly source: PysankySource; readonly count: number };
   readonly pysanky_spent: { readonly sink: SinkId | 'cosmetic'; readonly count: number };
 }
@@ -116,6 +125,17 @@ export function trackedOf(events: readonly GameEvent[], state: GameState): Track
         return [{ name: 'pysanky_spent', props: { sink: 'cosmetic', count: e.pysanky } }];
       case 'DailyRerolled':
         return adReroll ? [] : [{ name: 'pysanky_spent', props: { sink: 'reroll', count: SINKS.reroll.limit.price } }];
+      case 'StorkCaught':
+        return [{ name: 'stork_caught', props: {} }, ...earned('stork', pysankyIn([e.granted]))];
+      case 'VisitorTapped':
+        return [{ name: 'visitor_tapped', props: { id: e.visitor } }];
+      case 'NewsAnswered':
+        return [
+          { name: 'news_choice', props: { id: e.id, answer: e.pick === 0 ? 'a' : 'b' } },
+          ...earned('news', pysankyIn([e.granted])),
+        ];
+      case 'AchievementClaimed':
+        return earned('achievement', e.pysanky);
       default:
         return [];
     }

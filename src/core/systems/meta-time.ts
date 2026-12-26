@@ -2,7 +2,7 @@
 // rolled from the RNG cursor: each is a pure function of (seed, time[, zone, land]), so online ticks and offline read
 // the same schedule, and a reload changes nothing.
 //   weatherAt — 30-min slots, each slot's weather by its hash under the content salt; equal neighbours merge.
-//   seasonAt  — the local month (`tzOffsetMin`, minutes east of UTC) → season by content.
+//   (`seasonAt` is `season.ts`: only lazy code reads it, and this module is in the start chunk.)
 //   holidayAt — fixed local spans from content (the new church calendar of the OCU/UGCC) and Easter by the Julian
 //               paschalion converted to the Gregorian date.
 //   dealOf    — one building of the land per local day (rendezvous pick: stable as content grows).
@@ -11,7 +11,7 @@
 // algorithms' own, not balance numbers. Times are milliseconds (epoch), like `now` everywhere in the core.
 import { HOLIDAY_IDS, HOLIDAYS, type HolidayId, type MonthDayHour } from '../../content/holidays.ts';
 import { landOf, type BuildingIdOf, type VillageId } from '../../content/lands.ts';
-import { DEAL, SEASON_OF_MONTH, WEATHER, WEATHER_IDS, type Season, type WeatherId } from '../../content/meta-time.ts';
+import { DEAL, WEATHER, WEATHER_IDS, type WeatherId } from '../../content/meta-time.ts';
 import { hash32, hashUnit, pickStable } from '../rng.ts';
 import { dayAt } from './quests.ts';
 
@@ -59,15 +59,6 @@ const localMs = (t: number, tzOffsetMin: number): number => t + tzOffsetMin * MS
 /** The local date of `t` in the zone. */
 export function localDate(t: number, tzOffsetMin: number): CivilDate {
   return civilFromDays(Math.floor(localMs(t, tzOffsetMin) / MS_PER_DAY));
-}
-
-// ---- Season ----
-
-/** The season of `t` by its local month (only the look reads it, SPEC §6.3). */
-export function seasonAt(t: number, tzOffsetMin: number): Season {
-  const season = SEASON_OF_MONTH[localDate(t, tzOffsetMin).month - 1];
-  if (!season) throw new Error('season: a month outside 1–12');
-  return season;
 }
 
 // ---- Holidays ----

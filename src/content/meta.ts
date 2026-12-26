@@ -1,7 +1,7 @@
 // Meta of the day (SPEC §2.6, §3.3, §3.9; plan M6 §0, Q5, Q6, Q8–Q10; ADR 026, 027): visitor buffs, news rewards,
 // notifications, achievements and the stork (its timetable is `core/systems/stork.ts`'s, read by the gate and the
 // stork's actions) — read by the save gate and the lazy meta actions. The numbers the start reads (the
-// weather, the stork's timetable, the deal, the seasons) live in `content/meta-time.ts` (M6-07): a module the start
+// weather, the stork's timetable, the deal, the news draw) live in `content/meta-time.ts` (M6-07): a module the start
 // imports goes into the start chunk with every export a lazy chunk uses, so these rows stay out of it. Every number is
 // a first pass («гіпотеза») for the M6-11 bot.
 import { VISITOR_LASTING, type LastingBuff } from './meta-time.ts';
@@ -76,17 +76,6 @@ export const NEWS_REWARDS = {
   pysanka: { kind: 'pysanky', n: 1 },
 } as const satisfies Readonly<Record<string, NewsReward>>;
 export type NewsRewardId = keyof typeof NEWS_REWARDS;
-
-/**
- * The draw of the day's news (Q5; the pool and its texts: `content/news.ts`, lazy). Kept here, not with the pool: the
- * start reads these (M6-09: the «Ще» dot, `today > news.day`), the 40-odd rows of the pool stay out of the start chunk.
- */
-export const NEWS_DRAW = {
-  /** The first game day a news item is offered (Q5, SPEC §2.4 S7); the next one comes the local day after an answer. */
-  opensOnGameDay: 4,
-  /** The stream of the item draw (`pickStable(hash32(seed, salt), n)`). FROZEN ONCE SHIPPED: a new salt reshuffles every pick. */
-  salt: 0x4e57,
-} as const;
 
 // ── Notifications (SPEC §3.9, Q9; ADR 027) ──────────────────────────────────────────────────────────────────────────
 

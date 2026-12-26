@@ -7,7 +7,7 @@
 //           so. The save's `purchases.cache` is never read here (a hand-edited cache grants nothing).
 //   caps    the placement's own (a day's count in `ads.counts`, a raid's `hurries`, the calendar's `doubledDay`, the
 //           week's `doubled`, the daily set's `rerolls.ad`; a return and a raid's ×2 are once by their claim; a stork's
-//           top-up once a catch, a visitor's ×2 once a visit — in their grants, M6-08), then
+//           top-up once a catch, a visitor's ×2 once a visit — in their grants, M6-08; the news' ×2 answers it, M6-09), then
 //           `ADS.dailyTotal` a day for all, then the cooldown: 30 s after the latest ad of any placement (`max(ads.at)`;
 //           none with «Без реклами», Q10), and for the gift also 2 h from the last gift (`ads.at.gift`; for both proofs)
 //           — blocked while the clock is before the later end (so also while it is behind either time).
@@ -31,7 +31,7 @@ import type { RaidHurries, RaidSlot } from './raids.ts';
 import { earnPysanky, rewardRates } from './reward.ts';
 import { steadyModifiers } from '../modifiers.ts';
 import { STORK, VISITOR_BUFFS } from '../../content/meta.ts';
-import { incomeFor, storkPaysPysanka } from './meta-actions.ts';
+import { answerNewsDoubled, incomeFor, newsRef, storkPaysPysanka } from './meta-actions.ts';
 import { storkFlight } from './stork.ts';
 import { visitOfSlot } from './visitors.ts';
 
@@ -216,15 +216,17 @@ function topUpStork(s: GameState, ref: number | undefined, offered: number): Gra
 /**
  * «▶ ×2 тривалість» on a visitor (SPEC §4.3): the buff of the visit last tapped, running when offered (`offered`: the
  * show's start), gets `mult − 1` lengths more — from its end, or from `at` when it ended during the ad (the player keeps
- * the whole extra length). Cap `per: 'visit'` here, not in `place`: the buff's own `doubled`. A buff from another visit
- * (or a news answer) is not it.
+ * the whole extra length). Cap `per: 'visit'` here, not in `place`: the buff's own `doubled`. A buff begun outside the
+ * visit (another visit's, a news answer's) is not it.
  */
 function doubleVisitorBuff(s: GameState, ref: number | undefined, at: number, offered: number): Granted | RejectReason {
   const b = s.boosts.visitor;
   const v = ref === undefined || ref !== s.visitors.slot ? null : visitOfSlot(s.seed, ref);
   const len = VISITOR_BUFFS.durationSec * MS_PER_SEC;
   if (v === null || b === null || b.id !== v.visitor || offered >= b.until) return 'locked';
-  if (b.until - (b.doubled ? 2 : 1) * len < v.start) return 'locked';
+  const begun = b.until - (b.doubled ? 2 : 1) * len;
+  // A doubled buff may have been lengthened from a later `at` (below): only an undoubled one's start is exact.
+  if (begun < v.start || (!b.doubled && begun >= v.end)) return 'locked';
   if (b.doubled) return 'cap';
   const until = Math.max(b.until, at) + (ADS.placements.visitor.reward.mult - 1) * len;
   return {
@@ -268,9 +270,8 @@ function grant(
       return topUpStork(s, ref, offered);
     case 'visitor':
       return doubleVisitorBuff(s, ref, at, offered);
-    // M6-09 grants the news.
     case 'news':
-      return 'locked';
+      return answerNewsDoubled(s, ref, ADS.placements.news.reward.mult, offered);
   }
 }
 
@@ -339,12 +340,16 @@ const rolled = (s: GameState): GameState => rollPeriods(s, s.time.lastSeen, s.ti
 
 const offerOf = (r: Counted | Refusal): AdOffer => ('state' in r ? { kind: 'ready', events: r.events } : r);
 
-/** The refs `placement` can be offered on (`adOffer`'s `ref`): each raid slot, each daily quest, the last stork or visit, or none. */
+/**
+ * The refs `placement` can be offered on (`adOffer`'s `ref`): each raid slot, each daily quest, the last stork or visit,
+ * both answers of the waiting news, or none.
+ */
 export function adRefs(state: GameState, placement: AdPlacement): readonly (number | undefined)[] {
   if (placement === 'raidHurry' || placement === 'raidDouble') return state.raids.slots.map((_, i) => i);
   if (placement === 'dailyReroll') return state.quests.daily.ids.map((_, i) => i);
   if (placement === 'stork') return [state.stork.slot];
   if (placement === 'visitor') return [state.visitors.slot];
+  if (placement === 'news') return [newsRef(state.news.n, 0), newsRef(state.news.n, 1)];
   return [undefined];
 }
 

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../../../src/content/holidays.ts';
 import { landOf, LANDS } from '../../../src/content/lands.ts';
 import { STORK } from '../../../src/content/meta.ts';
-import { SEASON_OF_MONTH, WEATHER, WEATHER_IDS, type WeatherId } from '../../../src/content/meta-time.ts';
+import { WEATHER, WEATHER_IDS, type WeatherId } from '../../../src/content/meta-time.ts';
+import { SEASON_OF_MONTH } from '../../../src/content/season.ts';
 import {
   dayChanges,
   dealAt,
@@ -12,10 +13,10 @@ import {
   holidayAt,
   localDate,
   orthodoxEaster,
-  seasonAt,
   weatherAt,
   weatherChanges,
 } from '../../../src/core/systems/meta-time.ts';
+import { seasonAt } from '../../../src/core/systems/season.ts';
 import { dayAt } from '../../../src/core/systems/quests.ts';
 import { storkAt, storkFlight, storkSlot } from '../../../src/core/systems/stork.ts';
 

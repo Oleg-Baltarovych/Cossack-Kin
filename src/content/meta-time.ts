@@ -1,4 +1,4 @@
-// The numbers behind the meta's time functions (SPEC §2.6, §3.3, §6.3; plan M6 §0, Q2–Q4, Q7; ADR 026) — the weather's slots, weights and effects, the deal of the day, the seasons by month — read by
+// The numbers behind the meta's time functions (SPEC §2.6, §3.3, §6.3; plan M6 §0, Q2–Q4, Q7; ADR 026) — the weather's slots, weights and effects, the deal of the day — read by
 // `core/systems/meta-time.ts` and, from M6-07, by the start (`collectModifiers`, `advance`). Split from `meta.ts`
 // (M6-07): a module the start imports enters the start chunk with every export a lazy chunk uses (content.md). Salts
 // are arbitrary constants that separate the hash streams of one seed. Every number is a first pass («гіпотеза») for
@@ -57,24 +57,18 @@ export const DEAL = {
   mult: 1.1,
 } as const;
 
-/** The season (SPEC §6.3, Q2): only the look — no economy reads it (Колядки read the winter months, M6-10). */
-export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+// ── News of the day (SPEC §2.6, Q5; M6-09) ─────────────────────────────────────────────────────────────────────────
 
-/** The season of each local month, January first. */
-export const SEASON_OF_MONTH = [
-  'winter',
-  'winter',
-  'spring',
-  'spring',
-  'spring',
-  'summer',
-  'summer',
-  'summer',
-  'autumn',
-  'autumn',
-  'autumn',
-  'winter',
-] as const satisfies readonly Season[];
+/**
+ * The draw of the day's news (the pool and its texts: `content/news.ts`, lazy; the rewards: `NEWS_REWARDS`, meta.ts).
+ * Here because the start reads the opening day for the «Ще» dot (`newsWaiting`).
+ */
+export const NEWS_DRAW = {
+  /** The first game day a news item is offered (Q5, SPEC §2.4 S7); the next one comes the local day after an answer. */
+  opensOnGameDay: 4,
+  /** The stream of the item draw (`pickNews`). FROZEN ONCE SHIPPED: a new salt reshuffles every pick. */
+  salt: 0x4e57,
+} as const;
 
 // ── Visitor buffs (SPEC §2.6, Q6; M6-08: the start folds the running buff, `collectModifiers`) ───────────────────────────────────────────────────────────────────────────────────
 
