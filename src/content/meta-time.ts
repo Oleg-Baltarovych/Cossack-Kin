@@ -61,7 +61,7 @@ export const DEAL = {
 
 /**
  * The draw of the day's news (the pool and its texts: `content/news.ts`, lazy; the rewards: `NEWS_REWARDS`, meta.ts).
- * Here because the start reads the opening day for the «Ще» dot (`newsWaiting`).
+ * Here, not in meta.ts: `newsWaiting` (core/systems/daily.ts) lives in the start, for the «Ще» dot of M6-15.
  */
 export const NEWS_DRAW = {
   /** The first game day a news item is offered (Q5, SPEC §2.4 S7); the next one comes the local day after an answer. */

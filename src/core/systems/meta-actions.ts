@@ -164,7 +164,8 @@ export function answerNews(s: GameState, n: number, pick: NewsPick, mult = 1, of
       return done(
         {
           ...answered,
-          boosts: { ...s.boosts, visitor: { id: reward.visitor, until, doubled: mult > 1 } },
+          // `doubled` whatever its length: an answered news is never doubled later, by the visitor's ad either.
+          boosts: { ...s.boosts, visitor: { id: reward.visitor, until, doubled: true } },
           stats: { ...answered.stats, visitorBuffs: s.stats.visitorBuffs + 1 },
         },
         null,

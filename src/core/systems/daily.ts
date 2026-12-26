@@ -147,12 +147,12 @@ export function calendarDay(s: Pick<GameState, 'time' | 'settings' | 'quests'>):
 
 /**
  * The local day the waiting news opened, or will open (M6-09, Q5): the day after the last answer, not before the
- * game's `NEWS_DRAW.opensOnGameDay`. Fixed for as long as the news waits.
+ * game's `NEWS_DRAW.opensOnGameDay`. Fixed while the news waits (the first one: unless the time zone changes).
  */
 export const newsOpens = (s: GameState): number =>
   Math.max(s.news.day + 1, dayAt(s.time.created, s.settings.tzOffsetMin) + NEWS_DRAW.opensOnGameDay - 1);
 
-/** A news waits for its answer (the «Ще» dot). */
+/** A news waits for its answer (the «Ще» dot, once M6-15 brings its window). */
 export const newsWaiting = (s: GameState): boolean => s.quests.daily.day >= newsOpens(s);
 
 const PLACES = [0, 1, 2] as const;

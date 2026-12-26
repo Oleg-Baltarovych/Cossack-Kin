@@ -4,7 +4,13 @@
 // the chosen reward doubled. An achievement is derived from monotone facts; only its claim is stored.
 import { describe, expect, it } from 'vitest';
 import { HERO_IDS } from '../../../src/content/heroes.ts';
-import { ACHIEVEMENTS, NEWS_REWARDS, VISITOR_BUFFS, type NewsReward } from '../../../src/content/meta.ts';
+import {
+  ACHIEVEMENTS,
+  NEWS_REWARDS,
+  VISITOR_BUFFS,
+  type AchievementId,
+  type NewsReward,
+} from '../../../src/content/meta.ts';
 import { NEWS_DRAW } from '../../../src/content/meta-time.ts';
 import { SEASON_OF_MONTH, type Season } from '../../../src/content/season.ts';
 import { ADS } from '../../../src/content/monetization.ts';
@@ -21,6 +27,7 @@ import { hash32, pickStable } from '../../../src/core/rng.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { adOffer, adRefs } from '../../../src/core/systems/ads.ts';
+import { newsWaiting } from '../../../src/core/systems/daily.ts';
 import { newsItem, newsRef, pickNews } from '../../../src/core/systems/meta-actions.ts';
 import { visibleVisit, visitOfSlot, visitSlot, type Visit } from '../../../src/core/systems/visitors.ts';
 import { tabMarks } from '../../../src/core/tab-selectors.ts';
@@ -202,7 +209,7 @@ describe('the reward: preview = grant, never rolled (AC 5)', () => {
           if (shown.reward.kind !== 'buff') throw new Error('buff expected');
           const until = ORDINARY + BUFF_MS;
           expect(e?.until).toBe(until);
-          expect(r.state.boosts.visitor).toEqual({ id: shown.reward.visitor, until, doubled: false });
+          expect(r.state.boosts.visitor).toEqual({ id: shown.reward.visitor, until, doubled: true });
           expect(r.state.stats.visitorBuffs).toBe(1);
         }
       }
@@ -218,7 +225,7 @@ describe('the reward: preview = grant, never rolled (AC 5)', () => {
       boosts: { ...s.boosts, visitor: { id: 'lirnyk', until: ORDINARY + 40 * MIN, doubled: true } },
     };
     const r = run(busy, answer(0, pick), ORDINARY);
-    expect(r.state.boosts.visitor).toMatchObject({ until: ORDINARY + BUFF_MS, doubled: false });
+    expect(r.state.boosts.visitor).toMatchObject({ until: ORDINARY + BUFF_MS, doubled: true });
     expect(r.state.boosts.visitor?.id).not.toBe('lirnyk');
   });
 
@@ -312,7 +319,7 @@ describe('«▶ ×2» on the news (SPEC §4.3): the answer chosen, doubled, once
 });
 
 describe('a news buff is not a visit’s: «▶ ×2 тривалість» of the visitor leaves it alone', () => {
-  it('the same visitor tapped earlier, his buff replaced by the news’ after the visit: locked', () => {
+  it('the same visitor tapped, his buff replaced by the news’ during the visit or after it: never offered', () => {
     const tapped = (): { s: GameState; v: Visit; pick: 0 | 1 } => {
       for (let seed = 1; seed < 400; seed++) {
         const s = game(seed, ORDINARY - 4 * HOUR);
@@ -331,8 +338,11 @@ describe('a news buff is not a visit’s: «▶ ×2 тривалість» of th
     const { s, v, pick } = tapped();
     const visit = run(advance(s, v.start).state, { type: 'tapVisitor', slot: v.slot }, v.start).state;
     expect(adOffer(visit, 'visitor', v.slot, v.start, RIGHTS).kind).toBe('ready');
-    const news = run(advance(visit, v.end).state, answer(0, pick), v.end).state;
-    expect(adOffer(news, 'visitor', v.slot, v.end, RIGHTS)).toEqual({ kind: 'locked', reason: 'locked' });
+    for (const at of [v.start, v.start + MIN, v.end, v.end + 25 * MIN]) {
+      const news = run(advance(visit, at).state, answer(0, pick), at).state;
+      expect(news.boosts.visitor?.until, 'the news’ own buff').toBe(at + BUFF_MS);
+      expect(adOffer(news, 'visitor', v.slot, at, RIGHTS).kind).not.toBe('ready');
+    }
   });
 });
 
@@ -390,6 +400,14 @@ describe('achievements (Q8): derived, claimed once', () => {
     expect(again.state.currencies.pysanky).toBe(first.pysanky);
   });
 
+  it('an unknown achievement is refused', () => {
+    const s = with100(first.n);
+    // A forged id: outside the literal union on purpose.
+    const r = run(s, { type: 'claimAchievement', id: 'nope' as AchievementId }, ORDINARY);
+    expect(rejected(r.events)).toBe('range');
+    expect(r.state.currencies).toEqual(s.currencies);
+  });
+
   it('time alone claims nothing; at the pysanky limit the claim still passes the gate', () => {
     const s = with100(first.n);
     expect(applyOffline(s, ORDINARY + DAY).state.achievements).toEqual([]);
@@ -413,18 +431,16 @@ describe('achievements (Q8): derived, claimed once', () => {
   });
 });
 
-describe('the «Ще» dot: a news waiting lights it while the sheet is down', () => {
+describe('the «Ще» dot: a waiting news leaves it off until its window comes (M6-15)', () => {
   /** An untouched game on a later day with nothing else to claim: today's calendar step taken. */
   const quiet = (ms: number): GameState => {
     const s = advance(createInitialState({ seed: 1, now: ORDINARY }), ORDINARY + ms).state;
     return { ...s, daily: { ...s.daily, claimedDay: s.quests.daily.day } };
   };
 
-  it('lit by the waiting news, out once answered, never with the sheet up; not before the news opens', () => {
+  it('dark with the sheet down and only a news waiting: nowhere to answer it yet', () => {
     const s = quiet(OPENS);
-    expect(tabMarks(s, true).more).toBe(true);
-    expect(tabMarks(s, false).more).toBe(false);
-    expect(tabMarks({ ...s, news: { n: 1, day: s.quests.daily.day } }, true).more).toBe(false);
-    expect(tabMarks(quiet(OPENS - DAY), true).more).toBe(false);
+    expect(newsWaiting(s)).toBe(true);
+    expect(tabMarks(s, true).more).toBe(false);
   });
 });

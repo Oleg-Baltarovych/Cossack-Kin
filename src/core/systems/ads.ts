@@ -216,17 +216,15 @@ function topUpStork(s: GameState, ref: number | undefined, offered: number): Gra
 /**
  * «▶ ×2 тривалість» on a visitor (SPEC §4.3): the buff of the visit last tapped, running when offered (`offered`: the
  * show's start), gets `mult − 1` lengths more — from its end, or from `at` when it ended during the ad (the player keeps
- * the whole extra length). Cap `per: 'visit'` here, not in `place`: the buff's own `doubled`. A buff begun outside the
- * visit (another visit's, a news answer's) is not it.
+ * the whole extra length). Cap `per: 'visit'` here, not in `place`: the buff's own `doubled`. Another visit's buff is not
+ * it; a news answer's never doubles (it is stored `doubled`).
  */
 function doubleVisitorBuff(s: GameState, ref: number | undefined, at: number, offered: number): Granted | RejectReason {
   const b = s.boosts.visitor;
   const v = ref === undefined || ref !== s.visitors.slot ? null : visitOfSlot(s.seed, ref);
   const len = VISITOR_BUFFS.durationSec * MS_PER_SEC;
   if (v === null || b === null || b.id !== v.visitor || offered >= b.until) return 'locked';
-  const begun = b.until - (b.doubled ? 2 : 1) * len;
-  // A doubled buff may have been lengthened from a later `at` (below): only an undoubled one's start is exact.
-  if (begun < v.start || (!b.doubled && begun >= v.end)) return 'locked';
+  if (b.until - (b.doubled ? 2 : 1) * len < v.start) return 'locked';
   if (b.doubled) return 'cap';
   const until = Math.max(b.until, at) + (ADS.placements.visitor.reward.mult - 1) * len;
   return {
