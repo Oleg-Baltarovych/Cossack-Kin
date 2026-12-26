@@ -1,6 +1,6 @@
 // `pnpm balance [--check] [--days N] [--seeds 1,2,3 | 1…12]` (SPEC §12.3; plan M1-14, M5-10). Runs the greedy bot on the
 // real core for each seed through lands 1–2 (the move on the first session with the Bloom; `--land1` plays land 1 only), writes reports/balance/<date>/{report.md,metrics.csv} and reports/balance/latest.md, prints the corridor
-// verdict. `--check` exits 1 when a gated metric is outside src/content/pacing.ts, or when 60 days of play take more
+// verdict. `--check` exits 1 when the median of a gated metric over the seeds (default 1…12; `gateRows`) is outside src/content/pacing.ts, or when 60 days of play take more
 // than SIM_BUDGET_MS of this thread's CPU (the simulator must stay fast enough to tune with; measured here, alone,
 // because a parallel `pnpm test` on a throttled laptop inflates it — M2-22 review).
 // Measurement levers (M5-10): `--legacy none|best|glory,glory,chest` (the tree), `--no-steward` («Господар» off),
@@ -16,6 +16,7 @@ import {
   evaluate,
   evaluateAds,
   evaluatePayer,
+  gateRows,
   renderAds,
   renderCsv,
   renderMeta,
@@ -23,8 +24,11 @@ import {
   renderPayer,
   renderPysanky,
   renderReport,
+  type Check,
+  type GateRow,
 } from './lib/balance/report.ts';
 import { PROFILES, type Profile } from './lib/balance/monetization-policy.ts';
+import { simulateAll } from './lib/balance/pool.ts';
 import { parseSeeds } from './lib/balance/seeds.ts';
 import {
   DEFAULT_EPOCH,
@@ -41,7 +45,7 @@ import { LEGACY_NODE_IDS, type LegacyNodeId } from '../src/content/legacy-tree.t
 const DEFAULT_DAYS = 18;
 /** «Якби чекав день»: the move this many sessions after the Bloom (one day). */
 const WAIT_SESSIONS = 2;
-const DEFAULT_SEEDS = [1, 2, 3];
+const DEFAULT_SEEDS = '1…12';
 /** The speed gate of `--check`: 60 days of one seed in at most this much thread CPU (ms). */
 const SIM_BUDGET_MS = 10_000;
 const SIM_BUDGET_DAYS = 60;
@@ -66,7 +70,7 @@ let epoch = DEFAULT_EPOCH;
 const startArg = arg('--start-date');
 let seeds: number[] = [];
 try {
-  seeds = parseSeeds(arg('--seeds') ?? DEFAULT_SEEDS.join(','));
+  seeds = parseSeeds(arg('--seeds') ?? DEFAULT_SEEDS);
   if (startArg !== undefined) epoch = parseStartDate(startArg);
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
@@ -90,32 +94,38 @@ const sinks = !process.argv.includes('--no-sinks');
 const meta = !process.argv.includes('--no-meta');
 const base: Omit<SimOptions, 'seed'> = { days, epoch, resettle, legacy, autoBuy, daily, sinks, meta };
 
-const run = (profile: Profile): SimResult[] => seeds.map((seed) => simulate({ ...base, seed, profile }));
-const byProfile = new Map<Profile, SimResult[]>(profiles.map((p) => [p, run(p)]));
+// Every run of the report, played together on a few threads (pool.ts); `take` hands them out in the order asked.
+const wantFree = profiles.includes('free');
+const wantWaited = resettle && wantFree && !process.argv.includes('--no-waited');
+const wantKoliada = check && startArg === undefined && wantFree;
+const each = (o: Partial<SimOptions>): SimOptions[] => seeds.map((seed) => ({ ...base, seed, profile: 'free', ...o }));
+const results = await simulateAll([
+  ...profiles.flatMap((profile) => each({ profile })),
+  ...(wantWaited ? each({ resettleDelaySessions: WAIT_SESSIONS }) : []),
+  ...(wantKoliada ? each({ epoch: KOLIADA_EPOCH }) : []),
+]);
+const take = (): SimResult[] => results.splice(0, seeds.length);
+const byProfile = new Map<Profile, SimResult[]>(profiles.map((p) => [p, take()]));
 const free = byProfile.get('free') ?? [];
 const ads = byProfile.get('ads') ?? [];
 const payer = byProfile.get('payer') ?? [];
-const waited = new Map<number, SimResult>();
-if (resettle && free.length > 0 && !process.argv.includes('--no-waited'))
-  for (const seed of seeds)
-    waited.set(seed, simulate({ ...base, seed, profile: 'free', resettleDelaySessions: WAIT_SESSIONS }));
+const waited = new Map<number, SimResult>(wantWaited ? take().map((r) => [r.seed, r]) : []);
+// `--check` holds free's corridor at a Koliada start too (M6-11): the holiday's ×2 and winter's «Колядки» must not
+// take the run out of it. A run with its own `--start-date` checks that date alone.
+const koliada = wantKoliada ? take() : [];
 const freeChecks = evaluate(free);
 const adsSpeedup = free.length > 0 ? evaluateAds(free, ads) : [];
 const adsChecks = evaluate(ads);
 const payerSpeedup = free.length > 0 ? evaluatePayer(free, payer) : [];
 const payerChecks = evaluate(payer);
-// `--check` holds free's corridor at a Koliada start too (M6-11): the holiday's ×2 and winter's «Колядки» must not
-// take the run out of it. A run with its own `--start-date` checks that date alone.
-const koliada =
-  check && startArg === undefined && free.length > 0
-    ? seeds.map((seed) => simulate({ ...base, seed, epoch: KOLIADA_EPOCH, profile: 'free' }))
-    : [];
 const koliadaChecks = evaluate(koliada, { ...PACING, pysankyPerDay: PACING.pysankyPerDayKoliada });
-const checks = [
-  ...freeChecks,
-  ...koliadaChecks.map((c) => ({ ...c, id: `[koliada] ${c.id}` })),
-  ...adsSpeedup.map((c) => ({ ...c, id: `[ads] ${c.id}` })),
-  ...payerSpeedup.map((c) => ({ ...c, id: `[payer] ${c.id}` })),
+const named = (name: string, checks: readonly Check[]): GateRow[] =>
+  gateRows(checks).map((c) => ({ ...c, id: `[${name}] ${c.id}` }));
+const rows = [
+  ...gateRows(freeChecks),
+  ...named('koliada', koliadaChecks),
+  ...named('ads', adsSpeedup),
+  ...named('payer', payerSpeedup),
 ];
 const report =
   (free.length > 0 ? renderReport(free, freeChecks, undefined, waited) : '') +
@@ -132,10 +142,10 @@ writeFileSync(join(dir, 'report.md'), report);
 writeFileSync(join(dir, 'metrics.csv'), renderCsv(free.length > 0 ? free : ads.length > 0 ? ads : payer));
 writeFileSync(join('reports', 'balance', 'latest.md'), report);
 
-const failed = checks.filter((c) => c.gate && !c.ok);
-for (const c of failed) console.log(`✗ seed ${String(c.seed)} ${c.id}: ${c.actual} (target ${c.target})`);
+const failed = rows.filter((c) => !c.ok);
+for (const c of failed) console.log(`✗ ${c.id}: ${c.actual} (target ${c.target})`);
 console.log(
-  `${failed.length === 0 ? '✓ balance in corridor' : `✗ ${String(failed.length)} check(s) out of corridor`} — ${join(dir, 'report.md')}`,
+  `${failed.length === 0 ? '✓ balance in corridor' : `✗ ${String(failed.length)} row(s) out of corridor`} — ${join(dir, 'report.md')}`,
 );
 let slow = false;
 if (check)

@@ -49,6 +49,45 @@ export interface Check {
   readonly ok: boolean;
   /** Report-only checks never fail `--check` (SPEC §12.3: days 8–60 of novelty). */
   readonly gate: boolean;
+  /** What the gate takes the median of over the seeds (`gateRows`; null: it never came). Without it: a cap every seed holds. */
+  readonly median?: { readonly value: number | null; readonly range: Range };
+}
+
+/** One row of the gate over all seeds. */
+export interface GateRow {
+  readonly id: string;
+  readonly target: string;
+  readonly actual: string;
+  readonly ok: boolean;
+  /** The seeds out of the window on their own: shown, not failed. */
+  readonly outside: readonly number[];
+}
+
+const inside = (v: number | null, r: Range): boolean => v !== null && v >= r.min && v <= r.max;
+
+/**
+ * The gate (owner 2026-12-27, M6-11): a run is one player's luck, so a row holds when its median over the seeds is in
+ * the window and no seed is without a value; a row without a median (a cap) holds on every seed.
+ */
+export function gateRows(checks: readonly Check[]): GateRow[] {
+  const byId = new Map<string, Check[]>();
+  for (const c of checks) if (c.gate) byId.set(c.id, [...(byId.get(c.id) ?? []), c]);
+  return [...byId].map(([id, cs]) => {
+    const outside = cs.filter((c) => !c.ok).map((c) => c.seed);
+    const values = cs.flatMap((c) => (typeof c.median?.value === 'number' ? [c.median.value] : []));
+    const range = cs[0]?.median?.range;
+    const mid = median(values);
+    return {
+      id,
+      target: cs[0]?.target ?? '',
+      actual:
+        range === undefined
+          ? cs.map((c) => c.actual).join(', ')
+          : `${fmt(mid)} (${cs.map((c) => c.actual).join(', ')})`,
+      ok: range === undefined ? outside.length === 0 : values.length === cs.length && inside(mid, range),
+      outside,
+    };
+  });
 }
 
 /** Longest run of zeros in `counts`. */
@@ -136,42 +175,58 @@ export function evaluate(
     const add = (id: string, target: string, actual: string, ok: boolean, gate = true): void => {
       checks.push({ seed: r.seed, id, target, actual, ok, gate: gate && r.profile === 'free' });
     };
-    add(
+    /** A row the gate takes the median of. */
+    const measure = (
+      id: string,
+      target: string,
+      value: number | null,
+      range: Range,
+      actual = fmt(value),
+      gate = true,
+    ): void => {
+      const ok = inside(value, range);
+      checks.push({
+        seed: r.seed,
+        id,
+        target,
+        actual,
+        ok,
+        gate: gate && r.profile === 'free',
+        median: { value, range },
+      });
+    };
+    const upToMax = (max: number): Range => ({ min: 0, max });
+    measure(
       'firstPurchaseSec',
       `≤ ${String(pacing.firstPurchaseMaxSec)}`,
-      fmt(r.firstPurchaseSec),
-      r.firstPurchaseSec !== null && r.firstPurchaseSec <= pacing.firstPurchaseMaxSec,
+      r.firstPurchaseSec,
+      upToMax(pacing.firstPurchaseMaxSec),
     );
-    add(
-      'firstRaidSec',
-      `≤ ${String(pacing.firstRaidMaxSec)}`,
-      fmt(r.firstRaidSec),
-      r.firstRaidSec !== null && r.firstRaidSec <= pacing.firstRaidMaxSec,
-    );
+    measure('firstRaidSec', `≤ ${String(pacing.firstRaidMaxSec)}`, r.firstRaidSec, upToMax(pacing.firstRaidMaxSec));
     const bloomDays = r.bloomSec === null ? null : r.bloomSec / DAY_SEC;
-    add(
+    measure(
       'bloomDays',
       `${String(pacing.bloomDays.min)}–${String(pacing.bloomDays.max)}`,
-      fmt(bloomDays),
-      bloomDays !== null && bloomDays >= pacing.bloomDays.min && bloomDays <= pacing.bloomDays.max,
+      bloomDays,
+      pacing.bloomDays,
     );
     // Session metrics over the land's life: up to the bloom session (or every session without bloom).
     const upTo = r.bloomSession ?? r.sessions.length;
     const live = r.sessions.filter((s) => s.index <= upTo);
     // S1 is onboarding (owner 2026-11-22, SPEC §2.3): the corridor counts from S2; S1 is reported on its own.
     const actions = median(live.filter((s) => s.index > 1).map((s) => s.actions));
-    add(
+    measure(
       'sessionActions (median, S2+)',
       `${String(pacing.sessionActions.min)}–${String(pacing.sessionActions.max)}`,
-      fmt(actions),
-      actions !== null && actions >= pacing.sessionActions.min && actions <= pacing.sessionActions.max,
+      actions,
+      pacing.sessionActions,
     );
     const atOpen = median(live.filter((s) => s.index > 1).map((s) => s.noticeableAtOpen));
-    add(
+    measure(
       'offline8hNoticeable (median)',
       `${String(pacing.offline8hNoticeable.min)}–${String(pacing.offline8hNoticeable.max)}`,
-      fmt(atOpen),
-      atOpen !== null && atOpen >= pacing.offline8hNoticeable.min && atOpen <= pacing.offline8hNoticeable.max,
+      atOpen,
+      pacing.offline8hNoticeable,
     );
     const s1 = r.sessions[0]?.actions ?? null;
     add('s1Actions', `≤ ${String(pacing.s1MaxActions)}`, fmt(s1), s1 !== null && s1 <= pacing.s1MaxActions, false);
@@ -208,11 +263,11 @@ export function evaluate(
     const lastBloom = moved ? (r.lands.at(-1)?.bloomSession ?? null) : r.bloomSession;
     const week1Len = Math.min(pacing.novelty.week1Sessions, lastBloom ?? pacing.novelty.week1Sessions);
     const emptyRun = longestZeroRun(noveltiesPerSession(r, week1Len));
-    add(
+    measure(
       'maxSessionsWithoutNovelty (week 1)',
       `≤ ${String(pacing.novelty.maxSessionsWithoutNovelty)}`,
-      String(emptyRun),
-      emptyRun <= pacing.novelty.maxSessionsWithoutNovelty,
+      emptyRun,
+      upToMax(pacing.novelty.maxSessionsWithoutNovelty),
     );
     // Report only: the same without chain steps (Q6 made them novelties), so a chain that only papers over a dull
     // session shows here (M2-27).
@@ -233,20 +288,22 @@ export function evaluate(
     for (let i = 0; i < later.length; i += SESSIONS_PER_DAY)
       perDay.push(later.slice(i, i + SESSIONS_PER_DAY).reduce((a, b) => a + b, 0));
     const emptyDays = longestZeroRun(perDay);
-    add(
+    measure(
       'maxDaysWithoutNovelty (days 8+)',
       `≤ ${String(pacing.novelty.maxDaysWithoutNovelty)}`,
+      emptyDays,
+      upToMax(pacing.novelty.maxDaysWithoutNovelty),
       String(emptyDays),
-      emptyDays <= pacing.novelty.maxDaysWithoutNovelty,
       moved,
     );
     if (moved) {
       const ratio = nextLandRatio(r);
-      add(
+      measure(
         'nextLandSlowdown',
         `${String(pacing.nextLandSlowdown.min)}–${String(pacing.nextLandSlowdown.max)}`,
+        ratio,
+        pacing.nextLandSlowdown,
         ratio === null ? 'no Bloom' : fmt(ratio),
-        ratio !== null && ratio >= pacing.nextLandSlowdown.min && ratio <= pacing.nextLandSlowdown.max,
       );
       const two = r.lands.at(-1);
       const live2 = r.sessions.filter(
@@ -266,39 +323,42 @@ export function evaluate(
     calendarSessions(r, calendar).forEach((s, i) => {
       const c = calendar[i];
       if (!c) return;
-      add(
+      measure(
         `calendar ${c.id}`,
         `S${String(c.sessions.min)}–S${String(c.sessions.max)}`,
+        s,
+        c.sessions,
         s === null ? 'never' : `S${String(s)}`,
-        s !== null && s >= c.sessions.min && s <= c.sessions.max,
       );
     });
     if (r.spends) {
       const perDay = pysankyPerDay(r);
-      add(
+      measure(
         'pysankyPerDay (earned, mean to the last Bloom)',
         `${String(pacing.pysankyPerDay.min)}–${String(pacing.pysankyPerDay.max)}`,
-        fmt(perDay),
-        perDay !== null && perDay >= pacing.pysankyPerDay.min && perDay <= pacing.pysankyPerDay.max,
+        perDay,
+        pacing.pysankyPerDay,
       );
       const slot = r.sinks.find((x) => x.id === 'raidSlot');
       const slotDay = slot === undefined ? null : slot.sec / DAY_SEC;
-      add(
+      measure(
         'raidSlotDay (3rd slot bought)',
         `≤ ${String(pacing.raidSlotMaxDay)}`,
+        slotDay,
+        upToMax(pacing.raidSlotMaxDay),
         slotDay === null ? 'never' : fmt(slotDay),
-        slotDay !== null && slotDay <= pacing.raidSlotMaxDay,
       );
     }
     if (moved)
       calendarSessions(r, calendar2).forEach((s, i) => {
         const c = calendar2[i];
         if (!c) return;
-        add(
+        measure(
           `calendar ${c.id}`,
           `${c.fromEntry === true ? 'entry+' : 'S'}${String(c.sessions.min)}–${String(c.sessions.max)}`,
+          s,
+          c.sessions,
           s === null ? 'never' : `S${String(s)}`,
-          s !== null && s >= c.sessions.min && s <= c.sessions.max,
         );
       });
   }
@@ -341,6 +401,7 @@ function evaluateSpeedup(free: readonly SimResult[], other: readonly SimResult[]
         actual: speedup === null ? 'no Bloom' : `${fmt(speedup)} (${fmt(days)} / ${fmt(o)} d)`,
         ok: speedup !== null && speedup <= max,
         gate: true,
+        median: { value: speedup, range: { min: 0, max } },
       });
     });
   }
@@ -586,16 +647,24 @@ export function renderReport(
     `Bot: greedy MAX (plan Q10), ${String(PACING.sessionsPerDay)} sessions/day × ${String(PACING.sessionSec / 60)} min, tap every ${String(PACING.tapEverySec)} s, claims every finished quest (not an action), buys the culture rank / hero level of the best payback in glory minutes within a day (asked ones at once; M4-09), claims returned raids and sends the best expected loot into each free slot (raid actions, counted apart from the economy actions; M3-08), profile free: claims the calendar and the daily/weekly sets as a session opens and closes, and spends its pysanky on the sinks by plan M8 Q6 (3rd raid slot → offline hours → «Попутний вітер»; M8-09).`,
     '',
   ];
-  const failed = checks.filter((c) => c.gate && !c.ok).length;
+  const rows = gateRows(checks);
+  const failed = rows.filter((c) => !c.ok).length;
   lines.push(
-    `**Corridor: ${failed === 0 ? '✅ all gated checks pass' : `❌ ${String(failed)} gated check(s) out of the corridor`}**`,
+    `**Corridor (the median of ${String(results.length)} seeds, M6-11): ${failed === 0 ? '✅ all gated rows pass' : `❌ ${String(failed)} gated row(s) out of the corridor`}**`,
+    '',
+    '| gate | target | median (by seed) | seeds outside | |',
+    '|---|---|---|---|---|',
+    ...rows.map(
+      (c) =>
+        `| ${c.id} | ${c.target} | ${c.actual} | ${c.outside.length === 0 ? '—' : c.outside.join(', ')} | ${c.ok ? '✅' : '❌'} |`,
+    ),
     '',
   );
   if (results.some((r) => r.lands.length > 1)) lines.push(...renderLands(results, waited));
   lines.push('| seed | metric | target | actual | |', '|---|---|---|---|---|');
   for (const c of checks)
     lines.push(
-      `| ${String(c.seed)} | ${c.id} | ${c.target} | ${c.actual} | ${c.ok ? '✅' : c.gate ? '❌' : '⚠️ report'} |`,
+      `| ${String(c.seed)} | ${c.id} | ${c.target} | ${c.actual} | ${c.ok ? '✅' : c.gate ? '⚠️ this seed' : '⚠️ report'} |`,
     );
   for (const r of results) {
     lines.push('', `## Seed ${String(r.seed)}`, '');
