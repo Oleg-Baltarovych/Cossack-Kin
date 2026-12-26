@@ -569,7 +569,12 @@ describe('a window placement judged at the show’s start (review M6-08)', () =>
   function Probe({ placement, slot }: { placement: 'stork'; slot: number }): ReactNode {
     const p = usePlace(placement, slot);
     return (
-      <button type="button" onClick={() => p.run(null)}>
+      <button
+        type="button"
+        onClick={() => {
+          p.run(null);
+        }}
+      >
         go
       </button>
     );
