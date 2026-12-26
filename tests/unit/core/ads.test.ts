@@ -143,6 +143,12 @@ function placements(s: GameState, now: number): readonly (readonly [AdReward, st
   ] as const;
 }
 
+const withAds = (s: GameState, ads: Partial<GameState['ads']>, rewarded: number): GameState => ({
+  ...s,
+  ads: { day: questDay(s), total: 0, at: {}, counts: {}, ...ads },
+  stats: { ...s.stats, adsRewarded: rewarded },
+});
+
 describe('preview = grant on every placement (AC 1)', () => {
   it('the offer of each placement is exactly what the reward grants, then counted', () => {
     const { s, now } = ready();
@@ -251,12 +257,6 @@ describe('«Без реклами»: the proof counts only with the live entitle
 });
 
 describe('caps at their edges (SPEC §4.3)', () => {
-  const withAds = (s: GameState, ads: Partial<GameState['ads']>, rewarded: number): GameState => ({
-    ...s,
-    ads: { day: questDay(s), total: 0, at: {}, counts: {}, ...ads },
-    stats: { ...s.stats, adsRewarded: rewarded },
-  });
-
   it('24 of 25 today → one more; 25 → capped', () => {
     const { s, now } = ready();
     const at24 = withAds(s, { total: 24, counts: { return: 24 } }, 24);
@@ -464,11 +464,22 @@ describe('an ad is not offered on what may be gone before it ends (`ADS.closingS
     expect(adOffer(shut, 'raidHurry', 0, back - closing + 1, NO_ADS).kind).toBe('ready');
   });
 
-  it('an ad begun at the margin pays when it ends a second before the raid returns', () => {
+  it('the margin only hides the offer: a watched ad is paid while its raid is on the road, however long it ran', () => {
     const { s } = ready();
     const back = slotRaid(s, 0).returnAt;
-    const r = run(s, { ...reward('raidHurry', 0), shownAt: back - closing }, back - SEC);
-    expect(of(r.events, 'RaidHurried')).toHaveLength(1);
+    // Begun in time; tapped just past the margin (the button a tick old); a show past `showLimitSec`; no start given.
+    const tooLong = back - SEC - (ADS.showLimitSec + 60) * SEC;
+    for (const shownAt of [back - closing, back - closing + 50, tooLong, undefined]) {
+      const action = { ...reward('raidHurry', 0), ...(shownAt === undefined ? {} : { shownAt }) };
+      expect(of(run(s, action, back - SEC).events, 'RaidHurried'), String(shownAt)).toHaveLength(1);
+    }
+  });
+
+  it('inside the margin a used-up day still says so', () => {
+    const { s } = ready();
+    const back = slotRaid(s, 0).returnAt;
+    const shut = withAds(before(s, back, closing - 1), { total: ADS.dailyTotal, counts: {} }, ADS.dailyTotal);
+    expect(adOffer(shut, 'raidHurry', 0, back - closing + 1, WATCHED).kind).toBe('capped');
   });
 
   it('the day’s places close before midnight, the weekly chest only before the week’s last one', () => {

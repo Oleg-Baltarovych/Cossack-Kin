@@ -324,8 +324,6 @@ function place(
   if (cap.per === 'day' && (ads.counts[placement] ?? 0) >= cap.n) return { kind: 'capped' };
   const g = grant(s, placement, ref, at, offered);
   if (typeof g === 'string') return refusal(g);
-  // The show must fit before its object is gone; judged at its start, so an ad begun in time pays.
-  if (!noAds && offered + ADS.closingSec * MS_PER_SEC > closesAt(s, placement, ref)) return refusal('locked');
   if (ads.total >= ADS.dailyTotal) return { kind: 'capped' };
   const wait = cooling(ads, placement, t, noAds);
   if (wait !== null) return wait;
@@ -380,7 +378,10 @@ export function adOffer(
   rights: AdRights,
 ): AdOffer {
   const s = rolled(state);
-  return offerOf(place(s, placement, ref, s.time.lastSeen, now, rights.noAds));
+  const offer = offerOf(place(s, placement, ref, s.time.lastSeen, now, rights.noAds));
+  // The show must fit before its object is gone. Only the offer hides: the grant of a watched ad never asks this.
+  const closing = !rights.noAds && s.time.lastSeen + ADS.closingSec * MS_PER_SEC > closesAt(s, placement, ref);
+  return closing && offer.kind !== 'capped' ? refusal('locked') : offer;
 }
 
 /** «Забрати все ×2» now: only with «Без реклами». */
