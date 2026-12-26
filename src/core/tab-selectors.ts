@@ -30,7 +30,7 @@ export interface TabMarks {
   readonly krayWhy: number;
   /** «Край» is shut (Q10): `KRAY_OPENS.land` before its church; every other land always open. */
   readonly krayLock: boolean;
-  /** «Ще»: a quest, the calendar or a daily/weekly reward to claim (M8-05) — only while the sheet is down. */
+  /** «Ще»: a quest, the calendar or a daily/weekly reward to claim (M8-05) — only while the sheet is down. A waiting news (`newsWaiting`) joins with its window, M6-15. */
   readonly more: boolean;
   /**
    * «Культура» while no branch is open and no rank learned: the branch whose condition the lock names (the tab is still

@@ -100,6 +100,24 @@ describe('autosave (SPEC §9.5)', () => {
     }
   });
 
+  it('saves at once after a one-time step of the meta: a stork, a visitor, a news, an achievement (M6-09)', () => {
+    const state = createInitialState({ seed: 1, now: NOW });
+    const granted = { currency: 'pysanky', amount: 1 } as const;
+    const steps: GameEvent[] = [
+      { type: 'StorkCaught', slot: 3, granted },
+      { type: 'VisitorTapped', slot: 3, visitor: 'kobzar', until: NOW, granted: null },
+      { type: 'NewsAnswered', n: 0, id: 'fairOpens', pick: 0, granted, until: null },
+      { type: 'AchievementClaimed', id: 'taps100', pysanky: 2 },
+    ];
+    for (const e of steps) {
+      const store = fakeStore(state);
+      const saver = spySaver();
+      startAutosave(store, saver);
+      store.emit(e);
+      expect(saver.saved, e.type).toEqual([state]);
+    }
+  });
+
   it('an important step from a tick (a «Господар» buy reaching a tier, M5-18) saves at once like an action', () => {
     const state = createInitialState({ seed: 1, now: NOW });
     const store = fakeStore(state);

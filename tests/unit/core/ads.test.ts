@@ -39,7 +39,7 @@ const IDLE: RaidSlot = { kind: 'idle' };
 const WATCHED: AdRights = { noAds: false };
 const NO_ADS: AdRights = { noAds: true };
 const FAIR = ADS.placements.fair.reward;
-/** M6's placements: appended by M6-04; the stork and the visitor granted from M6-08 (meta-actions.test), the news M6-09. */
+/** M6's placements, granted in meta-actions.test (the stork, the visitor) and news-achievements.test (the news). */
 const M6_PLACEMENTS: readonly AdPlacement[] = ['stork', 'news', 'visitor'];
 const RETURN = ADS.placements.return.reward;
 
@@ -171,12 +171,13 @@ describe('preview = grant on every placement (AC 1)', () => {
     );
   });
 
-  it("M6's placements with nothing to act on (no catch, no visit tapped; the news until M6-09) are locked: nothing changes", () => {
+  it("M6's placements with nothing to act on (no catch, no visit tapped, the news not open yet) are locked: nothing changes", () => {
     const { s, now } = ready();
     for (const placement of M6_PLACEMENTS) {
-      expect(adOffer(s, placement, 0, now, WATCHED), placement).toEqual({ kind: 'locked', reason: 'locked' });
+      const reason = placement === 'news' ? 'notReady' : 'locked';
+      expect(adOffer(s, placement, 0, now, WATCHED), placement).toEqual({ kind: 'locked', reason });
       const r = run(s, reward(placement, 0), now);
-      expect(rejected(r.events), placement).toBe('locked');
+      expect(rejected(r.events), placement).toBe(reason);
       expect(r.state.ads, placement).toEqual(s.ads);
       expect(r.state.currencies, placement).toEqual(s.currencies);
     }

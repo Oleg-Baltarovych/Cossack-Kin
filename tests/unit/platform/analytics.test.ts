@@ -157,6 +157,31 @@ describe('trackedOf: the M8 events of SPEC §13 (M8-16)', () => {
     ).toEqual([{ name: 'ad_rewarded', props: { placement: 'dailyReroll' } }]);
   });
 
+  it('the meta (M6-09): stork_caught, visitor_tapped (id), news_choice (id, answer); their pysanky and an achievement’s', () => {
+    expect(
+      trackedOf(
+        [
+          { type: 'StorkCaught', slot: 3, granted: ducats },
+          { type: 'StorkCaught', slot: 4, granted: pysanky(1) },
+          { type: 'VisitorTapped', slot: 5, visitor: 'chumak', until: null, granted: ducats },
+          { type: 'NewsAnswered', n: 0, id: 'fairOpens', pick: 0, granted: ducats, until: null },
+          { type: 'NewsAnswered', n: 1, id: 'letterWriter', pick: 1, granted: pysanky(2), until: null },
+          { type: 'AchievementClaimed', id: 'taps100', pysanky: 2 },
+        ],
+        state,
+      ),
+    ).toEqual([
+      { name: 'stork_caught', props: {} },
+      { name: 'stork_caught', props: {} },
+      { name: 'pysanky_earned', props: { source: 'stork', count: 1 } },
+      { name: 'visitor_tapped', props: { id: 'chumak' } },
+      { name: 'news_choice', props: { id: 'fairOpens', answer: 'a' } },
+      { name: 'news_choice', props: { id: 'letterWriter', answer: 'b' } },
+      { name: 'pysanky_earned', props: { source: 'news', count: 2 } },
+      { name: 'pysanky_earned', props: { source: 'achievement', count: 2 } },
+    ]);
+  });
+
   it('no props carry money, a token, an order id or anything personal: only §13 keys, plain strings and counts', () => {
     const all: GameEvent[] = [
       { type: 'AdRewarded', placement: 'gift', proof: 'rewarded' },

@@ -1,11 +1,11 @@
 // «Вісті дня» (SPEC §2.6, §16; plan M6 Q5, M6-05): the pool a local day draws one item from (M6-09:
-// `pickStable(hash32(seed, NEWS_DRAW.salt), n)` over the items of the season). An item is a title, one or two
+// `pickNews`, systems/meta-actions.ts: as `pickStable`, over the items of the season). An item is a title, one or two
 // sentences and two answers; each answer names its reward in `NEWS_REWARDS` (meta.ts) — fixed, shown before the
-// choice and granted as shown, never random. The draw's numbers (`NEWS_DRAW`) live in meta.ts: the start reads them,
+// choice and granted as shown, never random. The draw's numbers (`NEWS_DRAW`) live in meta-time.ts: the start reads them,
 // this pool stays lazy. Texts: the lazy `news` area (`news.<id>.{title,text,a,b}`, `NewsKey`), own text
 // (docs/content-sources.md). Plain object literals only (content.md).
-import type { Season } from './meta-time.ts';
 import type { NewsRewardId } from './meta.ts';
+import type { Season } from './season.ts';
 
 export interface NewsDef {
   readonly id: string;

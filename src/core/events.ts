@@ -8,6 +8,8 @@ import type { RaidTierId, RegionId } from '../content/raids.ts';
 import type { RelicId } from '../content/relics.ts';
 import type { WeatherId } from '../content/meta-time.ts';
 import type { WindLevel } from '../content/villages/khortytsia.ts';
+import type { AchievementId } from '../content/meta.ts';
+import type { NewsId } from '../content/news.ts';
 import type { ToneId, WaterLevel } from '../content/villages/velykyi-luh.ts';
 import type { VisitorId } from '../content/visitors.ts';
 import type { Big } from './big.ts';
@@ -48,7 +50,7 @@ export type RejectReason =
   | 'notReturned'
   /**
    * haulNets: no net back in the slot (idle or still in the water); haulAllNets: no net back in any slot;
-   * claimTribute: nothing piled up yet.
+   * claimTribute: nothing piled up yet; answerNews: the next news waits for its day.
    */
   | 'notReady'
   /** buyLegacy: fewer regalia than the rank's price. */
@@ -83,7 +85,12 @@ export type RejectReason =
   /** catchStork: that slot's stork is caught already. */
   | 'caught'
   /** tapVisitor: no visit of that slot on screen at the action's time (none, another slot, or at night). */
-  | 'notVisiting';
+  | 'notVisiting'
+  /** answerNews: news `n` is not the one waiting (answered already). */
+  | 'stale';
+
+/** Which of a news item's two answers. */
+export type NewsPick = 0 | 1;
 
 export type GameEvent =
   /** The wind changed at time `at` (ms). */
@@ -230,6 +237,20 @@ export type GameEvent =
   | { readonly type: 'VisitorBuffDoubled'; readonly id: VisitorId; readonly until: number }
   /** The visitor buff ended at `at` (from time; `advance` cut the rates there). */
   | { readonly type: 'VisitorBuffEnded'; readonly at: number; readonly id: VisitorId }
+  /**
+   * News `n` (the item `id`) was answered (action only, M6-09): `granted` as credited, or a buff until `until`; with
+   * «▶ ×2» both are the doubled ones.
+   */
+  | {
+      readonly type: 'NewsAnswered';
+      readonly n: number;
+      readonly id: NewsId;
+      readonly pick: NewsPick;
+      readonly granted: Granted | null;
+      readonly until: number | null;
+    }
+  /** An achievement was claimed (action only, M6-09): `pysanky` credited. */
+  | { readonly type: 'AchievementClaimed'; readonly id: AchievementId; readonly pysanky: number }
   | { readonly type: 'ActionRejected'; readonly action: string; readonly reason: RejectReason }
   /** The whole state was replaced (a loaded save or a reset): listeners re-read it from scratch. */
   | { readonly type: 'StateReplaced' };

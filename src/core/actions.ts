@@ -24,7 +24,8 @@ import { landOf, type BuildingId } from '../content/lands.ts';
 import { advance } from './advance.ts';
 import { Big } from './big.ts';
 import { bulkCost, buyCount, tier, type BuyMode } from './economy.ts';
-import type { GameEvent, RejectReason } from './events.ts';
+import type { GameEvent, NewsPick, RejectReason } from './events.ts';
+import type { AchievementId } from '../content/meta.ts';
 import { collectModifiers, costMultOf, farmIncomeRate, sichUnlocked } from './modifiers.ts';
 import { levelOf, withLevel } from './levels.ts';
 import { TZ_OFFSET_MIN, type GameState, type Lang, type NumberFormat } from './state.ts';
@@ -122,7 +123,8 @@ export type AdProof = 'rewarded' | 'noAds';
 
 /**
  * Rewarded ads (SPEC §4.3; M8-06), reduced by `applyAds` (systems/ads.ts). `ref` names what the placement acts on: the
- * raid slot (`raidHurry` — «Швидше», `raidDouble` — «Забрати ×2»), the daily quest's place 0…2 (`dailyReroll`);
+ * raid slot (`raidHurry` — «Швидше», `raidDouble` — «Забрати ×2»), the daily quest's place 0…2 (`dailyReroll`), the
+ * stork's or the visit's slot, the news with the answer chosen (`newsRef`);
  * the other placements take none (the return window's ×2 is the `return` placement).
  */
 export type AdAction =
@@ -132,8 +134,8 @@ export type AdAction =
       readonly ref?: number;
       readonly proof: AdProof;
       /**
-       * The game time the show began (review M6-08): a placement with a window (the stork, the visitor) judges it then,
-       * so an ad offered inside and finished after still pays. Taken only ≤ the action's time and within
+       * The game time the show began (review M6-08): a placement with a window (the stork, the visitor, the news) judges
+       * it then, so an ad offered inside and finished after still pays. Taken only ≤ the action's time and within
        * `ADS.showLimitSec` of it; else (or absent) the action's time.
        */
       readonly shownAt?: number;
@@ -171,11 +173,17 @@ export type ShopAction =
   | { readonly type: 'setEntitlements'; readonly noAds: boolean; readonly starter: boolean };
 
 /**
- * The meta of the world (SPEC §2.6, §3.3; M6-08), reduced by `applyMeta` (systems/meta-actions.ts): a tap on the stork
- * of `slot` (`storkSlot`), on the visitor of visit slot `slot` (`visitSlot`).
+ * The meta of the world (SPEC §2.6, §3.3, §3.9; M6-08, M6-09), reduced by `applyMeta` (systems/meta-actions.ts).
  */
 export type MetaAction =
-  { readonly type: 'catchStork'; readonly slot: number } | { readonly type: 'tapVisitor'; readonly slot: number };
+  /** A tap on the stork of `slot` (`storkSlot`). */
+  | { readonly type: 'catchStork'; readonly slot: number }
+  /** A tap on the visitor of visit slot `slot` (`visitSlot`). */
+  | { readonly type: 'tapVisitor'; readonly slot: number }
+  /** Answer the waiting news `n` (`state.news.n`) with its answer `pick`. */
+  | { readonly type: 'answerNews'; readonly n: number; readonly pick: NewsPick }
+  /** Take the pysanky of a reached achievement. */
+  | { readonly type: 'claimAchievement'; readonly id: AchievementId };
 
 /** Every player action (one union for `ActionRejected`, analytics and tests; each group has its own reducer). */
 export type Action =

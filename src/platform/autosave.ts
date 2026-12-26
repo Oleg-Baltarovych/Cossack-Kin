@@ -38,6 +38,11 @@ const IMPORTANT: ReadonlySet<GameEvent['type']> = new Set([
   'CosmeticSetBought',
   'RaidHurried',
   'FairStarted',
+  // M6-09: the meta's one-time steps (a caught stork, a tapped visitor, an answered news, an achievement).
+  'StorkCaught',
+  'VisitorTapped',
+  'NewsAnswered',
+  'AchievementClaimed',
 ]);
 
 /** Starts saving `store` through `saver`; returns the stop function. */

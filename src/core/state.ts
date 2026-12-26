@@ -208,7 +208,7 @@ export interface AdsState {
   readonly counts: Readonly<Partial<Record<AdPlacement, number>>>;
 }
 
-/** v9: a traveller's buff running until `until` (ms; an `advance` breakpoint), its length doubled once by «▶ ×2». */
+/** v9: a traveller's buff running until `until` (ms; an `advance` breakpoint), `doubled`: no «▶ ×2» left — taken, or a news answer's buff. */
 export interface VisitorBoost {
   readonly id: VisitorId;
   readonly until: number;
