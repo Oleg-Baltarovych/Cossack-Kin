@@ -79,7 +79,6 @@
       "Bash(*gradlew*)",
       "Bash(adb *)",
       "Bash(git push *)",
-      "PowerShell(git push *)",
       "Bash(git checkout *)",
       "Bash(git switch -f *)",
       "Bash(git switch --force *)",
@@ -96,7 +95,34 @@
       "Bash(git rebase *)",
       "Bash(gh repo create *)",
       "Bash(gh pr create *)",
-      "Bash(gh release *)"
+      "Bash(gh release *)",
+      "PowerShell(pnpm add *)",
+      "PowerShell(pnpm remove *)",
+      "PowerShell(pnpm update *)",
+      "PowerShell(pnpm dlx *)",
+      "PowerShell(npx *)",
+      "PowerShell(pnpm exec cap *)",
+      "PowerShell(pnpm cap *)",
+      "PowerShell(*gradlew*)",
+      "PowerShell(adb *)",
+      "PowerShell(git push *)",
+      "PowerShell(git checkout *)",
+      "PowerShell(git switch -f *)",
+      "PowerShell(git switch --force *)",
+      "PowerShell(git switch --discard-changes *)",
+      "PowerShell(git switch -C *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git add -f *)",
+      "PowerShell(git add --force *)",
+      "PowerShell(git commit --amend *)",
+      "PowerShell(git branch -d *)",
+      "PowerShell(git branch -D *)",
+      "PowerShell(git pull *)",
+      "PowerShell(git merge *)",
+      "PowerShell(git rebase *)",
+      "PowerShell(gh repo create *)",
+      "PowerShell(gh pr create *)",
+      "PowerShell(gh release *)"
     ]
   },
   "hooks": {
@@ -107,7 +133,8 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-paths.mjs\"",
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }

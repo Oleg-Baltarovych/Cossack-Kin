@@ -1,5 +1,6 @@
 // The Claude Code PreToolUse hooks (.claude/hooks): exit 2 blocks the call, 0 lets it through.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 function run(hook: string, tool_name: string, tool_input: Readonly<Record<string, string>>): number | null {
@@ -49,6 +50,19 @@ describe('guard-paths', () => {
     ['Grep', { pattern: 'x', path: 'public/atlases' }],
   ])('lets %s %j through', (tool, input) => {
     expect(guard(tool, input)).toBe(0);
+  });
+});
+
+describe('.claude/settings.json', () => {
+  const settings = JSON.parse(readFileSync('.claude/settings.json', 'utf8')) as {
+    permissions: Record<'ask' | 'deny', string[]>;
+  };
+
+  it.each(['ask', 'deny'] as const)('%s: PowerShell has every Bash rule', (list) => {
+    const of = (tool: string) =>
+      settings.permissions[list].filter((r) => r.startsWith(`${tool}(`)).map((r) => r.slice(tool.length));
+    expect(of('Bash')).not.toEqual([]);
+    expect(of('PowerShell')).toEqual(of('Bash'));
   });
 });
 

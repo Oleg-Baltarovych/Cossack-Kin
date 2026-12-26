@@ -9,7 +9,8 @@ let input;
 try {
   input = JSON.parse(readFileSync(0, 'utf8'));
 } catch {
-  process.exit(0);
+  process.stderr.write('Blocked by .claude/hooks/guard-paths.mjs: the hook input is unreadable.\n');
+  process.exit(2);
 }
 
 const root = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();

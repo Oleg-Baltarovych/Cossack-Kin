@@ -68,10 +68,10 @@ Procedures (model-invocable, used inside flows): `/sprite`, `/new-village`, `/ba
 5. `gh pr merge <N> --merge`; the branch is deleted on merge. `/ship` runs steps 2–5 after `/verify` and the user's approval.
 
 ## Guardrails (`.claude/settings.json`, `.claude/hooks/`)
-- `guard-paths.mjs` (file tools, Grep, Bash, PowerShell): blocks any access to `.env*`, keystores and signing properties; blocks edits to generated `public/atlases/` and to committed save fixtures.
+- `guard-paths.mjs` (file tools, Grep, Bash, PowerShell; `onFailure: block`, so a guard that cannot run stops the call): blocks any access to `.env*`, keystores and signing properties; blocks edits to generated `public/atlases/` and to committed save fixtures.
 - `core-purity.mjs`: after each edit in `src/core/`, flags framework imports, clock reads, `Math.random`, browser globals and timers.
 - `format.mjs`: Prettier on the edited file (skips atlases, fixtures, `assets-src/`).
-- Permissions: checks, tests, balance, sprites, read-only git, local branch work (`git add`, `git commit`, `git switch`, `git checkout -b`, `git fetch origin`, `git pull --ff-only`) and read-only `gh run`/`gh pr` are allowed; dependency changes, Capacitor/Gradle/adb, pushes, merges, rebases, branch deletion, `--force`/`--amend`/`restore`/plain `checkout` (they can drop work or stage ignored files) and GitHub repo/PR creation ask; force-push, hard reset and `git clean` are denied, in PowerShell as well.
+- Permissions: checks, tests, balance, sprites, read-only git, local branch work (`git add`, `git commit`, `git switch`, `git checkout -b`, `git fetch origin`, `git pull --ff-only`) and read-only `gh run`/`gh pr` are allowed; dependency changes, Capacitor/Gradle/adb, pushes, merges, rebases, branch deletion, `--force`/`--amend`/`restore`/plain `checkout` (they can drop work or stage ignored files) and GitHub repo/PR creation ask; force-push, hard reset and `git clean` are denied. The ask and deny lists are the same for Bash and PowerShell (change both).
 
 ## Plugins & external tools
 Enabled at project scope (`enabledPlugins`, `extraKnownMarketplaces` in `.claude/settings.json`). On a fresh clone: trust the folder, then

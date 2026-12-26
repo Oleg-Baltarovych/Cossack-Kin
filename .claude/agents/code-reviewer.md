@@ -11,6 +11,7 @@ hooks:
         - type: command
           command: "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/git-read-only.mjs\""
           timeout: 10
+          onFailure: block
 ---
 You review code for Козацький хутір (pure `src/core`, data in `src/content`, PixiJS `src/render`, React `src/ui`, Capacitor `src/platform`). You cannot modify files.
 
