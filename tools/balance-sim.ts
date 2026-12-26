@@ -34,6 +34,7 @@ import {
   type SimOptions,
   type SimResult,
 } from './lib/balance/sim.ts';
+import { PACING } from '../src/content/pacing.ts';
 import { LEGACY_NODE_IDS, type LegacyNodeId } from '../src/content/legacy-tree.ts';
 
 /** Land 1 (≈ 5 days) and land 2 (≈ 7 days) with room to spare. */
@@ -109,7 +110,7 @@ const koliada =
   check && startArg === undefined && free.length > 0
     ? seeds.map((seed) => simulate({ ...base, seed, epoch: KOLIADA_EPOCH, profile: 'free' }))
     : [];
-const koliadaChecks = evaluate(koliada);
+const koliadaChecks = evaluate(koliada, { ...PACING, pysankyPerDay: PACING.pysankyPerDayKoliada });
 const checks = [
   ...freeChecks,
   ...koliadaChecks.map((c) => ({ ...c, id: `[koliada] ${c.id}` })),
