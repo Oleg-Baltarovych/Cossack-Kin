@@ -26,7 +26,10 @@ export const STORK = {
   incomeSec: 60,
   /** «▶ 10 хв» on an income catch (SPEC §4.3): the catch is topped up to this many seconds of steady income… */
   adIncomeSec: 600,
-  /** …within this many seconds after the tap. */
+  /**
+   * …offered until this many seconds after the flight ends (`storkFlight(...).end`, not the tap); a watched ad is
+   * judged at its show's start (`adReward.shownAt`, review M6-08).
+   */
   adWindowSec: 60,
 } as const;
 
