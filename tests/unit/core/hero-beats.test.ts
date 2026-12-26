@@ -232,16 +232,18 @@ describe('a move before the Характерник’s raids are won (M6-11, own
   /** Land 2 after a real move, the Характерник not yet come, `won` raids won and a won raid waiting to be claimed. */
   function luh(won: number): GameState {
     const m = moved(3);
-    const { kharakternyk: _, ...heroes } = m.heroes;
     const back = raidIn('returned', m.time.lastSeen - HOUR, true);
     return {
       ...m,
-      heroes,
       story: { seen: m.story.seen.filter((id) => id !== 'khortytsia.kharakternyk') },
       stats: { ...m.stats, raidsSent: 100, raidsDone: 50, raidsWon: won },
       raids: { ...m.raids, slots: m.raids.slots.map((x, i) => (i === 0 ? back : x)) },
     };
   }
+  it('the setup: the move took place without him', () => {
+    expect(moved(3).heroes.kharakternyk).toBeUndefined();
+  });
+
   const claim = (s: GameState) => applyAny(s, { type: 'claimRaid', slot: 0 }, s.time.lastSeen);
 
   it('the claim of the last won raid brings him, once, into a save the gate accepts', () => {
