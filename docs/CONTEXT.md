@@ -3,15 +3,15 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-26 (M6-09).
+> Last updated: 2026-12-26 (M6-10).
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: owner's web check, phone fps/cold start.
-- **Budgets:** prod start 479 527 B after M6-09 (`save-gate` 29 152, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 8 300 (owner 12-24; 06 +289, 07 +4 561, 08 +1 171, 09 +327). `pnpm balance --check` green (12 seeds: M6-11); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75).
+- **Budgets:** prod start 479 516 B after M6-10 (`save-gate` 29 161, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 8 300 (owner 12-24; used 06–10: 6 337). `pnpm balance --check` green (12 seeds: M6-11); ads ≤ 1.25×, payer ≤ 1.43× free (gate 1.75).
 - **Earlier:** M0–M4.5 done (open: M2-29, M3-20, M4-19).
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–09 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2.
+- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–10 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -87,7 +87,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Lazy action groups (020, built M5-08b):** `applyWith(state, now, type, act)`; `applyAction` (start), `applyPrestige`/`Nets`/`Raids`/`Culture` lazy; `store.run(apply, now)`; lazy UI imports its group's reducer, bot/debug/tests use `applyAny` (`core/action-groups.ts`); no registry; import-guard test.
 - **Ads & billing (021, M8):** Capacitor 8, AdMob 8.x, cdv-purchase 13.20 (PBL 9); native adapters lazy, web prod mocks `off`; UMP before first load (not S1, not `noAds`); `reconcile()`: unfinished purchases → grant → awaited save → finish, then entitlements; ads' `noAds` = Play's answer (cache only without one); prices only from Play. **Save v7 (022):** calendar, daily/weekly (count goals, carry), sparse ad caps, `fairUntil` (outside `steadyModifiers`), shop, purchases cache, `RaidRoll.hurries`. **v8:** `ads.at` per placement. **Save decode in boot chunks (023):** gate + decode + `chooseSave` → `save-gate`, migrations → `save-migrations`, loaded only with a non-empty slot; core sync (`chain` arg); chunk failure → `unavailable`, never fresh. **Refused save (024):** kept in `ck.save_refused_*` (one `_prev`), never overwritten; no readable slot → lazy «Збереження не відкривається».
 - Audio (025, refines 005): JS Karplus–Strong note cache + live nodes; lazy `audio` chunk on 1st gesture; read-only.
-- Meta (026, M6): weather, season, holidays, stork, deal = pure f(seed, time); temp multipliers on top of the fold only (never steady; cuts `weatherChanges`/`dayChanges`/buff end; Koliada ×2 `playPysanky`); save v9 ✅ (M6-06). Notifications (027): native plugin, opt-in (`ck.prefs` v2), quiet 22–08, ≤ 2/day.
+- Meta (026, M6): weather, season, holidays, stork, deal = pure f(seed, time); temp multipliers on top of the fold only (never steady; cuts `weatherChanges`/`dayChanges`/buff end; Koliada ×2 `play-pysanky`); save v9 ✅ (M6-06). Notifications (027): native plugin, opt-in (`ck.prefs` v2), quiet 22–08, ≤ 2/day.
 - Quests (SPEC §3.10): chain «Наказ кошового» + chores (M2); daily/weekly + 7-day calendar (M8-05): the day/week rolls over only in `advance`/`applyOffline` (monotone, bases at the period start), picks need the system ready and room left (tiers, ranks, hero levels), claims/views lazy. Ads (M8-06): offer = grant (one `place` step); `noAds` proof vs the platform's live rights, never the save cache. Shop (M8-10/12): a token hash grants once; slot 3 and offline ranks (source `shop`, fold ≤ 24 h, the sources row «Стеля») read `shop.owned`; «Дарунок» lives in «Крамниця»; web (no store): one line there, no «Покупки» in Settings.
 
 ## 5. Conventions
