@@ -9,7 +9,8 @@ import type { GameEvent } from '../events.ts';
 import { next, type Rng } from '../rng.ts';
 import type { GameState } from '../state.ts';
 import { questDay } from './quests.ts';
-import { earnPysanky, playPysanky } from './reward.ts';
+import { playPysanky } from './play-pysanky.ts';
+import { earnPysanky } from './reward.ts';
 import {
   canStart,
   heldRelics,

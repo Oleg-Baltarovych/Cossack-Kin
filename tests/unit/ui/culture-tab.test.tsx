@@ -179,7 +179,7 @@ describe('«Культура» tab (M4-12)', () => {
   it('the branches: how far each is learned, or the lock and when it opens', async () => {
     const open = await openCulture(createStore(culture()));
     const region = within(open).getByRole('region', { name: 'Гілки культури' });
-    expect(within(region).getByRole('group', { name: 'Музика' }).textContent).toContain('Вивчено 1 з 6');
+    expect(within(region).getByRole('group', { name: 'Музика' }).textContent).toContain('Вивчено 1 з 8');
     expect(within(region).getByRole('group', { name: 'Звичаї' }).textContent).toContain('Вивчено 1 з 6');
     cleanup();
     const closed = await openCulture(createStore(createInitialState({ seed: 5, now: FROZEN_NOW })));

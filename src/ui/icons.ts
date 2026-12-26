@@ -4,7 +4,6 @@
 // The JSON is fetched once, on the first icon mounted (same origin: CSP `connect-src 'self'`, `img-src 'self'`). Until
 // it arrives — or if it never does — an icon is an empty box of its size: every icon stands next to its text
 // (SPEC §6.8), so nothing is lost but the picture.
-import type { CultureBranchId, CultureNodeId } from '../content/culture.ts';
 import { ATLAS_DIR, ATLAS_IMAGE, atlasSource, isCount, isRecord, type AtlasSource } from './atlasSource.ts';
 
 /** Icons of the atlas (the generator's `ICONS`; tests/unit/ui/icons.test.ts keeps the two lists equal). */
@@ -58,6 +57,8 @@ export const CULTURE_ICON_IDS = [
   'customs-obzhynky',
   'customs-kupala',
   'customs-didukh',
+  'music-koliadky',
+  'music-troisti',
   'music',
   'customs',
 ] as const;
@@ -106,24 +107,6 @@ export type ShopIconId =
 /** An icon of a sheet the start knows: its sheet follows from its id. */
 export type StartIconId = UiIconId | LootIconId | CultureIconId | NavIconId;
 export type IconId = StartIconId | ShopIconId;
-
-/** The icon of a culture node or branch (exhaustive: a new node fails to compile until it has its icon). */
-export const CULTURE_ICON: Readonly<Record<CultureNodeId | CultureBranchId, CultureIconId>> = {
-  'music.dumy': 'music-dumy',
-  'music.maidan': 'music-maidan',
-  'music.campaign': 'music-campaign',
-  'music.bandura': 'music-bandura',
-  'music.lirnyky': 'music-lirnyky',
-  'music.great': 'music-great',
-  'customs.vechornytsi': 'customs-vechornytsi',
-  'customs.toloka': 'customs-toloka',
-  'customs.hostyna': 'customs-hostyna',
-  'customs.obzhynky': 'customs-obzhynky',
-  'customs.kupala': 'customs-kupala',
-  'customs.didukh': 'customs-didukh',
-  music: 'music',
-  customs: 'customs',
-};
 
 export interface IconFrame {
   readonly x: number;

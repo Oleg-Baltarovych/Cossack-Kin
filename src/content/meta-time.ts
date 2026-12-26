@@ -42,8 +42,10 @@ export type WeatherEffects<L extends VillageId = VillageId> = Readonly<Partial<R
 
 /**
  * The largest stack of temporary multipliers over the steady rate (review M6-04 b; ADR 026): one building's weather ×
- * deal (`building`), the income field's fair day (`income`), a holiday's glory (`glory`) and pysanky (`pysanky`). Not
- * read by the game: the content test and the core sample test hold every stack the content allows within these.
+ * deal (`building`), the income field's fair day (`income`), a holiday's glory (`glory`) and pysanky (`pysanky`). The
+ * game reads it only to bound a visitor's buff (`visitorMultAt`); the content test and the core sample test hold every
+ * stack the content allows within these. What culture adds on top is learned, not temporary: «Троїсті музики» raises
+ * the fair past `income`, «Колядки» the pysanky past `pysanky` (M6-10).
  */
 export const TEMPORARY_MAX = { building: 1.5, income: 2, glory: 2, pysanky: 2 } as const;
 

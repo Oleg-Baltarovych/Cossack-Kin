@@ -44,7 +44,10 @@ export const CULTURE_BRANCHES: readonly CultureBranch[] = [
   { id: 'customs', unlock: { khortytsia: CHURCH, 'velykyi-luh': CHURCH }, ...branchKeys('customs') },
 ];
 
-/** Append only (saved in `culture`). Order: branch by branch, row by row. */
+/**
+ * Append only (saved in `culture`). Order: branch by branch, row by row; a node added to a shipped branch stands at the
+ * end of the list (M6-10), so `CULTURE_NODES` is filtered by branch wherever a tree is drawn.
+ */
 export const CULTURE_NODE_IDS = [
   'music.dumy',
   'music.maidan',
@@ -58,6 +61,8 @@ export const CULTURE_NODE_IDS = [
   'customs.obzhynky',
   'customs.kupala',
   'customs.didukh',
+  'music.koliadky',
+  'music.troisti',
 ] as const;
 export type CultureNodeId = (typeof CULTURE_NODE_IDS)[number];
 
@@ -71,8 +76,11 @@ export type CulturePrereq =
 export interface CultureNode {
   readonly id: CultureNodeId;
   readonly branch: CultureBranchId;
-  /** 1 = the root, 2–3 = two nodes each, 4 = the top (plan §3: 6 nodes a branch). */
-  readonly row: 1 | 2 | 3 | 4;
+  /**
+   * 1 = the root, 2–3 = two nodes each, 4 = the top (plan §3: 6 nodes a branch); 5 = the branches grown past their top
+   * (M6-10, «Музика»: two nodes that need it). Branches need not be equally long.
+   */
+  readonly row: 1 | 2 | 3 | 4 | 5;
   readonly requires: CulturePrereq;
   /** Ranks 1…maxRank (SPEC §3.5: 1–5). */
   readonly maxRank: number;
@@ -223,6 +231,27 @@ export const CULTURE_NODES: readonly CultureNode[] = (
         { kind: 'offlineCapSec', perRank: 2 * H },
         { kind: 'cost', perRank: 0.05 },
       ],
+    },
+    // M6-10 (Q11): past the top of «Музика», priced as the top of «Звичаї». Hypotheses for M6-11.
+    {
+      id: 'music.koliadky',
+      branch: 'music',
+      row: 5,
+      requires: anyOf('music.great'),
+      maxRank: 3,
+      base: 160000,
+      growth: 3,
+      effects: [{ kind: 'pysankyMult', perRank: 0.1 }],
+    },
+    {
+      id: 'music.troisti',
+      branch: 'music',
+      row: 5,
+      requires: anyOf('music.great'),
+      maxRank: 3,
+      base: 160000,
+      growth: 3,
+      effects: [{ kind: 'fairMult', perRank: 0.05 }],
     },
   ] satisfies readonly NodeData[]
 ).map((n) => ({

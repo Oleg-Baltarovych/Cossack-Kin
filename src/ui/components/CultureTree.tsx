@@ -1,5 +1,5 @@
 // The culture branches as trees and the node card (plan M4-13, SPEC §10.3, §0.1 П1/П4): each branch root → 2 → 2 →
-// top with its prerequisite lines in whole logical px, the whole tree shown from the start (a closed branch with its
+// top (and a pair past it, M6-10) with its prerequisite lines in whole logical px, the whole tree shown from the start (a closed branch with its
 // condition, closed nodes with their effect). A node says its ranks and state in words and an icon, never by colour
 // alone. A tap (Enter/Space) opens its card, an overlay (UI-14): at full height over the bottom of the tree, on a half
 // sheet over the world just above it. The card: ranks, each effect «зараз → після» with the absolute number, the fact
@@ -42,7 +42,7 @@ import { WindowArt } from './WindowChrome.tsx';
 import { observeLayout } from '../hooks/observeLayout.ts';
 import type { OpenNode } from './Culture.tsx';
 import { SourceLines } from './SourceLines.tsx';
-import { CULTURE_ICON } from '../icons.ts';
+import { CULTURE_ICON } from '../cultureIcons.ts';
 import { Icon } from './Icon.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import styles from './Culture.module.css';
@@ -184,13 +184,14 @@ function Link({
 const reachable = (row: readonly CultureNodeView[]): boolean =>
   row.some((n) => n.blocked !== 'locked' && n.blocked !== 'prereq');
 
-const ROWS = [1, 2, 3, 4] as const;
-
 function BranchTree({ b, nav }: { readonly b: CultureBranchView; readonly nav: TreeNav }) {
   const { t } = useText();
   const nameId = useId();
   const learned = b.nodes.filter((n) => n.rank > 0).length;
-  const rows = ROWS.map((r) => b.nodes.filter((n) => n.row === r));
+  // Branches need not be equally long (M6-10): as many rows as this one has.
+  const rows = Array.from({ length: Math.max(...b.nodes.map((n) => n.row)) }, (_, i) =>
+    b.nodes.filter((n) => n.row === i + 1),
+  );
   return (
     <div
       role="group"
@@ -219,7 +220,7 @@ function BranchTree({ b, nav }: { readonly b: CultureBranchView; readonly nav: T
       </div>
       <div className={styles.tree}>
         {rows.map((row, i) => (
-          <Fragment key={ROWS[i]}>
+          <Fragment key={row[0]?.id}>
             {i > 0 && (
               <Link
                 up={(rows[i - 1] ?? []).map((n) => placeOf(n.id))}

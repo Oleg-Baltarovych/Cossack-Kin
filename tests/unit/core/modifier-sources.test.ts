@@ -41,6 +41,9 @@ const GOLDEN = JSON.parse(
   readFileSync(new URL('../../fixtures/golden/modifier-fields-m4-03.json', import.meta.url), 'utf8'),
 ) as readonly GoldenRow[];
 
+/** The fields added in M6-10, after the golden rows were recorded: no source of theirs in these states. */
+const M6 = { pysankyMult: 1, fairMult: 1 } as const;
+
 /**
  * The golden live fold with the day's multipliers on top (M6-07, ADR 026): each building × its weather × the deal, glory
  * × the holiday — applied after the fold, so the golden values themselves stay exact.
@@ -50,7 +53,13 @@ function withDay(state: GameState, now: number, live: Modifiers): Modifiers {
   for (const id of KHORTYTSIA_BUILDING_IDS)
     buildingMult[id] = buildingMultOf(live, id) * weatherMultAt(state, now, id) * dealMultAt(state, now, id);
   // M6-08: no visitor buff in these states, so no korobeinyk's cut (a field the M4-03 rows predate).
-  return { ...live, gloryMult: live.gloryMult * holidayMultAt(state, now, 'gloryMult'), buildingMult, cheapCut: null };
+  return {
+    ...live,
+    gloryMult: live.gloryMult * holidayMultAt(state, now, 'gloryMult'),
+    buildingMult,
+    cheapCut: null,
+    ...M6,
+  };
 }
 
 describe('modifierSources: states without culture and heroes fold to the M4-03 values (golden)', () => {
@@ -71,7 +80,7 @@ describe('modifierSources: states without culture and heroes fold to the M4-03 v
       if (!golden) throw new Error('a golden row per state');
       expect(golden.now).toBe(x.now);
       expect(collectModifiers(x.state, x.now)).toStrictEqual(withDay(x.state, x.now, golden.live));
-      expect(steadyModifiers(x.state)).toStrictEqual({ ...golden.steady, cheapCut: null });
+      expect(steadyModifiers(x.state)).toStrictEqual({ ...golden.steady, cheapCut: null, ...M6 });
     },
   );
 
@@ -105,6 +114,8 @@ const BASE: Readonly<Record<Exclude<keyof Modifiers, 'buildingMult' | 'cheapCut'
   lootMult: 1,
   relicChanceMult: 1,
   raidTimeMult: 1,
+  pysankyMult: 1,
+  fairMult: 1,
 };
 const REDUCING = new Set(
   Object.keys(EFFECT_FLOORS).map((k) => {

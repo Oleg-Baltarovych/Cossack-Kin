@@ -148,6 +148,23 @@ describe('a placement’s states (M8-08)', () => {
     expect(note?.textContent).toBe('Ліміт вичерпано');
   });
 
+  it('the fair row names the × this player gets and who raises it (M6-10); ×2 and no such line without the node', async () => {
+    const s = daily();
+    mount(s, fakeAds(), <AdPlaces place="fair" />);
+    expect((await screen.findByText(/^Ярмарковий день/u)).textContent).toMatch(/дохід ×2 на/u);
+    expect(document.querySelector('[data-source-line="fairMult"]')).toBeNull();
+    cleanup();
+    const learned = { ...s, culture: { ...s.culture, 'music.troisti': 3 } };
+    const store = mount(learned, fakeAds(), <AdPlaces place="fair" />);
+    expect((await screen.findByText(/^Ярмарковий день/u)).textContent).toMatch(/дохід ×2,3 на/u);
+    expect(document.querySelector('[data-source-line="fairMult"]')?.textContent).toMatch(/^\+15\s%.*Троїсті музики$/u);
+    act(() => {
+      const now = store.getState();
+      store.replace({ ...now, boosts: { ...now.boosts, fairUntil: now.time.lastSeen + 20 * MIN } });
+    });
+    expect(screen.getByText(/^Ярмарковий день/u).textContent).toMatch(/дохід ×2,3 ще 20\s/u);
+  });
+
   it('cooldown: «Дарунок» counts down («Ще 1 година 50 хвилин до наступної») to the end of its 2 h, off meanwhile', async () => {
     const s0 = daily();
     const at = s0.time.lastSeen;

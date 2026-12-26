@@ -49,6 +49,10 @@
   "culture.customs.kupala.fact": "In legend the fern blooms on the night of Ivan Kupala, and whoever finds its flower finds a treasure.",
   "culture.customs.didukh.text": "A sheaf in the pokuttia keeps the house in order all year.",
   "culture.customs.didukh.fact": "The didukh is a sheaf of the last ears set in the pokuttia on Christmas Eve, a sign of the ancestors and of plenty.",
+  "culture.music.koliadky.text": "In winter the carollers bring good news to the yard, and pysanky with it.",
+  "culture.music.koliadky.fact": "Koliadky are songs of praise for the winter holidays. Carollers wished their hosts a good harvest and plenty, and the hosts gave them gifts.",
+  "culture.music.troisti.text": "Where the troisti muzyky strike up, the fair grows louder.",
+  "culture.music.troisti.fact": "Troisti muzyky are usually three players: a fiddle, a basolia or tsymbaly, and a frame drum. They played at weddings, feasts and fairs.",
   "hero.otaman.title": "Head of the whole Kish, elected by the council",
   "hero.otaman.phrase": "As the council says, so it shall be.",
   "hero.otaman.fact": "The koshovyi otaman was elected by the council, usually for a year. His power was great, but the same council could depose him.",
@@ -70,6 +74,8 @@
   "effect.cost": "discount {value} % on buildings and hires",
   "effect.cultureCost": "discount {value} % on culture",
   "effect.raidTime": "raids {value} % shorter",
+  "effect.pysankyMult": "+{value} % pysanky from raids, news and the stork in winter (December–February)",
+  "effect.fairMult": "+{value} % to the fair day’s multiplier",
   "effect.income.change": "+{now} % → +{after} % income",
   "effect.foodIncome.change": "+{now} % → +{after} % food building income",
   "effect.glory.change": "+{now} % → +{after} % glory",
@@ -81,5 +87,7 @@
   "effect.gloryCapSec.change": "Glory store: +{now} → +{after}",
   "effect.cost.change": "discount {now} % → {after} % on buildings and hires",
   "effect.cultureCost.change": "discount {now} % → {after} % on culture",
-  "effect.raidTime.change": "raids shorter: {now} % → {after} %"
+  "effect.raidTime.change": "raids shorter: {now} % → {after} %",
+  "effect.pysankyMult.change": "+{now} % → +{after} % pysanky from raids, news and the stork in winter (December–February)",
+  "effect.fairMult.change": "+{now} % → +{after} % to the fair day’s multiplier"
 }

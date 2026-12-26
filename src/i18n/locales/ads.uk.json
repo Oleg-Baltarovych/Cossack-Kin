@@ -20,10 +20,10 @@
     "many": "Забрати все ×2 · {count} загонів",
     "other": "Забрати все ×2 · {count} загону"
   },
-  "ui.ads.fair.on": "Ярмарковий день: дохід ×2 ще {time}",
-  "ui.ads.fair.off": "Ярмарковий день: дохід ×2 на {time}",
+  "ui.ads.fair.on": "Ярмарковий день: дохід ×{mult} ще {time}",
+  "ui.ads.fair.off": "Ярмарковий день: дохід ×{mult} на {time}",
   "ui.ads.fair.more": "+{time}",
-  "ui.ads.fair.what": "ярмарковий день, дохід ×2 на {time}",
+  "ui.ads.fair.what": "ярмарковий день, дохід ×{mult} на {time}",
   "ui.ads.reroll": "Інше",
   "ui.ads.reroll.what": "інше завдання замість «{title}»",
   "ui.ads.calendar.what": "подвоїти нагороду дня",

@@ -66,6 +66,8 @@ const FIELD_UNIT: Readonly<Record<ScalarField, ShareUnit>> = {
   lootMult: 'percent',
   relicChanceMult: 'percent',
   raidTimeMult: 'percent',
+  pysankyMult: 'percent',
+  fairMult: 'percent',
 };
 
 const KIND_UNIT: Readonly<Record<EffectKind, ShareUnit>> = {
@@ -81,6 +83,8 @@ const KIND_UNIT: Readonly<Record<EffectKind, ShareUnit>> = {
   cost: 'percent',
   cultureCost: 'percent',
   raidTime: 'percent',
+  pysankyMult: 'percent',
+  fairMult: 'percent',
 };
 
 /** The absolute number a card shows next to the percent (П4), by the quantity it names. */
@@ -90,7 +94,7 @@ export type NumberMetric = 'power' | 'offlineCapSec' | 'gloryCapSec' | 'raidSec'
 /**
  * Which quantity each kind moves: income per second (food buildings too), offline income per second, glory per second,
  * army power, the offline cap and the glory store in seconds, the suggested raid's duration. Null: the percent is the
- * whole story (loot and relic chances are on the raid card, prices on each row).
+ * whole story (loot and relic chances are on the raid card, prices on each row, the fair's × on the fair's row).
  */
 const KIND_METRIC: Readonly<Record<EffectKind, BigMetric | NumberMetric | null>> = {
   income: 'ducatsPerSec',
@@ -105,6 +109,8 @@ const KIND_METRIC: Readonly<Record<EffectKind, BigMetric | NumberMetric | null>>
   cost: null,
   cultureCost: null,
   raidTime: 'raidSec',
+  pysankyMult: null,
+  fairMult: null,
 };
 
 /**

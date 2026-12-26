@@ -8,7 +8,7 @@
 // turns returned and `RaidReturned` comes in time order with the wind's events; no rate changes, so the income
 // integral is the same with or without it (`returnRaids`). Nets (M5-07) alike: every `until ∈ (lastSeen, now]` turns a set
 // net ready (`readyNets`, `NetsReady`), and the water's slot changes give `WaterChanged` for render (no rate reads it).
-// The fair day (M8-06): `boosts.fairUntil ∈ (lastSeen, now)` is one more cut of the rates (×`FAIR_INCOME_MULT` before it,
+// The fair day (M8-06): `boosts.fairUntil ∈ (lastSeen, now)` is one more cut of the rates (×`fairDayMult` before it,
 // `fairMultAt`), and `FairEnded` comes for render.
 // The day's multipliers (M6-07, ADR 026): every weather change (`weatherChanges`, with `WeatherChanged` for render and
 // audio), every local midnight (the deal of the day) and every holiday boundary (`dayChanges`) cut the rates too, and

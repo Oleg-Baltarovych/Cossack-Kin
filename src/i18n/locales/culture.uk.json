@@ -49,6 +49,10 @@
   "culture.customs.kupala.fact": "За легендою, в ніч на Івана Купала цвіте папороть, і хто знайде її цвіт, знайде й скарб.",
   "culture.customs.didukh.text": "Сніп на покуті береже лад у хаті весь рік.",
   "culture.customs.didukh.fact": "Дідух — сніп з останніх колосків, який на Святвечір ставили на покуті як знак предків і достатку.",
+  "culture.music.koliadky.text": "Узимку колядники несуть у двір добру вістку, а з нею й писанки.",
+  "culture.music.koliadky.fact": "Колядки — величальні пісні зимових свят. Колядники бажали господарям врожаю й достатку, а ті обдаровували співців.",
+  "culture.music.troisti.text": "Де заграли троїсті музики, там і ярмарок гучніший.",
+  "culture.music.troisti.fact": "Троїсті музики — зазвичай троє музик: скрипка, басоля чи цимбали й бубон. Вони грали на весіллях, святах і ярмарках.",
   "hero.otaman.title": "Старший над усім Кошем, обраний радою",
   "hero.otaman.phrase": "Як рада скаже, так і буде.",
   "hero.otaman.fact": "Кошового отамана обирала рада, зазвичай на рік. Влада його була велика, але та сама рада могла його й скинути.",
@@ -70,6 +74,8 @@
   "effect.cost": "знижка {value} % на будівлі й найм",
   "effect.cultureCost": "знижка {value} % на культуру",
   "effect.raidTime": "походи коротші на {value} %",
+  "effect.pysankyMult": "+{value} % писанок із походів, вістей і від лелеки взимку (грудень–лютий)",
+  "effect.fairMult": "+{value} % до множника ярмаркового дня",
   "effect.income.change": "+{now} % → +{after} % доходу",
   "effect.foodIncome.change": "+{now} % → +{after} % доходу харчових будівель",
   "effect.glory.change": "+{now} % → +{after} % слави",
@@ -81,5 +87,7 @@
   "effect.gloryCapSec.change": "Комора слави: +{now} → +{after}",
   "effect.cost.change": "знижка {now} % → {after} % на будівлі й найм",
   "effect.cultureCost.change": "знижка {now} % → {after} % на культуру",
-  "effect.raidTime.change": "походи коротші: {now} % → {after} %"
+  "effect.raidTime.change": "походи коротші: {now} % → {after} %",
+  "effect.pysankyMult.change": "+{now} % → +{after} % писанок із походів, вістей і від лелеки взимку (грудень–лютий)",
+  "effect.fairMult.change": "+{now} % → +{after} % до множника ярмаркового дня"
 }
