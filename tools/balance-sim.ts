@@ -74,6 +74,8 @@ try {
   if (startArg !== undefined) epoch = parseStartDate(startArg);
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
+  console.error(USAGE);
+  process.exit(2);
 }
 const isProfile = (x: string): x is Profile => (PROFILES as readonly string[]).includes(x);
 const profileIds = (arg('--profile') ?? PROFILES.join(',')).split(',');
@@ -113,12 +115,25 @@ const waited = new Map<number, SimResult>(wantWaited ? take().map((r) => [r.seed
 // `--check` holds free's corridor at a Koliada start too (M6-11): the holiday's ×2 and winter's «Колядки» must not
 // take the run out of it. A run with its own `--start-date` checks that date alone.
 const koliada = wantKoliada ? take() : [];
-const freeChecks = evaluate(free);
+/** Every run moved on: land 2's rows exist only for a run that did, so a refused move would leave them out unseen. */
+const moves = (results: readonly SimResult[]): Check[] =>
+  results.map((r) => ({
+    seed: r.seed,
+    id: 'moved to land 2',
+    target: 'yes',
+    actual: r.lands.length > 1 ? 'yes' : 'no',
+    ok: r.lands.length > 1,
+    gate: resettle,
+  }));
+const freeChecks = [...evaluate(free), ...moves(free)];
 const adsSpeedup = free.length > 0 ? evaluateAds(free, ads) : [];
 const adsChecks = evaluate(ads);
 const payerSpeedup = free.length > 0 ? evaluatePayer(free, payer) : [];
 const payerChecks = evaluate(payer);
-const koliadaChecks = evaluate(koliada, { ...PACING, pysankyPerDay: PACING.pysankyPerDayKoliada });
+const koliadaChecks = [
+  ...evaluate(koliada, { ...PACING, pysankyPerDay: PACING.pysankyPerDayKoliada }),
+  ...moves(koliada),
+];
 const named = (name: string, checks: readonly Check[]): GateRow[] =>
   gateRows(checks).map((c) => ({ ...c, id: `[${name}] ${c.id}` }));
 const rows = [
@@ -133,7 +148,7 @@ const report =
   (payer.length > 0 ? renderPayer(payer, payerSpeedup, payerChecks) : '') +
   renderMonetization(byProfile) +
   renderPysanky(byProfile) +
-  renderMeta(koliada.length > 0 ? new Map([...byProfile, ['free' as const, [...free, ...koliada]]]) : byProfile) +
+  renderMeta(koliada.length > 0 ? new Map([...byProfile, ['free, Koliada start', koliada]]) : byProfile) +
   (koliada.length > 0 ? `\n## Koliada start (free)\n\n${renderReport(koliada, koliadaChecks)}` : '');
 
 const dir = join('reports', 'balance', new Date().toISOString().slice(0, 10));

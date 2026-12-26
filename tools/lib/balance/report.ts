@@ -589,7 +589,7 @@ const META_SOURCES = ['stork', 'news', 'achievements'] as const;
  * and the share the holiday and «Колядки» added to the pysanky of play, the storks caught a day, what the weather, the
  * deal and the visitor buff added to passive income (over the whole run), and the M6 records of SPEC §2.4.
  */
-export function renderMeta(byProfile: ReadonlyMap<Profile, readonly SimResult[]>): string {
+export function renderMeta(byProfile: ReadonlyMap<string, readonly SimResult[]>): string {
   const lines = [
     '',
     '## Meta (M6)',
