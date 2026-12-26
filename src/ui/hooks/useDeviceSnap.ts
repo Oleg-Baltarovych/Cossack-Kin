@@ -30,6 +30,7 @@ export function useDeviceSnap<T extends HTMLElement = HTMLSpanElement>(deps: Dep
       },
     });
     // The caller's deps say when the element can appear or move; the ref itself is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a wrapper hook: the list is its argument
   }, deps);
   return ref;
 }

@@ -5,7 +5,7 @@ paths:
 ---
 # Testing rules — SPEC §12
 
-- Unit (Vitest) for `src/core` and `src/content` integrity: economy edge levels (0, 9/10, 24/25, 99/100), modifiers, offline equivalence (`applyOffline(dt)` ≈ integrated `tick()` within 0.1%), clock rollback → 0, forward jump → cap, prestige carry/reset, raids with fixed seed, save migrations from fixtures. Core coverage ≥ 90%.
+- Unit (Vitest) for `src/core` and `src/content` integrity: economy edge levels (0, 9/10, 24/25, 99/100), modifiers, offline equivalence (`applyOffline(dt)` ≈ integrated `tick()` within 0.1%), clock rollback → 0, forward jump → cap, prestige carry/reset, raids with fixed seed, save migrations from fixtures. Core coverage ≥ 90% (CI floors per area: `pnpm test:coverage`, `vitest.config.ts`; raise them as cover grows, never lower them to pass).
 - Big numbers: compare with a relative-tolerance helper, never `toBe` on floats.
 - Time: pass `now` explicitly to core; fake timers only for platform/UI code.
 - UI: Testing Library, query by role/label. Render code is checked by screenshots, not unit tests (except pure helpers: camera math, integer scale, path graph).

@@ -740,7 +740,7 @@ export function Panel({
     // A new object per press: React bails out on the same reference, and a second press must lead again.
     else if (lead.kind === 'settings') setAim({ ...SETTINGS_AIM });
     else setGuide((g) => g ?? 'armed');
-  }, [lead]);
+  }, [lead, base]);
   useEffect(() => {
     if (guide !== 'armed' || !guided || sheet === 'collapsed' || tab !== guided.tab) return;
     setGuide('shown');

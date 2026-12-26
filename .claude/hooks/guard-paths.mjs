@@ -1,4 +1,4 @@
-// PreToolUse hook (Read|Edit|Write|Bash).
+// PreToolUse hook (Read|Edit|Write|Grep|Bash|PowerShell).
 // Blocks: secrets and signing files (any access), edits to generated atlases, edits to committed save fixtures.
 // Exit 2 = block, stderr is shown to Claude. Exit 0 = no decision.
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,32 +23,40 @@ const block = (reason) => {
 const SECRETS_HINT =
   'Secrets and signing files are off-limits. Use .env.example and ask the user to update local secrets/keystores.';
 
-// Bash: block commands that reference a .env file (anything but .env.example) or a concrete keystore/signing file.
-if (tool === 'Bash') {
+// Shells: block commands that reference a .env file (anything but .env.example) or a concrete keystore/signing file.
+if (tool === 'Bash' || tool === 'PowerShell') {
   const command = String(input?.tool_input?.command ?? '');
-  if (/(?:^|[\s'"=<>|;&(/\\])\.env(?:\.(?!example\b)[\w-]+)*(?=$|[\s'"<>|;&)])/.test(command)) {
+  if (/(?:^|[\s'"=<>|;&(/\\])\.env(?:\.(?!example\b)[\w-]+)*(?=$|[\s'"<>|;&)])/i.test(command)) {
     block(`command references a .env file. ${SECRETS_HINT}`);
   }
-  if (/[\w-]+\.(?:jks|keystore|p12)\b|(?:^|[\s'"/\\])(?:key|keystore)\.properties\b/.test(command)) {
+  if (/[\w-]+\.(?:jks|keystore|p12)\b|(?:^|[\s'"/\\])(?:key|keystore)\.properties\b/i.test(command)) {
     block(`command references a keystore / signing file. ${SECRETS_HINT}`);
   }
   process.exit(0);
 }
 
-const filePath = input?.tool_input?.file_path;
+// Grep: a `glob` overrides ripgrep's hidden/ignored-file rules, so it may not name a secret; `path` is checked below.
+if (tool === 'Grep') {
+  const glob = String(input?.tool_input?.glob ?? '');
+  if (/(?:^|[/\\{,\s!])\.env(?!\.example\b)/i.test(glob) || /\.(?:jks|keystore|p12)\b|key(?:store)?\.properties\b/i.test(glob)) {
+    block(`glob names a secrets or signing file. ${SECRETS_HINT}`);
+  }
+}
+
+const filePath = input?.tool_input?.file_path ?? (tool === 'Grep' ? input?.tool_input?.path : undefined);
 if (!filePath) process.exit(0);
 
 const rel = path.relative(root, filePath).split(path.sep).join('/');
 const base = path.basename(filePath);
 
-if (/^\.env(\..+)?$/.test(base) && base !== '.env.example') {
+if (/^\.env(\..+)?$/i.test(base) && base !== '.env.example') {
   block(`"${rel}" is a secrets file. ${SECRETS_HINT}`);
 }
 if (/\.(jks|keystore|p12)$/i.test(base) || /^(key|keystore)\.properties$/i.test(base)) {
   block(`"${rel}" is a signing file. ${SECRETS_HINT}`);
 }
 
-if (tool === 'Read') process.exit(0);
+if (tool === 'Read' || tool === 'Grep') process.exit(0);
 
 // Generated output: atlases are rebuilt from assets-src/ by `pnpm sprites`.
 if (/^public\/atlases\//.test(rel)) {

@@ -48,6 +48,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm test:coverage # floors per area: vitest.config.ts
       # Land 1 must stay in the pacing corridor (plan M1-14/15, SPEC §2.3): fails outside src/content/pacing.ts.
       - run: pnpm balance --check
       - run: pnpm lint

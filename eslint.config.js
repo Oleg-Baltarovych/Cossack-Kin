@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'eslint/config';
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 // src/core boundary: 1:1 with .claude/hooks/core-purity.mjs (SPEC §0.2, §9). Each message carries a
@@ -119,6 +120,11 @@ export default defineConfig(
   {
     files: ['**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', { patterns: [BIG_LIB] }] },
+  },
+  {
+    files: ['src/ui/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
   },
   {
     // Content is data: the same purity boundary as core (no render/UI/platform), plus the import rules.
