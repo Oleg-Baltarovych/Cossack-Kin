@@ -22,10 +22,10 @@ import type { GameEvent, RejectReason } from '../events.ts';
 import { levelOf } from '../levels.ts';
 import { creditReport } from '../offline.ts';
 import type { AdsState, GameState } from '../state.ts';
-import { calendarDay } from './daily.ts';
+import { calendarDay, weekStartDay } from './daily.ts';
 import { claimCalendar, claimWeeklyChest, grantAll, rerollDaily } from './daily-actions.ts';
 import { rollPeriods } from './day-roll.ts';
-import { questDay } from './quests.ts';
+import { dayStart, questDay } from './quests.ts';
 import { claimAllRaids, claimRaid } from './raids-actions.ts';
 import type { RaidHurries, RaidSlot } from './raids.ts';
 import { earnPysanky, rewardRates } from './reward.ts';
@@ -273,6 +273,24 @@ function grant(
   }
 }
 
+/** When what `placement` pays on is gone (ms): the raid is back, or the day or the week is over; Infinity — never. */
+function closesAt(s: GameState, placement: AdPlacement, ref: number | undefined): number {
+  const tz = s.settings.tzOffsetMin;
+  switch (placement) {
+    case 'raidHurry': {
+      const x = slotOf(s, ref);
+      return x?.kind === 'running' ? x.raid.returnAt : Infinity;
+    }
+    case 'dailyReroll':
+    case 'calendarDouble':
+      return dayStart(s.quests.daily.day + 1, tz);
+    case 'weeklyDouble':
+      return dayStart(weekStartDay(s.quests.weekly.week + 1), tz);
+    default:
+      return Infinity;
+  }
+}
+
 /** `s` with `n` rewards of `placement` counted today at `time`. */
 function counted(s: GameState, ads: AdsState, placement: AdPlacement, n: number, time: number): GameState {
   return {
@@ -306,6 +324,8 @@ function place(
   if (cap.per === 'day' && (ads.counts[placement] ?? 0) >= cap.n) return { kind: 'capped' };
   const g = grant(s, placement, ref, at, offered);
   if (typeof g === 'string') return refusal(g);
+  // The show must fit before its object is gone; judged at its start, so an ad begun in time pays.
+  if (!noAds && offered + ADS.closingSec * MS_PER_SEC > closesAt(s, placement, ref)) return refusal('locked');
   if (ads.total >= ADS.dailyTotal) return { kind: 'capped' };
   const wait = cooling(ads, placement, t, noAds);
   if (wait !== null) return wait;

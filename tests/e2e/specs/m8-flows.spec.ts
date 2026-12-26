@@ -131,9 +131,12 @@ test.describe('M8-18 raids ×2 and hurry (AC 1)', () => {
     const x = (await gameState(page)).raids.slots[i];
     if (x?.kind !== 'running') throw new Error('the squad left the road');
     expect(x.raid.returnAt).toBe(at + Math.ceil((slot.raid.returnAt - at) * (1 - ADS.placements.raidHurry.reward.cut)));
-    // The shared 30 s: the button stays, off, with its reason in words (never colour alone).
-    await expect(hurry).toBeDisabled();
-    await expect(sheet.locator('[data-slot="running"] [data-ad-note]').first()).toContainText(/\d/u);
+    // The squad is now back within the show's margin (`ADS.closingSec`): a second ad could outlast the road, so none.
+    expect(x.raid.returnAt - at).toBeLessThan(ADS.closingSec * 1000);
+    await expect(hurry).toHaveCount(0);
+    // The shared 30 s, on the other squad's «▶ ×2»: the button stays, off, with its reason in words (never colour alone).
+    await expect(sheet.locator('[data-slot="returned"] [data-ad="raidDouble"]').first()).toBeDisabled();
+    await expect(sheet.locator('[data-slot="returned"] [data-ad-note]').first()).toContainText(/\d/u);
   });
 });
 

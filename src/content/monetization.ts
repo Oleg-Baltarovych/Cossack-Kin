@@ -102,6 +102,12 @@ export const ADS = {
    * wait.
    */
   showLimitSec: 300,
+  /**
+   * A watched ad is not offered on what ends within this (s): a raid about to return, the day's quests and calendar
+   * step, the week's chest. A usual show with its end card fits; longer ones are rare. «Без реклами» shows nothing, so
+   * it has no margin.
+   */
+  closingSec: 120,
   placements: {
     /** The return window: ×2 the offline report, only after ≥ 15 min away, at most `returnDoubleCapSec` of it (Q16). */
     return: {
@@ -142,6 +148,7 @@ export const ADS = {
   dailyTotal: number;
   cooldownSec: { watched: number; noAds: number };
   showLimitSec: number;
+  closingSec: number;
   placements: { readonly [P in AdPlacement]: AdPlacementDef<P> };
 };
 
