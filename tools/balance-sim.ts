@@ -5,6 +5,8 @@
 // because a parallel `pnpm test` on a throttled laptop inflates it — M2-22 review).
 // Measurement levers (M5-10): `--legacy none|best|glory,glory,chest` (the tree), `--no-steward` («Господар» off),
 // `--no-waited` (skip the «якби чекав день» runs).
+// Start date (M6-11): `--start-date YYYY-MM-DD` (default 2026-03-02, no holiday); `--check` without it holds free's
+// corridor at a Koliada start too. `--no-meta`: the bot leaves the stork, the visitors, the news and the achievements.
 // Profiles (M8-09, M8-15, SPEC §2.3): `--profile free,ads,payer` (default all) — all spend their pysanky on the sinks (Q6), ads
 // also watches every placement as far as two sessions a day allow, payer adds the starter set and basket M monthly; `--check` gates free's corridor, ads ≤ free / 1.5 and payer ≤ free / 1.75 per land, and 60 days of
 // CPU per profile. Levers: `--no-daily` (no calendar/daily/weekly claims), `--no-sinks` (the bot keeps its pysanky).
@@ -16,6 +18,7 @@ import {
   evaluatePayer,
   renderAds,
   renderCsv,
+  renderMeta,
   renderMonetization,
   renderPayer,
   renderPysanky,
@@ -23,7 +26,14 @@ import {
 } from './lib/balance/report.ts';
 import { PROFILES, type Profile } from './lib/balance/monetization-policy.ts';
 import { parseSeeds } from './lib/balance/seeds.ts';
-import { simulate, type SimOptions, type SimResult } from './lib/balance/sim.ts';
+import {
+  DEFAULT_EPOCH,
+  KOLIADA_EPOCH,
+  parseStartDate,
+  simulate,
+  type SimOptions,
+  type SimResult,
+} from './lib/balance/sim.ts';
 import { LEGACY_NODE_IDS, type LegacyNodeId } from '../src/content/legacy-tree.ts';
 
 /** Land 1 (≈ 5 days) and land 2 (≈ 7 days) with room to spare. */
@@ -45,15 +55,18 @@ function arg(name: string): string | undefined {
 const check = process.argv.includes('--check');
 const days = Number(arg('--days') ?? DEFAULT_DAYS);
 const USAGE =
-  'usage: pnpm balance [--check] [--days N] [--seeds 1,2,3|1…12] [--profile free,ads,payer] [--land1] [--legacy none|best|<ids>] [--no-steward] [--no-waited] [--no-daily] [--no-sinks]';
+  'usage: pnpm balance [--check] [--days N] [--seeds 1,2,3|1…12] [--profile free,ads,payer] [--land1] [--legacy none|best|<ids>] [--no-steward] [--no-waited] [--no-daily] [--no-sinks] [--start-date YYYY-MM-DD] [--no-meta]';
 const resettle = !process.argv.includes('--land1');
 const isNode = (x: string): x is LegacyNodeId => (LEGACY_NODE_IDS as readonly string[]).includes(x);
 const legacyArg = arg('--legacy') ?? 'best';
 const legacyIds = legacyArg.split(',');
 const legacy = legacyArg === 'best' || legacyArg === 'none' ? legacyArg : legacyIds.filter(isNode);
+let epoch = DEFAULT_EPOCH;
+const startArg = arg('--start-date');
 let seeds: number[] = [];
 try {
   seeds = parseSeeds(arg('--seeds') ?? DEFAULT_SEEDS.join(','));
+  if (startArg !== undefined) epoch = parseStartDate(startArg);
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
 }
@@ -73,7 +86,8 @@ if (
 const autoBuy = !process.argv.includes('--no-steward');
 const daily = !process.argv.includes('--no-daily');
 const sinks = !process.argv.includes('--no-sinks');
-const base: Omit<SimOptions, 'seed'> = { days, resettle, legacy, autoBuy, daily, sinks };
+const meta = !process.argv.includes('--no-meta');
+const base: Omit<SimOptions, 'seed'> = { days, epoch, resettle, legacy, autoBuy, daily, sinks, meta };
 
 const run = (profile: Profile): SimResult[] => seeds.map((seed) => simulate({ ...base, seed, profile }));
 const byProfile = new Map<Profile, SimResult[]>(profiles.map((p) => [p, run(p)]));
@@ -89,8 +103,16 @@ const adsSpeedup = free.length > 0 ? evaluateAds(free, ads) : [];
 const adsChecks = evaluate(ads);
 const payerSpeedup = free.length > 0 ? evaluatePayer(free, payer) : [];
 const payerChecks = evaluate(payer);
+// `--check` holds free's corridor at a Koliada start too (M6-11): the holiday's ×2 and winter's «Колядки» must not
+// take the run out of it. A run with its own `--start-date` checks that date alone.
+const koliada =
+  check && startArg === undefined && free.length > 0
+    ? seeds.map((seed) => simulate({ ...base, seed, epoch: KOLIADA_EPOCH, profile: 'free' }))
+    : [];
+const koliadaChecks = evaluate(koliada);
 const checks = [
   ...freeChecks,
+  ...koliadaChecks.map((c) => ({ ...c, id: `[koliada] ${c.id}` })),
   ...adsSpeedup.map((c) => ({ ...c, id: `[ads] ${c.id}` })),
   ...payerSpeedup.map((c) => ({ ...c, id: `[payer] ${c.id}` })),
 ];
@@ -99,7 +121,9 @@ const report =
   (ads.length > 0 ? renderAds(ads, adsSpeedup, adsChecks) : '') +
   (payer.length > 0 ? renderPayer(payer, payerSpeedup, payerChecks) : '') +
   renderMonetization(byProfile) +
-  renderPysanky(byProfile);
+  renderPysanky(byProfile) +
+  renderMeta(koliada.length > 0 ? new Map([...byProfile, ['free' as const, [...free, ...koliada]]]) : byProfile) +
+  (koliada.length > 0 ? `\n## Koliada start (free)\n\n${renderReport(koliada, koliadaChecks)}` : '');
 
 const dir = join('reports', 'balance', new Date().toISOString().slice(0, 10));
 mkdirSync(dir, { recursive: true });
@@ -121,8 +145,10 @@ if (check)
       days: SIM_BUDGET_DAYS,
       resettle: true,
       profile,
+      epoch,
       daily,
       sinks,
+      meta,
     });
     const { user, system } = process.threadCpuUsage(t);
     const ms = Math.round((user + system) / US_PER_MS);

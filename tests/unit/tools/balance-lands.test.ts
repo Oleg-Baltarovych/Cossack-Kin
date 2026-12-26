@@ -9,6 +9,7 @@ import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
 import { createInitialState, freshVillage } from '../../../src/core/state.ts';
 import { Big } from '../../../src/core/big.ts';
 import { regaliaFor } from '../../../src/core/systems/prestige.ts';
+import { emptySplit } from '../../../tools/lib/balance/income-split.ts';
 import { legacyChoice } from '../../../tools/lib/balance/legacy-policy.ts';
 import { calendarSessions, evaluate, landDays, renderReport } from '../../../tools/lib/balance/report.ts';
 import { parseSeeds } from '../../../tools/lib/balance/seeds.ts';
@@ -134,8 +135,16 @@ describe('two lands in one run (seed 1)', () => {
       village: freshVillage('velykyi-luh'),
       currencies: { ...base.currencies, ducats: Big.ZERO },
     };
-    const first = simulate({ seed: 1, days: 1, initial, taps: false, daily: false, sinks: false, autoBuy: false })
-      .sessions[0];
+    const first = simulate({
+      seed: 1,
+      days: 1,
+      initial,
+      taps: false,
+      daily: false,
+      sinks: false,
+      autoBuy: false,
+      meta: false,
+    }).sessions[0];
     expect(first?.nets.sets).toBeGreaterThan(0);
     expect(first?.actions).toBe(0);
   });
@@ -248,6 +257,8 @@ describe('--check: the land-2 gates', () => {
     profile: 'free',
     spends: false,
     sinks: [],
+    metaFirsts: {},
+    income: emptySplit(),
     days: 30,
     firstPurchaseSec: 0,
     firstRaidSec: 0,
@@ -323,6 +334,8 @@ describe('land-2 calendar rows with a handmade run (windows counted from the ent
     profile: 'free',
     spends: false,
     sinks: [],
+    metaFirsts: {},
+    income: emptySplit(),
     days: 30,
     firstPurchaseSec: 0,
     firstRaidSec: 0,

@@ -1,6 +1,6 @@
 // Balance report and corridor check (SPEC §2.3, §12.3; plan M1-14). Pure: simulation results in, checks and text out
 // (byte-stable — no clock, no locale formatting).
-import { CALENDAR_LAND1, CALENDAR_LAND2, PACING, type CalendarEntry } from '../../../src/content/pacing.ts';
+import { CALENDAR_LAND1, CALENDAR_LAND2, PACING, RECORDS_M6, type CalendarEntry } from '../../../src/content/pacing.ts';
 import type { DayLog, SimResult } from './sim.ts';
 import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { AD_PLACEMENTS, ADS } from '../../../src/content/monetization.ts';
@@ -518,6 +518,53 @@ export function renderPysanky(byProfile: ReadonlyMap<Profile, readonly SimResult
     }
     lines.push('');
   }
+  return `${lines.join('\n')}\n`;
+}
+
+const META_SOURCES = ['stork', 'news', 'achievements'] as const;
+
+/**
+ * «Meta (M6)» (M6-11, report only): per profile and seed up to the last Bloom — the pysanky of the meta's sources a day
+ * and the share the holiday and «Колядки» added to the pysanky of play, the storks caught a day, what the weather, the
+ * deal and the visitor buff added to passive income (over the whole run), and the M6 records of SPEC §2.4.
+ */
+export function renderMeta(byProfile: ReadonlyMap<Profile, readonly SimResult[]>): string {
+  const lines = [
+    '',
+    '## Meta (M6)',
+    '',
+    'Pysanky a day to the last Bloom; «season» = the share of all pysanky earned that the holiday and «Колядки» added. Income shares: passive ducats (glory) of the whole run, rewards and loot apart.',
+    '',
+    '| profile | seed | stork/day | news/day | achievements/day | season share | storks/day | weather | deal | visitor buff | fair | glory: buff | glory: holiday |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+  ];
+  const pct = (part: number, of: number): string => (of > 0 ? `${fmt((part / of) * 100)} %` : '—');
+  for (const [profile, results] of byProfile)
+    for (const r of results) {
+      const days = daysToLastBloom(r);
+      const perDay = META_SOURCES.map((k) => fmt(mean(days.map((d) => d.pysankyBy[k] ?? 0))));
+      const i = r.income;
+      lines.push(
+        `| ${profile} | ${String(r.seed)} | ${perDay.join(' | ')} | ${pct(sum(days.map((d) => d.seasonPysanky)), sum(days.map(earnedOn)))} | ${fmt(mean(days.map((d) => d.storks)))} | ${pct(i.weather, i.ducats)} | ${pct(i.deal, i.ducats)} | ${pct(i.buff, i.ducats)} | ${pct(i.fair, i.ducats)} | ${pct(i.gloryBuff, i.glory)} | ${pct(i.holiday, i.glory)} |`,
+      );
+    }
+  lines.push(
+    '',
+    'M6 records of SPEC §2.4 (session first met; not gated, not counted as novelties):',
+    '',
+    `| profile | seed | ${RECORDS_M6.map((e) => (e.sessions ? `${e.id} S${String(e.sessions.min)}–${String(e.sessions.max)}` : e.id)).join(' | ')} |`,
+    `|---|---|${RECORDS_M6.map(() => '---|').join('')}`,
+  );
+  for (const [profile, results] of byProfile)
+    for (const r of results) {
+      const cells = RECORDS_M6.map((e) => {
+        const at = r.metaFirsts[e.id];
+        if (at === undefined) return 'never';
+        const out = e.sessions !== null && (at < e.sessions.min || at > e.sessions.max);
+        return `S${String(at)}${out ? ' ⚠️' : ''}`;
+      });
+      lines.push(`| ${profile} | ${String(r.seed)} | ${cells.join(' | ')} |`);
+    }
   return `${lines.join('\n')}\n`;
 }
 

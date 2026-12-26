@@ -142,8 +142,11 @@ describe('pysankyKey: the ledger of the report', () => {
 });
 
 describe('the bot plays the profiles (short runs)', () => {
-  const free = simulate({ seed: 1, days: 3 });
-  const ads = simulate({ seed: 1, days: 3, profile: 'ads' });
+  // The ledger's days and daily sets are those of 2026-01-05 without the meta (M8-15's golden): pinned here, so the
+  // run's default date and the M6 sources (balance-meta.test.ts) do not move it.
+  const PINNED = { epoch: Date.UTC(2026, 0, 5), meta: false };
+  const free = simulate({ seed: 1, days: 3, ...PINNED });
+  const ads = simulate({ seed: 1, days: 3, profile: 'ads', ...PINNED });
 
   it('free claims the calendar and the dailies through the real actions, and watches no ad', () => {
     expect(free.final.stats.calendarClaims).toBeGreaterThan(0);
@@ -176,7 +179,7 @@ describe('the bot plays the profiles (short runs)', () => {
   });
 
   it('the ads run is deterministic, its report sections byte for byte', () => {
-    const again = simulate({ seed: 1, days: 3, profile: 'ads' });
+    const again = simulate({ seed: 1, days: 3, profile: 'ads', ...PINNED });
     expect(JSON.stringify(again)).toBe(JSON.stringify(ads));
     const render = (r: SimResult): string =>
       renderAds([r], evaluateAds([free], [r]), evaluate([r])) + renderMonetization(new Map([['ads', [r]]]));

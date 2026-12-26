@@ -172,3 +172,17 @@ export const CALENDAR_LAND2: readonly CalendarEntry[] = [
   { id: 'bloom-2', kind: 'bloom', ref: 'velykyi-luh', sessions: { min: 12, max: 17 }, fromEntry: true },
   { id: 'beat-sea', kind: 'storyBeat', ref: 'velykyi-luh.bloom', sessions: { min: 12, max: 17 }, fromEntry: true },
 ];
+
+/**
+ * The M6 records of SPEC §2.4: the session the run first meets each (the stork's first catch, the weather's first
+ * bonus, a visitor's buff, the deal of the day, the news), and the first achievement. The balance report shows them
+ * against these windows; none is a gate, and none counts as a novelty of the gates above.
+ */
+export const RECORDS_M6 = [
+  { id: 'stork', sessions: { min: 1, max: 2 } },
+  { id: 'weather', sessions: { min: 1, max: 4 } },
+  { id: 'visitor', sessions: { min: 1, max: 5 } },
+  { id: 'deal', sessions: { min: 5, max: 8 } },
+  { id: 'news', sessions: { min: 7, max: 8 } },
+  { id: 'achievement', sessions: null },
+] as const;
