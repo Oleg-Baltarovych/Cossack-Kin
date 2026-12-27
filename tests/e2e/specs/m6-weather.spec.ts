@@ -143,7 +143,9 @@ test.describe('M6-13 live weather @weather', () => {
     const snow = await within(page, 'snow');
     expect(snow.sky.mix.snow).toBe(1);
     expect(snow.particles).toBeLessThan(rain.particles);
-    expect(snow.drawCalls).toBeLessThanOrEqual(rain.drawCalls);
+    // Against the same winter under a clear sky: the winter land has draw calls of its own (m6-seasons.spec.ts).
+    await gotoReady(page, '/?seed=1&freeze=1.3&zone=farm&time=13:00&weather=clear&season=winter');
+    expect(snow.drawCalls).toBeLessThanOrEqual((await within(page, 'winter, clear')).drawCalls);
   });
 
   test('the flakes fall: under winter’s closed sky nothing else moves at the top of the view', async ({ page }) => {

@@ -1,0 +1,130 @@
+// The seasons on the scene (plan M6-14, SPEC §6.3, ADR 028). `@seasons` (functional): clear summer asks for no season
+// sheet, winter for its land's and stays in the budgets, a sheet that does not come leaves summer, a running world turns
+// to winter at the local midnight. `@screens`: Linux baselines `m6-winter-<land>-<zone>-<hhmm>`.
+import type { Page } from '@playwright/test';
+import { decodePng } from '../../../tools/lib/png.ts';
+import { expectBaseline } from '../helpers/baseline.ts';
+import { MAX_DRAW_CALLS, PARTICLE_BUDGET } from '../helpers/budgets.ts';
+import { expect, test } from '../helpers/test.ts';
+import { gotoReady, gotoReadyPaused, readStats, type WorldStats } from '../helpers/world.ts';
+
+test.use({ timezoneId: 'UTC' });
+
+/** The first of December, 00:00 where the player lives (UTC here). */
+const WINTER_COMES = Date.UTC(2026, 11, 1);
+const SEASON_SHEET = /\/atlases\/[a-z-]+-(?:winter|autumn|spring)\.(?:json|png)$/;
+const FARM = 'seed=1&freeze=1.3&noswatch&weather=clear&zone=farm&time=13:00';
+
+/** Season sheets this page asks the server for, from now on. */
+function seasonRequests(page: Page): string[] {
+  const seen: string[] = [];
+  page.on('request', (r) => {
+    const { pathname } = new URL(r.url());
+    if (SEASON_SHEET.test(pathname)) seen.push(pathname.split('/').at(-1) ?? '');
+  });
+  return seen;
+}
+/** Season sheets the world holds. */
+const held = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window.__CK__?.atlases() ?? []).filter((url) => url.includes('-winter')));
+
+/** Share of the ground (the lower half of the view) that is green. */
+async function greenShare(page: Page): Promise<number> {
+  const { data, width, height } = decodePng(await page.screenshot());
+  let green = 0;
+  let all = 0;
+  for (let i = Math.floor(height / 2) * width * 4; i < data.length; i += 4 * 7) {
+    const [r = 0, g = 0, b = 0] = data.subarray(i, i + 3);
+    all++;
+    if (g > r && g > b + 24) green++;
+  }
+  return green / all;
+}
+
+async function within(page: Page, name: string): Promise<WorldStats> {
+  const s = await readStats(page);
+  expect(s.drawCalls, `${name}: draw calls`).toBeGreaterThan(0);
+  expect(s.drawCalls, `${name}: draw calls`).toBeLessThanOrEqual(MAX_DRAW_CALLS);
+  expect(s.particles, `${name}: particles`).toBeLessThanOrEqual(PARTICLE_BUDGET);
+  return s;
+}
+
+test.describe('M6-14 seasons @seasons', () => {
+  test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
+
+  test('clear summer asks for no season sheet; winter for its own land’s', async ({ page }) => {
+    const asked = seasonRequests(page);
+    await gotoReady(page, `/?${FARM}`);
+    expect(await greenShare(page)).toBeGreaterThan(0.3);
+    expect(asked).toEqual([]);
+    await gotoReady(page, `/?${FARM}&season=winter`);
+    expect([...asked].sort()).toEqual(['khortytsia-winter.json', 'khortytsia-winter.png']);
+    expect(await greenShare(page)).toBeLessThan(0.02);
+    asked.length = 0;
+    await gotoReady(page, `/?${FARM}&season=winter&state=luh`);
+    expect(asked.filter((f) => f.endsWith('.json')).sort()).toEqual([
+      'khortytsia-winter.json',
+      'velykyi-luh-winter.json',
+    ]);
+  });
+
+  for (const zone of ['farm', 'suburb', 'sich'] as const)
+    test(`winter costs ${zone} at most two draw calls over summer, and stays in the budgets`, async ({ page }) => {
+      for (const time of ['13:00', '23:00']) {
+        const url = `/?seed=1&freeze=1.3&noswatch&weather=clear&zone=${zone}&time=${time}`;
+        await gotoReady(page, url);
+        const summer = await within(page, `summer ${time}`);
+        await gotoReady(page, `${url}&season=winter`);
+        const winter = await within(page, `winter ${time}`);
+        expect(winter.drawCalls).toBeLessThanOrEqual(summer.drawCalls + 2);
+      }
+    });
+
+  test('a winter sheet that does not come leaves the summer look, not an error', async ({ page }) => {
+    await gotoReady(page, `/?${FARM}&state=luh`);
+    const summer = await greenShare(page);
+    // One of land 2's two: the other came, and must not dress half the scene.
+    await page.route('**/atlases/velykyi-luh-winter.json', (route) => route.abort());
+    await gotoReady(page, `/?${FARM}&state=luh&season=winter`);
+    expect(await held(page)).toEqual([]);
+    expect(await greenShare(page)).toBeCloseTo(summer, 1);
+  });
+
+  test('a running world turns to winter at the local midnight, once its sheet is here', async ({ page }) => {
+    await page.clock.install({ time: WINTER_COMES - 60_000 });
+    await page.clock.pauseAt(WINTER_COMES - 20_000);
+    await gotoReadyPaused(page, '/?seed=1&season=live&weather=clear&noswatch&zone=farm&time=13:00');
+    expect(await held(page)).toEqual([]);
+    expect(await greenShare(page)).toBeGreaterThan(0.3);
+    await page.clock.setSystemTime(WINTER_COMES + 1);
+    await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'tap' }));
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(50);
+        return greenShare(page);
+      })
+      .toBeLessThan(0.02);
+    expect(await held(page)).toHaveLength(1);
+    await within(page, 'after the turn');
+  });
+});
+
+test.describe('M6-14 winter @screens', () => {
+  test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
+
+  const SHOTS: readonly (readonly [name: string, query: string])[] = [
+    ...(['farm', 'suburb', 'sich'] as const).flatMap((zone) =>
+      (['13:00', '23:00'] as const).map(
+        (t) => [`khortytsia-${zone}-${t.replace(':', '')}`, `zone=${zone}&time=${t}`] as const,
+      ),
+    ),
+    ['luh-farm-1300', 'zone=farm&time=13:00&state=luh'],
+    ['luh-suburb-2300', 'zone=suburb&time=23:00&state=luh'],
+  ];
+  for (const [name, query] of SHOTS)
+    test(name, async ({ page }) => {
+      await gotoReady(page, `/?seed=1&freeze=1.3&still&noswatch&weather=clear&season=winter&${query}`);
+      await within(page, name);
+      await expectBaseline(page, `m6-winter-${name}`);
+    });
+});
