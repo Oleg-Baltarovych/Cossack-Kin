@@ -70,7 +70,7 @@ export function prepared(id: SkyKeyId, weather: Weather = 'clear'): Prepared {
 
 /** Chain position of the sky's bottom row (gradient + horizon glow, capped like the painter; no halos). */
 export function horizonPos(id: SkyKeyId, weather: Weather = 'clear'): number {
-  const look = weatherLook(id, weather);
+  const { look } = prepared(id, weather);
   return Math.min(look.baseMax, look.horizon + look.glow);
 }
 
@@ -90,23 +90,50 @@ function halo(look: HaloLook, cx: number, cy: number, x: number, y: number): num
   return look.strength * f * f;
 }
 
-/** Continuous chain position of pixel (x, y) for one key. */
-function chainPos(p: Prepared, x: number, y: number, h: number, sun: Pt, moon: Pt | null): number {
+/** What of a w×h sky no key, hour or weather changes: the gradient's row and the streaks' noise per px. */
+interface Grid {
+  readonly w: number;
+  readonly h: number;
+  readonly row: Int16Array;
+  readonly streak: Float64Array;
+}
+/** The last size asked for (a world paints one): two noises a px were most of a repaint (M6-13). */
+let grid: Grid | null = null;
+function gridOf(w: number, h: number): Grid {
+  if (grid?.w === w && grid.h === h) return grid;
+  const row = new Int16Array(w * h);
+  const streak = new Float64Array(w * h);
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      // Band edges stepped (ART-BIBLE §8.2 «шви дизеру»): the gradient's row shifts by whole px over runs of columns.
+      row[i] = Math.min(h - 1, Math.max(0, y + bandShift(x, y)));
+      streak[i] = streakNoise(x, y);
+    }
+  grid = { w, h, row, streak };
+  return grid;
+}
+
+/** A key's gradient with its horizon glow, per row. */
+function gradient(look: SkyLook, h: number): Float64Array {
+  return Float64Array.from({ length: h }, (_, y) => {
+    const v = h > 1 ? y / (h - 1) : 1;
+    const base = look.top + (look.horizon - look.top) * Math.pow(v, look.curve);
+    const fromHorizon = (1 - v) / look.glowHeight;
+    const glow = fromHorizon < 1 ? look.glow * (1 - fromHorizon) * (1 - fromHorizon) : 0;
+    // Gradient + glow stop at baseMax (the horizon stays a step below whitewash); halos may go above it.
+    return Math.min(look.baseMax, base + glow);
+  });
+}
+
+/** Continuous chain position of pixel (x, y) for one key, over its gradient's `base` there. */
+function chainPos(p: Prepared, base: number, noise: number, x: number, y: number, sun: Pt, moon: Pt | null): number {
   const { look } = p;
-  // Band edges stepped (ART-BIBLE §8.2 «шви дизеру»): the gradient's row shifts by whole px over runs of columns.
-  const gy = Math.min(h - 1, Math.max(0, y + bandShift(x, y)));
-  const v = h > 1 ? gy / (h - 1) : 1;
-  let base = look.top + (look.horizon - look.top) * Math.pow(v, look.curve);
-  const fromHorizon = (1 - v) / look.glowHeight;
-  if (fromHorizon < 1) base += look.glow * (1 - fromHorizon) * (1 - fromHorizon);
-  // Gradient + glow stop at baseMax (the horizon stays a step below whitewash); halos may go above it.
-  if (base > look.baseMax) base = look.baseMax;
   // Halos are round lifts over the clean gradient, combined by max: added on top of the streaks they would
   // inherit the streak contours and drip into "keyhole" shapes.
   const lift = Math.max(halo(look.sunHalo, sun.x, sun.y, x, y), moon ? halo(look.moonHalo, moon.x, moon.y, x, y) : 0);
   // Soft air streaks, stretched 4:1 along the horizon: band edges wander instead of running ruler-straight.
   // They fade out inside a halo so its rings stay round.
-  const streaks = look.streaks > 0 ? look.streaks * streakNoise(x, y) * Math.max(0, 1 - lift) : 0;
+  const streaks = look.streaks > 0 ? look.streaks * noise * Math.max(0, 1 - lift) : 0;
   const pos = Math.max(base + streaks, base + lift);
   // The lightest chain color is reserved for the sun/moon disc, so the disc never melts into its own halo.
   const max = Math.max(0, p.chain.length - 2);
@@ -221,20 +248,26 @@ export function paintSkyBase(
   const dominant = t < 0.5 ? a : b;
   const domMax = dominant.chain.length - 1 || 1;
 
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  const { row, streak } = gridOf(w, h);
+  const baseA = gradient(a.look, h);
+  const baseB = gradient(b.look, h);
+
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i++) {
       const threshold = bayer(x, y);
-      const posA = chainPos(a, x, y, h, sun, moon);
+      const gy = row[i] ?? 0;
+      const noise = streak[i] ?? 0;
+      const posA = chainPos(a, baseA[gy] ?? 0, noise, x, y, sun, moon);
       let color = pick(a, posA, threshold);
       let posDom = posA;
       if (t > 0) {
-        const posB = chainPos(b, x, y, h, sun, moon);
+        const posB = chainPos(b, baseB[gy] ?? 0, noise, x, y, sun, moon);
         // Second threshold shifted by (2, 1): the cross-fade pattern does not line up with the gradient dither.
         if (t > bayer(x + 2, y + 1)) color = pick(b, posB, threshold);
         if (dominant === b) posDom = posB;
       }
       put(out, w, x, y, color);
-      light[y * w + x] = posDom / domMax;
+      light[i] = posDom / domMax;
     }
   }
 

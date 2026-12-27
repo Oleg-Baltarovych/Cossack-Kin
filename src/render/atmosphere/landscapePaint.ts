@@ -182,16 +182,21 @@ function put(out: Uint8Array, w: number, x: number, y: number, color: number): v
   out[i + 3] = 255;
 }
 
-/** Sky-chain colour at `steps` relative to the horizon position (≤ 0 = darker), cross-faded between the two keys. */
-function aerial(cycle: DayCycle, steps: number, x: number, y: number, weather: Weather): number {
-  const a = prepared(cycle.keyA, weather);
-  const b = prepared(cycle.keyB, weather);
-  const threshold = bayer(x, y);
+/**
+ * The air's colours under a sky: the sky-chain colour at `steps` relative to the horizon position (≤ 0 = darker) for a
+ * px, cross-faded between the two keys. Asked for every px, so the keys are resolved once.
+ */
+type Air = (steps: number, x: number, y: number) => number;
+function airOf({ keyA, keyB, t }: DayCycle, weather: Weather): Air {
+  const a = prepared(keyA, weather);
+  const b = prepared(keyB, weather);
+  const horizonA = horizonPos(keyA, weather);
+  const horizonB = horizonPos(keyB, weather);
   const clamp = (p: number, chain: readonly number[]): number => Math.min(Math.max(0, p), chain.length - 2);
-  if (cycle.t > 0 && cycle.t > bayer(x + 2, y + 1)) {
-    return pick(b, clamp(horizonPos(cycle.keyB, weather) + steps, b.chain), threshold);
-  }
-  return pick(a, clamp(horizonPos(cycle.keyA, weather) + steps, a.chain), threshold);
+  return (steps, x, y) =>
+    t > 0 && t > bayer(x + 2, y + 1)
+      ? pick(b, clamp(horizonB + steps, b.chain), bayer(x, y))
+      : pick(a, clamp(horizonA + steps, a.chain), bayer(x, y));
 }
 
 /** One solid sky-chain colour (no dither) of the dominant key, `steps` from the horizon position. */
@@ -230,6 +235,7 @@ export function paintPlane(
   // One step lighter than the key's foliage level: the rim must read as light on the crowns, never as a dark trim.
   const foliage = rampColor('foliage', Math.min(3, Math.round(keyLevel(FOLIAGE_LEVELS, cycle)) + 1));
   const showFoliage = !fog && haze < 0.5;
+  const aerial = airOf(cycle, weather);
   for (let x = 0; x < w; x++) {
     const top = Math.min(h, profile.height[x] ?? 0);
     const rock = profile.rock[x] ?? 0;
@@ -272,20 +278,20 @@ export function paintPlane(
       if (sunFacing) steps += 1;
       // Kurgans (above the steppe band): half a step lighter, toward the horizon colour — earthen domes, not trees.
       if (plane.kind === 'steppe' && r >= 9 && top > 11) steps += 0.5;
-      let color = aerial(cycle, Math.min(sunFacing ? -0.25 : 0, steps), x, y, weather);
+      let color = aerial(Math.min(sunFacing ? -0.25 : 0, steps), x, y);
       // Groves: solid lumps; a 1–2 px lit rim on each crown's top-left, 0.8 step above the body (light, not a dark
       // hedge trim), the foliage colour only as leaf clusters when the air is clear.
       // (M2-01 art review: the local colour in 3-px leaf clusters on the top row only — single dots read as a dotted
       // selection outline.)
       if (plane.kind === 'grove' && x <= crownX && fromTop <= 1 && left <= top) {
-        color = aerial(cycle, Math.min(-0.25, steps + 0.8), x, y, weather);
+        color = aerial(Math.min(-0.25, steps + 0.8), x, y);
         if (showFoliage && fromTop === 0 && hash(Math.floor((crownX - x) / 3), crownX + plane.seed) < 0.45)
           color = foliage;
       }
       put(out, w, x, y, color);
     }
   }
-  if (plane.kind === 'cliffs') paintRapids(out, w, h, plane.rapids ?? [], cycle, weather);
+  if (plane.kind === 'cliffs') paintRapids(out, w, h, plane.rapids ?? [], aerial);
 }
 
 /**
@@ -297,19 +303,18 @@ function paintRapids(
   w: number,
   h: number,
   rapids: readonly (readonly [number, number, number])[],
-  cycle: DayCycle,
-  weather: Weather,
+  aerial: Air,
 ): void {
   const y = h - 1;
   for (const [x0, x1] of rapids) {
     for (let x = x0 - 2; x <= x1 + 2 && x < w; x++) {
       if (x < 0 || hash(x, 4421) < 0.35) continue;
-      put(out, w, x, y, aerial(cycle, 1.5, x, y, weather));
+      put(out, w, x, y, aerial(1.5, x, y));
     }
     for (let x = x1 + 3; x < x1 + 31 && x < w; x++) {
       const fade = 1 - (x - x1 - 3) / 28;
       if (bayer(x, y) >= 0.6 * fade) continue;
-      put(out, w, x, y, aerial(cycle, 0.6, x, y, weather));
+      put(out, w, x, y, aerial(0.6, x, y));
     }
   }
 }
