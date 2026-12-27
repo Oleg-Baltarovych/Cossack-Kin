@@ -1,7 +1,7 @@
 // The hit-test targets of the world's props (plan M2-13): every prop the ground layer draws, as a frame box in world px
 // with its opaque px read lazily from the atlas image (once per frame texture, on the first tap that reaches it; the
-// masks outlive a resize). The pure decision is render/plotHit.ts; this module only measures what is drawn.
-import { ImageSource, type Texture } from 'pixi.js';
+// masks outlive a resize; a season that turns has them read anew, M6-14). The pure decision is render/plotHit.ts; this module only measures what is drawn.
+import { ImageSource, Texture, type TextureSource } from 'pixi.js';
 import type { Prop, WorldLayout } from '../content/villages/khortytsia.layout.ts';
 import type { PlotTarget } from './plotHit.ts';
 
@@ -29,6 +29,8 @@ const SOLID: FrameMask = () => true;
  * counts as solid — its whole box taps the building — and says so in dev/test builds.
  */
 function readMask(texture: Texture): FrameMask {
+  // Nothing is drawn (a season hides it, render/season.ts).
+  if (texture.source === Texture.EMPTY.source) return () => false;
   const { x, y } = texture.frame;
   const w = Math.round(texture.frame.width);
   const h = Math.round(texture.frame.height);
@@ -49,15 +51,22 @@ function readMask(texture: Texture): FrameMask {
   return (lx, ly) => bits[Math.floor(ly) * w + Math.floor(lx)] === 1;
 }
 
-const MASKS = new WeakMap<Texture, FrameMask>();
+/** A mask, and the atlas and corner it was read from: a season points the texture at another frame (M6-14). */
+interface ReadMask {
+  readonly source: TextureSource;
+  readonly x: number;
+  readonly y: number;
+  readonly mask: FrameMask;
+}
+const MASKS = new WeakMap<Texture, ReadMask>();
 
-/** The frame's mask, read once per texture for the app's life (shared by every rebuild of the targets). */
+/** The mask of the frame `texture` shows now, read once per frame for every rebuild of the targets. */
 export function atlasMask(texture: Texture): FrameMask {
-  let mask = MASKS.get(texture);
-  if (!mask) {
-    mask = readMask(texture);
-    MASKS.set(texture, mask);
-  }
+  const { source, frame } = texture;
+  const known = MASKS.get(texture);
+  if (known?.source === source && known.x === frame.x && known.y === frame.y) return known.mask;
+  const mask = readMask(texture);
+  MASKS.set(texture, { source, x: frame.x, y: frame.y, mask });
   return mask;
 }
 
@@ -89,4 +98,29 @@ export function propTargets(
       opaque: (lx, ly) => mask(texture)(lx, ly),
     };
   });
+}
+
+export interface Targets {
+  /** The targets with the horizon at row `horizon`; laid out again only when that row moved or after `clear`. */
+  at(horizon: number): readonly PlotTarget[];
+  /** The props show other frames now (the season turned). */
+  clear(): void;
+}
+
+/** Keeps `propTargets` between taps. */
+export function createTargets(
+  layout: Pick<WorldLayout, 'props'>,
+  frame: (prop: Prop) => Texture,
+  mask?: (texture: Texture) => FrameMask,
+): Targets {
+  let laid: { readonly horizon: number; readonly list: readonly PlotTarget[] } | null = null;
+  return {
+    at: (horizon) => {
+      if (laid?.horizon !== horizon) laid = { horizon, list: propTargets(layout, horizon, frame, mask) };
+      return laid.list;
+    },
+    clear: () => {
+      laid = null;
+    },
+  };
 }

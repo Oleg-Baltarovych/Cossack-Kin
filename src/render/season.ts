@@ -5,7 +5,7 @@
 // The scene takes its textures from a wardrobe: one texture object per frame name for the world's whole life, pointed at
 // the summer frame or the season's. A season that turns while the world runs re-points them all in one frame, and no
 // layer has to know. What a season changes beyond the frames (light, smoke, who works) is its `SeasonLook`.
-import { Texture } from 'pixi.js';
+import { Sprite, Texture, type Container } from 'pixi.js';
 import type { VillageId } from '../content/lands.ts';
 import type { WorkAnim } from '../content/agents.ts';
 import { FOG_SHADOWS, RAIN_SHADOWS, WINTER, type SkyKeyId } from './atmosphere/config.ts';
@@ -119,9 +119,24 @@ export interface Wardrobe {
   readonly over: (name: string) => Texture | null;
   /** A piece only the season has (`winter-ice/idle/00`), or null. */
   readonly extra: (name: string) => Texture | null;
-  /** Shows the season of `sheets` (null: summer) on every texture handed out. */
-  readonly dress: (sheets: SeasonSheets | null) => void;
+  /**
+   * Shows the season of `sheets` (null: summer) on every texture handed out, and on the sprites under `shown`: every
+   * root that draws them, or a sprite there keeps the last season's size and place in its batch.
+   */
+  readonly dress: (sheets: SeasonSheets | null, shown: readonly Container[]) => void;
   readonly destroy: () => void;
+}
+
+/**
+ * Has every sprite under `root` read its texture again. Once a season costs less than sprites that listen for it
+ * (`dynamic` textures): Pixi's `Sprite.destroy` never stops listening, so each tile laid anew would stay for good.
+ */
+function readAgain(root: Container): void {
+  for (const child of root.children) readAgain(child);
+  if (!(root instanceof Sprite)) return;
+  const { texture } = root;
+  root.texture = Texture.EMPTY;
+  root.texture = texture;
 }
 
 /** The wardrobe over the loaded summer frames `base` (which it never changes: worlds share atlases). */
@@ -165,8 +180,6 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
         frame: summer.frame.clone(),
         orig: summer.orig.clone(),
         ...(summer.defaultAnchor ? { defaultAnchor: summer.defaultAnchor } : {}),
-        // Sprites listen, so a change of season reaches those that keep one texture for good.
-        dynamic: true,
       });
       own.set(name, texture);
       if (sheets) wear(texture, name, summer);
@@ -174,12 +187,13 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
     },
     over,
     extra: (name) => sheets?.frames.get(name) ?? null,
-    dress: (next) => {
+    dress: (next, shown) => {
       sheets = next;
       for (const [name, texture] of own) {
         const summer = base.get(name);
         if (summer) wear(texture, name, summer);
       }
+      for (const root of shown) readAgain(root);
     },
     destroy: () => {
       for (const texture of own.values()) texture.destroy(false);

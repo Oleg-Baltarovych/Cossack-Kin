@@ -1,6 +1,6 @@
 // The seasons on the scene (M6-14): which sheets a season asks for, which frame a summer frame becomes, and what the
 // season changes around it. Pure parts and the Pixi textures of the wardrobe (no renderer).
-import { Rectangle, Texture, TextureSource } from 'pixi.js';
+import { Container, Rectangle, Sprite, Texture, TextureSource } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
 import { LUH_WORLD } from '../../../src/content/villages/velykyi-luh.layout.ts';
@@ -87,20 +87,17 @@ describe('the wardrobe', () => {
     const shown = w.find(name);
     if (!shown) throw new Error(name);
     const s = frames && sheet(frames);
-    w.dress(s);
+    w.dress(s, []);
     return { shown, source: s?.frames.get(`winter-${name}`)?.source };
   };
 
   it('a texture handed out before the season turns shows the season’s frame after, and summer’s again', () => {
     const w = createWardrobe(base);
     const khata = w.find('khata.t1/idle/00');
-    const updated = vi.fn();
-    khata?.on('update', updated);
     const s = sheet(['winter-khata.t1/idle/00']);
-    w.dress(s);
+    w.dress(s, []);
     expect(khata?.source).toBe(s.frames.get('winter-khata.t1/idle/00')?.source);
-    expect(updated).toHaveBeenCalled();
-    w.dress(null);
+    w.dress(null, []);
     expect(khata?.source).toBe(base.get('khata.t1/idle/00')?.source);
     expect(khata?.frame.x).toBe(4);
   });
@@ -108,8 +105,22 @@ describe('the wardrobe', () => {
   it('a texture asked for after the season turned is dressed too', () => {
     const w = createWardrobe(base);
     const s = sheet(['winter-khata.t1/idle/00']);
-    w.dress(s);
+    w.dress(s, []);
     expect(w.find('khata.t1/idle/00')?.source).toBe(s.frames.get('winter-khata.t1/idle/00')?.source);
+  });
+
+  it('a sprite that keeps its texture is drawn at the season’s size, however deep it stands; nothing listens', () => {
+    const w = createWardrobe(base);
+    const girl = w.find('divchyna.a/walk/03');
+    if (!girl) throw new Error('no girl');
+    const root = new Container();
+    const sprite = new Sprite(girl);
+    root.addChild(new Container()).addChild(sprite);
+    expect(sprite.getLocalBounds().width).toBe(8);
+    w.dress(sheet([]), [root]);
+    expect(sprite.texture).toBe(girl);
+    expect(sprite.getLocalBounds().width).toBe(10);
+    expect(girl.listenerCount('update')).toBe(0);
   });
 
   it('a frame without a winter one keeps the summer look; the base atlas is never touched', () => {
@@ -136,7 +147,7 @@ describe('the wardrobe', () => {
     const w = createWardrobe(base);
     expect(w.over('protoka.mid/idle/01')).toBeNull();
     const s = sheet(['winter-over-protoka.mid/idle/00', 'winter-protoka.mid/idle/01']);
-    w.dress(s);
+    w.dress(s, []);
     expect(w.over('protoka.mid/idle/01')?.source).toBe(s.frames.get('winter-over-protoka.mid/idle/00')?.source);
     // Its water keeps the summer frame even if another land's sheet has a frozen one.
     expect(w.find('protoka.mid/idle/01')?.source).toBe(base.get('protoka.mid/idle/01')?.source);

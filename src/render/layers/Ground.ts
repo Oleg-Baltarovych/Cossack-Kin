@@ -527,6 +527,8 @@ export function createGroundLayer({
         sprite.position.set(prop.x, y - (prop.lift ?? 0));
         shadow?.position.set(prop.x, y);
         sprite.zIndex = y + (piece ? piece.z : prop.lift ? LIFTED_Z : 0);
+        // The plots that are ground (`SeasonLook.ground.props`) start over with the tiles too.
+        sprite.tint = 0xffffff;
       }
       for (const { spot, sprite } of nets) {
         sprite.position.set(spot.x, horizon + spot.ground);
@@ -581,7 +583,6 @@ export function createGroundLayer({
         const level = scene.water ?? 'mid';
         if (level !== water) {
           water = level;
-          for (const { sprite } of placed) sprite.tint = 0xffffff;
           if (lastSize) resize(lastSize);
         }
         // Snow under the night grade would outshine the walls: the land under it is dimmed, never the water.

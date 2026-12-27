@@ -1,7 +1,7 @@
 import { Rectangle, Texture, TextureSource } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Prop } from '../../../src/content/villages/khortytsia.layout.ts';
-import { atlasMask, propTargets, type FrameMask } from '../../../src/render/plotTargets.ts';
+import { atlasMask, createTargets, propTargets, type FrameMask } from '../../../src/render/plotTargets.ts';
 
 function texture(w: number, h: number, defaultAnchor?: { x: number; y: number }): Texture {
   const source = new TextureSource({ width: 64, height: 64 });
@@ -56,6 +56,37 @@ describe('propTargets (M2-13: where each drawn prop is, for the tap hit-test)', 
     expect(second[0]?.top).toBe((first[0]?.top ?? 0) + 7);
     second[0]?.opaque(3, 1);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('after the season turned (M6-14) a flower that is gone catches no tap, and the boxes are laid anew', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const tex = texture(12, 8, { x: 0.5, y: 1 });
+    const targets = createTargets({ props: [{ sprite: 'mallows', x: 10, ground: 0 }] }, () => tex);
+    const [summer] = targets.at(HORIZON);
+    expect(targets.at(HORIZON)[0]).toBe(summer);
+    expect(summer?.opaque(2, 2)).toBe(true);
+    tex.frame.copyFrom(Texture.EMPTY.frame);
+    tex.source = Texture.EMPTY.source;
+    targets.clear();
+    const [winter] = targets.at(HORIZON);
+    expect(winter?.width).toBe(1);
+    expect(winter?.opaque(0, 0)).toBe(false);
+  });
+
+  it('the mask is read anew when the texture shows another frame of the atlas', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const tex = texture(6, 6);
+    const before = atlasMask(tex);
+    expect(atlasMask(tex)).toBe(before);
+    const other = new TextureSource({ width: 64, height: 64 });
+    const reads = vi.spyOn(console, 'warn');
+    reads.mockClear();
+    tex.source = other;
+    atlasMask(tex);
+    tex.frame.x = 12;
+    atlasMask(tex);
+    atlasMask(tex);
+    expect(reads).toHaveBeenCalledTimes(2);
   });
 
   it('a frame without readable pixels counts as solid (its whole box) and says so in dev builds; read once', () => {

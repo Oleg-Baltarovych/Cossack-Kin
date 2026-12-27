@@ -84,7 +84,7 @@ import { createFpsProbe } from './quality.ts';
 import { AUTO_QUALITY, CAMERA, FRAMING, PLOT_MARK, PLOT_TAP, WIND_STRENGTH, WORK_GLINT } from './atmosphere/config.ts';
 import { plotAt, plotSpan } from './plotHit.ts';
 import { clientToGround, groundToClient } from './screenMap.ts';
-import { propTargets } from './plotTargets.ts';
+import { createTargets } from './plotTargets.ts';
 import { createCoinFx } from './fx/coins.ts';
 import { createBuildFx } from './fx/build.ts';
 import { createOutlines } from './fx/outline.ts';
@@ -363,7 +363,7 @@ export async function createWorldApp(
     const visits = createVisitClock(settings.frozenAt !== null);
     // Every texture of the scene comes from the wardrobe, which turns them all with the season (M6-14).
     const wardrobe = createWardrobe(frameLookup(atlases, land.atlases));
-    wardrobe.dress(dressed);
+    wardrobe.dress(dressed, []);
     disposers.push(() => {
       wardrobe.destroy();
     });
@@ -528,12 +528,17 @@ export async function createWorldApp(
         app.renderer.texture.initSource(source);
       next = { sheets };
     };
+    // Hit-test targets of the drawn props (M2-13), laid out for the current horizon row.
+    const targets = createTargets(layout, (p) =>
+      sceneFrame(p.animate ? `${p.sprite}/idle/00` : propFrames(p.sprite).base),
+    );
     const applySeason = (): void => {
       if (!next) return;
       const old = dressed;
       dressed = next.sheets;
       next = null;
-      wardrobe.dress(dressed);
+      wardrobe.dress(dressed, [world, worldTop, lightMap.container]);
+      targets.clear();
       old?.release();
     };
     const applyScene = (scenery: SceneState): void => {
@@ -833,24 +838,12 @@ export async function createWorldApp(
       const scale = vp.scale + motion.level;
       return { x: ((clientX - rect.left) * dpr) / scale, y: ((clientY - rect.top) * dpr) / scale };
     };
-    // Hit-test targets of the drawn props (M2-13), laid out for the current horizon row (rebuilt after a resize).
-    let targets: { horizon: number; list: ReturnType<typeof propTargets> } | null = null;
-    const targetsNow = (): ReturnType<typeof propTargets> => {
-      const horizon = horizonAt(target.height);
-      if (targets?.horizon !== horizon)
-        targets = {
-          horizon,
-          list: propTargets(layout, horizon, (p) =>
-            sceneFrame(p.animate ? `${p.sprite}/idle/00` : propFrames(p.sprite).base),
-          ),
-        };
-      return targets.list;
-    };
     const dprNow = (): number => (window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
     /** Ground-space px under a client point in the frame on screen (render/screenMap.ts: one model with the coins'). */
     const groundAtClient = (clientX: number, clientY: number): { x: number; y: number } =>
       clientToGround({ x: clientX, y: clientY }, lastCam, canvas.getBoundingClientRect(), dprNow());
-    const hit = (g: { x: number; y: number }) => plotAt(targetsNow(), g, drawn, PLOT_TAP.slopPx);
+    const hit = (g: { x: number; y: number }) =>
+      plotAt(targets.at(horizonAt(target.height)), g, drawn, PLOT_TAP.slopPx);
     const pointer = (e: PointerEvent): PointerSample => ({
       id: e.pointerId,
       ...screenAt(e.clientX, e.clientY),
@@ -1022,7 +1015,7 @@ export async function createWorldApp(
       },
       plotAtClient: (clientX, clientY) => hit(groundAtClient(clientX, clientY)),
       buildingOnScreen: (building) => {
-        const span = plotSpan(targetsNow(), building, drawn);
+        const span = plotSpan(targets.at(horizonAt(target.height)), building, drawn);
         const site = layout.tierSprites.find((t) => t.building === building);
         if (!span || !site) return null;
         const p = groundToClient(
@@ -1042,7 +1035,7 @@ export async function createWorldApp(
         if (site && (site.x < motion.x + margin || site.x > motion.x + lv.viewW - margin))
           motion = glideTo(motion, site.x - lv.viewW / 2, performance.now(), view);
         // Nothing of it drawn (a stale tap) or no vertical room (the normal level): nothing to move.
-        const span = plotSpan(targetsNow(), building, drawn);
+        const span = plotSpan(targets.at(horizonAt(target.height)), building, drawn);
         if (!span || lv.maxY === 0) return;
         const rect = canvas.getBoundingClientRect();
         const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
