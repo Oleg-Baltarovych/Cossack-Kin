@@ -3,15 +3,15 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-26 (M6-11).
+> Last updated: 2026-12-27 (M6-12).
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: owner's web check, phone fps/cold start.
-- **Budgets:** prod start 479 601 B after M6-11 (`save-gate` 29 161, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 8 300 (owner 12-24; used 06–11: 6 422). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
+- **Budgets:** prod start 480 404 B after M6-12 (`save-gate` 29 161, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 8 300 (owner 12-24; used 06–12: 7 225). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
 - **Earlier:** M0–M4.5 done (open: M2-29, M3-20, M4-19).
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–11 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2.
+- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–12 done (ADR 026/027). MVP = M0, M-ART, M1–M5, M8, lands 1–2.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -31,9 +31,9 @@ src/
   ui/        React DOM: App.tsx (+ GameUi), Hud (+ lazy hudFit/HudExplain), Panel (5 tabs + sheet), Rows, QuestStrip, StoryModal, windows;
              lazy chunks: Raids + RaidChest (`raidChunks.ts`, preloaded), RaidMap, Culture/CultureTree, Sources, MoreMenu + pages,
              Kray + KrayLegacy, Nets, LandView (`landView.ts`); frames.ts + FrameArt, icons/atlasSource, prefs, backStack, motion,
-             pageWindow, alerts.ts (`AlertSource`s: raids, nets; daily in `dailyAlert.ts`, off until M6), resettleRows.ts (lazy), debug/{gameDebug,loader}
+             pageWindow, alerts.ts (`AlertSource`s: raids, nets, calendar, storage), notifier.ts (lazy planner), resettleRows.ts (lazy), debug/{gameDebug,loader}
   platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab,
-             chunkReload, notifications (mock; one planner over `AlertSource`s), haptics (`byPlayer` only), analytics (mock, lazy,
+             chunkReload, notifications (planned on leaving; native `notifyAdapter`), haptics (`byPlayer` only), analytics (mock, lazy,
              debug only), back, transfer + refusedSave (lazy), ads (`AdsService`, `MockAds`, runtime web/native pick),
              admob + admobNative (lazy, native only: UMP → init → load, offer watcher), store (lazy: `StoreService`,
              MockStore `?store=`, grant → save → finish, `reconcile`) + playStore (lazy, native only)
@@ -42,7 +42,7 @@ src/
              theme + director (theme switch = crossfade on a bar line; night band), ambience (`ambienceMix`) + ambienceVoices, cues + sfxVoices (SFX),
              debug.ts (`__CK_AUDIO__`, dev/test), dsp/ (pure: noise, KS, ramp, IR, perc, grains, sfx, wav, metrics)
   i18n/      index.ts (t, formatBig, formatDuration, `loadLang`, `addStrings`), lands.ts (`loadLandStrings`), locales/{uk,en}.json,
-             settings.*, area tables `<area>.{uk,en}.json` via areas/{raids,culture,about,prestige,land.velykyi-luh,daily,shop}.ts
+             settings.*, area tables `<area>.{uk,en}.json` via areas/{raids,culture,about,prestige,land.velykyi-luh,daily,shop,notify}.ts
 assets-src/  palettes/master.json (+ land palettes `<land>.json`) · gen/lib (recipes, `sich-material.ts`) · gen/<atlas>/ generators
              (khortytsia, velykyi-luh, people, sky, ui, loot, culture, nav, map, ui-frame, shop, debug) · luts/gen.ts
 public/      atlases/, luts/ — generated, git-ignored, never edited
@@ -87,7 +87,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Lazy action groups (020, built M5-08b):** `applyWith(state, now, type, act)`; `applyAction` (start), `applyPrestige`/`Nets`/`Raids`/`Culture` lazy; `store.run(apply, now)`; lazy UI imports its group's reducer, bot/debug/tests use `applyAny` (`core/action-groups.ts`); no registry; import-guard test.
 - **Ads & billing (021, M8):** Capacitor 8, AdMob 8.x, cdv-purchase 13.20 (PBL 9); native adapters lazy, web prod mocks `off`; UMP before first load (not S1, not `noAds`); `reconcile()`: unfinished purchases → grant → awaited save → finish, then entitlements; ads' `noAds` = Play's answer (cache only without one); prices only from Play. **Save v7 (022):** calendar, daily/weekly (count goals, carry), sparse ad caps, `fairUntil` (outside `steadyModifiers`), shop, purchases cache, `RaidRoll.hurries`. **v8:** `ads.at` per placement. **Save decode in boot chunks (023):** gate + decode + `chooseSave` → `save-gate`, migrations → `save-migrations`, loaded only with a non-empty slot; core sync (`chain` arg); chunk failure → `unavailable`, never fresh. **Refused save (024):** kept in `ck.save_refused_*` (one `_prev`), never overwritten; no readable slot → lazy «Збереження не відкривається».
 - Audio (025, refines 005): JS Karplus–Strong note cache + live nodes; lazy `audio` chunk on 1st gesture; read-only.
-- Meta (026, M6): weather, season, holidays, stork, deal = pure f(seed, time); temp multipliers on top of the fold only (never steady; cuts `weatherChanges`/`dayChanges`/buff end; Koliada ×2 `play-pysanky`); save v9 ✅ (M6-06). Notifications (027): native plugin, opt-in (`ck.prefs` v2), quiet 22–08, ≤ 2/day.
+- Meta (026, M6): weather, season, holidays, stork, deal = pure f(seed, time); temp multipliers on top of the fold only (never steady; cuts `weatherChanges`/`dayChanges`/buff end; Koliada ×2 `play-pysanky`); save v9 ✅ (M6-06). Notifications (027): native only, opt-in (`ck.prefs` v2), quiet 22–08, ≤ 2/day.
 - Quests (SPEC §3.10): chain «Наказ кошового» + chores (M2); daily/weekly + 7-day calendar (M8-05): the day/week rolls over only in `advance`/`applyOffline` (monotone, bases at the period start), picks need the system ready and room left (tiers, ranks, hero levels), claims/views lazy. Ads (M8-06): offer = grant (one `place` step); `noAds` proof vs the platform's live rights, never the save cache. Shop (M8-10/12): a token hash grants once; slot 3 and offline ranks (source `shop`, fold ≤ 24 h, the sources row «Стеля») read `shop.owned`; «Дарунок» lives in «Крамниця»; web (no store): one line there, no «Покупки» in Settings.
 
 ## 5. Conventions
@@ -101,7 +101,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Windows dev machine:** hooks are Node scripts; Git Bash heredocs with quotes break — use Write or script files. Python writes CRLF in text mode — use `newline=''`, then `pnpm format`.
 - **Node and pnpm:** Node 26 locally (CI 24); pnpm via `npm i -g`; `corepack enable` fails (EPERM). Node runs `.ts` directly: erasable-only tools code, relative imports end in `.ts`.
 - **Lint escapes:** only `eslint-disable-next-line <rule> -- <reason>`; a file-wide `/* eslint-disable */` silences the report about itself — catch it in review.
-- **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`. `document.body.dataset.ready` = `"1"` after the first frame, `"error"` on a failed atlas load.
+- **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`, `?notify=off|ask|denied`. `body[data-ready]` = `"1"` after the first frame, `"error"` on a failed atlas load.
 - **DOM pixel snap (UI-06):** `frameSnap` measured on emulated DSF only — recheck on WebView/WKWebView (ui.md).
 - **Cold start (ADR 023, opt-in):** `PERF=1 COLD_LABEL=<label> pnpm e2e --grep "cold start" --project 390x844@3 --workers=1` → `reports/perf/<date>/cold-start.md`. Runs drift ×1.3 between sessions: compare builds interleaved in one session.
 - **Audio (M7-05…12):** `pnpm audio:render`, `@audio-perf` — CLAUDE.md; `--song khortytsia|velykyi-luh`; `--ci` = CI subset (~1.5 min); perf gates: tick p95, capacity median; one perf theme: `--grep "@audio-perf.*Velykyi"`; `__CK_AUDIO__.pin({ minutes, weather, camX })` pins the sound's scene (dev/test).

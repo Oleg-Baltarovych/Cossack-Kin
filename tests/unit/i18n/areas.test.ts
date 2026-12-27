@@ -22,6 +22,7 @@ const AREAS = {
   saveRefused: () => import('../../../src/i18n/areas/saveRefused.ts'),
   meta: () => import('../../../src/i18n/areas/meta.ts'),
   news: () => import('../../../src/i18n/areas/news.ts'),
+  notify: () => import('../../../src/i18n/areas/notify.ts'),
 } as const;
 type Area = keyof typeof AREAS;
 const AREA_IDS = Object.keys(AREAS) as Area[];

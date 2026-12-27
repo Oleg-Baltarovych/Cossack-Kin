@@ -45,6 +45,7 @@ describe('findLeaks', () => {
     ['debug handle', 'window.__CK__={stats:e,settings:t}', 'window.__CK__ debug handle'],
     ['game debug handle', 'window.__CK_GAME__={state:()=>e}', 'window.__CK__ debug handle'],
     ['audio debug handle (M7)', 'window.__CK_AUDIO__={state:()=>e.state}', 'window.__CK__ debug handle'],
+    ['notify param read (M6-12)', 'notify:a.find(e=>e===t.get(`notify`))??`off`', 'debug param key "notify"'],
     ['audio param read (M7-03)', 'audio:t.get(`audio`)===`on`', 'debug param key "audio"'],
     [
       'game debug dispatch',
@@ -305,6 +306,8 @@ describe('nativeInStart (ADR 021, M8-07)', () => {
     ['Capacitor HTTP plugin', 'var t=n(`CapacitorHttp`,{web:()=>new r})'],
     ['AdMob reward event', 'e.addListener(`onRewardedVideoAdReward`,t)'],
     ['AdMob plugin name (M8-11: its back-reference was a control byte)', 'var t=n("AdMob",{})'],
+    ['local notifications plugin (M6-12)', 'let t=n(`LocalNotifications`,{web:()=>null})'],
+    ['local notifications adapter (M6-12)', 'schedule({notifications:[{id:1,isExactNotification:!1}]})'],
     ['cdv-purchase namespace', 'var CdvPurchase;(function(e){e.store=1})(CdvPurchase||={})'],
     ['cdv-purchase native plugin', 'let t=n(`PurchasePlugin`)'],
     ['the purchase protocol', 'e.run((t,n)=>r(t,{type:`grantPurchase`,productId:i},n),a())'],

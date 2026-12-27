@@ -53,10 +53,11 @@ import { bestBuy } from '../../core/hint-selectors.ts';
 import { maxCossacks, sichUnlocked } from '../../core/modifiers.ts';
 import { visualTiers, type VisualTiers } from '../../core/selectors.ts';
 import { applyOffline } from '../../core/offline.ts';
-import type { MockNotifications, PlannedNotification } from '../../platform/notifications.ts';
+import type { NotifyMode, PlannedNotification } from '../../platform/notifications.ts';
 import type { AdsMode } from '../../platform/ads.ts';
 import type { StoreMode } from '../../platform/store.ts';
 import type { Prefs } from '../../platform/prefs.ts';
+import type { Notifier } from '../notifier.ts';
 import type { PrefsPatch, PrefsStore } from '../prefs.ts';
 import { isDebugMode } from '../../render/debug/modes.ts';
 import { MAX_PARAM_LENGTH, parseDebugParams } from '../../render/debug/params.ts';
@@ -108,6 +109,8 @@ export interface GameDebug {
   readonly ads: AdsMode;
   /** `?store=off|ok|pending|fail|refund|kill-before-save|kill-before-finish` (M8-11): the web store mock; `off` when absent. */
   readonly store: StoreMode;
+  /** `?notify=off|ask|denied` (M6-12): the notifications' mock; `off` (no word of them, as the web) when absent. */
+  readonly notify: NotifyMode;
   /**
    * `?audio=on|off` (M7-03, Q12): load the audio chunk on the first gesture. Default on in development, off in the test
    * build (the e2e never load it unless a spec asks); production has no param and always loads it.
@@ -125,6 +128,7 @@ const STORE_MODES: readonly StoreMode[] = [
   'kill-before-save',
   'kill-before-finish',
 ];
+const NOTIFY_MODES: readonly NotifyMode[] = ['off', 'ask', 'denied'];
 const TOP_TIER = TIER_LEVELS.farm.length;
 const NO_DEBUG: GameDebug = {
   preset: null,
@@ -136,6 +140,7 @@ const NO_DEBUG: GameDebug = {
   land: 'khortytsia',
   ads: 'off',
   store: 'off',
+  notify: 'off',
   audio: true,
 };
 
@@ -164,6 +169,7 @@ export function parseGameDebug(search: string, mode: string): GameDebug {
     land: render.land ?? 'khortytsia',
     ads: ADS_MODES.find((m) => m === query.get('ads')) ?? 'off',
     store: STORE_MODES.find((m) => m === query.get('store')) ?? 'off',
+    notify: NOTIFY_MODES.find((m) => m === query.get('notify')) ?? 'off',
     audio: query.get('audio') === 'on' || (query.get('audio') !== 'off' && mode !== 'test'),
   };
 }
@@ -178,7 +184,7 @@ export interface GameDebugHandle {
    * an ad reward or a purchase (those come from the SDK/billing callbacks, M8), so the hook cannot bypass those gates.
    */
   readonly dispatch: (action: Action) => readonly string[];
-  /** The «загін повернувся» plan the platform scheduled (M3-16), in `at` order; nothing is shown on the web. */
+  /** The notifications planned now (M3-16, M6-12), in `at` order; none before `prefs.notify` is `on`. */
   readonly notifications: () => readonly PlannedNotification[];
   /** The row core `bestBuy` marks «Найвигідніше» for `mode` now (UI-10: e2e checks the sheet shows that one row). */
   readonly bestBuy: (mode: BuyMode) => string | null;
@@ -217,7 +223,7 @@ declare global {
 export function installGameDebug(
   store: GameStore,
   now: () => number,
-  notifications: Pick<MockNotifications, 'planned'>,
+  notifier: Promise<Pick<Notifier, 'planned'>> | null,
   prefs: Pick<PrefsStore, 'get' | 'set'>,
   saver: Saver,
   /** The app's language loader (`ui/game.ts` `loadSavedLang`): passed in, so this module never imports `i18n/`. */
@@ -235,10 +241,17 @@ export function installGameDebug(
       module,
       transfer: module.createTransfer({ store, saver, loadLang, loadLand, newSeed, now }),
     })));
+  let planned: Notifier['planned'] = () => [];
+  notifier?.then(
+    (n) => {
+      planned = n.planned;
+    },
+    () => undefined,
+  );
   const handle: GameDebugHandle = {
     state: () => JSON.stringify(store.getState()),
     dispatch: (action) => store.run((s, n) => applyAny(s, action, n), now()).map((e) => e.type),
-    notifications: () => notifications.planned(),
+    notifications: () => planned(),
     bestBuy: (mode) => bestBuy(store.getState(), mode),
     prefs: {
       get: () => prefs.get(),

@@ -98,3 +98,30 @@ export const VISITOR_LASTING = {
   korobeinyk: { kind: 'cheapestCost', cut: 0.2 },
   hanchar: { kind: 'income', mult: 1.1 },
 } as const satisfies { readonly [V in VisitorId]?: LastingBuff };
+
+// ── Notifications (SPEC §3.9, Q9; ADR 027) ──────────────────────────────────────────────────────────────────────────
+
+/** The local alert sources (`ui/alerts.ts` ids). */
+export const NOTIFY_SOURCES = ['raid', 'net', 'calendar', 'storage'] as const;
+export type NotifySource = (typeof NOTIFY_SOURCES)[number];
+
+export const NOTIFY = {
+  /**
+   * Quiet hours, local, across midnight (quietStart > quietEnd): an alert due in [quietStart, 24) ∪ [0, quietEnd) moves
+   * to `quietEnd`:00.
+   */
+  quietStart: 22,
+  quietEnd: 8,
+  /** At most this many alerts a local day, all sources together. */
+  perDay: 2,
+  /** Which alerts keep their place when a day has more than `perDay` (походи > сіті > календар > комора). */
+  priority: ['raid', 'net', 'calendar', 'storage'],
+  /** «Комора майже повна» comes at this share of the offline limit since the player left. Hypothesis: M6 playtests. */
+  storeShare: 0.9,
+} as const satisfies {
+  readonly quietStart: number;
+  readonly quietEnd: number;
+  readonly perDay: number;
+  readonly priority: readonly NotifySource[];
+  readonly storeShare: number;
+};

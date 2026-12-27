@@ -53,6 +53,8 @@ export const FORBIDDEN: readonly (readonly [string, RegExp])[] = [
   ['URL query parsing (debug params)', /\.searchParams\b/g],
   // query.get("ads") of `?ads=off|ready|fail|noads` (M8-07): the web ads mock modes are dev/test only.
   ['debug param key "ads"', /\.get\(\s*(["'`])ads\1\s*\)/g],
+  // query.get("notify") of `?notify=off|ask|denied` (M6-12): the notifications' mock modes are dev/test only.
+  ['debug param key "notify"', /\.get\(\s*(["'`])notify\1\s*\)/g],
   // query.get("audio") of `?audio=on|off` (M7-03): production always loads the audio chunk on a gesture.
   ['debug param key "audio"', /\.get\(\s*(["'`])audio\1\s*\)/g],
   ['debug param warning', /debug param/g],
@@ -140,7 +142,7 @@ export const PROD_START_CEILING_BYTES = 491_000;
 export const SAVE_GATE_CEILING_BYTES = 30_559;
 
 /**
- * ADR 021 / M8-07, M8-11: Capacitor, the AdMob plugin and Play Billing are lazy chunks — never start code. Strings
+ * ADR 021, 027 / M8-07, M8-11, M6-12: Capacitor, the AdMob and notification plugins and Play Billing are lazy chunks — never start code. Strings
  * that survive minification: @capacitor/core's plugin registry and its built-in HTTP plugin, the AdMob reward event and
  * plugin name, cdv-purchase's namespace and native plugin name, the purchase protocol's action (sent only from
  * platform/store.ts).
@@ -148,6 +150,7 @@ export const SAVE_GATE_CEILING_BYTES = 30_559;
 const NATIVE_MARKERS: readonly (readonly [string, RegExp])[] = [
   ['@capacitor/core', /registerPlugin|CapacitorHttp/],
   ['@capacitor-community/admob', /onRewardedVideoAd|(["'`])AdMob\1/],
+  ['@capacitor/local-notifications', /(["'`])LocalNotifications\1|isExactNotification/],
   ['capacitor-plugin-cdv-purchase', /CdvPurchase|PurchasePlugin/],
   ['the purchase protocol (platform/store.ts)', /(["'`])grantPurchase\1/],
 ];

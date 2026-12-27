@@ -79,12 +79,13 @@ test.describe('UI-12 settings page', () => {
     await settings.getByRole('radio', { name: 'English' }).click();
     await expect(page.getByRole('tab', { name: 'More' })).toBeVisible();
     expect(JSON.parse((await stored(page)).prefs ?? '{}')).toEqual({
-      v: 1,
+      v: 2,
       motion: 'less',
       text: 'large',
       vibration: false,
       music: 3,
       sfx: 0,
+      notify: 'unset',
     });
     expect((await gameState(page)).settings).toMatchObject({ lang: 'en', numberFormat: 'short' });
 

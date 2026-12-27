@@ -4,7 +4,16 @@
 // (ADR 016, `ui/prefs.ts`) and take effect live. Then the offline limit (a tap opens its sources, M4-14), «Покупки»,
 // «Конфіденційність» (the privacy policy, ad privacy — M8-17b), then the save's export / import and the reset last
 // (SaveTransfer). The page's strings ship in this chunk (`addStrings`), not at start.
-import { useCallback, useContext, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react';
 import { PRIVACY_POLICY_URL } from '../../content/links.ts';
 import { modifierBreakdown } from '../../core/culture-selectors.ts';
 import { LANGS, NUMBER_FORMATS, type GameState, type Lang } from '../../core/state.ts';
@@ -12,8 +21,10 @@ import { addStrings, langLoaded, loadLang } from '../../i18n/index.ts';
 import enPage from '../../i18n/locales/settings.en.json';
 import ukPage from '../../i18n/locales/settings.uk.json';
 import { canVibrate } from '../../platform/haptics.ts';
+import type { NotificationPermission } from '../../platform/notifications.ts';
 import type { MotionChoice } from '../../platform/prefs.ts';
 import type { CheckResult } from '../../platform/store.ts';
+import { askNotify, NOTIFY_RULES, type NotifyHost } from '../askNotify.ts';
 import { AdsContext } from '../adsHost.ts';
 import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
@@ -305,6 +316,61 @@ function Switch({
   );
 }
 
+/**
+ * «Сповіщення» (M6-12, SPEC §3.9, ADR 027): the player's word (`ck.prefs`) and the system's together — off here while the
+ * phone refuses, and a line says where to allow it (it is read again when the page comes back from there). Switching on
+ * asks the system. Not on the web: nothing could come (`TransferHost.notify`).
+ */
+function Notify({ notifier }: { notifier: NotifyHost }) {
+  const { t } = useText();
+  const { notify } = usePrefs();
+  const [system, setSystem] = useState<NotificationPermission | 'failed' | null>(null);
+  const running = useRef(false);
+  // The last question's answer is the one shown: a read still on its way never covers what the press brought.
+  const latest = useRef(0);
+  const follow = useCallback(async (answer: Promise<NotificationPermission>): Promise<void> => {
+    const turn = ++latest.current;
+    const next = await answer.catch((error: unknown) => {
+      console.warn('notifications: no answer from the system', error);
+      return 'failed' as const;
+    });
+    if (turn === latest.current) setSystem(next);
+  }, []);
+  useEffect(() => {
+    const read = (): void => {
+      if (document.visibilityState === 'visible') void follow(notifier.then((n) => n.service.permission()));
+    };
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      document.removeEventListener('visibilitychange', read);
+    };
+  }, [notifier, follow]);
+  return (
+    <>
+      <Switch
+        label={t('ui.settings.notify')}
+        on={notify === 'on' && (system === null || system === 'granted')}
+        note={t('ui.settings.notify.desc', NOTIFY_RULES)}
+        onChange={(on) => {
+          if (!on) {
+            appPrefs().set({ notify: 'off' });
+            return;
+          }
+          if (running.current) return;
+          running.current = true;
+          void follow(askNotify(notifier)).finally(() => {
+            running.current = false;
+          });
+        }}
+      />
+      <p className={styles.status} role="status">
+        {system === 'denied' || system === 'failed' ? t(`ui.settings.notify.${system}`) : null}
+      </p>
+    </>
+  );
+}
+
 /** A volume 0…10 (`input[type=range]`, its name, «7 з 10» as its value text, the sound note as its description). */
 function Volume({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   const { t } = useText();
@@ -347,6 +413,7 @@ export function SettingsPage() {
   const motionNote = useId();
   const soundHead = useId();
   const vibrates = canVibrate();
+  const notify = useTransferHost()?.notify;
   // A language is set only once its table is here (en is its own chunk): never a half-translated frame. While it
   // loads the last tap wins; if it fails the language stays as it is, a line says so (a stale deploy also reloads once,
   // platform/chunkReload.ts) and the next tap tries again. A table that arrives after the page unmounted still sets
@@ -442,6 +509,7 @@ export function SettingsPage() {
             store.set({ vibration });
           }}
         />
+        {notify && <Notify notifier={notify} />}
       </div>
 
       {/* The volumes are live (Q11): «Музика» drives the music bus, «Звуки» ambience and SFX (SPEC §7.1, Q4). */}

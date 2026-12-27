@@ -6,13 +6,14 @@ import { createInitialState, type GameState, type Lang } from '../core/state.ts'
 import { createStore, type GameStore } from '../core/store.ts';
 import { appAds, isNative, nativeBridge, playRights, type AdsMode, type AdsService } from '../platform/ads.ts';
 import { newSeed } from '../platform/loop.ts';
-import { mockNotifications, type MockNotifications } from '../platform/notifications.ts';
+import type { NotifyMode } from '../platform/notifications.ts';
 import { bootGame, createSaver, type BootNotice, type RefusedBoot, type Saver } from '../platform/saves.ts';
 import { memoryStorage, webStorage } from '../platform/storage.ts';
 import type { Purchases, StoreMode } from '../platform/store.ts';
 import { loadLang } from '../i18n/index.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
 import { debugModules } from './debug/loader.ts';
+import type { Notifier } from './notifier.ts';
 
 export interface Game {
   readonly store: GameStore;
@@ -22,8 +23,13 @@ export interface Game {
   /** false: `?ui=0` (world-only screenshots). */
   readonly ui: boolean;
   readonly saver: Saver;
-  /** The «загін повернувся» plan (M3-16): web/dev show nothing; the Capacitor service and the permission come in M6/M9. */
-  readonly notifications: MockNotifications;
+  /**
+   * Local notifications (ADR 027), a lazy chunk: the Capacitor adapter on native, the mock's plan in dev/test; null in
+   * the web production — nothing could show them, so nothing is planned.
+   */
+  readonly notifications: Promise<Notifier> | null;
+  /** The player can be notified here: the card asks and Settings has the switch (native, or a scripted `?notify=`). */
+  readonly notifies: boolean;
   /** Rewarded ads (M8-07): the web mock (`off` in production), the lazy AdMob adapter on native. */
   readonly ads: AdsService;
   /**
@@ -112,7 +118,6 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
           : d.preset === 'showcase'
             ? { sceneTiers: showcaseTiers, sceneVariants: noVariants, sceneVisitors: noVisitors }
             : {};
-      const notifications = mockNotifications();
       const store = createStore(state);
       return {
         store,
@@ -120,7 +125,7 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
         live: !d.frozen,
         ui: d.ui,
         saver,
-        notifications,
+        ...alerting(store, now, d.notify),
         notice: 'none',
         ...market(store, saver, now, d.ads, d.store),
         ...sceneTiers,
@@ -137,9 +142,19 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
     live: true,
     ui: true,
     saver: boot.saver,
-    notifications: mockNotifications(),
+    ...alerting(store, now, d?.notify ?? 'off'),
     notice: boot.notice,
     ...market(store, boot.saver, now, d?.ads ?? 'off', d?.store ?? 'off'),
+  };
+}
+
+/** The notifications of this page (ADR 027): web vs native at runtime. */
+function alerting(store: GameStore, now: () => number, mode: NotifyMode): Pick<Game, 'notifications' | 'notifies'> {
+  const native = isNative(nativeBridge());
+  return {
+    notifications:
+      native || __CK_DEBUG__ ? import('./notifier.ts').then((m) => m.startNotifier(store, now, native, mode)) : null,
+    notifies: native || (__CK_DEBUG__ && mode !== 'off'),
   };
 }
 

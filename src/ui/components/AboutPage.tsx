@@ -29,6 +29,12 @@ export const CREDITS: readonly Credit[] = [
   { name: 'break_eternity.js', pkg: 'break_eternity.js', holder: 'Timothy Stiles', license: 'MIT' },
   { name: 'Capacitor', pkg: '@capacitor/core', holder: 'Drifty Co.', license: 'MIT' },
   { name: 'Capacitor Android', pkg: '@capacitor/android', holder: 'Drifty Co.', license: 'MIT' },
+  {
+    name: 'Capacitor Local Notifications',
+    pkg: '@capacitor/local-notifications',
+    holder: 'Ionic',
+    license: 'MIT',
+  },
   { name: 'Capacitor AdMob', pkg: '@capacitor-community/admob', holder: 'Capacitor Community', license: 'MIT' },
   {
     name: 'In-App Purchases (cdv-purchase)',

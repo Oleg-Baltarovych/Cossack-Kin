@@ -15,6 +15,14 @@
 - **Consent:** `ck.prefs` v2 adds `notify: 'unset' | 'on' | 'off'` (ADR 016: a new key bumps `v`; v1 reads as `unset`). An in-game card after the first returned raid asks first; only «Так» opens the system prompt; a refusal or «Ні» → `off`; a switch in Settings, with an explanation when the system permission is denied.
 - **Device gate:** the owner checks consent, quiet hours, the cap, Doze delivery, tap → game, reboot (M6-18).
 
+## As built (M6-12)
+- **The planner is a lazy chunk** (`ui/notifier.ts`: planner, sources, mock), not start code as decided above: in the start it cost ≈ 2.8 KB against the task's 900 B. Native and dev/test load it at boot; the web production build never does.
+- **Alerts only for absence.** On screen nothing stays scheduled: the plan is made when the page is hidden and all is cancelled at boot and on every return (an alarm set on screen rang during play and used up the day's cap). The permission is read on screen, so leaving sends its calls in the same turn and waits for nothing; the bridge runs them in order. While hidden a store event (an ad's reward, a purchase) or a changed consent plans again. Runs never overlap; one failed call stops no other. Cost: an app killed while on screen (a crash) leaves no alerts.
+- **Planned only with consent and the system's `granted`**: a permission taken away reads as `prompt`. A cancel covers every id of the int table, retired ones too.
+- **The day's cap counts what was already shown** (this ADR was silent): the adapter keeps `[id, at]` of its schedules in `ck.notify` (device only, 2 days); a planned alert whose time has passed counts as shown, one cancelled before its time does not. An alert already due is dropped, not moved.
+- Local time is the device's own zone at the alert's moment (DST-safe), not `tzOffsetMin`.
+- 8.3.1 traps: a notification is exact by default (`isExactNotification: false` is required, else the «Alarms & reminders» settings open); `schedule` opens the system prompt by itself (the planner reads the permission first); its manifest declares `SCHEDULE_EXACT_ALARM` (removed in ours). It adds its own channel «Default». After a reboot it sets the alerts still ahead again and skips a one-shot whose time passed while the phone was off (`LocalNotificationRestoreReceiver.kt`: `isTriggered()` → `continue`; the «15 s after boot» branch below it is for repeating ones): such an alert never comes, yet it counts in its day's cap.
+
 ## Alternatives considered
 - System prompt at first start — §3.9 and Play guidance; a refused prompt is hard to undo.
 - Cap per source only — up to 2 × sources a day; breaks §3.9.

@@ -33,6 +33,9 @@ import { Icon } from './Icon.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './RaidChest.module.css';
 
+// The notifications' question comes after a raid too: one chunk, one file name in the start (ui/raidChunks.ts).
+export { NotifyCard } from './NotifyCard.tsx';
+
 export interface RaidChestProps {
   readonly chest: ChestWindow;
   readonly onClose: () => void;

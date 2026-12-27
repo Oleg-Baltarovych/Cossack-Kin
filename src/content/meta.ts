@@ -1,8 +1,8 @@
 // Meta of the day (SPEC §2.6, §3.3, §3.9; plan M6 §0, Q5, Q6, Q8–Q10; ADR 026, 027): visitor buffs, news rewards,
-// notifications, achievements and the stork (its timetable is `core/systems/stork.ts`'s, read by the gate and the
-// stork's actions) — read by the save gate and the lazy meta actions. The numbers the start reads (the
-// weather, the stork's timetable, the deal, the news draw) live in `content/meta-time.ts` (M6-07): a module the start
-// imports goes into the start chunk with every export a lazy chunk uses, so these rows stay out of it. Every number is
+// achievements and the stork (its timetable is `core/systems/stork.ts`'s, read by the gate and the stork's actions) —
+// read by the save gate and the lazy meta actions. The numbers the start reads (the weather, the stork's timetable,
+// the deal, the news draw, the notification rules) live in `content/meta-time.ts` (M6-07): a module the start imports
+// goes into the start chunk with every export a lazy chunk uses, so these rows stay out of it. Every number is
 // a first pass («гіпотеза») for the M6-11 bot.
 import { VISITOR_LASTING, type LastingBuff } from './meta-time.ts';
 import type { Reward } from './rewards.ts';
@@ -76,27 +76,6 @@ export const NEWS_REWARDS = {
   pysanka: { kind: 'pysanky', n: 1 },
 } as const satisfies Readonly<Record<string, NewsReward>>;
 export type NewsRewardId = keyof typeof NEWS_REWARDS;
-
-// ── Notifications (SPEC §3.9, Q9; ADR 027) ──────────────────────────────────────────────────────────────────────────
-
-/** The local alert sources (`ui/alerts.ts` ids + the calendar and the storehouse of M6-12). */
-export const NOTIFY_SOURCES = ['raid', 'net', 'calendar', 'storage'] as const;
-export type NotifySource = (typeof NOTIFY_SOURCES)[number];
-
-export const NOTIFY = {
-  /** Quiet hours, local: an alert due in [quietStart, 24) ∪ [0, quietEnd) moves to `quietEnd`:00. */
-  quietStart: 22,
-  quietEnd: 8,
-  /** At most this many alerts a local day, all sources together. */
-  perDay: 2,
-  /** Which alerts keep their place when a day has more than `perDay` (походи > сіті > календар > комора). */
-  priority: ['raid', 'net', 'calendar', 'storage'],
-} as const satisfies {
-  readonly quietStart: number;
-  readonly quietEnd: number;
-  readonly perDay: number;
-  readonly priority: readonly NotifySource[];
-};
 
 // ── Achievements (SPEC §3.9, Q8, Q10) ───────────────────────────────────────────────────────────────────────────────
 

@@ -5,6 +5,7 @@
 // once (`LazySlot`: no loading line). Their CSS modules stay in the start sheet (Panel and App import them): the skin
 // sheet must keep loading after them (`tapNumber`, `plinth` lose to a module rule that comes later).
 import type { RaidChestProps } from './components/RaidChest.tsx';
+import type { NotifyCardProps } from './components/NotifyCard.tsx';
 import type { NetsBlockProps } from './components/Nets.tsx';
 import type { RaidsBlockProps } from './components/Raids.tsx';
 import { retryable } from './components/LazySlot.tsx';
@@ -13,9 +14,10 @@ export const RAIDS_BLOCK = retryable<RaidsBlockProps>(() =>
   import('./components/Raids.tsx').then((m) => ({ default: m.RaidsBlock })),
 );
 
-export const RAID_CHEST = retryable<RaidChestProps>(() =>
-  import('./components/RaidChest.tsx').then((m) => ({ default: m.RaidChest })),
-);
+const chest = () => import('./components/RaidChest.tsx');
+export const RAID_CHEST = retryable<RaidChestProps>(() => chest().then((m) => ({ default: m.RaidChest })));
+/** «Сповіщати?» after the first returned raid (M6-12): in the chest's chunk, so already here by then. */
+export const NOTIFY_CARD = retryable<NotifyCardProps>(() => chest().then((m) => ({ default: m.NotifyCard })));
 
 /** The «Сіті» block over the farm list of land 2 (M5-17): its card is a quest's and the start beat's target. */
 export const NETS_BLOCK = retryable<NetsBlockProps>(() =>
@@ -24,5 +26,5 @@ export const NETS_BLOCK = retryable<NetsBlockProps>(() =>
 
 /** Both raid chunks; a failure is left to the slot that needs it (its notice and retry). */
 export function preloadRaidUi(): Promise<void> {
-  return Promise.all([RAIDS_BLOCK.preload(), RAID_CHEST.preload()]).then(() => undefined);
+  return Promise.all([RAIDS_BLOCK, RAID_CHEST, NOTIFY_CARD].map((x) => x.preload())).then(() => undefined);
 }
