@@ -18,7 +18,6 @@ import type { DayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel } from './atmosphere/emissive.ts';
 import { overlapsX } from './cull.ts';
 import { wetAlpha } from './layers/rainLayer.ts';
-import type { Weather } from './settings.ts';
 
 /** Ripple frames per variant (generator `ripple`). */
 const RIPPLE_FRAMES = 3;
@@ -43,8 +42,11 @@ export interface BoatsFx {
   /** The rain film over the hulls: right after `container`, ungraded. */
   readonly film: Container;
   resize(horizon: number): void;
-  /** `seconds` = atmosphere time (0 under «менше руху»); the view's world x range for the on-screen test. */
-  update(seconds: number, cycle: DayCycle, camX: number, viewW: number): void;
+  /**
+   * `seconds` = atmosphere time (0 under «менше руху»); the view's world x range for the on-screen test; `wet` = how
+   * much of the rain falls (0…1): the film's share of its alpha.
+   */
+  update(seconds: number, cycle: DayCycle, camX: number, viewW: number, wet: number): void;
   destroy(): void;
 }
 
@@ -55,16 +57,10 @@ function anchored(texture: Texture): Sprite {
   return s;
 }
 
-export function createBoats(
-  boats: readonly Boat[],
-  frame: (name: string) => Texture,
-  grade: Filter,
-  weather: Weather,
-): BoatsFx {
+export function createBoats(boats: readonly Boat[], frame: (name: string) => Texture, grade: Filter): BoatsFx {
   const container = new Container({ label: 'boats' });
   container.filters = [grade];
   const film = new Container({ label: 'boats-wet' });
-  film.visible = weather === 'rain';
   const ripples = {
     day: Array.from({ length: RIPPLE_FRAMES }, (_, i) => frame(`ripple.day/idle/0${String(i)}`)),
     night: Array.from({ length: RIPPLE_FRAMES }, (_, i) => frame(`ripple.night/idle/0${String(i)}`)),
@@ -86,15 +82,15 @@ export function createBoats(
     resize: (h) => {
       horizon = h;
     },
-    update: (seconds, cycle, camX, viewW) => {
+    update: (seconds, cycle, camX, viewW, wet) => {
       const set = emissiveLevel(cycle) >= NIGHT_RIPPLES ? ripples.night : ripples.day;
       let any = false;
-      for (const { boat, index, hull, ripple, wet } of placed) {
+      for (const { boat, index, hull, ripple, wet: hullFilm } of placed) {
         const x = boat.x + boatDrift(boat, seconds);
         const y = horizon + boat.ground;
         hull.position.set(x, y);
         ripple.position.set(x, y);
-        wet.position.set(x, y);
+        hullFilm.position.set(x, y);
         const texture = set[rippleFrame(seconds, index)];
         if (texture && ripple.texture !== texture) ripple.texture = texture;
         // The ripples are the widest part, centred on the pivot.
@@ -104,7 +100,8 @@ export function createBoats(
       // No boat on screen: skip the container and its filter pass.
       container.renderable = any;
       film.renderable = any;
-      if (film.visible) film.alpha = wetAlpha(cycle);
+      film.visible = wet > 0;
+      if (film.visible) film.alpha = wetAlpha(cycle) * wet;
     },
     destroy: () => {
       container.filters = [];

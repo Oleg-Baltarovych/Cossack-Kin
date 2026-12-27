@@ -15,15 +15,14 @@ export type WorldLayerOptions = GroundLayerOptions;
 
 export function createWorldLayers(options: WorldLayerOptions): WorldLayer[] {
   return [
-    createSkyLayer({ weather: options.weather }),
-    createCloudsLayer({ frame: options.frame, weather: options.weather }),
-    createFarLayer(options.layout.farPlanes, options.weather),
-    createMidLayer(options.layout.farPlanes, options.weather),
+    createSkyLayer(),
+    createCloudsLayer(options.frame),
+    createFarLayer(options.layout.farPlanes),
+    createMidLayer(options.layout.farPlanes),
     createGroundLayer(options),
     createForegroundLayer(options),
     createFxLayer(options),
     createLightLayer({
-      weather: options.weather,
       quality: options.quality,
       layout: options.layout,
       lessMotion: options.lessMotion,

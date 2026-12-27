@@ -4,6 +4,7 @@ import { Big } from '../../../src/core/big.ts';
 import { plotVariant, plotVariants, visualTiers } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
+import { weatherAt, weatherChanges } from '../../../src/core/systems/meta-time.ts';
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import type { WorldTap } from '../../../src/render/App.ts';
 import { WIND_STRENGTH } from '../../../src/render/atmosphere/config.ts';
@@ -92,6 +93,36 @@ describe('plotShown (M1-19)', () => {
         if (item.plot) expect(tiers[item.plot.building], item.sprite).toBeTypeOf('number');
       }
     }
+  });
+});
+
+describe('the weather on the scene (M6-13)', () => {
+  it('is the core’s from the first scene, changes with it, and is one scene for a whole stretch', () => {
+    const seed = 4;
+    const [, start = 0, end = 0] = weatherChanges(seed, T0, T0 + 86_400_000);
+    // From a minute before a change: the ticks run up to it and across it.
+    const s = createInitialState({ seed, now: start - 60_000 });
+    const store = createStore({ ...s, time: { ...s.time, lastSeen: start - 60_000 } });
+    const f = fakeWorld();
+    const off = connectWorld(f.world, store);
+    const shown = (): SceneState['weather'] => f.scenes.at(-1)?.weather;
+    expect(shown()?.weather).toBe(weatherAt(seed, start - 60_000));
+    expect(f.scenes.at(-1)?.gameMs?.()).toBe(store.getState().time.lastSeen);
+    store.tick(start - 1);
+    expect(shown()?.weather).toBe(weatherAt(seed, start - 1));
+    store.tick(start + 1000);
+    const after = shown();
+    expect(after).toMatchObject({
+      weather: weatherAt(seed, start),
+      before: weatherAt(seed, start - 1),
+      since: start,
+      windless: false,
+    });
+    expect(after?.weather).not.toBe(after?.before);
+    // Later in the same stretch another scene (a purchase) keeps the same weather.
+    store.tick(Math.min(end - 1, start + 5000));
+    expect(shown()).toEqual(after);
+    off();
   });
 });
 

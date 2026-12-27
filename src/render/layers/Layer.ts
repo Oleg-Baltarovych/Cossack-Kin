@@ -3,6 +3,7 @@ import { Container } from 'pixi.js';
 import { FRAMING } from '../atmosphere/config.ts';
 import { horizonRow } from '../camera.ts';
 import type { DayCycle } from '../atmosphere/dayCycle.ts';
+import type { SkyFrame } from '../atmosphere/weather.ts';
 import type { SceneState } from '../scene.ts';
 import type { Quality } from '../settings.ts';
 import type { AgentPose } from '../agents/sim.ts';
@@ -38,6 +39,8 @@ export interface LayerFrame {
    */
   readonly ambient: number;
   readonly cycle: DayCycle;
+  /** The weather now (M6-13): each look's share, the lightning and the rainbow. */
+  readonly sky: SkyFrame;
   /** Camera position in world px (ground parallax); screen-fixed layers use it to place parallax content. */
   readonly camX: number;
   /**

@@ -14,7 +14,7 @@ import { rampColor } from '../palette.ts';
 import { contentWidth, type LayerSize } from './Layer.ts';
 import { riverRowEnd, riverRowsAt } from '../zones.ts';
 
-function bufferTexture(w: number, h: number, pixels: Uint8Array<ArrayBuffer>): Texture {
+export function bufferTexture(w: number, h: number, pixels: Uint8Array<ArrayBuffer>): Texture {
   const source = new BufferImageSource({
     resource: pixels,
     width: w,
@@ -61,10 +61,23 @@ const dominant = (cycle: DayCycle): SkyKeyId => (cycle.t < 0.5 ? cycle.keyA : cy
 export interface Rain {
   readonly container: Container;
   resize(size: LayerSize): void;
-  update(seconds: number, cycle: DayCycle, camX: number): void;
+  /** `level` 0…1: how much of the rain falls (M6-13 `fallLevel`); 0 hides it and frees its particle claim. */
+  update(seconds: number, cycle: DayCycle, camX: number, level: number): void;
   /** Tier budget (ART-18): splashes shown (0 under «менше руху») and whether the far streak layer draws. */
   setBudget(splashes: number, far: boolean): void;
   dispose(): void;
+}
+
+/** Fills `into` with a grid of `tile` sprites covering the view plus one spare tile each way. */
+export function tileGrid(into: Container, tile: Texture, s: LayerSize): void {
+  for (const child of into.removeChildren()) child.destroy();
+  for (let y = -tile.height; y < s.viewH; y += tile.height) {
+    for (let x = -tile.width; x < s.viewW; x += tile.width) {
+      const sprite = new Sprite({ texture: tile, roundPixels: true });
+      sprite.position.set(x, y);
+      into.addChild(sprite);
+    }
+  }
 }
 
 export function createRain(layout: WorldLayout): Rain {
@@ -120,29 +133,16 @@ export function createRain(layout: WorldLayout): Rain {
   });
   const claim = claimParticles();
   let splashLimit = drops.length;
-  claim.set(splashLimit);
   let size: LayerSize | null = null;
   let horizon = 0;
-
-  /** Fills `into` with a grid of `tile` sprites covering the view plus one spare tile each way. */
-  const grid = (into: Container, tile: Texture, s: LayerSize): void => {
-    for (const child of into.removeChildren()) child.destroy();
-    for (let y = -RAIN.tile; y < s.viewH; y += RAIN.tile) {
-      for (let x = -RAIN.tile; x < s.viewW; x += RAIN.tile) {
-        const sprite = new Sprite({ texture: tile, roundPixels: true });
-        sprite.position.set(x, y);
-        into.addChild(sprite);
-      }
-    }
-  };
 
   return {
     container,
     resize: (s) => {
       size = s;
       horizon = s.horizon;
-      grid(far, farTile, s);
-      grid(near, nearTile, s);
+      tileGrid(far, farTile, s);
+      tileGrid(near, nearTile, s);
       for (const child of wet.removeChildren()) child.destroy();
       const worldW = contentWidth(1, s);
       const river = layout.river;
@@ -154,11 +154,14 @@ export function createRain(layout: WorldLayout): Rain {
         wetStrip(end, horizon + r, worldW - end, 1);
       }
     },
-    update: (seconds, cycle, camX) => {
-      if (!size) return;
+    update: (seconds, cycle, camX, level) => {
+      container.visible = level > 0;
+      claim.set(level > 0 ? splashLimit : 0);
+      if (!size || level <= 0) return;
       const look = RAIN_LOOKS[dominant(cycle)];
       const streak = rampColor(...look.streak);
-      wet.alpha = wetAlpha(cycle);
+      wet.alpha = wetAlpha(cycle) * level;
+      puddleLayer.alpha = level;
       const offset = layerOffset(camX, 1);
       wet.x = offset;
       const puddle = rampColor(...look.puddle);
@@ -173,7 +176,7 @@ export function createRain(layout: WorldLayout): Rain {
       ] as const) {
         const o = streakOffset(seconds, spec.speed, RAIN.tile, RAIN.slant);
         layer.position.set(o.x, o.y);
-        layer.alpha = spec.alpha;
+        layer.alpha = spec.alpha * level;
         layer.tint = streak;
       }
       const river = layout.river;
@@ -184,9 +187,10 @@ export function createRain(layout: WorldLayout): Rain {
         y1: size.viewH,
         water: (x) => riverRowsAt(river, x - offset),
       });
+      const falling = Math.round(splashLimit * level);
       drops.forEach((d, i) => {
         const s = list[i];
-        d.visible = s !== undefined && i < splashLimit;
+        d.visible = s !== undefined && i < falling;
         if (!s) return;
         d.tint = s.kind === 'ripple' ? ripple : streak;
         if (s.stage === 0) {
@@ -203,7 +207,6 @@ export function createRain(layout: WorldLayout): Rain {
     },
     setBudget: (splashes, showFar) => {
       splashLimit = Math.min(drops.length, splashes);
-      claim.set(splashLimit);
       far.visible = showFar;
     },
     dispose: () => {

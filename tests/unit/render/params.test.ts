@@ -17,6 +17,17 @@ describe('parseDebugParams — valid', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  // M6-13: production and dev take the weather and season from the game; every shot of the test build keeps one of each.
+  it('weather and season: the game’s by default, clear summer in the test build, where `live` asks for the game’s', () => {
+    expect(parseDebugParams('', 'development')).toMatchObject({ weather: null, season: null });
+    expect(DEFAULT_RENDER_SETTINGS).toMatchObject({ weather: null, season: null });
+    expect(parseDebugParams('', 'test')).toEqual({ ...DEBUG_DEFAULTS, weather: 'clear', season: 'summer' });
+    expect(parseDebugParams('?weather=live&season=live', 'test')).toMatchObject({ weather: null, season: null });
+    expect(parseDebugParams('?weather=rain', 'test')).toMatchObject({ weather: 'rain', season: 'summer' });
+    expect(warn).not.toHaveBeenCalled();
+    expect(parseDebugParams('?weather=hail', 'test').weather).toBe('clear');
+  });
+
   it('parses the full screenshot URL', () => {
     const params = parseDebugParams(
       '?seed=7&freeze&time=19:30&weather=rain&season=autumn&zone=sich&quality=low&overlay&cam=10.5&zoom=1&still&lineup&wind=storm&lightprobe&frames&noswatch&land=velykyi-luh&water=flood',
@@ -125,7 +136,7 @@ describe('parseDebugParams — invalid → default + console.warn', () => {
 
   it('one bad param does not reset the others', () => {
     const params = parseDebugParams('?weather=snow&zone=sich', 'development');
-    expect(params.weather).toBe('clear');
+    expect(params.weather).toBeNull();
     expect(params.zone).toBe('sich');
   });
 });

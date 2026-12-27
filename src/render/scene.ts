@@ -5,11 +5,11 @@
 import { isVariantPlot } from '../content/variants.ts';
 import type { Plot, PlotBuilding, WorldZone } from '../content/villages/khortytsia.layout.ts';
 import type { VillageId } from '../content/lands.ts';
-import type { Weather } from './settings.ts';
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import type { CosmeticId } from '../content/monetization.ts';
 import type { WaterLevel } from '../content/villages/velykyi-luh.ts';
 import { WIND } from './atmosphere/config.ts';
+import type { WeatherLook, WeatherScene } from './atmosphere/weather.ts';
 import type { HeroesScene, SquadScene } from './agents/sim.ts';
 import type { PlotMark } from './fx/outline.ts';
 
@@ -34,6 +34,13 @@ export interface SceneState {
    * `null` or absent = nobody visits (no game, the showcase). The same object for the bridge's whole life.
    */
   readonly visitors?: VisitorFeed | null;
+  /**
+   * The game's weather and season (M6-13, core `weatherView`); absent = no game: clear summer. The same object while it
+   * lasts. What the world makes of it: atmosphere/weather.ts `skyScene`.
+   */
+  readonly weather?: WeatherScene;
+  /** The game's clock (ms, `GameState.time.lastSeen`), read per frame by the rainbow; absent = no game. */
+  readonly gameMs?: () => number;
   /**
    * The raid slots (M3-14, core `raidSceneView`): each open slot's squad home, away or back with its chest, and whether
    * the last change was seen live (a parade) or not (a load, an absence). Absent = no game: no raids.
@@ -108,7 +115,8 @@ export interface SoundScene {
   readonly minutes: number;
   /** The sky's key times the sound's day and night follow (minutes): dusk, night, dawn (`skyKeys.ts`). */
   readonly sky: SoundSky;
-  readonly weather: Weather;
+  /** What falls on screen now (M6-13): rain only while drops are drawn, `snow` = winter's rain, which makes no sound. */
+  readonly weather: WeatherLook;
   /** Wind strength 0..1 (sails and sway). */
   readonly wind: number;
   /** Land 2's water; undefined on a land without it. */

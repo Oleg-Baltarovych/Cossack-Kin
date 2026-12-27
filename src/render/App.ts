@@ -2,7 +2,7 @@
 // with nearest sampling, then one upscale sprite draws it ×scale to the canvas, shifted by
 // −fracDevicePx device px. The camera moves the world by whole logical px only.
 // Inside worldRT (ART-04/08): sky (ungraded light source) → far + mid landscape (ungraded, painted in the sky's
-// colours) → graded container (clouds, ground … fx, one LitGradeFilter: the CPU-blended time-of-day LUT, mixed at night
+// colours) → graded container (clouds, ground … fx, one LitGradeFilter: the CPU-blended time-of-day and weather LUT, mixed at night
 // with the «under fire» LUT by the light map, M4-15a) →
 // [water passes, ART-09 water.ts: the band above the horizon mirrored into the river under it, two draw calls] →
 // light layer (haze band) → post-grade container (emissive hook, debug swatch).
@@ -23,7 +23,20 @@ import type { ZoneId } from '../content/villages/khortytsia.layout.ts';
 import type { VillageId } from '../content/lands.ts';
 import { dayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel, viewLift } from './atmosphere/emissive.ts';
-import { createGrading, gradeCycle, loadLuts } from './atmosphere/grading.ts';
+import { createGrading, loadLuts } from './atmosphere/grading.ts';
+import {
+  fallLevel,
+  flashAt,
+  heardLook,
+  mixAt,
+  overcast,
+  rainbowAt,
+  shiftTo,
+  skyScene,
+  type SkyFrame,
+  type SkyScene,
+  type WeatherShift,
+} from './atmosphere/weather.ts';
 import { createLightMap } from './lightMap.ts';
 import { frame, frameLookup, loadAtlases, unloadAtlases, type Atlases } from './atlases.ts';
 import type { LandWorld } from './world.ts';
@@ -141,6 +154,8 @@ export interface WorldApp {
   lastGlint(): { readonly x: number; readonly ageMs: number } | null;
   /** Figures lit by night light this frame (M4-15a; debug stats). */
   litFigures(): number;
+  /** The weather of the last frame: each look's share, the lightning, the rainbow (M6-13; debug stats). */
+  sky(): SkyFrame;
   /** The seed of the cosmetic RNG and the agents (`?seed`, else random per session). */
   readonly seed: number;
   /** The land whose world this is (M5-14: another land = another world app). */
@@ -215,7 +230,7 @@ export async function createWorldApp(
 
   // Atlases and LUTs first, so the first frame already has everything. A failed load releases what did load (a partial
   // atlas set inside loadAtlases; the whole set when the LUTs fail).
-  const [atlasesLoad, lutsLoad] = await Promise.allSettled([loadAtlases(land.atlases), loadLuts(settings.weather)]);
+  const [atlasesLoad, lutsLoad] = await Promise.allSettled([loadAtlases(land.atlases), loadLuts()]);
   if (atlasesLoad.status === 'rejected') throw atlasesLoad.reason;
   const atlases = atlasesLoad.value;
   if (lutsLoad.status === 'rejected') {
@@ -364,7 +379,6 @@ export async function createWorldApp(
       pieces,
       layout,
       frame: sceneFrame,
-      weather: settings.weather,
       quality: settings.quality ?? AUTO_QUALITY.start,
       lessMotion: stillNow,
     });
@@ -374,7 +388,7 @@ export async function createWorldApp(
       grading.setLightMap(null);
       lightMap.destroy();
     });
-    const water = createWater(worldRT, layout.river, settings.weather);
+    const water = createWater(worldRT, layout.river);
     disposers.push(() => {
       water.destroy();
     });
@@ -441,7 +455,7 @@ export async function createWorldApp(
     });
     worldTop.addChild(post.container);
     // Boats over the water, graded like the world, under the haze band and the rain (M2-11).
-    const boats = createBoats(layout.boats, sceneFrame, grading.filter, settings.weather);
+    const boats = createBoats(layout.boats, sceneFrame, grading.filter);
     worldTop.addChildAt(boats.container, 0);
     worldTop.addChildAt(boats.film, 1);
     disposers.push(() => {
@@ -467,6 +481,33 @@ export async function createWorldApp(
       return settings.fixedWater === null ? windy : { ...windy, water: settings.fixedWater };
     };
     let scene: SceneState = withWind(DEFAULT_SCENE);
+    // The weather (M6-13): the game's, or the pins'; what is on screen moves to it over WEATHER_SHIFT.seconds. Until the
+    // first frame there is nothing to move from: a world opened in rain (a load, another land) starts in rain.
+    let sky: SkyScene = skyScene(settings, scene);
+    let shift: WeatherShift = shiftTo(null, sky.look, 0);
+    let opened = false;
+    const applyScene = (next: SceneState): void => {
+      const windy = withWind(next);
+      sky = skyScene(settings, windy);
+      shift = shiftTo(opened && !clock.frozen ? shift : null, sky.look, clock.seconds());
+      scene = sky.wind === windy.wind ? windy : { ...windy, wind: sky.wind };
+    };
+    /** The sky of this frame; the last one is kept for the sound and the stats. */
+    const skyAt = (seconds: number, sunY: number): SkyFrame => {
+      const mix = mixAt(shift, seconds);
+      const { rainbowFrom } = sky;
+      return {
+        mix,
+        thunder: sky.thunder,
+        // Lightning only with the rain down, and none under «менше руху».
+        flash: sky.thunder && !lessMotion && fallLevel(mix.rain) >= 1 ? flashAt(sky.draw, seconds) : 0,
+        rainbow:
+          rainbowFrom === null || !scene.gameMs
+            ? 0
+            : rainbowAt((scene.gameMs() - rainbowFrom) / 1000, sunY) * mix.clear,
+      };
+    };
+    let skyNow: SkyFrame = skyAt(0, 0);
     // The scene drawn in the last frame (a building under scaffolding is still empty there): what a tap hits.
     let drawn: SceneState = DEFAULT_SCENE;
     /** The building whose row is selected in the sheet (`mark`), outlined in the world. */
@@ -590,6 +631,8 @@ export async function createWorldApp(
         }
       }
       const cycle = dayCycle(minutes);
+      opened = true;
+      skyNow = skyAt(seconds, cycle.sun.y);
       // The scene as it looks this frame: a building under scaffolding still empty, a popping one scaled (M2-12).
       const emissive = emissiveLevel(cycle);
       const presented = build.present(scene, performance.now(), emissive);
@@ -632,6 +675,7 @@ export async function createWorldApp(
             : agents.poses(),
         ambient,
         cycle,
+        sky: skyNow,
         camX: cam.worldPx,
         cameraMoving: !nowSettled,
         nowMs: performance.now(),
@@ -643,7 +687,7 @@ export async function createWorldApp(
         const picked = probe.verdict();
         if (picked && picked !== quality) applyQuality(picked);
       }
-      grading.update(gradeCycle(frameInfo.cycle, settings.weather), minutes);
+      grading.update(cycle, minutes, overcast(skyNow.mix), skyNow.flash);
       post.setEmissive(emissiveLevel(frameInfo.cycle));
       post.update(frameInfo.ambient, shown, frameInfo.agents);
       for (const layer of layers) {
@@ -657,7 +701,7 @@ export async function createWorldApp(
       glints.container.x = coins.container.x;
       build.top.x = coins.container.x;
       build.world.x = coins.container.x;
-      boats.update(frameInfo.ambient, frameInfo.cycle, cam.worldPx, target.width);
+      boats.update(frameInfo.ambient, frameInfo.cycle, cam.worldPx, target.width, fallLevel(skyNow.mix.rain));
       boats.container.x = layerOffset(cam.worldPx, 1);
       boats.film.x = boats.container.x;
       coins.update(performance.now() / 1000);
@@ -677,7 +721,7 @@ export async function createWorldApp(
       grading.setLightMap(lit ? lightMap.source : null);
       if (lit) lightMap.render(app.renderer);
       app.renderer.render({ container: world, target: worldRT, clear: true });
-      water.render(app.renderer, frameInfo.ambient, frameInfo.cycle, cam.worldPx, skyY);
+      water.render(app.renderer, frameInfo.ambient, frameInfo.cycle, cam.worldPx, skyY, skyNow.mix);
       app.renderer.render({ container: worldTop, target: worldRT, clear: false });
     };
     app.ticker.maxFPS = TARGET_FPS;
@@ -879,7 +923,7 @@ export async function createWorldApp(
         viewW: (lastCam.level === 0 ? vp : closerVp).deviceW / lastCam.scale,
         minutes: clock.minutesOfDay(),
         sky: SOUND_SKY,
-        weather: settings.weather,
+        weather: heardLook(skyNow.mix),
         wind: scene.wind,
         water: scene.water,
         zones: layout.zones,
@@ -893,6 +937,7 @@ export async function createWorldApp(
         };
       },
       litFigures: () => lightMap.lit(),
+      sky: () => skyNow,
       lastGlint: () => (lastGlint ? { x: lastGlint.x, ageMs: performance.now() - lastGlint.bornMs } : null),
       seed,
       land: land.land,
@@ -907,7 +952,7 @@ export async function createWorldApp(
         lessMotion = on;
       },
       setScene: (next) => {
-        scene = withWind(next);
+        applyScene(next);
       },
       plotAtClient: (clientX, clientY) => hit(groundAtClient(clientX, clientY)),
       buildingOnScreen: (building) => {

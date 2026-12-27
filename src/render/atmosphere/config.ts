@@ -421,7 +421,7 @@ export const FIRE_LUT_FILE = 'fire.png';
  * by day (the land greys toward the sky; the wet film over it darkens it about a ramp step) and the golden key loses its
  * sun-only tonal structure — no sunk meadow under glowing walls, only a gentle evening dip and a warm cast (A3: rain at
  * 19:30 had become the darkest daytime frame). `pnpm luts` writes them as `public/luts/<HHMM>-rain.png`; the world
- * loads the set of its weather (`loadLuts`).
+ * holds both sets and blends them as the weather changes (`loadLuts`, M6-13).
  */
 export const RAIN_GRADE_LOOKS: Readonly<Record<SkyKeyId, GradeLook>> = {
   dawn: { ...GRADE_LOOKS.dawn, saturation: 0.6 },
@@ -1024,6 +1024,88 @@ export const RAIN_NIGHT_GRADE = 0.7;
  * and the down-right cast) fade to a soft occlusion at this alpha.
  */
 export const RAIN_SHADOWS = { alpha: 0.45 } as const;
+
+// --- Live weather (M6-13): the change of weather, snow, thunder, the rainbow -------------------------------------
+/**
+ * A change of weather: `seconds` from the old look to the new (smoothstep). The CPU-painted sky and far planes (and the
+ * clouds' cut) dissolve in `ditherSteps` Bayer steps, so every px stays a palette colour; the grade moves in `gradeSteps`.
+ * Drops and flakes, the wet film and the puddles come over the last 1 − `fallFrom` of the change: the sky closes first,
+ * and on the way out the rain stops before it opens.
+ */
+export const WEATHER_SHIFT = { seconds: 4, ditherSteps: 16, gradeSteps: 64, fallFrom: 0.4 } as const;
+
+/**
+ * Snow (winter rain): two seamless `tile` px textures of flakes scrolled in whole px like the rain's streaks — `far` 1-px
+ * flakes, `near` `size` px ones; each layer sways `sway` px about its fall every `swayPeriod` s and leans downwind by
+ * `slant` px per px at full wind. A bigger tile than the rain's: a slow fall shows its repeat.
+ */
+export const SNOW = {
+  tile: 256,
+  slant: 0.6,
+  far: { count: 360, size: 1, speed: 16, alpha: 0.7, sway: 2, swayPeriod: 5 },
+  near: { count: 104, size: 2, speed: 30, alpha: 0.9, sway: 4, swayPeriod: 7 },
+} as const;
+/** The flakes' colour per key (ungraded, like the streaks): under the sky's lightest step by day, dim at night. */
+export const SNOW_LOOKS: Readonly<Record<SkyKeyId, ColorRef>> = {
+  dawn: ['plaster', 4],
+  morning: ['plaster', 6],
+  day: ['plaster', 6],
+  golden: ['plaster', 5],
+  dusk: ['plaster', 3],
+  night: ['stone', 5],
+};
+
+/**
+ * Thunderstorm: rain in a gale (`WIND_GALE_FROM`). Land 1's wind is the game's; a land without wind has thunder in
+ * `share` of its rains, and those blow a gale. In each `periodS` window a strike falls with chance `chance`, `from`–`to` s
+ * into it (so strikes stay ≥ periodS − (to − from) apart). A strike is `pulses` of light, the level falling linearly over
+ * each: two, never three in a second (photosensitive players, WCAG 2.3.1); none under «менше руху».
+ */
+export const STORM = {
+  share: 0.3,
+  periodS: 26,
+  chance: 0.75,
+  from: 5,
+  to: 17,
+  pulses: [
+    { at: 0, len: 0.22, level: 1 },
+    { at: 0.3, len: 0.75, level: 0.7 },
+  ],
+} as const;
+/**
+ * The flash at level 1: the sky is the rain's own sky of noon, `sky` steps lighter on its chain (the clouds light up from
+ * inside), dithered in by level; the land takes `grade` of the rain's day key lifted `lift` toward a cold white. The far
+ * planes keep the key's colours: silhouettes.
+ */
+export const FLASH = { sky: 2, grade: 0.7, steps: 16, light: ['water', 7], lift: 0.18 } as const;
+
+/**
+ * The rainbow (Q16): sometimes (`share`), when rain clears outside winter with the sun up but under 42°, opposite the sun
+ * — painted into the sky, so no draw call and no atlas, and the river mirrors it. Geometry is the real one: a circle of
+ * 42° about the point as far under the horizon as the sun is above it; `x` its centre on the view, `bands` outer → inner,
+ * `bandPx` wide each. Dithered in at `cover` × level: in from `delayS` after the rain's end, over `inS`, `holdS`, `outS`.
+ */
+export const RAINBOW = {
+  share: 0.5,
+  delayS: 5,
+  inS: 20,
+  holdS: 360,
+  outS: 90,
+  radiusDeg: 42,
+  sun: [0.03, 0.5],
+  sunEdge: 0.04,
+  x: 0.66,
+  bandPx: 2,
+  bands: [
+    ['crimson', 5],
+    ['gold', 4],
+    ['gold', 5],
+    ['grass', 6],
+    ['water', 6],
+    ['plaster', 2],
+  ],
+  cover: 0.5,
+} as const satisfies { readonly bands: readonly ColorRef[] } & Readonly<Record<string, unknown>>;
 
 // --- Quality tiers and auto-detect (ART-18) ---------------------------------------------------------------------
 /**

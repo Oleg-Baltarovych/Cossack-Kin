@@ -31,8 +31,10 @@ export interface RenderSettings {
   readonly frozenAt: number | null;
   /** Time of day pinned to minutes after midnight; `null` = the player's local time. */
   readonly fixedMinutes: number | null;
-  readonly weather: Weather;
-  readonly season: Season;
+  /** Dev/test pin (`?weather=`; the test build's own is clear); `null` = the game's weather (M6-13). */
+  readonly weather: Weather | null;
+  /** Dev/test pin (`?season=`; the test build's own is summer); `null` = the game's season. */
+  readonly season: Season | null;
   readonly zone: Zone;
   /** `null` = automatic (fps-based detection arrives in ART-18; until then treated as `high`). */
   readonly quality: Quality | null;
@@ -67,8 +69,8 @@ export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
   seed: null,
   frozenAt: null,
   fixedMinutes: null,
-  weather: 'clear',
-  season: 'summer',
+  weather: null,
+  season: null,
   zone: 'farm',
   quality: null,
   showOverlay: false,
