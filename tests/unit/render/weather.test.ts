@@ -112,6 +112,12 @@ describe('the dissolve', () => {
     expect(shares(mixAt(open('snow'), 0))).toEqual([0, 1, 0]);
   });
 
+  it('a painting that shows no px may be missing', () => {
+    const out = new Uint32Array(N);
+    dissolve(out, W, { fog: paintings.fog }, ditherBounds(mixAt(open('fog'), 0)));
+    expect(out.every((v) => v === 3)).toBe(true);
+  });
+
   it('a mix gives each painting its share of the px, never a blend of colours', () => {
     expect(shares({ clear: 0.25, rain: 0.25, fog: 0.25, snow: 0.25 })).toEqual([0.25, 0.5, 0.25]);
   });

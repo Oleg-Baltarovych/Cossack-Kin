@@ -25,6 +25,7 @@ import { dayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel, viewLift } from './atmosphere/emissive.ts';
 import { createGrading, loadLuts } from './atmosphere/grading.ts';
 import {
+  changing,
   fallLevel,
   flashAt,
   heardLook,
@@ -659,6 +660,7 @@ export async function createWorldApp(
         horizon: skyH,
         margin: CAMERA.skyDiscMarginPx,
       });
+      let painted = false;
       const frameInfo = {
         minutes,
         seconds,
@@ -676,6 +678,11 @@ export async function createWorldApp(
         ambient,
         cycle,
         sky: skyNow,
+        mayPaint: () => {
+          if (painted && changing(skyNow.mix)) return false;
+          painted = true;
+          return true;
+        },
         camX: cam.worldPx,
         cameraMoving: !nowSettled,
         nowMs: performance.now(),

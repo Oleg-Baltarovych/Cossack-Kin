@@ -96,6 +96,12 @@ export function dissolve(
     const t = dissolveAt(i & 3, i >> 2);
     return paintings[t < bounds.clear ? 'clear' : t < bounds.rain ? 'rain' : 'fog'];
   });
+  // A settled weather is a plain copy: at night the sky is laid anew at every twinkle of the stars.
+  const only = pick[0];
+  if (only && pick.every((p) => p === only)) {
+    out.set(only);
+    return;
+  }
   for (let i = 0, y = 0; i < out.length; y++)
     for (let x = 0; x < w; x++, i++) out[i] = pick[(y & 3) * 4 + (x & 3)]?.[i] ?? 0;
 }
@@ -184,3 +190,6 @@ export interface SkyFrame {
   readonly flash: number;
   readonly rainbow: number;
 }
+
+/** Whether a frame is in the middle of a change of weather. */
+export const changing = (mix: WeatherMix): boolean => Math.max(mix.clear, mix.rain, mix.fog, mix.snow) < 1;

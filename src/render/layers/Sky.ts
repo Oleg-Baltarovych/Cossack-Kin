@@ -126,10 +126,10 @@ export function createSkyLayer(): WorldLayer {
         const key = `${String(lutBucket(frame.minutes))}:${cycle.keyA}:${cycle.keyB}`;
         const show = [key, step, bounds.clear, bounds.rain, sky.flash, bow].join(':');
         // The lit sky is painted as the storm comes, not in the frame of its first strike.
-        if (sky.thunder && !band.lit) {
-          band.lit = paintLitSky(w, h);
-        }
+        if (sky.thunder && !band.lit && frame.mayPaint()) band.lit = paintLitSky(w, h);
         if (show === shownKey) return;
+        const incoming = WEATHERS.some((w) => ditherShows(bounds, w) && !paintings.has(w));
+        if (incoming && paintings.size > 0 && !frame.mayPaint()) return;
         shownKey = show;
         const words: Partial<Record<Weather, Uint32Array>> = {};
         for (const weather of WEATHERS) {

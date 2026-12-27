@@ -162,7 +162,8 @@ test.describe('M6-13 weather @screens', () => {
 
   test('the turn from clear to rain, half way', async ({ page }) => {
     await turnToRain(page, 'time=13:00');
-    await step(page, (WEATHER_SHIFT.seconds * 1000) / 2);
+    // In steps: the incoming weather is painted one layer a frame.
+    for (let i = 0; i < 8; i++) await step(page, (WEATHER_SHIFT.seconds * 1000) / 16);
     const { sky } = await within(page, 'turn');
     expect(sky.mix.rain).toBeCloseTo(0.5, 1);
     await expectBaseline(page, 'm6-weather-turn-1300', { pausedClock: true });

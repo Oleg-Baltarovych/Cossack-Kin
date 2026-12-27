@@ -297,17 +297,19 @@ export function createLightLayer({ quality, layout, lessMotion }: LightLayerOpti
         applyBudget();
         if (size) rebuild(size);
       },
-      update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY, sky, scene }) => {
+      update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY, sky, scene, mayPaint }) => {
         if (lessMotion() !== stillBudget) applyBudget();
         if (!size) return;
         const { mix } = sky;
         const bucket = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
         const shares: Readonly<Record<Weather, number>> = { clear: mix.clear, rain: overcast(mix), fog: mix.fog };
-        for (const w of WEATHERS) hazeBand(w, shares[w], cycle, bucket, size);
+        for (const w of WEATHERS)
+          if (shares[w] <= 0 || bands.has(w) || bands.size === 0 || mayPaint())
+            hazeBand(w, shares[w], cycle, bucket, size);
 
         // What falls: made on its first drop, hidden (with its particle claim) when it stops.
         const drops = fallLevel(mix.rain);
-        if (drops > 0 && !rain) {
+        if (drops > 0 && !rain && mayPaint()) {
           rain = createRain(layout);
           falling.addChild(rain.container);
           rain.resize(size);
@@ -315,7 +317,7 @@ export function createLightLayer({ quality, layout, lessMotion }: LightLayerOpti
         }
         rain?.update(seconds, cycle, camX, drops);
         const flakes = fallLevel(mix.snow);
-        if (flakes > 0 && !snow) {
+        if (flakes > 0 && !snow && mayPaint()) {
           snow = createSnow();
           falling.addChild(snow.container);
           snow.resize(size);

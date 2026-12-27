@@ -76,12 +76,14 @@ export function createLandscapeLayer({ id, parallax, planes }: LandscapeLayerOpt
         profiles = planes.map((p) => planeProfile(p, w));
         shownKey = '';
       },
-      update: ({ minutes, cycle, sky }) => {
+      update: ({ minutes, cycle, sky, mayPaint }) => {
         if (!buffer) return;
         const key = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
         const bounds = ditherBounds(sky.mix);
         const show = `${key}:${String(bounds.clear)}:${String(bounds.rain)}`;
         if (show === shownKey) return;
+        const incoming = WEATHERS.some((w) => ditherShows(bounds, w) && !painted.has(w));
+        if (incoming && painted.size > 0 && !mayPaint()) return;
         shownKey = show;
         const { w, pixels, source } = buffer;
         const words: Partial<Record<Weather, Uint32Array>> = {};
