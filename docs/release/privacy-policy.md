@@ -1,6 +1,6 @@
 # Privacy policy — draft
 
-> **Draft for M8-17** (architect, 2026-12-15). Everything below the line is the public text; publish it at a stable URL (`README.md`). Every statement must stay true to the shipped build — re-check against `data-safety.md` §0 before each release. `TODO(owner)` = owner decision; `TODO(M9)` = changes when the analytics SDK or local notifications ship. Do not insert personal details here until the owner provides them. A Ukrainian translation (`uk`) is recommended for the store's main audience — **TODO(owner)**.
+> **Draft for M8-17** (architect, 2026-12-15). Everything below the line is the public text; publish it at a stable URL (`README.md`). Every statement must stay true to the shipped build — re-check against `data-safety.md` §0 before each release. `TODO(owner)` = owner decision; `TODO(M9)` = changes when the analytics SDK ships. Do not insert personal details here until the owner provides them. A Ukrainian translation (`uk`) is recommended for the store's main audience — **TODO(owner)**.
 
 ---
 
@@ -22,7 +22,9 @@ The game is made and published by **TODO(owner): developer name as shown on the 
 |---|---|---|
 | Your game progress (buildings, currencies, raids, quests, settings such as language and your device's time-zone offset) | so you can continue playing | until you uninstall the app or use «Reset progress» |
 | A copy of a save the game could not open, if that ever happens | so it is never lost and can be sent with a bug report | until «Reset progress» or uninstall |
-| Device preferences (volume, reduced motion, larger text, vibration) | your settings | until uninstall |
+| Device preferences (volume, reduced motion, larger text, vibration, whether you want notifications) | your settings | until uninstall |
+| Reminders (only if you turned them on): when the last ones were due | so there are never more than two a day | about 2 days, then removed when new ones are planned |
+| The reminders planned while you are away (their text and time), kept by the notification component of the app | so your phone can show them, also after a restart | until you open the game again |
 | A record of your purchases: a one-way SHA-256 hash of each Google Play purchase token, and whether «No ads» / the starter pack is owned | to grant each purchase exactly once and keep it working offline | with your progress |
 
 **Export / import.** In Settings you can export your progress as a text code (copied to the clipboard or saved as a file) and import it later. This happens only when you choose to, and the code goes only where you put it. The code contains your progress, your time-zone offset and the purchase-token hashes above — no name, no contact data, no payment data. Purchases themselves are not moved by an import: they are always re-checked with Google Play.
@@ -66,7 +68,7 @@ If you say yes, the game shows reminders (for example "your squad has returned")
 The game does not transmit your data. Google's ad and billing services use encrypted connections (TLS).
 
 ## 11. Changes to this policy
-We will update this page when the game's data practices change (for example when analytics or notifications are added) and change the effective date above. Significant changes will be noted in the app's release notes.
+We will update this page when the game's data practices change (for example when analytics are added) and change the effective date above. Significant changes will be noted in the app's release notes.
 
 ## 12. Contact
 TODO(owner): contact e-mail. Please write in Ukrainian or English.
