@@ -24,7 +24,7 @@ export function wornCosmetics(s: Pick<GameState, 'shop'>): readonly CosmeticId[]
 
 /**
  * What the world shows of the weather (M6-13, SPEC §2.6, §6.3): the core's weather and season at the state's clock. It
- * changes only with `WeatherChanged` and the season, so the bridge never misses a change between events.
+ * changes with `WeatherChanged` and at the season's local midnight, which has no event: the bridge watches the state.
  */
 export interface WeatherView {
   readonly weather: WeatherId;

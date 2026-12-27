@@ -26,6 +26,8 @@ import { raidSceneView } from '../core/raid-selectors.ts';
 import { plotVariants, populationView, visualTiers, type PlotVariants, type VisualTiers } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
+import { weatherAt } from '../core/systems/meta-time.ts';
+import { seasonAt } from '../core/systems/season.ts';
 import { windLevelOf } from '../core/systems/village-mechanics/wind.ts';
 import { netSlotView, netsView } from '../core/kray-selectors.ts';
 import { NETS } from '../content/villages/velykyi-luh.ts';
@@ -43,7 +45,7 @@ const SHAKING: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(SHAKE
  * What render may read from the game: the state and the event stream, nothing that changes either; `view` = a land of
  * the kin only looked at (M5-19 `viewGame`; M5-21 Б3: its world frames the night lower).
  */
-export type GameView = Pick<GameStore, 'getState' | 'onEvent' | 'onEvents'> & { readonly view?: true };
+export type GameView = Pick<GameStore, 'getState' | 'onEvent' | 'onEvents' | 'subscribe'> & { readonly view?: true };
 
 /** Visual tiers of a state: core `visualTiers`, or a dev/test override (`?state=tiers` shows locked buildings). */
 export type TiersOf = (state: GameState) => VisualTiers;
@@ -239,9 +241,18 @@ export function connectWorld(
     heroes = nextHeroes;
     refresh();
   });
+  // The sky follows the clock, not only events: a season turns without one (a local midnight, a new time zone), and a
+  // land on view hears none. Two hashes a change of the state.
+  const offState = game.subscribe(() => {
+    const { seed, time, settings } = game.getState();
+    const now = scene.weather;
+    if (seasonAt(time.lastSeen, settings.tzOffsetMin) !== now?.season || weatherAt(seed, time.lastSeen) !== now.weather)
+      refresh();
+  });
   return () => {
     offTap();
     offEvents();
     offBatch();
+    offState();
   };
 }

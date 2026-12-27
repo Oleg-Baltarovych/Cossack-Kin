@@ -28,6 +28,7 @@ import { readFileSync } from 'node:fs';
 import { decodeSave } from '../../../src/core/save/decode.ts';
 import { MIGRATIONS } from '../../../src/core/save/migrations/index.ts';
 import { withOwnLevels } from '../core/land1.ts';
+import { viewGame } from '../../../src/ui/landViewGame.ts';
 import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 
 const T0 = 1_763_400_000_000;
@@ -101,7 +102,7 @@ describe('the weather on the scene (M6-13)', () => {
     const seed = 4;
     const [, start = 0, end = 0] = weatherChanges(seed, T0, T0 + 86_400_000);
     // From a minute before a change: the ticks run up to it and across it.
-    const s = createInitialState({ seed, now: start - 60_000 });
+    const s = { ...rich(), seed };
     const store = createStore({ ...s, time: { ...s.time, lastSeen: start - 60_000 } });
     const f = fakeWorld();
     const off = connectWorld(f.world, store);
@@ -119,9 +120,50 @@ describe('the weather on the scene (M6-13)', () => {
       windless: false,
     });
     expect(after?.weather).not.toBe(after?.before);
-    // Later in the same stretch another scene (a purchase) keeps the same weather.
-    store.tick(Math.min(end - 1, start + 5000));
+    // Later in the same stretch an event that changes nothing on screen (level 2 of a tier) makes no new scene.
+    store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, start + 2000);
+    const scenes = f.scenes.length;
+    const heard: GameEvent['type'][] = [];
+    store.onEvent((e) => heard.push(e.type));
+    store.dispatch({ type: 'buyBuilding', id: 'field', mode: 1 }, Math.min(end - 1, start + 5000));
+    expect(heard).toContain('BuildingUpgraded');
+    expect(f.scenes).toHaveLength(scenes);
     expect(shown()).toEqual(after);
+    off();
+  });
+
+  it('a new season comes at its local midnight, with no event to bring it', () => {
+    // The first of December, in a game whose weather holds over it.
+    const midnight = Date.UTC(2025, 11, 1);
+    const seed = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => weatherChanges(n, midnight - 1000, midnight + 1000).length === 0);
+    if (seed === undefined) throw new Error('every seed changes its weather at this midnight');
+    const s = createInitialState({ seed, now: midnight - 1000 });
+    const store = createStore({ ...s, settings: { ...s.settings, tzOffsetMin: 0 } });
+    const f = fakeWorld();
+    const off = connectWorld(f.world, store);
+    store.tick(midnight - 1);
+    const heard: GameEvent[] = [];
+    store.onEvent((e) => heard.push(e));
+    expect(f.scenes.map((x) => x.weather?.season)).toEqual(['autumn']);
+    store.tick(midnight);
+    store.tick(midnight + 1000);
+    expect(heard).toEqual([]);
+    expect(f.scenes.map((x) => x.weather?.season)).toEqual(['autumn', 'winter']);
+    off();
+  });
+
+  it('a land on view hears no events, but its sky is the game’s', () => {
+    const r = decodeSave(readFileSync('tests/fixtures/saves/v6-land2.json', 'utf8').trim(), MIGRATIONS);
+    if (!r.ok) throw new Error(r.reason);
+    const [turn = 0] = weatherChanges(r.state.seed, r.state.time.lastSeen, r.state.time.lastSeen + 86_400_000);
+    const store = createStore(r.state);
+    const view = viewGame(store, 'khortytsia');
+    if (!view) throw new Error('land 1 is no land of this kin');
+    const f = fakeWorld();
+    const off = connectWorld(f.world, view);
+    store.tick(turn);
+    expect(f.scenes.at(-1)?.weather?.weather).toBe(weatherAt(r.state.seed, turn));
+    expect(f.scenes).toHaveLength(2);
     off();
   });
 });
@@ -285,6 +327,7 @@ describe('ordinary upgrade juice: exactly which events bump (M2-29 D, code revie
         return () => undefined;
       },
       onEvents: () => () => undefined,
+      subscribe: () => () => undefined,
     };
     const f = fakeWorld();
     connectWorld(f.world, game);
@@ -582,6 +625,7 @@ describe('M8-14: the fair day and the cosmetics worn reach the scene', () => {
         batch.push(l);
         return () => undefined;
       },
+      subscribe: () => () => undefined,
     };
     const change = (next: GameState, events: readonly GameEvent[]): void => {
       state = next;
