@@ -3,11 +3,11 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-27 (M6-12).
+> Last updated: 2026-12-27 (M6-13).
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: owner's web check, phone fps/cold start.
-- **Budgets:** prod start 480 404 B after M6-12 (`save-gate` 29 161, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world + gate); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 8 300 (owner 12-24; used 06–12: 7 225). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
+- **Budgets:** prod start 480 428 B after M6-13 (`save-gate` 29 161, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world, gate, season); ceiling 491 000, aim ≤ 487 000; M6 Δ ≤ 8 300 (owner 12-24; used 06–13: 7 249). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
 - **Earlier:** M0–M4.5 done (open: M2-29, M3-20, M4-19).
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
@@ -60,7 +60,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | System | Milestone | Status |
 |---|---|---|
 | scaffold, integer scale, low-res target, debug params, `@screens`, security baseline, CI | M0 | ✅ |
-| atmospheric slice: generators, sky/LUT, shafts, water, weather, night, quality tiers | M-ART | ✅ `assets-src/gen/`, `render/atmosphere/` |
+| atmospheric slice: generators, sky/LUT, shafts, water, live weather (M6-13), night, quality tiers | M-ART | ✅ `assets-src/gen/`, `render/atmosphere/` |
 | economy (farm + Sich), kharch/defence, wind, infantry + passive glory, store, `advance`, saves, return window, `pnpm balance` | M1 | ✅ |
 | living village: continuous world, tiers + construction, camera/zoom, sheet, agents, story beats, chain + chores, juice | M2 | ✅ open items (phone fps, cold start) |
 | raids: slots, board, rumours, relics + pity, map, chest, treasury, squad on the scene, save v4 | M3 | ✅ open items — `systems/raids.ts`, `raid-selectors.ts`, `Raids/RaidMap/RaidChest/Treasury` |
@@ -104,7 +104,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`, `?notify=off|ask|denied`. `body[data-ready]` = `"1"` after the first frame, `"error"` on a failed atlas load.
 - **DOM pixel snap (UI-06):** `frameSnap` measured on emulated DSF only — recheck on WebView/WKWebView (ui.md).
 - **Cold start (ADR 023, opt-in):** `PERF=1 COLD_LABEL=<label> pnpm e2e --grep "cold start" --project 390x844@3 --workers=1` → `reports/perf/<date>/cold-start.md`. Runs drift ×1.3 between sessions: compare builds interleaved in one session.
-- **Audio (M7-05…12):** `pnpm audio:render`, `@audio-perf` — CLAUDE.md; `--song khortytsia|velykyi-luh`; `--ci` = CI subset (~1.5 min); perf gates: tick p95, capacity median; one perf theme: `--grep "@audio-perf.*Velykyi"`; `__CK_AUDIO__.pin({ minutes, weather, camX })` pins the sound's scene (dev/test).
+- **Audio (M7-05…12):** `pnpm audio:render`, `@audio-perf` — CLAUDE.md; `--song khortytsia|velykyi-luh`; `--ci` = CI subset; perf gates: tick p95, capacity median; one perf theme: `--grep "@audio-perf.*Velykyi"`; `__CK_AUDIO__.pin({ minutes, weather, camX })` pins the sound's scene (dev/test).
 - **Android shell (M8-07):** `pnpm build && pnpm exec cap sync android`, then `cd android && ./gradlew assembleDebug` (JDK 21 + SDK 36). AdMob app id: Gradle `-PadmobAppId` (a release task fails without a well-formed one; debug = Google's test id). Debug shell: `VITE_ADMOB_TEST=1 pnpm build` (test unit; `VITE_UMP_DEBUG_GEOGRAPHY=EEA` for consent); a release needs `VITE_ADMOB_REWARDED_ID` in `.env.production.local`, else no ads; markers `__CK_ADS_TEST__` (test ads) and `__CK_POLICY_TODO__` (placeholder `PRIVACY_POLICY_URL`, `content/links.ts`) fail `pnpm check:dist --release` and the Android release tasks. Web: `?ads=off|ready|fail|noads|privacy`, `?store=off|ok|pending|fail|refund|kill-before-save|kill-before-finish` (dev/test; Play's record kept in `sessionStorage`: a reload = a restart, unfinished purchases redelivered); Presets: CLAUDE.md. `?audio=on|off` (M7-03): test build default off, dev on.
 - **CI shape:** push/PR → «Check, build» (typecheck → test → lint → format:check → sprites → build → `pnpm security` → `audio:render --check --ci`), gitleaks, «e2e (functional)» (no `@screens|@perf`; not for docs-only). `e2e-full` (7 jobs, 412 in 2 shards) nightly if main changed, and on dispatch.
 - **Culture/«Край» dots are derived** (UI memory): a persisted `seen` would be a save change.
