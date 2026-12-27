@@ -2,8 +2,10 @@
 // (`LocalNotificationsLike`, checked against the installed 8.3.1 typings in localNotifications.ts) — so it runs on a
 // fake plugin in unit tests. Lazy: only localNotifications.ts imports it, and only on native. What the 8.3.1 sources
 // make it do:
-//   prompt   `schedule` itself opens the system permission prompt when the permission is not granted: it is asked first,
-//            and without it nothing is scheduled — the prompt comes only from the player's «Так».
+//   prompt   `schedule` itself opens the system permission prompt when the permission is not granted: the planner reads
+//            `permission()` first (Android ends the process when it is taken away) — a prompt only from the player's «Так».
+//   order    the bridge runs the calls one by one in the order they were sent: the channel, then the alert, no waiting —
+//            a page being left may never get an answer.
 //   exact    a notification is exact unless `isExactNotification: false`; an exact one opens the «Alarms & reminders»
 //            settings on Android 12+. Always inexact (Play policy), `allowWhileIdle` for Doze.
 //   past     an `at` already gone fires at once: never sent.
@@ -66,7 +68,7 @@ function readLog(open: AdapterOptions['storage']): Log {
     if (!Array.isArray(parsed)) return [];
     return parsed.flatMap((e: unknown): Log => {
       const [id, at]: readonly unknown[] = Array.isArray(e) ? (e as unknown[]) : [];
-      return typeof id === 'string' && Number.isFinite(at) ? [[id, Number(at)]] : [];
+      return typeof id === 'string' && Object.hasOwn(INT_IDS, id) && Number.isFinite(at) ? [[id, Number(at)]] : [];
     });
   } catch {
     return [];
@@ -80,7 +82,7 @@ export function notifyAdapter(plugin: LocalNotificationsLike, o: AdapterOptions)
   let log = readLog(o.storage);
   let channel: string | null = null;
 
-  /** `id` has a new plan (or none): its earlier one goes — unless its time has come: that one was shown. */
+  /** Written before the bridge is called. `id` has a new plan (or none): its earlier one goes — unless its time has come: that one was shown. */
   const note = (id: string, at?: number): void => {
     const now = o.now();
     log = log.filter(([i, t]) => t > now - LOG_KEEP_MS && (i !== id || t <= now));
@@ -100,18 +102,22 @@ export function notifyAdapter(plugin: LocalNotificationsLike, o: AdapterOptions)
   const openChannel = async (): Promise<void> => {
     const name = o.channelName();
     if (name === channel) return;
-    await plugin.createChannel({ id: CHANNEL_ID, name, importance: CHANNEL_IMPORTANCE });
     channel = name;
+    try {
+      await plugin.createChannel({ id: CHANNEL_ID, name, importance: CHANNEL_IMPORTANCE });
+    } catch (error) {
+      channel = null;
+      throw error;
+    }
   };
-  const permission = async (): Promise<NotificationPermission> => stateOf((await plugin.checkPermissions()).display);
 
   return {
     async schedule(id, at, title, body) {
       const n = intId(id);
-      if ((await permission()) !== 'granted') return;
-      await openChannel();
       if (at <= o.now()) return;
-      await plugin.schedule({
+      note(id, at);
+      const opened = openChannel();
+      const sent = plugin.schedule({
         notifications: [
           {
             id: n,
@@ -123,15 +129,21 @@ export function notifyAdapter(plugin: LocalNotificationsLike, o: AdapterOptions)
           },
         ],
       });
-      note(id, at);
+      const [, result] = await Promise.allSettled([opened, sent]);
+      if (result.status === 'rejected') note(id);
+      await sent;
+      await opened;
     },
     async cancel(id) {
       const n = intId(id);
       note(id);
-      await plugin.cancel({ notifications: [{ id: n }] });
-      await plugin.removeDeliveredNotificationsById({ ids: [n] });
+      await Promise.all([
+        plugin.cancel({ notifications: [{ id: n }] }),
+        plugin.removeDeliveredNotificationsById({ ids: [n] }),
+      ]);
     },
-    permission,
+    ids: () => Object.keys(INT_IDS),
+    permission: async () => stateOf((await plugin.checkPermissions()).display),
     requestPermission: async () =>
       stateOf((await plugin.requestPermissions()).display) === 'granted' ? 'granted' : 'denied',
     shown: () => log.filter(([, t]) => t <= o.now()).map(([, t]) => t),

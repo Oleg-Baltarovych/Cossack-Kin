@@ -6,24 +6,20 @@ import {
   mockNotifications,
   startNotifications,
   type NotificationService,
+  type Notifications,
   type NotifyMode,
   type PlannedNotification,
 } from '../platform/notifications.ts';
 import { ALERTS } from './alerts.ts';
 import { appPrefs } from './prefs.ts';
 
-export interface Notifier {
+export interface Notifier extends Notifications {
   readonly service: NotificationService;
-  /** Plans again (App: each pause and resume of the page). */
-  readonly replan: () => void;
   /** Dev/test: the mock's plan. */
   readonly planned: () => readonly PlannedNotification[];
 }
 
-/**
- * Starts the planner once for the page. Its first plan may come before the saved language's table: the plan of the
- * first resume (App drives the loop only then) has the right words.
- */
+/** Starts the planner once for the page; App tells it when the page is left and back. */
 export async function startNotifier(
   store: GameStore,
   now: () => number,
@@ -32,6 +28,6 @@ export async function startNotifier(
 ): Promise<Notifier> {
   const mock = mockNotifications(mode);
   const service = native ? (await import('../platform/localNotifications.ts')).nativeNotifications(store, now) : mock;
-  const { replan } = startNotifications(store, service, ALERTS, { now, prefs: appPrefs() });
-  return { service, replan, planned: () => mock.planned() };
+  const planner = startNotifications(store, service, ALERTS, { now, prefs: appPrefs() });
+  return { ...planner, service, planned: () => mock.planned() };
 }

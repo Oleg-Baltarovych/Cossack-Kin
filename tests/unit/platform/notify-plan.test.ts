@@ -1,7 +1,7 @@
 // The rules of SPEC §3.9 on the notification plan (ADR 027, M6-12): quiet hours move an alert to the morning, at most
 // `NOTIFY.perDay` a local day over every source after that move (the ones already shown today count), nothing without
 // the player's consent. Times are built from a local clock of a chosen zone, so the tests hold on any machine.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { NOTIFY, type NotifySource } from '../../../src/content/meta-time.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
@@ -10,6 +10,7 @@ import {
   planAlerts,
   startNotifications,
   type AlertSource,
+  type NotificationService,
 } from '../../../src/platform/notifications.ts';
 
 const MIN = 60_000;
@@ -148,31 +149,47 @@ describe('the player’s consent (`ck.prefs` `notify`)', () => {
     };
   }
 
+  const yes = () => ({ ...mockNotifications(), permission: () => Promise.resolve('granted' as const) });
+  /** The page is on screen, then left. */
+  async function away(service: NotificationService, prefs: ReturnType<typeof consent>, sources = [raid]) {
+    const plans = startNotifications(createStore(STATE), service, sources, { now: () => NOW, prefs, offsetAt: kyiv });
+    plans.back();
+    await settle();
+    plans.leave();
+    await settle();
+    return plans;
+  }
+
   it.each(['unset', 'off'] as const)('%s: every id is cancelled, nothing is planned', async (notify) => {
-    const service = mockNotifications();
-    const cancelled: string[] = [];
+    const mock = yes();
+    const cancelled = new Set<string>();
+    // `net.9`: an id only an earlier version of the game planned.
+    const ids = ['raid.0', 'storage.0', 'net.9'];
     const spy = {
-      ...service,
+      ...mock,
+      ids: () => ids,
       cancel: (id: string) => {
-        cancelled.push(id);
-        return service.cancel(id);
+        cancelled.add(id);
+        return mock.cancel(id);
       },
     };
-    await service.schedule('raid.0', NOW + 5 * MIN, 'an old plan', '');
-    startNotifications(createStore(STATE), spy, [raid, source('storage', NOW + 90 * MIN)], {
-      now: () => NOW,
-      prefs: consent(notify),
-      offsetAt: kyiv,
-    });
-    await settle();
-    expect(service.planned()).toEqual([]);
-    expect(cancelled).toEqual(['raid.0', 'raid.1', 'raid.2', 'storage.0', 'storage.1', 'storage.2']);
+    await mock.schedule('net.9', NOW + 5 * MIN, 'an old plan', '');
+    await away(spy, consent(notify), [raid, source('storage', NOW + 90 * MIN)]);
+    expect(mock.planned()).toEqual([]);
+    expect([...cancelled]).toEqual(ids);
   });
 
-  it('«Так» plans at once, switching off cancels at once', async () => {
-    const service = mockNotifications();
+  it('two alerts already shown today: nothing more today, tomorrow is free', async () => {
+    const service = { ...yes(), shown: () => [NOW - 90 * MIN, NOW - 60 * MIN] };
+    const tomorrow = summer('2026-06-12 11:00');
+    await away(service, consent('on'), [raid, source('calendar', tomorrow)]);
+    expect(service.planned().map((p) => p.at)).toEqual([tomorrow]);
+  });
+
+  it('an answer that comes over the hidden page counts: «on» plans, «off» cancels', async () => {
+    const service = yes();
     const prefs = consent('unset');
-    startNotifications(createStore(STATE), service, [raid], { now: () => NOW, prefs, offsetAt: kyiv });
+    await away(service, prefs);
     prefs.set('on');
     await settle();
     expect(service.planned().map((p) => p.id)).toEqual(['raid.0']);
@@ -181,40 +198,34 @@ describe('the player’s consent (`ck.prefs` `notify`)', () => {
     expect(service.planned()).toEqual([]);
   });
 
-  it('planning again changes nothing (idempotent)', async () => {
-    const service = mockNotifications();
-    const plans = startNotifications(createStore(STATE), service, [raid], {
-      now: () => NOW,
-      prefs: consent('on'),
-      offsetAt: kyiv,
-    });
+  it('switched off while an alert is still being sent: nothing is left once it is through', async () => {
+    const mock = yes();
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const service = {
+      ...mock,
+      schedule: async (...a: Parameters<typeof mock.schedule>) => {
+        await gate;
+        await mock.schedule(...a);
+      },
+    };
+    const prefs = consent('on');
+    await away(service, prefs);
+    prefs.set('off');
     await settle();
+    release();
+    await settle();
+    expect(mock.planned()).toEqual([]);
+  });
+
+  it('leaving again changes nothing (idempotent)', async () => {
+    const service = yes();
+    const plans = await away(service, consent('on'));
     const first = service.planned();
-    plans.replan();
-    plans.replan();
+    plans.leave();
+    plans.leave();
     await settle();
     expect(first).toHaveLength(1);
     expect(service.planned()).toEqual(first);
-  });
-
-  it('a service that comes later (the native chunk) gets the plan; one that never comes breaks nothing', async () => {
-    const service = mockNotifications();
-    startNotifications(createStore(STATE), Promise.resolve(service), [raid], {
-      now: () => NOW,
-      prefs: consent('on'),
-      offsetAt: kyiv,
-    });
-    await settle();
-    expect(service.planned()).toHaveLength(1);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const lost = startNotifications(createStore(STATE), Promise.reject(new Error('no chunk')), [raid], {
-      now: () => NOW,
-      prefs: consent('on'),
-    });
-    await settle();
-    expect(warn).toHaveBeenCalledOnce();
-    expect(lost.replan).not.toThrow();
-    warn.mockRestore();
-    lost.stop();
   });
 });

@@ -1,12 +1,10 @@
-// Local notifications (SPEC §9.4, §3.9; ADR 027; plan M3 §0.1 П6, M3-16; M5-18, M6-12). The planner: after a raid
-// starts, a claim, a net set or hauled, a replaced state (a load, an import), a pause or a resume of the page, a language
-// change and a change of the player's consent, it replans every alert source — a list «timers → text» (ui/alerts.ts),
-// only the timers still ahead of `now` — under the rules of `NOTIFY`: quiet hours, at most `perDay` a local day over all
-// sources (`planAlerts`), nothing without consent (`ck.prefs` `notify`). The service is the Capacitor adapter on native
-// (`localNotifications.ts`, a lazy chunk); the production web build has none; dev/test keep the plan in
-// `mockNotifications` (`window.__CK_GAME__.notifications()`, ui/debug/gameDebug.ts).
+// Local notifications (SPEC §9.4, §3.9; ADR 027; plan M3 §0.1 П6, M3-16; M5-18, M6-12). The planner: alerts are for the
+// player who is away. While the page is visible nothing is scheduled; when it is left, every alert source — a list
+// «timers → text» (ui/alerts.ts) — is planned under the rules of `NOTIFY`: quiet hours, at most `perDay` a local day over
+// all sources (`planAlerts`), nothing without consent (`ck.prefs` `notify`) and the system's permission. The service is
+// the Capacitor adapter on native (`localNotifications.ts`, a lazy chunk); the production web build has none; dev/test
+// keep the plan in `mockNotifications` (`window.__CK_GAME__.notifications()`, ui/debug/gameDebug.ts).
 import { NOTIFY, type NotifySource } from '../content/meta-time.ts';
-import type { GameEvent } from '../core/events.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
 import type { Prefs } from './prefs.ts';
@@ -18,9 +16,14 @@ export type NotificationPermission = 'granted' | 'denied' | 'prompt';
  * ids, the inexact scheduling and the Android channel (notifyAdapter.ts).
  */
 export interface NotificationService {
-  /** Plans one notification at `at` (ms); the same id replaces the earlier one. */
+  /**
+   * Plans one notification at `at` (ms); the same id replaces the earlier one. Sent to the system in the caller's own
+   * turn (the app may be gone after it); needs the permission — the planner asks `permission()` first.
+   */
   schedule(id: string, at: number, title: string, body: string): Promise<void>;
   cancel(id: string): Promise<void>;
+  /** Every id that may still be scheduled, an earlier version's too: what the planner cancels. */
+  ids(): readonly string[];
   permission(): Promise<NotificationPermission>;
   /** The system prompt — only from a press of the player's (the card, the Settings switch). */
   requestPermission(): Promise<Exclude<NotificationPermission, 'prompt'>>;
@@ -58,6 +61,7 @@ export function mockNotifications(mode: NotifyMode = 'off'): MockNotifications {
       plan.delete(id);
       return Promise.resolve();
     },
+    ids: () => [...plan.keys()],
     permission: () => Promise.resolve(permission),
     requestPermission: () => {
       permission = mode === 'ask' ? 'granted' : 'denied';
@@ -91,16 +95,6 @@ export function alertSource<A extends { readonly at: number }>(
 ): AlertSource {
   return { id, max, alerts: (state) => timers(state).map((a) => ({ at: a.at, ...text(a, state) })) };
 }
-
-const REPLAN: ReadonlySet<GameEvent['type']> = new Set([
-  'RaidStarted',
-  // M8-06: «Швидше» moves a raid's return.
-  'RaidHurried',
-  'RaidClaimed',
-  'NetsSet',
-  'NetsHauled',
-  'StateReplaced',
-]);
 
 const MIN_MS = 60_000;
 const HOUR_MS = 60 * MIN_MS;
@@ -151,9 +145,10 @@ export function planAlerts(
 }
 
 export interface Notifications {
-  /** Plans again from the current state at `now()` (idempotent): the lifecycle calls it on pause and resume. */
-  readonly replan: () => void;
-  readonly stop: () => void;
+  /** The page was left (hidden): plans every alert, the calls sent before this returns if the last ones have ended. */
+  readonly leave: () => void;
+  /** The page is on screen (also at boot): nothing stays scheduled; the system's permission is read again. */
+  readonly back: () => void;
 }
 
 export interface PlannerOptions {
@@ -167,58 +162,90 @@ export interface PlannerOptions {
 }
 
 /**
- * Plans the notifications of every source of `store` now (the loaded game, at the real `now`: an alert already due is
- * dropped even before the first tick) and after every event in `REPLAN`, a language change or a change of consent. Each
- * plan (`planAlerts`) is scheduled first (the same id replaces the old one), then every other id of the sources is
- * cancelled, so a planned alert is never missing in between. Without consent all are cancelled. Plans run one after
- * another, each from the state of its turn; nothing here can throw into the store's event delivery.
+ * The planner of the page, for its whole life; it does nothing before `leave` or `back`. While the player is away the
+ * plan follows what can still change — a reward or a purchase that arrives over the hidden page, the answer to the
+ * system's prompt. Runs never overlap: a change during one starts one more after it, from the newest state. The
+ * permission is read while the page is on screen, so leaving waits for nothing. A call that fails stops no other, and
+ * nothing here can throw into the store's event delivery.
  */
 export function startNotifications(
-  store: Pick<GameStore, 'getState' | 'onEvents' | 'subscribe'>,
-  service: NotificationService | Promise<NotificationService>,
+  store: Pick<GameStore, 'getState' | 'onEvents'>,
+  service: NotificationService,
   sources: readonly AlertSource[],
   { now, prefs, offsetAt }: PlannerOptions,
 ): Notifications {
-  let queue: Promise<void> = Promise.resolve();
-  let stopped = false;
-  const replan = (): void => {
-    queue = queue
-      .then(async () => {
-        if (stopped) return;
-        const s = await service;
-        const plan =
-          prefs.get().notify === 'on' ? planAlerts(sources, store.getState(), now(), s.shown(), offsetAt) : [];
-        await Promise.all(plan.map((p) => s.schedule(p.id, p.at, p.title, p.body)));
-        const kept = new Set(plan.map((p) => p.id));
-        const ids = sources.flatMap(({ id, max }) => Array.from({ length: max }, (_, n) => `${id}.${String(n)}`));
-        await Promise.all(ids.filter((id) => !kept.has(id)).map((id) => s.cancel(id)));
-      })
+  let away = false;
+  let busy = false;
+  let again = false;
+  let allowed = false;
+  /** `allowed` may be old: read it with the next run. */
+  let stale = true;
+  const readPermission = async (): Promise<void> => {
+    stale = false;
+    allowed = false;
+    try {
+      allowed = (await service.permission()) === 'granted';
+    } catch (error) {
+      stale = true;
+      throw error;
+    }
+  };
+  const run = async (): Promise<void> => {
+    const reading = stale ? readPermission() : null;
+    // Only a plan needs the answer; a cancel must not wait for it.
+    if (away && reading) await reading.catch(() => undefined);
+    const plan =
+      away && allowed && prefs.get().notify === 'on'
+        ? planAlerts(sources, store.getState(), now(), service.shown(), offsetAt)
+        : [];
+    const kept = new Set(plan.map((p) => p.id));
+    const calls = await Promise.allSettled([
+      ...plan.map((p) => service.schedule(p.id, p.at, p.title, p.body)),
+      ...service
+        .ids()
+        .filter((id) => !kept.has(id))
+        .map((id) => service.cancel(id)),
+      reading,
+    ]);
+    for (const c of calls) if (c.status === 'rejected') console.warn('notifications: a call failed', c.reason);
+  };
+  const update = (): void => {
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    void run()
       .catch((error: unknown) => {
-        console.warn('notifications: replanning failed', error);
+        console.warn('notifications: planning failed', error);
+      })
+      .finally(() => {
+        busy = false;
+        if (!again) return;
+        again = false;
+        update();
       });
   };
-  replan();
-  // What the texts and the permission to plan come from: the language and the consent.
-  const basis = (): string => store.getState().settings.lang + prefs.get().notify;
-  let last = basis();
-  const check = (): void => {
-    const next = basis();
-    if (next === last) return;
-    last = next;
-    replan();
-  };
-  const offs = [
-    store.onEvents((events) => {
-      if (events.some((e) => REPLAN.has(e.type))) replan();
-    }),
-    store.subscribe(check),
-    prefs.subscribe(check),
-  ];
+  let consent = prefs.get().notify;
+  prefs.subscribe(() => {
+    const next = prefs.get().notify;
+    if (next === consent) return;
+    consent = next;
+    stale = true;
+    update();
+  });
+  store.onEvents(() => {
+    if (away) update();
+  });
   return {
-    replan,
-    stop: () => {
-      stopped = true;
-      for (const off of offs) off();
+    leave: () => {
+      away = true;
+      update();
+    },
+    back: () => {
+      away = false;
+      stale = true;
+      update();
     },
   };
 }

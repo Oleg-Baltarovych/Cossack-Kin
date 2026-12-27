@@ -151,6 +151,21 @@ describe('«Сповіщати?»', () => {
     expect(card()).not.toBeNull();
   });
 
+  it('stays when a beat comes due under it; the beat follows the answer', () => {
+    const store = mountGame(raided(), phone('ask').service);
+    const first = card();
+    act(() => {
+      store.tick(T0 + 1000);
+    });
+    // A new game's first tick brings «Берег Дніпра».
+    expect(store.getState().story.seen).not.toEqual(raided().story.seen);
+    expect(card()).toBe(first);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Ні' }));
+    expect(card()).toBeNull();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
   it('never without notifications here (the web), nor once answered', () => {
     mountGame(raided(), null);
     expect(card()).toBeNull();

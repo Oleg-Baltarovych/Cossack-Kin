@@ -1,8 +1,8 @@
-// The notification hook (plan M3 §0.1 П6, M3-16; M5-18): after a raid starts, a claim, a net set or hauled, a move, a
-// replaced state, a resume or a language change the platform replans every source («timers → text»): `raidAlerts` →
-// `raid.0…k-1`, `netAlerts` → `net.0…k-1` (the same id replaces), then it cancels the rest, so there is never a moment
-// without the alert. Only future moments are planned. The mock service only remembers the plan; the quiet hours, the
-// daily limit and the consent have their own file (notify-plan.test.ts): here the player agreed and it is midday.
+// The notification planner (ADR 027; plan M3-16, M5-18, M6-12): alerts are for the player who is away. Leaving the page
+// plans every source («timers → text»): `raidAlerts` → `raid.0…k-1`, `netAlerts` → `net.0…k-1`; coming back cancels
+// all. The calls go out in the turn of the leaving; runs never overlap; one failed call stops no other; without the
+// system's permission nothing is planned. The rules of the plan itself and the consent have their own file
+// (notify-plan.test.ts): here the player agreed and it is midday.
 import { describe, expect, it, vi } from 'vitest';
 import { RAIDS } from '../../../src/content/raids.ts';
 import { NETS } from '../../../src/content/villages/velykyi-luh.ts';
@@ -17,10 +17,10 @@ import {
   alertSource,
   mockNotifications,
   startNotifications,
+  type NotificationPermission,
   type NotificationService,
 } from '../../../src/platform/notifications.ts';
 import { moved } from '../core/prestige-states.ts';
-import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 import { applyAds } from '../../../src/core/systems/ads.ts';
 
 const NOW = 1_780_315_800_000;
@@ -57,20 +57,23 @@ const nets = alertSource('net', NETS.maxNets, netAlerts, (a: NetAlert) => ({
   title: `net ${String(a.slot)}`,
   body: '',
 }));
-type Host = Pick<GameStore, 'getState' | 'onEvents' | 'subscribe'>;
+type Host = Pick<GameStore, 'getState' | 'onEvents'>;
 /** The player's consent, and a zone where `NOW` is midday. */
 const AGREED = {
   prefs: { get: () => ({ notify: 'on' as const }), subscribe: () => () => undefined },
   offsetAt: () => 0,
 };
-/** The raids alone (the M3-16 cases). */
+/** The raids alone (the M3-16 cases), the page on screen. */
 const startRaids = (store: Host, service: NotificationService, t: RaidAlertText, now: () => number) =>
   startNotifications(store, service, [raids(t)], { ...AGREED, now });
 
 /** Lets the service's promise chain run. */
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-/** A service that records its calls in order. */
+/** The mock of a phone that said yes. */
+const granted = () => ({ ...mockNotifications(), permission: () => Promise.resolve('granted' as const) });
+
+/** A service that records its calls in order; `raid.0…2` may be scheduled. */
 function recorder(): NotificationService & { calls: string[] } {
   const calls: string[] = [];
   return {
@@ -83,10 +86,21 @@ function recorder(): NotificationService & { calls: string[] } {
       calls.push(`cancel ${id}`);
       return Promise.resolve();
     },
-    permission: () => Promise.resolve('prompt'),
-    requestPermission: () => Promise.resolve('denied'),
+    ids: () => ['raid.0', 'raid.1', 'raid.2'],
+    permission: () => Promise.resolve('granted'),
+    requestPermission: () => Promise.resolve('granted'),
     shown: () => [],
   };
+}
+
+/** Boot on screen, then the player leaves; the plan is made. */
+async function left(store: Host, service: NotificationService, now: () => number, t = text) {
+  const plan = startRaids(store, service, t, now);
+  plan.back();
+  await settle();
+  plan.leave();
+  await settle();
+  return plan;
 }
 
 const clock = (t = NOW) => {
@@ -94,82 +108,90 @@ const clock = (t = NOW) => {
   return c;
 };
 
-describe('raid notifications (M3-16)', () => {
+describe('the plan of the raids', () => {
   it('two raids back within 30 minutes of each other make one entry, at the later return', async () => {
-    const store = createStore(withSlots([IDLE, IDLE, IDLE]));
-    const service = mockNotifications();
-    startRaids(store, service, text, clock().now);
-    store.replace(withSlots([running(NOW + 40 * MIN), running(NOW + 60 * MIN), IDLE]));
-    await settle();
+    const service = granted();
+    const store = createStore(withSlots([running(NOW + 40 * MIN), running(NOW + 60 * MIN), IDLE]));
+    await left(store, service, clock().now);
     expect(service.planned()).toEqual([{ id: 'raid.0', at: NOW + 60 * MIN, title: 'uk back', body: 'squads 2' }]);
   });
 
   it('returns further apart make one entry each, ids raid.<n> in return order', async () => {
-    const store = createStore(withSlots([IDLE, IDLE, IDLE]));
-    const service = mockNotifications();
-    startRaids(store, service, text, clock().now);
-    store.replace(withSlots([running(NOW + 120 * MIN), running(NOW + 30 * MIN), IDLE]));
-    await settle();
+    const service = granted();
+    await left(createStore(withSlots([running(NOW + 120 * MIN), running(NOW + 30 * MIN), IDLE])), service, clock().now);
     expect(service.planned().map((p) => [p.id, p.at])).toEqual([
       ['raid.0', NOW + 30 * MIN],
       ['raid.1', NOW + 120 * MIN],
     ]);
   });
 
-  it('schedules first (the same id replaces), then cancels only the ids left over — never a gap', async () => {
-    const store = createStore(withSlots([running(NOW + 30 * MIN), running(NOW + 120 * MIN), IDLE]));
-    const service = recorder();
-    startRaids(store, service, text, clock().now);
-    await settle();
-    service.calls.length = 0;
-    store.replace(withSlots([running(NOW + 45 * MIN), IDLE, IDLE]));
-    await settle();
-    expect(service.calls).toEqual([`schedule raid.0 ${String(NOW + 45 * MIN)}`, 'cancel raid.1', 'cancel raid.2']);
-  });
-
   it('a squad back but not yet claimed (or due before now) is not planned', async () => {
     const c = clock(NOW + 10 * MIN);
-    const back = (() => {
-      const s = withSlots([running(NOW + 5 * MIN), IDLE, IDLE]);
-      return createStore(s);
-    })();
+    const back = createStore(withSlots([running(NOW + 5 * MIN), IDLE, IDLE]));
     back.tick(c.t); // returned, unclaimed
     expect(back.getState().raids.slots[0]?.kind).toBe('returned');
-    const service = mockNotifications();
-    startRaids(back, service, text, c.now);
-    await settle();
+    const service = granted();
+    await left(back, service, c.now);
     expect(service.planned()).toEqual([]);
-    // A loaded save before its first tick: the slot still says running, but its return is in the past.
-    const stale = mockNotifications();
-    startRaids(createStore(withSlots([running(NOW + 5 * MIN), IDLE, IDLE])), stale, text, c.now);
-    await settle();
+    // The slot still says running, but its return is in the past.
+    const stale = granted();
+    await left(createStore(withSlots([running(NOW + 5 * MIN), IDLE, IDLE])), stale, c.now);
     expect(stale.planned()).toEqual([]);
   });
 
-  it('plans the loaded state at start; a return alone changes nothing; a claim leaves nothing planned', async () => {
-    const store = createStore(withSlots([running(NOW + 5 * MIN), IDLE, IDLE]));
-    const service = mockNotifications();
-    const c = clock();
-    startRaids(store, service, text, c.now);
+  it('is in the player’s language of the moment of leaving', async () => {
+    const store = createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE]));
+    const service = granted();
+    const plan = startRaids(store, service, text, clock().now);
+    plan.back();
     await settle();
-    expect(service.planned()).toHaveLength(1);
-    c.t = NOW + 5 * MIN;
-    store.tick(c.t);
+    store.dispatch({ type: 'setSettings', lang: 'en' }, NOW);
+    plan.leave();
     await settle();
-    expect(service.planned()).toHaveLength(1);
-    expect(store.run((st, at) => applyRaids(st, { type: 'claimRaid', slot: 0 }, at), c.t).map((e) => e.type)).toContain(
-      'RaidClaimed',
-    );
+    expect(service.planned()[0]?.title).toBe('en back');
+  });
+});
+
+describe('only for the player who is away', () => {
+  it('on screen nothing is ever scheduled, and what an earlier session left is cancelled', async () => {
+    const store = createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE]));
+    const service = recorder();
+    startRaids(store, service, text, clock().now).back();
     await settle();
-    expect(service.planned()).toEqual([]);
+    expect(service.calls).toEqual(['cancel raid.0', 'cancel raid.1', 'cancel raid.2']);
+    service.calls.length = 0;
+    store.replace(withSlots([running(NOW + 5 * MIN), IDLE, IDLE]));
+    await settle();
+    expect(service.calls).toEqual([]);
   });
 
-  it('«Швидше» (M8-06) plans the raid again at its new return', async () => {
-    const store = createStore(withSlots([running(NOW + 60 * MIN), IDLE, IDLE]));
-    const service = mockNotifications();
-    const c = clock();
-    startRaids(store, service, text, c.now);
+  it('leaving sends its calls before it returns (the app may be gone after it); coming back cancels all', async () => {
+    const store = createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE]));
+    const service = recorder();
+    const plan = startRaids(store, service, text, clock().now);
+    plan.back();
     await settle();
+    service.calls.length = 0;
+    plan.leave();
+    expect(service.calls).toEqual([`schedule raid.0 ${String(NOW + 30 * MIN)}`, 'cancel raid.1', 'cancel raid.2']);
+    await settle();
+    service.calls.length = 0;
+    plan.back();
+    expect(service.calls).toEqual(['cancel raid.0', 'cancel raid.1', 'cancel raid.2']);
+  });
+
+  it('a page left before it knew the permission asks, then plans', async () => {
+    const service = granted();
+    startRaids(createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE])), service, text, clock().now).leave();
+    await settle();
+    expect(service.planned()).toHaveLength(1);
+  });
+
+  it('«Швидше» granted over the hidden page (the ad’s own screen) moves the alert to the new return', async () => {
+    const store = createStore(withSlots([running(NOW + 60 * MIN), IDLE, IDLE]));
+    const service = granted();
+    const c = clock();
+    await left(store, service, c.now);
     const events = store.run(
       (st, at) =>
         applyAds(st, { type: 'adReward', placement: 'raidHurry', ref: 0, proof: 'rewarded' }, at, { noAds: false }),
@@ -180,84 +202,115 @@ describe('raid notifications (M3-16)', () => {
     await settle();
     expect(service.planned().map((p) => p.at)).toEqual([hurried?.type === 'RaidHurried' ? hurried.returnAt : -1]);
   });
+});
 
-  it('replan() (the lifecycle resume) drops what is due by then', async () => {
-    const store = createStore(withSlots([running(NOW + 5 * MIN), running(NOW + 90 * MIN), IDLE]));
-    const service = mockNotifications();
-    const c = clock();
-    const plan = startRaids(store, service, text, c.now);
-    await settle();
-    expect(service.planned()).toHaveLength(2);
-    c.t = NOW + 10 * MIN;
-    plan.replan();
-    await settle();
-    expect(service.planned().map((p) => [p.id, p.at])).toEqual([['raid.0', NOW + 90 * MIN]]);
+describe('the system’s permission', () => {
+  it.each(['prompt', 'denied'] as const)('«%s»: nothing is scheduled, every id is cancelled', async (permission) => {
+    const service = { ...recorder(), permission: () => Promise.resolve(permission) };
+    await left(createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE])), service, clock().now);
+    expect(service.calls.filter((x) => x.startsWith('schedule'))).toEqual([]);
+    expect(new Set(service.calls)).toEqual(new Set(['cancel raid.0', 'cancel raid.1', 'cancel raid.2']));
   });
 
-  it('a language change replans in the new language; other settings do not', async () => {
-    const store = createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE]));
-    const service = recorder();
-    startRaids(store, service, text, clock().now);
+  it('is read again on every return: taken away, then given back', async () => {
+    let permission: NotificationPermission = 'granted';
+    const service = { ...mockNotifications(), permission: () => Promise.resolve(permission) };
+    const plan = await left(createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE])), service, clock().now);
+    expect(service.planned()).toHaveLength(1);
+    for (const [next, count] of [
+      ['prompt', 0],
+      ['granted', 1],
+    ] as const) {
+      permission = next;
+      plan.back();
+      await settle();
+      plan.leave();
+      await settle();
+      expect(service.planned()).toHaveLength(count);
+    }
+  });
+
+  it('no answer: nothing is scheduled now, and the next leaving asks again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let answers = 0;
+    const service = {
+      ...mockNotifications(),
+      permission: () => (answers++ < 2 ? Promise.reject(new Error('bridge')) : Promise.resolve('granted' as const)),
+    };
+    const plan = await left(createStore(withSlots([running(NOW + 30 * MIN), IDLE, IDLE])), service, clock().now);
+    expect(service.planned()).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    plan.leave();
+    await settle();
+    expect(service.planned()).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
+describe('failures and calls in flight', () => {
+  it('one refused schedule skips neither the other alerts nor the cancels', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const base = recorder();
+    const service: typeof base = {
+      ...base,
+      schedule: (id, at, title, body) =>
+        id === 'raid.0' ? Promise.reject(new Error('plugin')) : base.schedule(id, at, title, body),
+    };
+    const store = createStore(withSlots([running(NOW + 30 * MIN), running(NOW + 120 * MIN), IDLE]));
+    const plan = startRaids(store, service, text, clock().now);
+    plan.back();
     await settle();
     service.calls.length = 0;
-    store.dispatch({ type: 'setSettings', numberFormat: store.getState().settings.numberFormat }, NOW);
-    store.tick(NOW + 1000);
+    plan.leave();
     await settle();
-    expect(service.calls).toEqual([]);
-    const mock = mockNotifications();
-    startRaids(store, mock, text, clock().now);
-    store.dispatch({ type: 'setSettings', lang: 'en' }, NOW + 1000);
-    await settle();
-    expect(mock.planned()[0]?.title).toBe('en back');
+    expect(service.calls).toEqual([`schedule raid.1 ${String(NOW + 120 * MIN)}`, 'cancel raid.2']);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
-  it('a clock set back keeps returnAt: the alert stays at the same moment', async () => {
-    const store = createStore(withSlots([running(NOW + 60 * MIN), IDLE, IDLE]));
-    const service = mockNotifications();
-    const c = clock();
-    const plan = startRaids(store, service, text, c.now);
-    await settle();
-    c.t = NOW - 3 * 3600_000;
-    store.resume(c.t);
-    plan.replan();
-    await settle();
-    expect(service.planned().map((p) => p.at)).toEqual([NOW + 60 * MIN]);
-  });
-
-  it('a throwing text or service never breaks the store’s event delivery', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const store = createStore(withSlots([IDLE, IDLE, IDLE]));
-    const boom: RaidAlertText = () => {
-      throw new Error('boom');
+  it('a return while the plan is still being sent waits for it, then cancels it', async () => {
+    const mock = granted();
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const service = {
+      ...mock,
+      schedule: async (...a: Parameters<typeof mock.schedule>) => {
+        // The first call fails at once: the slow one must still hold the next run.
+        if (a[0] === 'raid.0') throw new Error('plugin');
+        await gate;
+        await mock.schedule(...a);
+      },
     };
-    startRaids(store, mockNotifications(), boom, clock().now);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = createStore(withSlots([running(NOW + 30 * MIN), running(NOW + 120 * MIN), IDLE]));
+    const plan = await left(store, service, clock().now);
+    plan.back();
+    await settle();
+    release();
+    await settle();
+    expect(mock.planned()).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('a throwing text never breaks the store’s event delivery', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = createStore(withSlots([running(NOW + 5 * MIN), IDLE, IDLE]));
+    await left(store, granted(), clock().now, () => {
+      throw new Error('boom');
+    });
     const seen: string[] = [];
     store.onEvents((events) => seen.push(...events.map((e) => e.type)));
     expect(() => {
-      store.replace(withSlots([running(NOW + 5 * MIN), IDLE, IDLE]));
+      store.replace(withSlots([running(NOW + 6 * MIN), IDLE, IDLE]));
     }).not.toThrow();
     expect(seen).toEqual(['StateReplaced']);
-    const failing = { ...recorder(), schedule: () => Promise.reject(new Error('plugin')) };
-    startRaids(store, failing, text, clock().now);
     await settle();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+});
 
-  it('after stop nothing is replanned', async () => {
-    const store = createStore(withSlots([IDLE, IDLE, IDLE]));
-    const service = mockNotifications();
-    const plan = startRaids(store, service, text, clock().now);
-    store.replace(withSlots([running(NOW + 5 * MIN), IDLE, IDLE]));
-    await settle();
-    expect(service.planned()).toHaveLength(1);
-    plan.stop();
-    store.replace(withSlots([IDLE, IDLE, IDLE]));
-    store.dispatch({ type: 'setSettings', lang: 'en' }, NOW);
-    await settle();
-    expect(service.planned()).toHaveLength(1);
-  });
-
+describe('the mock', () => {
   it.each([
     ['off', 'prompt', 'denied'],
     ['ask', 'prompt', 'granted'],
@@ -270,55 +323,21 @@ describe('raid notifications (M3-16)', () => {
   });
 });
 
-describe('net notifications (M5-18): the same planner, another source', () => {
-  /** Land 2 just entered, with its first net set on the 1-h тоня. */
-  function withNet() {
+describe('net alerts (M5-18): the same planner, another source', () => {
+  it('a set net gets one alert at its end, beside the raids', async () => {
     const s = moved(7);
     const r = applyNets(s, { type: 'setNets', slot: 0, tone: 'h1' }, s.time.lastSeen);
-    const slot = netAlerts(r.state)[0];
-    if (!slot) throw new Error('test setup: the net was not set');
-    return { state: r.state, at: slot.at, now: s.time.lastSeen };
-  }
-
-  it('a set net gets one alert at its end, beside the raids; hauling it cancels it', async () => {
-    const { state, at, now } = withNet();
-    const store = createStore(state);
-    const service = recorder();
-    const c = clock(now);
-    startNotifications(store, service, [raids(text), nets], { ...AGREED, now: c.now });
+    const at = netAlerts(r.state)[0]?.at;
+    if (at === undefined) throw new Error('test setup: the net was not set');
+    const service = granted();
+    const c = clock(s.time.lastSeen);
+    const plan = startNotifications(createStore(r.state), service, [raids(text), nets], { ...AGREED, now: c.now });
+    plan.leave();
     await settle();
     // The carried squad on the road keeps its own alert beside the net's.
-    expect(service.calls.filter((x) => x.includes(' raid.'))).toEqual([
-      `schedule raid.0 ${String(raidAlerts(state)[0]?.at)}`,
-      'cancel raid.1',
-      'cancel raid.2',
+    expect(service.planned().find((p) => p.id === 'raid.0')?.at).toBe(raidAlerts(r.state)[0]?.at);
+    expect(service.planned().filter((p) => p.id.startsWith('net.'))).toEqual([
+      { id: 'net.0', at, title: 'net 0', body: '' },
     ]);
-    expect(service.calls.filter((x) => x.includes(' net.'))).toEqual([`schedule net.0 ${String(at)}`, 'cancel net.1']);
-    // Full: no second alert for the same net (the plan drops what is due), and the haul replans.
-    c.t = at;
-    store.tick(at);
-    service.calls.length = 0;
-    expect(store.run((s, n) => applyNets(s, { type: 'haulNets', slot: 0 }, n), at).map((e) => e.type)).toContain(
-      'NetsHauled',
-    );
-    await settle();
-    expect(service.calls.filter((x) => x.startsWith('schedule'))).toEqual([]);
-    expect(service.calls).toContain('cancel net.0');
-  });
-
-  it('setting a net replans (NetsSet) with the text of its source', async () => {
-    const s = moved(7);
-    const store = createStore(s);
-    const service = mockNotifications();
-    startNotifications(store, service, [raids(text), nets], {
-      ...AGREED,
-      now: clock(s.time.lastSeen).now,
-    });
-    await settle();
-    const netPlan = () => service.planned().filter((p) => p.id.startsWith('net.'));
-    expect(netPlan()).toEqual([]);
-    store.run((x, n) => applyNets(x, { type: 'setNets', slot: 0, tone: 'h2' }, n), s.time.lastSeen);
-    await settle();
-    expect(netPlan()).toEqual([{ id: 'net.0', at: netAlerts(store.getState())[0]?.at, title: 'net 0', body: '' }]);
   });
 });

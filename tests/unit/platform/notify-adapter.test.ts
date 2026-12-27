@@ -8,13 +8,26 @@ import {
   notifyAdapter,
   type LocalNotificationsLike,
 } from '../../../src/platform/notifyAdapter.ts';
+import { createInitialState } from '../../../src/core/state.ts';
+import { createStore } from '../../../src/core/store.ts';
+import { startNotifications, type AlertSource } from '../../../src/platform/notifications.ts';
 import { ALERTS } from '../../../src/ui/alerts.ts';
 
 const NOW = Date.UTC(2026, 5, 11, 12);
 const MIN = 60_000;
 type Sent = Parameters<LocalNotificationsLike['schedule']>[0]['notifications'][number];
 
-function phone({ display = 'granted', answer = 'granted', stored = null as string | null } = {}) {
+/** An alert an earlier session left with the system. */
+const sent = (id: number): Sent => ({
+  id,
+  title: '',
+  body: '',
+  channelId: 'village',
+  isExactNotification: false,
+  schedule: { at: new Date(NOW + MIN), allowWhileIdle: true },
+});
+
+function phone({ display = 'granted', answer = 'granted', stored = null as string | null, refuses = false } = {}) {
   const p = {
     now: NOW,
     prompts: 0,
@@ -30,6 +43,7 @@ function phone({ display = 'granted', answer = 'granted', stored = null as strin
   };
   const plugin: LocalNotificationsLike = {
     schedule: ({ notifications }) => {
+      if (refuses) return Promise.reject(new Error('refused'));
       if (display !== 'granted') ask();
       for (const n of notifications) p.pending.set(n.id, n);
       return Promise.resolve();
@@ -115,18 +129,20 @@ describe('scheduling', () => {
     expect(p.pending.size).toBe(1);
   });
 
-  it.each(['prompt', 'prompt-with-rationale', 'denied'])(
-    'permission «%s»: nothing is scheduled and the system never asks on its own',
-    async (display) => {
-      const p = phone({ display });
-      const s = p.start();
-      await s.schedule('raid.0', NOW + MIN, '', '');
-      expect(p.prompts).toBe(0);
-      expect(p.pending.size).toBe(0);
-      p.now = NOW + 2 * MIN;
-      expect(s.shown()).toEqual([]);
-    },
-  );
+  it('the channel and the alert are sent before `schedule` returns, in that order', () => {
+    const p = phone();
+    void p.start().schedule('raid.0', NOW + MIN, '', '');
+    expect([...p.channels.keys()]).toEqual(['village']);
+    expect(p.pending.size).toBe(1);
+  });
+
+  it('a refused alert is reported and never counts as shown', async () => {
+    const p = phone({ refuses: true });
+    const s = p.start();
+    await expect(s.schedule('raid.0', NOW + MIN, '', '')).rejects.toThrow('refused');
+    p.now = NOW + 2 * MIN;
+    expect(s.shown()).toEqual([]);
+  });
 
   it('a time already gone is not sent (the plugin would show it at once)', async () => {
     const p = phone();
@@ -141,6 +157,53 @@ describe('scheduling', () => {
     await s.cancel('raid.0');
     expect(p.pending.size).toBe(0);
     expect(p.cleared).toEqual([1]);
+  });
+});
+
+describe('with the planner', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const soon: AlertSource = {
+    id: 'raid',
+    max: 3,
+    alerts: () => [
+      { at: NOW + MIN, title: '', body: '' },
+      { at: NOW + 60 * MIN, title: '', body: '' },
+    ],
+  };
+  const planner = (p: ReturnType<typeof phone>, service = p.start()) =>
+    startNotifications(createStore(createInitialState({ seed: 1, now: NOW })), service, [soon], {
+      now: () => p.now,
+      prefs: { get: () => ({ notify: 'on' }), subscribe: () => () => undefined },
+      offsetAt: () => 0,
+    });
+
+  it('coming back: what is ahead was cancelled, not shown; what is past keeps its place in the day', async () => {
+    const p = phone();
+    const service = p.start();
+    const plans = planner(p, service);
+    plans.back();
+    await settle();
+    plans.leave();
+    await settle();
+    expect([...p.pending.keys()]).toEqual([1, 2]);
+    p.now = NOW + 2 * MIN;
+    plans.back();
+    await settle();
+    expect(p.pending.size).toBe(0);
+    p.now = NOW + 90 * MIN;
+    expect(service.shown()).toEqual([NOW + MIN]);
+  });
+
+  it('the permission taken away: every id is cancelled, a retired one too, and the log ahead is gone', async () => {
+    const p = phone({ display: 'prompt', stored: JSON.stringify([['net.1', NOW + MIN]]) });
+    p.pending.set(5, sent(5));
+    const service = p.start();
+    const plans = planner(p, service);
+    plans.leave();
+    await settle();
+    expect(p.pending.size).toBe(0);
+    expect(p.prompts).toBe(0);
+    expect(p.stored).toBe('[]');
   });
 });
 

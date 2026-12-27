@@ -42,6 +42,7 @@ import { loadLandStrings } from '../i18n/lands.ts';
 import { AdsContext } from './adsHost.ts';
 import { installAudio } from './audioHost.ts';
 import { loadSavedLang, type Game } from './game.ts';
+import type { Notifier } from './notifier.ts';
 import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useGame.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
@@ -75,7 +76,7 @@ export function App({ game }: { game: Game }) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   // The loop runs while the page is visible; pausing it (hidden, pagehide) saves. The notifications (ADR 027) are planned
-  // again on each pause — «Комора майже повна» counts from the leaving — and each resume, besides the planner's own events.
+  // on that pause and cancelled on the way back; their chunk is asked for at boot, so leaving waits for no import.
   // One pulse per purchase or claim of the player's (UI-04, Q10), while the device pref allows it. Sound (ADR 025): the
   // `audio` chunk loads on the first gesture, if a slider is above 0; it reads the prefs and the store's batches (SFX,
   // M7-10) — one effect with the vibration (fewer start bytes, M7 Δ ≤ 400 B). `game` is made once per page
@@ -102,21 +103,30 @@ export function App({ game }: { game: Game }) {
     const save = (): void => {
       game.saver.save(game.store.getState());
     };
-    const replan = (): void => {
-      game.notifications?.then(
-        (n) => {
-          n.replan();
-        },
-        () => undefined,
-      );
+    let alerts: Notifier | undefined;
+    let step: 'leave' | 'back' | undefined;
+    const notify = (next: typeof step): void => {
+      step = next;
+      if (next) alerts?.[next]();
     };
+    game.notifications?.then(
+      (n) => {
+        alerts = n;
+        notify(step);
+      },
+      (error: unknown) => {
+        console.warn('notifications: not loaded', error);
+      },
+    );
     const stopLoop = driveGame(game.store, {
       now: game.now,
       onPause: () => {
         save();
-        replan();
+        notify('leave');
       },
-      onResume: replan,
+      onResume: () => {
+        notify('back');
+      },
     });
     const stopAutosave = startAutosave(game.store, game.saver);
     return () => {
@@ -234,7 +244,8 @@ export function App({ game }: { game: Game }) {
  * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
  * wait for it, the save notice and the return window close it. The HUD's «Харч» and «Оборона» open the same window
  * with a short explanation (UI-09).
- * «Сповіщати?» (M6-12) comes on its own after every other window, once a raid has come back.
+ * «Сповіщати?» (M6-12) comes on its own after every other window, once a raid has come back; once open it stays — a
+ * beat a tick fires waits for the answer.
  * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card (a Bloom's «До Краю»
  * to «Край», M5-15); a fresh game lights
  * its first purchase's row once, when no window is open (after the welcome scene).
@@ -296,15 +307,18 @@ export function GameUi({
   }, []);
   const mapOpen = mapSlot !== null && !away && !noticeOpen && chest === null;
   const sourcesOpen = sources !== null && !away && !noticeOpen && chest === null && !mapOpen;
-  const beat = shownBeat(queue, away || noticeOpen || mapOpen || sourcesOpen || chest !== null || pageWindowOpen);
-  const busy = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || beat !== null || pageWindowOpen;
+  const busy = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || pageWindowOpen;
   // «Сповіщати?» (M6-12), the last in the queue: once the first raid is back, until the player answers.
   const { notify: notifier } = useContext(TransferHostContext) ?? {};
   const raidBack = useGame(selectRaidBack);
   const { notify } = usePrefs();
   const [asked, setAsked] = useState(false);
-  const asking = !!notifier && notify === 'unset' && raidBack && !asked && !busy && !view;
-  const windowOpen = busy || asking;
+  const [askOpen, setAskOpen] = useState(false);
+  const asking =
+    !!notifier && notify === 'unset' && raidBack && !asked && !busy && !view && (askOpen || queue.waiting.length === 0);
+  if (asking !== askOpen) setAskOpen(asking);
+  const beat = shownBeat(queue, busy || asking);
+  const windowOpen = busy || asking || beat !== null;
   useDialogFocus(windowOpen);
   const closeAsk = useCallback(() => {
     setAsked(true);

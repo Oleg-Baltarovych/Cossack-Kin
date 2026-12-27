@@ -1,11 +1,11 @@
 // The notification sources (platform/notifications.ts, M3-16, M5-18, M6-12): each core timer list with its text in the
 // player's language. «Загін повернувся» reads the start table; «сіть повна» the land table of the nets (`netAlerts` is
 // empty outside such a land, and every way into one waits for its table — i18n/lands.ts). «Щоденна нагорода чекає» is
-// `dailyAlert.ts`'s; «Комора майже повна» counts from the state's last moment, so the planner plans again on every pause.
+// `dailyAlert.ts`'s; «Комора майже повна» counts from the state's last moment, so the plan is made when the page is left.
 import { RAIDS } from '../content/raids.ts';
 import { NETS } from '../content/villages/velykyi-luh.ts';
 import { raidAlerts } from '../core/raid-selectors.ts';
-import { storageAlerts } from '../core/return-selectors.ts';
+import { storageAlerts } from '../core/storage-alert.ts';
 import { netAlerts } from '../core/systems/village-mechanics/nets.ts';
 import { t } from '../i18n/index.ts';
 import { alertSource, type AlertSource } from '../platform/notifications.ts';
