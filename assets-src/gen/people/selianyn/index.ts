@@ -5,7 +5,15 @@
 // M2-17: work, talk, sit and cheer poses from the shared choreography (people/work.ts); the canvas is padded to 32 px
 // so tools and props fit beside the body (the pivot column is unchanged).
 import { compose, contactShadow } from '../../lib/passes.ts';
-import { checkMask, paintDoll, type Mask, type Outfit, type Stamp, PEOPLE_SELECTIVE } from '../../lib/doll.ts';
+import {
+  checkMask,
+  paintDoll,
+  type Mask,
+  type Outfit,
+  type Stamp,
+  type Swatch,
+  PEOPLE_SELECTIVE,
+} from '../../lib/doll.ts';
 import { Plot } from '../../lib/plot.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 import { ARM, ARM_AT, IDLE, KOZAK_GROUND, LEGS, LEGS_AT, MAN_H, MAN_W, WALK, type Pose } from '../kozak/index.ts';
@@ -37,6 +45,11 @@ const HEAD: Mask = [
 ];
 const HEAD_AT = { x: 4, y: 2 } as const;
 
+/** Баранкова шапка (winter, M6-14): a tall sheepskin hat without a brim, dark wool with a lit left side. */
+const FUR_HAT: Mask = ['...Ccggg...', '..CccgGgG..', '..CcgcgGg..'];
+/** Its wool: wood 0–1, the lit rim wood 3. */
+export const FUR: Swatch = { ramp: 'wood', tones: [0, 0, 1, 3] };
+
 /** Свита over the chest (shirt slot = the coat), the shirt collar (accent), the sash (belt), the coat below it. */
 /** A 2-px shirt collar (the night anchor, art-director ART-15) and the front edge of the coat (V) down to the hem. */
 const TORSO: Mask = ['.aAwwwv..', 'WWaAwwwv.', 'WwwwwwVvv', 'WwwwwwVvv', 'WwwwwwVvv', 'RRrrrrrtT', 'WwwwwwVvv'];
@@ -61,7 +74,7 @@ const SIT: Mask = [
 ];
 const SIT_AT = { x: 3, y: 21 } as const;
 
-for (const m of [HEAD, TORSO, SKIRT, SIT]) checkMask(m, 'selianyn');
+for (const m of [HEAD, FUR_HAT, TORSO, SKIRT, SIT]) checkMask(m, 'selianyn');
 
 /** The man's joints for the shared choreography. */
 export const MAN_GEOM: BodyGeom = {
@@ -126,7 +139,7 @@ export const SELIANYN_OUTFITS: Readonly<Record<string, Outfit>> = {
   },
 };
 
-function stamps(pose: Pose): Stamp[] {
+function stamps(pose: Pose, head: Mask): Stamp[] {
   const pick = <T>(list: readonly T[], i: number): T => {
     const v = list[i] ?? list[0];
     if (v === undefined) throw new Error('empty pose table');
@@ -141,13 +154,13 @@ function stamps(pose: Pose): Stamp[] {
     { mask: SKIRT.slice(0, 4), x: SKIRT_AT.x, y: SKIRT_AT.y + b },
     { mask: TORSO.slice(4), x: TORSO_AT.x, y: TORSO_AT.y + 4 + b },
     { mask: TORSO.slice(0, 5), x: TORSO_AT.x, y: TORSO_AT.y + top },
-    { mask: HEAD, x: HEAD_AT.x, y: HEAD_AT.y + top },
+    { mask: head, x: HEAD_AT.x, y: HEAD_AT.y + top },
     { mask: pick(ARM, pose.arm), x: ARM_AT.x, y: ARM_AT.y + top },
   ];
 }
 
 /** A work / talk / sit / cheer frame: lower body by kind, upper body dropped, leaned and lifted; arm by the pose. */
-function workStamps(p: WorkPose): Stamp[] {
+function workStamps(p: WorkPose, head: Mask): Stamp[] {
   const b = p.drop;
   const top = p.drop - p.lift;
   const lx = p.lean;
@@ -167,18 +180,18 @@ function workStamps(p: WorkPose): Stamp[] {
     { mask: TORSO.slice(4), x: TORSO_AT.x + p.hip, y: TORSO_AT.y + 4 + b },
     ...(sit ? lower : []),
     { mask: TORSO.slice(0, 5), x: TORSO_AT.x + lx, y: TORSO_AT.y + top },
-    { mask: HEAD, x: HEAD_AT.x + lx, y: HEAD_AT.y + top },
+    { mask: head, x: HEAD_AT.x + lx, y: HEAD_AT.y + top },
   ];
 }
 
-function paintWork(plot: Plot, tools: Plot, grip: Plot, outfit: Outfit, p: WorkPose): void {
+function paintWork(plot: Plot, tools: Plot, grip: Plot, outfit: Outfit, p: WorkPose, head: Mask): void {
   const top = p.drop - p.lift;
   paintInks(plot, p.props, PAD);
   if (p.far) paintArm(plot, outfit, { x: MAN_GEOM.far.x + p.lean, y: MAN_GEOM.far.y + top }, p.far, true, PAD);
   paintDoll(
     plot,
     outfit,
-    workStamps(p).map((st) => ({ ...st, x: st.x + PAD })),
+    workStamps(p, head).map((st) => ({ ...st, x: st.x + PAD })),
   );
   paintInks(plot, p.propsFront, PAD);
   if (p.near)
@@ -187,7 +200,8 @@ function paintWork(plot: Plot, tools: Plot, grip: Plot, outfit: Outfit, p: WorkP
   paintInks(tools, p.tools, PAD);
 }
 
-const selianyn: SpriteGenerator = {
+/** The peasant in his straw бриль, or in a sheepskin hat (`fur`: the winter sheet's). */
+export const peasant = (fur: boolean): SpriteGenerator => ({
   atlas: 'people',
   id: 'selianyn',
   size: { w: W, h: MAN_H },
@@ -196,15 +210,17 @@ const selianyn: SpriteGenerator = {
   layers: ['shadow'],
   anchor: { x: 0.5, y: (KOZAK_GROUND + 1) / MAN_H },
   generate(_rng, { variant, anim, frame, buffer, layers, rampSize }) {
-    const outfit = SELIANYN_OUTFITS[variant ?? 'a'];
-    if (!outfit) throw new Error(`selianyn: no outfit ${String(variant)}`);
+    const own = SELIANYN_OUTFITS[variant ?? 'a'];
+    if (!own) throw new Error(`selianyn: no outfit ${String(variant)}`);
+    const outfit = fur ? { ...own, hat: FUR } : own;
+    const head = fur ? [...FUR_HAT, ...HEAD.slice(FUR_HAT.length)] : HEAD;
     const plot = new Plot();
     const tools = new Plot();
     const grip = new Plot();
     let span: readonly [number, number] = MAN_GEOM.shadow;
     if (isWorkAnim(anim)) {
       const p = workPose(anim, frame, MAN_GEOM, MAN_TOOLS, 'man');
-      paintWork(plot, tools, grip, outfit, p);
+      paintWork(plot, tools, grip, outfit, p, head);
       span = p.shadow;
     } else {
       const pose = (anim === 'walk' ? WALK : IDLE)[frame];
@@ -212,7 +228,7 @@ const selianyn: SpriteGenerator = {
       paintDoll(
         plot,
         outfit,
-        stamps(pose).map((st) => ({ ...st, x: st.x + PAD })),
+        stamps(pose, head).map((st) => ({ ...st, x: st.x + PAD })),
       );
     }
     // Tools over the body without an outline (1 px stays 1 px); the gripping hand is painted again over its tool.
@@ -225,6 +241,6 @@ const selianyn: SpriteGenerator = {
     const shadow = layers.shadow;
     if (shadow) contactShadow(shadow, { x0: span[0] + PAD, x1: span[1] + PAD, groundY: KOZAK_GROUND, height: 3 });
   },
-};
+});
 
-export default selianyn;
+export default peasant(false);

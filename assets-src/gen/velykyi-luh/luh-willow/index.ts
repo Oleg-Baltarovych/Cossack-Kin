@@ -72,7 +72,7 @@ function shoot(i: number): { x0: number; y0: number; x1: number; y1: number } {
   };
 }
 
-function crownPlot(p: Plot): void {
+function crownPlot(p: Plot, bare: boolean): void {
   const light = (x: number, y: number): number => {
     const u = (x - CX) / 24;
     const v = (y - 18) / 20;
@@ -89,7 +89,7 @@ function crownPlot(p: Plot): void {
       stems.set(x, y, 'reed', light(x, y) > 0 ? 1 : 0);
       // Leaf clusters on the upper two thirds, every 3 rows (M5-14 review: a denser, greener crown): a 3×2 (or 2×2)
       // clump hugging the stem: the lit leaves fresh green (grass 4) over the land's сизий reed 1/2, bare stems between.
-      if (k > len / 3 && (k + i) % 3 === 0) {
+      if (!bare && k > len / 3 && (k + i) % 3 === 0) {
         const w = hashAt(i, k, 'luh-willow:leaf') < 0.35 ? 2 : 3;
         for (let dy = 0; dy < 2; dy++) {
           for (let dx = 0; dx < w; dx++) {
@@ -122,7 +122,8 @@ function crownPlot(p: Plot): void {
   }
 }
 
-const luhWillow: SpriteGenerator = {
+/** The pollard willow; `bare` = the winter one (atlas `velykyi-luh-winter`): the same broom of shoots, no leaves. */
+export const pollardWillow = (bare: boolean): SpriteGenerator => ({
   atlas: 'velykyi-luh',
   id: 'luh-willow',
   size: { w: W, h: H },
@@ -134,7 +135,7 @@ const luhWillow: SpriteGenerator = {
     const wood = new Plot();
     trunkAndHead(wood);
     const fan = new Plot();
-    crownPlot(fan);
+    crownPlot(fan, bare);
     // The fan leans from the head up: nothing near the head, half the shift in the middle, the whole shift on top.
     const profile = (s: number, _x: number, y: number): number => (y >= HEAD - 4 ? 0 : lean(s, y < 18 ? 1 : 0.5));
     // Trunk and head with the outer outline; the fan in a second pass without one — an outline around 1-px stems
@@ -154,6 +155,6 @@ const luhWillow: SpriteGenerator = {
       castShadow(layers.shadow, { x0: CX, x1: CX + 22, groundY: LUH_WILLOW_GROUND, reach: 12, depth: 6 });
     }
   },
-};
+});
 
-export default luhWillow;
+export default pollardWillow(false);

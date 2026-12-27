@@ -13,6 +13,7 @@ import { Plot } from '../../lib/plot.ts';
 import { composeOutlined, logHive, shelter } from '../../lib/recipes-farm.ts';
 import { hashAt } from '../../lib/recipes-luh.ts';
 import { crown } from '../../lib/recipes-plants.ts';
+import { bareLimbs } from '../../lib/recipes-season.ts';
 import { seededRng } from '../../lib/rng.ts';
 import { barrel } from '../../lib/recipes-suburb.ts';
 import { wattle } from '../../lib/recipes.ts';
@@ -130,7 +131,7 @@ export function bortBoards(variant: string): readonly { readonly dx: number; rea
  * on the trunk's front: a 3×6 plank (wood 4) in a 1-px dark frame (wood 0), the slit (ink 1) on its second row from
  * the bottom.
  */
-function oak(trunks: Plot, leaves: Plot, cx: number, ground: number, tree: Tree, key: string): void {
+function oak(trunks: Plot, leaves: Plot, cx: number, ground: number, tree: Tree, key: string, bare: boolean): void {
   const [, h, w, r] = tree;
   const top = ground - h;
   const leanAt = leaner(key, ground, h);
@@ -156,18 +157,34 @@ function oak(trunks: Plot, leaves: Plot, cx: number, ground: number, tree: Tree,
   }
   // The crown: a big middle puff, two shoulders, a top; its foot hangs a few rows over the trunk's top.
   const cy = top - r + 4;
-  crown(
-    leaves,
-    [
-      [tx, cy, r],
-      [tx - r + 2, cy + 3, Math.round(r * 0.7)],
-      [tx + r - 2, cy + 3, Math.round(r * 0.75)],
-      [tx - 3, cy - Math.round(r * 0.6), Math.round(r * 0.65)],
-      [tx + 5, cy - Math.round(r * 0.45), Math.round(r * 0.6)],
-    ],
-    seededRng(`${key}:crown`),
-    'oak',
-  );
+  if (bare) {
+    // Winter (M6-14): limbs in the crown's place, reaching about as far.
+    const reach = Math.round(r * 0.62);
+    bareLimbs(
+      leaves,
+      [
+        { x: tx, y: top + 1, heading: 5, length: reach, width: 3, forks: 2 },
+        { x: tx - 3, y: top, heading: 2, length: reach, width: 3, forks: 2 },
+        { x: tx + 2, y: top, heading: 9, length: reach, width: 3, forks: 2 },
+        { x: tx - 2, y: top + 3, heading: 1, length: reach - 1, width: 2, forks: 1 },
+        { x: tx + 3, y: top + 3, heading: 10, length: reach - 1, width: 2, forks: 1 },
+      ],
+      key,
+    );
+  } else {
+    crown(
+      leaves,
+      [
+        [tx, cy, r],
+        [tx - r + 2, cy + 3, Math.round(r * 0.7)],
+        [tx + r - 2, cy + 3, Math.round(r * 0.75)],
+        [tx - 3, cy - Math.round(r * 0.6), Math.round(r * 0.65)],
+        [tx + 5, cy - Math.round(r * 0.45), Math.round(r * 0.6)],
+      ],
+      seededRng(`${key}:crown`),
+      'oak',
+    );
+  }
   // The board: 3 × 6 inside a 1-px frame, two thirds up the trunk.
   const b = boardAt(cx, ground, tree, key);
   for (let r2 = -1; r2 <= 6; r2++) {
@@ -213,7 +230,8 @@ function giltCross(p: Plot, x: number, ground: number): void {
   p.set(x + 1, top + 5, 'gold', 3);
 }
 
-const bort: SpriteGenerator = {
+/** The grove; `bare` = the winter one (atlas `velykyi-luh-winter`): limbs for crowns, no grass at the feet. */
+export const bortGrove = (bare: boolean): SpriteGenerator => ({
   atlas: 'velykyi-luh',
   id: 'bort',
   size: { w: W, h: H },
@@ -237,7 +255,7 @@ const bort: SpriteGenerator = {
     const trunks = new Plot();
     const leaves = new Plot();
     t.trees.forEach((tree, i) => {
-      oak(trunks, leaves, cx + tree[0], g, tree, `${key}:${String(i)}`);
+      oak(trunks, leaves, cx + tree[0], g, tree, `${key}:${String(i)}`, bare);
     });
     const first = t.trees[0];
     if (t.cross !== undefined && first) {
@@ -256,7 +274,7 @@ const bort: SpriteGenerator = {
       for (const lx of [-4, 4]) for (let k = 0; k < 3; k++) front.set(cx + t.bench + lx, g - k, 'wood', 1);
     }
     if (t.tub !== undefined) barrel(front, cx + t.tub, g, 8);
-    for (const [dx, , w] of t.trees) {
+    for (const [dx, , w] of bare ? [] : t.trees) {
       tuft(front, cx + dx - Math.floor(w / 2) - 4, g, `${key}:tuft:${String(dx)}`);
       tuft(front, cx + dx + Math.ceil(w / 2) + 3, g, `${key}:tuft2:${String(dx)}`);
     }
@@ -264,13 +282,14 @@ const bort: SpriteGenerator = {
       buffer,
       [back.part(1, 1), trunks.part(2, 2), leaves.part(4, 4), front.part(3, 3), gilt.part(5, 5)],
       rampSize,
-      { drop: 1, outlineParts: [1, 2, 3, 4] },
+      // Bare limbs go without an outline: it would close 1-px twigs into bars.
+      { drop: 1, outlineParts: bare ? [1, 2, 3] : [1, 2, 3, 4] },
     );
     if (!layers.shadow) return;
     for (const [dx, , , r] of t.trees) {
-      castShadow(layers.shadow, { x0: cx + dx, x1: cx + dx + r, groundY: g, reach: 16, depth: 5 });
+      castShadow(layers.shadow, { x0: cx + dx, x1: cx + dx + (bare ? 5 : r), groundY: g, reach: 16, depth: 5 });
     }
   },
-};
+});
 
-export default bort;
+export default bortGrove(false);
