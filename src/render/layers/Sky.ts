@@ -101,7 +101,7 @@ export function createSkyLayer(): WorldLayer {
         const density = starDensity(cycle) * sky.mix.clear;
         const step = density > 0 ? Math.floor(frame.ambient * STARS.hz) : 0;
         const bow = Math.ceil(sky.rainbow * BAYER_STEPS) / BAYER_STEPS;
-        const stage = flashStage(sky.flash);
+        const stage = flashStage(sky.flash, cycle);
         const key = `${String(lutBucket(frame.minutes))}:${cycle.keyA}:${cycle.keyB}`;
         const show = [key, step, bounds.clear, bounds.rain, stage, bow].join(':');
         // The lightning's skies are painted as the storm comes, not in the frame of its first strike.

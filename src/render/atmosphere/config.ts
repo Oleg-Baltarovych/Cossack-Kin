@@ -1075,13 +1075,14 @@ export const STORM = {
 /**
  * The flash. The sky goes through flat stages (atmosphere/flashSky.ts): over level `lit` the rain's own sky of noon,
  * `sky` steps lighter on its chain (the clouds light up from inside); over `noon` that sky as it is; then the key's own a
- * step up. At level 1 the land takes `grade` of the rain's day key lifted `lift` toward a cold white. The far planes keep
+ * step up, but not over the `bright` keys, whose own sky is noon's already. At level 1 the land takes `grade` of the rain's day key lifted `lift` toward a cold white. The far planes keep
  * the key's colours: silhouettes. From level `wet` the puddles mirror the lit sky (`puddle`).
  */
 export const FLASH = {
   sky: 1,
   lit: 0.66,
   noon: 0.33,
+  bright: new Set<SkyKeyId>(['morning', 'day']),
   wet: 0.5,
   puddle: ['stone', 6],
   grade: 0.7,

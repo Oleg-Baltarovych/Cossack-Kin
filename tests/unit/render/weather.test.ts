@@ -11,7 +11,7 @@ import {
   WEATHER_SHIFT,
   WIND_STRENGTH,
 } from '../../../src/render/atmosphere/config.ts';
-import { dayCycle } from '../../../src/render/atmosphere/dayCycle.ts';
+import { dayCycle, type DayCycle } from '../../../src/render/atmosphere/dayCycle.ts';
 import { flashStage, paintFlash, paintStormSkies } from '../../../src/render/atmosphere/flashSky.ts';
 import { composeLut, flashLut, type Luts } from '../../../src/render/atmosphere/grading.ts';
 import { paintRainbow, rainbowArc } from '../../../src/render/atmosphere/rainbow.ts';
@@ -238,13 +238,13 @@ describe('the sky under lightning', () => {
   const skies = paintStormSkies(W, H);
   const night = { ...dayCycle(0), keyA: 'night', keyB: 'night', t: 0 } as const;
   /** The night's rain sky with a flash of `level` over it, beside the sky before it. */
-  const flashed = (level: number): { from: Uint32Array; out: Uint32Array } => {
+  const flashed = (level: number, cycle: DayCycle = night): { from: Uint32Array; out: Uint32Array } => {
     const px = new Uint8Array(W * H * 4);
-    paintSkyBase(px, new Float32Array(W * H), W, H, night, 'rain');
+    paintSkyBase(px, new Float32Array(W * H), W, H, cycle, 'rain');
     const out = new Uint32Array(px.buffer);
     const from = out.slice();
-    const stage = flashStage(level);
-    if (stage) paintFlash(out, stage, skies, night);
+    const stage = flashStage(level, cycle);
+    if (stage) paintFlash(out, stage, skies, cycle);
     return { from, out };
   };
   /** How many colours each colour of `from` became. */
@@ -253,11 +253,17 @@ describe('the sky under lightning', () => {
     from.forEach((c, i) => to.set(c, (to.get(c) ?? new Set()).add(out[i] ?? 0)));
     return Math.max(...[...to.values()].map((s) => s.size));
   };
+  /** The px's lightness (Rec. 709, near enough linear). */
+  const luminance = (px: Uint32Array): number[] =>
+    [...px].map((c) => {
+      const [r = 0, g = 0, b = 0] = [c, c >>> 8, c >>> 16].map((v) => ((v & 0xff) / 255) ** 2.2);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    });
   const rgbOf = (px: Uint32Array): number[] =>
     [...new Set(px)].map((c) => ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff));
 
   it('falls through three flat stages, each strike from its brightest', () => {
-    expect([1, 0.7, 0.6, 0.4, 0.3, 0.01, 0].map(flashStage)).toEqual([
+    expect([1, 0.7, 0.6, 0.4, 0.3, 0.01, 0].map((level) => flashStage(level, night))).toEqual([
       'lit',
       'lit',
       'noon',
@@ -266,6 +272,15 @@ describe('the sky under lightning', () => {
       'step',
       null,
     ]);
+  });
+
+  it('at any hour the sky only darkens as a flash falls: a rise would be one flash more (WCAG 2.3.1)', () => {
+    const light = (px: Uint32Array): number => luminance(px).reduce((a, v) => a + v, 0) / px.length;
+    for (let minute = 0; minute < 1440; minute += 20) {
+      const stages = [1, 0.5, 0.2, 0].map((level) => light(flashed(level, dayCycle(minute)).out));
+      expect(stages, `minute ${String(minute)}`).toEqual([...stages].sort((a, b) => b - a));
+      expect(stages[0]).toBeGreaterThan((stages[3] ?? 0) * 1.1);
+    }
   });
 
   it('a middle level is one whole sky, not a mesh of two', () => {

@@ -7,10 +7,16 @@ import { paintSkyBase, prepared } from './skyPaint.ts';
 /** `lit`: the clouds lit from inside; `noon`: the rain sky of noon; `step`: the key's own rain sky a step up. */
 export type FlashStage = 'lit' | 'noon' | 'step';
 
-/** The stage of a flash's level, or null without a flash. */
-export function flashStage(level: number): FlashStage | null {
+/**
+ * The stage of a flash's level over the sky of `cycle`, or null: the key's own. The light only ever falls through a flash
+ * — a stage lighter than the one before it would be one flash more in the second (WCAG 2.3.1). So the keys as light as noon
+ * (`FLASH.bright`) go without `step`.
+ */
+export function flashStage(level: number, { keyA, keyB, t }: DayCycle): FlashStage | null {
   if (level <= 0) return null;
-  return level > FLASH.lit ? 'lit' : level > FLASH.noon ? 'noon' : 'step';
+  if (level > FLASH.lit) return 'lit';
+  if (level > FLASH.noon) return 'noon';
+  return FLASH.bright.has(keyA) || (t > 0 && FLASH.bright.has(keyB)) ? null : 'step';
 }
 
 /** The skies of a storm that no key has: painted once, as it comes. */
