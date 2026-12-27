@@ -66,7 +66,7 @@ function createCut(viewW: number, rows: number) {
   });
   const texture = new Texture({ source });
   const container = new Container({ label: 'clouds-cut' });
-  for (let y = 0; y < rows; y += CUT_ROWS) {
+  for (let y = -CUT_ROWS; y < rows; y += CUT_ROWS) {
     const strip = new Sprite({ texture, roundPixels: true, blendMode: 'erase' });
     strip.y = y;
     container.addChild(strip);
@@ -126,7 +126,7 @@ export function createCloudsLayer(frame: (name: string) => Texture): WorldLayer 
     return {
       resize,
       dispose: dropCut,
-      update: ({ ambient: seconds, cycle, camX, sky }) => {
+      update: ({ ambient: seconds, cycle, camX, sky, skyY }) => {
         // No discrete clouds in fog or rain (ART-17): the overcast / murky sky carries itself — fair-weather cumulus
         // on a rain sky read as pasted on, and half-alpha clouds came out brighter than the ungraded fog sky.
         const { clear } = ditherBounds(sky.mix);
@@ -139,6 +139,8 @@ export function createCloudsLayer(frame: (name: string) => Texture): WorldLayer 
           }
           cut.set(clear);
           cut.container.x = -layerOffset(camX, PARALLAX);
+          // The closer level moves the sky down (`skyY`), its grid with it: the strips repeat every CUT_ROWS.
+          cut.container.y = skyY % CUT_ROWS;
         }
         const look = cloudLook(cycle);
         for (const { cloud, body, rim, alpha } of sprites) {
