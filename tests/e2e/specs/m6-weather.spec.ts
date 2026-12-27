@@ -115,7 +115,11 @@ test.describe('M6-13 live weather @weather', () => {
     }
     expect(changing).toBeGreaterThan(5);
     await step(page, 500);
-    expect((await within(page, 'settled')).sky.mix.rain).toBe(1);
+    const settled = await within(page, 'settled');
+    expect(settled.sky.mix.rain).toBe(1);
+    // Nothing of the change stays behind: it draws as a world opened in rain does.
+    await gotoReadyPaused(page, '/?seed=1&weather=rain&noswatch&zone=suburb&time=23:00&state=showcase');
+    expect(settled.drawCalls).toBe((await within(page, 'opened in rain')).drawCalls);
   });
 
   test('a running game opened in rain has it on the first frame: nothing fades in', async ({ page }) => {
