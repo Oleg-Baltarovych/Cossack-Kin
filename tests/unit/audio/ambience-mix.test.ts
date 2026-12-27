@@ -123,6 +123,13 @@ describe('ambienceMix (the table)', () => {
     expect(ambienceMix(scene({ zone: 'sich' })).water).toBe(0);
   });
 
+  // M6-13: winter's rain is drawn as snow, which falls without a sound; the birds still shelter from it.
+  it('snow makes no sound of rain and hushes the birds as the rain does', () => {
+    const snow = ambienceMix(scene({ weather: 'snow' }));
+    expect(snow.rain).toBe(0);
+    expect(snow.birds).toBe(ambienceMix(scene({ weather: 'rain' })).birds);
+  });
+
   it('rain only with rain weather (clear and fog: none)', () => {
     expect(ambienceMix(scene({ weather: 'rain' })).rain).toBeGreaterThan(0);
     expect(ambienceMix(scene({ weather: 'clear' })).rain).toBe(0);
