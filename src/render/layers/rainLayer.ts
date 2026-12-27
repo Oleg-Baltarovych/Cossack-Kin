@@ -6,7 +6,7 @@
 import { BufferImageSource, Container, Sprite, Texture } from 'pixi.js';
 import type { WorldLayout } from '../../content/villages/khortytsia.layout.ts';
 import { layerOffset } from '../camera.ts';
-import { RAIN, RAIN_LOOKS, WET, type SkyKeyId } from '../atmosphere/config.ts';
+import { FLASH, RAIN, RAIN_LOOKS, WET, type SkyKeyId } from '../atmosphere/config.ts';
 import type { DayCycle } from '../atmosphere/dayCycle.ts';
 import { paintStreakTile, splashes, streakOffset } from '../atmosphere/rain.ts';
 import { claimParticles } from '../fx/registry.ts';
@@ -61,8 +61,11 @@ const dominant = (cycle: DayCycle): SkyKeyId => (cycle.t < 0.5 ? cycle.keyA : cy
 export interface Rain {
   readonly container: Container;
   resize(size: LayerSize): void;
-  /** `level` 0…1: how much of the rain falls (M6-13 `fallLevel`); 0 hides it and frees its particle claim. */
-  update(seconds: number, cycle: DayCycle, camX: number, level: number): void;
+  /**
+   * `level` 0…1: how much of the rain falls (M6-13 `fallLevel`); 0 hides it and frees its particle claim. `flash` 0…1:
+   * the lightning, which the puddles mirror (the drops stay dark against it).
+   */
+  update(seconds: number, cycle: DayCycle, camX: number, level: number, flash: number): void;
   /** Tier budget (ART-18): splashes shown (0 under «менше руху») and whether the far streak layer draws. */
   setBudget(splashes: number, far: boolean): void;
   dispose(): void;
@@ -154,7 +157,7 @@ export function createRain(layout: WorldLayout): Rain {
         wetStrip(end, horizon + r, worldW - end, 1);
       }
     },
-    update: (seconds, cycle, camX, level) => {
+    update: (seconds, cycle, camX, level, flash) => {
       container.visible = level > 0;
       claim.set(level > 0 ? splashLimit : 0);
       if (!size || level <= 0) return;
@@ -164,7 +167,7 @@ export function createRain(layout: WorldLayout): Rain {
       puddleLayer.alpha = level;
       const offset = layerOffset(camX, 1);
       wet.x = offset;
-      const puddle = rampColor(...look.puddle);
+      const puddle = rampColor(...(flash >= FLASH.wet ? FLASH.puddle : look.puddle));
       const ripple = rampColor(...look.ripple);
       for (const { p, sprite } of puddles) {
         sprite.tint = puddle;

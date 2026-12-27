@@ -127,10 +127,16 @@ export function flashLut(day: Uint8Array): Uint8Array {
   return day.map((v, i) => Math.round(v + ((to[i % 4] ?? v) - v) * FLASH.lift));
 }
 
+/** What a blend reads: both sets, the lightning's LUT (`flashLut(rain.day)`) and a buffer of its own to work in. */
+export interface GradeParts extends Pick<Luts, 'clear' | 'rain'> {
+  readonly lightning: Uint8Array;
+  readonly scratch: Uint8Array;
+}
+
 /** Writes the world grade's LUT: the keys of the clear set, of the rain set, or both sets by `overcast`, then the flash. */
 export function composeLut(
   out: Uint8Array,
-  { clear, rain }: Pick<Luts, 'clear' | 'rain'>,
+  { clear, rain, lightning, scratch }: GradeParts,
   cycle: DayCycle,
   overcast: number,
   flash = 0,
@@ -141,15 +147,15 @@ export function composeLut(
   if (overcast < 1) set(clear, cycle, out);
   if (overcast >= 1) set(rain, gradeCycle(cycle, 'rain'), out);
   else if (overcast > 0) {
-    const wet = new Uint8Array(out.length);
-    set(rain, gradeCycle(cycle, 'rain'), wet);
-    blendLuts(out, wet, overcast, out);
+    set(rain, gradeCycle(cycle, 'rain'), scratch);
+    blendLuts(out, scratch, overcast, out);
   }
-  if (flash > 0) blendLuts(out, flashLut(rain.day), flash * FLASH.grade, out);
+  if (flash > 0) blendLuts(out, lightning, flash * FLASH.grade, out);
 }
 
 export function createGrading({ clear, rain, fire }: Luts): Grading {
   const data = new Uint8Array(LUT_BYTES);
+  const parts: GradeParts = { clear, rain, lightning: flashLut(rain.day), scratch: new Uint8Array(LUT_BYTES) };
   const source = lutSource(data);
   const fireSource = lutSource(new Uint8Array(fire));
   // Linear sampling between the 16 lattice steps (set by the filter on both LUTs).
@@ -166,7 +172,7 @@ export function createGrading({ clear, rain, fire }: Luts): Grading {
       const key = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}:${String(wet)}:${String(flash)}`;
       if (key === lastKey) return;
       lastKey = key;
-      composeLut(data, { clear, rain }, cycle, wet, flash);
+      composeLut(data, parts, cycle, wet, flash);
       source.update();
     },
     destroy() {

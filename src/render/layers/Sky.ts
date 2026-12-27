@@ -9,12 +9,11 @@
 import { BufferImageSource, Sprite, Texture } from 'pixi.js';
 import { createCosmeticRng } from '../clock.ts';
 import { lutBucket } from '../atmosphere/grading.ts';
-import { dayCycle } from '../atmosphere/dayCycle.ts';
+import { flashStage, paintFlash, paintStormSkies, type StormSkies } from '../atmosphere/flashSky.ts';
 import { paintRainbow } from '../atmosphere/rainbow.ts';
-import { makeStars, paintSkyBase, paintStars, starDensity, weatherLook, type Star } from '../atmosphere/skyPaint.ts';
-import { FLASH, SOLAR_NOON, STARS } from '../atmosphere/config.ts';
-import { rampColor } from '../palette.ts';
-import { dissolve, dissolveAt, ditherBounds, ditherShows, type DitherBounds } from '../atmosphere/weather.ts';
+import { makeStars, paintSkyBase, paintStars, starDensity, type Star } from '../atmosphere/skyPaint.ts';
+import { STARS } from '../atmosphere/config.ts';
+import { dissolve, ditherBounds, ditherShows, type DitherBounds } from '../atmosphere/weather.ts';
 import { WEATHERS, type Weather } from '../settings.ts';
 import { contentWidth, createLayer, type LayerFrame, type WorldLayer } from './Layer.ts';
 
@@ -36,8 +35,8 @@ interface Band {
   readonly h: number;
   readonly pixels: Uint8Array;
   readonly paintings: Map<Weather, Painting>;
-  /** The sky of the lightning, painted with the first storm. */
-  lit: Uint32Array | null;
+  /** The skies of the lightning, painted with the first storm. */
+  storm: StormSkies | null;
   readonly stars: readonly Star[];
   readonly source: BufferImageSource;
   readonly texture: Texture;
@@ -48,27 +47,6 @@ const newPainting = (w: number, h: number): Painting => ({
   base: new Uint8Array(w * h * 4),
   light: new Float32Array(w * h),
 });
-
-/** The lightning's sky: the rain's sky of noon, every step of its chain FLASH.sky steps lighter. */
-function paintLitSky(w: number, h: number): Uint32Array {
-  const { base, light } = newPainting(w, h);
-  paintSkyBase(base, light, w, h, dayCycle(SOLAR_NOON), 'rain');
-  const chain = weatherLook('day', 'rain').chain.map(([ramp, index]) => rampColor(ramp, index));
-  const lit = new Map(chain.map((c, i) => [c, chain[Math.min(i + FLASH.sky, chain.length - 1)] ?? c]));
-  for (let i = 0; i < base.length; i += 4) {
-    const c = ((base[i] ?? 0) << 16) | ((base[i + 1] ?? 0) << 8) | (base[i + 2] ?? 0);
-    const to = lit.get(c) ?? c;
-    base[i] = (to >> 16) & 0xff;
-    base[i + 1] = (to >> 8) & 0xff;
-    base[i + 2] = to & 0xff;
-  }
-  return new Uint32Array(base.buffer);
-}
-
-/** Lays the lit sky over `out` on a share of its px. */
-function light(out: Uint32Array, lit: Uint32Array, w: number, share: number): void {
-  for (let i = 0; i < out.length; i++) if (dissolveAt(i % w, Math.floor(i / w)) < share) out[i] = lit[i] ?? 0;
-}
 
 export function createSkyLayer(): WorldLayer {
   return createLayer('sky', PARALLAX, (container) => {
@@ -107,7 +85,7 @@ export function createSkyLayer(): WorldLayer {
           h,
           pixels,
           paintings: new Map(),
-          lit: null,
+          storm: null,
           stars: makeStars(w, h, createCosmeticRng(STAR_SEED)),
           source,
           texture,
@@ -123,10 +101,11 @@ export function createSkyLayer(): WorldLayer {
         const density = starDensity(cycle) * sky.mix.clear;
         const step = density > 0 ? Math.floor(frame.ambient * STARS.hz) : 0;
         const bow = Math.ceil(sky.rainbow * BAYER_STEPS) / BAYER_STEPS;
+        const stage = flashStage(sky.flash);
         const key = `${String(lutBucket(frame.minutes))}:${cycle.keyA}:${cycle.keyB}`;
-        const show = [key, step, bounds.clear, bounds.rain, sky.flash, bow].join(':');
-        // The lit sky is painted as the storm comes, not in the frame of its first strike.
-        if (sky.thunder && !band.lit && frame.mayPaint()) band.lit = paintLitSky(w, h);
+        const show = [key, step, bounds.clear, bounds.rain, stage, bow].join(':');
+        // The lightning's skies are painted as the storm comes, not in the frame of its first strike.
+        if (sky.thunder && !band.storm && frame.mayPaint()) band.storm = paintStormSkies(w, h);
         if (show === shownKey) return;
         const incoming = WEATHERS.some((w) => ditherShows(bounds, w) && !paintings.has(w));
         if (incoming && paintings.size > 0 && !frame.mayPaint()) return;
@@ -150,7 +129,7 @@ export function createSkyLayer(): WorldLayer {
         const clear = paintings.get('clear');
         if (clear) paintStars(pixels, clear.light, w, h, band.stars, density, frame.ambient);
         if (bow > 0) paintRainbow(pixels, w, h, cycle.sun, bow);
-        if (sky.flash > 0 && band.lit) light(out, band.lit, w, sky.flash);
+        if (stage && band.storm) paintFlash(out, stage, band.storm, cycle);
         band.source.update();
       },
       dispose: freeBand,

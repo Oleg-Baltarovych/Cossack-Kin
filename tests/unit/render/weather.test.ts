@@ -12,8 +12,10 @@ import {
   WIND_STRENGTH,
 } from '../../../src/render/atmosphere/config.ts';
 import { dayCycle } from '../../../src/render/atmosphere/dayCycle.ts';
-import { composeLut, type Luts } from '../../../src/render/atmosphere/grading.ts';
+import { flashStage, paintFlash, paintStormSkies } from '../../../src/render/atmosphere/flashSky.ts';
+import { composeLut, flashLut, type Luts } from '../../../src/render/atmosphere/grading.ts';
 import { paintRainbow, rainbowArc } from '../../../src/render/atmosphere/rainbow.ts';
+import { paintSkyBase, prepared } from '../../../src/render/atmosphere/skyPaint.ts';
 import { flakeOffset, paintFlakeTile } from '../../../src/render/atmosphere/snow.ts';
 import {
   dissolve,
@@ -230,6 +232,67 @@ describe('lightning', () => {
   });
 });
 
+describe('the sky under lightning', () => {
+  const W = 48;
+  const H = 64;
+  const skies = paintStormSkies(W, H);
+  const night = { ...dayCycle(0), keyA: 'night', keyB: 'night', t: 0 } as const;
+  /** The night's rain sky with a flash of `level` over it, beside the sky before it. */
+  const flashed = (level: number): { from: Uint32Array; out: Uint32Array } => {
+    const px = new Uint8Array(W * H * 4);
+    paintSkyBase(px, new Float32Array(W * H), W, H, night, 'rain');
+    const out = new Uint32Array(px.buffer);
+    const from = out.slice();
+    const stage = flashStage(level);
+    if (stage) paintFlash(out, stage, skies, night);
+    return { from, out };
+  };
+  /** How many colours each colour of `from` became. */
+  const spread = (from: Uint32Array, out: Uint32Array): number => {
+    const to = new Map<number, Set<number>>();
+    from.forEach((c, i) => to.set(c, (to.get(c) ?? new Set()).add(out[i] ?? 0)));
+    return Math.max(...[...to.values()].map((s) => s.size));
+  };
+  const rgbOf = (px: Uint32Array): number[] =>
+    [...new Set(px)].map((c) => ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff));
+
+  it('falls through three flat stages, each strike from its brightest', () => {
+    expect([1, 0.7, 0.6, 0.4, 0.3, 0.01, 0].map(flashStage)).toEqual([
+      'lit',
+      'lit',
+      'noon',
+      'noon',
+      'step',
+      'step',
+      null,
+    ]);
+  });
+
+  it('a middle level is one whole sky, not a mesh of two', () => {
+    const { from, out } = flashed(0.5);
+    expect(out).toEqual(skies.noon);
+    expect(out).not.toEqual(from);
+    // The lit sky is that sky colour by colour, too: the clouds keep their shape.
+    expect(spread(skies.noon, skies.lit)).toBe(1);
+    expect(skies.lit).not.toEqual(skies.noon);
+    expect(new Set(skies.lit).size).toBeGreaterThan(1);
+  });
+
+  it('the last stage is the key’s own sky a step up its chain', () => {
+    const { from, out } = flashed(0.2);
+    expect(spread(from, out)).toBe(1);
+    const { chain } = prepared('night', 'rain');
+    const up = chain.map((_, i) => chain[Math.min(i + 1, chain.length - 1)]);
+    const [a, b] = [rgbOf(from), rgbOf(out)];
+    expect(b).toEqual(a.map((c) => up[chain.indexOf(c)]));
+  });
+
+  it('a sky of another size is painted on its own grid: a narrower one is the left of the wide one', () => {
+    const narrow = 31;
+    expect(paintStormSkies(narrow, H).noon).toEqual(skies.noon.filter((_, i) => i % W < narrow));
+  });
+});
+
 describe('the rainbow', () => {
   const HIGH_ENOUGH = 0.25;
   const mid = RAINBOW.delayS + RAINBOW.inS + RAINBOW.holdS / 2;
@@ -284,7 +347,8 @@ describe('the grade between the clear and the rain sets', () => {
     dusk: flat(from + 40),
     night: flat(from + 50),
   });
-  const luts = { clear: set(0), rain: set(100) };
+  const rain = set(100);
+  const luts = { clear: set(0), rain, lightning: flashLut(rain.day), scratch: new Uint8Array(LUT_BYTES) };
   const noon = dayCycle(SOLAR_NOON);
   const at = (overcast: number, flash = 0, cycle = noon): number => {
     const out = new Uint8Array(LUT_BYTES);

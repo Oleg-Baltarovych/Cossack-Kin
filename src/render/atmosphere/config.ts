@@ -1073,11 +1073,22 @@ export const STORM = {
   ],
 } as const;
 /**
- * The flash at level 1: the sky is the rain's own sky of noon, `sky` steps lighter on its chain (the clouds light up from
- * inside), dithered in by level; the land takes `grade` of the rain's day key lifted `lift` toward a cold white. The far
- * planes keep the key's colours: silhouettes.
+ * The flash. The sky goes through flat stages (atmosphere/flashSky.ts): over level `lit` the rain's own sky of noon,
+ * `sky` steps lighter on its chain (the clouds light up from inside); over `noon` that sky as it is; then the key's own a
+ * step up. At level 1 the land takes `grade` of the rain's day key lifted `lift` toward a cold white. The far planes keep
+ * the key's colours: silhouettes. From level `wet` the puddles mirror the lit sky (`puddle`).
  */
-export const FLASH = { sky: 2, grade: 0.7, steps: 16, light: ['water', 7], lift: 0.18 } as const;
+export const FLASH = {
+  sky: 1,
+  lit: 0.66,
+  noon: 0.33,
+  wet: 0.5,
+  puddle: ['stone', 6],
+  grade: 0.7,
+  steps: 16,
+  light: ['water', 7],
+  lift: 0.18,
+} as const;
 
 /**
  * The rainbow (Q16): sometimes (`share`), when rain clears outside winter with the sun up but under 42°, opposite the sun
@@ -1094,10 +1105,10 @@ export const RAINBOW = {
   radiusDeg: 42,
   sun: [0.03, 0.5],
   sunEdge: 0.04,
-  x: 0.66,
+  x: 0.82,
   bandPx: 2,
   bands: [
-    ['crimson', 5],
+    ['crimson', 4],
     ['gold', 4],
     ['gold', 5],
     ['grass', 6],

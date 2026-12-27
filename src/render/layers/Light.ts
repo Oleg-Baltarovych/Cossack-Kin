@@ -315,7 +315,7 @@ export function createLightLayer({ quality, layout, lessMotion }: LightLayerOpti
           rain.resize(size);
           applyBudget();
         }
-        rain?.update(seconds, cycle, camX, drops);
+        rain?.update(seconds, cycle, camX, drops, sky.flash);
         const flakes = fallLevel(mix.snow);
         if (flakes > 0 && !snow && mayPaint()) {
           snow = createSnow();
