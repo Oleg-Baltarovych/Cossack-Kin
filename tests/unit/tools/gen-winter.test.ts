@@ -1,7 +1,8 @@
 // The winter sheets (plan M6-14): every frame is a summer frame turned, so whatever is laid out, tapped or anchored on
 // the summer one still holds; nothing green is left; land 2's water does not change; land 1's ice keeps to the river.
 import { describe, expect, it } from 'vitest';
-import { CAPS, ICE_BAY_SIZE, ICE_TILE } from '../../../assets-src/gen/khortytsia-winter/index.ts';
+import { CAPS } from '../../../assets-src/gen/khortytsia-winter/caps.ts';
+import { ICE_BAY_SIZE, ICE_TILE } from '../../../assets-src/gen/khortytsia-winter/ground.ts';
 import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
 import { icePieces } from '../../../src/render/boats.ts';

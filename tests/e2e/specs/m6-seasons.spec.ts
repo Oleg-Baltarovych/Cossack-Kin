@@ -68,17 +68,23 @@ test.describe('M6-14 seasons @seasons', () => {
     ]);
   });
 
-  for (const zone of ['farm', 'suburb', 'sich'] as const)
-    test(`winter costs ${zone} at most two draw calls over summer, and stays in the budgets`, async ({ page }) => {
-      for (const time of ['13:00', '23:00']) {
-        const url = `/?seed=1&freeze=1.3&noswatch&weather=clear&zone=${zone}&time=${time}`;
-        await gotoReady(page, url);
-        const summer = await within(page, `summer ${time}`);
-        await gotoReady(page, `${url}&season=winter`);
-        const winter = await within(page, `winter ${time}`);
-        expect(winter.drawCalls).toBeLessThanOrEqual(summer.drawCalls + 2);
-      }
-    });
+  for (const [land, state] of [
+    ['land 1', 'showcase'],
+    ['land 2', 'luh'],
+  ] as const)
+    for (const zone of ['farm', 'suburb', 'sich'] as const)
+      test(`${land}, ${zone}: winter costs at most two draw calls over summer, and stays in the budgets`, async ({
+        page,
+      }) => {
+        for (const time of ['13:00', '23:00']) {
+          const url = `/?seed=1&freeze=1.3&noswatch&weather=clear&state=${state}&zone=${zone}&time=${time}`;
+          await gotoReady(page, url);
+          const summer = await within(page, `summer ${time}`);
+          await gotoReady(page, `${url}&season=winter`);
+          const winter = await within(page, `winter ${time}`);
+          expect(winter.drawCalls).toBeLessThanOrEqual(summer.drawCalls + 2);
+        }
+      });
 
   test('a winter sheet that does not come leaves the summer look, not an error', async ({ page }) => {
     await gotoReady(page, `/?${FARM}&state=luh`);

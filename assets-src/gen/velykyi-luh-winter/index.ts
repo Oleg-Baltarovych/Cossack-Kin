@@ -33,15 +33,8 @@ import protoka from '../velykyi-luh/protoka/index.ts';
 import protokaEnd from '../velykyi-luh/protoka-end/index.ts';
 import reeds from '../velykyi-luh/reeds/index.ts';
 import smokehouse from '../velykyi-luh/smokehouse/index.ts';
-import {
-  CAPS,
-  cappedPalisade,
-  openWater,
-  throughGate,
-  turf,
-  winterGround,
-  withered,
-} from '../khortytsia-winter/index.ts';
+import { CAPS, cappedPalisade, throughGate, turf, withered } from '../khortytsia-winter/caps.ts';
+import { openWater, winterGround } from '../khortytsia-winter/ground.ts';
 import type { IndexBuffer } from '../lib/buffer.ts';
 import { rand2, seedOf } from '../lib/noise.ts';
 import {
@@ -57,11 +50,10 @@ import type { SpriteGenerator } from '../lib/types.ts';
 
 const ATLAS = 'velykyi-luh-winter';
 
-/** Cap tables of land 2's own buildings; its Sich keeps land 1's geometry, so land 1's tables (`luh-` dropped). */
-export const LUH_CAPS: Readonly<Record<string, CapSpec>> = {};
+/** The island's Sich keeps land 1's geometry, so land 1's cap tables (`luh-` dropped); the yards need none. */
 const capSpec = (host: string, stem: string): CapSpec | undefined => {
   const twin = (s: string): string => s.replace(/^luh-/, '');
-  return LUH_CAPS[stem] ?? LUH_CAPS[host] ?? CAPS[twin(stem)] ?? CAPS[twin(host)];
+  return CAPS[twin(stem)] ?? CAPS[twin(host)];
 };
 
 const capped = (host: SpriteGenerator, green: (buf: IndexBuffer) => void = withered): SpriteGenerator =>
