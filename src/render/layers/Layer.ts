@@ -43,8 +43,9 @@ export interface LayerFrame {
   readonly sky: SkyFrame;
   /**
    * Whether a layer may paint the incoming weather now. While the weather changes only the first asker of a frame may, so
-   * the sky, the planes, the haze and the rain are painted in frames of their own and no frame stalls; a layer that may
-   * not keeps what it shows and asks again. Always true in a settled weather (a world opens whole).
+   * the sky, the planes, the haze and the rain are painted in frames of their own: the worst frame of a change is
+   * 68–132 ms at CPU ×4, where a settled weather's repaint each game minute takes 33–99 (M6-13). A layer that may not keeps what it shows and asks again. Always
+   * true in a settled weather (a world opens whole).
    */
   readonly mayPaint: () => boolean;
   /** Camera position in world px (ground parallax); screen-fixed layers use it to place parallax content. */

@@ -10,7 +10,7 @@ import { WEATHER_SHIFT } from '../../../src/render/atmosphere/config.ts';
 import { flashAt, skyScene } from '../../../src/render/atmosphere/weather.ts';
 import { FROZEN_NOW } from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
-import { MAX_DRAW_CALLS, PARTICLE_BUDGET } from '../helpers/budgets.ts';
+import { MAX_CHANGE_DRAW_CALLS, MAX_DRAW_CALLS, PARTICLE_BUDGET } from '../helpers/budgets.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady, gotoReadyPaused, readStats, type WorldStats } from '../helpers/world.ts';
 
@@ -60,10 +60,10 @@ async function step(page: Page, ms: number): Promise<void> {
   );
 }
 
-async function within(page: Page, name: string): Promise<WorldStats> {
+async function within(page: Page, name: string, maxDrawCalls = MAX_DRAW_CALLS): Promise<WorldStats> {
   const s = await readStats(page);
   expect(s.drawCalls, `${name}: draw calls`).toBeGreaterThan(0);
-  expect(s.drawCalls, `${name}: draw calls`).toBeLessThanOrEqual(MAX_DRAW_CALLS);
+  expect(s.drawCalls, `${name}: draw calls`).toBeLessThanOrEqual(maxDrawCalls);
   expect(s.particles, `${name}: particles`).toBeLessThanOrEqual(PARTICLE_BUDGET);
   return s;
 }
@@ -76,7 +76,7 @@ async function turnToRain(page: Page, query: string): Promise<void> {
   if (TURN === undefined) throw new Error('seed 1 has no rain after clear weather in a week');
   await page.clock.install({ time: TURN - 60_000 });
   await page.clock.pauseAt(TURN - 20_000);
-  await gotoReadyPaused(page, `/?seed=1&weather=live&zone=farm&noswatch&${query}`);
+  await gotoReadyPaused(page, `/?seed=1&weather=live&noswatch&${query}`);
   await step(page, 1000);
   expect((await readStats(page)).sky.mix.clear).toBe(1);
   await page.clock.setSystemTime(TURN + 1);
@@ -87,7 +87,7 @@ test.describe('M6-13 live weather @weather', () => {
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
   test('the game’s rain comes over the sky in four seconds: no jump on the way', async ({ page }) => {
-    await turnToRain(page, 'time=13:00');
+    await turnToRain(page, 'zone=farm&time=13:00');
     let last = 0;
     let steps = 0;
     for (let ms = 0; ms < WEATHER_SHIFT.seconds * 1000 + 500; ms += 250) {
@@ -101,6 +101,28 @@ test.describe('M6-13 live weather @weather', () => {
     }
     expect(last).toBe(1);
     expect(steps).toBeGreaterThan(10);
+  });
+
+  test('the busiest scene, the suburb at night, stays near its budget through a change and is back in it after', async ({
+    page,
+  }) => {
+    await turnToRain(page, 'zone=suburb&time=23:00&state=showcase');
+    let changing = 0;
+    for (let ms = 0; ms < WEATHER_SHIFT.seconds * 1000; ms += 500) {
+      await step(page, 500);
+      const { sky } = await within(page, `+${String(ms)} ms`, MAX_CHANGE_DRAW_CALLS);
+      if (sky.mix.rain > 0 && sky.mix.rain < 1) changing++;
+    }
+    expect(changing).toBeGreaterThan(5);
+    await step(page, 500);
+    expect((await within(page, 'settled')).sky.mix.rain).toBe(1);
+  });
+
+  test('a running game opened in rain has it on the first frame: nothing fades in', async ({ page }) => {
+    await page.clock.install({ time: FROZEN_NOW - 1000 });
+    await page.clock.pauseAt(FROZEN_NOW);
+    await gotoReadyPaused(page, `/?seed=${String(RAINY_SEED)}&zone=farm&time=13:00&weather=live`);
+    expect((await within(page, 'first frame')).sky.mix.rain).toBe(1);
   });
 
   test('a world opened in rain starts in rain; without `live` the test build is clear', async ({ page }) => {
@@ -118,6 +140,16 @@ test.describe('M6-13 live weather @weather', () => {
     expect(snow.sky.mix.snow).toBe(1);
     expect(snow.particles).toBeLessThan(rain.particles);
     expect(snow.drawCalls).toBeLessThanOrEqual(rain.drawCalls);
+  });
+
+  test('the flakes fall: under winter’s closed sky nothing else moves at the top of the view', async ({ page }) => {
+    const top = async (seconds: number): Promise<Buffer> => {
+      await gotoReady(page, `/?seed=1&ui=0&freeze=${String(seconds)}&zone=farm&time=13:00&weather=rain&season=winter`);
+      return page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 120 } });
+    };
+    const before = await top(1.3);
+    expect(before.equals(await top(1.3))).toBe(true);
+    expect(before.equals(await top(1.8))).toBe(false);
   });
 
   test('a storm flashes; under «менше руху» it does not', async ({ page }) => {
@@ -161,7 +193,7 @@ test.describe('M6-13 weather @screens', () => {
   });
 
   test('the turn from clear to rain, half way', async ({ page }) => {
-    await turnToRain(page, 'time=13:00');
+    await turnToRain(page, 'zone=farm&time=13:00');
     // In steps: the incoming weather is painted one layer a frame.
     for (let i = 0; i < 8; i++) await step(page, (WEATHER_SHIFT.seconds * 1000) / 16);
     const { sky } = await within(page, 'turn');
