@@ -337,7 +337,14 @@ export function paintHazeBand(
   weather: Weather = 'clear',
 ): void {
   out.fill(0);
+  const px = new Uint32Array(out.buffer, out.byteOffset, out.length / 4);
   const color = aerialSolid(cycle, -0.2, weather);
+  const ink = (alpha: number): number =>
+    ((Math.round(alpha * 255) << 24) |
+      (Math.round((color & 0xff) * alpha) << 16) |
+      (Math.round(((color >> 8) & 0xff) * alpha) << 8) |
+      Math.round(((color >> 16) & 0xff) * alpha)) >>>
+    0;
   for (let r = 0; r < lead + rows; r++) {
     // The lead rows above the horizon fade in from the top (ordered dither), so the bank has no hard upper edge
     // across what stands on the horizon (the Sich towers, ART-17).
@@ -346,11 +353,7 @@ export function paintHazeBand(
       for (let x = 0; x < w; x++) {
         if (bayer(x, r) >= f) continue;
         const alpha = typeof cover === 'number' ? cover : (cover[x] ?? 0);
-        const i = (r * w + x) * 4;
-        out[i] = Math.round(((color >> 16) & 0xff) * alpha);
-        out[i + 1] = Math.round(((color >> 8) & 0xff) * alpha);
-        out[i + 2] = Math.round((color & 0xff) * alpha);
-        out[i + 3] = Math.round(alpha * 255);
+        px[r * w + x] = ink(alpha);
       }
       continue;
     }
@@ -360,16 +363,18 @@ export function paintHazeBand(
     const level = (1 - (r - lead) / rows) * HAZE_ALPHA_STEPS;
     const lo = Math.floor(level);
     const frac = level - lo;
+    // The cover holds over long runs of columns: the row's two levels are worked out anew only where it changes.
+    let last = Number.NaN;
+    let high = 0;
+    let low = 0;
     for (let x = 0; x < w; x++) {
-      const step = bayer(x, r) < frac ? lo + 1 : lo;
       const top = typeof cover === 'number' ? cover : (cover[x] ?? 0);
-      const alpha = (top * Math.min(HAZE_ALPHA_STEPS, step)) / HAZE_ALPHA_STEPS;
-      if (alpha <= 0) continue;
-      const i = (r * w + x) * 4;
-      out[i] = Math.round(((color >> 16) & 0xff) * alpha);
-      out[i + 1] = Math.round(((color >> 8) & 0xff) * alpha);
-      out[i + 2] = Math.round((color & 0xff) * alpha);
-      out[i + 3] = Math.round(alpha * 255);
+      if (top !== last) {
+        last = top;
+        high = ink((top * Math.min(HAZE_ALPHA_STEPS, lo + 1)) / HAZE_ALPHA_STEPS);
+        low = ink((top * Math.min(HAZE_ALPHA_STEPS, lo)) / HAZE_ALPHA_STEPS);
+      }
+      px[r * w + x] = bayer(x, r) < frac ? high : low;
     }
   }
 }
