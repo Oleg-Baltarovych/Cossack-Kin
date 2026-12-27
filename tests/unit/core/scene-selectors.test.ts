@@ -1,7 +1,8 @@
-// M8-14: what the scene shows of the shop and the fair day — read by the render bridge only.
+// M8-14, M6-13: what the scene shows of the shop, the fair day and the weather — read by the render bridge only.
 import { describe, expect, it } from 'vitest';
-import { fairRunning, wornCosmetics } from '../../../src/core/scene-selectors.ts';
+import { fairRunning, weatherView, wornCosmetics } from '../../../src/core/scene-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
+import { weatherAt, weatherChanges } from '../../../src/core/systems/meta-time.ts';
 
 const T0 = 1_780_315_800_000;
 const fresh = (): GameState => createInitialState({ seed: 1, now: T0 });
@@ -47,5 +48,44 @@ describe('wornCosmetics (M8-14)', () => {
     };
     expect(wornCosmetics(a)).toEqual(['khortytsia.windmill', 'starter.banner', 'starter.rushnyk']);
     expect(wornCosmetics(b)).toEqual(wornCosmetics(a));
+  });
+});
+
+describe('weatherView (M6-13)', () => {
+  const DAY = 86_400_000;
+  const at = (lastSeen: number, tzOffsetMin = 0): GameState => {
+    const s = fresh();
+    return { ...s, time: { ...s.time, lastSeen }, settings: { ...s.settings, tzOffsetMin } };
+  };
+  const changes = weatherChanges(1, T0, T0 + 7 * DAY);
+
+  it('is the economy’s weather, since the change that began it, with the weather before', () => {
+    expect(changes.length).toBeGreaterThan(20);
+    changes.forEach((start, i) => {
+      const end = changes[i + 1] ?? start + 1;
+      for (const t of [start, Math.floor((start + end) / 2), end - 1]) {
+        const v = weatherView(at(t));
+        expect(v.weather).toBe(weatherAt(1, t));
+        expect(v.since).toBe(start);
+        expect(v.before).toBe(weatherAt(1, start - 1));
+        expect(v.before).not.toBe(v.weather);
+      }
+    });
+  });
+
+  it('is one view for a whole stretch, and each stretch draws its own', () => {
+    const draws = changes.map((start, i) => {
+      const end = changes[i + 1] ?? start + 1;
+      expect(weatherView(at(end - 1))).toEqual(weatherView(at(start)));
+      return weatherView(at(start)).draw;
+    });
+    expect(new Set(draws).size).toBe(draws.length);
+  });
+
+  it('takes the season of the player’s own month', () => {
+    const march = Date.UTC(2026, 2, 1); // 1 March 00:00 UTC
+    expect(weatherView(at(march)).season).toBe('spring');
+    expect(weatherView(at(march, -60)).season).toBe('winter');
+    expect(weatherView(at(march - 1)).season).toBe('winter');
   });
 });
