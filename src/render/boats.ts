@@ -12,7 +12,7 @@
 // Ripples are water, so they get no film; at dusk/night they switch to their `night` frames (crests a step lower).
 // Positions are whole px from atmosphere time: still under «менше руху» and `?freeze`.
 import { Container, Sprite, type Filter, type Texture } from 'pixi.js';
-import type { Boat } from '../content/villages/khortytsia.layout.ts';
+import type { Boat, River } from '../content/villages/khortytsia.layout.ts';
 import { BOATS } from './atmosphere/config.ts';
 import type { DayCycle } from './atmosphere/dayCycle.ts';
 import { emissiveLevel } from './atmosphere/emissive.ts';
@@ -36,6 +36,27 @@ export function rippleFrame(seconds: number, index: number): number {
   return (Math.floor(seconds * BOATS.rippleFps) + index) % RIPPLE_FRAMES;
 }
 
+/** The river's ice (M6-14, land 1): the shelf's tile along the bank and the frozen bay at the river's end. */
+export interface Ice {
+  readonly shelf: Texture;
+  readonly bay: Texture;
+  /** Multiplies the ice, as the snowed ground (render/season.ts `groundLight`). */
+  readonly light: number;
+}
+
+/** Where the ice pieces start: shelf tiles of `tile` px from the river's start up to the bay of `bay` px at its end. */
+export function icePieces(
+  river: Pick<River, 'x0' | 'x1'>,
+  tile: number,
+  bay: number,
+): { x: number; kind: 'shelf' | 'bay' }[] {
+  const end = river.x1 - bay;
+  const out: { x: number; kind: 'shelf' | 'bay' }[] = [];
+  // Counted back from the bay, whose edge the tile meets; the first one may start left of the river (off the world).
+  for (let x = end - tile; x > river.x0 - tile; x -= tile) out.push({ x, kind: 'shelf' });
+  return [...out, { x: end, kind: 'bay' }];
+}
+
 export interface BoatsFx {
   /** The graded boats (hulls + ripples). */
   readonly container: Container;
@@ -47,6 +68,8 @@ export interface BoatsFx {
    * much of the rain falls (0…1): the film's share of its alpha.
    */
   update(seconds: number, cycle: DayCycle, camX: number, viewW: number, wet: number): void;
+  /** The river under ice (null: open again). No boat is out then. */
+  freeze(ice: Ice | null): void;
   destroy(): void;
 }
 
@@ -57,7 +80,12 @@ function anchored(texture: Texture): Sprite {
   return s;
 }
 
-export function createBoats(boats: readonly Boat[], frame: (name: string) => Texture, grade: Filter): BoatsFx {
+export function createBoats(
+  boats: readonly Boat[],
+  river: River | null,
+  frame: (name: string) => Texture,
+  grade: Filter,
+): BoatsFx {
   const container = new Container({ label: 'boats' });
   container.filters = [grade];
   const film = new Container({ label: 'boats-wet' });
@@ -76,14 +104,49 @@ export function createBoats(boats: readonly Boat[], frame: (name: string) => Tex
     return { boat, index, hull, ripple, wet };
   });
   let horizon = 0;
+  /** The ice on the water: made when the river freezes, gone when it opens. */
+  let ice: {
+    readonly shelf: Texture;
+    readonly sheet: Container;
+    readonly spans: readonly { x: number; w: number }[];
+  } | null = null;
+  const show = (out: boolean): void => {
+    for (const { hull, ripple, wet } of placed) hull.visible = ripple.visible = wet.visible = out;
+  };
   return {
     container,
     film,
     resize: (h) => {
       horizon = h;
+      if (ice) ice.sheet.y = h;
+    },
+    freeze: (next) => {
+      if (next?.shelf !== ice?.shelf) {
+        ice?.sheet.destroy({ children: true });
+        ice = null;
+        if (next && river) {
+          const sheet = new Container({ label: 'ice' });
+          const spans = icePieces(river, next.shelf.width, next.bay.width).map(({ x, kind }) => {
+            const s = new Sprite({ texture: next[kind], anchor: 0, roundPixels: true });
+            s.x = x;
+            sheet.addChild(s);
+            return { x, w: next[kind].width };
+          });
+          sheet.y = horizon;
+          container.addChildAt(sheet, 0);
+          ice = { shelf: next.shelf, sheet, spans };
+        }
+        show(!ice);
+      }
+      if (ice && next) ice.sheet.tint = next.light;
     },
     update: (seconds, cycle, camX, viewW, wet) => {
       const set = emissiveLevel(cycle) >= NIGHT_RIPPLES ? ripples.night : ripples.day;
+      if (ice) {
+        container.renderable = ice.spans.some((s) => overlapsX(s.x, s.w, camX, camX + viewW));
+        film.renderable = false;
+        return;
+      }
       let any = false;
       for (const { boat, index, hull, ripple, wet: hullFilm } of placed) {
         const x = boat.x + boatDrift(boat, seconds);

@@ -5,6 +5,7 @@ import { horizonRow } from '../camera.ts';
 import type { DayCycle } from '../atmosphere/dayCycle.ts';
 import type { SkyFrame } from '../atmosphere/weather.ts';
 import type { SceneState } from '../scene.ts';
+import type { SeasonLook } from '../season.ts';
 import type { Quality } from '../settings.ts';
 import type { AgentPose } from '../agents/sim.ts';
 
@@ -41,6 +42,8 @@ export interface LayerFrame {
   readonly cycle: DayCycle;
   /** The weather now (M6-13): each look's share, the lightning and the rainbow. */
   readonly sky: SkyFrame;
+  /** The season on screen beyond its frames (M6-14); null = summer, and so while a season's sheet is still loading. */
+  readonly season: SeasonLook | null;
   /**
    * Whether a layer may paint the incoming weather now. While the weather changes only the first asker of a frame may, so
    * the sky, the planes, the haze and the rain are painted in frames of their own: the worst frame of a change is

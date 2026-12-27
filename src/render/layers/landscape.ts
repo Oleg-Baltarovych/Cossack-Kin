@@ -76,9 +76,10 @@ export function createLandscapeLayer({ id, parallax, planes }: LandscapeLayerOpt
         profiles = planes.map((p) => planeProfile(p, w));
         shownKey = '';
       },
-      update: ({ minutes, cycle, sky, mayPaint }) => {
+      update: ({ minutes, cycle, sky, season, mayPaint }) => {
         if (!buffer) return;
-        const key = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
+        const snow = season?.farSnow === true;
+        const key = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}${snow ? ':snow' : ''}`;
         const bounds = ditherBounds(sky.mix);
         const show = `${key}:${String(bounds.clear)}:${String(bounds.rain)}`;
         if (show === shownKey) return;
@@ -96,7 +97,7 @@ export function createLandscapeLayer({ id, parallax, planes }: LandscapeLayerOpt
           if (p?.key !== key) {
             p = { key, pixels: p?.pixels ?? new Uint8Array(pixels.length) };
             p.pixels.fill(0);
-            const air = airHaze(cycle, weather);
+            const air = { ...airHaze(cycle, weather), snow };
             for (const [i, plane] of planes.entries()) {
               const profile = profiles[i];
               if (profile) paintPlane(p.pixels, w, PLANE_ROWS, plane, profile, cycle, air);
