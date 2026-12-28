@@ -12,10 +12,11 @@
 
 ## Decision
 - **Sheets:** `<land atlas>-<season>` (`khortytsia-winter`, `velykyi-luh-winter`), generated beside the summer atlases, ≤ 2048×1024, loaded in parallel with them and only while the season lasts. Land 2 loads both. One that fails to load means summer; never `data-ready="error"`.
-- **Frames:** `winter-<summer frame>` is the summer frame run through its own generator with the same seed, then turned by palette indices (`gen/lib/recipes-season.ts`: `snowCap`, `snowGround`, `freezeWater`, `bareLimbs`). Same size, anchor and count. A host without a winter frame keeps the summer one; `@shadow`/`@emissive` too. No new LUT.
+- **Frames:** `winter-<summer frame>` is the summer frame run through its own generator with the same seed, then turned by palette indices (`gen/lib/recipes-season.ts`: `snowCap`, `snowGround`, `freezeWater`, `bareLimbs`). Same size, anchor and count. A host without a winter frame keeps the summer one; `@shadow`/`@emissive` too. No new LUT but one (below).
 - **Tiles with water in land 2:** `winter-over-<tile>` is snow with every water px cut out, laid over the untouched summer tile.
 - **Wardrobe** (`render/season.ts`): the scene asks for textures by the summer name and gets one texture per name for the world's life; `dress(sheets, shown)` re-points them all and has every sprite under the given roots read its texture again, so a season turns in one frame at midnight and no layer knows of frames. What else changes (hidden plants, closed work, smoke, shadows, ground light, ice) is data in the season's `SeasonLook`.
-- **Light:** the ground, not the things on it, is tinted by the sky key (`SeasonLook.ground.light`): the LUTs were made for grass. Snow at night would outshine the windows; at golden hour it would turn to sand, so blue holds it back.
+- **Light:** the ground, not the things on it, is tinted by the sky key (`SeasonLook.ground.light`): the LUTs were made for grass. Snow at night would outshine the windows; by day it needs none.
+- **One LUT (2026-12-28, lifts the brief's «no new LUTs» for this file only):** `public/luts/1930-winter.png`, winter's golden hour. The golden LUT sinks mid-tones into brown, and no tint under it gives cool snow (0.45 of blue was mud). `snowLut` (`assets-src/luts/gen.ts`) copies it and changes the cool greys alone, 88 of 4096 lattice colours: lavender in the shade, warm on a drift. It loads with the season (`SeasonLook.luts`), stands in the clear set for the golden key, so the hour and the weather blend it as any other, and one that fails to load costs only itself. The rain set needs none: its golden hour is grey.
 
 ## Alternatives considered
 - Cap sprites over the hosts — +1 sprite per host, a second copy of every sway/pop/wade/scaffold path, caps coming loose.

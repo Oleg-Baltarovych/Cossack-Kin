@@ -34,7 +34,7 @@ paths:
 - The farm's river band covers rows above 26: tall farm sprites (mill hub, sails) must stay under it (gen-farm test renders every sail frame).
 - Every people generator uses `PEOPLE_SELECTIVE` (warm contour). A kazan stands beside a fire, never over it (post-grade flames hide it).
 - Light (white/grey) hair goes on the head, never around it: a pale lock along the crown and down the nape reads as a halo (M4-11). Heroes carry no glow ramps (gold/sky) and no `@emissive` — tested.
-- Sky: dither fractions in quarters only; the lightest chain colour is reserved for the sun/moon disc; night ground constraints are unit-tested (`luts.test.ts`).
+- Sky: dither fractions in quarters only; the lightest chain colour is reserved for the sun/moon disc; night ground constraints are unit-tested (`luts.test.ts`). A season gets a LUT of its own only where no tint works (ADR 028: `1930-winter`, cool greys only); no other palette colour may move in it.
 
 - Land colours live in `assets-src/palettes/<land>.json` (`{ atlas, ramps }`), never in `master.json`: a master change moves the LUT snap, the DOM theme and the start bundle. A land ramp works only in its own atlas (`extendPalette`; elsewhere it is an unknown ramp).
 - Far planes are CPU-painted in the sky colours (`landscapePaint`, a new `FarPlane` kind), never sprites: a sprite plane goes through the LUT and loses the aerial perspective.
