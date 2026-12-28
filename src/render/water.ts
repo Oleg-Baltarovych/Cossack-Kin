@@ -226,16 +226,21 @@ export function createWater(worldRT: RenderTexture, river: River | null): Water 
     foamPool = [];
   };
   const frameOf = (source: RenderTexture, x: number, y: number, w: number, h: number): Texture => {
-    const t = new Texture({ source: source.source, frame: new Rectangle(x, y, w, h) });
+    // Dynamic: `setFrame` moves the frame, and only a dynamic texture tells its sprite so. One sprite each, both
+    // destroyed in `freeFrames`.
+    const t = new Texture({ source: source.source, frame: new Rectangle(x, y, w, h), dynamic: true });
     textures.push(t);
     return t;
   };
   const setFrame = (sprite: Sprite, x: number, y: number, w: number): void => {
     const f = sprite.texture.frame;
+    if (f.x === x && f.y === y && f.width === w) return;
     f.x = x;
     f.y = y;
     f.width = w;
-    sprite.texture.updateUvs();
+    // `update`, not `updateUvs`: that one leaves the sprite unmarked, and its batch kept the old wave until something
+    // else on the band changed.
+    sprite.texture.update();
   };
   const pool = (into: Container, count: number, texture: () => Texture): Sprite[] =>
     Array.from({ length: count }, () => {
