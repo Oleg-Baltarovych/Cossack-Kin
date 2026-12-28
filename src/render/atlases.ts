@@ -182,10 +182,11 @@ export async function loadSheets<T>(
 
 /**
  * The atlases land 1's world draws from (plan M2-09 split, SPEC §12.4): the land's own (buildings, ground, props), the
- * people shared by every land, and the sky (clouds, cloud shadows). Pixi batches several textures per draw call, so
+ * people shared by every land, the sky (clouds, cloud shadows) and the cherry trees (M6-14: a sheet of their own, so that
+ * the others are not packed anew). Pixi batches several textures per draw call, so
  * mixing them in one Y-sorted container costs no extra draw calls (measured in M2-01 and M2-09).
  */
-export const WORLD_ATLASES = ['khortytsia', 'people', 'sky'] as const;
+export const WORLD_ATLASES = ['khortytsia', 'people', 'sky', 'orchard'] as const;
 
 /**
  * One frame lookup over several atlases: frame names are unique across them (`pnpm sprites` checks it), so a scene
