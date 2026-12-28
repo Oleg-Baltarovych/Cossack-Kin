@@ -983,7 +983,7 @@ export const KHORTYTSIA_FARM: ZoneScene = {
     ]),
   ],
   // Behind the khata's yard fence and at the end of the potter's.
-  trees: [cherry(172, 98, 0.3), cherry(370, 239, 0.75)],
+  trees: [cherry(165, 98, 0.3), cherry(370, 239, 0.75)],
   // Nearest the viewer (parallax 1.2, ~786 px wide on a 390 px phone): clumps along the bottom, sunflowers and
   // mallows at the corners of the first screen, the rest spread for the pan. No near sunflowers while the garden's
   // own (5-px heads) are in view (art-director M2-06: they read ×2 the garden's) — the second clump is the suburb's.

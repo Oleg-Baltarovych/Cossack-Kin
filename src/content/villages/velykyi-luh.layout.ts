@@ -480,7 +480,7 @@ export const LUH_FARM: ZoneScene = {
   ).map(inFlood),
   foreground: LUH_FOREGROUND([30, 70, 190, 330, 372, 470, 560, 660, 750]),
   // By the khata, on the channel's side.
-  trees: [cherry(68, 98, 0.3)],
+  trees: [cherry(62, 98, 0.3)],
   paths: luhPaths(FARM_PATHS),
   puddles: [
     { x: 70, ground: 146, w: 14 },
