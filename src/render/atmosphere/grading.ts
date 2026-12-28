@@ -47,7 +47,7 @@ export function lutBucket(minutes: number): number {
   return Math.floor(minutes / LUT_UPDATE_MINUTES);
 }
 
-async function loadLut(file: string): Promise<Uint8Array> {
+export async function loadLut(file: string): Promise<Uint8Array> {
   const response = await fetch(`${LUT_DIR}${file}`);
   if (!response.ok) throw new Error(`luts/${file}: HTTP ${String(response.status)} — run \`pnpm luts\``);
   // Main-thread decode (CSP: no blob: workers); no color management or premultiplication, so bytes stay exact.
@@ -94,6 +94,8 @@ export interface Grading {
    * lightning's level (`flash` 0…1) changed.
    */
   update(cycle: DayCycle, minutes: number, overcast: number, flash: number): void;
+  /** The LUTs a season has of its own over the clear set (`{}`: none); the next `update` shows them. */
+  setSeason(luts: Partial<LutSet>): void;
   destroy(): void;
 }
 
@@ -153,27 +155,53 @@ export function composeLut(
   if (flash > 0) blendLuts(out, lightning, flash * FLASH.grade, out);
 }
 
-export function createGrading({ clear, rain, fire }: Luts): Grading {
+/** The world grade's LUT kept up to date: `update` composes it again only when what it shows changed. */
+export interface LutMix {
+  readonly data: Uint8Array<ArrayBuffer>;
+  /** True when `data` was written. */
+  update(cycle: DayCycle, minutes: number, overcast: number, flash: number): boolean;
+  setSeason(luts: Partial<LutSet>): void;
+}
+
+export function createLutMix({ clear, rain }: Pick<Luts, 'clear' | 'rain'>): LutMix {
   const data = new Uint8Array(LUT_BYTES);
-  const parts: GradeParts = { clear, rain, lightning: flashLut(rain.day), scratch: new Uint8Array(LUT_BYTES) };
-  const source = lutSource(data);
+  const own = { rain, lightning: flashLut(rain.day), scratch: new Uint8Array(LUT_BYTES) };
+  let parts: GradeParts = { ...own, clear };
+  let lastKey = '';
+  return {
+    data,
+    update(cycle, minutes, overcast, flash) {
+      const wet = Math.round(overcast * WEATHER_SHIFT.gradeSteps) / WEATHER_SHIFT.gradeSteps;
+      const key = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}:${String(wet)}:${String(flash)}`;
+      if (key === lastKey) return false;
+      lastKey = key;
+      composeLut(data, parts, cycle, wet, flash);
+      return true;
+    },
+    setSeason(luts) {
+      parts = { ...own, clear: { ...clear, ...luts } };
+      lastKey = '';
+    },
+  };
+}
+
+export function createGrading({ clear, rain, fire }: Luts): Grading {
+  const mix = createLutMix({ clear, rain });
+  const source = lutSource(mix.data);
   const fireSource = lutSource(new Uint8Array(fire));
   // Linear sampling between the 16 lattice steps (set by the filter on both LUTs).
   const lit = createLitGrade(source, fireSource);
 
-  let lastKey = '';
   return {
     filter: lit.filter,
     setLightMap: (map) => {
       lit.setLightMap(map);
     },
     update(cycle, minutes, overcast, flash) {
-      const wet = Math.round(overcast * WEATHER_SHIFT.gradeSteps) / WEATHER_SHIFT.gradeSteps;
-      const key = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}:${String(wet)}:${String(flash)}`;
-      if (key === lastKey) return;
-      lastKey = key;
-      composeLut(data, parts, cycle, wet, flash);
-      source.update();
+      if (mix.update(cycle, minutes, overcast, flash)) source.update();
+    },
+    setSeason: (luts) => {
+      mix.setSeason(luts);
     },
     destroy() {
       lit.destroy();

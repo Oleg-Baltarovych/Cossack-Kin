@@ -315,6 +315,7 @@ export async function createWorldApp(
       worldTop.destroy();
     });
     const grading = createGrading(luts);
+    grading.setSeason(dressed?.luts ?? {});
     disposers.push(() => {
       grading.destroy();
     });
@@ -539,6 +540,7 @@ export async function createWorldApp(
       next = null;
       wardrobe.dress(dressed, [world, worldTop, lightMap.container]);
       targets.clear();
+      grading.setSeason(dressed?.luts ?? {});
       old?.release();
     };
     const applyScene = (scenery: SceneState): void => {

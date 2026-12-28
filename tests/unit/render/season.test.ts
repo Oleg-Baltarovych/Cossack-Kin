@@ -26,6 +26,7 @@ const texture = (label: string, w = 8, h = 8): Texture =>
 const sheet = (names: readonly string[]): SeasonSheets => ({
   look: winter,
   frames: new Map(names.map((n) => [n, texture(n)])),
+  luts: {},
   release: () => undefined,
 });
 
@@ -40,26 +41,47 @@ describe('season sheets', () => {
     for (const s of ['spring', 'autumn'] as const) expect(seasonSheets(s, 'khortytsia')).toEqual([]);
   });
 
+  const golden = new Uint8Array([1, 2, 3, 255]);
+  const lut = (): Promise<Uint8Array> => Promise.resolve(golden);
+
   it('summer loads nothing at all', async () => {
     const load = vi.fn();
-    expect(await loadSeason('summer', 'khortytsia', { load, release: vi.fn() })).toBeNull();
+    const noLut = vi.fn();
+    expect(await loadSeason('summer', 'khortytsia', { load, release: vi.fn(), lut: noLut })).toBeNull();
     expect(load).not.toHaveBeenCalled();
+    expect(noLut).not.toHaveBeenCalled();
   });
 
   it('a sheet that fails to load means summer, and the one that did load is let go', async () => {
     const release = vi.fn();
     const load = (url: string): Promise<{ textures: Record<string, Texture> }> =>
       url.includes('velykyi-luh') ? Promise.reject(new Error('404')) : Promise.resolve({ textures: {} });
-    expect(await loadSeason('winter', 'velykyi-luh', { load, release })).toBeNull();
+    expect(await loadSeason('winter', 'velykyi-luh', { load, release, lut })).toBeNull();
     expect(release).toHaveBeenCalledTimes(1);
     expect(release.mock.calls[0]?.[0]).toEqual([expect.stringContaining('khortytsia-winter.json')]);
+  });
+
+  it('winter brings its golden hour’s LUT; one that does not come costs only itself', async () => {
+    const load = (): Promise<{ textures: Record<string, Texture> }> =>
+      Promise.resolve({ textures: { 'winter-a/idle/00': texture('x') } });
+    const asked: string[] = [];
+    const ask = (file: string): Promise<Uint8Array> => {
+      asked.push(file);
+      return lut();
+    };
+    expect((await loadSeason('winter', 'khortytsia', { load, release: vi.fn(), lut: ask }))?.luts).toEqual({ golden });
+    expect(asked).toEqual(['1930-winter.png']);
+    const missing = (): Promise<Uint8Array> => Promise.reject(new Error('404'));
+    const worn = await loadSeason('winter', 'khortytsia', { load, release: vi.fn(), lut: missing });
+    expect(worn?.luts).toEqual({});
+    expect([...(worn?.frames.keys() ?? [])]).toEqual(['winter-a/idle/00']);
   });
 
   it('gives the frames of every sheet, and lets all of them go once', async () => {
     const release = vi.fn();
     const load = (url: string): Promise<{ textures: Record<string, Texture> }> =>
       Promise.resolve({ textures: { [url.includes('luh') ? 'winter-b/idle/00' : 'winter-a/idle/00']: texture('x') } });
-    const loaded = await loadSeason('winter', 'velykyi-luh', { load, release });
+    const loaded = await loadSeason('winter', 'velykyi-luh', { load, release, lut });
     expect([...(loaded?.frames.keys() ?? [])].sort()).toEqual(['winter-a/idle/00', 'winter-b/idle/00']);
     loaded?.release();
     expect(release).toHaveBeenCalledTimes(1);
@@ -174,7 +196,7 @@ describe('the winter look', () => {
     expect(dusk).toBeGreaterThan(0xbdc0c9);
   });
 
-  it('at golden hour the ground is held back in blue, or its LUT turns snow into sand; day flows into it', () => {
+  it('at golden hour the ground is held back in blue, under winter’s own LUT; day flows into it', () => {
     const at = (minutes: number): number[] => {
       const tint = groundLight(winter, dayCycle(minutes));
       return [tint >> 16, (tint >> 8) & 0xff, tint & 0xff];
@@ -182,7 +204,7 @@ describe('the winter look', () => {
     const [r = 0, g = 0, b = 0] = at(19.5 * 60);
     expect(b).toBeGreaterThan(g);
     expect(g).toBeGreaterThan(r);
-    expect(r).toBeLessThan(0xc8);
+    expect(r).toBeLessThan(0xf0);
     // No jump anywhere in the day: each channel moves by a few steps a minute at most.
     for (let m = 1; m < 24 * 60; m++) {
       const before = at(m - 1);

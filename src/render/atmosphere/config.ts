@@ -1056,17 +1056,19 @@ export const WINTER = {
   closed: ['work-field', 'work-apiary'],
   shadows: 0.6,
   ground: {
-    // Golden hour is the one key whose LUT turns snow into sand: blue cloth holds it back to snow in a low sun.
+    // Golden hour: a little blue under winter's own LUT (`luts`).
     light: {
       dawn: { color: ['stone', 5], level: 0.5 },
       morning: null,
       day: null,
-      golden: { color: ['cloth', 3], level: 0.45 },
+      golden: { color: ['cloth', 3], level: 0.2 },
       dusk: { color: ['stone', 5], level: 0.5 },
       night: { color: ['stone', 5], level: 1 },
     },
     props: ['kurgan', 'field', 'garden', 'hayfield', 'apiary'],
   },
+  /** Clear-sky LUTs of its own in `public/luts/`: golden hour's turns snow into sand (assets-src/luts/gen.ts). */
+  luts: { golden: '1930-winter.png' },
   smoke: { puffs: { low: 6, med: 9, high: 12 }, rise: 40, life: 9 },
   fireflies: false,
   farSnow: true,

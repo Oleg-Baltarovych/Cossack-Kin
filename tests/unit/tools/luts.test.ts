@@ -8,6 +8,7 @@ import {
   LUT_SIZE,
   RAIN_GRADE_LOOKS,
   SKY_KEY_IDS,
+  WINTER,
   type GradeLook,
 } from '../../../src/render/atmosphere/config.ts';
 
@@ -281,5 +282,63 @@ describe('fire LUT (M4-15a, ADR 015): «under fire», mixed with the time grade 
       const rim = litNight(c, 0.125);
       expect(rim[2]).toBeGreaterThan(rim[0]);
     }
+  });
+});
+
+describe('winter’s golden hour (M6-14)', () => {
+  const luts = buildAllLuts(palette);
+  const summer = luts.clear.golden;
+  const winter = luts.winter.golden;
+  const asHex = (c: Rgb): string => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+
+  it('snow under the ground’s tint is lavender in the shade and warm on a drift, not sand', () => {
+    const { color, level } = WINTER.ground.light.golden;
+    const over = ramp(...color);
+    const tinted = (c: Rgb, i: 0 | 1 | 2): number => c[i] * (1 - (1 - over[i] / 255) * level);
+    const snow = (shade: number): string => {
+      const c = ramp('stone', shade);
+      return asHex(lutLookup(winter, [tinted(c, 0), tinted(c, 1), tinted(c, 2)]));
+    };
+    expect({ hollow: snow(4), cover: snow(5), drift: snow(6) }).toEqual({
+      hollow: '#877b93',
+      cover: '#b5a1ad',
+      drift: '#e9c8ae',
+    });
+  });
+
+  it('moves the cool greys only: every other palette colour is the golden hour’s', () => {
+    const moved = new Map(
+      Object.entries(master.ramps).flatMap(([name, shades]) =>
+        shades.map((h, i): [string, number] => {
+          const [now, was] = [lutLookup(winter, hex(h)), lutLookup(summer, hex(h))];
+          return [`${name} ${String(i)}`, Math.max(...now.map((v, c) => Math.abs(v - (was[c] ?? 0))))];
+        }),
+      ),
+    );
+    const may = [
+      'plaster 0',
+      'plaster 1',
+      'plaster 2',
+      'stone 2',
+      'stone 3',
+      'stone 4',
+      'stone 5',
+      'stone 6',
+      'water 7',
+    ];
+    expect(moved.get('stone 5')).toBeGreaterThan(20);
+    // Two neighbours share a lattice cell with a cool grey: a trace of 2/255, below what the eye sees.
+    for (const c of ['plaster 3', 'water 6']) expect(moved.get(c), c).toBeLessThanOrEqual(2);
+    const still = [...moved].filter(([c]) => ![...may, 'plaster 3', 'water 6'].includes(c));
+    expect(still.filter(([, by]) => by > 0)).toEqual([]);
+  });
+
+  it('88 of the 4096 lattice colours differ', () => {
+    let nodes = 0;
+    for (let i = 0; i < winter.length; i += 4) {
+      if ([0, 1, 2].some((c) => winter[i + c] !== summer[i + c])) nodes++;
+      expect(winter[i + 3]).toBe(255);
+    }
+    expect(nodes).toBe(88);
   });
 });

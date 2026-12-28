@@ -10,6 +10,7 @@ import type { VillageId } from '../content/lands.ts';
 import type { WorkAnim } from '../content/agents.ts';
 import { FOG_SHADOWS, RAIN_SHADOWS, WINTER, type SkyKeyId } from './atmosphere/config.ts';
 import type { DayCycle } from './atmosphere/dayCycle.ts';
+import { loadLut, type LutSet } from './atmosphere/grading.ts';
 import { overcast, type WeatherMix } from './atmosphere/weather.ts';
 import { ATLAS_DIR, seasonLoader } from './atlases.ts';
 import { rampColor, type RampName } from './palette.ts';
@@ -45,6 +46,8 @@ export interface SeasonLook {
     >;
     readonly props: readonly string[];
   };
+  /** Files of the clear-sky LUTs it wears instead of the summer ones, by sky key. */
+  readonly luts: Readonly<Partial<Record<SkyKeyId, string>>>;
   readonly smoke: SmokeLook;
   readonly fireflies: boolean;
   /** Snow on the tops of the far planes (render/atmosphere/landscapePaint.ts). */
@@ -68,6 +71,8 @@ export function seasonSheets(season: Season, land: VillageId): readonly string[]
 export interface SeasonSheets {
   readonly look: SeasonLook;
   readonly frames: ReadonlyMap<string, Texture>;
+  /** Its own LUTs that came (`SeasonLook.luts`); a key without one keeps the summer's. */
+  readonly luts: Partial<LutSet>;
   /** Lets the sheets go; call once nothing draws from them. */
   readonly release: () => void;
 }
@@ -76,21 +81,34 @@ export interface SeasonSheets {
 export interface SeasonLoader {
   readonly load: (url: string) => Promise<{ readonly textures: Readonly<Record<string, Texture>> }>;
   readonly release: (urls: readonly string[]) => unknown;
+  readonly lut: (file: string) => Promise<Uint8Array>;
 }
 
 /**
  * The sheets of `season` for `land`, or null for a season that needs none. Null too when one fails to load: the world
- * then looks like summer, it never fails to start for a season (never rejects).
+ * then looks like summer, it never fails to start for a season (never rejects). A LUT that does not come costs only
+ * itself.
  */
 export async function loadSeason(
   season: Season,
   land: VillageId,
-  loader: SeasonLoader = seasonLoader,
+  loader: SeasonLoader = { ...seasonLoader, lut: loadLut },
 ): Promise<SeasonSheets | null> {
   const look = SEASON_LOOKS[season];
   if (!look) return null;
   const urls = seasonSheets(season, land).map((name) => `${ATLAS_DIR}${name}.json`);
-  const loads = await Promise.allSettled(urls.map((url) => loader.load(url)));
+  const luts: Partial<Record<SkyKeyId, Uint8Array>> = {};
+  const [loads] = await Promise.all([
+    Promise.allSettled(urls.map((url) => loader.load(url))),
+    // The look's own keys: SKY_KEY_IDS would move into the start chunk with this reader.
+    ...(Object.entries(look.luts) as [SkyKeyId, string][]).map(async ([key, file]) => {
+      try {
+        luts[key] = await loader.lut(file);
+      } catch {
+        // The summer's LUT stays.
+      }
+    }),
+  ]);
   const frames = new Map<string, Texture>();
   const held: string[] = [];
   loads.forEach((r, i) => {
@@ -102,7 +120,7 @@ export async function loadSeason(
   const release = (): void => {
     loader.release(held);
   };
-  if (held.length === urls.length) return { look, frames, release };
+  if (held.length === urls.length) return { look, frames, luts, release };
   if (held.length > 0) release();
   return null;
 }
