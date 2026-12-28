@@ -38,7 +38,13 @@ export function swayed(plot: Plot, shift: number, profile: SwayProfile, into: Pl
   return into;
 }
 
-type Tone = readonly [RampName, number];
+export type Tone = readonly [RampName, number];
+
+export interface CrownTone {
+  readonly steps: readonly Tone[];
+  readonly rim: Tone;
+  readonly speck: Tone;
+}
 
 /** Crown palettes, underside → lit, then the sun-side rim and the lit specks. */
 export const CROWN_TONES = {
@@ -64,7 +70,39 @@ export const CROWN_TONES = {
     rim: ['grass', 5],
     speck: ['grass', 5],
   },
-} as const satisfies Record<string, { steps: readonly Tone[]; rim: Tone; speck: Tone }>;
+  /** Autumn (M6-14): an oak turns russet, never the yellow of a thatched roof; a willow yellows late, still half green. */
+  oakAutumn: {
+    steps: [
+      ['wood', 0],
+      ['wood', 1],
+      ['wood', 2],
+      ['wood', 3],
+    ],
+    rim: ['gold', 1],
+    speck: ['gold', 2],
+  },
+  willowAutumn: {
+    steps: [
+      ['grass', 2],
+      ['thatch', 2],
+      ['thatch', 3],
+      ['grass', 5],
+    ],
+    rim: ['grass', 6],
+    speck: ['grass', 5],
+  },
+  /** Spring: the willow is the first tree in leaf, a step lighter than in summer. */
+  willowSpring: {
+    steps: [
+      ['grass', 2],
+      ['grass', 3],
+      ['grass', 4],
+      ['grass', 5],
+    ],
+    rim: ['grass', 6],
+    speck: ['grass', 6],
+  },
+} as const satisfies Record<string, CrownTone>;
 
 /** Integer hash → 0..1 (leaf-clump jitter, so shade bands break into clumps instead of straight diagonals). */
 function hash(a: number, b: number): number {
@@ -82,9 +120,8 @@ export function crown(
   plot: Plot,
   puffs: readonly (readonly [number, number, number])[],
   rng: Rng,
-  tone: keyof typeof CROWN_TONES = 'oak',
+  t: CrownTone = CROWN_TONES.oak,
 ): void {
-  const t = CROWN_TONES[tone];
   const inside = (x: number, y: number): boolean => puffs.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r);
   const bottom = Math.max(...puffs.map(([, cy, r]) => cy + r));
   for (const [cx, cy, r] of puffs) {
@@ -97,7 +134,7 @@ export function crown(
         const lightness = -u * 0.6 - v * 0.8 + jitter; // top-left
         let step = lightness > 0.45 ? 3 : lightness > -0.2 ? 2 : 1;
         if (y >= bottom - 2) step = 0;
-        let [ramp, shade]: Tone = t.steps[step] ?? t.steps[0];
+        let [ramp, shade]: Tone = t.steps[step] ?? t.rim;
         // Sun-side rim of the whole crown: where the px up-left is outside every puff.
         if (!inside(x - 1, y - 1) && -u * 0.6 - v * 0.8 > 0) [ramp, shade] = t.rim;
         else if (step === 3 && rng() < 0.07) [ramp, shade] = t.speck;

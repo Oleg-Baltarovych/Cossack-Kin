@@ -217,8 +217,12 @@ interface Lenses {
 }
 /** Drifts on the snow: 10–24 × 2–4 px, about a quarter of the ground. */
 const DRIFTS: Lenses = { count: 9, across: 3, w: [10, 24], h: [2, 4] };
+/** Grass gone dry in autumn: about a quarter, in smaller lenses than the snow's, or the brown reads as a pattern. */
+const DRY: Lenses = { count: 17, across: 3, w: [7, 18], h: [2, 3] };
 /** Earth the wind has laid bare on a slope or a marsh: about two fifths. */
 const BARE: Lenses = { count: 7, across: 4, w: [12, 32], h: [3, 6] };
+/** The same on a shore nobody treads: a few thin streaks. */
+const SHORE: Lenses = { count: 6, across: 1, w: [6, 16], h: [1, 2] };
 
 /**
  * Trodden earth between the snow (the maidan): flat blots of a value noise in two octaves, each a lattice of `cell` px
@@ -308,9 +312,9 @@ export interface GroundSpec {
   readonly base?: 2 | 3 | 4;
   /**
    * Bare earth: `road` snow between the ruts, which stay a dark line; `trodden` (the maidan) just over half under
-   * snow in patches; `streaked` a slope the wind has combed; `keep` untouched.
+   * snow in patches; `streaked` a slope the wind has combed; `shore` a few thin streaks; `keep` untouched.
    */
-  readonly earth?: 'road' | 'trodden' | 'streaked' | 'keep';
+  readonly earth?: 'road' | 'trodden' | 'streaked' | 'shore' | 'keep';
   /** How much more (or less, −) of `trodden` earth lies bare on this variant than on average (`TRODDEN`). */
   readonly wear?: number;
   /** The dry steppe: straw is the ground there, not the tufts. */
@@ -335,7 +339,7 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
   const [ox, oy] = spec.at ?? [0, 0];
   const k = seedOf(`${key}:dry`);
   const drifts = lensMask(key, 'drift', DRIFTS);
-  const bare = lensMask(key, 'bare', BARE);
+  const bare = earth === 'shore' ? lensMask(key, 'shore', SHORE) : lensMask(key, 'bare', BARE);
   // Read before anything is turned: how far a px of trodden ground's sward is from its end.
   const faded = earth === 'trodden' ? driftEnds() : null;
   for (let y = 0; y < buf.height; y++) {
@@ -453,6 +457,77 @@ export function remap(buf: IndexBuffer, table: RemapTable): void {
   }
 }
 
+// ── autumn and spring on the ground ──────────────────────────────────────────────────────────────────────────
+
+/** Half of the px of a lens's rim stay green, so that dry grass has no hard edge. */
+const softRim = (mask: Uint8Array, x: number, y: number): boolean =>
+  (x + y) % 2 === 0 && !([-1, 1] as const).every((d) => under(mask, x + d, y) && under(mask, x, y + d));
+
+/**
+ * Autumn sward on a ground tile or decal: the ground's green stays, a quarter of it has gone dry in flat lenses (thatch
+ * 1), the tufts are straw (thatch 2 / 3, never the thatch 4 of a roof). `base` as in `GroundSpec`. Earth, water and the
+ * steppe's own straw are not touched.
+ */
+export function drySward(buf: IndexBuffer, key: string, base = 2): void {
+  const dry = lensMask(key, 'straw', DRY);
+  for (let y = 0; y < buf.height; y++) {
+    for (let x = 0; x < buf.width; x++) {
+      const px = buf.get(x, y);
+      if (px.ramp !== 'grass') continue;
+      if (px.shade > base) buf.set(x, y, { ...px, ramp: 'thatch', shade: px.shade >= base + 3 ? 3 : 2 });
+      else if (px.shade > 0 && under(dry, x, y) && !softRim(dry, x, y)) {
+        buf.set(x, y, { ...px, ramp: 'thatch', shade: 1 });
+      }
+    }
+  }
+}
+
+/** First flowers on a tile: white and pale yellow single px. */
+const BLOOMS = [
+  ['plaster', 5],
+  ['sky', 7],
+  ['plaster', 5],
+] as const satisfies readonly (readonly [RampName, number])[];
+
+/** Spring sward: the tufts a step lighter (grass 6 at most), one to three flowers a tile (as many on each would be a grid); the summer's dry flecks are gone. */
+export function freshSward(buf: IndexBuffer, key: string, base = 2): void {
+  const s = seedOf(`${key}:bloom`);
+  const sward: [number, number][] = [];
+  for (let y = 0; y < buf.height; y++) {
+    for (let x = 0; x < buf.width; x++) {
+      const px = buf.get(x, y);
+      if (px.ramp !== 'grass') continue;
+      if (px.shade > base) buf.set(x, y, { ...px, ramp: 'grass', shade: Math.min(6, px.shade + 1) });
+      else if (x > 1 && y > 1 && x < buf.width - 2 && y < buf.height - 2) sward.push([x, y]);
+    }
+  }
+  if (sward.length < (buf.width * buf.height) / 2) return;
+  const count = 1 + Math.floor(rand2(0, 1, s) * BLOOMS.length);
+  BLOOMS.slice(0, count).forEach(([ramp, shade], i) => {
+    const at = sward[Math.floor(((i + rand2(i, 0, s)) / BLOOMS.length) * sward.length)];
+    if (at) buf.set(...at, { ...buf.get(...at), ramp, shade });
+  });
+}
+
+/** Fallen leaves round a trunk: a flat ellipse of loose px, thinning outwards, behind whatever stands there. */
+export function litter(
+  buf: IndexBuffer,
+  { cx, ground, rx, ry }: Readonly<Record<'cx' | 'ground' | 'rx' | 'ry', number>>,
+  tones: readonly (readonly [RampName, number])[],
+  key: string,
+): void {
+  const s = seedOf(`${key}:litter`);
+  for (let y = ground - ry; y <= ground + ry; y++) {
+    for (let x = cx - rx; x <= cx + rx; x++) {
+      if (!buf.inBounds(x, y) || buf.get(x, y).ramp !== null) continue;
+      const d = ((x - cx) / rx) ** 2 + ((y - ground) / ry) ** 2;
+      if (d > 1 || rand2(x >> 1, y, s) > 0.6 * (1 - d)) continue;
+      const tone = tones[Math.floor(rand2(x >> 1, y, s + 1) * tones.length)];
+      if (tone) buf.set(x, y, { ramp: tone[0], shade: tone[1], material: 1, partId: 1 });
+    }
+  }
+}
+
 // ── bare trees ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Limb headings, left to right over the top: [dx, dy] px per step along the longer axis. */
@@ -540,10 +615,10 @@ export interface SeasonFrame {
 }
 
 /**
- * Prefix of a season's frame names: `winter-<host frame>` is drawn instead of the host's frame, `winter-over-…` over it
- * (`overWater`).
+ * The season a sheet dresses, by the sheet's name (`khortytsia-winter` → `winter`), and the prefix of its frame names:
+ * `winter-<host frame>` is drawn instead of the host's frame, `winter-over-…` over it (`overWater`).
  */
-export type SeasonPrefix = 'winter' | 'winter-over';
+export const seasonOf = (atlas: string): string => atlas.slice(atlas.lastIndexOf('-') + 1);
 
 /**
  * A season's twin of `host`: the same size, anchor, frames and variants (or some of them), drawn by the host's own
@@ -554,12 +629,12 @@ export function seasonal(
   host: SpriteGenerator,
   atlas: string,
   turn: (frame: SeasonFrame) => void,
-  options: { readonly prefix?: SeasonPrefix; readonly variants?: readonly string[]; readonly layers?: true } = {},
+  options: { readonly over?: true; readonly variants?: readonly string[]; readonly layers?: true } = {},
 ): SpriteGenerator {
   const variants = options.variants ?? host.variants;
   return {
     atlas,
-    id: `${options.prefix ?? 'winter'}-${host.id}`,
+    id: `${seasonOf(atlas)}-${options.over ? 'over-' : ''}${host.id}`,
     size: host.size,
     frames: host.frames,
     ...(variants ? { variants } : {}),
@@ -608,7 +683,7 @@ export function overWater(
       turn(f);
       for (const [x, y] of bare) buffer.clear(x, y);
     },
-    { prefix: 'winter-over', ...(variants ? { variants } : {}) },
+    { over: true, ...(variants ? { variants } : {}) },
   );
   return { ...twin, frames: { idle: 1 } };
 }

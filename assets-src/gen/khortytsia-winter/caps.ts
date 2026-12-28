@@ -194,8 +194,8 @@ export const cappedCellar = (host: SpriteGenerator, atlas: string): SpriteGenera
     });
   });
 
-/** The nest in winter: the bird has gone, snow lies on the heap. */
-const nest = seasonal(storkNest, ATLAS, ({ buffer, stem }) => {
+/** The stork has flown: the pole, the wheel and the heap of twigs stay. */
+export function emptyNest(buffer: IndexBuffer): void {
   const heap = buffer.height - 2 - 36 - 4;
   for (let y = 0; y < buffer.height; y++) {
     for (let x = 0; x < buffer.width; x++) {
@@ -204,6 +204,10 @@ const nest = seasonal(storkNest, ATLAS, ({ buffer, stem }) => {
       else if (y < heap - 1) buffer.clear(x, y);
     }
   }
+}
+/** In winter snow lies on the heap. */
+const nest = seasonal(storkNest, ATLAS, ({ buffer, stem }) => {
+  emptyNest(buffer);
   snowCap(buffer, stem);
 });
 

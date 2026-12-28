@@ -2,7 +2,7 @@
 // (assets-src/gen/lib/ is the shared library, not a generator; a season's assets-src/gen/<land>-<season>/index.ts exports
 // a list), imported in sorted path order.
 import { globSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { extendPalette, loadPalette, type Palette } from '../../../assets-src/gen/lib/palette.ts';
 import type { SpriteGenerator } from '../../../assets-src/gen/lib/types.ts';
@@ -11,9 +11,6 @@ const GENERATORS = 'assets-src/gen/**/index.ts';
 const LIBRARY = 'assets-src/gen/lib/';
 const MASTER = 'assets-src/palettes/master.json';
 const LAND_PALETTES = 'assets-src/palettes/*.json';
-
-/** Seasons that have a sheet of their own (`<land atlas>-<season>`); summer is the land's atlas itself. */
-export const SEASON_SHEETS = ['winter'] as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -88,8 +85,8 @@ export function loadSpritePalettes(): SpritePalettes {
     const { atlas, palette } = extendPalette(master, read(file));
     if (lands.has(atlas)) throw new Error(`${file}: atlas ${atlas} already has a land palette`);
     lands.set(atlas, palette);
-    // The land's season sheets redraw its frames, so they are drawn in its colours (M6-14).
-    for (const season of SEASON_SHEETS) lands.set(`${atlas}-${season}`, palette);
+    // The land's season sheets (`<atlas>-<season>`, M6-14) redraw its frames, so they are drawn in its colours.
+    for (const dir of globSync(`assets-src/gen/${atlas}-*`)) lands.set(basename(dir), palette);
   }
   return { master, lands, forAtlas: (atlas) => lands.get(atlas) ?? master };
 }

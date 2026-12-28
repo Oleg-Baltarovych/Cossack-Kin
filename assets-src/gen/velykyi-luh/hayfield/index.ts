@@ -19,7 +19,7 @@ const H = 60;
 export const HAYFIELD_GROUND = 56;
 export const HAYFIELD_PIVOT_X = 64;
 
-interface Tier {
+export interface HayTier {
   /** Meadow width and depth (rows). */
   readonly w: number;
   readonly depth: number;
@@ -34,7 +34,7 @@ interface Tier {
   readonly wreath?: boolean;
 }
 
-export const HAYFIELD_TIERS: Readonly<Record<string, Tier>> = {
+export const HAYFIELD_TIERS: Readonly<Record<string, HayTier>> = {
   t1: { w: 44, depth: 6, mown: 0.35, cocks: [[-12, 11, 9]] },
   t2: {
     w: 58,
@@ -102,7 +102,7 @@ export const HAYFIELD_TIERS: Readonly<Record<string, Tier>> = {
 };
 
 /** The meadow strip: mown stubble with windrows on the left, the uncut sward (with reed blades) on the right. */
-function meadow(p: Plot, cx: number, t: Tier, key: string): void {
+function meadow(p: Plot, cx: number, t: HayTier, key: string): void {
   const x0 = cx - t.w / 2;
   const cut = x0 + Math.round(t.w * t.mown);
   for (let r = 0; r < t.depth; r++) {
@@ -136,6 +136,7 @@ function meadow(p: Plot, cx: number, t: Tier, key: string): void {
     }
   }
   // The edge of the cut: a fallen swath (thatch 3/4 over grass 4) where the scythe stopped.
+  if (t.mown <= 0 || t.mown >= 1) return;
   for (let r = 0; r < t.depth; r++) p.set(cut, HAYFIELD_GROUND - r, 'thatch', r % 2 === 0 ? 4 : 3);
 }
 
@@ -172,17 +173,18 @@ function wreath(p: Plot, x: number, top: number): void {
   p.set(x, top - 2, 'gold', 5);
 }
 
-const hayfield: SpriteGenerator = {
+/** The meadow as `tiers` has it: the summer's, or a season's (its sheet). */
+export const hayMeadow = (tiers: Readonly<Record<string, HayTier>>): SpriteGenerator => ({
   atlas: 'velykyi-luh',
   id: 'hayfield',
   size: { w: W, h: H },
   frames: { idle: 1 },
-  variants: Object.keys(HAYFIELD_TIERS),
+  variants: Object.keys(tiers),
   layers: ['shadow'],
   anchor: { x: HAYFIELD_PIVOT_X / W, y: (HAYFIELD_GROUND + 1) / H },
   generate(_rng, { variant, buffer, layers, rampSize }) {
     const v = variant ?? 't1';
-    const t = HAYFIELD_TIERS[v] ?? { w: 44, depth: 6, mown: 0.35, cocks: [] };
+    const t = tiers[v] ?? { w: 44, depth: 6, mown: 0.35, cocks: [] };
     const key = `hayfield.${v}`;
     const cx = HAYFIELD_PIVOT_X;
     const ground = new Plot();
@@ -214,6 +216,6 @@ const hayfield: SpriteGenerator = {
       });
     }
   },
-};
+});
 
-export default hayfield;
+export default hayMeadow(HAYFIELD_TIERS);

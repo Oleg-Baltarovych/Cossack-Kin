@@ -28,9 +28,10 @@ const H = 64;
 export const GARDEN_GROUND = 58;
 export const GARDEN_PIVOT_X = 76;
 
-type Crop = 'seedling' | 'onion' | 'cabbage' | 'beet';
+/** `bare` = dug over, nothing on it. */
+type Crop = 'seedling' | 'onion' | 'cabbage' | 'beet' | 'bare';
 
-interface Tier {
+export interface GardenTier {
   readonly w: number;
   /** Beds back to front. */
   readonly beds: readonly Crop[];
@@ -43,11 +44,13 @@ interface Tier {
   readonly sunflowers?: readonly number[];
   readonly cellar?: boolean;
   readonly gate?: boolean;
+  /** Autumn: the beans and the sunflowers stand dry. */
+  readonly dry?: true;
 }
 
 const BEDS3: readonly Crop[] = ['onion', 'cabbage', 'beet'];
 
-export const GARDEN_TIERS: Readonly<Record<string, Tier>> = {
+export const GARDEN_TIERS: Readonly<Record<string, GardenTier>> = {
   t1: { w: 56, beds: ['seedling', 'seedling'] },
   t2: { w: 76, beds: BEDS3, marigolds: true },
   t3: { w: 92, beds: BEDS3, marigolds: true, beans: [30, 42] },
@@ -77,16 +80,54 @@ export const GARDEN_TIERS: Readonly<Record<string, Tier>> = {
 const BED_ROWS = 4;
 const BED_STEP = 6;
 
-const garden: SpriteGenerator = {
+/** Dry stalks: straw for the green, brown pods for the blossom. */
+function wither(plot: Plot, onto: Plot): void {
+  for (const [key, { ramp, shade }] of [...plot.px.entries()].sort((a, b) => a[0] - b[0])) {
+    const [x, y] = [key % 4096, Math.floor(key / 4096)];
+    if (ramp === 'grass') onto.set(x, y, 'thatch', shade >= 4 ? 2 : 1);
+    else if (ramp === 'crimson') onto.set(x, y, 'earth', 2);
+    else onto.set(x, y, ramp, shade);
+  }
+}
+
+/** A garden sunflower gone to seed: a dry stem whose neck bends over, the brown head hanging face down. */
+function bowedSunflower(p: Plot, x: number, ground: number, height: number): void {
+  const top = ground - height + 3;
+  for (let y = top; y <= ground; y++) p.set(x, y, 'thatch', y > ground - 2 ? 1 : 2);
+  for (const [dx, y] of [
+    [-1, ground - 6],
+    [-2, ground - 5],
+    [1, ground - 10],
+    [2, ground - 9],
+  ] as const) {
+    p.set(x + dx, y, 'thatch', 1);
+  }
+  for (const [dx, dy] of [
+    [0, -1],
+    [1, -2],
+    [2, -2],
+    [3, -1],
+  ] as const) {
+    p.set(x + dx, top + dy, 'thatch', 2);
+  }
+  for (let dx = 1; dx <= 5; dx++) {
+    if (dx > 1 && dx < 5) p.set(x + dx, top, 'earth', dx < 3 ? 3 : 2);
+    p.set(x + dx, top + 1, 'earth', dx < 3 ? 2 : 1);
+    if (dx % 2 === 1) p.set(x + dx, top + 2, 'thatch', 2);
+  }
+}
+
+/** The garden with its beds as `tiers` has them: the summer's, or a season's (its sheet). */
+export const gardenPlot = (tiers: Readonly<Record<string, GardenTier>>): SpriteGenerator => ({
   atlas: 'khortytsia',
   id: 'garden',
   size: { w: W, h: H },
   frames: { idle: 1 },
-  variants: Object.keys(GARDEN_TIERS),
+  variants: Object.keys(tiers),
   layers: ['shadow'],
   anchor: { x: GARDEN_PIVOT_X / W, y: (GARDEN_GROUND + 1) / H },
   generate(_rng, { variant, buffer, layers, rampSize }) {
-    const tier = GARDEN_TIERS[variant ?? 't1'] ?? { w: 56, beds: ['seedling'] };
+    const tier = tiers[variant ?? 't1'] ?? { w: 56, beds: ['seedling'] };
     const s = seedOf(`garden.${variant ?? 't1'}`);
     const x = GARDEN_PIVOT_X - tier.w / 2;
     const x1 = x + tier.w;
@@ -95,7 +136,8 @@ const garden: SpriteGenerator = {
     const backGround = GARDEN_GROUND - 2 - (n - 1) * BED_STEP - BED_ROWS;
     // Behind everything: the cellar mound at the back right, sunflowers at the back left.
     if (tier.cellar) cellarMound(plot, x1 - 16, backGround, 28, 13);
-    for (const off of tier.sunflowers ?? []) gardenSunflower(plot, x + off, backGround, 20 + ((off * 7) % 5));
+    const sunflowerAt = tier.dry ? bowedSunflower : gardenSunflower;
+    for (const off of tier.sunflowers ?? []) sunflowerAt(plot, x + off, backGround, 20 + ((off * 7) % 5));
     // Beds back to front, each a little narrower at the back (depth); the beans' teepees over the back bed's right end.
     tier.beds.forEach((crop, i) => {
       const g = GARDEN_GROUND - 2 - (n - 1 - i) * BED_STEP;
@@ -109,13 +151,17 @@ const garden: SpriteGenerator = {
         if (crop === 'cabbage') cabbage(plot, c + 1, top + 1);
         else if (crop === 'onion') onion(plot, c, top, s);
         else if (crop === 'beet') beet(plot, c, top);
-        else {
+        else if (crop === 'seedling') {
           plot.set(c, top, 'grass', 3);
           plot.set(c, top - 1, 'grass', 5);
           plot.set(c + 1, top - 1, 'grass', 4);
         }
       }
-      if (i === 0) for (const off of tier.beans ?? []) beanPoles(plot, x1 - off - inset, top, 22, s);
+      if (i === 0) {
+        const beans = tier.dry ? new Plot() : plot;
+        for (const off of tier.beans ?? []) beanPoles(beans, x1 - off - inset, top, 22, s);
+        if (tier.dry) wither(beans, plot);
+      }
     });
     for (const off of tier.pumpkins ?? []) pumpkin(plot, x + off, GARDEN_GROUND - 1);
     if (tier.marigolds) marigolds(plot, x + 1, x1 - 1, GARDEN_GROUND, s);
@@ -135,6 +181,6 @@ const garden: SpriteGenerator = {
       depth: tall ? 4 : 2,
     });
   },
-};
+});
 
-export default garden;
+export default gardenPlot(GARDEN_TIERS);

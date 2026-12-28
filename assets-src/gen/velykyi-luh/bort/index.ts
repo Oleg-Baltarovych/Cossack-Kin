@@ -12,7 +12,7 @@ import { castShadow } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { composeOutlined, logHive, shelter } from '../../lib/recipes-farm.ts';
 import { hashAt } from '../../lib/recipes-luh.ts';
-import { crown } from '../../lib/recipes-plants.ts';
+import { crown, CROWN_TONES, type CrownTone } from '../../lib/recipes-plants.ts';
 import { bareLimbs } from '../../lib/recipes-season.ts';
 import { seededRng } from '../../lib/rng.ts';
 import { barrel } from '../../lib/recipes-suburb.ts';
@@ -131,7 +131,15 @@ export function bortBoards(variant: string): readonly { readonly dx: number; rea
  * on the trunk's front: a 3×6 plank (wood 4) in a 1-px dark frame (wood 0), the slit (ink 1) on its second row from
  * the bottom.
  */
-function oak(trunks: Plot, leaves: Plot, cx: number, ground: number, tree: Tree, key: string, bare: boolean): void {
+function oak(
+  trunks: Plot,
+  leaves: Plot,
+  cx: number,
+  ground: number,
+  tree: Tree,
+  key: string,
+  tone: CrownTone | null,
+): void {
   const [, h, w, r] = tree;
   const top = ground - h;
   const leanAt = leaner(key, ground, h);
@@ -157,7 +165,7 @@ function oak(trunks: Plot, leaves: Plot, cx: number, ground: number, tree: Tree,
   }
   // The crown: a big middle puff, two shoulders, a top; its foot hangs a few rows over the trunk's top.
   const cy = top - r + 4;
-  if (bare) {
+  if (tone === null) {
     // Winter (M6-14): limbs in the crown's place, reaching about as far.
     const reach = Math.round(r * 0.62);
     bareLimbs(
@@ -182,7 +190,7 @@ function oak(trunks: Plot, leaves: Plot, cx: number, ground: number, tree: Tree,
         [tx + 5, cy - Math.round(r * 0.45), Math.round(r * 0.6)],
       ],
       seededRng(`${key}:crown`),
-      'oak',
+      tone,
     );
   }
   // The board: 3 × 6 inside a 1-px frame, two thirds up the trunk.
@@ -230,8 +238,8 @@ function giltCross(p: Plot, x: number, ground: number): void {
   p.set(x + 1, top + 5, 'gold', 3);
 }
 
-/** The grove; `bare` = the winter one (atlas `velykyi-luh-winter`): limbs for crowns, no grass at the feet. */
-export const bortGrove = (bare: boolean): SpriteGenerator => ({
+/** The grove with its crowns in `tone`; null = bare, the winter one: limbs for crowns, no grass at the feet. */
+export const bortGrove = (tone: CrownTone | null): SpriteGenerator => ({
   atlas: 'velykyi-luh',
   id: 'bort',
   size: { w: W, h: H },
@@ -243,6 +251,7 @@ export const bortGrove = (bare: boolean): SpriteGenerator => ({
     const v = variant ?? 't1';
     const t = BORT_TIERS[v] ?? fallback;
     const key = `bort.${v}`;
+    const bare = tone === null;
     const cx = BORT_PIVOT_X;
     const g = BORT_GROUND;
     const back = new Plot();
@@ -255,7 +264,7 @@ export const bortGrove = (bare: boolean): SpriteGenerator => ({
     const trunks = new Plot();
     const leaves = new Plot();
     t.trees.forEach((tree, i) => {
-      oak(trunks, leaves, cx + tree[0], g, tree, `${key}:${String(i)}`, bare);
+      oak(trunks, leaves, cx + tree[0], g, tree, `${key}:${String(i)}`, tone);
     });
     const first = t.trees[0];
     if (t.cross !== undefined && first) {
@@ -292,4 +301,4 @@ export const bortGrove = (bare: boolean): SpriteGenerator => ({
   },
 });
 
-export default bortGrove(false);
+export default bortGrove(CROWN_TONES.oak);
