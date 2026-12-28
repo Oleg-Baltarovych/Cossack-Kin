@@ -19,7 +19,7 @@ export interface CapSpec {
    * of a drum. The box is the roof's own rows, ridge to eave.
    */
   readonly roofs?: readonly Box[];
-  /** Domes: snow lies on the lit left shoulder only (columns right of the box's middle stay bare). */
+  /** Domes: snow lies on the lit upper left third of the outline only, 2 px deep; gilt ones shed it. */
   readonly domes?: readonly Box[];
   /** Kept clean: a carved gable, a hanging sign, a hot hearth. */
   readonly clean?: readonly Box[];
@@ -43,6 +43,8 @@ const EAVE_BARE = 5;
 const CHIMNEY: readonly RampName[] = ['ink', 'plaster', 'stone'];
 /** Rows a chimney stands over the roof line at most. */
 const CHIMNEY_RUN = 14;
+/** Rows of a dome, from its top, whose left outline holds snow. */
+const DOME_SHARE = 0.6;
 /** How far down the slope the snow reaches. */
 const ROOF_SHARE = 0.58;
 
@@ -67,11 +69,10 @@ export function snowCap(buf: IndexBuffer, key: string, spec: CapSpec = {}): void
   const chimneys: Box[] = [];
   const melted = (x: number, y: number): boolean =>
     chimneys.some((c) => inBox(c, x, y, 2)) || (spec.clean?.some((c) => inBox(c, x, y)) ?? false);
-  const bareSide = (x: number, y: number): boolean =>
-    spec.domes?.some((d) => inBox(d, x, y) && x > (d[0] + d[1]) / 2) ?? false;
+  const onDome = (x: number, y: number): boolean => spec.domes?.some((d) => inBox(d, x, y)) ?? false;
   const snow: [number, number, number][] = [];
   const lay = (x: number, y: number, shade: number): void => {
-    if (snowable(ramp(x, y)) && !melted(x, y) && !bareSide(x, y)) snow.push([x, y, shade]);
+    if (snowable(ramp(x, y)) && !melted(x, y)) snow.push([x, y, shade]);
   };
 
   /** The first px of column `x` from row `from` down to `to` that is drawn; `h` when there is none. */
@@ -167,6 +168,7 @@ export function snowCap(buf: IndexBuffer, key: string, spec: CapSpec = {}): void
       const depth = Math.max(1, Math.min(Math.floor(thick / 2), tip ? 2 : flat === 0 ? 3 : flat === 1 ? 2 : 1));
       const falling = r > top && l <= top;
       for (let k = 0; k < depth; k++) {
+        if (onDome(x, top + k)) continue;
         const lit = k === 0 && !falling;
         lay(x, top + k, depth > 1 && k === depth - 1 ? SNOW.edge : lit ? SNOW.rim : falling ? SNOW.shade : SNOW.lit);
       }
@@ -181,6 +183,19 @@ export function snowCap(buf: IndexBuffer, key: string, spec: CapSpec = {}): void
       if (d !== 0 && mod(d, 4) === 3) continue;
       lay(ax + d, ay + Math.abs(d), d <= 0 ? SNOW.rim : SNOW.shade);
       if (Math.abs(d) < half) lay(ax + d, ay + Math.abs(d) + 1, d <= 0 ? SNOW.lit : SNOW.edge);
+    }
+  }
+  for (const [x0, x1, y0, y1] of spec.domes ?? []) {
+    // The outline seen from the upper left: a px with nothing above it or to its left is the rim, the one inside it snow.
+    const [right, foot] = [(x0 + x1) / 2, y0 + (y1 - y0) * DOME_SHARE];
+    const open = (x: number, y: number): boolean => ramp(x, y) === null;
+    for (let y = y0; y <= foot; y++) {
+      for (let x = x0; x < right; x++) {
+        if (open(x, y)) continue;
+        const rim = open(x - 1, y) || open(x, y - 1);
+        if (rim) lay(x, y, SNOW.rim);
+        else if (open(x - 2, y) || open(x - 1, y - 1) || open(x, y - 2)) lay(x, y, SNOW.lit);
+      }
     }
   }
 
@@ -202,8 +217,40 @@ interface Lenses {
 }
 /** Drifts on the snow: 10–24 × 2–4 px, about a quarter of the ground. */
 const DRIFTS: Lenses = { count: 9, across: 3, w: [10, 24], h: [2, 4] };
-/** Trodden earth between the snow: about two fifths. */
+/** Earth the wind has laid bare on a slope or a marsh: about two fifths. */
 const BARE: Lenses = { count: 7, across: 4, w: [12, 32], h: [3, 6] };
+
+/**
+ * Trodden earth between the snow (the maidan): flat blots of a value noise in two octaves, each a lattice of `cell` px
+ * that repeats over the tile. The lattice points on the tile's edges are one set for every key, the rest its own: the
+ * blots run on over the edges, whichever tiles meet, and no shape of its own comes back at the same place on each.
+ */
+const TRODDEN = {
+  octaves: [
+    { cell: [16, 8], weight: 0.62 },
+    { cell: [8, 4], weight: 0.38 },
+  ],
+  /** Above it the earth lies bare; within `rim` over it snow and earth px take turns. */
+  bare: 0.52,
+  rim: 0.03,
+} as const;
+/** Px over which a drift fades beside trodden earth and the tile's sides (they differ from tile to tile). */
+const DRIFT_FADE = 4;
+
+/** Paints a flat lens, its rows ragged and leaning, into a tile's mask, over its edges too. */
+function lens(
+  mask: Uint8Array,
+  [x0, y0, w, h]: readonly [number, number, number, number],
+  i: number,
+  seed: number,
+): void {
+  for (let r = 0; r < h; r++) {
+    const t = (r + 0.5 - h / 2) / (h / 2);
+    const inset = Math.round((w / 2) * (1 - Math.sqrt(1 - t * t)) + rand2(i, 4 + r, seed) * 3);
+    const lean = Math.round(rand2(i, 12 + r, seed) * 2);
+    for (let x = x0 + inset + lean; x < x0 + w - inset; x++) mask[mod(y0 + r, TILE.h) * TILE.w + mod(x, TILE.w)] = 1;
+  }
+}
 
 const masks = new Map<string, Uint8Array>();
 /**
@@ -224,12 +271,7 @@ function lensMask(key: string, name: string, { count, across, w, h }: Lenses): U
       const x0 = Math.round(left(lw, rand2(i, 2, seed)));
       // Row by row down the tile, so that they do not gather in one half.
       const y0 = 1 + Math.round(((i + rand2(i, 3, seed)) / total) * (TILE.h - 2 - lh));
-      for (let r = 0; r < lh; r++) {
-        const t = (r + 0.5 - lh / 2) / (lh / 2);
-        const inset = Math.round((lw / 2) * (1 - Math.sqrt(1 - t * t)) + rand2(i, 4 + r, seed) * 3);
-        const lean = Math.round(rand2(i, 12 + r, seed) * 2);
-        for (let x = x0 + inset + lean; x < x0 + lw - inset; x++) mask[(y0 + r) * TILE.w + mod(x, TILE.w)] = 1;
-      }
+      lens(mask, [x0, y0, lw, lh], i, seed);
     }
   };
   lay(seedOf(id), count, (lw, u) => 1 + u * (TILE.w - 4 - lw));
@@ -237,7 +279,28 @@ function lensMask(key: string, name: string, { count, across, w, h }: Lenses): U
   masks.set(id, mask);
   return mask;
 }
+
 const under = (mask: Uint8Array, x: number, y: number): boolean => mask[mod(y, TILE.h) * TILE.w + mod(x, TILE.w)] === 1;
+
+/** How bare the trodden earth of the frame `key` is at a px, 0…1 (`TRODDEN`). */
+function wornness(key: string, wear: number, x: number, y: number): number {
+  let sum = 0;
+  TRODDEN.octaves.forEach(({ cell: [cw, ch], weight }, o) => {
+    const [cols, rows] = [TILE.w / cw, TILE.h / ch];
+    const at = (cx: number, cy: number): number => {
+      const [i, j] = [mod(cx, cols), mod(cy, rows)];
+      if (i === 0 || j === 0) return rand2(i, j, seedOf(`shared:trodden:${String(o)}`));
+      return Math.min(1, rand2(i, j, seedOf(`${key}:trodden:${String(o)}`)) + wear);
+    };
+    const [px, py] = [mod(x, TILE.w) / cw, mod(y, TILE.h) / ch];
+    const [cx, cy] = [Math.floor(px), Math.floor(py)];
+    const ease = (v: number): number => v * v * (3 - 2 * v);
+    const [u, v] = [ease(px - cx), ease(py - cy)];
+    const row = (r: number): number => at(cx, r) + (at(cx + 1, r) - at(cx, r)) * u;
+    sum += weight * (row(cy) + (row(cy + 1) - row(cy)) * v);
+  });
+  return sum;
+}
 
 export interface GroundSpec {
   /** The ground shade of the grass (land 1's meadow stands one step lighter: 3; a rampart's turf lies under snow whole: 4).
@@ -248,6 +311,8 @@ export interface GroundSpec {
    * snow in patches; `streaked` a slope the wind has combed; `keep` untouched.
    */
   readonly earth?: 'road' | 'trodden' | 'streaked' | 'keep';
+  /** How much more (or less, −) of `trodden` earth lies bare on this variant than on average (`TRODDEN`). */
+  readonly wear?: number;
   /** The dry steppe: straw is the ground there, not the tufts. */
   readonly steppe?: boolean;
   /** A sedge marsh: its mud goes under snow but for a few hollows. */
@@ -271,20 +336,48 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
   const k = seedOf(`${key}:dry`);
   const drifts = lensMask(key, 'drift', DRIFTS);
   const bare = lensMask(key, 'bare', BARE);
+  // Read before anything is turned: how far a px of trodden ground's sward is from its end.
+  const faded = earth === 'trodden' ? driftEnds() : null;
   for (let y = 0; y < buf.height; y++) {
     for (let x = 0; x < buf.width; x++) {
       const px = buf.get(x, y);
-      const next = groundPx(px, x + ox, y + oy);
+      const next = groundPx(px, x + ox, y + oy, faded?.has(y * buf.width + x) ?? false);
       if (next) buf.set(x, y, { ...next, material: px.material, partId: px.partId });
     }
   }
 
-  function cover(x: number, y: number, hollow: boolean): { ramp: RampName; shade: number } {
-    if (under(drifts, x, y)) return { ramp: 'stone', shade: COVER.drift };
+  /** The px where a drift gives way: near the end of its patch of sward, more the nearer, and at its upper and lower end. */
+  function driftEnds(): ReadonlySet<number> {
+    const ends = new Set<number>();
+    const sward = (x: number, y: number): boolean => {
+      const { ramp } = buf.get(x, y);
+      return ramp === 'grass' || ramp === 'foliage';
+    };
+    for (let y = 0; y < buf.height; y++) {
+      for (let x = 0; x < buf.width; x++) {
+        let near = 0;
+        while (near < DRIFT_FADE && [x - near - 1, x + near + 1].every((n) => n >= 0 && n < buf.width && sward(n, y)))
+          near++;
+        const cut = [y - 1, y + 1].some((n) => n >= 0 && n < buf.height && !sward(x, n));
+        if (cut || rand2(x, y, k + 2) * DRIFT_FADE > near) ends.add(y * buf.width + x);
+      }
+    }
+    return ends;
+  }
+
+  function cover(x: number, y: number, hollow: boolean, fades = false): { ramp: RampName; shade: number } {
+    if (!fades && under(drifts, x, y)) return { ramp: 'stone', shade: COVER.drift };
     return { ramp: 'stone', shade: hollow ? COVER.hollow : COVER.snow };
   }
 
-  function groundPx(px: Pixel, x: number, y: number): { ramp: RampName; shade: number } | null {
+  /** Trodden earth lies open here; the rim of a patch is broken, snow and earth px by turns. */
+  function worn(x: number, y: number): 'open' | 'rim' | null {
+    const over = wornness(key, spec.wear ?? 0, x, y) - TRODDEN.bare;
+    if (over < 0) return null;
+    return over < TRODDEN.rim && mod(x + y, 2) === 1 ? 'rim' : 'open';
+  }
+
+  function groundPx(px: Pixel, x: number, y: number, fades: boolean): { ramp: RampName; shade: number } | null {
     const { ramp, shade } = px;
     /** Clumps, not px: a 4×4 cell is dry or snowed under as one. */
     const dry = (share: number): boolean => rand2(x >> 2, y >> 2, k) < share;
@@ -292,9 +385,9 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
       case 'grass':
       case 'foliage':
       case 'reed': {
-        if (ramp === 'grass' && shade <= base) return cover(x, y, shade < base && rand2(x >> 1, y, k + 1) < 0.4);
+        if (ramp === 'grass' && shade <= base) return cover(x, y, shade < base && rand2(x >> 1, y, k + 1) < 0.4, fades);
         const straw = ramp === 'reed' ? 0.55 : 0.3;
-        return dry(straw) ? { ramp: 'thatch', shade: shade >= base + 3 ? 2 : 1 } : cover(x, y, false);
+        return dry(straw) ? { ramp: 'thatch', shade: shade >= base + 3 ? 2 : 1 } : cover(x, y, false, fades);
       }
       case 'thatch': {
         if (!spec.steppe) return shade >= 3 || !dry(0.5) ? cover(x, y, false) : { ramp, shade };
@@ -306,9 +399,10 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
         if (earth === 'keep') return null;
         if (earth === 'road' && !spec.steppe) return shade >= 3 ? cover(x, y, false) : null;
         if (earth === 'trodden') {
-          if (under(bare, x, y)) return shade > 3 ? { ramp, shade: 3 } : null;
+          const here = worn(x, y);
+          if (here === 'open') return shade > 3 ? { ramp, shade: 3 } : null;
           // The lip of the snow over a bare patch is in its own shade.
-          return { ramp: 'stone', shade: under(bare, x, y + 1) ? COVER.hollow : COVER.snow };
+          return { ramp: 'stone', shade: here === 'rim' || worn(x, y + 1) ? COVER.hollow : COVER.snow };
         }
         // The steppe's tussocks are straw; the shade under them goes with the snow.
         if (spec.steppe) return { ramp: 'stone', shade: shade < 2 && dry(0.5) ? COVER.hollow : COVER.snow };

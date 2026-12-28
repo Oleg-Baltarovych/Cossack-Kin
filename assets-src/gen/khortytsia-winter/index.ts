@@ -10,7 +10,8 @@
 // The parts: caps.ts, ground.ts (and the ice), plots.ts (and trees, plants).
 import { winterChumak } from '../people/chumak/index.ts';
 import { peasant } from '../people/selianyn/index.ts';
-import { seasonal } from '../lib/recipes-season.ts';
+import smoke from '../khortytsia/smoke/index.ts';
+import { remap, seasonal } from '../lib/recipes-season.ts';
 import type { SpriteGenerator } from '../lib/types.ts';
 import { cappedHosts } from './caps.ts';
 import { groundPieces } from './ground.ts';
@@ -19,6 +20,10 @@ import { plotsAndPlants } from './plots.ts';
 const generators: SpriteGenerator[] = [
   // Men in straw hats wear sheepskin ones; everyone else is dressed for it already.
   ...[peasant(true), winterChumak].map((host) => seasonal(host, 'khortytsia-winter', () => undefined)),
+  // Against snow the old puffs' stone 3 reads as soot: none is darker than stone 4.
+  seasonal(smoke, 'khortytsia-winter', ({ buffer }) => {
+    remap(buffer, { stone: [...Array.from({ length: 5 }, () => ['stone', 4] as const), ['stone', 5]] });
+  }),
   ...groundPieces,
   ...plotsAndPlants,
   ...cappedHosts,

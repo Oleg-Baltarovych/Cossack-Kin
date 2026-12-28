@@ -65,17 +65,28 @@ describe('snowCap', () => {
     }
   });
 
-  it('a dome takes snow on its lit left shoulder only', () => {
-    const b = buffer(24, 20);
-    for (let y = 2; y < 14; y++) {
-      const half = Math.min(9, 2 + (y - 2));
-      fill(b, 12 - half, 11 + half, y, y, 'stone');
+  it('a dome takes snow on its lit left shoulder only, two px deep; a gilt one stays clean', () => {
+    const dome = (ramp: RampName): IndexBuffer => {
+      const b = buffer(24, 20);
+      for (let y = 2; y < 14; y++) {
+        const half = Math.min(9, 2 + (y - 2));
+        fill(b, 12 - half, 11 + half, y, y, ramp);
+      }
+      snowCap(b, 'dome', { domes: [[2, 21, 2, 14]] });
+      return b;
+    };
+    const b = dome('stone');
+    for (let y = 2; y < 20; y++) {
+      const row = Array.from({ length: 24 }, (_, x) => x).filter((x) => isSnow(b, x, y));
+      if (y <= 9) expect(row.length, `row ${String(y)}`).toBeGreaterThanOrEqual(2);
+      expect(row.length, `row ${String(y)}`).toBeLessThanOrEqual(4);
+      expect(
+        row.every((x) => x < 12),
+        `row ${String(y)}`,
+      ).toBe(true);
+      if (y > 10) expect(row).toEqual([]);
     }
-    snowCap(b, 'dome', { domes: [[2, 21, 2, 14]] });
-    let left = 0;
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 11; x++) if (isSnow(b, x, y)) left++;
-    expect(left).toBeGreaterThan(4);
-    for (let y = 0; y < 20; y++) for (let x = 13; x < 24; x++) expect(isSnow(b, x, y)).toBe(false);
+    expect(ramps(dome('gold')).filter((r) => r === 'plaster')).toEqual([]);
   });
 
   it('keeps a melted ring round a chimney', () => {
@@ -122,6 +133,26 @@ describe('snowGround', () => {
     let differs = 0;
     for (let y = 8; y < 24; y++) for (let x = 12; x < 52; x++) if (a.get(x, y).shade !== c.get(x, y).shade) differs++;
     expect(differs).toBeGreaterThan(50);
+  });
+
+  it('trodden earth lies bare on two fifths of it, on every variant differently, and runs on over every edge', () => {
+    const flat = (key: string, wear: number): IndexBuffer => {
+      const b = buffer(64, 32);
+      fill(b, 0, 63, 0, 31, 'earth', 3);
+      snowGround(b, key, { earth: 'trodden', wear });
+      return b;
+    };
+    const tiles = [flat('ground.maidan', -0.06), flat('ground.maidan-b', 0), flat('ground.maidan-c', 0.06)];
+    const bare = (b: IndexBuffer, x: number, y: number): boolean => b.get(x, y).ramp === 'earth';
+    const share = tiles.map((b) => ramps(b).filter((r) => r === 'earth').length / (64 * 32));
+    expect(share.reduce((a, s) => a + s, 0) / 3).toBeGreaterThan(0.3);
+    expect(share.reduce((a, s) => a + s, 0) / 3).toBeLessThan(0.5);
+    expect(new Set(share).size).toBe(3);
+    // The tile's first row and column are the same on every variant: what a neighbour's last ones run into.
+    for (const b of tiles.slice(1)) {
+      for (let x = 0; x < 64; x++) expect(bare(b, x, 0), `x ${String(x)}`).toBe(bare(tiles[0] ?? b, x, 0));
+      for (let y = 0; y < 32; y++) expect(bare(b, 0, y), `y ${String(y)}`).toBe(bare(tiles[0] ?? b, 0, y));
+    }
   });
 
   it('never touches a water px', () => {

@@ -33,7 +33,7 @@ import protoka from '../velykyi-luh/protoka/index.ts';
 import protokaEnd from '../velykyi-luh/protoka-end/index.ts';
 import reeds from '../velykyi-luh/reeds/index.ts';
 import smokehouse from '../velykyi-luh/smokehouse/index.ts';
-import { CAPS, cappedPalisade, throughGate, turf, withered } from '../khortytsia-winter/caps.ts';
+import { CAPS, cappedCellar, cappedPalisade, throughGate, withered } from '../khortytsia-winter/caps.ts';
 import { openWater, winterGround } from '../khortytsia-winter/ground.ts';
 import type { IndexBuffer } from '../lib/buffer.ts';
 import { rand2, seedOf } from '../lib/noise.ts';
@@ -71,17 +71,30 @@ const GROUND_SPECS: Readonly<Record<string, GroundSpec>> = {
   'sedge-edge-b': { marsh: true },
   'sedge-end': { marsh: true },
   'sedge-edge-end': { marsh: true },
-  island: { earth: 'trodden' },
-  'island-b': { earth: 'trodden' },
+  island: { earth: 'trodden', wear: -0.06 },
+  'island-b': { earth: 'trodden', wear: 0.06 },
   'island-edge': { earth: 'trodden' },
-  'island-shore': { earth: 'trodden' },
+  'island-shore': { earth: 'trodden', wear: -0.06 },
   'island-shore-b': { earth: 'trodden' },
-  'island-shore-c': { earth: 'trodden' },
+  'island-shore-c': { earth: 'trodden', wear: 0.06 },
   'island-shore-head': { earth: 'trodden' },
 };
 const turnLand = (f: SeasonFrame): void => {
   winterGround(f, GROUND_SPECS[f.stem.replace('luh-ground.', '')] ?? {}, false);
+  if (f.stem.startsWith('luh-ground.island-shore')) snowedLip(f.buffer, f.stem);
 };
+/** The wet foot of the island's bank stays a dark line; 2–4 px of snow break it every 10–20 px. */
+function snowedLip(buf: IndexBuffer, key: string): void {
+  const s = seedOf(`${key}:lip`);
+  const y = buf.height - 1;
+  for (let x = Math.floor(rand2(0, 0, s) * 8), i = 1; x < buf.width; i++) {
+    const run = 2 + Math.floor(rand2(i, 1, s) * 3);
+    for (let c = x; c < Math.min(buf.width, x + run); c++) {
+      if (buf.get(c, y).ramp === 'silt') buf.set(c, y, { ramp: 'stone', shade: 5 });
+    }
+    x += run + 10 + Math.floor(rand2(i, 2, s) * 11);
+  }
+}
 const land = (host: SpriteGenerator, variants: readonly string[]): SpriteGenerator =>
   seasonal(host, ATLAS, turnLand, { variants });
 /** Tiles with water in them: only their banks get snow, laid over the summer tile. */
@@ -204,7 +217,7 @@ const generators: SpriteGenerator[] = [
   cappedPalisade(luhPalisade, ATLAS),
   capped(luhGate, throughGate),
   capped(luhBrama, throughGate),
-  capped(luhTreasury, turf),
+  cappedCellar(luhTreasury, ATLAS),
   // Cut reed, walls and sheaves: dry through; elsewhere the grey-green of a reed roof stays.
   capped(reeds, (buffer) => {
     withered(buffer);

@@ -92,6 +92,57 @@ describe('the winter sheets', () => {
     expect(kept).toBeGreaterThan(500);
   });
 
+  it('a gate paints no snow of its own in its passage: what was meadow there is open to the ground behind', () => {
+    let meadow = 0;
+    for (const { sheet, name, frame } of frames) {
+      if (!/^winter-(luh-)?(gate|brama)[./]/.test(name) || name.includes('@')) continue;
+      const now = ramps(frame, sheet);
+      ramps(twin(name), 'velykyi-luh').forEach((r, i) => {
+        if (r !== 'grass') return;
+        meadow++;
+        expect(now[i], `${name} px ${String(i)}`).toBeNull();
+      });
+    }
+    expect(meadow).toBeGreaterThan(500);
+  });
+
+  it('a cellar is white on its crest only: the flanks are withered turf with a broken outline', () => {
+    const cellars = frames.filter(({ name }) => /^winter-(luh-)?treasury[./]/.test(name) && !name.includes('@'));
+    expect(cellars.length).toBeGreaterThanOrEqual(8);
+    for (const { sheet, name, frame } of cellars) {
+      const { width: w, height: h } = frame.image;
+      const was = ramps(twin(name), 'velykyi-luh');
+      const now = ramps(frame, sheet);
+      const crest = Math.floor(was.findIndex((r) => r === 'grass') / w);
+      let bare = 0;
+      let run = 0;
+      for (let x = 0; x < w; x++) {
+        const top = Array.from({ length: h }, (_, y) => was[y * w + x]).findIndex((r) => r === 'grass');
+        const flank = top >= crest + 11;
+        run = flank && now[top * w + x] === 'plaster' ? run + 1 : 0;
+        expect(run, `${name} x ${String(x)}`).toBeLessThanOrEqual(2);
+        for (let y = crest + 11; y < h; y++) {
+          if (was[y * w + x] === 'grass' && now[y * w + x] === 'thatch') bare++;
+        }
+      }
+      expect(bare, name).toBeGreaterThan(20);
+    }
+  });
+
+  it('smoke never darkens past stone 4: over snow a darker puff reads as soot', () => {
+    const puffs = frames.filter(({ name }) => name.startsWith('winter-smoke/'));
+    expect(puffs).toHaveLength(3);
+    const { colors } = palettes.forAtlas('khortytsia-winter');
+    for (const { name, frame } of puffs) {
+      const { data } = frame.image;
+      for (let i = 0; i < data.length; i += 4) {
+        if ((data[i + 3] ?? 0) === 0) continue;
+        const px = colors.get(((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0));
+        if (px?.ramp === 'stone') expect(px.index, name).toBeGreaterThanOrEqual(4);
+      }
+    }
+  });
+
   it('snow over a tile with water leaves the water to the summer tile', () => {
     let wet = 0;
     for (const { sheet, name, frame } of frames) {

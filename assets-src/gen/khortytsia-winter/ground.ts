@@ -36,16 +36,16 @@ const GROUND_SPECS: Readonly<Record<string, GroundSpec>> = {
   val: { base: 4, earth: 'streaked' },
   moat: { base: 4, earth: 'streaked' },
   rampart: { base: 4, earth: 'streaked' },
-  maidan: { earth: 'trodden' },
+  maidan: { earth: 'trodden', wear: -0.06 },
   'maidan-b': { earth: 'trodden' },
-  'maidan-c': { earth: 'trodden' },
+  'maidan-c': { earth: 'trodden', wear: 0.06 },
   'maidan-end': { earth: 'trodden' },
-  earth: { earth: 'trodden' },
+  earth: { earth: 'trodden', wear: -0.06 },
   'earth-b': { earth: 'trodden' },
-  'earth-c': { earth: 'trodden' },
-  trodden: { earth: 'trodden' },
+  'earth-c': { earth: 'trodden', wear: 0.06 },
+  trodden: { earth: 'trodden', wear: -0.06 },
   'trodden-b': { earth: 'trodden' },
-  'trodden-c': { earth: 'trodden' },
+  'trodden-c': { earth: 'trodden', wear: 0.06 },
   steppe: { steppe: true },
   'steppe-b': { steppe: true },
   'steppe-c': { steppe: true },
@@ -164,7 +164,11 @@ export const groundPieces: readonly SpriteGenerator[] = [
   groundTiles,
   decal(valEnd, { base: 2, earth: 'streaked' }),
   decal(ditchEnd, { base: 3, earth: 'keep' }),
-  decal(maidanEdge, { earth: 'trodden' }),
+  // The dirt's rim, a line of its own in summer, is the snow's lip here: the tiles under it say where the earth is bare.
+  seasonal(maidanEdge, ATLAS, (f) => {
+    remap(f.buffer, { earth: [['stone', 4]] });
+    winterGround(f, { earth: 'keep' }, true);
+  }),
   decal(roadMouth, { earth: 'trodden' }),
   // The reed clump at the water's end has dried; the rest of the bank is snowed over like the road.
   seasonal(bank, ATLAS, (f) => {

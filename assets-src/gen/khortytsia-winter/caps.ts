@@ -45,6 +45,7 @@ import well from '../khortytsia/well/index.ts';
 import windmill from '../khortytsia/windmill/index.ts';
 import woodpile from '../khortytsia/woodpile/index.ts';
 import type { IndexBuffer } from '../lib/buffer.ts';
+import { rand2, seedOf } from '../lib/noise.ts';
 import { remap, seasonal, snowCap, type CapSpec } from '../lib/recipes-season.ts';
 import type { SpriteGenerator } from '../lib/types.ts';
 
@@ -117,30 +118,22 @@ export const CAPS: Readonly<Record<string, CapSpec>> = {
   stall: { also: ['cloth', 'crimson', 'plaster'] },
 };
 
-/** Grass on a host: turf on a mound lies under snow; greens for sale and tufts at a foot have withered. */
-export function turf(buf: IndexBuffer): void {
-  remap(buf, {
-    grass: [
-      ['plaster', 3],
-      ['plaster', 3],
-      ['plaster', 4],
-      ['plaster', 4],
-      ['plaster', 5],
-      ['plaster', 5],
-    ],
-  });
-}
-/** The land seen through a gate: the snowed meadow, the path trodden in it. */
+/** Rows of the path at its far end that lie over the river behind once the painted meadow is gone. */
+const FAR_PATH = 6;
+/** The land seen through a gate is not painted on it: the ground behind shows, in its own snow and its own night. */
 export function throughGate(buf: IndexBuffer): void {
-  remap(buf, {
-    grass: [
-      ['stone', 4],
-      ['stone', 4],
-      ['stone', 5],
-      ['stone', 6],
-    ],
-  });
+  const meadow: [number, number][] = [];
+  for (let y = 0; y < buf.height; y++) {
+    for (let x = 0; x < buf.width; x++) if (buf.get(x, y).ramp === 'grass') meadow.push([x, y]);
+  }
+  const top = Math.min(...meadow.map(([, y]) => y));
+  const [x0, x1] = [Math.min(...meadow.map(([x]) => x)), Math.max(...meadow.map(([x]) => x))];
+  for (const [x, y] of meadow) buf.clear(x, y);
+  for (let y = top - 1; y < top + FAR_PATH; y++) {
+    for (let x = x0; x <= x1; x++) if (['earth', 'silt'].includes(buf.get(x, y).ramp ?? '')) buf.clear(x, y);
+  }
 }
+/** Grass and tufts on a host have withered. */
 export function withered(buf: IndexBuffer): void {
   remap(buf, {
     grass: [
@@ -158,6 +151,47 @@ const capped = (host: SpriteGenerator, green: (buf: IndexBuffer) => void = withe
   seasonal(host, ATLAS, ({ buffer, stem }) => {
     green(buffer);
     snowCap(buffer, stem, CAPS[stem] ?? CAPS[host.id]);
+  });
+
+/** Rows of a cellar's mound under whole snow, from its crest; strands of it are this deep on their own column. */
+const CELLAR = { rows: 10, strand: [4, 6] } as const;
+/**
+ * The cellar's mound: snow lies on the crest in ragged strands, the flanks are too steep for it: withered turf there,
+ * with a broken line of snow along the outline.
+ */
+export const cappedCellar = (host: SpriteGenerator, atlas: string): SpriteGenerator =>
+  seasonal(host, atlas, ({ buffer, stem }) => {
+    const s = seedOf(`${stem}:strands`);
+    const turf = (x: number, y: number): boolean => buffer.get(x, y).ramp === 'grass';
+    // While the turf is still grass no snow lies on it: only the portal and its roof are capped here.
+    snowCap(buffer, stem);
+    const tops = Array.from({ length: buffer.width }, (_, x) => {
+      let y = 0;
+      while (y < buffer.height && !turf(x, y)) y++;
+      return y;
+    });
+    const crest = Math.min(...tops);
+    const [least, most] = CELLAR.strand;
+    tops.forEach((top, x) => {
+      const depth = least + Math.floor(rand2(x >> 1, 0, s) * (most - least + 1));
+      const lit = x < buffer.width * 0.45;
+      for (let y = top; y < Math.min(top + depth, crest + CELLAR.rows); y++) {
+        const { ramp } = buffer.get(x, y);
+        if (ramp !== 'grass' && ramp !== 'earth') continue;
+        const shade = y === top ? (lit ? 6 : 5) : y === top + depth - 1 ? 3 : lit ? 5 : 4;
+        buffer.set(x, y, { ramp: 'plaster', shade });
+      }
+      if (top < buffer.height && turf(x, top) && x % 3 < 2) buffer.set(x, top, { ramp: 'plaster', shade: lit ? 5 : 4 });
+    });
+    remap(buffer, {
+      grass: [
+        ['thatch', 1],
+        ['thatch', 1],
+        ['thatch', 1],
+        ['thatch', 1],
+        ['thatch', 2],
+      ],
+    });
   });
 
 /** The nest in winter: the bird has gone, snow lies on the heap. */
@@ -199,7 +233,7 @@ export const cappedHosts: readonly SpriteGenerator[] = [
   cappedPalisade(palisade, ATLAS),
   capped(gate, throughGate),
   capped(brama, throughGate),
-  capped(treasury, turf),
+  cappedCellar(treasury, ATLAS),
   ...[
     apiaryHut,
     barrels,
