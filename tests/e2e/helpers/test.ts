@@ -34,6 +34,8 @@ interface PacedFrames {
   readonly owned: () => boolean;
   /** Stops the frames for good and resolves once the GPU finished the world's work, or after `timeoutMs`. */
   readonly drain: (timeoutMs: number) => Promise<DrainResult>;
+  /** While held, no frame runs (requests wait): `runFor` yields between timers, and a frame there is a matter of luck. */
+  readonly hold: (on: boolean) => void;
 }
 
 declare global {
@@ -84,6 +86,7 @@ function installFrames(frames: Frames): void {
 
   let fence: ReturnType<typeof fenceNow> = null;
   let draining = false;
+  let held = false;
   // One native frame runs every callback requested before it, as the browser does (Pixi runs several tickers);
   // deciding per callback would let the first ticker's fence starve the next.
   const queued = new Map<number, FrameRequestCallback>();
@@ -91,7 +94,7 @@ function installFrames(frames: Frames): void {
   let pending: number | null = null;
   const frame = (): void => {
     pending = null;
-    if (draining) return;
+    if (draining || held) return;
     if (fence && !done(fence)) {
       pending = nativeRaf(frame);
       return;
@@ -112,7 +115,7 @@ function installFrames(frames: Frames): void {
   const paced = (cb: FrameRequestCallback): number => {
     const id = nextId++;
     queued.set(id, cb);
-    if (!draining) pending ??= nativeRaf(frame);
+    if (!draining && !held) pending ??= nativeRaf(frame);
     return id;
   };
   // Playwright's clock assigns its fakes to `window`; the setters keep them (restoring = assigning `paced` back).
@@ -146,6 +149,10 @@ function installFrames(frames: Frames): void {
 
   window.__ckFrames = {
     owned: () => window.requestAnimationFrame === paced,
+    hold: (on) => {
+      held = on;
+      if (!on && !draining && queued.size > 0) pending ??= nativeRaf(frame);
+    },
     drain: (timeoutMs) => {
       // From here no frame runs (queued and new requests are held), so the GPU only has to catch up.
       draining = true;

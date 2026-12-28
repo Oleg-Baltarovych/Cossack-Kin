@@ -12,7 +12,7 @@ import { FROZEN_NOW } from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { MAX_CHANGE_DRAW_CALLS, MAX_DRAW_CALLS, PARTICLE_BUDGET } from '../helpers/budgets.ts';
 import { expect, test } from '../helpers/test.ts';
-import { gotoReady, gotoReadyPaused, readStats, type WorldStats } from '../helpers/world.ts';
+import { gotoReady, gotoReadyPaused, readStats, stepClock, type WorldStats } from '../helpers/world.ts';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -47,19 +47,6 @@ const STRIKE = (() => {
   throw new Error('no strike in a minute');
 })();
 
-/** Runs the paused clock for `ms`, then waits for one native frame: the world is drawn at the new moment. */
-async function step(page: Page, ms: number): Promise<void> {
-  await page.clock.runFor(ms);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          resolve();
-        });
-      }),
-  );
-}
-
 async function within(page: Page, name: string, maxDrawCalls = MAX_DRAW_CALLS): Promise<WorldStats> {
   const s = await readStats(page);
   expect(s.drawCalls, `${name}: draw calls`).toBeGreaterThan(0);
@@ -77,7 +64,7 @@ async function turnToRain(page: Page, query: string): Promise<void> {
   await page.clock.install({ time: TURN - 60_000 });
   await page.clock.pauseAt(TURN - 20_000);
   await gotoReadyPaused(page, `/?seed=1&weather=live&noswatch&${query}`);
-  await step(page, 1000);
+  await stepClock(page, 1000);
   expect((await readStats(page)).sky.mix.clear).toBe(1);
   await page.clock.setSystemTime(TURN + 1);
   await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'tap' }));
@@ -91,7 +78,7 @@ test.describe('M6-13 live weather @weather', () => {
     let last = 0;
     let steps = 0;
     for (let ms = 0; ms < WEATHER_SHIFT.seconds * 1000 + 500; ms += 250) {
-      await step(page, 250);
+      await stepClock(page, 250);
       const { sky } = await within(page, `+${String(ms)} ms`);
       expect(sky.mix.rain).toBeGreaterThanOrEqual(last);
       expect(sky.mix.rain - last).toBeLessThan(0.15);
@@ -109,12 +96,12 @@ test.describe('M6-13 live weather @weather', () => {
     await turnToRain(page, 'zone=suburb&time=23:00&state=showcase');
     let changing = 0;
     for (let ms = 0; ms < WEATHER_SHIFT.seconds * 1000; ms += 500) {
-      await step(page, 500);
+      await stepClock(page, 500);
       const { sky } = await within(page, `+${String(ms)} ms`, MAX_CHANGE_DRAW_CALLS);
       if (sky.mix.rain > 0 && sky.mix.rain < 1) changing++;
     }
     expect(changing).toBeGreaterThan(5);
-    await step(page, 500);
+    await stepClock(page, 500);
     const settled = await within(page, 'settled');
     expect(settled.sky.mix.rain).toBe(1);
     // Nothing of the change stays behind: it draws as a world opened in rain does.
@@ -193,7 +180,7 @@ test.describe('M6-13 weather @screens', () => {
     await page.clock.install({ time: BOW - 60_000 });
     await page.clock.pauseAt(BOW);
     await gotoReadyPaused(page, '/?seed=1&weather=live&zone=farm&noswatch&time=18:00');
-    await step(page, 1300);
+    await stepClock(page, 1300);
     expect((await within(page, 'rainbow')).sky.rainbow).toBe(1);
     await expectBaseline(page, 'm6-weather-rainbow-1800', { pausedClock: true });
   });
@@ -201,7 +188,7 @@ test.describe('M6-13 weather @screens', () => {
   test('the turn from clear to rain, half way', async ({ page }) => {
     await turnToRain(page, 'zone=farm&time=13:00');
     // In steps: the incoming weather is painted one layer a frame.
-    for (let i = 0; i < 8; i++) await step(page, (WEATHER_SHIFT.seconds * 1000) / 16);
+    for (let i = 0; i < 8; i++) await stepClock(page, (WEATHER_SHIFT.seconds * 1000) / 16);
     const { sky } = await within(page, 'turn');
     expect(sky.mix.rain).toBeCloseTo(0.5, 1);
     await expectBaseline(page, 'm6-weather-turn-1300', { pausedClock: true });

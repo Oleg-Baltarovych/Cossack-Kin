@@ -16,32 +16,19 @@ import { expectBaseline } from '../helpers/baseline.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { MAX_DRAW_CALLS, PARTICLE_BUDGET } from '../helpers/budgets.ts';
 import { screensDir } from '../helpers/reports.ts';
-import { gotoReadyPaused, readStats, type WorldStats } from '../helpers/world.ts';
+import { gotoReadyPaused, readStats, stepClock, type WorldStats } from '../helpers/world.ts';
 
 const T0 = new Date('2026-06-01T10:00:00Z').getTime();
 /** The Sich zone (x 1152) and a little of the road before it: the threshold where villagers cheer is in view. */
 const CAM = 1128;
 const STEP_MS = 500;
 
-/** Runs the paused clock for `ms`, then waits for one native frame: the world is drawn at the new moment. */
-async function step(page: Page, ms: number): Promise<void> {
-  await page.clock.runFor(ms);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          resolve();
-        });
-      }),
-  );
-}
-
 /** Steps until squad 1 is in `phase` (at most `maxS` s of the page clock). */
 async function until(page: Page, phase: string, maxS = 60): Promise<WorldStats> {
   for (let ms = 0; ms <= maxS * 1000; ms += STEP_MS) {
     const stats = await readStats(page);
     if (stats.squads[0] === phase) return stats;
-    await step(page, STEP_MS);
+    await stepClock(page, STEP_MS);
   }
   throw new Error(`squad 1 never reached "${phase}" (now ${(await readStats(page)).squads.join(', ')})`);
 }
@@ -84,7 +71,7 @@ async function round(page: Page, time: string, shoot: boolean): Promise<void> {
   await page.clock.install({ time: T0 });
   await page.clock.pauseAt(T0 + 60_000);
   await gotoReadyPaused(page, `/?seed=1&time=${time}&cam=${String(CAM)}&state=chests`);
-  await step(page, 48);
+  await stepClock(page, 48);
 
   // Loaded with both squads back: two chests on the maidan, no parade.
   const loaded = await shot('0-loaded');
@@ -93,28 +80,28 @@ async function round(page: Page, time: string, shoot: boolean): Promise<void> {
   // Claim the chest, send the squad again: it musters, then marches into the gate.
   expect(await dispatch(page, { type: 'claimRaid', slot: 0 })).toContain('RaidClaimed');
   expect(await dispatch(page, { type: 'startRaid', slot: 0, tier: 'm5' })).toContain('RaidStarted');
-  await step(page, STEP_MS);
+  await stepClock(page, STEP_MS);
   expect((await readStats(page)).squads[0]).toBe('muster');
   await until(page, 'out');
-  await step(page, 2000);
+  await stepClock(page, 2000);
   await shot('1-leave');
   // The banner in the gate, the column on the trail behind it.
   if (shoot) await expectBaseline(page, `m3-squad-gate-${key}`, { pausedClock: true });
 
   // On the road: the squad is not on the scene.
   const away = await until(page, 'away');
-  await step(page, STEP_MS);
+  await stepClock(page, STEP_MS);
   await shot('2-road');
   expect(away.agents.cossack).toBeLessThan(loaded.agents.cossack);
 
   // Back live: the banner first out of the gate, the carriers last, the chest set down, villagers cheering.
   const { returnAt, now } = await timing(page);
-  await step(page, Math.max(0, returnAt - now - 1000));
+  await stepClock(page, Math.max(0, returnAt - now - 1000));
   await until(page, 'in', 10);
-  await step(page, 3000);
+  await stepClock(page, 3000);
   await shot('3-return');
   await until(page, 'halt', 20);
-  await step(page, STEP_MS);
+  await stepClock(page, STEP_MS);
   await shot('4-halt');
   const home = await until(page, 'home', 20);
   expect(home.agents.cossack).toBe(loaded.agents.cossack);
