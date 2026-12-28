@@ -46,6 +46,28 @@ function hash(a: number, b: number): number {
 export const leafCount = (tier: Quality, mix: WeatherMix): number =>
   Math.round(QUALITY_TIERS[tier].leaves * Math.max(0, 1 - mix.rain - mix.snow));
 
+/** Which of its lives leaf `i` is in at `seconds`. */
+export const leafLife = (i: number, seconds: number): number => Math.floor(seconds / LEAVES.life + hash(i, 1));
+
+/**
+ * The wind each leaf fell in. The game's wind steps (land 1), and a leaf's place is the wind times its time in the air:
+ * a leaf keeps the wind of its first moment, the next one takes the new. While the clock stands (`?freeze`) all have the
+ * wind of now, so a frozen frame does not depend on when the wind came.
+ */
+export function createLeafWinds(): (i: number, seconds: number, wind: number) => number {
+  const held: { life: number; seconds: number; wind: number }[] = [];
+  return (i, seconds, wind) => {
+    const life = leafLife(i, seconds);
+    const last = held[i];
+    if (last?.life === life && last.seconds !== seconds) {
+      last.seconds = seconds;
+      return last.wind;
+    }
+    held[i] = { life, seconds, wind };
+    return wind;
+  };
+}
+
 /**
  * Leaf `i` at `seconds`, or null between two lives (it has lain on the ground and gone). Leaves are dealt to the crowns
  * in turn; each life starts elsewhere in the crown.

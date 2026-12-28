@@ -1124,8 +1124,8 @@ export const SPRING = {
 /**
  * Falling leaves (render/fx/leaves.ts; how many: `QUALITY_TIERS.leaves`): `fall` px/s, `sway` px each way every
  * `swayPeriod` s, blown `drift` px/s downwind in a gale; a leaf lies `rest` s and is born again `life` s after its birth.
- * `crowns`: the trees they fall from, the crown's half width and its rows above the tree's foot. `colours`: the
- * variants of the sheet's `leaf` frames.
+ * `crowns`: the trees they fall from, the crown's half width and its rows above the tree's foot. `colours`: the variants
+ * of the sheet's `leaf` frames, taken by a hash: half gold (`b`), a quarter straw, a quarter brown.
  */
 export const LEAVES = {
   fall: 14,
@@ -1139,7 +1139,7 @@ export const LEAVES = {
     willow: { half: 26, top: 68, foot: 34 },
     'luh-willow': { half: 18, top: 56, foot: 30 },
   },
-  colours: ['a', 'b', 'c'],
+  colours: ['b', 'a', 'b', 'c'],
 } as const;
 
 // --- Live weather (M6-13): the change of weather, snow, thunder, the rainbow -------------------------------------

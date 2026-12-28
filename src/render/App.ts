@@ -78,7 +78,7 @@ import { createPostGrade } from './postGrade.ts';
 import { rampColor, rampCss } from './palette.ts';
 import { DEFAULT_SCENE, type SceneState, type SoundScene, type WorldCue } from './scene.ts';
 import { SOUND_SKY } from './onScreen.ts';
-import { createWardrobe, groundLight, loadSeason, type SeasonSheets } from './season.ts';
+import { createWardrobe, groundLight, loadSeason, seasonScene, type SeasonSheets } from './season.ts';
 import type { Quality, RenderSettings, Season } from './settings.ts';
 import { createFpsProbe } from './quality.ts';
 import { AUTO_QUALITY, CAMERA, FRAMING, PLOT_MARK, PLOT_TAP, WIND_STRENGTH, WORK_GLINT } from './atmosphere/config.ts';
@@ -697,9 +697,7 @@ export async function createWorldApp(
       skyNow = skyAt(seconds, cycle.sun.y);
       // The scene as it looks this frame: a building under scaffolding still empty, a popping one scaled (M2-12).
       const emissive = emissiveLevel(cycle);
-      const built = build.present(scene, performance.now(), emissive);
-      const presented: SceneState =
-        season?.variants && built.variants ? { ...built, variants: { ...built.variants, ...season.variants } } : built;
+      const presented = seasonScene(season, build.present(scene, performance.now(), emissive));
       const shown: SceneState = marked
         ? {
             ...presented,

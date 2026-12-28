@@ -15,6 +15,7 @@ import { loadLut, type LutSet } from './atmosphere/grading.ts';
 import { overcast, type WeatherMix } from './atmosphere/weather.ts';
 import { ATLAS_DIR, seasonLoader } from './atlases.ts';
 import { rampColor, type RampName } from './palette.ts';
+import type { SceneState } from './scene.ts';
 import type { Quality, Season } from './settings.ts';
 
 /** How chimney smoke stands: puffs per chimney by tier, how high they climb (px) and how long they live (s). */
@@ -234,6 +235,20 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
       own.clear();
     },
   };
+}
+
+const scenes = new WeakMap<SceneState, { readonly look: SeasonLook; readonly scene: SceneState }>();
+/**
+ * The scene with the add-ons `look` stands up whatever the seed drew. One object per `scene`: what is kept by the
+ * scene's identity (the tap order, render/plotHit.ts) stays good from frame to frame.
+ */
+export function seasonScene(look: SeasonLook | null, scene: SceneState): SceneState {
+  if (!look?.variants || !scene.variants) return scene;
+  const known = scenes.get(scene);
+  if (known?.look === look) return known.scene;
+  const own: SceneState = { ...scene, variants: { ...scene.variants, ...look.variants } };
+  scenes.set(scene, { look, scene: own });
+  return own;
 }
 
 /** The tint of the ground (and the ice) at `cycle`: white by day, the season's colour whole at night. */

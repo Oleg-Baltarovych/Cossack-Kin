@@ -11,12 +11,13 @@ import {
   groundLight,
   loadSeason,
   SEASON_LOOKS,
+  seasonScene,
   seasonSheets,
   shadowLevel,
   type SeasonSheets,
 } from '../../../src/render/season.ts';
 import { nodeOpen } from '../../../src/render/agents/sim.ts';
-import { plotShown } from '../../../src/render/scene.ts';
+import { DEFAULT_SCENE, plotShown, type SceneState } from '../../../src/render/scene.ts';
 import type { PlotVariants, VisualTiers } from '../../../src/core/selectors.ts';
 import { dayCycle } from '../../../src/render/atmosphere/dayCycle.ts';
 
@@ -227,6 +228,35 @@ describe('what a season hides and closes', () => {
     const all = { ...spring?.variants } as PlotVariants;
     const tiers = { windmill: 1 } as VisualTiers;
     expect(nests.some((p) => plotShown(p.plot, tiers, all))).toBe(true);
+  });
+});
+
+describe('the scene a season shows', () => {
+  const spring = SEASON_LOOKS.spring ?? null;
+  const seeded = (windmill: number): SceneState => ({
+    ...DEFAULT_SCENE,
+    variants: { windmill, garden: 2, potter: 1 } as Partial<PlotVariants> as PlotVariants,
+  });
+
+  it('spring puts the nest at the mill whatever the seed drew there, and leaves the other plots alone', () => {
+    for (const drawn of [0, 1, 2]) {
+      const from = seeded(drawn);
+      expect(seasonScene(spring, from)).toEqual({ ...from, variants: { ...from.variants, windmill: 1 } });
+      expect(from.variants?.windmill).toBe(drawn);
+    }
+  });
+
+  it('is one object per scene (the tap order is kept by it), another one for another scene', () => {
+    const from = seeded(0);
+    expect(seasonScene(spring, from)).toBe(seasonScene(spring, from));
+    expect(seasonScene(spring, seeded(2))).not.toBe(seasonScene(spring, from));
+  });
+
+  it('is the scene itself in the other seasons, and where no plot has a variant', () => {
+    const from = seeded(0);
+    for (const look of [null, SEASON_LOOKS.autumn ?? null, winter]) expect(seasonScene(look, from)).toBe(from);
+    const none: SceneState = { ...DEFAULT_SCENE, variants: null };
+    expect(seasonScene(spring, none)).toBe(none);
   });
 });
 

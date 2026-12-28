@@ -7,7 +7,7 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import type { Prop, SmokeVent, WorldLayout } from '../../content/villages/khortytsia.layout.ts';
 import { LEAVES, QUALITY_TIERS } from '../atmosphere/config.ts';
-import { leafAt, leafCount, leafCrowns } from '../fx/leaves.ts';
+import { createLeafWinds, leafAt, leafCount, leafCrowns } from '../fx/leaves.ts';
 import { claimParticles } from '../fx/registry.ts';
 import { smokePuffs, stillPlume, type Puff } from '../fx/smoke.ts';
 import { plotShown } from '../scene.ts';
@@ -70,15 +70,18 @@ export function createFxLayer({ layout, frame, extra, lessMotion, quality }: FxL
     container.addChild(leafLayer);
     const crowns = leafCrowns(layout.props);
     const leaves: Sprite[] = [];
+    const windOf = createLeafWinds();
     /** The leaf frames of the season `worn`: per colour, flat and on edge. */
     let leafFrames: readonly (readonly (Texture | null)[])[] = [];
     let worn: SeasonLook | null = null;
     /** Another season: its sheet's leaves, and none of the last one's held. */
     const wearLeaves = (season: SeasonLook | null): void => {
       worn = season;
-      leafFrames = season?.leaves
+      const own = season?.leaves
         ? LEAVES.colours.map((c) => ['00', '01'].map((n) => extra(`leaf.${c}/idle/${n}`)))
         : [];
+      // A sheet without them: no leaves, and none claimed.
+      leafFrames = own.every((pair) => pair.every((t): t is Texture => t !== null)) ? own : [];
       if (leafFrames.length > 0) return;
       for (const s of leaves) s.destroy();
       leaves.length = 0;
@@ -142,7 +145,7 @@ export function createFxLayer({ layout, frame, extra, lessMotion, quality }: FxL
           leaves.push(s);
         }
         leaves.forEach((s, i) => {
-          const leaf = i < falling ? leafAt(crowns, i, ambient, scene.wind) : null;
+          const leaf = i < falling ? leafAt(crowns, i, ambient, windOf(i, ambient, scene.wind)) : null;
           const texture = leaf ? leafFrames[leaf.colour]?.[leaf.frame] : null;
           s.visible = !!leaf && !!texture && leaf.x >= camX - 2 && leaf.x <= camX + viewW;
           if (!leaf || !texture || !s.visible) return;
