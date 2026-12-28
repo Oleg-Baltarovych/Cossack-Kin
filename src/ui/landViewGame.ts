@@ -14,7 +14,7 @@ const quiet = (): (() => void) => () => undefined;
  * each new state of the game is laid under it by a spread, so the view follows the game's clock (the visitors).
  * Whether the land is still a land of the kin is the board's to watch (LandView.tsx ends the view when it is not).
  */
-export function viewGame(store: Pick<GameStore, 'getState'>, land: VillageId): GameView | null {
+export function viewGame(store: Pick<GameStore, 'getState' | 'subscribe'>, land: VillageId): GameView | null {
   let seen = store.getState();
   const part = landPart(seen, land);
   if (!part) return null;
@@ -30,6 +30,8 @@ export function viewGame(store: Pick<GameStore, 'getState'>, land: VillageId): G
     },
     onEvent: quiet,
     onEvents: quiet,
+    // The sky over it is the game's own (weather and season, M6-13).
+    subscribe: (listener) => store.subscribe(listener),
     // The world shows it as a land on view (M5-21 Б3: its own night framing).
     view: true,
   };

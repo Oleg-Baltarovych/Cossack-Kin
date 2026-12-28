@@ -16,6 +16,8 @@
 // M8-14: the fair day (`FairStarted`/`FairEnded`, read as `boosts.fairUntil` against the state's clock) and the
 // cosmetics worn (`CosmeticChanged`, `shop.equipped`) go into the scene on any event, like the tiers. `RaidHurried`
 // needs nothing of its own: the squad stays away until `advance` returns the raid at its new `returnAt`.
+// M6-13: the core's weather and season (`weatherView`) go into the scene on any event too (`WeatherChanged`, a load, an
+// absence); how the world gets from one look to the next is the render's own (atmosphere/weather.ts).
 import { HERO_IDS } from '../content/heroes.ts';
 import { SHAKE } from '../content/juice.ts';
 import { heroesSceneView } from '../core/culture-selectors.ts';
@@ -24,13 +26,16 @@ import { raidSceneView } from '../core/raid-selectors.ts';
 import { plotVariants, populationView, visualTiers, type PlotVariants, type VisualTiers } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
+import { weatherAt } from '../core/systems/meta-time.ts';
+import { seasonAt } from '../core/systems/season.ts';
 import { windLevelOf } from '../core/systems/village-mechanics/wind.ts';
 import { netSlotView, netsView } from '../core/kray-selectors.ts';
 import { NETS } from '../content/villages/velykyi-luh.ts';
-import { fairRunning, wornCosmetics } from '../core/scene-selectors.ts';
+import { fairRunning, weatherView, wornCosmetics } from '../core/scene-selectors.ts';
 import type { HeroesScene, HeroScene, SquadScene } from './agents/sim.ts';
 import type { WorldApp, WorldTap } from './App.ts';
 import { WIND_STRENGTH } from './atmosphere/config.ts';
+import type { WeatherScene } from './atmosphere/weather.ts';
 import type { NetLook, SceneState, VisitorFeed } from './scene.ts';
 
 /** The big events that shake the camera (content SHAKE, M2-26); typed here so a renamed event fails to compile. */
@@ -40,7 +45,7 @@ const SHAKING: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(SHAKE
  * What render may read from the game: the state and the event stream, nothing that changes either; `view` = a land of
  * the kin only looked at (M5-19 `viewGame`; M5-21 Б3: its world frames the night lower).
  */
-export type GameView = Pick<GameStore, 'getState' | 'onEvent' | 'onEvents'> & { readonly view?: true };
+export type GameView = Pick<GameStore, 'getState' | 'onEvent' | 'onEvents' | 'subscribe'> & { readonly view?: true };
 
 /** Visual tiers of a state: core `visualTiers`, or a dev/test override (`?state=tiers` shows locked buildings). */
 export type TiersOf = (state: GameState) => VisualTiers;
@@ -62,6 +67,7 @@ export function sceneOf(
 ): SceneState {
   const people = populationView(state);
   const nets = netsView(state);
+  const wind = windLevelOf(state);
   return {
     ...(nets ? { water: nets.water, nets: netLooks(state, nets.nets) } : {}),
     visitors,
@@ -70,7 +76,8 @@ export function sceneOf(
     tiers: tiersOf(state),
     variants: variantsOf(state),
     // A land without wind (land 2: its mechanic is water, not wind): the steady air of a breeze for sails and sway.
-    wind: WIND_STRENGTH[windLevelOf(state) ?? 'breeze'],
+    wind: WIND_STRENGTH[wind ?? 'breeze'],
+    weather: { ...weatherView(state), windless: wind === null },
     cossacks: people.cossacks,
     villagers: people.villagers,
     cartPeriodS: people.cartPeriodS,
@@ -143,6 +150,10 @@ function sameRecord<T extends Readonly<Record<string, number>>>(a: T | null, b: 
 const sameList = <T>(a: readonly T[] | undefined, b: readonly T[] | undefined): boolean =>
   a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => x === b[i]));
 
+/** One stretch of weather: `since` names it (its draw and the weather before follow from the seed). */
+const sameWeather = (a: WeatherScene | undefined, b: WeatherScene | undefined): boolean =>
+  a?.since === b?.since && a?.weather === b?.weather && a?.season === b?.season && a?.draw === b?.draw;
+
 /** Connects `world` to `game`; returns the disconnect function. Call it before UI tap handlers subscribe. */
 export function connectWorld(
   world: Pick<WorldApp, 'land' | 'setScene' | 'onTap' | 'spawnCoin' | 'construct' | 'celebrate' | 'bump' | 'shake'>,
@@ -156,14 +167,15 @@ export function connectWorld(
   const visitors: VisitorFeed | null = seed === null ? null : { seed, gameMs: () => game.getState().time.lastSeen };
   let raids = squadsOf(game.getState(), null, []);
   let heroes = heroesOf(game.getState(), null, []);
-  let scene = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
+  const gameMs = (): number => game.getState().time.lastSeen;
+  let scene: SceneState = { ...sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes), gameMs };
   world.setScene(scene);
   // M5-14: once the game is in another land (`Resettled`, an import) this world only waits to be replaced by the UI —
   // it never shows the new land's tiers on its own plots.
   const moved = (): boolean => game.getState().village.id !== world.land;
   const refresh = (): void => {
     if (moved()) return;
-    const next = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
+    const next: SceneState = { ...sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes), gameMs };
     // A new object only when something shows differently: the layers compare nothing, they just read it.
     if (
       next.wind === scene.wind &&
@@ -174,6 +186,7 @@ export function connectWorld(
       next.heroes === scene.heroes &&
       next.water === scene.water &&
       next.fair === scene.fair &&
+      sameWeather(next.weather, scene.weather) &&
       sameList(next.worn, scene.worn) &&
       sameList(next.nets, scene.nets) &&
       sameRecord(next.tiers, scene.tiers) &&
@@ -228,9 +241,18 @@ export function connectWorld(
     heroes = nextHeroes;
     refresh();
   });
+  // The sky follows the clock, not only events: a season turns without one (a local midnight, a new time zone), and a
+  // land on view hears none. Two hashes a change of the state.
+  const offState = game.subscribe(() => {
+    const { seed, time, settings } = game.getState();
+    const now = scene.weather;
+    if (seasonAt(time.lastSeen, settings.tzOffsetMin) !== now?.season || weatherAt(seed, time.lastSeen) !== now.weather)
+      refresh();
+  });
   return () => {
     offTap();
     offEvents();
     offBatch();
+    offState();
   };
 }

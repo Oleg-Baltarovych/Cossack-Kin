@@ -3,6 +3,7 @@ import { Container } from 'pixi.js';
 import { FRAMING } from '../atmosphere/config.ts';
 import { horizonRow } from '../camera.ts';
 import type { DayCycle } from '../atmosphere/dayCycle.ts';
+import type { SkyFrame } from '../atmosphere/weather.ts';
 import type { SceneState } from '../scene.ts';
 import type { Quality } from '../settings.ts';
 import type { AgentPose } from '../agents/sim.ts';
@@ -38,6 +39,15 @@ export interface LayerFrame {
    */
   readonly ambient: number;
   readonly cycle: DayCycle;
+  /** The weather now (M6-13): each look's share, the lightning and the rainbow. */
+  readonly sky: SkyFrame;
+  /**
+   * Whether a layer may paint the incoming weather now. While the weather changes only the first asker of a frame may, so
+   * the sky, the planes, the haze and the rain are painted in frames of their own: the worst frame of a change is
+   * 68–132 ms at CPU ×4, where a settled weather's repaint each game minute takes 33–99 (M6-13). A layer that may not keeps what it shows and asks again. Always
+   * true in a settled weather (a world opens whole).
+   */
+  readonly mayPaint: () => boolean;
   /** Camera position in world px (ground parallax); screen-fixed layers use it to place parallax content. */
   readonly camX: number;
   /**

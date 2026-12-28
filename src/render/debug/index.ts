@@ -7,6 +7,7 @@ import type { VillageId } from '../../content/lands.ts';
 import type { AgentCounts, SquadPhase } from '../agents/sim.ts';
 import { heldSheets } from '../atlases.ts';
 import { particles } from '../fx/registry.ts';
+import type { SkyFrame } from '../atmosphere/weather.ts';
 import type { RenderSettings } from '../settings.ts';
 import { installDrawCounter } from './drawCounter.ts';
 import { createFrameStats } from './frameStats.ts';
@@ -44,6 +45,8 @@ export interface DebugStats {
   glint: { readonly x: number; readonly ageMs: number } | null;
   /** Figures lit by a fire, window or torch this frame (M4-15a: each one level, a silhouette in the light map). */
   lit: number;
+  /** The weather of the last frame (M6-13): each look's share, the lightning's and the rainbow's level. */
+  sky: SkyFrame;
   /** Seed of the cosmetic RNG and the agents (M2-16 review: a reproducible frame needs it). */
   seed: number;
 }
@@ -95,6 +98,7 @@ export function installDebugTools(world: WorldApp, settings: RenderSettings): ()
     knocks: world.knocks(),
     glint: world.lastGlint(),
     lit: world.litFigures(),
+    sky: world.sky(),
     seed: world.seed,
   };
   window.__CK__ = {
@@ -120,6 +124,7 @@ export function installDebugTools(world: WorldApp, settings: RenderSettings): ()
     Object.assign(stats, { working: world.working(), knocks: world.knocks(), glint: world.lastGlint() });
     stats.squads = world.squads();
     stats.lit = world.litFigures();
+    stats.sky = world.sky();
     stats.quality = settings.quality ?? `auto:${world.quality()}`;
     if (counter) stats.drawCalls = counter.count();
     stats.frames += 1;

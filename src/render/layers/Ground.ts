@@ -31,8 +31,9 @@ import { plotShown } from '../scene.ts';
 import { bannerSwapped, LIFTED_Z, pieceShown, propSwappedOut, type ScenePiece, type WorldPieces } from '../pieces.ts';
 import type { VisualTiers } from '../../core/selectors.ts';
 import type { WaterLevel } from '../../content/villages/velykyi-luh.ts';
+import { overcast } from '../atmosphere/weather.ts';
 import { cloudShadowLevel, emissiveLevel, keyLevel } from '../atmosphere/emissive.ts';
-import type { Quality, Weather } from '../settings.ts';
+import type { Quality } from '../settings.ts';
 import { cycleFrame, swayFrame } from '../sway.ts';
 import { riverRowEnd } from '../zones.ts';
 import { personAnim } from '../agents/sim.ts';
@@ -58,8 +59,6 @@ export interface GroundLayerOptions {
   readonly frame: FrameLookup;
   /** «Менше руху»: swaying props stand upright. */
   readonly lessMotion: LessMotion;
-  /** Under rain or fog there is no direct sun, so no cloud shadows (ART-17). */
-  readonly weather: Weather;
   /** Cloud shadows by tier (ART-18); `null` = auto, starts at med. */
   readonly quality: Quality | null;
   /** Where the scene's `marks` (selected / flashing buildings) are outlined, after the grade (M2-29). */
@@ -187,7 +186,6 @@ export function createGroundLayer({
   layout,
   frame,
   lessMotion,
-  weather,
   quality,
   outlines,
   figures,
@@ -204,8 +202,6 @@ export function createGroundLayer({
     const nearShadows = new Container({ label: 'cloud-shadows-near' });
     cloudShadows.addChild(farShadows, nearShadows);
     container.addChild(tiles, decals, shadows, props, cloudShadows);
-    // No direct sun under rain (M2-29 A4): cast shadows fade to a soft occlusion (one alpha on the batch, no pass).
-    if (weather === 'rain') shadows.alpha = RAIN_SHADOWS.alpha;
     // Moonlight on the props' upper edges (M2-29, MOON_RIM): a 1-px rim toward the moon, before the grade, weaker
     // down thin vertical lines (A4); on only at night under a clear sky (no filter pass by day).
     const rimColor = rampColor(...MOON_RIM.color);
@@ -516,7 +512,9 @@ export function createGroundLayer({
       setQuality: (q) => {
         shadowsOn = QUALITY_TIERS[q].cloudShadows;
       },
-      update: ({ agents, ambient, cycle, scene, camX }) => {
+      update: ({ agents, ambient, cycle, scene, camX, sky: { mix } }) => {
+        // No direct sun under a closed sky (M2-29 A4): cast shadows fade to a soft occlusion (one alpha on the batch).
+        shadows.alpha = 1 - (1 - RAIN_SHADOWS.alpha) * overcast(mix);
         // Land 2's water (M5-14): a new level re-lays the channel, the bank and the flood's tiles; the water shimmers.
         const level = scene.water ?? 'mid';
         if (level !== water) {
@@ -580,8 +578,9 @@ export function createGroundLayer({
           const texture = frames[index];
           if (texture) sprite.texture = texture;
         }
-        const shade = cloudShadowLevel(cycle);
-        cloudShadows.visible = shadowsOn && shade > 0.01 && weather === 'clear';
+        // Under rain or fog there is no direct sun, so no cloud shadows (ART-17).
+        const shade = cloudShadowLevel(cycle) * mix.clear;
+        cloudShadows.visible = shadowsOn && shade > 0.01;
         cloudShadows.alpha = CLOUD_SHADOW.alpha * shade;
         const scroll = (speed: number, w: number): number => Math.round((((ambient * speed) % w) + w) % w);
         nearShadows.x = scroll(CLOUD_SHADOW.speed, nearTexture.width);
@@ -623,7 +622,7 @@ export function createGroundLayer({
         const x1 = camX + viewW + CULL_MARGIN;
         for (const into of [tiles, decals, shadows, props, nearShadows, farShadows]) cullByX(into, x0, x1);
         // Moonlight: toward the moon's side of the sky (its x on the sky's 0..1), strength by the key.
-        const moon = weather === 'clear' && cycle.moon.y > 0 ? keyLevel(MOON_RIM_LEVELS, cycle) : 0;
+        const moon = cycle.moon.y > 0 ? keyLevel(MOON_RIM_LEVELS, cycle) * mix.clear : 0;
         if (moon > 0.01) {
           moonRim.set(cycle.moon.x < 0.5 ? 'left' : 'right', MOON_RIM.alpha * Math.min(1, moon));
         }

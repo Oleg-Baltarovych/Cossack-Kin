@@ -11,10 +11,10 @@
 // row on screen (render/zones.ts `riverSpan`, the taper toward the far bank), and with no water on screen both passes
 // are skipped.
 import type { River } from '../content/villages/khortytsia.layout.ts';
-import type { Weather } from './settings.ts';
 import { Container, Rectangle, RenderTexture, Sprite, Texture, type Renderer } from 'pixi.js';
 import { RAIN_WATER_TINT, RIVER_END, WATER, WATER_LOOKS, type ColorRef, type SkyKeyId } from './atmosphere/config.ts';
 import type { DayCycle } from './atmosphere/dayCycle.ts';
+import { overcast, type WeatherMix } from './atmosphere/weather.ts';
 import { moonShown, skyPixel } from './atmosphere/skyPaint.ts';
 import { rampColor } from './palette.ts';
 import { riverRowEnd, riverSpan } from './zones.ts';
@@ -177,11 +177,15 @@ export interface Water {
   resize(width: number, height: number, horizon: number): void;
   /**
    * Renders the two water passes onto worldRT (call right after the base world render); `camX` in whole world px,
-   * `skyY` = rows the sky band is moved down (closer zoom level), so the glints sample the disc where it is drawn.
+   * `skyY` = rows the sky band is moved down (closer zoom level), so the glints sample the disc where it is drawn;
+   * `mix` = the weather: the disc's light on the water thins out as its sky closes, the bank's sheen as the fog comes.
    */
-  render(renderer: Renderer, seconds: number, cycle: DayCycle, camX: number, skyY?: number): void;
+  render(renderer: Renderer, seconds: number, cycle: DayCycle, camX: number, skyY: number, mix: WeatherMix): void;
   destroy(): void;
 }
+
+/** Whether stroke `i` stays while only `share` of them show: they go one by one, never half-transparent. */
+const kept = (i: number, share: number): boolean => share >= 1 || hash(i, 613) < share;
 
 /** Extra columns each side of the mirror, so row shifts never uncover the band's edges. */
 const PAD = WATER.maxShift;
@@ -189,11 +193,12 @@ const PAD = WATER.maxShift;
 const BANK_ROWS = 2;
 const BANK_SHADE = 0.85;
 
-export function createWater(worldRT: RenderTexture, river: River | null, weather: Weather): Water {
+export function createWater(worldRT: RenderTexture, river: River | null): Water {
   const rows = river?.rows ?? 0;
-  const fog = weather === 'fog';
-  const rainTint = weather === 'rain' ? RAIN_WATER_TINT : {};
-  const tintOf = (key: SkyKeyId): number => rainTint[key] ?? WATER_LOOKS[key].tint;
+  const tintOf = (key: SkyKeyId, rain: number): number => {
+    const { tint } = WATER_LOOKS[key];
+    return rain > 0 ? lerpTint(tint, RAIN_WATER_TINT[key] ?? tint, rain) : tint;
+  };
   const mirrorScene = new Container({ label: 'water-mirror' });
   const band = new Container({ label: 'water' });
   let waterRT: RenderTexture | null = null;
@@ -292,7 +297,7 @@ export function createWater(worldRT: RenderTexture, river: River | null, weather
       strokePool = pool(band, WATER.maxPath, () => Texture.WHITE);
       foamPool = pool(band, n, () => Texture.WHITE);
     },
-    render(renderer, seconds, cycle, camX, skyY = 0) {
+    render(renderer, seconds, cycle, camX, skyY, mix) {
       if (!waterRT || strips.length === 0 || !river) return;
       const n = strips.length;
       // Screen span of every row; nothing on screen = no passes at all (the Sich).
@@ -302,13 +307,15 @@ export function createWater(worldRT: RenderTexture, river: River | null, weather
       const a = WATER_LOOKS[cycle.keyA];
       const b = WATER_LOOKS[cycle.keyB];
       const dominant = cycle.t < 0.5 ? a : b;
-      const tint = lerpTint(tintOf(cycle.keyA), tintOf(cycle.keyB), cycle.t);
+      const tint = lerpTint(tintOf(cycle.keyA, overcast(mix)), tintOf(cycle.keyB, overcast(mix)), cycle.t);
       const depth = a.depth + (b.depth - a.depth) * cycle.t;
       const wave = a.wave + (b.wave - a.wave) * cycle.t;
 
       // The disc the path follows: the sun while it is up, else the moon while it is shown; none under rain clouds.
-      const disc =
-        weather === 'rain' ? null : cycle.sun.y > 0.02 ? cycle.sun : moonShown(cycle, weather) ? cycle.moon : null;
+      const sunUp = cycle.sun.y > 0.02;
+      /** The share of the disc's light that reaches the water: the sun through clear air and fog, the moon through clear. */
+      const lit = sunUp ? 1 - overcast(mix) : mix.clear;
+      const disc = lit <= 0 ? null : sunUp ? cycle.sun : moonShown(cycle) ? cycle.moon : null;
       const at = disc ? skyPixel(disc, width, horizon) : null;
       const centre = at ? { x: at.x, y: at.y + skyY } : null;
       const onSky =
@@ -318,7 +325,7 @@ export function createWater(worldRT: RenderTexture, river: River | null, weather
       const sparkles = onSky && dominant.path.kind === 'sparkle' ? glints(onSky.x, n, dominant.path.density, step) : [];
       glintPool.forEach((g, i) => {
         const glint = sparkles[i];
-        g.visible = glint !== undefined && onSky !== null;
+        g.visible = glint !== undefined && onSky !== null && kept(i, lit);
         if (!glint || !onSky) return;
         setFrame(g, onSky.x, onSky.y, 1);
         g.position.set(glint.x + PAD, glint.row);
@@ -372,7 +379,7 @@ export function createWater(worldRT: RenderTexture, river: River | null, weather
         const x0 = Math.max(seg.x, top?.a ?? 0);
         const x1 = Math.min(seg.x + seg.len, top?.b ?? 0);
         s.tint = sheenTint;
-        s.visible = !fog && x1 > x0;
+        s.visible = x1 > x0 && kept(i, 1 - mix.fog);
         s.position.x = x0;
         s.scale.x = x1 - x0;
       });
@@ -391,7 +398,7 @@ export function createWater(worldRT: RenderTexture, river: River | null, weather
         const stop = span && end <= span.b ? span.b - RIVER_END.pathGap : (span?.b ?? 0);
         const x0 = s && span ? Math.max(s.x, span.a) : 0;
         const x1 = s && span ? Math.min(s.x + s.width, stop) : 0;
-        p.visible = s !== undefined && path !== null && x1 > x0;
+        p.visible = s !== undefined && path !== null && x1 > x0 && kept(i, lit);
         if (!s || !path || x1 <= x0) return;
         p.position.set(x0, horizon + s.row);
         p.scale.set(x1 - x0, 1);

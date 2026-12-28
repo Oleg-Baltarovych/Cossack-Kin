@@ -1,6 +1,7 @@
 // Shared e2e helpers for the world canvas: deterministic navigation and debug stats (`window.__CK__`). Frames are
 // GPU-paced and drained by the `test` fixture (helpers/test.ts), not here.
 import { expect, type Page } from '@playwright/test';
+import type { SkyFrame } from '../../../src/render/atmosphere/weather.ts';
 import type {} from '../../../src/render/debug/index.ts';
 
 export interface WorldStats {
@@ -23,6 +24,8 @@ export interface WorldStats {
   readonly squads: readonly string[];
   /** Figures lit by night light this frame (M4-15a). */
   readonly lit: number;
+  /** The weather of the last frame (M6-13). */
+  readonly sky: SkyFrame;
   /** Agents alive on the world by role (M2-16). */
   readonly agents: {
     readonly total: number;
@@ -112,6 +115,7 @@ export async function readStats(page: Page): Promise<WorldStats> {
           glint: s.glint,
           squads: [...s.squads],
           lit: s.lit,
+          sky: { ...s.sky, mix: { ...s.sky.mix } },
         }
       : null;
   });

@@ -56,7 +56,9 @@ export function ambienceMix(s: AmbienceScene): LayerGains {
   const v = viewShares(s.zones, s.river, s.camX, s.viewW);
   const day = daylight(s.minutes, s.sky);
   const rain = s.weather === 'rain';
-  const hush = (k: keyof typeof AMBIENCE.rainHush): number => (rain ? AMBIENCE.rainHush[k] : 1);
+  // Snow falls without a sound of its own; the living layers keep in under it as under rain.
+  const falling = rain || s.weather === 'snow';
+  const hush = (k: keyof typeof AMBIENCE.rainHush): number => (falling ? AMBIENCE.rainHush[k] : 1);
   const zones = (w: Readonly<Record<ZoneId, number>>): number =>
     v.farm * w.farm + v.suburb * w.suburb + v.sich * w.sich;
   const r = AMBIENCE.reeds;

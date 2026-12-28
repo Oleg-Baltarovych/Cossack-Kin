@@ -1,6 +1,6 @@
 // Layer 7 — light and atmosphere (screen-fixed, ungraded; ART-08/10):
 // - the haze band over the ground under the horizon (atmosphere/landscapePaint.ts): strength by time of day
-//   (HAZE_LEVELS), a dense bank with `weather=fog`; painted over the whole world and scrolled with the ground, its
+//   (HAZE_LEVELS), a dense bank in fog (a band per weather on screen, cross-faded by its share as it changes, M6-13); painted over the whole world and scrolled with the ground, its
 //   cover per column from the zones (M2-01: none over the Sich's rampart, faded out at the edge);
 // - light shafts from a low sun (ART-10, ART-BIBLE §8: dawn and golden hour, through cloud gaps) by quality tier
 //   (art-director decision, plan ART-10): `high` = occlusion at full resolution, 8 repaints/s; `med` (and auto) =
@@ -44,10 +44,12 @@ import {
   type PolarGrid,
 } from '../atmosphere/rays.ts';
 import { skyPixel } from '../atmosphere/skyPaint.ts';
+import { fallLevel, overcast } from '../atmosphere/weather.ts';
 import { rampColor } from '../palette.ts';
-import type { Quality, Weather } from '../settings.ts';
+import { WEATHERS, type Quality, type Weather } from '../settings.ts';
 import { cloudX } from './Clouds.ts';
-import { createRain } from './rainLayer.ts';
+import { createRain, type Rain } from './rainLayer.ts';
+import { createSnow, type Snow } from './snowLayer.ts';
 import { hazeCover } from '../zones.ts';
 import { airHaze, PLANE_ROWS } from './landscape.ts';
 import { contentWidth, createLayer, type LayerSize, type LessMotion, type WorldLayer } from './Layer.ts';
@@ -87,26 +89,28 @@ const rayLook = (cycle: DayCycle): { color: number; dust: number } => {
 };
 
 export interface LightLayerOptions {
-  readonly weather: Weather;
   readonly quality: Quality | null;
   readonly layout: WorldLayout;
   /** «Менше руху»: no dust, fireflies or splashes; everything else holds a still frame (ART-18). */
   readonly lessMotion: LessMotion;
 }
 
-export function createLightLayer({ weather, quality, layout, lessMotion }: LightLayerOptions): WorldLayer {
+export function createLightLayer({ quality, layout, lessMotion }: LightLayerOptions): WorldLayer {
   // Mutable: the auto-detect may switch the tier once (ART-18); the shafts are rebuilt on the next resize.
   let variant = rayVariant(quality);
   let tier: typeof RAYS.high | typeof RAYS.med = variant === 'occlusion-full' ? RAYS.high : RAYS.med;
   let budget = QUALITY_TIERS[quality ?? 'med'];
   return createLayer('light', 0, (container) => {
-    const haze = new Sprite({ roundPixels: true, label: 'haze-band' });
+    const haze = new Container({ label: 'haze-band' });
     const rays = new Container({ label: 'rays' });
     const dust = new Container({ label: 'dust' });
     const flyLayer = new Container({ label: 'fireflies' });
-    // Rain (ART-17) right after the haze band: normal blend, so haze and rain are one batch.
-    const rain = weather === 'rain' ? createRain(layout) : null;
-    container.addChild(haze, ...(rain ? [rain.container] : []), rays, dust, flyLayer);
+    // Rain (ART-17) and snow right after the haze band: normal blend, so haze and rain are one batch. Each is made when
+    // it first falls (M6-13).
+    const falling = new Container({ label: 'falling' });
+    let rain: Rain | null = null;
+    let snow: Snow | null = null;
+    container.addChild(haze, falling, rays, dust, flyLayer);
     // A firefly at its blink peak: the lit px with a dim + of 4 neighbours (1/4), white so the tint colours it.
     const flyPeakBuf = cpuTexture(
       3,
@@ -140,19 +144,18 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
       dustLimit = stillBudget ? 0 : Math.min(RAYS.dust, budget.dust);
       flyLimit = stillBudget ? 0 : Math.min(flies.length, budget.fireflies);
       rain?.setBudget(stillBudget ? 0 : budget.splashes, budget.rainFar);
+      snow?.setBudget(budget.rainFar);
       claim.set(dustLimit + flyLimit);
     };
     applyBudget();
-    let hazeBuf: CpuTexture | null = null;
+    /** The haze band of each weather on screen, painted for its `key` (bucket and keys). */
+    const bands = new Map<Weather, { readonly buf: CpuTexture; readonly sprite: Sprite; key: string }>();
     let hazeCovers: number[] = [];
-    /** Per-column top cover of the clear-air band for the current bucket (cover × haze level). */
-    let hazeRow: number[] = [];
     let shaftBuf: CpuTexture | null = null;
     let beams: { tex: CpuTexture; sprite: Sprite }[] = [];
     let size: LayerSize | null = null;
     let horizon = 0;
     let profiles: { plane: WorldLayout['farPlanes'][number]; parallax: number; profile: Profile }[] = [];
-    let hazeKey = '';
     let beamKey = '';
     let shaftKey = '';
     let shaftMap: Float32Array | null = null;
@@ -163,7 +166,6 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
     // most tier.repaintHz times a second; once it settles, at once for the exact position).
     let paintedCam = Number.NaN;
     let paintedAt = Number.NEGATIVE_INFINITY;
-    const lead = weather === 'fog' ? FOG.leadRows : 0;
     const motes = Array.from({ length: RAYS.dust }, () => {
       const m = new Sprite({ texture: Texture.WHITE, roundPixels: true });
       m.blendMode = ADD;
@@ -179,10 +181,43 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
       }
       beams = [];
     };
+    const dropBand = (w: Weather): void => {
+      const band = bands.get(w);
+      band?.sprite.destroy();
+      band?.buf.texture.destroy(true);
+      bands.delete(w);
+    };
+    /** The haze of `w` at `share` of the sky: painted once per time bucket, kept while it shows. */
+    const hazeBand = (w: Weather, share: number, cycle: DayCycle, bucket: string, s: LayerSize): void => {
+      if (share <= 0) {
+        dropBand(w);
+        return;
+      }
+      const fog = w === 'fog';
+      const lead = fog ? FOG.leadRows : 0;
+      let band = bands.get(w);
+      if (!band) {
+        const buf = cpuTexture(contentWidth(1, s), MAX_ROWS);
+        const sprite = new Sprite({ texture: buf.texture, roundPixels: true });
+        sprite.y = horizon - lead;
+        haze.addChild(sprite);
+        band = { buf, sprite, key: '' };
+        bands.set(w, band);
+      }
+      band.sprite.alpha = share;
+      if (band.key === bucket) return;
+      band.key = bucket;
+      const { haze: h } = airHaze(cycle, w);
+      const rows = fog ? FOG.bandRows : Math.round(HAZE_BAND.rows[0] + (HAZE_BAND.rows[1] - HAZE_BAND.rows[0]) * h);
+      // Fog covers the near ground too, even where the clear-air band is off (the Sich rampart, ART-17); clear air's top
+      // cover is per column.
+      const cover = fog ? FOG.bandCover : hazeCovers.map((c) => HAZE_BAND.cover * h * c);
+      paintHazeBand(band.buf.pixels, band.buf.w, Math.min(rows, MAX_ROWS - lead), cycle, cover, lead, w);
+      band.buf.source.update();
+    };
+
     const free = (): void => {
-      haze.texture = Texture.EMPTY;
-      hazeBuf?.texture.destroy(true);
-      hazeBuf = null;
+      for (const w of [...bands.keys()]) dropBand(w);
       freeBeams();
       for (const child of rays.removeChildren()) child.destroy();
       shaftBuf?.texture.destroy(true);
@@ -192,6 +227,7 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
       free();
       claim.release();
       rain?.dispose();
+      snow?.dispose();
       flyPeak.destroy(true);
     };
 
@@ -231,14 +267,9 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
       free();
       size = s;
       horizon = s.horizon;
-      haze.y = horizon - lead;
       rain?.resize(s);
-      const worldW = contentWidth(1, s);
-      hazeBuf = cpuTexture(worldW, MAX_ROWS);
-      hazeCovers = hazeCover(layout.segments, worldW, HAZE_BAND.edge);
-      hazeRow = new Array<number>(worldW).fill(0);
-      haze.texture = hazeBuf.texture;
-      hazeKey = '';
+      snow?.resize(s);
+      hazeCovers = hazeCover(layout.segments, contentWidth(1, s), HAZE_BAND.edge);
       beamKey = '';
       shaftKey = '';
       paintedCam = Number.NaN;
@@ -266,27 +297,37 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
         applyBudget();
         if (size) rebuild(size);
       },
-      update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY }) => {
+      update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY, sky, scene, mayPaint }) => {
         if (lessMotion() !== stillBudget) applyBudget();
-        if (!size || !hazeBuf) return;
+        if (!size) return;
+        const { mix } = sky;
         const bucket = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
-        if (bucket !== hazeKey) {
-          hazeKey = bucket;
-          const { haze: h } = airHaze(cycle, weather);
-          const fog = weather === 'fog';
-          const rows = fog ? FOG.bandRows : Math.round(HAZE_BAND.rows[0] + (HAZE_BAND.rows[1] - HAZE_BAND.rows[0]) * h);
-          // Fog covers the near ground too, even where the clear-air band is off (the Sich rampart, ART-17).
-          const clear = HAZE_BAND.cover * h;
-          if (!fog) hazeCovers.forEach((c, x) => (hazeRow[x] = clear * c));
-          const cover = fog ? FOG.bandCover : hazeRow;
-          paintHazeBand(hazeBuf.pixels, hazeBuf.w, Math.min(rows, MAX_ROWS - lead), cycle, cover, lead, weather);
-          hazeBuf.source.update();
+        const shares: Readonly<Record<Weather, number>> = { clear: mix.clear, rain: overcast(mix), fog: mix.fog };
+        for (const w of WEATHERS)
+          if (shares[w] <= 0 || bands.has(w) || bands.size === 0 || mayPaint())
+            hazeBand(w, shares[w], cycle, bucket, size);
+
+        // What falls: made on its first drop, hidden (with its particle claim) when it stops.
+        const drops = fallLevel(mix.rain);
+        if (drops > 0 && !rain && mayPaint()) {
+          rain = createRain(layout);
+          falling.addChild(rain.container);
+          rain.resize(size);
+          applyBudget();
         }
+        rain?.update(seconds, cycle, camX, drops, sky.flash);
+        const flakes = fallLevel(mix.snow);
+        if (flakes > 0 && !snow && mayPaint()) {
+          snow = createSnow();
+          falling.addChild(snow.container);
+          snow.resize(size);
+          applyBudget();
+        }
+        snow?.update(seconds, cycle, scene.wind, flakes);
 
         // Fireflies follow the emissive level (off by day), in world positions.
         const level = emissiveLevel(cycle);
-        flyLayer.visible = level > 0.5 && weather === 'clear';
-        rain?.update(seconds, cycle, camX);
+        flyLayer.visible = level > 0.5 && mix.clear > 0;
         haze.x = layerOffset(camX, 1);
         // Fireflies of each zone's area on screen (M2-01): one shared pool; an area gets the tier's limit per
         // FIREFLIES.span px of its width (the M-ART farm: all of it), so the density holds across a zone edge.
@@ -297,7 +338,7 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
             .filter((area) => area.x1 > view.x0 && area.x0 < view.x1)
             .flatMap((area) =>
               fireflies(seconds, { x0: area.x0, x1: area.x1, y0: horizon + area.top, y1: horizon + area.bottom })
-                .slice(0, Math.round((flyLimit * (area.x1 - area.x0)) / FIREFLIES.span))
+                .slice(0, Math.round((flyLimit * mix.clear * (area.x1 - area.x0)) / FIREFLIES.span))
                 .filter((fly) => fly.on && fly.x >= view.x0 && fly.x < view.x1),
             );
           flies.forEach((m, i) => {
@@ -314,8 +355,8 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
         const look = rayLook(cycle);
         const sunPx = skyPixel(cycle.sun, size.viewW, horizon);
         const sun: Point = { x: sunPx.x, y: sunPx.y + skyY };
-        const shaft = shaftLevel(cycle, weather);
-        const on = shaft > 0 && sun.y < horizon + 4;
+        const shaft = shaftLevel(cycle, 'clear') * mix.clear;
+        const on = shaft > 0.01 && sun.y < horizon + 4;
         rays.visible = on;
         dust.visible = on;
         const dt = Number.isNaN(lastSeconds) ? 0 : Math.max(0, seconds - lastSeconds);
@@ -405,7 +446,7 @@ export function createLightLayer({ weather, quality, layout, lessMotion }: Light
         const list = dustMotes(sun, RAYS.reach, RAYS.dust, seconds, lit);
         motes.forEach((m, i) => {
           const mote = list[i];
-          m.visible = mote !== undefined && mote.glow > 0 && i < dustLimit;
+          m.visible = mote !== undefined && mote.glow > 0 && i < dustLimit * mix.clear;
           if (!mote || !m.visible) return;
           m.position.set(mote.x, mote.y);
           m.tint = look.dust;

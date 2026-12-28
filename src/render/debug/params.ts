@@ -27,8 +27,12 @@ export interface DebugParams {
   readonly seed: number | null;
   /** Time of day 'HH:MM'; `null` = local time. */
   readonly time: string | null;
-  readonly weather: Weather;
-  readonly season: Season;
+  /**
+   * `null` = the game's own (`?weather=live`, `?season=live`): the default, except in the test build, where it is clear
+   * and summer (`TEST_PINS`, SPEC §6.3).
+   */
+  readonly weather: Weather | null;
+  readonly season: Season | null;
   readonly zone: Zone;
   /** `false` = live animation; a number = animation frozen at that many seconds (`?freeze` = 0). */
   readonly freeze: false | number;
@@ -63,8 +67,8 @@ export interface DebugParams {
 export const DEBUG_DEFAULTS: DebugParams = {
   seed: null,
   time: null,
-  weather: 'clear',
-  season: 'summer',
+  weather: null,
+  season: null,
   zone: 'farm',
   freeze: false,
   quality: null,
@@ -81,6 +85,9 @@ export const DEBUG_DEFAULTS: DebugParams = {
   land: null,
 };
 
+/** What a test build shows without the params (plan M6 Q15): the frames of every shot keep one weather and season. */
+const TEST_PINS = { weather: 'clear', season: 'summer' } as const satisfies Partial<DebugParams>;
+
 type Parser<T> = (raw: string) => T | undefined;
 
 /** Longest raw value accepted for any param; longer values are rejected before parsing. */
@@ -93,6 +100,12 @@ const oneOf =
   <T extends string>(values: readonly T[]): Parser<T> =>
   (raw) =>
     values.find((v) => v === raw);
+
+/** One of `values`, or `live`: the game's own (`null`). */
+const orLive = <T extends string>(values: readonly T[]): Parser<T | null> => {
+  const known = oneOf(values);
+  return (raw) => (raw === 'live' ? null : known(raw));
+};
 
 const parseSeed: Parser<number> = (raw) => {
   if (!/^\d+$/.test(raw)) return undefined;
@@ -141,22 +154,23 @@ const parseZoom: Parser<ZoomLevel> = (raw) => (raw === '1' || raw === '' ? 1 : r
 export function parseDebugParams(search: string, mode: string): DebugParams {
   if (!isDebugMode(mode)) return DEBUG_DEFAULTS;
   const query = new URLSearchParams(search);
+  const defaults: DebugParams = mode === 'test' ? { ...DEBUG_DEFAULTS, ...TEST_PINS } : DEBUG_DEFAULTS;
 
   const read = <K extends keyof DebugParams>(key: K, parse: Parser<DebugParams[K]>): DebugParams[K] => {
     const raw = query.get(key);
-    if (raw === null) return DEBUG_DEFAULTS[key];
+    if (raw === null) return defaults[key];
     const value = raw.length <= MAX_PARAM_LENGTH ? parse(raw) : undefined;
     if (value !== undefined) return value;
     // Raw value as a format argument, never inside the format string.
-    console.warn('debug param %s=%o is invalid; using default %o', key, raw, DEBUG_DEFAULTS[key]);
-    return DEBUG_DEFAULTS[key];
+    console.warn('debug param %s=%o is invalid; using default %o', key, raw, defaults[key]);
+    return defaults[key];
   };
 
   return {
     seed: read('seed', parseSeed),
     time: read('time', parseTime),
-    weather: read('weather', oneOf(WEATHERS)),
-    season: read('season', oneOf(SEASONS)),
+    weather: read('weather', orLive(WEATHERS)),
+    season: read('season', orLive(SEASONS)),
     zone: read('zone', oneOf(ZONES)),
     freeze: read('freeze', parseFreeze),
     quality: read('quality', oneOf(QUALITIES)),
