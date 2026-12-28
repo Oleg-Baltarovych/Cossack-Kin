@@ -174,6 +174,24 @@ describe('the winter look', () => {
     expect(dusk).toBeGreaterThan(0xbdc0c9);
   });
 
+  it('at golden hour the ground is held back in blue, or its LUT turns snow into sand; day flows into it', () => {
+    const at = (minutes: number): number[] => {
+      const tint = groundLight(winter, dayCycle(minutes));
+      return [tint >> 16, (tint >> 8) & 0xff, tint & 0xff];
+    };
+    const [r = 0, g = 0, b = 0] = at(19.5 * 60);
+    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r);
+    expect(r).toBeLessThan(0xc8);
+    // No jump anywhere in the day: each channel moves by a few steps a minute at most.
+    for (let m = 1; m < 24 * 60; m++) {
+      const before = at(m - 1);
+      at(m).forEach((c, i) => {
+        expect(Math.abs(c - (before[i] ?? 0)), `minute ${String(m)}`).toBeLessThanOrEqual(8);
+      });
+    }
+  });
+
   it('shadows: soft in clear winter, softer in snowfall; fog softens them by its share', () => {
     const mix = { clear: 0, rain: 0, fog: 0, snow: 0 };
     expect(shadowLevel({ ...mix, clear: 1 }, null)).toBe(1);

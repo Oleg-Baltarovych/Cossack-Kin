@@ -10,7 +10,6 @@ import type { VillageId } from '../content/lands.ts';
 import type { WorkAnim } from '../content/agents.ts';
 import { FOG_SHADOWS, RAIN_SHADOWS, WINTER, type SkyKeyId } from './atmosphere/config.ts';
 import type { DayCycle } from './atmosphere/dayCycle.ts';
-import { keyLevel } from './atmosphere/emissive.ts';
 import { overcast, type WeatherMix } from './atmosphere/weather.ts';
 import { ATLAS_DIR, seasonLoader } from './atlases.ts';
 import { rampColor, type RampName } from './palette.ts';
@@ -36,12 +35,14 @@ export interface SeasonLook {
   /** Alpha of the cast shadows under a clear sky. */
   readonly shadows: number;
   /**
-   * The ground's own dimming: snow is brighter than the LUTs were made for (`level` per sky key, 1 = `color` whole).
+   * The ground's own dimming: snow is brighter than the LUTs were made for. Per sky key the colour laid over it and how
+   * much of it (`level` 1 = whole); null = none.
    * `props`: the entities that are ground, not things on it.
    */
   readonly ground: {
-    readonly color: readonly [RampName, number];
-    readonly level: Readonly<Record<SkyKeyId, number>>;
+    readonly light: Readonly<
+      Record<SkyKeyId, { readonly color: readonly [RampName, number]; readonly level: number } | null>
+    >;
     readonly props: readonly string[];
   };
   readonly smoke: SmokeLook;
@@ -204,9 +205,14 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
 
 /** The tint of the ground (and the ice) at `cycle`: white by day, the season's colour whole at night. */
 export function groundLight(look: SeasonLook, cycle: DayCycle): number {
-  const k = keyLevel(look.ground.level, cycle);
-  const dark = rampColor(...look.ground.color);
-  const channel = (shift: number): number => Math.round(255 - (255 - ((dark >> shift) & 0xff)) * k) << shift;
+  const channel = (shift: number): number => {
+    const at = (key: SkyKeyId): number => {
+      const light = look.ground.light[key];
+      return light ? 255 - (255 - ((rampColor(...light.color) >> shift) & 0xff)) * light.level : 255;
+    };
+    const a = at(cycle.keyA);
+    return Math.round(a + (at(cycle.keyB) - a) * cycle.t) << shift;
+  };
   return channel(16) | channel(8) | channel(0);
 }
 
