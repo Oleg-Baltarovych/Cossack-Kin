@@ -101,13 +101,13 @@ Indices are zero-based, 0 = darkest. LUT values were read from `public/luts`. Sh
 ## 4. How to build it
 
 1. **`assets-src/gen/lib/recipes-season.ts`**: `snowCap(buffer, roof)`, `remap(buffer, table)`, `bareTree`. Caps need one number per roof (its eave row), kept in a table by frame stem.
-2. **Derived frames:** in `tools/build-sprites.ts`, run the host generator **with the host frame's own RNG seed**, then post-process. Another seed gives a different silhouette. Names must be unique: `snow-khata.t1/idle/00`, `winter-oak/idle/00`.
+2. **Derived frames:** in `tools/build-sprites.ts`, run the host generator **with the host frame's own RNG seed**, then post-process. Another seed gives a different silhouette. Names must be unique: `winter-khata.t1/idle/00`, `winter-oak/idle/00`.
 3. **Real generator parameters** (a remap is not enough): `field`, `garden`, `apiary`, `hayfield`, `stork-nest`, tree crowns in `recipes-plants.ts`, `plant`.
 4. **Sheets:** `<land>-winter`, `-autumn`, `-spring`. Estimate: winter ≈ 2048×512–640 each, autumn and spring ≈ 2048×256. Load only the current season's; land 2 also loads land 1's. Leave existing atlases untouched, since repacking can flip texels.
 5. **Render:**
    - Lazy `season` chunk; aim for 0 start bytes (about 1 050 B of M6's allowance is left).
    - `Ground.ts` and `Foreground.ts` swap textures through a frame resolver.
-   - The cap is a sibling sprite just after its host. It follows the host's visibility, pop, wade frame and z, and sits under cosmetics.
+   - No cap sprites: the host's whole frame is redrawn with its snow (`winter-<host frame>`, same size and anchor) and worn instead of the summer one, so the cap cannot come loose in a sway, a pop, a wade or scaffolding (ADR 028; accepted by the art director, 2026-12-27).
    - Ice goes where `boats.ts` draws (after the mirror).
    - Also touched: `landscapePaint.ts`, `fx/smoke.ts`.
 6. **If a sheet fails to load, show summer**; never `data-ready="error"`. A midnight season change swaps in one frame once loaded.
