@@ -17,7 +17,7 @@ import { createLayer, type LessMotion, type WorldLayer } from './Layer.ts';
  * plume ≲ 50 px downwind (SMOKE.rise × lean.gale).
  */
 const CULL_MARGIN = 56;
-/** Puffs a chimney can hold at most (the high tier); sprites are made once. */
+/** Puffs a chimney holds in the high tier: made once. A season with more smoke adds its own when it comes. */
 const MAX_PUFFS = Math.max(...Object.values(QUALITY_TIERS).map((t) => t.smoke));
 
 export interface FxLayerOptions {
@@ -33,7 +33,7 @@ interface Chimney {
   readonly vent: SmokeVent;
   /** World column of the mouth; also the chimney's puff seed (stable when props are inserted before it). */
   readonly x: number;
-  readonly sprites: readonly Sprite[];
+  readonly sprites: Sprite[];
 }
 
 export function createFxLayer({ layout, frame, lessMotion, quality }: FxLayerOptions): WorldLayer {
@@ -42,12 +42,8 @@ export function createFxLayer({ layout, frame, lessMotion, quality }: FxLayerOpt
     const frames: readonly Texture[] = [young, frame('smoke/idle/01'), frame('smoke/idle/02')];
     const smoke = new Container({ label: 'smoke' });
     container.addChild(smoke);
-    const chimneys: Chimney[] = [];
-    for (const prop of layout.props) {
-      const vent = prop.smoke;
-      if (!vent) continue;
-      const sprites: Sprite[] = [];
-      for (let i = 0; i < MAX_PUFFS; i++) {
+    const grow = (sprites: Sprite[], count: number): void => {
+      while (sprites.length < count) {
         const s = new Sprite({ texture: young, roundPixels: true });
         // Every generated frame carries its anchor; the default is the generator's (bottom centre).
         s.anchor.copyFrom(young.defaultAnchor ?? { x: 0.5, y: 1 });
@@ -55,10 +51,17 @@ export function createFxLayer({ layout, frame, lessMotion, quality }: FxLayerOpt
         smoke.addChild(s);
         sprites.push(s);
       }
+    };
+    const chimneys: Chimney[] = [];
+    for (const prop of layout.props) {
+      const vent = prop.smoke;
+      if (!vent) continue;
+      const sprites: Sprite[] = [];
+      grow(sprites, MAX_PUFFS);
       chimneys.push({ prop, vent, x: prop.x + vent.dx, sprites });
     }
     const claim = claimParticles();
-    let perChimney: number = QUALITY_TIERS[quality ?? 'med'].smoke;
+    let tier: Quality = quality ?? 'med';
     let horizon = 0;
     let viewW = 0;
     const hide = (sprites: readonly Sprite[], from: number): void => {
@@ -73,12 +76,14 @@ export function createFxLayer({ layout, frame, lessMotion, quality }: FxLayerOpt
         viewW = size.viewW;
       },
       setQuality: (q) => {
-        perChimney = QUALITY_TIERS[q].smoke;
+        tier = q;
       },
       dispose: () => {
         claim.release();
       },
-      update: ({ ambient, scene, camX }) => {
+      update: ({ ambient, scene, camX, season }) => {
+        const plume = season?.smoke;
+        const perChimney = plume ? plume.puffs[tier] : QUALITY_TIERS[tier].smoke;
         // The claim counts every standing chimney's puffs, on screen or not: like the campfire sparks, a particle
         // claim is the world-wide worst case (`.claude/rules/render.md` «World and scene»), so the budget reading does not jump with
         // the camera — only the drawing is culled.
@@ -93,8 +98,9 @@ export function createFxLayer({ layout, frame, lessMotion, quality }: FxLayerOpt
           }
           const at = { x, y: horizon + prop.ground - vent.lift, seed: x };
           const puffs: readonly Puff[] = still
-            ? stillPlume(at, scene.wind)
-            : smokePuffs(ambient, at, scene.wind, perChimney);
+            ? stillPlume(at, scene.wind, plume)
+            : smokePuffs(ambient, at, scene.wind, perChimney, plume);
+          grow(sprites, puffs.length);
           for (let i = 0; i < puffs.length; i++) {
             const p = puffs[i];
             const s = sprites[i];

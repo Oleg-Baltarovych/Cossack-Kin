@@ -139,10 +139,12 @@ export function createLightLayer({ quality, layout, lessMotion }: LightLayerOpti
     let flyLimit = 0;
     /** The «менше руху» the limits were set for: a flip re-applies them on the next frame. */
     let stillBudget = lessMotion();
+    /** Whether the season has fireflies (M6-14); their particles are free for its smoke when not. */
+    let fliesOut = true;
     const applyBudget = (): void => {
       stillBudget = lessMotion();
       dustLimit = stillBudget ? 0 : Math.min(RAYS.dust, budget.dust);
-      flyLimit = stillBudget ? 0 : Math.min(flies.length, budget.fireflies);
+      flyLimit = stillBudget || !fliesOut ? 0 : Math.min(flies.length, budget.fireflies);
       rain?.setBudget(stillBudget ? 0 : budget.splashes, budget.rainFar);
       snow?.setBudget(budget.rainFar);
       claim.set(dustLimit + flyLimit);
@@ -297,8 +299,12 @@ export function createLightLayer({ quality, layout, lessMotion }: LightLayerOpti
         applyBudget();
         if (size) rebuild(size);
       },
-      update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY, sky, scene, mayPaint }) => {
-        if (lessMotion() !== stillBudget) applyBudget();
+      update: ({ minutes, ambient: seconds, cycle, camX, cameraMoving, nowMs, skyY, sky, scene, season, mayPaint }) => {
+        const out = season?.fireflies !== false;
+        if (lessMotion() !== stillBudget || out !== fliesOut) {
+          fliesOut = out;
+          applyBudget();
+        }
         if (!size) return;
         const { mix } = sky;
         const bucket = `${String(lutBucket(minutes))}:${cycle.keyA}:${cycle.keyB}`;
@@ -327,7 +333,7 @@ export function createLightLayer({ quality, layout, lessMotion }: LightLayerOpti
 
         // Fireflies follow the emissive level (off by day), in world positions.
         const level = emissiveLevel(cycle);
-        flyLayer.visible = level > 0.5 && mix.clear > 0;
+        flyLayer.visible = fliesOut && level > 0.5 && mix.clear > 0;
         haze.x = layerOffset(camX, 1);
         // Fireflies of each zone's area on screen (M2-01): one shared pool; an area gets the tier's limit per
         // FIREFLIES.span px of its width (the M-ART farm: all of it), so the density holds across a zone edge.

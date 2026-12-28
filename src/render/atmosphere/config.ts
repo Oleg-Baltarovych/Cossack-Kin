@@ -989,10 +989,10 @@ export const RAIN_HAZE = 0.6;
  * is not graded). `splashes` ≤ 80 short-lived specks on the ground, ripples in the river band.
  */
 export const RAIN = {
-  tile: 64,
+  tile: 128,
   slant: 0.25,
-  far: { count: 20, len: 3, speed: 150, alpha: 0.3 },
-  near: { count: 9, len: 5, speed: 280, alpha: 0.45 },
+  far: { count: 80, len: 3, speed: 150, alpha: 0.3 },
+  near: { count: 36, len: 5, speed: 280, alpha: 0.45 },
   splashes: 64,
   splashLife: 0.3,
 } as const;
@@ -1024,6 +1024,56 @@ export const RAIN_NIGHT_GRADE = 0.7;
  * and the down-right cast) fade to a soft occlusion at this alpha.
  */
 export const RAIN_SHADOWS = { alpha: 0.45 } as const;
+/** The same in fog (M6-14 brief §4.8), by its share: a contact shadow stays. */
+export const FOG_SHADOWS = { alpha: 0.6 } as const;
+
+// --- Seasons (M6-14, render/season.ts) ----------------------------------------------------------------------------
+/**
+ * Winter beyond its sheets (docs/art/reviews/2026-12-27-m6-14-seasons-brief.md §1). `hidden`: summer's flowers, bees and
+ * stooks. `as`: girls wear flower wreaths, so they are drawn as the women in headscarves. `closed`: nobody reaps or keeps
+ * bees. `ground`: snow would shine at night, so the ground tiles are dimmed, half at dusk and dawn, and so are the
+ * `props` that are ground themselves. `smoke`: more of it
+ * (the fireflies' particles pay).
+ */
+export const WINTER = {
+  hidden: [
+    'mallows',
+    'flowers.a',
+    'flowers.b',
+    'pumpkins',
+    'sheaves',
+    'sorrel.a',
+    'sorrel.b',
+    'kovyla.a',
+    'kovyla.b',
+    'bees',
+    'bort-bees',
+    'luh-flora.iris',
+    'plant.sunflowers',
+    'plant.mallows',
+  ],
+  as: { 'divchyna.a': 'selianka.b', 'divchyna.b': 'selianka.c' },
+  closed: ['work-field', 'work-apiary'],
+  shadows: 0.6,
+  ground: {
+    // Golden hour: a little blue under winter's own LUT (`luts`).
+    light: {
+      dawn: { color: ['stone', 5], level: 0.5 },
+      morning: null,
+      day: null,
+      golden: { color: ['cloth', 3], level: 0.2 },
+      dusk: { color: ['stone', 5], level: 0.5 },
+      night: { color: ['stone', 5], level: 1 },
+    },
+    props: ['kurgan', 'field', 'garden', 'hayfield', 'apiary'],
+  },
+  /** Clear-sky LUTs of its own in `public/luts/`: golden hour's turns snow into sand (assets-src/luts/gen.ts). */
+  luts: { golden: '1930-winter.png' },
+  smoke: { puffs: { low: 6, med: 9, high: 12 }, rise: 40, life: 9 },
+  fireflies: false,
+  farSnow: true,
+  ice: true,
+} as const;
 
 // --- Live weather (M6-13): the change of weather, snow, thunder, the rainbow -------------------------------------
 /**

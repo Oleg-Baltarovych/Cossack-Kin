@@ -26,14 +26,17 @@ function hash(a: number, b: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/** How high a plume climbs (px) and how long a puff lives (s): `SMOKE`'s, or a season's (M6-14). */
+export type Plume = Readonly<Record<'rise' | 'life', number>>;
+
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 /** Symmetric whole-px rounding (both sides of 0 alike). */
 const px = (v: number): number => Math.sign(v) * Math.round(Math.abs(v));
 
-/** A puff of age `t` (0..1 of its life) over `vent` in wind `strength`; `wobble` −1..1 sideways. */
-function puffAt(vent: Vent, t: number, strength: number, wobble: number): Puff {
+/** A puff of age `t` (0..1 of its life) over `vent` in wind `strength`; `wobble` −1..1 sideways, `climb` px high. */
+function puffAt(vent: Vent, t: number, strength: number, wobble: number, climb: number): Puff {
   const s = clamp01(strength);
-  const rise = SMOKE.rise * (1 - SMOKE.flatten * s);
+  const rise = climb * (1 - SMOKE.flatten * s);
   // Ease out: fast off the mouth, slowing as it spreads.
   const h = rise * t * (2 - t);
   // Calm air (the game's calmest wind) leaves the plume upright; the lean grows from there to a gale.
@@ -46,20 +49,22 @@ function puffAt(vent: Vent, t: number, strength: number, wobble: number): Puff {
 }
 
 /** The `count` live puffs of one chimney at time `seconds`: evenly staggered ages, so the plume never gaps. */
-export function smokePuffs(seconds: number, vent: Vent, strength: number, count: number): Puff[] {
+export function smokePuffs(seconds: number, vent: Vent, strength: number, count: number, plume: Plume = SMOKE): Puff[] {
   const out: Puff[] = [];
   const phase = hash(vent.seed, 7);
   for (let i = 0; i < count; i++) {
-    const cycle = seconds / SMOKE.life + i / count + phase;
+    const cycle = seconds / plume.life + i / count + phase;
     const gen = Math.floor(cycle);
     // Each rebirth wanders its own way.
     const wobble = hash(i * 31 + gen, vent.seed) * 2 - 1;
-    out.push(puffAt(vent, cycle - gen, strength, wobble));
+    out.push(puffAt(vent, cycle - gen, strength, wobble, plume.rise));
   }
   return out;
 }
 
 /** «Менше руху»: a still plume — one puff of each age, leaning with the wind, the same at any time. */
-export function stillPlume(vent: Vent, strength: number): Puff[] {
-  return Array.from({ length: SMOKE.stillPuffs }, (_, i) => puffAt(vent, (i + 0.5) / SMOKE.stillPuffs, strength, 0));
+export function stillPlume(vent: Vent, strength: number, plume: Plume = SMOKE): Puff[] {
+  return Array.from({ length: SMOKE.stillPuffs }, (_, i) =>
+    puffAt(vent, (i + 0.5) / SMOKE.stillPuffs, strength, 0, plume.rise),
+  );
 }

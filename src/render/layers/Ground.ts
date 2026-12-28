@@ -13,15 +13,7 @@ import {
   type WorldLayout,
 } from '../../content/villages/khortytsia.layout.ts';
 import { cullByX } from '../cull.ts';
-import {
-  CLOUD_SHADOW,
-  DAYTIME_PROPS,
-  MOON_RIM,
-  MOON_RIM_LEVELS,
-  RAIN_SHADOWS,
-  QUALITY_TIERS,
-  SWAY,
-} from '../atmosphere/config.ts';
+import { CLOUD_SHADOW, DAYTIME_PROPS, MOON_RIM, MOON_RIM_LEVELS, QUALITY_TIERS, SWAY } from '../atmosphere/config.ts';
 import { outlineSets, type OutlineItem, type Outlines } from '../fx/outline.ts';
 import { createMoonRim } from '../fx/moonRim.ts';
 import { rampColor } from '../palette.ts';
@@ -31,8 +23,8 @@ import { plotShown } from '../scene.ts';
 import { bannerSwapped, LIFTED_Z, pieceShown, propSwappedOut, type ScenePiece, type WorldPieces } from '../pieces.ts';
 import type { VisualTiers } from '../../core/selectors.ts';
 import type { WaterLevel } from '../../content/villages/velykyi-luh.ts';
-import { overcast } from '../atmosphere/weather.ts';
 import { cloudShadowLevel, emissiveLevel, keyLevel } from '../atmosphere/emissive.ts';
+import { groundLight, shadowLevel, type SeasonLook } from '../season.ts';
 import type { Quality } from '../settings.ts';
 import { cycleFrame, swayFrame } from '../sway.ts';
 import { riverRowEnd } from '../zones.ts';
@@ -67,6 +59,8 @@ export interface GroundLayerOptions {
   readonly figures?: Map<number, Figure> | undefined;
   /** The world's conditional pieces (M8-14: cosmetics worn, the fair's garlands), drawn after the layout's props. */
   readonly pieces?: WorldPieces | undefined;
+  /** The season's snow over a tile or decal with water in it (M6-14, render/season.ts); null = none lies there. */
+  readonly over?: ((name: string) => Texture | null) | undefined;
 }
 
 /** An agent's sprites in the props: the body and a bearer's корогва (the light map copies their silhouettes). */
@@ -123,6 +117,18 @@ const TILE_VARIANTS: Readonly<Record<GroundTile, readonly string[]>> = {
   'sedge-end': ['luh-ground.sedge-end'],
   'sedge-edge-end': ['luh-ground.sedge-edge-end'],
 };
+
+/** A tile of a plot band: its texture and the season's snow over it when it has water (M6-14). */
+interface TileLook {
+  readonly texture: Texture;
+  readonly snow: Texture | null;
+}
+
+/** A tile laid, and the season's snow over it. */
+interface PlacedTile {
+  readonly tile: Sprite;
+  readonly snow: Sprite | null;
+}
 
 /** Water-level placeholder of a tile stem (`protoka.{water}`). */
 const WATER_SLOT = '{water}';
@@ -190,6 +196,7 @@ export function createGroundLayer({
   outlines,
   figures,
   pieces,
+  over = () => null,
 }: GroundLayerOptions): WorldLayer {
   return createLayer('ground', PARALLAX, (container) => {
     const tiles = new Container({ label: 'ground-tiles' });
@@ -217,7 +224,7 @@ export function createGroundLayer({
       const sprite = new Sprite({ texture: frame(`${d.sprite}/idle/00`), roundPixels: true });
       sprite.anchor.copyFrom(sprite.texture.defaultAnchor ?? { x: 0.5, y: 0.5 });
       decals.addChild(sprite);
-      return { decal: d, sprite };
+      return { decal: d, sprite, snow: null as Sprite | null };
     });
 
     const frameList = (stem: string, anim: string, count: number): Texture[] =>
@@ -334,10 +341,12 @@ export function createGroundLayer({
     /** Tiles of plot bands (the maidan, the rampart): `on` while the plot stands, `off` while it is empty. */
     const plotTiles: {
       sprite: Sprite;
+      /** The season's snow over it, when one of its looks has water (`TileLook.snow`). */
+      over: Sprite | null;
       plot: BandPlot;
-      on: Texture;
-      off: Texture;
-      upgrades: { from: number; texture: Texture }[];
+      on: TileLook;
+      off: TileLook;
+      upgrades: { from: number; texture: TileLook }[];
     }[] = [];
     /** The last, cut shore tile where the river's nearest row ends (owned: destroyed on resize and dispose). */
     let shoreEnd: Texture | null = null;
@@ -349,6 +358,13 @@ export function createGroundLayer({
      */
     const waterTiles: { sprite: Sprite; stem: string }[] = [];
     let water: WaterLevel = 'mid';
+    /** The season on the tiles (M6-14): another one lays them anew. */
+    let season: SeasonLook | null = null;
+    /** What the season's night dims: every tile and decal of land. Water keeps its own light, so a tile with water in it
+     *  is left out and the snow over it is in. */
+    const snowy: Sprite[] = [];
+    /** The tint `snowy` has now. */
+    let snowLight = 0xffffff;
     let lastSize: LayerSize | null = null;
     /** The net slots' stakes on the water (land 2): one sprite each, its look from the scene's slot. */
     const nets = (layout.nets ?? []).map((spot) => {
@@ -375,7 +391,20 @@ export function createGroundLayer({
       shoreEnd = null;
       for (const t of shoreCap.splice(0)) t.destroy(false);
       waterTiles.length = 0;
+      snowy.length = 0;
+      snowLight = 0xffffff;
       const flooded = water === 'flood';
+      /** Puts tile `name` in, and the season's snow over it when it has water; `flip` mirrors both. */
+      const put = (name: string, x: number, y: number, flip: boolean, white = over(name)): PlacedTile => {
+        const tile = tileSprite(name);
+        mirror(tile, x, y, flip);
+        tiles.addChild(tile);
+        if (!white) return { tile, snow: null };
+        const snow = new Sprite({ texture: white, roundPixels: true });
+        mirror(snow, x, y, flip);
+        tiles.addChild(snow);
+        return { tile, snow };
+      };
       /** A tile sprite; a water tile (its stem has the level) also joins `waterTiles`. */
       const tileSprite = (name: string): Sprite => {
         const tile = new Sprite({ texture: frame(name), roundPixels: true });
@@ -396,8 +425,6 @@ export function createGroundLayer({
         for (const band of bands) {
           for (let y = 0; y < band.h; y += TILE_H) {
             for (let x = 0; x < segment.x1 - segment.x0 && segment.x0 + x < width; x += TILE_W) {
-              const at = (tile: GroundTile): Texture =>
-                frame(tileFrame(tile, x / TILE_W, (band.top + y) / TILE_H, water));
               const col = x / TILE_W;
               const row = (band.top + y) / TILE_H;
               // A band's cap in its first / last column (land 2: the channel, the flood and the shore end on one).
@@ -409,27 +436,31 @@ export function createGroundLayer({
                     : undefined;
               const dry = flooded && cap?.dry !== undefined;
               const kind = cap ? (dry ? (cap.dry ?? cap.tile) : cap.tile) : band.tile;
-              const tile = tileSprite(tileFrame(kind, col, row, water));
-              const texture = tile.texture;
               const at0 = segment.x0 + x;
-              mirror(tile, at0, horizon + band.top + y, cap?.flip === true && !dry);
-              tiles.addChild(tile);
-              // The flood lies over the band's own ground (its dry px show that ground, never the clear colour).
-              const over = flooded ? (cap ? cap.flood : band.flood) : undefined;
-              if (over) {
-                const sheet = tileSprite(tileFrame(over, col, row, water));
-                mirror(sheet, at0, horizon + band.top + y, cap?.floodFlip === true);
-                tiles.addChild(sheet);
-              }
+              const y0 = horizon + band.top + y;
+              const name = tileFrame(kind, col, row, water);
+              const flip = cap?.flip === true && !dry;
               // A plot band swaps its tiles while the plot is empty (M1-19 art review).
-              if (band.plot)
-                plotTiles.push({
-                  sprite: tile,
-                  plot: band.plot,
-                  on: texture,
-                  off: at(band.alt ?? segment.fill),
-                  upgrades: (band.upgrades ?? []).map((u) => ({ from: u.from, texture: at(u.tile) })),
-                });
+              if (band.plot) {
+                const look = (tile: GroundTile): TileLook => {
+                  const its = tileFrame(tile, col, row, water);
+                  return { texture: frame(its), snow: over(its) };
+                };
+                const upgrades = (band.upgrades ?? []).map((u) => ({ from: u.from, texture: look(u.tile) }));
+                const looks = { on: look(kind), off: look(band.alt ?? segment.fill), upgrades };
+                const some = [looks.on, looks.off, ...upgrades.map((u) => u.texture)].find((l) => l.snow)?.snow;
+                const { tile, snow } = put(name, at0, y0, flip, some ?? null);
+                plotTiles.push({ sprite: tile, over: snow, plot: band.plot, ...looks });
+              } else {
+                const { tile, snow } = put(name, at0, y0, flip);
+                snowy.push(snow ?? tile);
+              }
+              // The flood lies over the band's own ground (its dry px show that ground, never the clear colour).
+              const flood = flooded ? (cap ? cap.flood : band.flood) : undefined;
+              if (flood) {
+                const { snow } = put(tileFrame(flood, col, row, water), at0, y0, cap?.floodFlip === true);
+                if (snow) snowy.push(snow);
+              }
             }
           }
         }
@@ -440,6 +471,7 @@ export function createGroundLayer({
       if (river && river.rows > 0) {
         const shoreName = river.shore === 'luh-bank' ? `luh-bank.${water}/idle/00` : 'shore/idle/00';
         const shore = frame(shoreName);
+        const shoreSnow = over(shoreName);
         const x1 = Math.min(width, riverRowEnd(river, river.rows - 1));
         for (let x = river.x0; x < x1; x += shore.width) {
           const w = Math.min(shore.width, x1 - x);
@@ -452,11 +484,15 @@ export function createGroundLayer({
             for (let r = 0; r < f.height; r++) {
               const cw = Math.min(w, x1 - x - shoreInset(r, top, f.height, SHORE_STEP, SHORE_STEPS));
               if (cw <= 0) continue;
-              const cut = new Texture({ source: shore.source, frame: new Rectangle(f.x, f.y + r, cw, 1) });
-              shoreCap.push(cut);
-              const slice = new Sprite({ texture: cut, roundPixels: true });
-              slice.position.set(x, horizon + river.rows - top + r);
-              tiles.addChild(slice);
+              for (const from of shoreSnow ? [shore, shoreSnow] : [shore]) {
+                const { x: fx, y: fy } = from.frame;
+                const cut = new Texture({ source: from.source, frame: new Rectangle(fx, fy + r, cw, 1) });
+                shoreCap.push(cut);
+                const slice = new Sprite({ texture: cut, roundPixels: true });
+                slice.position.set(x, horizon + river.rows - top + r);
+                tiles.addChild(slice);
+                if (from === (shoreSnow ?? shore)) snowy.push(slice);
+              }
             }
             continue;
           }
@@ -469,9 +505,21 @@ export function createGroundLayer({
           const tile = new Sprite({ texture, roundPixels: true });
           tile.position.set(x, horizon + river.rows);
           tiles.addChild(tile);
+          // Only land 2's bank, whose end is cut above, has water in it.
+          if (shoreSnow) {
+            const snow = new Sprite({ texture: shoreSnow, anchor: tile.anchor, roundPixels: true });
+            snow.position.copyFrom(tile.position);
+            tiles.addChild(snow);
+            snowy.push(snow);
+          } else snowy.push(tile);
         }
       }
-      for (const { decal, sprite } of placedDecals) sprite.position.set(decal.x, horizon + decal.ground);
+      for (const { decal, sprite, snow } of placedDecals) {
+        sprite.position.set(decal.x, horizon + decal.ground);
+        // `snowLight` starts over with the tiles.
+        sprite.tint = 0xffffff;
+        snow?.position.copyFrom(sprite.position);
+      }
       for (const { prop, piece, sprite, shadow } of placed) {
         const y = horizon + prop.ground;
         // A lifted prop (sails on a hub) hangs `lift` px above its ground row but sorts just in front of it; a piece
@@ -479,6 +527,8 @@ export function createGroundLayer({
         sprite.position.set(prop.x, y - (prop.lift ?? 0));
         shadow?.position.set(prop.x, y);
         sprite.zIndex = y + (piece ? piece.z : prop.lift ? LIFTED_Z : 0);
+        // The plots that are ground (`SeasonLook.ground.props`) start over with the tiles too.
+        sprite.tint = 0xffffff;
       }
       for (const { spot, sprite } of nets) {
         sprite.position.set(spot.x, horizon + spot.ground);
@@ -512,14 +562,37 @@ export function createGroundLayer({
       setQuality: (q) => {
         shadowsOn = QUALITY_TIERS[q].cloudShadows;
       },
-      update: ({ agents, ambient, cycle, scene, camX, sky: { mix } }) => {
+      update: ({ agents, ambient, cycle, scene, camX, season: look, sky: { mix } }) => {
         // No direct sun under a closed sky (M2-29 A4): cast shadows fade to a soft occlusion (one alpha on the batch).
-        shadows.alpha = 1 - (1 - RAIN_SHADOWS.alpha) * overcast(mix);
+        shadows.alpha = shadowLevel(mix, look);
+        // Another season (M6-14): the frames already show it; the cut and the snowed-over tiles are laid anew.
+        if (look !== season) {
+          season = look;
+          for (const d of placedDecals) {
+            d.snow?.destroy();
+            d.snow = null;
+            const white = over(`${d.decal.sprite}/idle/00`);
+            if (!white) continue;
+            d.snow = new Sprite({ texture: white, roundPixels: true });
+            d.snow.anchor.copyFrom(d.sprite.anchor);
+            decals.addChildAt(d.snow, decals.getChildIndex(d.sprite) + 1);
+          }
+          if (lastSize) resize(lastSize);
+        }
         // Land 2's water (M5-14): a new level re-lays the channel, the bank and the flood's tiles; the water shimmers.
         const level = scene.water ?? 'mid';
         if (level !== water) {
           water = level;
           if (lastSize) resize(lastSize);
+        }
+        // Snow under the night grade would outshine the walls: the land under it is dimmed, never the water.
+        const light = look ? groundLight(look, cycle) : 0xffffff;
+        if (light !== snowLight) {
+          snowLight = light;
+          for (const s of snowy) s.tint = light;
+          for (const { sprite, snow } of placedDecals) (snow ?? sprite).tint = light;
+          for (const { prop, sprite } of placed)
+            if (look?.ground.props.includes(prop.sprite.split('.')[0] ?? '')) sprite.tint = light;
         }
         if (waterTiles.length > 0) {
           const k = lessMotion() ? 0 : Math.floor(ambient * WATER_TILE.fps) % WATER_TILE.frames;
@@ -536,9 +609,19 @@ export function createGroundLayer({
           if (slot) sprite.texture = frame(`luh-net.${NET_LOOK[slot]}/idle/00`);
         });
         // Plots follow the game (M1-19): a building's props stand while its visual tier is in their range.
-        for (const { decal, sprite } of placedDecals)
+        for (const { decal, sprite, snow } of placedDecals) {
           sprite.visible = plotShown(decal.plot, scene.tiers, scene.variants);
-        for (const t of plotTiles) t.sprite.texture = plotTileTexture(t, scene.tiers);
+          if (snow) snow.visible = sprite.visible;
+        }
+        for (const t of plotTiles) {
+          const { texture, snow } = plotTileTexture(t, scene.tiers);
+          t.sprite.texture = texture;
+          t.sprite.tint = snow ? 0xffffff : snowLight;
+          if (t.over) {
+            t.over.texture = snow ?? Texture.EMPTY;
+            t.over.tint = snowLight;
+          }
+        }
         // Day-only life (bees) is out by day and never under «менше руху».
         const still = lessMotion();
         const daylight = !still && emissiveLevel(cycle) < DAYTIME_PROPS.maxEmissive;

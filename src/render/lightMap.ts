@@ -52,6 +52,8 @@ export interface LightMap {
   spots(): readonly LitSpot[];
   /** Figures lit this frame (dev/test stats). */
   lit(): number;
+  /** What `render` draws (the season's turn reaches its silhouettes, render/season.ts). */
+  readonly container: Container;
   destroy(): void;
 }
 
@@ -168,6 +170,7 @@ export function createLightMap({ layout, findFrame, figures, probe = false }: Li
       : [];
 
   return {
+    container: root,
     source: rt.source,
     resize(width, height, h) {
       rt.resize(width, height, 1);

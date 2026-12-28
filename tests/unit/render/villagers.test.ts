@@ -95,6 +95,15 @@ function runs(pool: AgentPool, sec: number, ctx: AgentContext): [string, number]
 }
 
 describe('villager FSM (plan M2-18)', () => {
+  it('nobody does the work a season has stopped, though its building stands (M6-14)', () => {
+    const only = tiers({ field: 1 });
+    const winter: AgentContext = { ...day(only), closed: ['work-field', 'work-apiary'] };
+    const anims = (ctx: AgentContext): string[] =>
+      runs(createAgents(V, [villager], AGENT_BUDGET, 1, ctx), 120, ctx).map(([a]) => a);
+    expect(anims(day(only))).toContain('work-field');
+    expect(anims(winter)).not.toContain('work-field');
+  });
+
   it('by day starts at a work spot whose building stands, playing its work animation', () => {
     const apiaryOnly = createAgents(V, [villager], AGENT_BUDGET, 1, day(tiers({ apiary: 1 })));
     expect(pose(apiaryOnly)).toMatchObject({ x: 140, ground: 60, anim: 'work-apiary' });

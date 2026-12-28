@@ -22,10 +22,13 @@ const grove: FarPlane = { kind: 'grove', layer: 'mid', depth: 2.3, seed: 3, grov
 
 const W = 120;
 const H = 40;
-function paint(plane: FarPlane, minutes: number, weather: 'clear' | 'fog' = 'clear'): Uint8Array {
+function paint(plane: FarPlane, minutes: number, weather: 'clear' | 'fog' = 'clear', snow?: boolean): Uint8Array {
   const out = new Uint8Array(W * H * 4);
   const cycle = dayCycle(minutes);
-  paintPlane(out, W, H, plane, planeProfile(plane, W), cycle, airHaze(cycle, weather));
+  paintPlane(out, W, H, plane, planeProfile(plane, W), cycle, {
+    ...airHaze(cycle, weather),
+    ...(snow === undefined ? {} : { snow }),
+  });
   return out;
 }
 const colors = (out: Uint8Array): number[] => {
@@ -82,6 +85,27 @@ describe('paintPlane: aerial perspective in the sky colours', () => {
   it('nearer planes are darker than farther ones (depth), and night planes darker than day ones', () => {
     expect(meanLuma(paint(cliffs, 780))).toBeLessThan(meanLuma(paint(steppe, 780)));
     expect(meanLuma(paint(cliffs, 1380))).toBeLessThan(meanLuma(paint(cliffs, 780)));
+  });
+
+  it('winter: snow lights the bare tops and only them; a grove loses its leaves (M6-14)', () => {
+    const changed = (plane: FarPlane): number[] => {
+      const [was, now] = [paint(plane, 780, 'clear', false), paint(plane, 780, 'clear', true)];
+      const { height } = planeProfile(plane, W);
+      const depths: number[] = [];
+      for (let i = 0; i < W * H; i++) {
+        if ([0, 1, 2, 3].every((c) => was[i * 4 + c] === now[i * 4 + c])) continue;
+        depths.push(Math.floor(i / W) - (H - (height[i % W] ?? 0)));
+      }
+      return depths;
+    };
+    const top = changed(cliffs);
+    expect(top.length).toBeGreaterThan(10);
+    expect(Math.max(...top)).toBeLessThanOrEqual(1);
+    expect(changed(grove).length).toBeGreaterThan(0);
+    for (const plane of [steppe, cliffs, grove]) {
+      expect(colors(paint(plane, 780, 'clear', true)).every((c) => PALETTE.has(c))).toBe(true);
+      expect(paint(plane, 780, 'clear', false)).toEqual(paint(plane, 780));
+    }
   });
 
   it('fog thins the planes toward the horizon colour (lighter)', () => {

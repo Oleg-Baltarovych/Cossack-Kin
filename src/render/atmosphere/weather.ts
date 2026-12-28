@@ -123,6 +123,8 @@ export interface WeatherPins {
 
 /** What the world shows for a scene. */
 export interface SkyScene {
+  /** The season asked for (the pin's or the game's); what is on screen waits for its sheets (render/season.ts). */
+  readonly season: Season;
   readonly look: WeatherLook;
   /** The scene's wind, a gale in a thunderstorm. */
   readonly wind: number;
@@ -152,6 +154,7 @@ export function skyScene(pins: WeatherPins, scene: Pick<SceneState, 'wind' | 'we
     season !== 'winter' &&
     hashUnit(draw, DRAW.rainbow) < RAINBOW.share;
   return {
+    season,
     look,
     wind: thunder ? Math.max(scene.wind, WIND_STRENGTH.storm) : scene.wind,
     thunder,

@@ -78,12 +78,13 @@ import { createPostGrade } from './postGrade.ts';
 import { rampColor, rampCss } from './palette.ts';
 import { DEFAULT_SCENE, type SceneState, type SoundScene, type WorldCue } from './scene.ts';
 import { SOUND_SKY } from './onScreen.ts';
-import type { Quality, RenderSettings } from './settings.ts';
+import { createWardrobe, groundLight, loadSeason, type SeasonSheets } from './season.ts';
+import type { Quality, RenderSettings, Season } from './settings.ts';
 import { createFpsProbe } from './quality.ts';
 import { AUTO_QUALITY, CAMERA, FRAMING, PLOT_MARK, PLOT_TAP, WIND_STRENGTH, WORK_GLINT } from './atmosphere/config.ts';
 import { plotAt, plotSpan } from './plotHit.ts';
 import { clientToGround, groundToClient } from './screenMap.ts';
-import { propTargets } from './plotTargets.ts';
+import { createTargets } from './plotTargets.ts';
 import { createCoinFx } from './fx/coins.ts';
 import { createBuildFx } from './fx/build.ts';
 import { createOutlines } from './fx/outline.ts';
@@ -110,6 +111,8 @@ export interface WorldTap {
 export interface WorldOptions {
   /** A land of the kin on view (M5-19): only looked at; at night its frame starts lower (`VIEW_NIGHT`). */
   readonly view?: boolean;
+  /** The game's season now (M6-14): its sheets load with the atlases, so the first frame already wears them. */
+  readonly season?: Season;
 }
 
 export interface WorldApp {
@@ -231,13 +234,24 @@ export async function createWorldApp(
 
   // Atlases and LUTs first, so the first frame already has everything. A failed load releases what did load (a partial
   // atlas set inside loadAtlases; the whole set when the LUTs fail).
-  const [atlasesLoad, lutsLoad] = await Promise.allSettled([loadAtlases(land.atlases), loadLuts()]);
-  if (atlasesLoad.status === 'rejected') throw atlasesLoad.reason;
-  const atlases = atlasesLoad.value;
-  if (lutsLoad.status === 'rejected') {
-    void unloadAtlases(atlases);
-    throw lutsLoad.reason;
+  const opening = settings.season ?? options.season ?? 'summer';
+  const [atlasesLoad, lutsLoad, seasonLoad] = await Promise.allSettled([
+    loadAtlases(land.atlases),
+    loadLuts(),
+    loadSeason(opening, land.land),
+  ]);
+  /** The season's sheets on screen (render/season.ts); null = summer. */
+  let dressed: SeasonSheets | null = seasonLoad.status === 'fulfilled' ? seasonLoad.value : null;
+  const releaseSheets = (): void => {
+    if (atlasesLoad.status === 'fulfilled') void unloadAtlases(atlasesLoad.value);
+    dressed?.release();
+    dressed = null;
+  };
+  if (atlasesLoad.status === 'rejected' || lutsLoad.status === 'rejected') {
+    releaseSheets();
+    throw atlasesLoad.status === 'rejected' ? atlasesLoad.reason : lutsLoad.status === 'rejected' && lutsLoad.reason;
   }
+  const atlases = atlasesLoad.value;
   const luts = lutsLoad.value;
   let vp = measure(host);
   let closerVp = measure(host, 1);
@@ -257,7 +271,7 @@ export async function createWorldApp(
     // The canvas is not in the page yet; a renderer created before the failure still holds a GL context — release it
     // (a retry creates a new one). Pixi types `renderer` as always set, but it is unset when renderer creation threw.
     if ((app as { renderer?: unknown }).renderer) app.destroy({ removeView: true }, { children: true });
-    void unloadAtlases(atlases);
+    releaseSheets();
     throw error;
   }
 
@@ -268,9 +282,7 @@ export async function createWorldApp(
     for (let undo = disposers.pop(); undo; undo = disposers.pop()) undo();
   };
   // The atlases go last, after the app and every sprite that drew from them.
-  disposers.push(() => {
-    void unloadAtlases(atlases);
-  });
+  disposers.push(releaseSheets);
   disposers.push(() => {
     app.destroy({ removeView: true }, { children: true });
   });
@@ -303,6 +315,7 @@ export async function createWorldApp(
       worldTop.destroy();
     });
     const grading = createGrading(luts);
+    grading.setSeason(dressed?.luts ?? {});
     disposers.push(() => {
       grading.destroy();
     });
@@ -345,13 +358,19 @@ export async function createWorldApp(
       lessMotion,
       heroes: undefined,
       fair: undefined,
+      closed: undefined,
     };
     // The visitors' timetable (M2-21): the core's, on the game's seed and time, read through the scene's feed.
     const visits = createVisitClock(settings.frozenAt !== null);
-    const worldFrames = frameLookup(atlases, land.atlases);
-    const findFrame = (name: string): Texture | null => worldFrames.get(name) ?? null;
+    // Every texture of the scene comes from the wardrobe, which turns them all with the season (M6-14).
+    const wardrobe = createWardrobe(frameLookup(atlases, land.atlases));
+    wardrobe.dress(dressed, []);
+    disposers.push(() => {
+      wardrobe.destroy();
+    });
+    const findFrame = wardrobe.find;
     const sceneFrame = (name: string): Texture => {
-      const texture = worldFrames.get(name);
+      const texture = wardrobe.find(name);
       if (!texture) throw new Error(`no world atlas has frame "${name}" — run \`pnpm sprites\``);
       return texture;
     };
@@ -380,6 +399,7 @@ export async function createWorldApp(
       pieces,
       layout,
       frame: sceneFrame,
+      over: wardrobe.over,
       quality: settings.quality ?? AUTO_QUALITY.start,
       lessMotion: stillNow,
     });
@@ -456,7 +476,7 @@ export async function createWorldApp(
     });
     worldTop.addChild(post.container);
     // Boats over the water, graded like the world, under the haze band and the rain (M2-11).
-    const boats = createBoats(layout.boats, sceneFrame, grading.filter);
+    const boats = createBoats(layout.boats, layout.river, sceneFrame, grading.filter);
     worldTop.addChildAt(boats.container, 0);
     worldTop.addChildAt(boats.film, 1);
     disposers.push(() => {
@@ -487,9 +507,46 @@ export async function createWorldApp(
     let sky: SkyScene = skyScene(settings, scene);
     let shift: WeatherShift = shiftTo(null, sky.look, 0);
     let opened = false;
-    const applyScene = (next: SceneState): void => {
-      const windy = withWind(next);
+    // The season (M6-14) turns once its sheets are here and in the GPU: the next frame shows all of it. A sheet that does
+    // not come leaves summer. `asked` keeps a slow answer from dressing the world for a season already gone.
+    let asked: Season = opening;
+    let next: { readonly sheets: SeasonSheets | null } | null = null;
+    let gone = false;
+    disposers.push(() => {
+      gone = true;
+      next?.sheets?.release();
+    });
+    const turnTo = async (season: Season): Promise<void> => {
+      if (season === asked) return;
+      asked = season;
+      const sheets = await loadSeason(season, land.land);
+      if (gone || asked !== season) {
+        sheets?.release();
+        return;
+      }
+      next?.sheets?.release();
+      for (const source of new Set([...(sheets?.frames.values() ?? [])].map((t) => t.source)))
+        app.renderer.texture.initSource(source);
+      next = { sheets };
+    };
+    // Hit-test targets of the drawn props (M2-13), laid out for the current horizon row.
+    const targets = createTargets(layout, (p) =>
+      sceneFrame(p.animate ? `${p.sprite}/idle/00` : propFrames(p.sprite).base),
+    );
+    const applySeason = (): void => {
+      if (!next) return;
+      const old = dressed;
+      dressed = next.sheets;
+      next = null;
+      wardrobe.dress(dressed, [world, worldTop, lightMap.container]);
+      targets.clear();
+      grading.setSeason(dressed?.luts ?? {});
+      old?.release();
+    };
+    const applyScene = (scenery: SceneState): void => {
+      const windy = withWind(scenery);
       sky = skyScene(settings, windy);
+      void turnTo(sky.season);
       shift = shiftTo(opened && !clock.frozen ? shift : null, sky.look, clock.seconds());
       scene = sky.wind === windy.wind ? windy : { ...windy, wind: sky.wind };
     };
@@ -584,6 +641,8 @@ export async function createWorldApp(
 
     // Runs at NORMAL priority, i.e. before Application's own stage render (LOW).
     const renderWorld = (): void => {
+      applySeason();
+      const season = dressed?.look ?? null;
       const view = cameraView();
       motion = step(motion, performance.now(), view);
       const lv = view.levels[motion.level];
@@ -617,6 +676,7 @@ export async function createWorldApp(
       agentCtx.heroes = scene.heroes;
       agentCtx.fair = scene.fair;
       agentCtx.lessMotion = lessMotion;
+      agentCtx.closed = season?.closed;
       agents.advance(seconds, agentCtx);
       // A finished work spell sparks a glint over the worker (M2-18, decoration only — never the coin; at most
       // `perFrame` at once after a catch-up). Not under `?freeze`: its one jump finishes many spells, and a glint in
@@ -678,6 +738,7 @@ export async function createWorldApp(
         ambient,
         cycle,
         sky: skyNow,
+        season,
         mayPaint: () => {
           if (painted && changing(skyNow.mix)) return false;
           painted = true;
@@ -708,6 +769,11 @@ export async function createWorldApp(
       glints.container.x = coins.container.x;
       build.top.x = coins.container.x;
       build.world.x = coins.container.x;
+      const shelf = season?.ice ? wardrobe.extra('winter-ice/idle/00') : null;
+      const bay = season?.ice ? wardrobe.extra('winter-ice-bay/idle/00') : null;
+      boats.freeze(
+        season && shelf && bay && land.land === 'khortytsia' ? { shelf, bay, light: groundLight(season, cycle) } : null,
+      );
       boats.update(frameInfo.ambient, frameInfo.cycle, cam.worldPx, target.width, fallLevel(skyNow.mix.rain));
       boats.container.x = layerOffset(cam.worldPx, 1);
       boats.film.x = boats.container.x;
@@ -774,24 +840,12 @@ export async function createWorldApp(
       const scale = vp.scale + motion.level;
       return { x: ((clientX - rect.left) * dpr) / scale, y: ((clientY - rect.top) * dpr) / scale };
     };
-    // Hit-test targets of the drawn props (M2-13), laid out for the current horizon row (rebuilt after a resize).
-    let targets: { horizon: number; list: ReturnType<typeof propTargets> } | null = null;
-    const targetsNow = (): ReturnType<typeof propTargets> => {
-      const horizon = horizonAt(target.height);
-      if (targets?.horizon !== horizon)
-        targets = {
-          horizon,
-          list: propTargets(layout, horizon, (p) =>
-            sceneFrame(p.animate ? `${p.sprite}/idle/00` : propFrames(p.sprite).base),
-          ),
-        };
-      return targets.list;
-    };
     const dprNow = (): number => (window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
     /** Ground-space px under a client point in the frame on screen (render/screenMap.ts: one model with the coins'). */
     const groundAtClient = (clientX: number, clientY: number): { x: number; y: number } =>
       clientToGround({ x: clientX, y: clientY }, lastCam, canvas.getBoundingClientRect(), dprNow());
-    const hit = (g: { x: number; y: number }) => plotAt(targetsNow(), g, drawn, PLOT_TAP.slopPx);
+    const hit = (g: { x: number; y: number }) =>
+      plotAt(targets.at(horizonAt(target.height)), g, drawn, PLOT_TAP.slopPx);
     const pointer = (e: PointerEvent): PointerSample => ({
       id: e.pointerId,
       ...screenAt(e.clientX, e.clientY),
@@ -963,7 +1017,7 @@ export async function createWorldApp(
       },
       plotAtClient: (clientX, clientY) => hit(groundAtClient(clientX, clientY)),
       buildingOnScreen: (building) => {
-        const span = plotSpan(targetsNow(), building, drawn);
+        const span = plotSpan(targets.at(horizonAt(target.height)), building, drawn);
         const site = layout.tierSprites.find((t) => t.building === building);
         if (!span || !site) return null;
         const p = groundToClient(
@@ -983,7 +1037,7 @@ export async function createWorldApp(
         if (site && (site.x < motion.x + margin || site.x > motion.x + lv.viewW - margin))
           motion = glideTo(motion, site.x - lv.viewW / 2, performance.now(), view);
         // Nothing of it drawn (a stale tap) or no vertical room (the normal level): nothing to move.
-        const span = plotSpan(targetsNow(), building, drawn);
+        const span = plotSpan(targets.at(horizonAt(target.height)), building, drawn);
         if (!span || lv.maxY === 0) return;
         const rect = canvas.getBoundingClientRect();
         const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;

@@ -216,6 +216,8 @@ export interface PaintPlaneOptions {
   readonly maxDepth: number;
   /** The sky the planes take their colours from (ART-17: grey under rain, flattened in fog). */
   readonly weather: Weather;
+  /** Snow on the bare tops (M6-14): their two upper px a step lighter, and no leaves on the groves. */
+  readonly snow?: boolean;
 }
 
 /**
@@ -229,12 +231,12 @@ export function paintPlane(
   plane: FarPlane,
   profile: Profile,
   cycle: DayCycle,
-  { haze, depthScale, fog, maxDepth, weather }: PaintPlaneOptions,
+  { haze, depthScale, fog, maxDepth, weather, snow = false }: PaintPlaneOptions,
 ): void {
   const depth = Math.min(plane.depth * depthScale, fog ? maxDepth : Number.POSITIVE_INFINITY);
   // One step lighter than the key's foliage level: the rim must read as light on the crowns, never as a dark trim.
   const foliage = rampColor('foliage', Math.min(3, Math.round(keyLevel(FOLIAGE_LEVELS, cycle)) + 1));
-  const showFoliage = !fog && haze < 0.5;
+  const showFoliage = !fog && !snow && haze < 0.5;
   const aerial = airOf(cycle, weather);
   for (let x = 0; x < w; x++) {
     const top = Math.min(h, profile.height[x] ?? 0);
@@ -278,7 +280,11 @@ export function paintPlane(
       if (sunFacing) steps += 1;
       // Kurgans (above the steppe band): half a step lighter, toward the horizon colour — earthen domes, not trees.
       if (plane.kind === 'steppe' && r >= 9 && top > 11) steps += 0.5;
-      let color = aerial(Math.min(sunFacing ? -0.25 : 0, steps), x, y);
+      // Snow lies on rock and steppe, not on the reeds or the trees.
+      const bare = !tree && (plane.kind === 'cliffs' || plane.kind === 'isle' || (plane.kind === 'steppe' && top > 11));
+      const white = snow && bare && fromTop <= 1;
+      if (white && !sunFacing) steps += 1;
+      let color = aerial(Math.min(sunFacing || white ? -0.25 : 0, steps), x, y);
       // Groves: solid lumps; a 1–2 px lit rim on each crown's top-left, 0.8 step above the body (light, not a dark
       // hedge trim), the foliage colour only as leaf clusters when the air is clear.
       // (M2-01 art review: the local colour in 3-px leaf clusters on the top row only — single dots read as a dotted

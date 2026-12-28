@@ -152,6 +152,8 @@ export interface AgentContext {
    * their crowd spots. Absent = no fair (no game).
    */
   readonly fair?: boolean | undefined;
+  /** Work the season has stopped (M6-14: nobody reaps in winter): its spots are closed. Absent = none. */
+  readonly closed?: readonly WorkAnim[] | undefined;
 }
 
 /**
@@ -208,9 +210,13 @@ export const workingHours = (minutes: number): boolean => minutes >= VILLAGER_DA
 /** Whether the Sich keeps its day (drill, haunts; content `COSSACK_DAY`) at `minutes`; else the night (fires, torches). */
 export const cossackHours = (minutes: number): boolean => minutes >= COSSACK_DAY.from && minutes < COSSACK_DAY.until;
 
-/** Whether `node` is open in `ctx`: no building of its own, no game, or its building stands (at its `from` tier). */
+/**
+ * Whether `node` is open in `ctx`: no building of its own, no game, or its building stands (at its `from` tier); a work
+ * spot also needs its work to go on in this season.
+ */
 export const nodeOpen = (ctx: AgentContext, node: PathNode): boolean =>
-  node.building === undefined || ctx.tiers === null || ctx.tiers[node.building] >= (node.from ?? 1);
+  !(node.work !== undefined && ctx.closed?.includes(node.work)) &&
+  (node.building === undefined || ctx.tiers === null || ctx.tiers[node.building] >= (node.from ?? 1));
 
 /** A step of the drill cycle (content `COSSACK_DAY.drill`). */
 export type DrillPhase = keyof typeof COSSACK_DAY.drill;

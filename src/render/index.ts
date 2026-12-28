@@ -3,9 +3,15 @@ import { createWorldApp, type WorldApp } from './App.ts';
 import { connectWorld, type GameView, type TiersOf, type VariantsOf, type VisitorsOf } from './bridge.ts';
 import { installDebugTools } from './debug/index.ts';
 import { parseDebugParams, toRenderSettings } from './debug/params.ts';
-import { DEFAULT_RENDER_SETTINGS } from './settings.ts';
+import { seasonAt } from '../core/systems/season.ts';
+import { DEFAULT_RENDER_SETTINGS, type Season } from './settings.ts';
 import { showWorld } from './onScreen.ts';
 import { buildWorld } from './world.ts';
+
+const seasonNow = (game: GameView): Season => {
+  const { time, settings } = game.getState();
+  return seasonAt(time.lastSeen, settings.tzOffsetMin);
+};
 
 export type { WorldApp, WorldTap } from './App.ts';
 export type { GameView, TiersOf, VariantsOf, VisitorsOf } from './bridge.ts';
@@ -41,7 +47,13 @@ export async function startWorld(
   let world: WorldApp | null;
   try {
     const land = game ? game.getState().village.id : (settings.land ?? 'khortytsia');
-    world = await buildWorld(land, (w) => createWorldApp(host, settings, w, { view: game?.view === true }), signal);
+    // The season the first frame shows (M6-14); from then on it comes with the scene (render/bridge.ts).
+    const season = game ? seasonNow(game) : 'summer';
+    world = await buildWorld(
+      land,
+      (w) => createWorldApp(host, settings, w, { view: game?.view === true, season }),
+      signal,
+    );
   } catch (error) {
     // Fail loudly for screenshots/e2e: `data-ready="error"` instead of a page that never becomes ready.
     document.body.dataset.ready = 'error';

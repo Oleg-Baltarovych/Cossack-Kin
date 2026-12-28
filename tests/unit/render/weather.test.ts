@@ -13,7 +13,7 @@ import {
 } from '../../../src/render/atmosphere/config.ts';
 import { dayCycle, type DayCycle } from '../../../src/render/atmosphere/dayCycle.ts';
 import { flashStage, paintFlash, paintStormSkies } from '../../../src/render/atmosphere/flashSky.ts';
-import { composeLut, flashLut, type Luts } from '../../../src/render/atmosphere/grading.ts';
+import { composeLut, createLutMix, flashLut, type LutMix, type Luts } from '../../../src/render/atmosphere/grading.ts';
 import { paintRainbow, rainbowArc } from '../../../src/render/atmosphere/rainbow.ts';
 import { paintSkyBase, prepared } from '../../../src/render/atmosphere/skyPaint.ts';
 import { flakeOffset, paintFlakeTile } from '../../../src/render/atmosphere/snow.ts';
@@ -388,6 +388,58 @@ describe('the grade between the clear and the rain sets', () => {
     const base = at(1);
     expect(at(1, 1)).toBeGreaterThan(base);
     expect(at(1, 1, night)).not.toBe(at(1, 0, night));
+  });
+});
+
+describe('a season’s own golden hour in the grade', () => {
+  const flat = (v: number): Uint8Array => new Uint8Array(16 * 16 * 16 * 4).fill(v);
+  const set = (v: number): Luts['clear'] => {
+    const lut = flat(v);
+    return { dawn: lut, morning: lut, day: lut, golden: lut, dusk: lut, night: lut };
+  };
+  const SUMMER = 40;
+  const WINTER = 140;
+  const RAIN = 100;
+  /** The grade’s first byte at `hhmm` after an update. */
+  const at = (mix: LutMix, hour: number, overcast = 0): number => {
+    mix.update(dayCycle(hour * 60), hour * 60, overcast, 0);
+    return mix.data[0] ?? -1;
+  };
+  const open = (): LutMix => createLutMix({ clear: set(SUMMER), rain: set(RAIN) });
+
+  it('takes part in the blend on both sides of 19:30 and leaves the other hours alone', () => {
+    const mix = open();
+    mix.setSeason({ golden: flat(WINTER) });
+    expect(at(mix, 13)).toBe(SUMMER);
+    expect(at(mix, 23)).toBe(SUMMER);
+    expect(at(mix, 19.5)).toBe(WINTER);
+    for (const hour of [18.25, 20.1]) {
+      const { keyA, keyB, t } = dayCycle(hour * 60);
+      const share = keyA === 'golden' ? 1 - t : keyB === 'golden' ? t : 0;
+      expect(share).toBeGreaterThan(0);
+      expect(share).toBeLessThan(1);
+      expect(at(mix, hour)).toBe(Math.round(SUMMER + (WINTER - SUMMER) * share));
+    }
+  });
+
+  it('gives way to the rain by the share of the closed sky', () => {
+    const mix = open();
+    mix.setSeason({ golden: flat(WINTER) });
+    expect(at(mix, 19.5, 0.5)).toBe((WINTER + RAIN) / 2);
+    expect(at(mix, 19.5, 1)).toBe(RAIN);
+  });
+
+  it('a season that turns shows at once, though neither the hour nor the weather moved: both ways', () => {
+    const mix = open();
+    const golden = 19.5 * 60;
+    expect(at(mix, 19.5)).toBe(SUMMER);
+    expect(mix.update(dayCycle(golden), golden, 0, 0)).toBe(false);
+    mix.setSeason({ golden: flat(WINTER) });
+    expect(mix.update(dayCycle(golden), golden, 0, 0)).toBe(true);
+    expect(mix.data[0]).toBe(WINTER);
+    mix.setSeason({});
+    expect(mix.update(dayCycle(golden), golden, 0, 0)).toBe(true);
+    expect(mix.data[0]).toBe(SUMMER);
   });
 });
 

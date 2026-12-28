@@ -3,6 +3,7 @@
 // wide linen шаровари; the батіг (ox whip) in his near hand, its lash hanging and swinging. He walks at the shoulder
 // of his oxen (the food cart's віз, M2-20). Ramps: skin, thatch, stone, crimson, plaster, wood.
 import type { Mask, Outfit } from '../../lib/doll.ts';
+import { FUR } from '../selianyn/index.ts';
 import { travellerGenerator, thinLine, type Traveller } from '../visitor.ts';
 
 /** A wide flat бриль (13 px brim) over the brow, face 3/4 right, a dark moustache. */
@@ -75,5 +76,9 @@ const CHUMAK: Traveller = {
   },
   shadow: [3, 16],
 };
+
+/** In winter (M6-14) a sheepskin hat for the бриль. */
+const FUR_HEAD: Mask = ['....Ccggg....', '...CccgGgG...', '...CcgcgGg...', ...HEAD.slice(3)];
+export const winterChumak = travellerGenerator({ ...CHUMAK, head: FUR_HEAD, outfit: { ...CHUMAK_OUTFIT, hat: FUR } });
 
 export default travellerGenerator(CHUMAK);

@@ -3,6 +3,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { SkyFrame } from '../../../src/render/atmosphere/weather.ts';
 import type {} from '../../../src/render/debug/index.ts';
+import type {} from './test.ts';
 
 export interface WorldStats {
   readonly drawCalls: number;
@@ -61,9 +62,9 @@ function withDefaults(url: string): string {
  * different moment each run, and the agents with them. Here the page's time moves only in `runFor(1)` steps, each
  * followed by one native frame, until the first world frame is drawn: the load needs them (Pixi's `Spritesheet.parse`
  * yields between frame batches with a `setTimeout(0)` that the clock files 1 ms ahead), and Pixi's ticker skips a frame
- * whose time did not move. However long the load took, the first frame falls 1 ms after the world was made: the ticker
- * starts (`app.init`) and the render clock is made in one task, so the first step after it is the one that draws. From
- * then on only `clock.runFor` moves the scene. The game's clock moves with the steps (≈ 1 ms a frame of the load): what
+ * whose time did not move. However long the load took, the first frame falls 17 ms after the world was made (measured:
+ * the ticker, capped at 60 fps, and the render clock start at the same page time). From then on only `stepClock` moves
+ * the scene. The game's clock moves with the steps (≈ 1 ms a frame of the load): what
  * is judged is the scene.
  */
 export async function gotoReadyPaused(page: Page, url: string): Promise<void> {
@@ -82,6 +83,34 @@ export async function gotoReadyPaused(page: Page, url: string): Promise<void> {
     );
   }
   await waitReady(page);
+}
+
+/** The shortest step that always draws: Pixi's ticker (60 fps cap) skips a frame less than this after the last one. */
+const MIN_STEP_MS = 17;
+
+/**
+ * Moves a paused clock by `ms` and draws the world once, at the new moment. Frames are held during `runFor`: it yields
+ * between timers, so on a slow load a native frame could fall anywhere inside the step, and one in its last 16 ms made
+ * the ticker skip the frame of the end.
+ */
+export async function stepClock(page: Page, ms: number): Promise<void> {
+  if (ms > 0 && ms < MIN_STEP_MS) throw new Error(`a step of ${String(ms)} ms may draw nothing`);
+  const hold = (on: boolean): Promise<void> =>
+    page.evaluate((v) => {
+      if (!window.__ckFrames) throw new Error('the frame pacing is missing (tests/e2e/helpers/test.ts)');
+      window.__ckFrames.hold(v);
+    }, on);
+  await hold(true);
+  await page.clock.runFor(ms);
+  await hold(false);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      }),
+  );
 }
 
 /**

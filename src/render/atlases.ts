@@ -14,7 +14,7 @@ export interface AtlasEntry {
 
 export type Atlases = ReadonlyMap<string, Spritesheet>;
 
-const ATLAS_DIR = `${import.meta.env.BASE_URL}atlases/`;
+export const ATLAS_DIR = `${import.meta.env.BASE_URL}atlases/`;
 const FILE = /^[a-z][a-z0-9-]*\.json$/;
 
 let configured = false;
@@ -142,6 +142,9 @@ const sheets = createSheetCache<Spritesheet>({
   },
   unload: (urls) => Assets.unload([...urls]),
 });
+
+/** A season's sheets come through the same count (render/season.ts, M6-14): two worlds can wear one winter. */
+export const seasonLoader = { load: sheets.load, release: sheets.release };
 
 /** The world sheets held now, by URL (dev/test: the debug handle's leak check, M5-19). */
 export const heldSheets = (): readonly string[] => sheets.held();

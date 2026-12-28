@@ -8,6 +8,7 @@ import {
   LUT_SIZE,
   RAIN_GRADE_LOOKS,
   SKY_KEY_IDS,
+  WINTER,
   type ColorRef,
   type GradeLook,
   type HueKeep,
@@ -184,6 +185,51 @@ export function buildLut(look: GradeLook, palette: PaletteColors): Uint8Array {
   return out;
 }
 
+/**
+ * The golden hour's snow (M6-14, ADR 028): the golden LUT turns snow to sand, so winter wears a copy of it in which only
+ * the cool greys differ: they take their own ramp by luma, violet in the shade to a warm white in the light. By lattice
+ * steps, not by hue: straw, skin, wood, earth and whitewash have more red than green and keep the golden LUT's px.
+ */
+const GOLDEN_SNOW = {
+  /** Weight by b − r in lattice steps, where r ≤ g ≤ b; any other step: 0. */
+  cool: [0, 1, 1, 0.5],
+  /** Luma where it starts, and over how much it comes in whole. */
+  from: 0.3,
+  fade: 0.13,
+  ramp: [
+    [0.3, [0x4a, 0x3f, 0x5c]],
+    [0.52, [0x85, 0x7a, 0x96]],
+    [0.66, [0xb3, 0xa0, 0xb0]],
+    [0.79, [0xec, 0xca, 0xb0]],
+    [1, [0xff, 0xf0, 0xd8]],
+  ],
+} as const;
+
+/** Winter's golden LUT, from the bytes of the summer one. */
+export function snowLut(golden: Uint8Array): Uint8Array {
+  const n = LUT_SIZE;
+  const out = golden.slice();
+  for (let g = 0; g < n; g++) {
+    for (let b = g; b < n; b++) {
+      for (let r = 0; r <= g; r++) {
+        const y = luma(r, g, b) / (n - 1);
+        const weight = (GOLDEN_SNOW.cool[b - r] ?? 0) * clamp01((y - GOLDEN_SNOW.from) / GOLDEN_SNOW.fade);
+        if (weight <= 0) continue;
+        const i = (g * LUT_WIDTH + b * n + r) * 4;
+        for (let c = 0; c < 3; c++) {
+          const to = curveAt(
+            GOLDEN_SNOW.ramp.map(([at, color]) => [at, color[c] ?? 0]),
+            y,
+          );
+          const from = golden[i + c] ?? 0;
+          out[i + c] = Math.round(from + (to - from) * weight);
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export type LutSetBytes = Record<SkyKeyId, Uint8Array>;
 
 function buildSet(looks: Readonly<Record<SkyKeyId, GradeLook>>, palette: PaletteColors): LutSetBytes {
@@ -192,15 +238,19 @@ function buildSet(looks: Readonly<Record<SkyKeyId, GradeLook>>, palette: Palette
   return set as LutSetBytes; // every key was set by the loop over SKY_KEY_IDS
 }
 
-/** Both weather sets: `clear` (also fog) and `rain` (M2-29 A4), and the «under fire» LUT (M4-15a, every key). */
+/** Both weather sets: `clear` (also fog) and `rain` (M2-29 A4), winter's own keys of the clear one (M6-14), and the «under
+ * fire» LUT (M4-15a, every key). */
 export function buildAllLuts(palette: PaletteColors): {
   readonly clear: LutSetBytes;
   readonly rain: LutSetBytes;
+  readonly winter: Readonly<Record<keyof typeof WINTER.luts, Uint8Array>>;
   readonly fire: Uint8Array;
 } {
+  const clear = buildSet(GRADE_LOOKS, palette);
   return {
-    clear: buildSet(GRADE_LOOKS, palette),
+    clear,
     rain: buildSet(RAIN_GRADE_LOOKS, palette),
+    winter: { golden: snowLut(clear.golden) },
     fire: buildLut(FIRE_GRADE, palette),
   };
 }
