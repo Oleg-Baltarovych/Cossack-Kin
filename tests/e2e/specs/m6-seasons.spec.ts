@@ -12,6 +12,8 @@ test.use({ timezoneId: 'UTC' });
 
 /** The first of December, 00:00 where the player lives (UTC here). */
 const WINTER_COMES = Date.UTC(2026, 11, 1);
+/** The first of March: spring has no sheet of its own yet and looks like summer. */
+const SPRING_COMES = Date.UTC(2027, 2, 1);
 const SEASON_SHEET = /\/atlases\/[a-z-]+-(?:winter|autumn|spring)\.(?:json|png)$/;
 const FARM = 'seed=1&freeze=1.3&noswatch&weather=clear&zone=farm&time=13:00';
 
@@ -113,6 +115,48 @@ test.describe('M6-14 seasons @seasons', () => {
     expect(await held(page)).toHaveLength(1);
     await within(page, 'after the turn');
   });
+
+  test('winter’s golden hour has its own light: it comes with the season at midnight, goes with it, and may fail', async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/luts/')) asked.push(new URL(r.url()).pathname.split('/').at(-1) ?? '');
+    });
+    const url = '/?seed=1&season=live&weather=clear&noswatch&still&zone=farm&time=19:30';
+    /** Mean blue less mean red of the ground (the lower third of the view). */
+    const coolness = async (): Promise<number> => {
+      const { data, width, height } = decodePng(await page.screenshot());
+      let sum = 0;
+      let n = 0;
+      for (let i = Math.floor((height * 2) / 3) * width * 4; i < data.length; i += 4 * 7, n++) {
+        sum += (data[i + 2] ?? 0) - (data[i] ?? 0);
+      }
+      return sum / n;
+    };
+    const turn = async (to: number): Promise<void> => {
+      await page.clock.setSystemTime(to);
+      await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'tap' }));
+    };
+    const settled = (): Promise<number> => page.clock.runFor(50).then(coolness);
+    await page.clock.install({ time: WINTER_COMES - 60_000 });
+    await page.clock.pauseAt(WINTER_COMES - 20_000);
+    await gotoReadyPaused(page, url);
+    const summer = await coolness();
+    expect(asked).not.toContain('1930-winter.png');
+    await turn(WINTER_COMES + 1);
+    await expect.poll(() => held(page).then((h) => h.length)).toBe(1);
+    await expect.poll(settled).toBeGreaterThan(-20);
+    expect(asked).toContain('1930-winter.png');
+    await turn(SPRING_COMES + 1);
+    await expect.poll(settled).toBeCloseTo(summer, 0);
+
+    await page.route('**/luts/1930-winter.png', (route) => route.abort());
+    await turn(WINTER_COMES + 1);
+    await gotoReadyPaused(page, url);
+    expect(await held(page)).toHaveLength(1);
+    expect(await coolness()).toBeLessThan(-20);
+  });
 });
 
 test.describe('M6-14 winter @screens', () => {
@@ -124,6 +168,7 @@ test.describe('M6-14 winter @screens', () => {
         (t) => [`khortytsia-${zone}-${t.replace(':', '')}`, `zone=${zone}&time=${t}`] as const,
       ),
     ),
+    ['khortytsia-farm-1930', 'zone=farm&time=19:30'],
     ['luh-farm-1300', 'zone=farm&time=13:00&state=luh'],
     ['luh-suburb-2300', 'zone=suburb&time=23:00&state=luh'],
   ];
