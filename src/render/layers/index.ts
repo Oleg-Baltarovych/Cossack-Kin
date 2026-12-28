@@ -2,7 +2,7 @@
 import { createCloudsLayer } from './Clouds.ts';
 import { createFarLayer } from './Far.ts';
 import { createForegroundLayer } from './Foreground.ts';
-import { createFxLayer } from './Fx.ts';
+import { createFxLayer, type FxLayerOptions } from './Fx.ts';
 import { createGroundLayer, type GroundLayerOptions } from './Ground.ts';
 import type { WorldLayer } from './Layer.ts';
 import { createLightLayer } from './Light.ts';
@@ -11,7 +11,7 @@ import { createSkyLayer } from './Sky.ts';
 
 export type { LayerFrame, LayerId, LayerSize, WorldLayer } from './Layer.ts';
 
-export type WorldLayerOptions = GroundLayerOptions;
+export type WorldLayerOptions = GroundLayerOptions & FxLayerOptions;
 
 export function createWorldLayers(options: WorldLayerOptions): WorldLayer[] {
   return [

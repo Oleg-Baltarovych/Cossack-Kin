@@ -1053,7 +1053,7 @@ export const WINTER = {
     'plant.mallows',
   ],
   as: { 'divchyna.a': 'selianka.b', 'divchyna.b': 'selianka.c' },
-  closed: ['work-field', 'work-apiary'],
+  closed: [{ work: 'work-field' }, { work: 'work-apiary' }],
   shadows: 0.6,
   ground: {
     // Golden hour: a little blue under winter's own LUT (`luts`).
@@ -1073,6 +1073,73 @@ export const WINTER = {
   fireflies: false,
   farSnow: true,
   ice: true,
+  leaves: false,
+} as const;
+
+/** A season that leaves the light, the smoke and the river as summer has them. */
+const MILD = {
+  shadows: 1,
+  ground: { light: { dawn: null, morning: null, day: null, golden: null, dusk: null, night: null }, props: [] },
+  luts: {},
+  smoke: null,
+  fireflies: false,
+  farSnow: false,
+  ice: false,
+} as const;
+/** Nobody reaps: the wheat field, and the hay meadow on its plot in land 2. The garden's beds are worked on. */
+const REAPED = [{ work: 'work-field', at: ['field', 'hayfield'] }] as const;
+/**
+ * Autumn beyond its sheets (the brief's §2): summer's flowers are over, the marigolds and the bees are not; the oaks and
+ * willows shed their `leaves` (`LEAVES`).
+ */
+export const AUTUMN = {
+  ...MILD,
+  hidden: ['mallows', 'flowers.b', 'luh-flora.iris', 'plant.mallows'],
+  as: {},
+  closed: REAPED,
+  leaves: true,
+} as const;
+/**
+ * Spring (§3): what ripens later is not there yet, the harvest's sheaves are long threshed. `variants`: the storks are
+ * back, so the mill has its nest whatever add-on the seed drew (its wood is burnt by now).
+ */
+export const SPRING = {
+  ...MILD,
+  hidden: [
+    'mallows',
+    'flowers.a',
+    'pumpkins',
+    'sheaves',
+    'cart',
+    'sorrel.a',
+    'sorrel.b',
+    'plant.sunflowers',
+    'plant.mallows',
+  ],
+  as: {},
+  closed: REAPED,
+  leaves: false,
+  variants: { windmill: 1 },
+} as const;
+/**
+ * Falling leaves (render/fx/leaves.ts; how many: `QUALITY_TIERS.leaves`): `fall` px/s, `sway` px each way every
+ * `swayPeriod` s, blown `drift` px/s downwind in a gale; a leaf lies `rest` s and is born again `life` s after its birth.
+ * `crowns`: the trees they fall from, the crown's half width and its rows above the tree's foot. `colours`: the
+ * variants of the sheet's `leaf` frames.
+ */
+export const LEAVES = {
+  fall: 14,
+  sway: 3,
+  swayPeriod: 2.6,
+  drift: 16,
+  rest: 1.5,
+  life: 8,
+  crowns: {
+    oak: { half: 30, top: 80, foot: 36 },
+    willow: { half: 26, top: 68, foot: 34 },
+    'luh-willow': { half: 18, top: 56, foot: 30 },
+  },
+  colours: ['a', 'b', 'c'],
 } as const;
 
 // --- Live weather (M6-13): the change of weather, snow, thunder, the rainbow -------------------------------------
@@ -1176,9 +1243,9 @@ export const RAINBOW = {
  * chimney smoke puffs per chimney (M2-11).
  */
 export const QUALITY_TIERS = {
-  low: { dust: 0, sparks: 4, fireflies: 12, splashes: 24, rainFar: false, cloudShadows: false, smoke: 4 },
-  med: { dust: 20, sparks: 8, fireflies: 24, splashes: 40, rainFar: true, cloudShadows: true, smoke: 6 },
-  high: { dust: 40, sparks: 10, fireflies: 32, splashes: 64, rainFar: true, cloudShadows: true, smoke: 8 },
+  low: { dust: 0, sparks: 4, fireflies: 12, splashes: 24, rainFar: false, cloudShadows: false, smoke: 4, leaves: 0 },
+  med: { dust: 20, sparks: 8, fireflies: 24, splashes: 40, rainFar: true, cloudShadows: true, smoke: 6, leaves: 20 },
+  high: { dust: 40, sparks: 10, fireflies: 32, splashes: 64, rainFar: true, cloudShadows: true, smoke: 8, leaves: 40 },
 } as const;
 
 // --- Building life (M2-11, SPEC §6.3 wind, §6.5 idle animation) ------------------------------------------------

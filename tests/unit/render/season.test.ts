@@ -1,5 +1,6 @@
 // The seasons on the scene (M6-14): which sheets a season asks for, which frame a summer frame becomes, and what the
 // season changes around it. Pure parts and the Pixi textures of the wardrobe (no renderer).
+import { existsSync } from 'node:fs';
 import { Container, Rectangle, Sprite, Texture, TextureSource } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
@@ -14,12 +15,14 @@ import {
   shadowLevel,
   type SeasonSheets,
 } from '../../../src/render/season.ts';
+import { nodeOpen } from '../../../src/render/agents/sim.ts';
 import { plotShown } from '../../../src/render/scene.ts';
-import type { VisualTiers } from '../../../src/core/selectors.ts';
+import type { PlotVariants, VisualTiers } from '../../../src/core/selectors.ts';
 import { dayCycle } from '../../../src/render/atmosphere/dayCycle.ts';
 
 const winter = SEASON_LOOKS.winter;
-if (!winter) throw new Error('winter has a look');
+if (!winter?.smoke) throw new Error('winter has a look and its own smoke');
+const winterSmoke = winter.smoke;
 
 const texture = (label: string, w = 8, h = 8): Texture =>
   new Texture({ label, source: new TextureSource({ width: 64, height: 64 }), frame: new Rectangle(4, 6, w, h) });
@@ -37,8 +40,12 @@ describe('season sheets', () => {
     expect(seasonSheets('winter', 'velykyi-luh')).toEqual(['khortytsia-winter', 'velykyi-luh-winter']);
   });
 
-  it('a season without art yet asks for none (it looks like summer)', () => {
-    for (const s of ['spring', 'autumn'] as const) expect(seasonSheets(s, 'khortytsia')).toEqual([]);
+  it('every season with a look has its sheet drawn for both lands', () => {
+    for (const season of ['autumn', 'winter', 'spring'] as const) {
+      const sheets = seasonSheets(season, 'velykyi-luh');
+      expect(sheets).toEqual([`khortytsia-${season}`, `velykyi-luh-${season}`]);
+      for (const sheet of sheets) expect(existsSync(`assets-src/gen/${sheet}/index.ts`), sheet).toBe(true);
+    }
   });
 
   const golden = new Uint8Array([1, 2, 3, 255]);
@@ -180,14 +187,50 @@ describe('the wardrobe', () => {
   });
 });
 
-describe('the winter look', () => {
-  it('hides only things that stand in a world, and people swap for people', () => {
-    const stems = new Set<string>(
-      [KHORTYTSIA_WORLD, LUH_WORLD].flatMap((w) => [...w.props, ...w.foreground].map((p) => p.sprite)),
-    );
-    expect([...winter.hidden].filter((s) => !stems.has(s))).toEqual([]);
+describe('what a season hides and closes', () => {
+  const worlds = [KHORTYTSIA_WORLD, LUH_WORLD];
+  const looks = Object.entries(SEASON_LOOKS);
+
+  it('only things that stand in a world', () => {
+    const stems = new Set<string>(worlds.flatMap((w) => [...w.props, ...w.foreground].map((p) => p.sprite)));
+    expect(looks.map(([season]) => season).sort()).toEqual(['autumn', 'spring', 'winter']);
+    for (const [season, look] of looks)
+      expect(
+        [...look.hidden].filter((s) => !stems.has(s)),
+        season,
+      ).toEqual([]);
   });
 
+  it('no reaping in autumn or spring, but the garden is worked, and the bees’ keeper goes on', () => {
+    const tiers = Object.fromEntries(
+      worlds.flatMap((w) => w.paths.nodes.flatMap((n) => (n.building ? [[n.building, 6]] : []))),
+    ) as VisualTiers;
+    for (const season of ['autumn', 'spring'] as const) {
+      const open = (building: string): boolean[] =>
+        worlds
+          .flatMap((w) => w.paths.nodes)
+          .filter((n) => n.building === building && n.kind === 'work')
+          .map((n) => nodeOpen({ minutes: 780, tiers, closed: SEASON_LOOKS[season]?.closed }, n));
+      expect(open('field').length).toBeGreaterThan(0);
+      expect(open('field')).not.toContain(true);
+      expect(open('hayfield')).not.toContain(true);
+      expect(open('garden')).toContain(true);
+      expect(open('apiary')).toContain(true);
+    }
+  });
+
+  it('spring: no ripe wheat, sunflowers, mallows or pumpkins, and the stork is on its nest whatever the seed drew', () => {
+    const spring = SEASON_LOOKS.spring;
+    for (const s of ['pumpkins', 'plant.sunflowers', 'mallows', 'sheaves']) expect(spring?.hidden.has(s), s).toBe(true);
+    const nests = KHORTYTSIA_WORLD.props.filter((p) => p.sprite === 'stork-nest');
+    expect(nests.length).toBeGreaterThan(0);
+    const all = { ...spring?.variants } as PlotVariants;
+    const tiers = { windmill: 1 } as VisualTiers;
+    expect(nests.some((p) => plotShown(p.plot, tiers, all))).toBe(true);
+  });
+});
+
+describe('the winter look', () => {
   it('the ground is dimmed at night, half at dusk, not at all by day', () => {
     const at = (h: number): number => groundLight(winter, dayCycle(h * 60));
     expect(at(13)).toBe(0xffffff);
@@ -224,7 +267,7 @@ describe('the winter look', () => {
   });
 
   it('more smoke, inside the particle budget with every chimney lit on the high tier', () => {
-    expect(winter.smoke.rise).toBeGreaterThan(SMOKE.rise);
+    expect(winterSmoke.rise).toBeGreaterThan(SMOKE.rise);
     for (const world of [KHORTYTSIA_WORLD, LUH_WORLD]) {
       const buildings = new Set(world.props.flatMap((p) => (p.plot ? [p.plot.building] : [])));
       const lit = Math.max(
@@ -237,7 +280,7 @@ describe('the winter look', () => {
       expect(lit).toBeGreaterThan(1);
       const fires = 2 * 10;
       const dust = 40;
-      expect(lit * winter.smoke.puffs.high + fires + dust).toBeLessThanOrEqual(300);
+      expect(lit * winterSmoke.puffs.high + fires + dust).toBeLessThanOrEqual(300);
     }
   });
 });
