@@ -3,11 +3,23 @@
 // frame keeps its summer look. Russet oaks and yellowing willows with their leaves on the ground, dry tufts, the field
 // reaped to the stubble with stooks on it, the garden's cabbages and pumpkins between dry beans, sunflowers bowed by
 // the camera, the stork's nest empty. `autumn-leaf` are the falling leaves (render/fx/leaves.ts). Reused by land 2.
-import { apiaryAutumn, ground, leaf, nest } from './pieces.ts';
+import { apiaryAutumn, ground, leaf, nest, treasuryAutumn } from './pieces.ts';
 import { field, garden } from './plots.ts';
 import { cherry, oak, plant, willow } from './trees.ts';
 import type { SpriteGenerator } from '../lib/types.ts';
 
-const generators: SpriteGenerator[] = [...ground, oak, willow, cherry, field, garden, apiaryAutumn, plant, nest, leaf];
+const generators: SpriteGenerator[] = [
+  ...ground,
+  oak,
+  willow,
+  cherry,
+  field,
+  garden,
+  apiaryAutumn,
+  treasuryAutumn,
+  plant,
+  nest,
+  leaf,
+];
 
 export default generators;

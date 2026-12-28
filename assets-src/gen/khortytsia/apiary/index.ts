@@ -16,7 +16,7 @@ const H = 44;
 export const APIARY_GROUND = 38;
 export const APIARY_PIVOT_X = 52;
 
-interface Tier {
+export interface ApiaryTier {
   readonly w: number;
   readonly depth: number;
   /** Offsets from the pivot. */
@@ -26,7 +26,7 @@ interface Tier {
   readonly holubets?: number;
 }
 
-export const APIARY_TIERS: Readonly<Record<string, Tier>> = {
+export const APIARY_TIERS: Readonly<Record<string, ApiaryTier>> = {
   t1: { w: 28, depth: 6 },
   t2: { w: 40, depth: 7, mallows: [-17] },
   t3: { w: 52, depth: 8, bench: -12, mallows: [-23, 22] },
@@ -35,16 +35,17 @@ export const APIARY_TIERS: Readonly<Record<string, Tier>> = {
   t6: { w: 92, depth: 10, shelter: 24, mallows: [-44], holubets: 41 },
 };
 
-const apiary: SpriteGenerator = {
+/** The apiary with its furniture as `tiers` has it: the summer's, or a season's (its sheet). */
+export const apiaryMeadow = (tiers: Readonly<Record<string, ApiaryTier>>): SpriteGenerator => ({
   atlas: 'khortytsia',
   id: 'apiary',
   size: { w: W, h: H },
   frames: { idle: 1 },
-  variants: Object.keys(APIARY_TIERS),
+  variants: Object.keys(tiers),
   layers: ['shadow'],
   anchor: { x: APIARY_PIVOT_X / W, y: (APIARY_GROUND + 1) / H },
   generate(_rng, { variant, buffer, layers, rampSize }) {
-    const tier = APIARY_TIERS[variant ?? 't1'] ?? { w: 28, depth: 6 };
+    const tier = tiers[variant ?? 't1'] ?? { w: 28, depth: 6 };
     const cx = APIARY_PIVOT_X;
     const back = APIARY_GROUND - tier.depth + 2;
     const plot = new Plot();
@@ -60,6 +61,13 @@ const apiary: SpriteGenerator = {
     const tallX = tier.shelter ?? tier.bench ?? 0;
     castShadow(shadow, { x0: cx + tallX - 2, x1: cx + tallX + 6, groundY: back + 1, reach: 6, depth: 3 });
   },
-};
+});
 
-export default apiary;
+/** Without the mallows: they bloom in summer only. */
+export const APIARY_NO_MALLOWS: Readonly<Record<string, ApiaryTier>> = Object.fromEntries(
+  Object.entries(APIARY_TIERS).map(([v, tier]) => [v, { ...tier, mallows: [] }]),
+);
+/** The rows of the meadow's flowers: above them stands the furniture. */
+export const APIARY_FLOWERS_FROM = 24;
+
+export default apiaryMeadow(APIARY_TIERS);

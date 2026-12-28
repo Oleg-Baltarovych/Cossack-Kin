@@ -5,26 +5,13 @@
 import bortSummer, { bortGrove } from '../velykyi-luh/bort/index.ts';
 import { HAYFIELD_TIERS, hayMeadow, type HayTier } from '../velykyi-luh/hayfield/index.ts';
 import luhGround from '../velykyi-luh/luh-ground/index.ts';
+import luhTreasury from '../velykyi-luh/luh-treasury/index.ts';
 import luhWillow from '../velykyi-luh/luh-willow/index.ts';
 import { CROWN_TONES } from '../lib/recipes-plants.ts';
-import { drySward, remap, seasonal } from '../lib/recipes-season.ts';
+import { drySward, dryTurf, LUH_SWARD_BASE, LUH_SWARD_TILES, remap, seasonal } from '../lib/recipes-season.ts';
 import type { SpriteGenerator } from '../lib/types.ts';
 
 const ATLAS = 'velykyi-luh-autumn';
-
-/** The ground shade of the grass where it is not 2; the marsh's floor is dark and wet (1). */
-export const LUH_SWARD_BASE: Readonly<Record<string, number>> = { meadow: 3 };
-/** Tiles with a sward and no water: the isle's loam and the silt look the same all year. */
-export const LUH_SWARD_TILES = [
-  'meadow',
-  'luh',
-  'luh-b',
-  'luh-c',
-  'sedge-edge',
-  'sedge-edge-b',
-  'sedge-end',
-  'sedge-edge-end',
-];
 
 const mown: Record<string, HayTier> = {};
 for (const [v, t] of Object.entries(HAYFIELD_TIERS)) mown[v] = { ...t, mown: 1 };
@@ -52,6 +39,9 @@ const generators: SpriteGenerator[] = [
         ['thatch', 2],
       ],
     });
+  }),
+  seasonal(luhTreasury, ATLAS, ({ buffer, stem }) => {
+    dryTurf(buffer, stem);
   }),
   // The stubble: straw with the aftergrass coming through it.
   seasonal(hayMeadow(mown), ATLAS, ({ buffer }) => {

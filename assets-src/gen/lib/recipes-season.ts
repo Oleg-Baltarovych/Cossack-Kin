@@ -217,8 +217,6 @@ interface Lenses {
 }
 /** Drifts on the snow: 10–24 × 2–4 px, about a quarter of the ground. */
 const DRIFTS: Lenses = { count: 9, across: 3, w: [10, 24], h: [2, 4] };
-/** Grass gone dry in autumn: about a quarter, in smaller lenses than the snow's, or the brown reads as a pattern. */
-const DRY: Lenses = { count: 17, across: 3, w: [7, 18], h: [2, 3] };
 /** Earth the wind has laid bare on a slope or a marsh: about two fifths. */
 const BARE: Lenses = { count: 7, across: 4, w: [12, 32], h: [3, 6] };
 /** The same on a shore nobody treads: a few thin streaks. */
@@ -444,6 +442,18 @@ export function freezeWater(buf: IndexBuffer, key: string): void {
 }
 
 /** Changes px by a table: ramp → the new px of each shade (a missing shade takes the last one given). */
+/** The stork has flown: the pole, the wheel and the heap of twigs stay. */
+export function emptyNest(buffer: IndexBuffer): void {
+  const heap = buffer.height - 2 - 36 - 4;
+  for (let y = 0; y < buffer.height; y++) {
+    for (let x = 0; x < buffer.width; x++) {
+      const { ramp } = buffer.get(x, y);
+      if (ramp !== null && ramp !== 'wood') buffer.clear(x, y);
+      else if (y < heap - 1) buffer.clear(x, y);
+    }
+  }
+}
+
 export type RemapTable = Readonly<Partial<Record<RampName, readonly (readonly [RampName, number])[]>>>;
 
 export function remap(buf: IndexBuffer, table: RemapTable): void {
@@ -459,54 +469,182 @@ export function remap(buf: IndexBuffer, table: RemapTable): void {
 
 // ── autumn and spring on the ground ──────────────────────────────────────────────────────────────────────────
 
-/** Half of the px of a lens's rim stay green, so that dry grass has no hard edge. */
-const softRim = (mask: Uint8Array, x: number, y: number): boolean =>
-  (x + y) % 2 === 0 && !([-1, 1] as const).every((d) => under(mask, x + d, y) && under(mask, x, y + d));
+/**
+ * Grass gone dry in autumn: flat streaks `w` px long and 2 rows high, about `cover` of the tile, `gap` px and a row clear
+ * of each other, so none grows into a block.
+ */
+const DRY = { cover: 0.18, w: [10, 20], gap: 2, tries: 2000 } as const;
+
+/** `ground.grass-b` → its family's first variant and the ones before it (`-b`, `-c` are the siblings a row mixes). */
+function siblings(key: string): readonly string[] {
+  const first = key.replace(/-[bc]$/, '');
+  return [first, `${first}-b`, `${first}-c`].slice(0, ['', '-b', '-c'].indexOf(key.slice(first.length)));
+}
 
 /**
- * Autumn sward on a ground tile or decal: the ground's green stays, a quarter of it has gone dry in flat lenses (thatch
- * 1), the tufts are straw (thatch 2 / 3, never the thatch 4 of a roof). `base` as in `GroundSpec`. Earth, water and the
+ * The px of a 64×32 tile that are dry, by the frame's `key`. One streak over the side edge is the same on every tile, so
+ * they join; the rest keep off the edges and off the streaks of the family's other variants: where two variants meet, or
+ * one comes back, no brown shape stands at the same place in every tile.
+ */
+function dryMask(key: string): Uint8Array {
+  const id = `${key}:straw`;
+  const known = masks.get(id);
+  if (known) return known;
+  const taken = siblings(key).map(dryMask);
+  const mask = new Uint8Array(TILE.w * TILE.h);
+  const streak = (x0: number, y0: number, w: number, i: number, seed: number): [number, number][] =>
+    [0, 1].flatMap((r) => {
+      const from = x0 + Math.floor(rand2(i, 6 + r, seed) * 4);
+      const to = x0 + w - Math.floor(rand2(i, 8 + r, seed) * 4);
+      return Array.from({ length: to - from }, (_, n): [number, number] => [from + n, y0 + r]);
+    });
+  const lay = (px: readonly (readonly [number, number])[]): void => {
+    for (const [x, y] of px) mask[y * TILE.w + mod(x, TILE.w)] = 1;
+  };
+  const shared = seedOf('shared:straw');
+  lay(streak(-5, 1 + Math.floor(rand2(0, 0, shared) * (TILE.h - 3)), 10, 0, shared));
+  const s = seedOf(id);
+  const [lo, hi] = DRY.w;
+  const wanted = DRY.cover * TILE.w * TILE.h;
+  let laid = 0;
+  for (let i = 0; i < DRY.tries && laid < wanted; i++) {
+    const w = lo + Math.round(rand2(i, 0, s) * (hi - lo));
+    const x0 = 1 + Math.floor(rand2(i, 1, s) * (TILE.w - 1 - w));
+    const px = streak(x0, 1 + Math.floor(rand2(i, 2, s) * (TILE.h - 3)), w, i, s);
+    const crowded = px.some(([x, y]) => {
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -DRY.gap; dx <= DRY.gap; dx++) if (under(mask, x + dx, y + dy)) return true;
+      return false;
+    });
+    if (crowded || taken.some((m) => px.some(([x, y]) => under(m, x, y)))) continue;
+    lay(px);
+    laid += px.length;
+  }
+  masks.set(id, mask);
+  return mask;
+}
+
+/** Every other px at the ends of a streak stays green, so that dry grass has no hard edge. */
+const frayed = (mask: Uint8Array, x: number, y: number): boolean =>
+  (x + y) % 2 === 0 && !([-2, -1, 1, 2] as const).every((d) => under(mask, x + d, y));
+
+/**
+ * Autumn sward on a ground tile or decal: the ground's green stays, part of it has gone dry in flat streaks (thatch 1),
+ * the tufts are straw (thatch 2 / 3, never the thatch 4 of a roof). `base` as in `GroundSpec`. Earth, water and the
  * steppe's own straw are not touched.
  */
 export function drySward(buf: IndexBuffer, key: string, base = 2): void {
-  const dry = lensMask(key, 'straw', DRY);
+  const dry = dryMask(key);
   for (let y = 0; y < buf.height; y++) {
     for (let x = 0; x < buf.width; x++) {
       const px = buf.get(x, y);
       if (px.ramp !== 'grass') continue;
       if (px.shade > base) buf.set(x, y, { ...px, ramp: 'thatch', shade: px.shade >= base + 3 ? 3 : 2 });
-      else if (px.shade > 0 && under(dry, x, y) && !softRim(dry, x, y)) {
+      else if (px.shade > 0 && under(dry, x, y) && !frayed(dry, x, y)) {
         buf.set(x, y, { ...px, ramp: 'thatch', shade: 1 });
       }
     }
   }
 }
 
-/** First flowers on a tile: white and pale yellow single px. */
-const BLOOMS = [
+/** Turf on a mound in autumn: a step darker, with dry streaks; it never outshines the sward it stands on. */
+export function dryTurf(buf: IndexBuffer, key: string): void {
+  remap(buf, { grass: [0, 1, 1, 2, 3, 4].map((shade) => ['grass', shade] as const) });
+  drySward(buf, key, TURF_TOP);
+}
+/** The lightest turf of a mound: nothing on it is a tuft. */
+const TURF_TOP = 5;
+
+type Fleck = readonly [RampName, number];
+/** First flowers on a tile: white and pale yellow single px; one of the white ones dimmer, or the night is full of them. */
+const BLOOMS: readonly Fleck[] = [
   ['plaster', 5],
   ['sky', 7],
-  ['plaster', 5],
-] as const satisfies readonly (readonly [RampName, number])[];
+  ['plaster', 4],
+];
+/** Wild tulips on the steppe. */
+const TULIPS: readonly Fleck[] = [
+  ['crimson', 4],
+  ['gold', 3],
+];
 
-/** Spring sward: the tufts a step lighter (grass 6 at most), one to three flowers a tile (as many on each would be a grid); the summer's dry flecks are gone. */
+/** Strews one to `flecks.length` single px over the places `at`, spread over the tile. */
+function strew(
+  buf: IndexBuffer,
+  at: readonly (readonly [number, number])[],
+  flecks: readonly Fleck[],
+  s: number,
+): void {
+  const count = 1 + Math.floor(rand2(0, 1, s) * flecks.length);
+  flecks.slice(0, count).forEach(([ramp, shade], i) => {
+    const px = at[Math.floor(((i + rand2(i, 0, s)) / flecks.length) * at.length)];
+    if (px) buf.set(...px, { ...buf.get(...px), ramp, shade });
+  });
+}
+const inner = (buf: IndexBuffer, x: number, y: number): boolean =>
+  x > 1 && y > 1 && x < buf.width - 2 && y < buf.height - 2;
+
+/**
+ * Spring sward: the tufts a step lighter (grass 6 at most), one to three flowers a tile (as many on each would be a
+ * grid); the summer's dry flecks are gone.
+ */
 export function freshSward(buf: IndexBuffer, key: string, base = 2): void {
-  const s = seedOf(`${key}:bloom`);
   const sward: [number, number][] = [];
   for (let y = 0; y < buf.height; y++) {
     for (let x = 0; x < buf.width; x++) {
       const px = buf.get(x, y);
       if (px.ramp !== 'grass') continue;
       if (px.shade > base) buf.set(x, y, { ...px, ramp: 'grass', shade: Math.min(6, px.shade + 1) });
-      else if (x > 1 && y > 1 && x < buf.width - 2 && y < buf.height - 2) sward.push([x, y]);
+      else if (inner(buf, x, y)) sward.push([x, y]);
     }
   }
-  if (sward.length < (buf.width * buf.height) / 2) return;
-  const count = 1 + Math.floor(rand2(0, 1, s) * BLOOMS.length);
-  BLOOMS.slice(0, count).forEach(([ramp, shade], i) => {
-    const at = sward[Math.floor(((i + rand2(i, 0, s)) / BLOOMS.length) * sward.length)];
-    if (at) buf.set(...at, { ...buf.get(...at), ramp, shade });
-  });
+  if (sward.length >= (buf.width * buf.height) / 2) strew(buf, sward, BLOOMS, seedOf(`${key}:bloom`));
+}
+
+/** How many of the steppe's tussocks are green in spring. */
+const GREENED = 0.34;
+/**
+ * The steppe in spring: a third of the tussocks (whole ones: a root of earth 1 and the blades over it) have come up
+ * green (grass 3, the lit blades 4), a tulip or two a tile. The dry sward between them stays.
+ */
+export function freshSteppe(buf: IndexBuffer, key: string): void {
+  const s = seedOf(`${key}:tulip`);
+  const dry: [number, number][] = [];
+  const root = (x: number, y: number): boolean => {
+    const { ramp, shade } = buf.get(x, y);
+    return ramp === 'earth' && shade === 1;
+  };
+  const green = new Map<string, readonly [number, number, number]>();
+  for (let y = 0; y < buf.height; y++) {
+    for (let x0 = 0, i = 0; x0 < buf.width; i++) {
+      let x1 = x0;
+      while (x1 < buf.width && root(x1, y)) x1++;
+      if (x1 === x0) {
+        x0++;
+        continue;
+      }
+      // Blades lean right: up to 2 px past the root, 5 rows over it.
+      if (rand2(i, y, s) < GREENED) {
+        for (let r = Math.max(0, y - 5); r < y; r++) {
+          for (let x = x0; x < Math.min(buf.width, x1 + 2); x++) {
+            const { ramp, shade } = buf.get(x, r);
+            if (ramp === 'thatch' && (shade >= 3 || (r >= y - 2 && shade >= 1))) {
+              green.set(`${String(x)},${String(r)}`, [x, r, shade >= 3 ? 4 : 3]);
+            }
+          }
+        }
+      }
+      x0 = x1;
+    }
+  }
+  for (const [x, y, shade] of green.values()) buf.set(x, y, { ...buf.get(x, y), ramp: 'grass', shade });
+  for (let y = 0; y < buf.height; y++) {
+    for (let x = 0; x < buf.width; x++) {
+      const px = buf.get(x, y);
+      if (px.ramp === 'thatch' && px.shade === 2 && inner(buf, x, y)) dry.push([x, y]);
+    }
+  }
+  strew(buf, dry, TULIPS, s);
 }
 
 /** Fallen leaves round a trunk: a flat ellipse of loose px, thinning outwards, behind whatever stands there. */
@@ -687,3 +825,26 @@ export function overWater(
   );
   return { ...twin, frames: { idle: 1 } };
 }
+
+// ── the land's own sward ─────────────────────────────────────────────────────────────────────────────────────
+
+/** The ground shade of the grass where it is not 2 (`GroundSpec.base`). */
+export const SWARD_BASE: Readonly<Record<string, number>> = { meadow: 3, ditch: 3, val: 3, moat: 3, rampart: 3 };
+/** Of land 1's ground tiles those with a sward: packed earth looks the same all year, the dry steppe has its own turn. */
+export const swardTiles = (variants: readonly string[]): readonly string[] =>
+  variants.filter((v) => !/^(steppe|maidan|earth)(-[bc])?$/.test(v));
+export const STEPPE_TILES = ['steppe', 'steppe-b', 'steppe-c'] as const;
+
+/** Land 2: the marsh's floor is dark and wet (1), so its grass above 2 is tufts; only the meadow stands at 3. */
+export const LUH_SWARD_BASE: Readonly<Record<string, number>> = { meadow: 3 };
+/** Tiles with a sward and no water: the isle's loam and the silt look the same all year. */
+export const LUH_SWARD_TILES = [
+  'meadow',
+  'luh',
+  'luh-b',
+  'luh-c',
+  'sedge-edge',
+  'sedge-edge-b',
+  'sedge-end',
+  'sedge-edge-end',
+] as const;

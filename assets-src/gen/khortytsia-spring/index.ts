@@ -3,6 +3,7 @@
 // frame keeps its summer look (the oak, the stork on its nest). The cherries are in blossom, the willow is in its first
 // light leaf, the tufts are fresh with the first flowers between them, the wheat is green and low, the garden is all
 // seedlings. Reused by land 2.
+import { APIARY_FLOWERS_FROM, APIARY_NO_MALLOWS, apiaryMeadow } from '../khortytsia/apiary/index.ts';
 import ditchEnd from '../khortytsia/ditch-end/index.ts';
 import { FIELD_TIERS, fieldPlot, type FieldTier } from '../khortytsia/field/index.ts';
 import { GARDEN_TIERS, gardenPlot, type GardenTier } from '../khortytsia/garden/index.ts';
@@ -12,9 +13,8 @@ import roadMouth from '../khortytsia/road-mouth/index.ts';
 import shore from '../khortytsia/shore/index.ts';
 import valEnd from '../khortytsia/val-end/index.ts';
 import { willowTree } from '../khortytsia/willow/index.ts';
-import { SWARD_BASE, SWARD_TILES } from '../khortytsia-autumn/pieces.ts';
 import { CROWN_TONES } from '../lib/recipes-plants.ts';
-import { freshSward, seasonal } from '../lib/recipes-season.ts';
+import { freshSteppe, freshSward, seasonal, STEPPE_TILES, SWARD_BASE, swardTiles } from '../lib/recipes-season.ts';
 import type { SpriteGenerator } from '../lib/types.ts';
 import { CHERRY_LOOKS, cherryTree } from '../orchard/cherry/index.ts';
 
@@ -42,20 +42,38 @@ const fresh = (host: SpriteGenerator, base = 2): SpriteGenerator =>
     freshSward(buffer, stem, base);
   });
 
+/** The bees' meadow: apple-white and gold where summer has crimson clover; no mallows yet. */
+const apiary = seasonal(apiaryMeadow(APIARY_NO_MALLOWS), ATLAS, ({ buffer }) => {
+  for (let y = APIARY_FLOWERS_FROM; y < buffer.height; y++) {
+    for (let x = 0; x < buffer.width; x++) {
+      const px = buffer.get(x, y);
+      if (px.ramp !== 'crimson') continue;
+      buffer.set(x, y, { ...px, ...(x % 3 === 0 ? { ramp: 'gold', shade: px.shade } : { ramp: 'plaster', shade: 5 }) });
+    }
+  }
+});
+
+/** The steppe's tiles and the seam above it: the grass turns by its own rule, the straw by the steppe's. */
+const steppeSeam = (stem: string): boolean => stem.startsWith('ground.steppe');
+
 const generators: SpriteGenerator[] = [
   seasonal(
     groundHost,
     ATLAS,
     ({ buffer, stem, params }) => {
-      freshSward(buffer, stem, SWARD_BASE[params.variant ?? '']);
+      if (!(STEPPE_TILES as readonly string[]).includes(params.variant ?? '')) {
+        freshSward(buffer, stem, SWARD_BASE[params.variant ?? '']);
+      }
+      if (steppeSeam(stem)) freshSteppe(buffer, stem);
     },
-    { variants: SWARD_TILES },
+    { variants: [...swardTiles(groundHost.variants ?? []), ...STEPPE_TILES] },
   ),
   fresh(valEnd, 3),
   fresh(ditchEnd, 3),
   fresh(maidanEdge),
   fresh(roadMouth),
   fresh(shore),
+  apiary,
   seasonal(
     willowTree({
       crown: CROWN_TONES.willowSpring,

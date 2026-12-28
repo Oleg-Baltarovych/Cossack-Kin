@@ -44,7 +44,7 @@ export interface GardenTier {
   readonly sunflowers?: readonly number[];
   readonly cellar?: boolean;
   readonly gate?: boolean;
-  /** Autumn: the beans and the sunflowers stand dry. */
+  /** Autumn: the beans and the sunflowers stand dry, the cellar's turf is a step darker. */
   readonly dry?: true;
 }
 
@@ -136,6 +136,10 @@ export const gardenPlot = (tiers: Readonly<Record<string, GardenTier>>): SpriteG
     const backGround = GARDEN_GROUND - 2 - (n - 1) * BED_STEP - BED_ROWS;
     // Behind everything: the cellar mound at the back right, sunflowers at the back left.
     if (tier.cellar) cellarMound(plot, x1 - 16, backGround, 28, 13);
+    if (tier.dry) {
+      // Only the mound is drawn yet.
+      for (const [key, px] of plot.px) if (px.ramp === 'grass') plot.px.set(key, { ...px, shade: px.shade - 1 });
+    }
     const sunflowerAt = tier.dry ? bowedSunflower : gardenSunflower;
     for (const off of tier.sunflowers ?? []) sunflowerAt(plot, x + off, backGround, 20 + ((off * 7) % 5));
     // Beds back to front, each a little narrower at the back (depth); the beans' teepees over the back bed's right end.

@@ -31,6 +31,8 @@ const PUFFS: readonly Puff[] = [
   [26, 24, 4],
   [13, 25, 4],
 ];
+/** The crown covers the limbs down to this row. */
+const PUFFS_FOOT = 24;
 /** Limbs from the fork to the clusters. */
 const LIMBS: readonly (readonly [x: number, y: number])[] = [
   [10, 20],
@@ -50,6 +52,8 @@ export interface CherryLook {
   readonly speck: { readonly tone: Tone; readonly share: number };
   /** What shows in the gaps between the clumps, and how many clumps in a hundred are one. */
   readonly gap: { readonly tone: Tone; readonly share: number };
+  /** Shade of the trunk's lit left edge (wood; 3 when absent). */
+  readonly bark?: number;
 }
 
 export const CHERRY_LOOKS = {
@@ -73,7 +77,9 @@ export const CHERRY_LOOKS = {
       ['plaster', 4],
       ['plaster', 5],
     ],
-    rim: ['plaster', 6],
+    // Not plaster 6, and a lighter trunk: at night the crown would float over the ground without them.
+    rim: ['plaster', 5],
+    bark: 4,
     speck: { tone: ['skin', 4], share: 0.14 },
     gap: { tone: ['grass', 4], share: 0.34 },
   },
@@ -91,7 +97,7 @@ export const CHERRY_LOOKS = {
 } as const satisfies Record<string, CherryLook>;
 
 /** The short trunk, leaning a little to the right as it rises, with its flare; wood 1–2, lit on the left. */
-export function cherryTrunk(plot: Plot): void {
+export function cherryTrunk(plot: Plot, bark = 3): void {
   for (let y = FORK.y; y <= CHERRY_GROUND; y++) {
     const up = CHERRY_GROUND - y;
     const x0 = CX - (up === 0 ? 4 : up < 3 ? 3 : up < 7 ? 2 : 1);
@@ -99,7 +105,7 @@ export function cherryTrunk(plot: Plot): void {
     for (let c = 0; c < w; c++) {
       // Cherry bark is ringed: a dark band every fourth row.
       const ring = y % 4 === 1 && c > 0 && c < w - 1;
-      plot.set(x0 + c, y, 'wood', c === 0 ? 3 : ring || c === w - 1 ? 1 : 2);
+      plot.set(x0 + c, y, 'wood', c === 0 ? bark : ring || c === w - 1 ? 1 : 2);
     }
   }
 }
@@ -163,7 +169,15 @@ export const cherryTree = (look: CherryLook): SpriteGenerator => ({
     const shift = SWAY_SHIFTS[frame] ?? 0;
     const wood = new Plot();
     limbs(wood);
-    cherryTrunk(wood);
+    cherryTrunk(wood, look.bark);
+    if (look.bark !== undefined) {
+      // One px more on the root's flare, and the lit edge goes on up the fork, to where the crown hides it.
+      wood.set(CX - 5, CHERRY_GROUND, 'wood', look.bark);
+      for (let y = FORK.y - 1; y > PUFFS_FOOT; y--) {
+        const left = Array.from({ length: CX }, (_, x) => x).find((x) => wood.px.has(y * 4096 + x));
+        if (left !== undefined) wood.set(left, y, 'wood', look.bark);
+      }
+    }
     const crown = new Plot();
     leaves(crown, look);
     const p = swayed(wood, shift, cherrySway);

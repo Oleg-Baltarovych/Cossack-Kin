@@ -4,9 +4,8 @@
 import { HAYFIELD_TIERS, hayMeadow, type HayTier } from '../velykyi-luh/hayfield/index.ts';
 import luhGround from '../velykyi-luh/luh-ground/index.ts';
 import luhWillow from '../velykyi-luh/luh-willow/index.ts';
-import { freshSward, remap, seasonal } from '../lib/recipes-season.ts';
+import { freshSward, LUH_SWARD_BASE, LUH_SWARD_TILES, remap, seasonal } from '../lib/recipes-season.ts';
 import type { SpriteGenerator } from '../lib/types.ts';
-import { LUH_SWARD_BASE, LUH_SWARD_TILES } from '../velykyi-luh-autumn/index.ts';
 
 const ATLAS = 'velykyi-luh-spring';
 

@@ -41,10 +41,17 @@ export function swayed(plot: Plot, shift: number, profile: SwayProfile, into: Pl
 export type Tone = readonly [RampName, number];
 
 export interface CrownTone {
-  readonly steps: readonly Tone[];
+  readonly steps: readonly [Tone, Tone, Tone, Tone];
   readonly rim: Tone;
   readonly speck: Tone;
+  /** How many of the lit px are specks (`SPECK_SHARE`). */
+  readonly speckShare?: number;
+  /** How light a px of a puff is when it takes the last step (`LIT_FROM`). */
+  readonly litFrom?: number;
 }
+
+const SPECK_SHARE = 0.07;
+const LIT_FROM = 0.45;
 
 /** Crown palettes, underside → lit, then the sun-side rim and the lit specks. */
 export const CROWN_TONES = {
@@ -80,6 +87,7 @@ export const CROWN_TONES = {
     ],
     rim: ['gold', 1],
     speck: ['gold', 2],
+    speckShare: 2 * SPECK_SHARE,
   },
   willowAutumn: {
     steps: [
@@ -90,6 +98,8 @@ export const CROWN_TONES = {
     ],
     rim: ['grass', 6],
     speck: ['grass', 5],
+    // The green left on it: small patches.
+    litFrom: 0.68,
   },
   /** Spring: the willow is the first tree in leaf, a step lighter than in summer. */
   willowSpring: {
@@ -132,12 +142,12 @@ export function crown(
         const v = (y - cy) / r;
         const jitter = (hash(x >> 1, y >> 1) - 0.5) * 0.5;
         const lightness = -u * 0.6 - v * 0.8 + jitter; // top-left
-        let step = lightness > 0.45 ? 3 : lightness > -0.2 ? 2 : 1;
+        let step: 0 | 1 | 2 | 3 = lightness > (t.litFrom ?? LIT_FROM) ? 3 : lightness > -0.2 ? 2 : 1;
         if (y >= bottom - 2) step = 0;
-        let [ramp, shade]: Tone = t.steps[step] ?? t.rim;
+        let [ramp, shade]: Tone = t.steps[step];
         // Sun-side rim of the whole crown: where the px up-left is outside every puff.
         if (!inside(x - 1, y - 1) && -u * 0.6 - v * 0.8 > 0) [ramp, shade] = t.rim;
-        else if (step === 3 && rng() < 0.07) [ramp, shade] = t.speck;
+        else if (step === 3 && rng() < (t.speckShare ?? SPECK_SHARE)) [ramp, shade] = t.speck;
         plot.set(x, y, ramp, shade);
       }
     }
