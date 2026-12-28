@@ -57,11 +57,23 @@ test.describe('M6-14 seasons @seasons', () => {
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
   test('autumn and spring ask for their own land’s sheets and dress the ground', async ({ page }) => {
+    const ground = async (): Promise<Uint8Array> => {
+      const { data, width, height } = decodePng(await page.screenshot());
+      return data.subarray(Math.floor((height * 2) / 3) * width * 4);
+    };
+    await gotoReady(page, `/?${FARM}`);
+    const summer = await ground();
     const asked = seasonRequests(page);
     for (const season of ['autumn', 'spring'] as const) {
       await gotoReady(page, `/?${FARM}&season=${season}`);
       expect(asked.filter((f) => f.endsWith('.json'))).toEqual([`khortytsia-${season}.json`]);
       expect(await held(page)).toHaveLength(1);
+      const now = await ground();
+      let turned = 0;
+      for (let i = 0; i < now.length; i += 4) if (now[i] !== summer[i] || now[i + 1] !== summer[i + 1]) turned++;
+      // The tufts, the dry streaks, the steppe's green tussocks: a part of the ground, never all of it.
+      expect(turned / (now.length / 4), season).toBeGreaterThan(0.02);
+      expect(turned / (now.length / 4), season).toBeLessThan(0.6);
       asked.length = 0;
       await gotoReady(page, `/?${FARM}&season=${season}&state=luh`);
       expect(asked.filter((f) => f.endsWith('.json')).sort()).toEqual([
