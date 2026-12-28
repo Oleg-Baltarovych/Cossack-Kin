@@ -153,7 +153,13 @@ export interface AgentContext {
    */
   readonly fair?: boolean | undefined;
   /** Work the season has stopped (M6-14: nobody reaps in winter): its spots are closed. Absent = none. */
-  readonly closed?: readonly WorkAnim[] | undefined;
+  readonly closed?: readonly ClosedWork[] | undefined;
+}
+
+/** Work that rests for a season: everywhere, or only at the buildings `at` (the reaping, not the garden's beds). */
+export interface ClosedWork {
+  readonly work: WorkAnim;
+  readonly at?: readonly NodeBuilding[];
 }
 
 /**
@@ -215,7 +221,10 @@ export const cossackHours = (minutes: number): boolean => minutes >= COSSACK_DAY
  * spot also needs its work to go on in this season.
  */
 export const nodeOpen = (ctx: AgentContext, node: PathNode): boolean =>
-  !(node.work !== undefined && ctx.closed?.includes(node.work)) &&
+  !ctx.closed?.some(
+    ({ work, at }) =>
+      work === node.work && (at === undefined || (node.building !== undefined && at.includes(node.building))),
+  ) &&
   (node.building === undefined || ctx.tiers === null || ctx.tiers[node.building] >= (node.from ?? 1));
 
 /** A step of the drill cycle (content `COSSACK_DAY.drill`). */

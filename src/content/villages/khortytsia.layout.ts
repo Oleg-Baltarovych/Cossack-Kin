@@ -143,6 +143,7 @@ export interface Prop {
     | 'windmill-sails'
     | 'oak'
     | 'willow'
+    | 'cherry'
     | 'campfire'
     | 'cross'
     | 'gatepost'
@@ -542,6 +543,11 @@ export interface ZoneScene {
   readonly decals: readonly Decal[];
   /** Plain props and buildings drawn by tier (`TierSprite`), expanded in place by `composeWorld`. */
   readonly props: readonly SceneProp[];
+  /**
+   * Trees planted later (M6-14): they join the world's props after those of every zone, so that no other prop's index
+   * moves (its light pool flickers by it).
+   */
+  readonly trees?: readonly Prop[];
   /** The zone's part of the path graph (plan M2-16; khortytsia.paths.ts), zone-local px. */
   readonly paths: ZonePaths;
   /** Plant clumps on the foreground layer, back to front. */
@@ -860,6 +866,17 @@ const FARM_VARIANTS: readonly Prop[] = [
   addOn('garden', 2, 'woodpile', 600, 258),
 ];
 
+/**
+ * A cherry tree (вишня, M6-14; atlas `orchard`): the same spots all year, green in summer, in blossom in spring. Clear of
+ * every building, add-on and path at any tier (tests/unit/tools/gen-orchard.test.ts); a fence may stand before it.
+ */
+export const cherry = (x: number, ground: number, phase: number): Prop => ({
+  sprite: 'cherry',
+  x,
+  ground,
+  animate: { kind: 'sway', amp: 0.5, phase },
+});
+
 export const KHORTYTSIA_FARM: ZoneScene = {
   width: 768,
   // A plank boat moored at the near bank below the willow on the farm's second screen (beyond the M-ART frames).
@@ -965,6 +982,8 @@ export const KHORTYTSIA_FARM: ZoneScene = {
       ['sorrel.a', 740, 436],
     ]),
   ],
+  // Behind the khata's yard fence and at the end of the potter's.
+  trees: [cherry(165, 98, 0.3), cherry(370, 239, 0.75)],
   // Nearest the viewer (parallax 1.2, ~786 px wide on a 390 px phone): clumps along the bottom, sunflowers and
   // mallows at the corners of the first screen, the rest spread for the pan. No near sunflowers while the garden's
   // own (5-px heads) are in view (art-director M2-06: they read ×2 the garden's) — the second clump is the suburb's.
@@ -1250,6 +1269,8 @@ export const KHORTYTSIA_SUBURB: ZoneScene = {
       ['sorrel.b', 330, 432],
     ]),
   ],
+  // Between the well and the roadside cross.
+  trees: [cherry(244, 96, 0.5)],
   paths: SUBURB_PATHS,
   foreground: [
     { sprite: 'plant.grass', x: 40, ground: 380, amp: 1, phase: 0.3 },
@@ -1770,7 +1791,10 @@ export function composeWorld(
       groundHaze: scene.groundHaze,
     })),
     decals: placed.flatMap(({ scene, x0: z }) => shift(scene.decals, z)),
-    props: placed.flatMap(({ scene, x0: z }) => shift(sceneProps(scene.props), z)),
+    props: [
+      ...placed.flatMap(({ scene, x0: z }) => shift(sceneProps(scene.props), z)),
+      ...placed.flatMap(({ scene, x0: z }) => shift(scene.trees ?? [], z)),
+    ],
     tierSprites: placed.flatMap(({ scene, x0: z }) => shift(scene.props.filter(isTierSprite), z)),
     paths: {
       nodes: placed.flatMap(({ id, scene, x0: z }) => scene.paths.nodes.map((n) => ({ ...n, x: n.x + z, zone: id }))),

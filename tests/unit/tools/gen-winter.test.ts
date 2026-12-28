@@ -8,7 +8,7 @@ import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layou
 import { icePieces } from '../../../src/render/boats.ts';
 import { riverRowEnd } from '../../../src/render/zones.ts';
 import { buildAtlases, renderGenerator, type FrameImage } from '../../../tools/lib/sprites/atlas.ts';
-import { loadGenerators, loadSpritePalettes, SEASON_SHEETS } from '../../../tools/lib/sprites/load.ts';
+import { loadGenerators, loadSpritePalettes } from '../../../tools/lib/sprites/load.ts';
 
 const palettes = loadSpritePalettes();
 const all = await loadGenerators();
@@ -21,7 +21,7 @@ const draw = (gens: readonly SpriteGenerator[]): Map<string, FrameImage> => {
 };
 const SHEETS = ['khortytsia-winter', 'velykyi-luh-winter'] as const;
 const of = (atlas: string): SpriteGenerator[] => all.filter((g) => g.atlas === atlas);
-const summer = draw([...of('khortytsia'), ...of('velykyi-luh'), ...of('people')]);
+const summer = draw([...of('khortytsia'), ...of('velykyi-luh'), ...of('people'), ...of('orchard')]);
 const winter = new Map(SHEETS.map((s) => [s, draw(of(s))]));
 const frames = SHEETS.flatMap((sheet) =>
   [...(winter.get(sheet) ?? [])].map(([name, frame]) => ({ sheet, name, frame })),
@@ -48,8 +48,7 @@ const ramps = (f: FrameImage, atlas: string): (string | null)[] =>
 const rgba = (f: FrameImage, i: number): string => f.image.data.slice(i * 4, i * 4 + 4).join();
 
 describe('the winter sheets', () => {
-  it('there is one per land for each season with art, each a texture any phone takes', () => {
-    expect(SEASON_SHEETS).toEqual(['winter']);
+  it('there is one per land, each a texture any phone takes', () => {
     for (const sheet of SHEETS) {
       const out = buildAtlases(of(sheet), palettes.forAtlas(sheet)).find((a) => a.name === sheet);
       expect(out?.json.meta.size.w).toBeLessThanOrEqual(2048);

@@ -166,7 +166,7 @@ describe('the continuous world (M2-01)', () => {
       const back = <T extends { readonly x: number }>(items: readonly T[], dx: number): T[] =>
         items.map((q) => ({ ...q, x: q.x - dx }));
       const x1 = x0 + scene.width;
-      expect(back(inZone(W.props, x0, x1), x0)).toEqual(sceneProps(scene.props));
+      expect(back(inZone(W.props, x0, x1), x0)).toEqual([...sceneProps(scene.props), ...(scene.trees ?? [])]);
       expect(back(inZone(W.decals, x0, x1), x0)).toEqual(scene.decals);
       expect(back(inZone(W.puddles, x0, x1), x0)).toEqual(scene.puddles);
       expect(back(inZone(W.foreground, fg, Math.round(x1 * FOREGROUND_PARALLAX)), fg)).toEqual(scene.foreground);

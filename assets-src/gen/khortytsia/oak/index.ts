@@ -4,7 +4,7 @@
 // only, so the grid never breaks. 88×96, pivot at the base; cast shadow.
 import { castShadow, compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
-import { crown, lean, SWAY_SHIFTS, swayed, trunk } from '../../lib/recipes-plants.ts';
+import { crown, CROWN_TONES, lean, SWAY_SHIFTS, swayed, trunk, type CrownTone } from '../../lib/recipes-plants.ts';
 import { seededRng } from '../../lib/rng.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
@@ -25,7 +25,8 @@ const PUFFS = [
   [44, 50, 12],
 ] as const;
 
-const oak: SpriteGenerator = {
+/** The oak with its crown in `tone` (a season's sheet turns it russet). */
+export const oakTree = (tone: CrownTone): SpriteGenerator => ({
   atlas: 'khortytsia',
   id: 'oak',
   size: { w: W, h: H },
@@ -47,7 +48,7 @@ const oak: SpriteGenerator = {
       wood.set(48 + k, CROWN_BOTTOM - 11 - Math.floor(k * 0.7), 'wood', 0);
     }
     const leaves = new Plot();
-    crown(leaves, PUFFS, seededRng('oak:crown'));
+    crown(leaves, PUFFS, seededRng('oak:crown'), tone);
     // Upper crown leans the full shift, the lower crown half of it (rounded away from 0, so ±1 moves it all).
     const profile = (s: number, _x: number, y: number): number => (y >= CROWN_BOTTOM ? 0 : lean(s, y < 30 ? 1 : 0.5));
     const p = swayed(wood, shift, profile);
@@ -60,6 +61,6 @@ const oak: SpriteGenerator = {
     });
     if (layers.shadow) castShadow(layers.shadow, { x0: 44, x1: 80, groundY: OAK_GROUND, reach: 16, depth: 6 });
   },
-};
+});
 
-export default oak;
+export default oakTree(CROWN_TONES.oak);

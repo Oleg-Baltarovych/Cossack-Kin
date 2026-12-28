@@ -4,7 +4,16 @@
 // lower it hangs — the willow's signature motion. Whole-px offsets only. 80×88, pivot at the base; cast shadow.
 import { castShadow, compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
-import { crown, lean, SWAY_SHIFTS, swayed, trunk } from '../../lib/recipes-plants.ts';
+import {
+  crown,
+  CROWN_TONES,
+  lean,
+  SWAY_SHIFTS,
+  swayed,
+  trunk,
+  type CrownTone,
+  type Tone,
+} from '../../lib/recipes-plants.ts';
 import { seededRng } from '../../lib/rng.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
@@ -21,7 +30,18 @@ const PUFFS = [
   [40, 38, 10],
 ] as const;
 
-const willow: SpriteGenerator = {
+export interface WillowLook {
+  readonly crown: CrownTone;
+  /** The hanging strands: a leaf in the light, a leaf in the shade (the right half), the gap between two. */
+  readonly strands: { readonly lit: Tone; readonly shaded: Tone; readonly gap: Tone };
+}
+const SUMMER: WillowLook = {
+  crown: CROWN_TONES.willow,
+  strands: { lit: ['grass', 4], shaded: ['foliage', 2], gap: ['foliage', 1] },
+};
+
+/** The willow in `look` (the seasons' sheets turn it yellow, or light green). */
+export const willowTree = (look: WillowLook): SpriteGenerator => ({
   atlas: 'khortytsia',
   id: 'willow',
   size: { w: W, h: H },
@@ -41,7 +61,7 @@ const willow: SpriteGenerator = {
       }
     }
     const leaves = new Plot();
-    crown(leaves, PUFFS, seededRng('willow:crown'), 'willow');
+    crown(leaves, PUFFS, seededRng('willow:crown'), look.crown);
     // Hanging strands: from the crown's underside every 2–3 px, 8–30 px long, dashed leaves (grass 4 lit / foliage 2,
     // foliage 1 on the shaded right), longest in the middle of each side, so the outline reads as a curtain.
     const strands = new Plot();
@@ -57,7 +77,7 @@ const willow: SpriteGenerator = {
       for (let k = 1; k <= len; k++) {
         const leaf = (k + x) % 3 !== 0;
         const shaded = x > 44;
-        strands.set(x, y0 + k, leaf ? (shaded ? 'foliage' : 'grass') : 'foliage', leaf ? (shaded ? 2 : 4) : 1);
+        strands.set(x, y0 + k, ...(leaf ? (shaded ? look.strands.shaded : look.strands.lit) : look.strands.gap));
       }
     }
     const crownProfile = (s: number, _x: number, y: number): number =>
@@ -75,6 +95,6 @@ const willow: SpriteGenerator = {
     });
     if (layers.shadow) castShadow(layers.shadow, { x0: 40, x1: 70, groundY: WILLOW_GROUND, reach: 14, depth: 6 });
   },
-};
+});
 
-export default willow;
+export default willowTree(SUMMER);

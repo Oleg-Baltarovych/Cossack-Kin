@@ -10,6 +10,7 @@ import { castShadow, compose } from '../lib/passes.ts';
 import { Plot } from '../lib/plot.ts';
 import { rand2, seedOf } from '../lib/noise.ts';
 import { bench as benchRecipe, composeOutlined, holubets, post, postTie, shelter } from '../lib/recipes-farm.ts';
+import cherryHost, { CHERRY_GROUND, cherrySway, cherryTrunk } from '../orchard/cherry/index.ts';
 import { footProfile, lean, SWAY_SHIFTS, swayed, tallGrass, trunk } from '../lib/recipes-plants.ts';
 import { bareLimbs, remap, seasonal, snowCap, type RemapTable, type SeasonFrame } from '../lib/recipes-season.ts';
 import { seededRng } from '../lib/rng.ts';
@@ -273,6 +274,32 @@ const willow = redrawn(
   { layers: true },
 );
 
+/** The cherry bare: short whippy limbs to the summer crown's width, snow on the lower ones. */
+const cherry = redrawn(
+  cherryHost,
+  () => undefined,
+  (frame) => {
+    const shift = SWAY_SHIFTS[frame.params.frame] ?? 0;
+    const wood = new Plot();
+    cherryTrunk(wood);
+    const limbs = new Plot();
+    bareLimbs(
+      limbs,
+      [
+        { x: 19, y: 32, heading: 2, length: 9, width: 3, forks: 2 },
+        { x: 20, y: 31, heading: 4, length: 9, width: 2, forks: 2 },
+        { x: 21, y: 31, heading: 6, length: 9, width: 2, forks: 2 },
+        { x: 22, y: 32, heading: 9, length: 9, width: 3, forks: 2 },
+      ],
+      'winter-cherry',
+    );
+    composeBare(frame, wood, swayed(limbs, shift, cherrySway));
+    const shadow = frame.params.layers.shadow;
+    if (shadow) castShadow(shadow, { x0: 19, x1: 24, groundY: CHERRY_GROUND, reach: 6, depth: 3 });
+  },
+  { layers: true },
+);
+
 // ── by the camera ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The summer's grass, frozen and dry to the root. */
@@ -328,4 +355,4 @@ const plant: SpriteGenerator = {
   },
 };
 
-export const plotsAndPlants: readonly SpriteGenerator[] = [field, garden, apiary, oak, willow, plant];
+export const plotsAndPlants: readonly SpriteGenerator[] = [field, garden, apiary, oak, willow, cherry, plant];

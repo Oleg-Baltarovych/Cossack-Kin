@@ -74,10 +74,11 @@ const GROUND_SPECS: Readonly<Record<string, GroundSpec>> = {
   island: { earth: 'trodden', wear: -0.06 },
   'island-b': { earth: 'trodden', wear: 0.06 },
   'island-edge': { earth: 'trodden' },
-  'island-shore': { earth: 'trodden', wear: -0.06 },
-  'island-shore-b': { earth: 'trodden' },
-  'island-shore-c': { earth: 'trodden', wear: 0.06 },
-  'island-shore-head': { earth: 'trodden' },
+  // Nobody treads the shore: a few thin bare streaks. A trodden patch there is a stamp where one variant comes up in a row.
+  'island-shore': { earth: 'shore' },
+  'island-shore-b': { earth: 'shore' },
+  'island-shore-c': { earth: 'shore' },
+  'island-shore-head': { earth: 'shore' },
 };
 const turnLand = (f: SeasonFrame): void => {
   winterGround(f, GROUND_SPECS[f.stem.replace('luh-ground.', '')] ?? {}, false);
@@ -157,7 +158,7 @@ const willow = seasonal(pollardWillow(true), ATLAS, ({ buffer, params }) => {
 
 const bort = {
   ...seasonal(
-    bortGrove(true),
+    bortGrove(null),
     ATLAS,
     ({ buffer, stem }) => {
       withered(buffer);

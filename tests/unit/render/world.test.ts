@@ -7,10 +7,10 @@ import { WORLD_ATLASES } from '../../../src/render/atlases.ts';
 import { buildWorld, worldOf, type LandWorld } from '../../../src/render/world.ts';
 
 describe('worldOf (M5-14)', () => {
-  it('land 1 keeps its layout and exactly its old atlas list (its frames byte for byte)', async () => {
+  it('land 1 keeps its layout and exactly the shared atlas list (the cherries in a sheet of their own, M6-14)', async () => {
     const w = await worldOf('khortytsia');
     expect(w.layout).toBe(KHORTYTSIA_WORLD);
-    expect(w.atlases).toEqual(['khortytsia', 'people', 'sky']);
+    expect(w.atlases).toEqual(['khortytsia', 'people', 'sky', 'orchard']);
     expect(w.atlases).not.toContain('velykyi-luh');
   });
 

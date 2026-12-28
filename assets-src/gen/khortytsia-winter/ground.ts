@@ -20,6 +20,7 @@ import {
   overWater,
   remap,
   seasonal,
+  seasonOf,
   snowCap,
   snowGround,
   type GroundSpec,
@@ -115,9 +116,9 @@ function iceEdge(x: number, w: number, key: string): number {
   return Math.round((rand2(Math.floor((x + (x >> 5) * 3) / 9), 0, s) - 0.5) * 2 * ICE_SHELF.ragged);
 }
 
-const ice = (id: string, w: number, paint: (plot: Plot) => void): SpriteGenerator => ({
+const ice = (piece: string, w: number, paint: (plot: Plot) => void): SpriteGenerator => ({
   atlas: ATLAS,
-  id,
+  id: `${seasonOf(ATLAS)}-${piece}`,
   size: { w, h: RIVER.rows },
   frames: { idle: 1 },
   anchor: { x: 0, y: 0 },
@@ -128,13 +129,13 @@ const ice = (id: string, w: number, paint: (plot: Plot) => void): SpriteGenerato
   },
 });
 const shelfTop = RIVER.rows - ICE_SHELF.rows;
-const iceShelf = ice('winter-ice', ICE_TILE.w, (plot) => {
+const iceShelf = ice('ice', ICE_TILE.w, (plot) => {
   for (let x = 0; x < ICE_TILE.w; x++) {
     iceColumn(plot, x, ICE_TILE.w, shelfTop + iceEdge(x, ICE_TILE.w, 'ice'), 'river', () => true);
   }
 });
 /** The bay ends on the bank's own stepped profile (`riverRowEnd`), like the water under it. */
-const iceBay = ice('winter-ice-bay', ICE_BAY_SIZE.w, (plot) => {
+const iceBay = ice('ice-bay', ICE_BAY_SIZE.w, (plot) => {
   const x0 = RIVER.x1 - ICE_BAY_SIZE.w;
   for (let x = 0; x < ICE_BAY_SIZE.w; x++) {
     const t = Math.min(1, x / ICE_BAY.w);

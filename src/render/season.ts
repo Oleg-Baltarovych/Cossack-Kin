@@ -7,13 +7,15 @@
 // layer has to know. What a season changes beyond the frames (light, smoke, who works) is its `SeasonLook`.
 import { Sprite, Texture, type Container } from 'pixi.js';
 import type { VillageId } from '../content/lands.ts';
-import type { WorkAnim } from '../content/agents.ts';
-import { FOG_SHADOWS, RAIN_SHADOWS, WINTER, type SkyKeyId } from './atmosphere/config.ts';
+import type { ClosedWork } from './agents/sim.ts';
+import type { PlotVariants } from '../core/selectors.ts';
+import { AUTUMN, FOG_SHADOWS, RAIN_SHADOWS, SPRING, WINTER, type SkyKeyId } from './atmosphere/config.ts';
 import type { DayCycle } from './atmosphere/dayCycle.ts';
 import { loadLut, type LutSet } from './atmosphere/grading.ts';
 import { overcast, type WeatherMix } from './atmosphere/weather.ts';
 import { ATLAS_DIR, seasonLoader } from './atlases.ts';
 import { rampColor, type RampName } from './palette.ts';
+import type { SceneState } from './scene.ts';
 import type { Quality, Season } from './settings.ts';
 
 /** How chimney smoke stands: puffs per chimney by tier, how high they climb (px) and how long they live (s). */
@@ -32,7 +34,7 @@ export interface SeasonLook {
   /** Figures drawn with another figure's frames (same animations; the agents stay who they are). */
   readonly as: Readonly<Record<string, string>>;
   /** Work nobody does now: its spots are closed. */
-  readonly closed: readonly WorkAnim[];
+  readonly closed: readonly ClosedWork[];
   /** Alpha of the cast shadows under a clear sky. */
   readonly shadows: number;
   /**
@@ -48,17 +50,31 @@ export interface SeasonLook {
   };
   /** Files of the clear-sky LUTs it wears instead of the summer ones, by sky key. */
   readonly luts: Readonly<Partial<Record<SkyKeyId, string>>>;
-  readonly smoke: SmokeLook;
+  /** Its own chimney smoke; null = the summer's. */
+  readonly smoke: SmokeLook | null;
   readonly fireflies: boolean;
   /** Snow on the tops of the far planes (render/atmosphere/landscapePaint.ts). */
   readonly farSnow: boolean;
-  /** The Dnipro along the bank is ice (land 1): the sheet's `winter-ice` pieces, and no boats out. */
+  /** The Dnipro along the bank is ice (land 1): the sheet's `<sheet>-ice` and `<sheet>-ice-bay`, and no boats out. */
   readonly ice: boolean;
+  /** Leaves fall from the trees (render/fx/leaves.ts): the sheet's `<sheet>-leaf` frames. */
+  readonly leaves: boolean;
+  /** Cosmetic add-ons that stand whatever the game's seed drew for their plot. */
+  readonly variants?: Partial<PlotVariants>;
 }
 
-/** The seasons with art of their own; one without looks like summer. */
+const look = <T extends { readonly hidden: readonly string[] }>(season: Season, own: T) => ({
+  ...own,
+  season,
+  sheet: season,
+  hidden: new Set(own.hidden),
+});
+
+/** The seasons with art of their own; summer has none. */
 export const SEASON_LOOKS: Readonly<Partial<Record<Season, SeasonLook>>> = {
-  winter: { season: 'winter', sheet: 'winter', ...WINTER, hidden: new Set(WINTER.hidden) },
+  autumn: look('autumn', AUTUMN),
+  winter: look('winter', WINTER),
+  spring: look('spring', SPRING),
 };
 
 /** The sheets of `season` for `land`'s world: land 2 draws land 1's pieces too (`LAND_ATLASES`). */
@@ -136,7 +152,7 @@ export interface Wardrobe {
   readonly find: (name: string) => Texture | null;
   /** The season's snow over the tile `name` (any of its water frames), or null. Ask again after `dress`. */
   readonly over: (name: string) => Texture | null;
-  /** A piece only the season has (`winter-ice/idle/00`), or null. */
+  /** A piece only the season has, without the sheet's prefix (`ice/idle/00`), or null. */
   readonly extra: (name: string) => Texture | null;
   /**
    * Shows the season of `sheets` (null: summer) on every texture handed out, and on the sprites under `shown`: every
@@ -167,7 +183,7 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
   const over = (name: string): Texture | null => sheets?.frames.get(overName(name)) ?? null;
 
   /** What `name` looks like now; null = nothing (a flower in winter). */
-  const look = (name: string, summer: Texture): Texture | null => {
+  const lookOf = (name: string, summer: Texture): Texture | null => {
     if (!sheets) return summer;
     const { stem, tail } = parts(name);
     if (sheets.look.hidden.has(stem)) return null;
@@ -177,7 +193,7 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
     return (over(name) ? undefined : sheets.frames.get(`${sheets.look.sheet}-${name}`)) ?? summer;
   };
   const wear = (texture: Texture, name: string, summer: Texture): void => {
-    const now = look(name, summer);
+    const now = lookOf(name, summer);
     const from = now ?? Texture.EMPTY;
     // A hidden frame keeps its size, so nothing measured on it moves.
     const size = now ?? summer;
@@ -205,7 +221,7 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
       return texture;
     },
     over,
-    extra: (name) => sheets?.frames.get(name) ?? null,
+    extra: (name) => sheets?.frames.get(`${sheets.look.sheet}-${name}`) ?? null,
     dress: (next, shown) => {
       sheets = next;
       for (const [name, texture] of own) {
@@ -219,6 +235,20 @@ export function createWardrobe(base: ReadonlyMap<string, Texture>): Wardrobe {
       own.clear();
     },
   };
+}
+
+const scenes = new WeakMap<SceneState, { readonly look: SeasonLook; readonly scene: SceneState }>();
+/**
+ * The scene with the add-ons `look` stands up whatever the seed drew. One object per `scene`: what is kept by the
+ * scene's identity (the tap order, render/plotHit.ts) stays good from frame to frame.
+ */
+export function seasonScene(look: SeasonLook | null, scene: SceneState): SceneState {
+  if (!look?.variants || !scene.variants) return scene;
+  const known = scenes.get(scene);
+  if (known?.look === look) return known.scene;
+  const own: SceneState = { ...scene, variants: { ...scene.variants, ...look.variants } };
+  scenes.set(scene, { look, scene: own });
+  return own;
 }
 
 /** The tint of the ground (and the ice) at `cycle`: white by day, the season's colour whole at night. */

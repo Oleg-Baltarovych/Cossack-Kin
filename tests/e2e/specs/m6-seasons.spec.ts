@@ -1,6 +1,6 @@
 // The seasons on the scene (plan M6-14, SPEC §6.3, ADR 028). `@seasons` (functional): clear summer asks for no season
-// sheet, winter for its land's and stays in the budgets, a sheet that does not come leaves summer, a running world turns
-// to winter at the local midnight. `@screens`: Linux baselines `m6-winter-<land>-<zone>-<hhmm>`.
+// sheet, the others for their land's and stay in the budgets, a sheet that does not come leaves summer, a running world turns
+// to winter at the local midnight. `@screens`: Linux baselines `m6-<season>-<land>-<zone>-<hhmm>`.
 import type { Page } from '@playwright/test';
 import { decodePng } from '../../../tools/lib/png.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
@@ -12,8 +12,10 @@ test.use({ timezoneId: 'UTC' });
 
 /** The first of December, 00:00 where the player lives (UTC here). */
 const WINTER_COMES = Date.UTC(2026, 11, 1);
-/** The first of March: spring has no sheet of its own yet and looks like summer. */
-const SPRING_COMES = Date.UTC(2027, 2, 1);
+/** The first of September. */
+const SUMMER_ENDS = Date.UTC(2026, 8, 1);
+/** The first of June. */
+const SUMMER_COMES = Date.UTC(2027, 5, 1);
 const SEASON_SHEET = /\/atlases\/[a-z-]+-(?:winter|autumn|spring)\.(?:json|png)$/;
 const FARM = 'seed=1&freeze=1.3&noswatch&weather=clear&zone=farm&time=13:00';
 
@@ -28,7 +30,7 @@ function seasonRequests(page: Page): string[] {
 }
 /** Season sheets the world holds. */
 const held = (page: Page): Promise<string[]> =>
-  page.evaluate(() => (window.__CK__?.atlases() ?? []).filter((url) => url.includes('-winter')));
+  page.evaluate(() => (window.__CK__?.atlases() ?? []).filter((url) => /-(?:winter|autumn|spring)\./.test(url)));
 
 /** Share of the ground (the lower half of the view) that is green. */
 async function greenShare(page: Page): Promise<number> {
@@ -54,6 +56,45 @@ async function within(page: Page, name: string): Promise<WorldStats> {
 test.describe('M6-14 seasons @seasons', () => {
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
+  test('autumn and spring ask for their own land’s sheets and dress the ground', async ({ page }) => {
+    const ground = async (): Promise<Uint8Array> => {
+      const { data, width, height } = decodePng(await page.screenshot());
+      return data.subarray(Math.floor((height * 2) / 3) * width * 4);
+    };
+    await gotoReady(page, `/?${FARM}`);
+    const summer = await ground();
+    const asked = seasonRequests(page);
+    for (const season of ['autumn', 'spring'] as const) {
+      await gotoReady(page, `/?${FARM}&season=${season}`);
+      expect(asked.filter((f) => f.endsWith('.json'))).toEqual([`khortytsia-${season}.json`]);
+      expect(await held(page)).toHaveLength(1);
+      const now = await ground();
+      let turned = 0;
+      for (let i = 0; i < now.length; i += 4) if (now[i] !== summer[i] || now[i + 1] !== summer[i + 1]) turned++;
+      // The tufts, the dry streaks, the steppe's green tussocks: a part of the ground, never all of it.
+      expect(turned / (now.length / 4), season).toBeGreaterThan(0.02);
+      expect(turned / (now.length / 4), season).toBeLessThan(0.6);
+      asked.length = 0;
+      await gotoReady(page, `/?${FARM}&season=${season}&state=luh`);
+      expect(asked.filter((f) => f.endsWith('.json')).sort()).toEqual([
+        `khortytsia-${season}.json`,
+        `velykyi-luh-${season}.json`,
+      ]);
+      asked.length = 0;
+    }
+  });
+
+  test('autumn leaves fall in the live scene, not in the rain nor under «менше руху»', async ({ page }) => {
+    // Spring is the same scene without leaves (no fireflies in either).
+    const particles = async (season: 'autumn' | 'spring', query: string): Promise<number> => {
+      await gotoReady(page, `/?seed=1&freeze=20&noswatch&zone=farm&time=13:00&quality=high&season=${season}&${query}`);
+      return (await within(page, `${season} ${query}`)).particles;
+    };
+    expect((await particles('autumn', 'weather=clear')) - (await particles('spring', 'weather=clear'))).toBe(40);
+    for (const q of ['weather=rain', 'weather=clear&still'])
+      expect(await particles('autumn', q), q).toBe(await particles('spring', q));
+  });
+
   test('clear summer asks for no season sheet; winter for its own land’s', async ({ page }) => {
     const asked = seasonRequests(page);
     await gotoReady(page, `/?${FARM}`);
@@ -75,16 +116,18 @@ test.describe('M6-14 seasons @seasons', () => {
     ['land 2', 'luh'],
   ] as const)
     for (const zone of ['farm', 'suburb', 'sich'] as const)
-      test(`${land}, ${zone}: winter costs at most two draw calls over summer, and stays in the budgets`, async ({
+      test(`${land}, ${zone}: no season costs more than two draw calls over summer, all stay in the budgets`, async ({
         page,
       }) => {
         for (const time of ['13:00', '23:00']) {
           const url = `/?seed=1&freeze=1.3&noswatch&weather=clear&state=${state}&zone=${zone}&time=${time}`;
           await gotoReady(page, url);
           const summer = await within(page, `summer ${time}`);
-          await gotoReady(page, `${url}&season=winter`);
-          const winter = await within(page, `winter ${time}`);
-          expect(winter.drawCalls).toBeLessThanOrEqual(summer.drawCalls + 2);
+          for (const season of ['autumn', 'winter', 'spring'] as const) {
+            await gotoReady(page, `${url}&season=${season}`);
+            const s = await within(page, `${season} ${time}`);
+            expect(s.drawCalls, `${season} ${time}`).toBeLessThanOrEqual(summer.drawCalls + 2);
+          }
         }
       });
 
@@ -102,7 +145,7 @@ test.describe('M6-14 seasons @seasons', () => {
     await page.clock.install({ time: WINTER_COMES - 60_000 });
     await page.clock.pauseAt(WINTER_COMES - 20_000);
     await gotoReadyPaused(page, '/?seed=1&season=live&weather=clear&noswatch&zone=farm&time=13:00');
-    expect(await held(page)).toEqual([]);
+    expect(await held(page)).toEqual([expect.stringContaining('khortytsia-autumn')]);
     expect(await greenShare(page)).toBeGreaterThan(0.3);
     await page.clock.setSystemTime(WINTER_COMES + 1);
     await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'tap' }));
@@ -112,7 +155,7 @@ test.describe('M6-14 seasons @seasons', () => {
         return greenShare(page);
       })
       .toBeLessThan(0.02);
-    expect(await held(page)).toHaveLength(1);
+    expect(await held(page)).toEqual([expect.stringContaining('khortytsia-winter')]);
     await within(page, 'after the turn');
   });
 
@@ -139,8 +182,9 @@ test.describe('M6-14 seasons @seasons', () => {
       await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'tap' }));
     };
     const settled = (): Promise<number> => page.clock.runFor(50).then(coolness);
-    await page.clock.install({ time: WINTER_COMES - 60_000 });
-    await page.clock.pauseAt(WINTER_COMES - 20_000);
+    // From summer, whose light it is compared with.
+    await page.clock.install({ time: SUMMER_ENDS - 60_000 });
+    await page.clock.pauseAt(SUMMER_ENDS - 20_000);
     await gotoReadyPaused(page, url);
     const summer = await coolness();
     expect(asked).not.toContain('1930-winter.png');
@@ -148,7 +192,7 @@ test.describe('M6-14 seasons @seasons', () => {
     await expect.poll(() => held(page).then((h) => h.length)).toBe(1);
     await expect.poll(settled).toBeGreaterThan(-20);
     expect(asked).toContain('1930-winter.png');
-    await turn(SPRING_COMES + 1);
+    await turn(SUMMER_COMES + 1);
     await expect.poll(settled).toBeCloseTo(summer, 0);
 
     await page.route('**/luts/1930-winter.png', (route) => route.abort());
@@ -159,7 +203,7 @@ test.describe('M6-14 seasons @seasons', () => {
   });
 });
 
-test.describe('M6-14 winter @screens', () => {
+test.describe('M6-14 seasons @screens', () => {
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
   const SHOTS: readonly (readonly [name: string, query: string])[] = [
@@ -172,10 +216,18 @@ test.describe('M6-14 winter @screens', () => {
     ['luh-farm-1300', 'zone=farm&time=13:00&state=luh'],
     ['luh-suburb-2300', 'zone=suburb&time=23:00&state=luh'],
   ];
-  for (const [name, query] of SHOTS)
-    test(name, async ({ page }) => {
-      await gotoReady(page, `/?seed=1&freeze=1.3&still&noswatch&weather=clear&season=winter&${query}`);
+  /** The mild seasons change less: the farm by day and night, the suburb's cherry, one of land 2. */
+  const MILD = ['khortytsia-farm-1300', 'khortytsia-farm-2300', 'khortytsia-suburb-1300', 'luh-farm-1300'];
+  const all = [
+    ...SHOTS.map(([name, query]) => ['winter', name, query] as const),
+    ...(['autumn', 'spring'] as const).flatMap((season) =>
+      SHOTS.filter(([name]) => MILD.includes(name)).map(([name, query]) => [season, name, query] as const),
+    ),
+  ];
+  for (const [season, name, query] of all)
+    test(`${season} ${name}`, async ({ page }) => {
+      await gotoReady(page, `/?seed=1&freeze=1.3&still&noswatch&weather=clear&season=${season}&${query}`);
       await within(page, name);
-      await expectBaseline(page, `m6-winter-${name}`);
+      await expectBaseline(page, `m6-${season}-${name}`);
     });
 });

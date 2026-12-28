@@ -78,7 +78,7 @@ import { createPostGrade } from './postGrade.ts';
 import { rampColor, rampCss } from './palette.ts';
 import { DEFAULT_SCENE, type SceneState, type SoundScene, type WorldCue } from './scene.ts';
 import { SOUND_SKY } from './onScreen.ts';
-import { createWardrobe, groundLight, loadSeason, type SeasonSheets } from './season.ts';
+import { createWardrobe, groundLight, loadSeason, seasonScene, type SeasonSheets } from './season.ts';
 import type { Quality, RenderSettings, Season } from './settings.ts';
 import { createFpsProbe } from './quality.ts';
 import { AUTO_QUALITY, CAMERA, FRAMING, PLOT_MARK, PLOT_TAP, WIND_STRENGTH, WORK_GLINT } from './atmosphere/config.ts';
@@ -400,6 +400,7 @@ export async function createWorldApp(
       layout,
       frame: sceneFrame,
       over: wardrobe.over,
+      extra: wardrobe.extra,
       quality: settings.quality ?? AUTO_QUALITY.start,
       lessMotion: stillNow,
     });
@@ -696,7 +697,7 @@ export async function createWorldApp(
       skyNow = skyAt(seconds, cycle.sun.y);
       // The scene as it looks this frame: a building under scaffolding still empty, a popping one scaled (M2-12).
       const emissive = emissiveLevel(cycle);
-      const presented = build.present(scene, performance.now(), emissive);
+      const presented = seasonScene(season, build.present(scene, performance.now(), emissive));
       const shown: SceneState = marked
         ? {
             ...presented,
@@ -769,8 +770,8 @@ export async function createWorldApp(
       glints.container.x = coins.container.x;
       build.top.x = coins.container.x;
       build.world.x = coins.container.x;
-      const shelf = season?.ice ? wardrobe.extra('winter-ice/idle/00') : null;
-      const bay = season?.ice ? wardrobe.extra('winter-ice-bay/idle/00') : null;
+      const shelf = season?.ice ? wardrobe.extra('ice/idle/00') : null;
+      const bay = season?.ice ? wardrobe.extra('ice-bay/idle/00') : null;
       boats.freeze(
         season && shelf && bay && land.land === 'khortytsia' ? { shelf, bay, light: groundLight(season, cycle) } : null,
       );
