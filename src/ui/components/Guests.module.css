@@ -1,0 +1,152 @@
+/* The guests' chip (M6-15): a small board under the HUD, where «Тір II» comes (TierBanner). The region lets every tap
+   through to the world (the bird flies there); only the chip and a focused control take them. */
+.region {
+  position: absolute;
+  top: calc(var(--hud-h, env(safe-area-inset-top)) + 4 * var(--px));
+  left: calc(env(safe-area-inset-left) + 8 * var(--px));
+  right: calc(env(safe-area-inset-right) + 8 * var(--px));
+  display: grid;
+  justify-items: center;
+  gap: calc(2 * var(--px));
+  /* Before the sheet in the page (the Tab order), over it while it is half up. */
+  z-index: 2;
+}
+
+.region:focus {
+  outline: none;
+}
+
+/* `.layer > *` (App.module.css) takes taps: the region gives them back. */
+.region.region {
+  pointer-events: none;
+}
+
+.chip {
+  /* A FrameArt host; an even width (the piece repeats along x, `repeatFits`). */
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: calc(312 * var(--px));
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  background: var(--ui-frame);
+  /* An ink line round it, or the wood melts into a dusk sky. */
+  box-shadow: 0 0 0 var(--px) var(--ui-edge-off);
+  color: var(--ui-title);
+  font-size: var(--font-s);
+  line-height: 1.25;
+  pointer-events: auto;
+}
+
+/* Under the sheet raised to the HUD it waits. */
+.chip[data-covered] {
+  visibility: hidden;
+}
+
+.words {
+  padding: calc(6 * var(--px)) 0 calc(6 * var(--px)) calc(9 * var(--px));
+  overflow-wrap: anywhere;
+}
+
+.words > p {
+  margin: 0;
+}
+
+.whole {
+  white-space: nowrap;
+}
+
+.fact {
+  color: var(--ui-calm);
+}
+
+.close {
+  min-width: var(--tap, 44px);
+  min-height: var(--tap, 44px);
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-m);
+  color: var(--ui-calm);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.offer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(3 * var(--px)) calc(6 * var(--px));
+  padding: 0 calc(9 * var(--px));
+}
+
+.offer:has(> button, > [data-ad-note]) {
+  padding-bottom: calc(8 * var(--px));
+}
+
+.note {
+  flex: 1 1 calc(120 * var(--px));
+  color: var(--ui-calm);
+}
+
+/* The world's guests as controls for a keyboard and a screen reader: out of sight until focused. */
+.control {
+  min-height: var(--tap, 44px);
+  padding: 0 calc(9 * var(--px));
+  font: inherit;
+  font-size: var(--font-s);
+  color: var(--ui-name);
+  background: var(--ui-control);
+  border: var(--px) solid var(--ui-edge);
+  pointer-events: auto;
+}
+
+.control:not(:focus) {
+  position: absolute;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.control:focus-visible,
+.close:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--px));
+}
+
+.said {
+  composes: srOnly from '../a11y.module.css';
+}
+
+/* «Товар дня» in its row: the pennant in small, then the words. */
+.deal {
+  margin: 0;
+  color: var(--ui-gain);
+}
+
+/* Larger text (Rows.module.css): the row is a grid, its fifth line the note's; this is a line of its own under it. */
+:global([data-text='large']) .deal {
+  grid-area: 6 / 1 / 7 / -1;
+  margin-top: calc(2 * var(--px));
+}
+
+.flag {
+  display: inline-block;
+  width: calc(9 * var(--px));
+  height: calc(8 * var(--px));
+  margin-right: calc(6 * var(--px));
+  /* Stepped, in whole logical px: a cloth of three rows of px off its pole. */
+  background:
+    linear-gradient(var(--ui-control-on), var(--ui-control-on)) 0 0 / var(--px) 100% no-repeat,
+    linear-gradient(var(--ui-select), var(--ui-select)) var(--px) 0 / calc(2 * var(--px)) calc(5 * var(--px)) no-repeat,
+    linear-gradient(var(--ui-pennant), var(--ui-pennant)) calc(3 * var(--px)) 0 / calc(3 * var(--px))
+      calc(4 * var(--px)) no-repeat,
+    linear-gradient(var(--ui-pennant), var(--ui-pennant)) calc(6 * var(--px)) var(--px) / calc(3 * var(--px))
+      calc(2 * var(--px)) no-repeat;
+}

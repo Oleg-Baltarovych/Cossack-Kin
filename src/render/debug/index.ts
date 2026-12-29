@@ -60,6 +60,8 @@ export interface DebugHandle {
   readonly plotAt: (clientX: number, clientY: number) => PlotBuilding | null;
   /** Where the player sees a building, or null when it is hidden (M2-29 D, `WorldApp.buildingOnScreen`). */
   readonly buildingAt: (building: PlotBuilding) => { readonly x: number; readonly y: number } | null;
+  /** The guests one can tap now and where they are on screen (M6-15: e2e taps them there). */
+  readonly guests: WorldApp['guests'];
   /** The atlas sheets held now by every world, by URL (M5-19: a land change or a view and back must leave none behind). */
   readonly atlases: () => readonly string[];
 }
@@ -107,6 +109,7 @@ export function installDebugTools(world: WorldApp, settings: RenderSettings): ()
     land: world.land,
     plotAt: (x, y) => world.plotAtClient(x, y),
     buildingAt: (b) => world.buildingOnScreen(b),
+    guests: world.guests,
     atlases: heldSheets,
   };
 

@@ -55,6 +55,11 @@ export interface DebugParams {
   readonly lightprobe: boolean;
   /** The ui-frame nine-slice page instead of the game (UI-06, ui/debug/FramesPage.tsx). */
   readonly frames: boolean;
+  /**
+   * `?guests=off|on` (M6-15): the bird, the sign over a visitor, the deal's pennant and its mark in the row; off in the
+   * test build unless asked for (`TEST_PINS`).
+   */
+  readonly guests: boolean;
   /** `?noswatch` (M5-19 review shots): no debug palette swatch in the frame (it shows where the sheet is hidden). */
   readonly noswatch: boolean;
   /**
@@ -82,11 +87,12 @@ export const DEBUG_DEFAULTS: DebugParams = {
   lightprobe: false,
   frames: false,
   noswatch: false,
+  guests: true,
   land: null,
 };
 
 /** What a test build shows without the params (plan M6 Q15): the frames of every shot keep one weather and season. */
-const TEST_PINS = { weather: 'clear', season: 'summer' } as const satisfies Partial<DebugParams>;
+const TEST_PINS = { weather: 'clear', season: 'summer', guests: false } as const satisfies Partial<DebugParams>;
 
 type Parser<T> = (raw: string) => T | undefined;
 
@@ -137,6 +143,8 @@ const parseFlag: Parser<boolean> = (raw) => {
   return undefined;
 };
 
+const parseOnOff: Parser<boolean> = (raw) => (raw === 'on' ? true : raw === 'off' ? false : parseFlag(raw));
+
 const parseLineup: Parser<false | LineupSet> = (raw) => {
   if (raw === 'raid' || raw === 'work') return raw;
   const flag = parseFlag(raw);
@@ -184,6 +192,7 @@ export function parseDebugParams(search: string, mode: string): DebugParams {
     lightprobe: read('lightprobe', parseFlag),
     frames: read('frames', parseFlag),
     noswatch: read('noswatch', parseFlag),
+    guests: read('guests', parseOnOff),
     land: read('land', oneOf(LANDS.map((l) => l.id))),
   };
 }
@@ -212,6 +221,7 @@ export function toRenderSettings(params: DebugParams): RenderSettings {
     fixedWater: params.water,
     lightProbe: params.lightprobe,
     noSwatch: params.noswatch,
+    guests: params.guests,
     land: params.land,
   };
 }

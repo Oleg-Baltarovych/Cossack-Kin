@@ -1442,3 +1442,65 @@ export const PLOT_TAP = {
   revealMarginPx: 4,
   revealEdgePx: 16,
 } as const;
+
+// --- The bird and the visitor's sign (M6-15, SPEC §2.6) ----------------------------------------------------------------
+/**
+ * The bird that crosses the view while core `storkAt` has it in the air (render/birds.ts): in by one edge at the flight's
+ * first ms, out by the other at its last. `half` — half the frame's width, `body` — px from its feet up to its middle;
+ * `lane` — where between the HUD and the horizon it flies (a share, per slot), at least `margin` px from both. A caught
+ * one flies `home` px/s to its perch, comes down the last `drop` px in the `landing` frames, stays `perchS` s and flies
+ * off (`climb` px/s up). `stroke` — the fly frames of one beat; `beatS` of every `cycleS` s it beats, else it holds
+ * `hold`; it rides ± `bob` px once in `bobS` s. The stork soars; the magpie beats fast and drops with its wings shut.
+ */
+export const BIRD = {
+  /**
+   * It is in sight from `edgeS` s after core's flight begins till `edgeS` s before it ends, and its clock never strays
+   * from the game's by more than `rebaseMs`: that and one tick of the game (0.1 s) make less than `edgeS`, so core takes
+   * the catch of any bird one sees.
+   */
+  edgeS: 0.4,
+  rebaseMs: 250,
+  half: 14,
+  body: 11,
+  lane: [0.25, 0.7],
+  margin: 14,
+  landFps: 10,
+  landFrames: 6,
+  /** From this landing frame on it faces the way it will stand. */
+  turnFrame: 2,
+  drop: 10,
+  perchS: 25,
+  leaveS: 8,
+  climb: 22,
+  kinds: {
+    stork: { fps: 8, stroke: [0, 3, 1, 2], beatS: 1, cycleS: 4.5, hold: 1, bob: 3, bobS: 9, home: 60 },
+    magpie: { fps: 12, stroke: [0, 1, 2], beatS: 0.75, cycleS: 1.05, hold: 3, bob: 4, bobS: 1.05, home: 80 },
+  },
+  /**
+   * It is drawn after the grade, or a night bird would be a hole in a night sky: at full night (`emissiveLevel` 1) its
+   * colours are multiplied by `free` in the air — moonlit, one can see and catch it — and by `home` once caught, as dark
+   * as the nest it goes to. The night begins past `from`, the golden hour's level (dawn's is just under it): at that hour
+   * it is not cold but in the low sun's light, `golden`, which is gone by day and by night; `warm` — how
+   * much of it each key of the day has: dawn's sun is the paler one.
+   */
+  night: {
+    free: ['water', 6],
+    home: ['water', 5],
+    golden: ['sky', 7],
+    from: 0.4,
+    warm: { dawn: 0.5, morning: 0.5, day: 1, golden: 1, dusk: 1, night: 1 },
+  },
+  /** What a finger hits (CSS px): a guest's target is at least this wide and high. */
+  tapCss: 44,
+} as const;
+/**
+ * The sign over a visitor's head: `lift` px over his feet (`seated`: when he sits), up and down a px every `bobS` s until
+ * he is tapped; at full night its parchment is multiplied by `night`, or it would glare over the dark yard.
+ */
+export const VISIT_MARK = {
+  lift: 28,
+  seated: 24,
+  bobS: 0.6,
+  figure: { w: 14, h: 28 },
+  night: ['plaster', 2],
+} as const;

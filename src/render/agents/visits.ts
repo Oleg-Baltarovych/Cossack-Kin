@@ -4,8 +4,8 @@
 // (`VISITOR_CLOCK.rebaseMs`: a resumed tab, a loaded save). A frozen clock never re-anchors: `?freeze=<s>` is then the
 // game's frozen time + s, so screenshots step through a visit. Reads only — the game's state is never written.
 // No allocation per frame: the slot's visit is looked up once per slot, the result object is reused.
-import { VISITOR_CLOCK } from '../../content/visitors.ts';
 import { visitOfSlot, visitSlot, type Visit } from '../../core/systems/visitors.ts';
+import { createGameClock } from '../gameClock.ts';
 import type { VisitorFeed } from '../scene.ts';
 import type { VisitNow } from './sim.ts';
 
@@ -15,7 +15,7 @@ export interface VisitClock {
 }
 
 export function createVisitClock(frozen: boolean): VisitClock {
-  let anchor: { feed: VisitorFeed; ms: number; seconds: number } | null = null;
+  const clock = createGameClock(frozen);
   let slot = NaN;
   let seed = NaN;
   let visit: Visit | null = null;
@@ -28,16 +28,7 @@ export function createVisitClock(frozen: boolean): VisitClock {
   return {
     at: (feed, seconds) => {
       if (!feed) return null;
-      // A new game (another feed) anchors anew; a frozen clock anchors at animation time 0.
-      if (anchor?.feed !== feed) anchor = { feed, ms: feed.gameMs(), seconds: frozen ? 0 : seconds };
-      let t = anchor.ms + (seconds - anchor.seconds) * 1000;
-      if (!frozen) {
-        const game = feed.gameMs();
-        if (Math.abs(t - game) > VISITOR_CLOCK.rebaseMs) {
-          anchor = { feed, ms: game, seconds };
-          t = game;
-        }
-      }
+      const t = clock(feed, seconds);
       const s = visitSlot(t);
       if (s !== slot || feed.seed !== seed) {
         slot = s;

@@ -32,6 +32,7 @@ vi.mock('../../../src/render/index.ts', () => ({
     const w: Started = { land: game.getState().village.id, game, taps: 0, destroyed: false };
     worlds.push(w);
     const off = (): (() => void) => () => undefined;
+    const noGuests = { bird: null, visitor: null };
     return Promise.resolve({
       land: w.land,
       destroy: () => {
@@ -47,6 +48,7 @@ vi.mock('../../../src/render/index.ts', () => ({
       reveal: () => undefined,
       mark: () => undefined,
       buildingOnScreen: () => null,
+      guests: { now: () => noGuests, onChange: off, onTap: off, at: () => null },
     });
   },
 }));

@@ -1,0 +1,59 @@
+{
+  "ui.guests.stork": "Лелека на щастя: {granted}",
+  "ui.guests.magpie": "Сорока на хвості принесла: {granted}",
+  "ui.guests.income": {
+    "one": "Дохід за {count} секунду",
+    "few": "Дохід за {count} секунди",
+    "many": "Дохід за {count} секунд",
+    "other": "Дохід за {count} секунди"
+  },
+  "ui.guests.more": "І ще: {granted}",
+  "ui.guests.moreIncome": {
+    "one": "Разом дохід за {count} хвилину",
+    "few": "Разом дохід за {count} хвилини",
+    "many": "Разом дохід за {count} хвилин",
+    "other": "Разом дохід за {count} хвилини"
+  },
+  "ui.guests.adIncome": "{count} хв",
+  "ui.guests.adIncome.instant": {
+    "one": "Забрати дохід за {count} хвилину",
+    "few": "Забрати дохід за {count} хвилини",
+    "many": "Забрати дохід за {count} хвилин",
+    "other": "Забрати дохід за {count} хвилини"
+  },
+  "ui.guests.adIncome.what": {
+    "one": "дохід за {count} хвилину",
+    "few": "дохід за {count} хвилини",
+    "many": "дохід за {count} хвилин",
+    "other": "дохід за {count} хвилини"
+  },
+  "ui.guests.left": "Ще {time}",
+  "ui.guests.adLonger": "Вдвічі довше",
+  "ui.guests.adLonger.instant": "Подовжити вдвічі",
+  "ui.guests.adLonger.what": "бонус триватиме ще {time}",
+  "ui.guests.idle": "Зараз діє більший бонус — цей нічого не додає",
+  "ui.guests.heard": "Бонус цього візиту вже отримано",
+  "ui.guests.offer": "Є пропозиція: {offer}",
+  "ui.guests.close": "Закрити",
+  "ui.guests.region": "Гості хутора",
+  "ui.guests.seen.stork": "Над хутором летить лелека",
+  "ui.guests.seen.magpie": "Над хутором летить сорока",
+  "ui.guests.catch.stork": "Зловити лелеку",
+  "ui.guests.catch.magpie": "Зловити сороку",
+  "ui.guests.seen.kobzar": "На хутір завітав кобзар",
+  "ui.guests.seen.lirnyk": "На хутір завітав лірник",
+  "ui.guests.seen.chumak": "На хутір завітав чумак",
+  "ui.guests.seen.korobeinyk": "На хутір завітав коробейник",
+  "ui.guests.seen.hanchar": "На хутір завітав гончар",
+  "ui.guests.greet.kobzar": "Привітати кобзаря",
+  "ui.guests.greet.lirnyk": "Привітати лірника",
+  "ui.guests.greet.chumak": "Привітати чумака",
+  "ui.guests.greet.korobeinyk": "Привітати коробейника",
+  "ui.guests.greet.hanchar": "Привітати гончаря",
+  "ui.guests.deal": "Товар дня: дохід +{value} %",
+  "visitor.kobzar.buff": "Кобзар співає думу: слава +{value} %",
+  "visitor.lirnyk.buff": "Лірник грає: ціна культури -{value} %",
+  "visitor.chumak.buff": "Чумак привіз сіль: {minutes} хв доходу",
+  "visitor.korobeinyk.buff": "Коробейник торгує: найдешевша будівля дешевша на {value} %",
+  "visitor.hanchar.buff": "Гончар на ярмарку: дохід +{value} %"
+}

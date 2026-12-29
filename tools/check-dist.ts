@@ -2,7 +2,8 @@
 // eval/Function, source maps and dev/test-only atlases must not reach `dist/`; dist/index.html must carry the
 // strict CSP; the start chunks (entry + modulepreloads) stay within 491 000 B (M2-04: the Pixi world is a lazy chunk;
 // M4.5 AC 7 ceiling) and are one entry chunk + one stylesheet (M5-02 `checkStartShape`); the save chunks exist once each
-// and the gate stays within its own ceiling (ADR 023 `checkSaveChunks`); no Capacitor or AdMob code in the start
+// and the gate stays within its own ceiling (ADR 023 `checkSaveChunks`), and nothing a fresh boot fetches imports them
+// (`checkBootGraph`); no Capacitor or AdMob code in the start
 // chunks (ADR 021 `nativeInStart`); no Web Audio in them and one `audio` chunk within its ceiling (ADR 025
 // `audioInStart`, `checkAudioChunk`, song chunks `checkSongChunks`).
 // Every .js/.css/.html file under dist/ is scanned, lazy chunks included. Run after `pnpm build`: `pnpm check:dist`.
@@ -14,6 +15,7 @@ import {
   checkAudioChunk,
   checkSongChunks,
   checkAtlasIndex,
+  checkBootGraph,
   checkEntryChunks,
   checkIndexHtml,
   checkSaveChunks,
@@ -99,6 +101,9 @@ const required: readonly (readonly [string, (text: string) => string[]])[] = [
         ...checkIndexHtml(html),
         ...checkEntryChunks(html, sizeInDist, PROD_START_CEILING_BYTES),
         ...checkStartShape(html, { debug: false }),
+        ...checkBootGraph(html, assets, (p) =>
+          sizeInDist(p) === undefined ? undefined : readFileSync(join(DIST, p), 'utf8'),
+        ),
         ...entryScripts(html).flatMap((p) =>
           sizeInDist(p) === undefined
             ? []

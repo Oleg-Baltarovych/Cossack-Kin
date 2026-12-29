@@ -2,36 +2,47 @@
 // placements read it (`ui/adPlace.ts`, lazy). Start code holds only the context and the one lazy chunk of the two
 // start-side places (the return window's «▶ ×2» and the fair row): the offers (`core/systems/ads.ts`), the service's
 // readiness and the buttons are lazy. A unit test without the context has no ads (every placement hidden).
-import { createContext, createElement, useEffect, useState, type ReactElement } from 'react';
+import { createContext, createElement, useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import type { AdsService } from '../platform/ads.ts';
-import { LazySlot, retryable } from './components/LazySlot.tsx';
+import { retryable, type Retryable } from './components/LazySlot.tsx';
 import type { AdPlacesProps } from './components/AdButton.tsx';
+import type { GuestPlacesProps } from './components/Guests.tsx';
 
 export const AdsContext = createContext<AdsService | null>(null);
 
 /** The start-side places' chunk (`AdPlaces` in `AdButton.tsx`): the return window and the fair row. */
-export const AD_PLACES = retryable<AdPlacesProps>(() =>
+const AD_PLACES = retryable<AdPlacesProps>(() =>
   import('./components/AdButton.tsx').then((m) => ({ default: m.AdPlaces })),
 );
 
+/** The guests of the world and «Товар дня» (M6-15, `GuestPlaces` in `Guests.tsx`): of its own, with no ads in it. */
+const GUEST_PLACES = retryable<GuestPlacesProps>(() =>
+  import('./components/Guests.tsx').then((m) => ({ default: m.GuestPlaces })),
+);
+
 /**
- * True once the places' chunk is here (fetched by the first host that mounts: the slot then renders at once, never a
- * loading line in a window's buttons — the «▶» comes a moment after the window, Q18). The chunk decides what shows:
- * nothing without ads or «Без реклами».
+ * A place in the page of something lazy: nothing until its chunk is here (fetched by the first host that mounts), then
+ * the component at once, never a loading line in a window's buttons — the «▶» comes a moment after the window, Q18. The
+ * chunk decides what shows. One that did not come is asked for again with the host's next render (a tap on a building, a
+ * window, a purchase).
  */
-function usePlacesReady(): boolean {
-  const [, loaded] = useState(0);
-  const ready = AD_PLACES.loaded() !== null;
-  useEffect(() => {
-    if (!ready)
-      void AD_PLACES.preload().then(() => {
-        loaded((n) => n + 1);
-      });
-  }, [ready]);
-  return ready;
+export function PlaceSlot<P extends object>({
+  of,
+  props,
+}: {
+  readonly of: Retryable<P>;
+  readonly props: P;
+}): ReactElement | null {
+  const Place = useSyncExternalStore(of.onLoad, of.loaded);
+  // Loaded, it asks for nothing (`preload`).
+  useEffect(() => void of.preload());
+  return Place && createElement(Place, props);
 }
 
-/** A start-side place (the return window's «▶ ×2», the fair row's line): nothing until its chunk is here. */
-export function AdSlot(props: AdPlacesProps): ReactElement | null {
-  return usePlacesReady() ? createElement(LazySlot<AdPlacesProps>, { of: AD_PLACES, props }) : null;
-}
+/** A start-side ad place (the return window's «▶ ×2», the fair row's line). */
+export const AdSlot = (props: AdPlacesProps): ReactElement =>
+  createElement(PlaceSlot<AdPlacesProps>, { of: AD_PLACES, props });
+
+/** The world's guests, or a row's «Товар дня». */
+export const GuestSlot = (props: GuestPlacesProps): ReactElement =>
+  createElement(PlaceSlot<GuestPlacesProps>, { of: GUEST_PLACES, props });

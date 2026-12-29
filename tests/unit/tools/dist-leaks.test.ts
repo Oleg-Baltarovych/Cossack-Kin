@@ -4,6 +4,10 @@ import { POLICY_PLACEHOLDER_MARKER, PRIVACY_POLICY_URL } from '../../../src/cont
 import { PROD_CSP } from '../../../tools/lib/csp.ts';
 import {
   checkAtlasIndex,
+  BOOT_CHUNKS,
+  bootReach,
+  checkBootGraph,
+  staticImports,
   checkEntryChunks,
   checkSaveChunks,
   audioInStart,
@@ -16,6 +20,7 @@ import {
   TEST_ADS_MARKER,
   POLICY_TODO_MARKER,
   SAVE_GATE_CEILING_BYTES,
+  SHARED_CHUNK_CEILING_BYTES,
   checkStartShape,
   PROD_START_CEILING_BYTES,
   checkIndexHtml,
@@ -277,7 +282,13 @@ describe('start shape (M5-02: one start chunk, one sheet)', () => {
 });
 
 describe('save chunks (ADR 023: the gate is budgeted, both have fixed names)', () => {
-  const files = ['assets/index-a1.js', 'assets/save-gate-b2.js', 'assets/save-migrations-c3.js', 'assets/x-d4.js'];
+  const files = [
+    'assets/index-a1.js',
+    'assets/save-gate-b2.js',
+    'assets/save-migrations-c3.js',
+    'assets/shared-d4.js',
+    'assets/x-e5.js',
+  ];
   const sized = (gate: number) => (path: string) => (path.includes('save-gate') ? gate : 1000);
 
   it('one gate chunk within its ceiling and one migrations chunk pass', () => {
@@ -290,13 +301,79 @@ describe('save chunks (ADR 023: the gate is budgeted, both have fixed names)', (
     ]);
   });
 
+  it('what the gate shares has a ceiling of its own', () => {
+    const shared = (size: number) => (path: string) => (path.includes('shared') ? size : 1);
+    expect(checkSaveChunks(files, shared(SHARED_CHUNK_CEILING_BYTES))).toEqual([]);
+    expect(checkSaveChunks(files, shared(SHARED_CHUNK_CEILING_BYTES + 1))).toHaveLength(1);
+  });
+
   it('a missing or doubled chunk fails (the groups in vite.config were lost)', () => {
     expect(checkSaveChunks(['assets/index-a1.js', 'assets/save-gate-b2.js'], sized(1))).toEqual([
       'expected 1 save-migrations chunk, found 0 (vite.config SAVE_MIGRATIONS_CHUNK)',
+      'expected 1 shared chunk, found 0 (vite.config SHARED_CHUNK)',
     ]);
     expect(checkSaveChunks([...files, 'assets/save-gate-e5.js'], sized(1))).toEqual([
       'expected 1 save-gate chunk, found 2 (vite.config SAVE_GATE_CHUNK)',
     ]);
+  });
+});
+
+describe('checkBootGraph (ADR 023, M6-15)', () => {
+  const html = '<script type="module" src="/assets/index-a1.js"></script>';
+  /** A dist where every boot chunk stands, and the given scripts. */
+  const dist = (over: Readonly<Record<string, string>> = {}) => {
+    const code: Record<string, string> = { 'assets/index-a1.js': 'import"./rolldown-runtime-r.js";start()' };
+    for (const name of BOOT_CHUNKS) code[`assets/${name}-x1.js`] = 'import{t as e}from"./index-a1.js";e()';
+    Object.assign(code, over);
+    return checkBootGraph(html, Object.keys(code), (p) => code[p]);
+  };
+
+  it('a boot that reaches no save chunk passes; an import() of one is no boot fetch', () => {
+    expect(dist({ 'assets/index-a1.js': 'e(()=>import("./save-gate-b2.js"))' })).toEqual([]);
+  });
+
+  it('a save chunk behind a chunk fetched at boot fails, with the way there', () => {
+    const problems = dist({
+      'assets/Raids-x1.js': 'import{t}from"./index-a1.js";import{n as r}from"./ads-c3.js";r()',
+      'assets/ads-c3.js': 'import"./index-a1.js";import{a as o}from"./save-gate-b2.js";o()',
+    });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('assets/Raids-x1.js → assets/ads-c3.js → assets/save-gate-b2.js');
+    expect(dist({ 'assets/index-a1.js': 'import"./save-migrations-d4.js";' })).toHaveLength(1);
+  });
+
+  it('chunks that import each other end; a boot chunk that is gone is said', () => {
+    expect(
+      dist({ 'assets/Guests-x1.js': 'import"./render-x1.js"', 'assets/render-x1.js': 'import"./Guests-x1.js"' }),
+    ).toEqual([]);
+    expect(checkBootGraph(html, ['assets/index-a1.js'], () => '')).toHaveLength(BOOT_CHUNKS.length);
+  });
+
+  it('every chunk of a boot chunk’s name is walked, not the first alone', () => {
+    const problems = dist({ 'assets/Raids-x2.js': 'import"./save-gate-b2.js";' });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('assets/Raids-x2.js → assets/save-gate-b2.js');
+  });
+
+  it('bootReach: what a fresh boot may fetch — the entry, the boot chunks and all they import', () => {
+    const code: Record<string, string> = {
+      'assets/index-a1.js': 'import"./rolldown-runtime-r.js";e(()=>import("./late-l1.js"))',
+      'assets/render-x1.js': 'import"./pixi-p1.js";',
+    };
+    const { trails, missing } = bootReach(html, Object.keys(code), (p) => code[p]);
+    expect([...trails.keys()].sort()).toEqual([
+      'assets/index-a1.js',
+      'assets/pixi-p1.js',
+      'assets/render-x1.js',
+      'assets/rolldown-runtime-r.js',
+    ]);
+    expect(missing).toEqual(BOOT_CHUNKS.filter((n) => n !== 'render'));
+  });
+
+  it('it reads every static form the bundler writes', () => {
+    expect(
+      staticImports('import{a as b}from"./x-1.js";import"./y-2.js";export{c}from"./z-3.js";import(`./lazy-4.js`)'),
+    ).toEqual(['assets/x-1.js', 'assets/y-2.js', 'assets/z-3.js']);
   });
 });
 

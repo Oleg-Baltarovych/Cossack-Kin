@@ -135,11 +135,13 @@ export const PROD_START_CEILING_BYTES = 491_000;
 
 /**
  * ADR 023: the `save-gate` chunk (decode, slot choice, the gate) loads on every start with a save, so it has a budget of
- * its own: measured at the split (22 817 B, M8-04) + 2 KB; save v9 (M6-06, ADR 026) re-measured it at 29 059 B (the
- * achievement ids, the visitor buffs, the stork slot) + 1.5 KB. The migrations chunk has none (it loads once per
- * version).
+ * its own: measured + 2 KB (22 540 B, M6-15: what it shares with the world and the ads went to `shared`, which a fresh
+ * boot fetches anyway). The migrations chunk has none (it loads once per version).
  */
-export const SAVE_GATE_CEILING_BYTES = 30_559;
+export const SAVE_GATE_CEILING_BYTES = 24_540;
+
+/** ADR 023, the same rule: `shared` (vite.config `SHARED_CHUNK`) loads on every boot; measured 9 824 B (M6-15) + 2 KB. */
+export const SHARED_CHUNK_CEILING_BYTES = 11_824;
 
 /**
  * ADR 021, 027 / M8-07, M8-11, M6-12: Capacitor, the AdMob and notification plugins and Play Billing are lazy chunks — never start code. Strings
@@ -249,14 +251,17 @@ export function checkSongChunks(files: readonly string[], sizeOf: (path: string)
 }
 
 const SAVE_CHUNKS = [
-  ['save-gate', 'SAVE_GATE_CHUNK'],
-  ['save-migrations', 'SAVE_MIGRATIONS_CHUNK'],
+  ['save-gate', 'SAVE_GATE_CHUNK', SAVE_GATE_CEILING_BYTES],
+  ['save-migrations', 'SAVE_MIGRATIONS_CHUNK', Infinity],
 ] as const;
 
-/** The two save chunks among dist-relative `files`: exactly one each, the gate within its ceiling. */
+/** The two save chunks and what the gate shares, among dist-relative `files`: exactly one each, within its ceiling. */
 export function checkSaveChunks(files: readonly string[], sizeOf: (path: string) => number | undefined): string[] {
   const problems: string[] = [];
-  for (const [name, group] of SAVE_CHUNKS) {
+  for (const [name, group, ceiling] of [
+    ...SAVE_CHUNKS,
+    ['shared', 'SHARED_CHUNK', SHARED_CHUNK_CEILING_BYTES] as const,
+  ]) {
     const found = files.filter((p) => new RegExp(`^assets/${name}-[\\w-]+\\.js$`).test(p));
     const [path] = found;
     if (found.length !== 1 || path === undefined) {
@@ -264,10 +269,74 @@ export function checkSaveChunks(files: readonly string[], sizeOf: (path: string)
       continue;
     }
     const size = sizeOf(path);
-    if (name === 'save-gate' && size !== undefined && size > SAVE_GATE_CEILING_BYTES)
-      problems.push(`save-gate chunk ${path} is ${String(size)} bytes > ${String(SAVE_GATE_CEILING_BYTES)} (ADR 023)`);
+    if (size !== undefined && size > ceiling)
+      problems.push(`${name} chunk ${path} is ${String(size)} bytes > ${String(ceiling)} (ADR 023)`);
   }
   return problems;
+}
+
+/**
+ * The lazy chunks a fresh game fetches by itself, without a tap (`index.html` lists only the start scripts): the world,
+ * its guests (M6-15), the HUD's fitting, the raid UI preloaded once the world is up (`preloadRaidUi`), the
+ * notifier (native and debug builds). Another chunk fetched so goes in here: startup.spec fails on one that is not.
+ */
+export const BOOT_CHUNKS = ['render', 'Guests', 'hudFit', 'Raids', 'RaidChest', 'notifier'] as const;
+
+/** The chunks a built script imports statically (`import … from`, `export … from`, bare), dist-relative. */
+export function staticImports(code: string): string[] {
+  return [...code.matchAll(/(?:\bfrom|\bimport)\s*(["'`])\.\/([\w.-]+\.js)\1/g)].map((m) => `assets/${m[2] ?? ''}`);
+}
+
+export interface BootReach {
+  /** What a fresh boot may fetch, dist-relative, and the way to it. */
+  readonly trails: ReadonlyMap<string, string>;
+  /** The names of BOOT_CHUNKS with no chunk. */
+  readonly missing: readonly string[];
+}
+
+/** The start scripts, every chunk of a BOOT_CHUNKS name and all that these import statically. */
+export function bootReach(
+  html: string,
+  files: readonly string[],
+  read: (path: string) => string | undefined,
+): BootReach {
+  const missing: string[] = [];
+  const queue: (readonly [path: string, trail: string])[] = entryScripts(html).map((p) => [p, p]);
+  for (const name of BOOT_CHUNKS) {
+    const found = files.filter((p) => new RegExp(`^assets/${name}-[\\w-]+\\.js$`).test(p));
+    if (found.length === 0) missing.push(name);
+    for (const path of found) queue.push([path, path]);
+  }
+  const trails = new Map<string, string>();
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    const [path, trail] = next;
+    if (trails.has(path)) continue;
+    trails.set(path, trail);
+    for (const to of staticImports(read(path) ?? '')) queue.push([to, `${trail} → ${to}`]);
+  }
+  return { trails, missing };
+}
+
+/**
+ * ADR 023: a fresh game reads no save, so nothing its boot fetches may reach a save chunk through static imports. The
+ * test build cannot show it: its debug chunk takes the shared content first (vite.config `DEBUG_CHUNK`); that a boot
+ * fetches nothing else, startup.spec pins there.
+ */
+export function checkBootGraph(
+  html: string,
+  files: readonly string[],
+  read: (path: string) => string | undefined,
+): string[] {
+  const { trails, missing } = bootReach(html, files, read);
+  return [
+    ...missing.map((name) => `no chunk ${name} (BOOT_CHUNKS): renamed, or no longer fetched at boot`),
+    ...[...trails]
+      .filter(([path]) => SAVE_CHUNKS.some(([name]) => path.startsWith(`assets/${name}-`)))
+      .map(
+        ([, trail]) =>
+          `a fresh boot fetches ${trail} (ADR 023: keep what they share out of the save chunks, vite.config)`,
+      ),
+  ];
 }
 
 const attr = (tag: string, name: string): string | undefined =>

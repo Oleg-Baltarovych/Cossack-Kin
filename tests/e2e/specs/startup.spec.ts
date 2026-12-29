@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import type { Route } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import {
+  BOOT_CHUNKS,
+  bootReach,
   checkStartShape,
   entryScripts,
   PROD_START_CEILING_BYTES,
@@ -100,6 +102,12 @@ test.describe('M2-04 start chunk', () => {
 
 /** The two lazy save chunks (ADR 023, vite.config `SAVE_GATE_CHUNK`/`SAVE_MIGRATIONS_CHUNK`) by their fixed names. */
 const SAVE_CHUNK = /^assets\/(save-gate|save-migrations)-[\w-]+\.js$/;
+/** What a fresh boot fetches beside BOOT_CHUNKS and what they import. */
+const BOOT_ALLOWED: readonly (readonly [RegExp, why: string])[] = [
+  [DEBUG_CHUNK, 'the test build alone has it'],
+  [/^assets\/analytics-/, 'the mock tracker of the debug handle (ui/debug/gameDebug.ts): not in a production boot'],
+  [/^assets\/(WebGLRenderer|WebGPURenderer|browserAll)-/, 'Pixi’s own import(): its code alone, none of ours in it'],
+];
 const fixture = (name: string): string => readFileSync(`tests/fixtures/saves/${name}.json`, 'utf8').trim();
 
 test.describe('ADR 023 save chunks', () => {
@@ -126,6 +134,29 @@ test.describe('ADR 023 save chunks', () => {
       expect(fetched.sort()).toEqual([...expected]);
     });
   }
+
+  test('all that a fresh boot fetches is known to check:dist (BOOT_CHUNKS), so it cannot miss a way to a save chunk', async ({
+    page,
+  }) => {
+    const code = new Map<string, Promise<string>>();
+    page.on('response', (response) => {
+      const path = new URL(response.url()).pathname.replace(/^\/+/, '');
+      if (path.endsWith('.js')) code.set(path, response.text());
+    });
+    await page.goto('/?seed=1&ui=1&still&guests=on&notify=ask&ads=ready');
+    await waitReady(page);
+    // The raid UI comes a while after the world (`RAID_UI_PRELOAD`): the last of the boot's own.
+    const named = (name: string) => [...code.keys()].some((p) => p.startsWith(`assets/${name}-`));
+    await expect.poll(() => BOOT_CHUNKS.filter((name) => !named(name))).toEqual([]);
+    await page.waitForLoadState('networkidle');
+
+    const read = new Map<string, string>();
+    for (const [path, text] of code) read.set(path, await text);
+    const html = await (await page.request.get('/')).text();
+    const { trails } = bootReach(html, [...read.keys()], (path) => read.get(path));
+    const strangers = [...read.keys()].filter((p) => !trails.has(p) && !BOOT_ALLOWED.some(([re]) => re.test(p)));
+    expect(strangers, 'fetched at boot, not in BOOT_CHUNKS (tools/lib/dist-leaks.ts)').toEqual([]);
+  });
 
   test('the gate chunk fails to load with a save in a slot: the retry screen, no game, the slot untouched', async ({
     page,

@@ -23,6 +23,7 @@ import { SHAKE } from '../content/juice.ts';
 import { heroesSceneView } from '../core/culture-selectors.ts';
 import type { GameEvent } from '../core/events.ts';
 import { raidSceneView } from '../core/raid-selectors.ts';
+import { dealBuildingAt } from '../core/modifiers.ts';
 import { plotVariants, populationView, visualTiers, type PlotVariants, type VisualTiers } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
@@ -36,7 +37,7 @@ import type { HeroesScene, HeroScene, SquadScene } from './agents/sim.ts';
 import type { WorldApp, WorldTap } from './App.ts';
 import { WIND_STRENGTH } from './atmosphere/config.ts';
 import type { WeatherScene } from './atmosphere/weather.ts';
-import type { NetLook, SceneState, VisitorFeed } from './scene.ts';
+import type { GuestFeed, NetLook, SceneState, VisitorFeed } from './scene.ts';
 
 /** The big events that shake the camera (content SHAKE, M2-26); typed here so a renamed event fails to compile. */
 const SHAKING: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(SHAKE.events);
@@ -83,6 +84,7 @@ export function sceneOf(
     cartPeriodS: people.cartPeriodS,
     fair: fairRunning(state),
     worn: wornCosmetics(state),
+    deal: dealBuildingAt(state, state.time.lastSeen),
   };
 }
 
@@ -163,19 +165,39 @@ export function connectWorld(
   visitorsOf: VisitorsOf = gameSeed,
 ): () => void {
   // The visitors' timetable (M2-21): the seed is fixed for a game; time is read from the state each frame by render.
-  const seed = visitorsOf(game.getState());
-  const visitors: VisitorFeed | null = seed === null ? null : { seed, gameMs: () => game.getState().time.lastSeen };
+  const visitorFeed = (): VisitorFeed | null => {
+    const seed = visitorsOf(game.getState());
+    return seed === null ? null : { seed, gameMs: () => game.getState().time.lastSeen };
+  };
+  let visitors = visitorFeed();
   let raids = squadsOf(game.getState(), null, []);
   let heroes = heroesOf(game.getState(), null, []);
   const gameMs = (): number => game.getState().time.lastSeen;
-  let scene: SceneState = { ...sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes), gameMs };
+  // The bird and the visitor one can tap (M6-15); a land on view is only looked at.
+  const guestFeed = (): GuestFeed | null =>
+    game.view
+      ? null
+      : {
+          get seed() {
+            return game.getState().seed;
+          },
+          gameMs,
+          caught: () => game.getState().stork.slot,
+          tapped: () => game.getState().visitors.slot,
+        };
+  let guests = guestFeed();
+  const look = (): SceneState => {
+    const s = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
+    return { ...s, gameMs, guests, ...(game.view ? { deal: null } : {}) };
+  };
+  let scene = look();
   world.setScene(scene);
   // M5-14: once the game is in another land (`Resettled`, an import) this world only waits to be replaced by the UI —
   // it never shows the new land's tiers on its own plots.
   const moved = (): boolean => game.getState().village.id !== world.land;
   const refresh = (): void => {
     if (moved()) return;
-    const next: SceneState = { ...sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes), gameMs };
+    const next = look();
     // A new object only when something shows differently: the layers compare nothing, they just read it.
     if (
       next.wind === scene.wind &&
@@ -186,6 +208,8 @@ export function connectWorld(
       next.heroes === scene.heroes &&
       next.water === scene.water &&
       next.fair === scene.fair &&
+      next.deal === scene.deal &&
+      next.guests === scene.guests &&
       sameWeather(next.weather, scene.weather) &&
       sameList(next.worn, scene.worn) &&
       sameList(next.nets, scene.nets) &&
@@ -236,17 +260,28 @@ export function connectWorld(
     if (moved()) return;
     const nextRaids = squadsOf(game.getState(), raids, events);
     const nextHeroes = heroesOf(game.getState(), heroes, events);
-    if (nextRaids === raids && nextHeroes === heroes) return;
+    // Another game (a new one, an import): its own visits, and the guests of the last one are forgotten (M6-15).
+    const replaced = guests !== null && events.some((e) => e.type === 'StateReplaced');
+    if (replaced) {
+      visitors = visitorFeed();
+      guests = guestFeed();
+    }
+    if (nextRaids === raids && nextHeroes === heroes && !replaced) return;
     raids = nextRaids;
     heroes = nextHeroes;
     refresh();
   });
   // The sky follows the clock, not only events: a season turns without one (a local midnight, a new time zone), and a
-  // land on view hears none. Two hashes a change of the state.
+  // land on view hears none. The deal of the day turns with the date too (M6-15). A few hashes a change of the state.
   const offState = game.subscribe(() => {
-    const { seed, time, settings } = game.getState();
+    const state = game.getState();
+    const { seed, time, settings } = state;
     const now = scene.weather;
-    if (seasonAt(time.lastSeen, settings.tzOffsetMin) !== now?.season || weatherAt(seed, time.lastSeen) !== now.weather)
+    if (
+      seasonAt(time.lastSeen, settings.tzOffsetMin) !== now?.season ||
+      weatherAt(seed, time.lastSeen) !== now.weather ||
+      (guests && dealBuildingAt(state, time.lastSeen) !== scene.deal)
+    )
       refresh();
   });
   return () => {

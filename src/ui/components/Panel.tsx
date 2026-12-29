@@ -138,6 +138,8 @@ export interface PanelProps {
   readonly onChooseRaid?: ((slot: number) => void) | undefined;
   /** A target to light from outside the sheet (a new object per request, M4-16). */
   readonly lead?: Lead | null;
+  /** The sheet went up to the HUD, or came down from it (stable). */
+  readonly onFull?: ((full: boolean) => void) | undefined;
 }
 
 /**
@@ -482,6 +484,7 @@ export function Panel({
   initial = 'half',
   onChooseRaid,
   lead = null,
+  onFull,
 }: PanelProps) {
   const [tab, setTab] = useState<Tab>('farm');
   // Land 2's nets (M5-17): the «Сіті» block over the farm list, only in a land of the nets.
@@ -655,6 +658,9 @@ export function Panel({
       window.removeEventListener('keydown', onKey);
     };
   }, [sheet]);
+
+  const full = sheet === 'full';
+  useEffect(() => onFull?.(full), [onFull, full]);
 
   // The world outlines the current row's building while the sheet shows it (M2-29).
   const selected = sheet === 'collapsed' ? null : buildingOf(current);

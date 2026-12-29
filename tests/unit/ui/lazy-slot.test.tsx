@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
+import { PlaceSlot } from '../../../src/ui/adsHost.ts';
 import { LazySlot, retryable } from '../../../src/ui/components/LazySlot.tsx';
 import { FROZEN_NOW } from '../../../src/ui/debug/gameDebug.ts';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
@@ -68,5 +69,27 @@ describe('LazySlot (M4-13)', () => {
     expect(await screen.findByText('готово')).toBeDefined();
     expect(load).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('PlaceSlot (M6-15): a place in the page of something lazy', () => {
+  it('nothing, then the component; a chunk that did not come is asked for with the next render, for every host', async () => {
+    const load = vi
+      .fn<() => Promise<{ default: typeof Loaded }>>()
+      .mockRejectedValueOnce(new Error('chunk gone'))
+      .mockResolvedValue({ default: Loaded });
+    const of = retryable(load);
+    const one = render(<PlaceSlot of={of} props={{ word: 'раз' }} />);
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+    expect(one.container.textContent).toBe('');
+    const two = render(<PlaceSlot of={of} props={{ word: 'два' }} />);
+    expect(await screen.findByText('два')).toBeDefined();
+    expect(await screen.findByText('раз')).toBeDefined();
+    // Here, it is asked for no more.
+    const asked = load.mock.calls.length;
+    two.rerender(<PlaceSlot of={of} props={{ word: 'три' }} />);
+    expect(load).toHaveBeenCalledTimes(asked);
   });
 });

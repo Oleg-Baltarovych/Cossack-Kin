@@ -134,10 +134,5 @@
   "holiday.koliada.name": "Koliada",
   "holiday.easter.name": "Easter",
   "holiday.kupala.name": "Kupala Night",
-  "holiday.pokrova.name": "Pokrova",
-  "visitor.kobzar.buff": "The kobzar sings a duma: glory +{value}%",
-  "visitor.lirnyk.buff": "The lirnyk plays: culture costs −{value}%",
-  "visitor.chumak.buff": "The chumak brought salt: {minutes} min of income",
-  "visitor.korobeinyk.buff": "The pedlar trades: cheapest building −{value}%",
-  "visitor.hanchar.buff": "The potter at the fair: income +{value}%"
+  "holiday.pokrova.name": "Pokrova"
 }

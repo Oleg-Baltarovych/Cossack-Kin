@@ -13,7 +13,7 @@ import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import type { Big } from '../../core/big.ts';
 import type { UiIconId } from '../icons.ts';
-import { AdSlot } from '../adsHost.ts';
+import { AdSlot, GuestSlot } from '../adsHost.ts';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import { ShortBy } from './ShortBy.tsx';
@@ -273,7 +273,13 @@ export const FarmRow = memo(function FarmRow({
         </>
       }
       // The fair day's line (M8-08): a lazy slot in the built fair's row; it shows while the fair runs or one can start.
-      extra={fair && v.level > 0 ? <AdSlot place="fair" /> : null}
+      // «Товар дня» (M6-15): a lazy slot too; it shows in the day's row alone.
+      extra={
+        <>
+          <GuestSlot place="deal" id={id} />
+          {fair && v.level > 0 && <AdSlot place="fair" />}
+        </>
+      }
       note={blockText(text, v.blocked)}
       icon={short ? 'ducat' : undefined}
       live={short && nearest ? { price: v.price, currency: 'ducats' } : undefined}

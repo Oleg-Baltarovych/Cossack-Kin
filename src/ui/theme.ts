@@ -25,7 +25,7 @@ type Ramp = keyof typeof master.ramps;
 /**
  * Colour roles (ADR 014, plan M4-16a): role → [ramp, index]. Surfaces: `frame` (HUD, the sheet, windows' plaques),
  * `panel` (boards over the list, a window's body, the tab bar), `card` (sunken), `control` (raised), `disabled` (flat).
- * Accents: crimson = selection and culture, gold = buy or claim now and nothing else, ochre = headings and levels,
+ * Accents: crimson = selection and culture, gold = buy or claim now and nothing else (but the small `pennant`), ochre = headings and levels,
  * green = a gain (the delta only), `short` + an icon = a shortage. Text tiers: name > body > desc > meta.
  * Contrast (WCAG AA, ≥ 4.5:1) is measured on the surface each tier sits on: `meta` passes on wood 0 only (5.8:1;
  * 4.35:1 on wood 1), so meta text on a `panel` takes `desc`; `short` likewise lives on wood 0 (5.3:1).
@@ -98,6 +98,8 @@ export const UI_ROLES = {
   // (5.3:1 on the summary's wood 0 card; crimson 4 is 3.4:1).
   'warn-plaque': ['gold', 3],
   'warn-text': ['crimson', 5],
+  /** «Товар дня»'s mark: the world's own pennant (M6-15). */
+  pennant: ['gold', 3],
   // Volume sliders: a wood 3 fill on an ink 3 track (no gold: nothing to buy).
   'slider-fill': ['wood', 3],
   'slider-track': ['ink', 3],

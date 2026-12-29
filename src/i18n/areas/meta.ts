@@ -1,4 +1,4 @@
-// Meta strings (M6-04; rendered from M6-15): achievement names and lines, holiday banners, visitor buffs — a lazy
+// Meta strings (M6-04): achievement names and lines, holiday banners — a lazy
 // area's own table, out of the start scripts. Every module that renders one of these keys imports this file
 // (`addStrings` at import).
 import { addStrings } from '../index.ts';

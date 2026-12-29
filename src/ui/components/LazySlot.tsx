@@ -24,15 +24,19 @@ export interface Retryable<P extends object> {
   readonly retry: () => void;
   /** The component once an import has resolved (a preload or a slot's own); null before. */
   readonly loaded: () => ComponentType<P> | null;
+  /** Calls `listener` once the component is here; returns the unsubscribe. */
+  readonly onLoad: (listener: () => void) => () => void;
   /** Imports the chunk ahead of its first slot; a failure is left to the slot (its notice and retry). */
   readonly preload: () => Promise<void>;
 }
 
 export function retryable<P extends object>(load: () => Promise<{ default: ComponentType<P> }>): Retryable<P> {
   let done: ComponentType<P> | null = null;
+  const waiting = new Set<() => void>();
   const remember = (): Promise<{ default: ComponentType<P> }> =>
     load().then((m) => {
       done = m.default;
+      for (const l of waiting) l();
       return m;
     });
   let current = lazy(remember);
@@ -42,6 +46,10 @@ export function retryable<P extends object>(load: () => Promise<{ default: Compo
       current = lazy(remember);
     },
     loaded: () => done,
+    onLoad: (l) => {
+      waiting.add(l);
+      return () => waiting.delete(l);
+    },
     preload: () =>
       done !== null
         ? Promise.resolve()

@@ -174,10 +174,5 @@
   "holiday.koliada.name": "Коляда",
   "holiday.easter.name": "Великдень",
   "holiday.kupala.name": "Івана Купала",
-  "holiday.pokrova.name": "Покрова",
-  "visitor.kobzar.buff": "Кобзар співає думу: слава +{value} %",
-  "visitor.lirnyk.buff": "Лірник грає: ціна культури −{value} %",
-  "visitor.chumak.buff": "Чумак привіз сіль: {minutes} хв доходу",
-  "visitor.korobeinyk.buff": "Коробейник торгує: найдешевша будівля −{value} %",
-  "visitor.hanchar.buff": "Гончар на ярмарку: дохід +{value} %"
+  "holiday.pokrova.name": "Покрова"
 }

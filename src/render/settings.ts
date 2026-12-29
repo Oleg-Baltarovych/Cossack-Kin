@@ -58,6 +58,8 @@ export interface RenderSettings {
   readonly noSwatch: boolean;
   /** Dev/test: land 2's water at this level whatever the game's water is (`?water=`, M5-14); `null` = the game's. */
   readonly fixedWater: WaterLevel | null;
+  /** Dev/test (`?guests=off`, the test build's own): no bird, no visitor's sign and no pennant of the deal (M6-15). */
+  readonly guests: boolean;
   /** The world's land when no game is attached (dev/test `?land=`, M5-14); `null` = land 1. A game's own land wins. */
   readonly land: VillageId | null;
 }
@@ -82,5 +84,6 @@ export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
   lightProbe: false,
   noSwatch: false,
   fixedWater: null,
+  guests: true,
   land: null,
 };
