@@ -11,7 +11,7 @@ import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import type { Big } from '../../../src/core/big.ts';
-import { modifierBreakdown, sourcesAmount } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown, sourcesAmount } from '../../../src/core/sources-selectors.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { affordApprox } from '../../../src/core/hint-selectors.ts';
 import { buildingMultOf, collectModifiers, steadyModifiers } from '../../../src/core/modifiers.ts';
@@ -173,10 +173,15 @@ describe('the sources window shows them (SPEC §9.6)', () => {
     const g = modifierBreakdown(p, 'gloryMult');
     expect(g.holiday).toBe(gloryOf('pokrova'));
     expect(g.value).toBe(collectModifiers(p, POKROVA).gloryMult);
-    // «Without these bonuses» keeps the holiday, as it keeps the fair: without × (1 + Σ) = now.
+    // The holiday has its own row (M6-15): without × (1 + Σ) + its gain = now.
     const a = sourcesAmount(p, 'gloryMult');
     if (a.unit !== 'gloryPerSec') throw new Error('glory expected');
-    expect(relDiff(a.without.mul(1 + g.shownTotal / 100), a.now)).toBeLessThan(1e-9);
+    const [row] = a.temporary;
+    expect(a.temporary).toHaveLength(1);
+    expect(row).toMatchObject({ kind: 'holiday', id: 'pokrova', percent: 100, until: Date.UTC(2026, 9, 2) });
+    const steady = a.without.mul(1 + g.shownTotal / 100);
+    expect(relDiff(steady.add(row?.gain ?? 0), a.now)).toBeLessThan(1e-9);
+    expect(relDiff(row?.gain ?? steady.mul(0), steady)).toBeLessThan(1e-9);
   });
 });
 

@@ -13,7 +13,7 @@ import { applyAny } from '../../../src/core/action-groups.ts';
 import type { Action, AdAction } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { Big } from '../../../src/core/big.ts';
-import { modifierBreakdown, sourcesAmount } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown, sourcesAmount } from '../../../src/core/sources-selectors.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { collectModifiers, farmIncomeRate, steadyModifiers } from '../../../src/core/modifiers.ts';
 import { applyOffline, tick } from '../../../src/core/offline.ts';
@@ -664,7 +664,7 @@ describe('the fair day: a breakpoint of advance, outside steadyModifiers (ADR 02
     );
   });
 
-  it('the sources window shows the fair as its own field; without × (1 + Σ) × fair = now', () => {
+  it('the sources window shows the fair as its own field; without × (1 + Σ) + the fair’s row = now (M6-15)', () => {
     const { s, now } = ready();
     const fair = run(s, reward('fair'), now).state;
     const b = modifierBreakdown(fair, 'incomeMult');
@@ -677,7 +677,13 @@ describe('the fair day: a breakpoint of advance, outside steadyModifiers (ADR 02
     expect(rel(amount.now, farmIncomeRate(fair, collectModifiers(fair, now)))).toBeLessThan(1e-12);
     const plain = sourcesAmount(s, 'incomeMult');
     if (plain.unit !== 'ducatsPerSec') throw new Error(plain.unit);
-    expect(rel(amount.without, plain.without.mul(FAIR.incomeMult))).toBeLessThan(1e-12);
+    // «Without these bonuses» is the steady number (M6-15): the fair has its own row, as large as the steady rate.
+    expect(rel(amount.without, plain.without)).toBeLessThan(1e-12);
+    const row = amount.temporary.find((x) => x.kind === 'fair');
+    if (!row) throw new Error('no fair row');
+    expect(row).toMatchObject({ percent: 100, until: fair.boosts.fairUntil, idle: false });
+    expect(rel(row.gain, plain.now)).toBeLessThan(1e-9);
+    expect(plain.temporary.some((x) => x.kind === 'fair')).toBe(false);
   });
 });
 

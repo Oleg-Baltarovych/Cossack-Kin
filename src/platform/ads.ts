@@ -36,9 +36,12 @@ export interface AdsService {
 
 /**
  * `?ads=` (dev/test): `off` — the web production behaviour and the test-build default (baselines stay put); `privacy` —
- * UMP requires the privacy entry (the Settings row shows; its form does nothing).
+ * UMP requires the privacy entry (the Settings row shows; its form does nothing); `dismiss` — an ad that is on screen
+ * for `DISMISS_MS`, then closed before its reward.
  */
-export type AdsMode = 'off' | 'ready' | 'fail' | 'noads' | 'privacy';
+export type AdsMode = 'off' | 'ready' | 'fail' | 'dismiss' | 'noads' | 'privacy';
+
+const DISMISS_MS = 400;
 
 const NO_ADS: AdRights = { noAds: true };
 
@@ -47,10 +50,13 @@ const NO_ADS: AdRights = { noAds: true };
  * scripted modes exist only in dev/test (`__CK_DEBUG__`): a production build is `off` whatever it is given (Q4).
  */
 export function mockAds(mode: AdsMode, cache: () => AdRights): AdsService {
-  const ready = __CK_DEBUG__ && (mode === 'ready' || mode === 'fail');
+  const ready = __CK_DEBUG__ && (mode === 'ready' || mode === 'fail' || mode === 'dismiss');
   return {
     isReady: () => ready,
-    showRewarded: () => Promise.resolve(__CK_DEBUG__ && mode === 'ready' ? 'rewarded' : 'failed'),
+    showRewarded: () =>
+      __CK_DEBUG__ && mode === 'dismiss'
+        ? new Promise((settle) => setTimeout(settle, DISMISS_MS, 'dismissed'))
+        : Promise.resolve(__CK_DEBUG__ && mode === 'ready' ? 'rewarded' : 'failed'),
     rights: __CK_DEBUG__ && mode === 'noads' ? () => NO_ADS : cache,
     refreshConsent: () => undefined,
     privacyOptionsRequired: () => __CK_DEBUG__ && mode === 'privacy',

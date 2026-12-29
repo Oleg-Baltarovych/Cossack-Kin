@@ -26,6 +26,8 @@ const LAZY_REDUCERS = [
   'src/core/systems/meta-actions.ts',
   // M6-09: the news and achievement views, and the pool of news (the start holds only the «Ще» dot, `newsWaiting`).
   'src/core/meta-selectors.ts',
+  // M6-15: the breakdown of a number and the day's bonuses (it left the start module culture-selectors.ts).
+  'src/core/sources-selectors.ts',
   'src/content/news.ts',
   'src/core/systems/season.ts',
   'src/content/season.ts',

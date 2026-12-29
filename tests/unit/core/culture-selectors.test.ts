@@ -17,14 +17,12 @@ import {
   cultureView,
   heroesSceneView,
   heroesView,
-  modifierBreakdown,
-  sourcesAmount,
-  type BreakdownField,
   type CultureNodeView,
   type EffectAmount,
   type EffectPreview,
   type HeroView,
 } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown, sourcesAmount, type BreakdownField } from '../../../src/core/sources-selectors.ts';
 import {
   collectModifiers,
   foldSources,
@@ -544,7 +542,7 @@ describe('heroesSceneView (M4-07): who is present, no numbers', () => {
 describe("sourcesAmount (M4-14 review): the number without the field's sources and with them", () => {
   const FIELDS = ['incomeMult', 'gloryMult', 'powerMult'] as const;
   const asNum = (v: Big | number): number => (typeof v === 'number' ? v : v.toNumber());
-  it('now = the HUD number; without × (1 + Σ shares) = now (the shares add up on the base)', () => {
+  it('now = the HUD number; without × (1 + Σ shares) + Σ temporary gains = now (M6-15)', () => {
     const s = late({
       culture: { 'music.dumy': 2, 'music.maidan': 1, 'music.bandura': 1 },
       heroes: { otaman: 3, kobzar: 2 },
@@ -561,7 +559,8 @@ describe("sourcesAmount (M4-14 review): the number without the field's sources a
       expect(b.sources.length, f).toBeGreaterThan(0);
       expect(asNum(a.now), f).toBe(live[f]);
       const total = b.sources.reduce((sum, x) => sum + x.share, 0);
-      expect(Math.abs(asNum(a.without) * (1 + total) - asNum(a.now)) / asNum(a.now), f).toBeLessThan(1e-9);
+      const day = a.unit === 'power' ? 0 : a.temporary.reduce((sum, x) => sum + x.gain.toNumber(), 0);
+      expect(Math.abs(asNum(a.without) * (1 + total) + day - asNum(a.now)) / asNum(a.now), f).toBeLessThan(1e-9);
       expect(asNum(a.without), f).toBeLessThan(asNum(a.now));
     }
   });

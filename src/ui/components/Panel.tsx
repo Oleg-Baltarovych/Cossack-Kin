@@ -71,7 +71,7 @@ const CULTURE_TAB = retryable<CultureTabProps>(() => import('./Culture.tsx').the
 // «Ще» (UI-11): the menu and each page a chunk of its own (the start chunk must not grow); which page, the «‹ Назад»
 // head and the back-stack entry stay here.
 const MORE_MENU = retryable<MoreMenuProps>(() => import('./MoreMenu.tsx').then((m) => ({ default: m.MoreMenu })));
-// «Завдання», «Календар» and «Крамниця» sit behind one router chunk (M8-08, M8-12 review: one file name in the start's
+// «Завдання», «Календар», «Досягнення» and «Крамниця» sit behind one router chunk (M8-08, M8-12 review: one file name in the start's
 // dependency map; the shop is its own chunk behind it).
 const pysankyPages = () => import('./pysankyPages.ts');
 const QUESTS_PAGE = retryable<QuestsPageProps>(() =>
@@ -87,6 +87,11 @@ const CALENDAR_PAGE = retryable<object>(() =>
     .then((r) => r.loadQuests())
     .then((m) => ({ default: m.CalendarPage })),
 );
+const ACHIEVEMENTS_PAGE = retryable<object>(() =>
+  pysankyPages()
+    .then((r) => r.loadAchievements())
+    .then((m) => ({ default: m.AchievementsPage })),
+);
 const SHOP_PAGE = retryable<object>(() =>
   pysankyPages()
     .then((r) => r.loadShop())
@@ -95,6 +100,7 @@ const SHOP_PAGE = retryable<object>(() =>
 const NO_PROPS = {};
 const PAGE_CHUNKS = {
   calendar: CALENDAR_PAGE,
+  achievements: ACHIEVEMENTS_PAGE,
   shop: SHOP_PAGE,
   treasury: TREASURY_PAGE,
   settings: SETTINGS_PAGE,

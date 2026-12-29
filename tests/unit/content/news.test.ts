@@ -184,10 +184,16 @@ describe('answers: fixed rewards, real choices (Q5)', () => {
 });
 
 describe('news strings (SPEC §11, §16)', () => {
-  it('every item has its title, text and both answers in the lazy news table (uk, en), none in the start table; no other keys', () => {
+  it('every item has its title, text and both answers in the lazy news table (uk, en), none in the start table; no other news keys', () => {
     const keys = list.flatMap((n) => PARTS.map((p) => keyOf(n.id, p)));
     for (const lang of LANGS) {
-      expect(Object.keys(news?.[lang] ?? {}).sort(), lang).toEqual([...keys].sort());
+      expect(
+        Object.keys(news?.[lang] ?? {})
+          // The window's own words (M6-15) are `ui.news.*`.
+          .filter((k) => !k.startsWith('ui.news.'))
+          .sort(),
+        lang,
+      ).toEqual([...keys].sort());
       for (const k of keys) expect(MAIN_TABLES[lang], k).not.toHaveProperty([k]);
     }
   });

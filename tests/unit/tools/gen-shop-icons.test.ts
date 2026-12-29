@@ -58,7 +58,7 @@ describe('shop icons (M8-13)', () => {
     expect(new Set(used).size).toBe(used.length);
   });
 
-  it('ships a 128×64 sheet (power of two), the 12 icons packed 113×37 (6 per row)', () => {
+  it('ships a 128×64 sheet (power of two), the 14 icons packed 113×56 (6 per row)', () => {
     const out = buildAtlases([shop], palette).find((a) => a.name === 'shop');
     if (!out) throw new Error('no shop atlas built');
     let w = 0;
@@ -68,6 +68,6 @@ describe('shop icons (M8-13)', () => {
       h = Math.max(h, f.frame.y + f.frame.h);
     }
     expect(out.json.meta.size).toEqual({ w: 128, h: 64 });
-    expect({ w, h }).toEqual({ w: 113, h: 37 });
+    expect({ w, h }).toEqual({ w: 113, h: 56 });
   });
 });

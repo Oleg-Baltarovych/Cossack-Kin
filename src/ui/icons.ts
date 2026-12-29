@@ -103,7 +103,9 @@ export type ShopIconId =
   | 'basket-l'
   | 'set-starter'
   | 'set-khortytsia'
-  | 'set-velykyi-luh';
+  | 'set-velykyi-luh'
+  | 'news'
+  | 'achievements';
 /** An icon of a sheet the start knows: its sheet follows from its id. */
 export type StartIconId = UiIconId | LootIconId | CultureIconId | NavIconId;
 export type IconId = StartIconId | ShopIconId;
