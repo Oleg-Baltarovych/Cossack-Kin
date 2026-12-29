@@ -12,10 +12,16 @@ export interface RenderRequest {
   /** Length of the render (s). */
   readonly sec: number;
   /**
-   * SFX to fire in the render (M7-10), each at `at` s with its pan, through the live player (`sfxVoices.ts`: the pool,
+   * SFX to fire in the render (M7-10), each at `at` s with its pan, gain and rate, through the live player (`sfxVoices.ts`: the pool,
    * the detune). Their onsets are not masked: each sound is shaped to pass the click gate whole (in the stem too).
    */
-  readonly sfx?: readonly { readonly id: SfxId; readonly at: number; readonly pan?: number }[];
+  readonly sfx?: readonly {
+    readonly id: SfxId;
+    readonly at: number;
+    readonly pan?: number;
+    readonly gain?: number;
+    readonly rate?: number;
+  }[];
   /**
    * The ambience (M7-09) of this scene beside the music: every layer `ambienceMix` gives it, or only `layer` (a layer's
    * stem). Its grains are buffer voices: their onsets join the click gate's mask, and the stem leaves them out.
@@ -77,8 +83,13 @@ export interface LiveAudio {
   readonly tickMs: { readonly mean: number; readonly max: number; readonly p95: number };
   /** The longest idle slice the ambience's bank took (ms; AC 8: ≤ 4). */
   readonly bankSliceMs: number;
-  /** The SFX bank (M7-10): made, its bytes, its longest idle slice (ms). */
-  readonly sfx: { readonly ready: boolean; readonly bytes: number; readonly sliceMs: number };
+  /** The SFX bank (M7-10): made, its bytes, its longest idle slice (ms); the sounds played, the last ones. */
+  readonly sfx: {
+    readonly ready: boolean;
+    readonly bytes: number;
+    readonly sliceMs: number;
+    readonly played: readonly SfxId[];
+  };
 }
 
 export interface AudioDebugHandle {

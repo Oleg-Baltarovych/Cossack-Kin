@@ -11,6 +11,7 @@ import type { WaterLevel } from '../content/villages/velykyi-luh.ts';
 import { WIND } from './atmosphere/config.ts';
 import type { WeatherLook, WeatherScene } from './atmosphere/weather.ts';
 import type { HeroesScene, SquadScene } from './agents/sim.ts';
+import type { BirdKind } from './birds.ts';
 import type { PlotMark } from './fx/outline.ts';
 
 export interface SceneState {
@@ -141,11 +142,15 @@ export interface SoundScene {
   readonly river: { readonly x0: number; readonly x1: number } | null;
 }
 
-/** A moment of the world the sound plays (M7-10, `WorldApp.onCue`): a builders' knock at world x (logical px). */
-export interface WorldCue {
-  readonly kind: 'knock';
-  readonly x: number;
-}
+/**
+ * A moment of the world the sound plays (`WorldApp.onCue`): a builders' knock (M7-10) or the slot's bird coming into view
+ * (M6-16; `slot`: which flight) at world x (logical px), or a lightning strike seen, `far` 0 (near) … 1.
+ * None on a frozen clock but the knocks.
+ */
+export type WorldCue =
+  | { readonly kind: 'knock'; readonly x: number }
+  | { readonly kind: BirdKind; readonly x: number; readonly slot: number }
+  | { readonly kind: 'thunder'; readonly far: number };
 
 /** Whether a prop or decal with `plot` stands now. A variant add-on needs its plot's variant (none without a game). */
 export function plotShown(plot: Plot | undefined, tiers: VisualTiers | null, variants: PlotVariants | null): boolean {

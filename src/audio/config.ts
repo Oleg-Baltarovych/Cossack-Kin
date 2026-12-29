@@ -2,6 +2,7 @@
 // this is not balance, and the module belongs to the lazy `audio` chunk (start code never imports `src/audio/`).
 // Data only: no Web Audio, no DOM, so the pure `dsp/` code and its Node tests read the same numbers.
 import type { GameEvent } from '../core/events.ts';
+import type { WorldCue } from '../render/scene.ts';
 import type { Instrument, Live, Plucked } from './song.ts';
 
 /** −60 dB as a natural-log amplitude ratio: exp(−T60_LN · t / T60) is 10⁻³ at t = T60 (a definition, not a tuning). */
@@ -474,7 +475,7 @@ export const AMBIENCE_VOICE = {
 } as const;
 
 /**
- * The SFX (M7-10, SPEC §7.3): fourteen short sounds synthesized into buffers at the context's rate (`dsp/sfx.ts`), made
+ * The SFX (M7-10, SPEC §7.3): short sounds synthesized into buffers at the context's rate (`dsp/sfx.ts`), made
  * in idle slices, played on the `sfx` bus (the «Звуки» slider). Their onsets are not masked by the render's click gate:
  * each sound is shaped (sin² attacks, partials well under `CLICK.hpHz`, noise low-passed) so the gate sees it whole.
  */
@@ -499,7 +500,7 @@ export const SFX = {
   /** SPEC §7.3 / Q6: `ui_click` at most once per this long (ms). */
   clickGapMs: 60,
   /**
-   * The builders' knock (`build_hammer`): panned by its place in the view (± `knockPan` at the view's edges); off screen
+   * A sound placed in the world (the builders' knock, a bird's cry — M6-16): panned by its place in the view (± `knockPan` at the view's edges); off screen
    * it fades to `knockFar` of its level at one view width out, and is not played past that.
    */
   knockPan: 0.8,
@@ -507,6 +508,13 @@ export const SFX = {
   /** Samples per piece of the bank's work (`slicer.ts`, as the ambience's). */
   pieceSamples: 256,
 } as const;
+
+/**
+ * Thunder after a flash (M6-16), each `[near, far]` by how far the strike fell: `delayMs` — sound runs ≈ 340 m/s, so
+ * 0.3–1.1 km; `gain` — softer than the flash is bright (its level is 1), the farther the softer; `rate` — the playback
+ * rate: a far peal is deeper, duller and longer (a buffer is ≤ 2 s).
+ */
+export const THUNDER = { delayMs: [900, 3_200], gain: [0.85, 0.5], rate: [0.85, 0.55] } as const;
 
 /** Each sound's level on the `sfx` bus (its buffer peaks at `SFX_VOICE.peak`). */
 export const SFX_LEVEL = {
@@ -524,6 +532,8 @@ export const SFX_LEVEL = {
   ui_click: 0.22,
   ui_error: 0.34,
   notification: 0.3,
+  magpie_call: 0.24,
+  thunder: 0.75,
 } as const satisfies Record<SfxId, number>;
 
 /** The sounds whose pitch varies per play (percussive ones; the tuned calls and chimes stay in tune with the music). */
@@ -535,9 +545,11 @@ export const SFX_VARIED: readonly SfxId[] = [
   'chest_open',
   'stork_call',
   'ui_click',
+  'magpie_call',
+  'thunder',
 ];
 
-/** SPEC §7.3: the fourteen sounds, a typed union. */
+/** SPEC §7.3: the sounds, a typed union. A new one goes last: a sound's index seeds its noise. */
 export const SFX_IDS = [
   'tap_coin',
   'buy',
@@ -553,8 +565,18 @@ export const SFX_IDS = [
   'ui_click',
   'ui_error',
   'notification',
+  'magpie_call',
+  'thunder',
 ] as const;
 export type SfxId = (typeof SFX_IDS)[number];
+
+/** The sounds of the world on screen (`WorldApp.onCue`): the slot's bird has its own cry (in winter the magpie's). */
+export const CUE_SFX = {
+  knock: 'build_hammer',
+  stork: 'stork_call',
+  magpie: 'magpie_call',
+  thunder: 'thunder',
+} as const satisfies Record<WorldCue['kind'], SfxId>;
 
 /**
  * A store event's sound (`cues.ts` `cuesOf`): `player` — only from the player's own batch; `ui` — the UI plays it at its
@@ -582,7 +604,7 @@ export const AD_HUSH_ATTR = 'data-ck-ad-hush';
 /**
  * SPEC §7.3 (plan M7-10): which store event sounds which SFX. A purchase of `SFX.maxStep` levels or more is `buy_max`
  * (`cuesOf`). A raid back from time sounds (not from an absence: those batches are silent); `notification` is a quest
- * done (M7-01); `stork_call` has no event until the stork (M6).
+ * done (M7-01). A stork caught pays like a tap, an answered news and an achievement like a quest (M6-16).
  */
 export const SFX_OF = {
   Tapped: { id: 'tap_coin' },
@@ -594,6 +616,9 @@ export const SFX_OF = {
   RaidClaimed: { id: 'chest_open', ui: true },
   TributeClaimed: { id: 'glory_gain' },
   QuestClaimed: { id: 'glory_gain' },
+  StorkCaught: { id: 'tap_coin' },
+  NewsAnswered: { id: 'glory_gain' },
+  AchievementClaimed: { id: 'glory_gain' },
   AdRewarded: { id: 'ad_reward' },
   ActionRejected: { id: 'ui_error', player: true },
   QuestCompleted: { id: 'notification' },
@@ -714,6 +739,39 @@ const knock = (at: number, hz: number, amp = 1): readonly SfxLayer[] => [
   { kind: 'thump', at, fromHz: hz * 1.5, toHz: hz, dropMs: 8, ms: 40, decayMs: 26, amp, attackMs: 1 },
   { kind: 'noise', at, ms: 22, decayMs: 14, lowpassHz: 3_000, amp: 0.35 * amp, attackMs: 0.8 },
 ];
+
+/**
+ * One «chak» of the magpie: a hard falling chirp, a rasp (a horn whose fast deep vibrato roughens it) and breath noise.
+ */
+const chak = (at: number, amp = 1): readonly SfxLayer[] => [
+  { kind: 'thump', at, fromHz: 3_300, toHz: 1_900, dropMs: 22, ms: 62, decayMs: 75, amp: 0.55 * amp, attackMs: 3 },
+  {
+    kind: 'horn',
+    at,
+    hz: 1_050,
+    ms: 34,
+    amp: 0.5 * amp,
+    attackMs: 5,
+    releaseMs: 24,
+    harmonics: [0.35, 0.9, 1, 0.5],
+    bright: 0.2,
+    brightMs: 10,
+    vibratoHz: 130,
+    vibratoCents: 160,
+    vibratoDelayMs: 1,
+  },
+  { kind: 'noise', at, ms: 56, decayMs: 60, lowpassHz: 4_200, amp: 0.8 * amp, attackMs: 3 },
+];
+/** A slow swell of low-passed noise: a stretch of thunder. */
+const roll = (at: number, ms: number, lowpassHz: number, amp: number, attackMs: number): SfxLayer => ({
+  kind: 'noise',
+  at,
+  ms,
+  decayMs: ms * 1.1,
+  lowpassHz,
+  amp,
+  attackMs,
+});
 
 /** Notes (Hz): the fanfares sit in D major / D dorian — the Khortytsia theme's tonic — and under E aeolian's fifth. */
 const A4 = 440;
@@ -841,6 +899,17 @@ export const SFX_VOICE = {
       },
     ],
     notification: [bell(0, A5, 0.7, 700), bell(180, 659.26, 0.7, 700)],
+    // A chattering rattle: about ten «chak» a second, strongest in the middle, then two parting ones.
+    magpie_call: [0.7, 0.9, 1, 1, 0.95, 0.9, 0.8, 0, 0.85, 0.6].flatMap((amp, k) => (amp > 0 ? chak(k * 98, amp) : [])),
+    // No crack (nobody jumps): a roll that swells, doubles and dies away. The upper stretches carry it on a phone's
+    // speaker, which has nothing under ≈ 300 Hz.
+    thunder: [
+      roll(0, 700, 1_500, 0.55, 45),
+      roll(120, 1_100, 700, 1.1, 160),
+      roll(520, 900, 1_000, 0.6, 130),
+      roll(760, 1_200, 420, 1.5, 240),
+      roll(1_150, 800, 650, 0.6, 200),
+    ],
   },
 } as const satisfies {
   readonly peak: number;

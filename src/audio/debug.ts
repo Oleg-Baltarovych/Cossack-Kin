@@ -135,7 +135,8 @@ async function render(r: RenderRequest): Promise<RenderResult> {
     clock.currentTime = k * step;
     while (cues[0] && cues[0].at < clock.currentTime + step) {
       const c = cues.shift();
-      if (c && !sfx.play(c.id, { when: c.at, pan: c.pan ?? 0 })) throw new Error(`render: no ${c.id} buffer`);
+      if (c && !sfx.play(c.id, { when: c.at, pan: c.pan ?? 0, gain: c.gain ?? 1, rate: c.rate ?? 1 }))
+        throw new Error(`render: no ${c.id} buffer`);
     }
     if (music) director.tick();
     if (amb) {

@@ -66,7 +66,9 @@ describe('the world on screen (soundSceneOnScreen)', () => {
 
   it('the cues (M7-10) of the world shown reach the sound; an old world’s, or a released one’s, do not', () => {
     const heard: number[] = [];
-    listenCues((c) => heard.push(c.x));
+    listenCues((c) => {
+      if (c.kind !== 'thunder') heard.push(c.x);
+    });
     const a = world('khortytsia');
     const b = world('velykyi-luh');
     const offA = showWorld(a);

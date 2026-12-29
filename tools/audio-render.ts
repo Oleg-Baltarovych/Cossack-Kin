@@ -16,6 +16,8 @@
 // SFX (M7-10): `sfx-<id>[-<tag>].wav` (each sound alone, no music) and `sfx-burst[-<tag>].wav` (the worst burst over the
 // Khortytsia day theme: 10 taps in 100 ms, «Макс» with its tier fanfare, quick taps, knocks, a raid back and its chest),
 // gated alike — their onsets unmasked.
+// The meta's moments (M6-16): `moment-<name>[-<tag>].wav` — a stork, a magpie, thunder in the rain, an answered news and a
+// claimed achievement, each with the music and the ambience it is heard in, at the levels the game gives it. In `--sfx` too.
 // `--ci` (M7-12) renders only the subset the CI job runs (`CI_RENDERS`: one theme's loop, one switch, one ambience scene,
 // the SFX burst — every gate once; ≈ a minute of render work, the full set is ≈ 7 min); the WAVs differ by ±1 LSB run to
 // run, so the gate reads only the metrics.
@@ -27,9 +29,10 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { CLICK, LEVELS, MIX, RENDER, SFX_IDS, SFX_VOICE } from '../src/audio/config.ts';
+import { CLICK, CUE_SFX, LEVELS, MIX, RENDER, SFX_IDS, SFX_VOICE, type SfxId } from '../src/audio/config.ts';
 import type { AudioDebugHandle, RenderRequest, RenderResult } from '../src/audio/debugTypes.ts';
 import type { Variant } from '../src/audio/song.ts';
+import { knockMix, thunderMix } from '../src/audio/cues.ts';
 import { loopSecOf } from '../src/audio/scheduler.ts';
 import { SONGS, songOf, type SongId } from '../src/audio/songs/index.ts';
 import { LAYERS, type AmbienceScene, type Layer } from '../src/audio/ambience.ts';
@@ -186,6 +189,41 @@ if (ids.includes('khortytsia')) {
   ];
   const req: RenderRequest = { song: 'khortytsia', variant: 'day', sec: 20, sfx: burst };
   names.set(req, 'sfx-burst');
+  RENDERS.push(req);
+}
+
+// The meta's moments (M6-16), as the game plays them: the bird from the edge it comes in by, its catch in the middle of
+// the view, a strike's thunder after its delay (`flash` s, near and far), the rewards of the news and the achievements.
+const MOMENT_SEC = 14;
+interface Moment {
+  readonly spot: SpotId;
+  readonly sec?: number;
+  readonly sfx: NonNullable<RenderRequest['sfx']>;
+}
+const FARM = { camX: CAM.farm, viewW: VIEW_W };
+const cry = (kind: 'stork' | 'magpie', at: number, x: number) => ({ id: CUE_SFX[kind], at, ...knockMix(x, FARM) });
+const peal = (flash: number, far: number) => {
+  const { delayMs, ...mix } = thunderMix(far);
+  return { id: CUE_SFX.thunder, at: flash + delayMs / 1000, ...mix };
+};
+const reward = (id: SfxId, at: number) => ({ id, at });
+const MOMENTS: Readonly<Record<string, Moment>> = {
+  stork: { spot: 'farm-day', sfx: [cry('stork', 5, FARM.camX), reward('tap_coin', 10)] },
+  magpie: { spot: 'farm-day', sfx: [cry('magpie', 5, FARM.camX + VIEW_W), reward('tap_coin', 10)] },
+  'thunder-rain': { spot: 'rain', sec: 30, sfx: [peal(5, 0), peal(13, 0.5), peal(21, 1)] },
+  rewards: { spot: 'farm-day', sfx: [reward('glory_gain', 5), reward('glory_gain', 9)] },
+};
+for (const [name, m] of Object.entries(MOMENTS)) {
+  const spot: AmbienceSpot = SPOTS[m.spot];
+  if (!ids.includes(spot.land)) continue;
+  const req: RenderRequest = {
+    song: spot.land,
+    variant: 'day',
+    sec: m.sec ?? MOMENT_SEC,
+    ambience: { scene: scene(spot) },
+    sfx: m.sfx,
+  };
+  names.set(req, `moment-${name}`);
   RENDERS.push(req);
 }
 

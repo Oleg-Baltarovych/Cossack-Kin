@@ -4,7 +4,8 @@
 // set by code does not); the raid chest's lid sounds `chest_open`; a knock is panned by its place in the view; nothing
 // plays while the sfx bus is silent.
 import { describe, expect, it } from 'vitest';
-import { CHEST_OPEN_EVENT, MIX, SFX, type SfxId } from '../../../src/audio/config.ts';
+import { CHEST_OPEN_EVENT, MIX, SFX, SFX_VOICE, type SfxId } from '../../../src/audio/config.ts';
+import { thunderMix } from '../../../src/audio/cues.ts';
 import type { PlayOptions } from '../../../src/audio/sfxVoices.ts';
 import { wireSfx } from '../../../src/audio/sfxWiring.ts';
 import { Big } from '../../../src/core/big.ts';
@@ -19,9 +20,12 @@ function setup() {
   const doc = document.implementation.createHTMLDocument('t');
   const clock = { currentTime: 1 };
   let on = true;
+  let rain = true;
   const played: { id: SfxId; o: PlayOptions }[] = [];
   const batches: Batch[] = [];
   const pending: (() => void)[] = [];
+  /** What waits longer than the dispatch (a thunder), by its delay. */
+  const timers: { f: () => void; ms: number }[] = [];
   const prefs = createPrefsStore(memoryPrefs({ ...DEFAULT_PREFS, sfx: 7 }));
   const wiring = wireSfx({
     clock,
@@ -35,7 +39,8 @@ function setup() {
         return () => undefined;
       },
     },
-    later: (f) => pending.push(f),
+    raining: () => rain,
+    later: (f, ms = 0) => (ms > 0 ? timers.push({ f, ms }) : pending.push(f)),
   });
   /** The end of the event's dispatch: the queued macrotasks run. */
   const settle = (): void => {
@@ -65,12 +70,24 @@ function setup() {
     click,
     settle,
     ids: () => played.map((p) => p.id),
-    silence: () => {
-      on = false;
+    timers,
+    /** The oldest timer is due. */
+    due: (): void => {
+      const next = timers.shift();
+      if (!next) return;
+      clock.currentTime += next.ms / 1000;
+      next.f();
+    },
+    dry: () => {
+      rain = false;
+    },
+    silence: (quiet = true) => {
+      on = !quiet;
     },
   };
 }
 
+const VIEW = { camX: 100, viewW: 130 };
 const tapped: GameEvent = { type: 'Tapped', amount: Big.from(1) };
 const hired: GameEvent = { type: 'CossackHired', n: 1, total: 1 };
 
@@ -197,18 +214,102 @@ describe('cues', () => {
     s.silence();
     s.emit([tapped]);
     s.click(s.add('button'));
-    s.wiring.knock(165, { camX: 100, viewW: 130 });
+    s.wiring.world({ kind: 'knock', x: 165 }, VIEW);
     s.doc.dispatchEvent(new Event(CHEST_OPEN_EVENT));
     expect(s.played).toEqual([]);
   });
 
   it('a knock plays build_hammer panned by its place in the view; none far off or before a scene', () => {
     const s = setup();
-    s.wiring.knock(230, { camX: 100, viewW: 130 });
+    s.wiring.world({ kind: 'knock', x: 230 }, VIEW);
     expect(s.played[0]?.id).toBe('build_hammer');
     expect(s.played[0]?.o.pan).toBeCloseTo(SFX.knockPan);
-    s.wiring.knock(1_000, { camX: 100, viewW: 130 });
-    s.wiring.knock(165, undefined);
+    s.wiring.world({ kind: 'knock', x: 1_000 }, VIEW);
+    s.wiring.world({ kind: 'knock', x: 165 }, undefined);
     expect(s.played).toHaveLength(1);
+  });
+});
+
+describe('the bird of the slot (M6-16)', () => {
+  it('each bird has its own cry, from the side it comes in by', () => {
+    const s = setup();
+    s.wiring.world({ kind: 'stork', x: 100, slot: 1 }, VIEW);
+    s.wiring.world({ kind: 'magpie', x: 230, slot: 2 }, VIEW);
+    expect(s.ids()).toEqual(['stork_call', 'magpie_call']);
+    expect(s.played[0]?.o.pan).toBeCloseTo(-SFX.knockPan);
+    expect(s.played[1]?.o.pan).toBeCloseTo(SFX.knockPan);
+  });
+
+  it('once a flight, though its world is built anew meanwhile (another land and back); the next flight cries again', () => {
+    const s = setup();
+    s.wiring.world({ kind: 'stork', x: 100, slot: 7 }, VIEW);
+    s.wiring.world({ kind: 'stork', x: 160, slot: 7 }, VIEW);
+    expect(s.ids()).toEqual(['stork_call']);
+    s.wiring.world({ kind: 'stork', x: 100, slot: 8 }, VIEW);
+    expect(s.ids()).toEqual(['stork_call', 'stork_call']);
+  });
+
+  it('silent while the sfx bus is, and with no scene', () => {
+    const s = setup();
+    s.wiring.world({ kind: 'stork', x: 165, slot: 1 }, undefined);
+    s.silence();
+    s.wiring.world({ kind: 'stork', x: 165, slot: 1 }, VIEW);
+    expect(s.played).toEqual([]);
+  });
+});
+
+describe('thunder (M6-16)', () => {
+  const strike = { kind: 'thunder', far: 0.5 } as const;
+
+  it('follows the flash after its delay, never at once', () => {
+    const s = setup();
+    s.wiring.world(strike, VIEW);
+    expect(s.played).toEqual([]);
+    const { delayMs, gain, rate } = thunderMix(strike.far);
+    expect(s.timers.map((t) => t.ms)).toEqual([delayMs]);
+    s.due();
+    expect(s.played).toEqual([{ id: 'thunder', o: { when: s.clock.currentTime + SFX.leadMs / 1000, gain, rate } }]);
+  });
+
+  it('«Звуки» at 0 (or an ad) at the flash or by the time it is due: silent', () => {
+    const s = setup();
+    s.silence();
+    s.wiring.world(strike, VIEW);
+    expect(s.timers).toEqual([]);
+    s.silence(false);
+    s.wiring.world(strike, VIEW);
+    s.silence();
+    s.due();
+    expect(s.played).toEqual([]);
+  });
+
+  it('the page went away meanwhile: it does not peal on the return', () => {
+    const s = setup();
+    s.wiring.world(strike, VIEW);
+    s.doc.dispatchEvent(new Event('visibilitychange'));
+    s.due();
+    expect(s.played).toEqual([]);
+  });
+
+  it('the world on screen has no rain any more (another land, no world): silent', () => {
+    const s = setup();
+    s.wiring.world(strike, VIEW);
+    s.dry();
+    s.due();
+    expect(s.played).toEqual([]);
+  });
+
+  it('does not stack up: a strike while one waits or still rolls is skipped, the next one after it peals', () => {
+    const s = setup();
+    s.wiring.world(strike, VIEW);
+    s.wiring.world(strike, VIEW);
+    expect(s.timers).toHaveLength(1);
+    s.due();
+    s.wiring.world(strike, VIEW);
+    expect(s.timers).toEqual([]);
+    const ms = Math.max(...SFX_VOICE.layers.thunder.map((l) => l.at + l.ms));
+    s.clock.currentTime += ms / 1000 / thunderMix(strike.far).rate + 0.2;
+    s.wiring.world(strike, VIEW);
+    expect(s.timers).toHaveLength(1);
   });
 });
