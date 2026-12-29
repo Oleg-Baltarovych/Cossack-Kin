@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { storkFlight, storkSlot } from '../../../src/core/systems/stork.ts';
 import { flashAt, skyScene } from '../../../src/render/atmosphere/weather.ts';
+import { FROZEN_NOW } from '../../../src/ui/debug/gameDebug.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady } from '../helpers/world.ts';
 
@@ -20,18 +21,22 @@ const STORM = 'zone=farm&time=23:00&weather=rain&wind=storm&noswatch';
 
 const played = (page: Page) => page.evaluate(() => window.__CK_AUDIO__?.live().sfx.played ?? []);
 
-/** Opens `query` with the sound on, makes the gesture and waits till every sound is made. */
+/**
+ * Opens `query` with the sound on, makes the gesture and waits till every sound is made. The clock runs from a fixed
+ * moment: by the real one, `state=daily`'s squad (home 3 min after the load) now and then came back as the bird flew.
+ */
 async function sounding(page: Page, query: string): Promise<void> {
-  await page.addInitScript(() => {
+  await page.addInitScript((start) => {
     let skew = 0;
+    const opened = Date.now();
     const date = Date.now.bind(Date);
     const tick = performance.now.bind(performance);
-    Date.now = () => date() + skew;
+    Date.now = () => start + date() - opened + skew;
     performance.now = () => tick() + skew;
     window.__ckForward = (ms) => {
       skew += ms;
     };
-  });
+  }, FROZEN_NOW);
   await gotoReady(page, `/?audio=on&seed=1&${query}`);
   await page.keyboard.press('Shift');
   await expect.poll(() => page.evaluate(() => window.__CK_AUDIO__?.live().sfx.ready), AUDIO_POLL).toBe(true);
