@@ -44,6 +44,7 @@ import type { Granted } from '../../core/systems/reward.ts';
 import { countdownShown, formatCountdown } from '../../i18n/index.ts';
 import type { WorldApp } from '../../render/index.ts';
 import { AdsContext, PlaceSlot } from '../adsHost.ts';
+import { useBackClose } from '../backStack.ts';
 import { debugModules } from '../debug/loader.ts';
 import { sameView, useDispatchWith, useGame, useGameEvent, useGameReader } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
@@ -324,6 +325,8 @@ function ChipBody({
     ad.busy || inside || paused || covered,
     onClose,
   );
+  // Esc from the keyboard inside is the chip's: not the sheet's, nor of a «Ще» page under it (one press, one layer).
+  useBackClose(onClose, inside);
   const words = [
     head,
     ...facts.filter((f) => !f.ticks).map((f) => f.text),

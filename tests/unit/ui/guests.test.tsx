@@ -558,6 +558,31 @@ describe('the chip’s time (M6-15 review)', () => {
     expect(chip()).toBeNull();
   });
 
+  it('Esc with the keyboard’s focus inside closes the chip alone, over a page or the sheet; elsewhere it is not its', () => {
+    const { state, slot } = flying();
+    const g = mount(state, birdOf(slot));
+    const left: string[] = [];
+    // As the sheet's own listener: only an Esc nobody took.
+    const sheet = (e: KeyboardEvent): void => {
+      if (!e.defaultPrevented) left.push(e.key);
+    };
+    window.addEventListener('keydown', sheet);
+    g.tap('bird');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(chip()).not.toBeNull();
+    expect(left).toEqual(['Escape']);
+    left.length = 0;
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      screen.getByRole('button', { name: 'Закрити' }).focus();
+    });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    window.removeEventListener('keydown', sheet);
+    expect(chip()).toBeNull();
+    expect(left).toEqual(['Tab']);
+    expect(document.activeElement).toBe(document.querySelector('[data-guests]'));
+  });
+
   it('closed from the keyboard, the focus stays in its place; a finger’s focus elsewhere is left alone', () => {
     const { state, slot } = flying();
     const g = mount(state, birdOf(slot));

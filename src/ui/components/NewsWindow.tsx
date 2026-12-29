@@ -98,6 +98,7 @@ export function NewsWindow({ onClose }: NewsWindowProps) {
   const text = useText();
   const { t } = text;
   const titleId = useId();
+  const bodyId = useId();
   const box = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const { host, blocked, shown } = usePageWindow(true);
@@ -180,6 +181,7 @@ export function NewsWindow({ onClose }: NewsWindowProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={bodyId}
         aria-busy={busy || undefined}
         data-news-window=""
         onKeyDown={(e) => {
@@ -189,7 +191,7 @@ export function NewsWindow({ onClose }: NewsWindowProps) {
         <WindowArt />
         <WindowTitle id={titleId}>{t('ui.more.news')}</WindowTitle>
         <div className={styles.card} data-news-card="">
-          <div className={styles.doc}>
+          <div id={bodyId} className={styles.doc}>
             {showing === null ? (
               <p>{first ? t('ui.news.first', { n: NEWS_DRAW.opensOnGameDay }) : t('ui.news.heard')}</p>
             ) : (
