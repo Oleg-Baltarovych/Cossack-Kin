@@ -22,7 +22,7 @@ import {
 import type { ZoneId } from '../content/villages/khortytsia.layout.ts';
 import type { VillageId } from '../content/lands.ts';
 import { dayCycle } from './atmosphere/dayCycle.ts';
-import { emissiveLevel, viewLift } from './atmosphere/emissive.ts';
+import { emissiveLevel, keyLevel, viewLift } from './atmosphere/emissive.ts';
 import { createGrading, loadLuts } from './atmosphere/grading.ts';
 import {
   changing,
@@ -556,6 +556,7 @@ export async function createWorldApp(
       scene,
       winter: false,
       night: 0,
+      warm: 1,
       sky: guestSky,
       visit: null,
       poses: [],
@@ -786,6 +787,7 @@ export async function createWorldApp(
       guestFrame.scene = shown;
       guestFrame.winter = sky.season === 'winter';
       guestFrame.night = emissive;
+      guestFrame.warm = keyLevel(BIRD.night.warm, cycle);
       guestFrame.visit = agentCtx.visit;
       guestFrame.poses = agents.poses();
       guests.update(guestFrame);

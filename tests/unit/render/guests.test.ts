@@ -60,6 +60,7 @@ interface Setup {
   readonly still?: boolean;
   readonly winter?: boolean;
   readonly night?: number;
+  readonly warm?: number;
   readonly visit?: VisitNow;
   readonly poses?: readonly AgentPose[];
 }
@@ -67,7 +68,7 @@ interface Setup {
 /** The guests at `start` of the game's time, stepped by `at(s)`. */
 function setup(
   start: number,
-  { frozen = false, still = false, winter = false, night = 0, visit, poses = [] }: Setup = {},
+  { frozen = false, still = false, winter = false, night = 0, warm = 1, visit, poses = [] }: Setup = {},
 ) {
   const game = { ms: start, caught: 0, tapped: 0 };
   const changes: GuestsNow[] = [];
@@ -94,6 +95,7 @@ function setup(
     scene: { tiers: tiers(1), variants: NEST, wind: 0.5, guests: feed },
     winter,
     night,
+    warm,
     sky,
     visit: visit ?? null,
     poses,
@@ -143,8 +145,8 @@ describe('the bird (M6-15)', () => {
   });
 
   it('its light: none by day, warm at the golden hour and at dawn, cold only at night; the sign is dimmer at night', () => {
-    const tint = (night: number) => {
-      const w = setup(FLIGHT.start + 9000, { night });
+    const tint = (night: number, warm = 1) => {
+      const w = setup(FLIGHT.start + 9000, { night, warm });
       w.at(0);
       return [w.bird.tint >> 16, w.bird.tint & 0xff] as const;
     };
@@ -153,6 +155,10 @@ describe('the bird (M6-15)', () => {
       const [red, blue] = tint(level);
       expect(red).toBeGreaterThan(blue);
     }
+    // Dawn's sun is half as warm.
+    const { warm } = BIRD.night;
+    expect(warm.dawn).toBe(warm.golden / 2);
+    expect(tint(EMISSIVE_LEVELS.dawn, warm.dawn)[1]).toBeGreaterThan(tint(EMISSIVE_LEVELS.dawn, warm.golden)[1]);
     const [red, blue] = tint(1);
     expect(red).toBeLessThan(blue);
   });

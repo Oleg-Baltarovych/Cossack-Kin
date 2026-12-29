@@ -50,7 +50,7 @@ export const DEAL_POLES: Readonly<Record<BuildingId, { readonly dx: number; read
   apiary: { dx: 46, dground: 2 },
   windmill: { dx: -36, dground: 2 },
   potter: { dx: 94, dground: 4 },
-  smithy: { dx: -70, dground: 4 },
+  smithy: { dx: -77, dground: 4 },
   tavern: { dx: 65, dground: 4 },
   fair: { dx: -92, dground: 4 },
   hayfield: { dx: -65, dground: 2 },
@@ -59,6 +59,6 @@ export const DEAL_POLES: Readonly<Record<BuildingId, { readonly dx: number; read
   smokehouse: { dx: -62, dground: 4 },
   reeds: { dx: -84, dground: 2 },
   boatyard: { dx: -91, dground: 3 },
-  ferry: { dx: -77, dground: 4 },
+  ferry: { dx: -79, dground: 4 },
   fishmarket: { dx: -92, dground: 4 },
 };

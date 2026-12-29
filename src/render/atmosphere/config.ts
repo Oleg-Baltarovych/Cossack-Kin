@@ -1480,9 +1480,16 @@ export const BIRD = {
    * It is drawn after the grade, or a night bird would be a hole in a night sky: at full night (`emissiveLevel` 1) its
    * colours are multiplied by `free` in the air — moonlit, one can see and catch it — and by `home` once caught, as dark
    * as the nest it goes to. The night begins past `from`, the golden hour's level (dawn's is just under it): at that hour
-   * it is not cold but in the low sun's light, `golden`, which is gone by day and by night.
+   * it is not cold but in the low sun's light, `golden`, which is gone by day and by night; `warm` — how
+   * much of it each key of the day has: dawn's sun is the paler one.
    */
-  night: { free: ['water', 6], home: ['water', 5], golden: ['sky', 7], from: 0.4 },
+  night: {
+    free: ['water', 6],
+    home: ['water', 5],
+    golden: ['sky', 7],
+    from: 0.4,
+    warm: { dawn: 0.5, morning: 0.5, day: 1, golden: 1, dusk: 1, night: 1 },
+  },
   /** What a finger hits (CSS px): a guest's target is at least this wide and high. */
   tapCss: 44,
 } as const;

@@ -43,6 +43,8 @@ export interface GuestFrame {
   readonly winter: boolean;
   /** `emissiveLevel`: 0 by day, 1 at night. */
   readonly night: number;
+  /** How much of the low sun's colour there is in its light (`BIRD.night.warm`): 1 in the evening, less at dawn. */
+  readonly warm: number;
   readonly sky: BirdSky;
   readonly visit: VisitNow | null;
   readonly poses: readonly AgentPose[];
@@ -195,12 +197,11 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
     bird.scale.x = -pose.facing;
   };
 
-  /** The bird's light at emissive level `level`: white by day, warm about the golden hour, `dark` at full night. */
-  const birdTint = (level: number, dark: number): number => {
+  /** The bird's light: white by day, warm while the sun is low, `dark` at full night. */
+  const birdTint = ({ night: level, warm }: GuestFrame, dark: number): number => {
     const { from } = BIRD.night;
-    return level < from
-      ? mixColor(0xffffff, golden, level / from)
-      : mixColor(golden, dark, (level - from) / (1 - from));
+    const low = mixColor(0xffffff, golden, warm);
+    return level < from ? mixColor(0xffffff, low, level / from) : mixColor(low, dark, (level - from) / (1 - from));
   };
 
   const birdNow = (f: GuestFrame, from: GuestFeed, t: number): GuestsNow['bird'] => {
@@ -215,7 +216,7 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
       if (seen?.slot !== slot || seen.kind !== kind) seen = { slot, kind };
       caught = null;
       birdBox = crossing(kind, slot, s, f.sky, still, free);
-      showBird(kind, birdBox, birdTint(f.night, night.free));
+      showBird(kind, birdBox, birdTint(f, night.free));
       const { bird } = now;
       return bird?.slot === slot && bird.kind === kind ? bird : { kind, slot };
     }
@@ -236,7 +237,7 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
     const pose = caught && homing(caught.kind, caught.from, caught.spot, (t - caught.at) / 1000, still || frozen, home);
     if (pose) home.y += f.sky.horizon;
     else caught = null;
-    showBird(caught?.kind ?? 'stork', pose, birdTint(f.night, night.home));
+    showBird(caught?.kind ?? 'stork', pose, birdTint(f, night.home));
     return null;
   };
 
