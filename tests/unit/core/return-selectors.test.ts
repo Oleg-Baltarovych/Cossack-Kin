@@ -6,7 +6,7 @@ import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsi
 import { RAID_TIER_IDS } from '../../../src/content/raids.ts';
 import { SICH_BUILDINGS } from '../../../src/content/sich.ts';
 import { Big } from '../../../src/core/big.ts';
-import { modifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown } from '../../../src/core/sources-selectors.ts';
 import { returnNextView } from '../../../src/core/return-selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { raidTier, type RaidRoll, type RaidSlot } from '../../../src/core/systems/raids.ts';

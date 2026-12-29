@@ -9,7 +9,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { KHORTYTSIA_BUILDING_IDS } from '../../../src/content/villages/khortytsia.ts';
 import { STORY_BEAT_IDS } from '../../../src/content/story.ts';
 import { Big } from '../../../src/core/big.ts';
-import { modifierBreakdown, sourcesAmount, type ModifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown, sourcesAmount, type ModifierBreakdown } from '../../../src/core/sources-selectors.ts';
 import { kharchView } from '../../../src/core/hud-selectors.ts';
 import { defenceView } from '../../../src/core/selectors.ts';
 import { raidSlotsView } from '../../../src/core/raid-selectors.ts';

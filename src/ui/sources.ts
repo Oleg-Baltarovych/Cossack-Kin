@@ -2,7 +2,7 @@
 // and the one way to open the «… — джерела» window or a HUD explanation (`SourcesContext`, given by GameUi). Formatting only: the rows and
 // their shown values come from core `modifierBreakdown`, the list the economy folds.
 import { createContext, useContext } from 'react';
-import type { BreakdownSource, ModifierBreakdown } from '../core/culture-selectors.ts';
+import type { BreakdownSource, ModifierBreakdown } from '../core/sources-selectors.ts';
 import type { ModSourceRef } from '../core/modifiers.ts';
 import type { Text } from './hooks/useText.ts';
 import { relicName } from './raidText.ts';

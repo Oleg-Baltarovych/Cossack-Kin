@@ -11,6 +11,7 @@ import {
 } from '../content/meta.ts';
 import type { NewsId } from '../content/news.ts';
 import type { NewsPick } from './events.ts';
+import { visitorBuffView, type VisitorBuffView } from './guest-selectors.ts';
 import type { GameState } from './state.ts';
 import { newsWaiting } from './systems/daily.ts';
 import { rollPeriods } from './systems/day-roll.ts';
@@ -22,6 +23,8 @@ export interface NewsAnswerView {
   readonly reward: NewsReward;
   readonly granted: Granted | null;
   readonly buffSec: number | null;
+  /** The buff as it would be in force (null: none): its percent, or idle under the day's ceiling. */
+  readonly buff: VisitorBuffView | null;
 }
 
 export interface NewsView {
@@ -40,7 +43,8 @@ export function newsView(state: GameState): NewsView | null {
     const reward: NewsReward = NEWS_REWARDS[answers[pick]];
     const r = answerNews(s, s.news.n, pick);
     const e = typeof r === 'string' ? undefined : r.events.find((x) => x.type === 'NewsAnswered');
-    return { reward, granted: e?.granted ?? null, buffSec: reward.kind === 'buff' ? VISITOR_BUFFS.durationSec : null };
+    const buff = reward.kind === 'buff' && typeof r !== 'string' ? visitorBuffView(r.state) : null;
+    return { reward, granted: e?.granted ?? null, buffSec: buff ? VISITOR_BUFFS.durationSec : null, buff };
   };
   return { n: s.news.n, id, answers: [view(0), view(1)] };
 }

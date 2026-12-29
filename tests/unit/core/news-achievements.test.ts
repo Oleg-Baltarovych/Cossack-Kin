@@ -22,6 +22,7 @@ import type { Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { achievementsClaimable, achievementViews, newsView } from '../../../src/core/meta-selectors.ts';
+import { visitorBuffView } from '../../../src/core/guest-selectors.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
 import { hash32, pickStable } from '../../../src/core/rng.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
@@ -44,6 +45,7 @@ const RIGHTS = { noAds: false };
 const OPENS = (NEWS_DRAW.opensOnGameDay - 1) * DAY;
 /** An ordinary noon (no holiday near), and one inside Koliada. */
 const ORDINARY = Date.UTC(2026, 10, 10, 12);
+const POKROVA = Date.UTC(2027, 9, 1, 12);
 const KOLIADA = Date.UTC(2026, 11, 28, 12);
 const SEASONS: readonly Season[] = [...new Set(SEASON_OF_MONTH)];
 
@@ -227,6 +229,31 @@ describe('the reward: preview = grant, never rolled (AC 5)', () => {
     const r = run(busy, answer(0, pick), ORDINARY);
     expect(r.state.boosts.visitor).toMatchObject({ until: ORDINARY + BUFF_MS, doubled: true });
     expect(r.state.boosts.visitor?.id).not.toBe('lirnyk');
+  });
+
+  it('a buff is previewed as it will be in force: its percent, or idle under the day’s ceiling (M6-15)', () => {
+    const seen = new Set<string>();
+    for (const [now, fairFor] of [
+      [ORDINARY, 0],
+      [ORDINARY, 5 * MIN],
+      [POKROVA, 0],
+    ] as const)
+      for (let seed = 1; seed < 60; seed++) {
+        const g = game(seed, now);
+        const s: GameState = { ...g, boosts: { ...g.boosts, fairUntil: fairFor === 0 ? 0 : now + fairFor } };
+        const view = newsView(s);
+        for (const pick of [0, 1] as const) {
+          const shown = view?.answers[pick];
+          if (shown?.reward.kind !== 'buff') {
+            expect(shown?.buff).toBeNull();
+            continue;
+          }
+          const after = visitorBuffView(run(s, answer(0, pick), now).state);
+          expect(shown.buff).toEqual(after);
+          seen.add(`${shown.reward.visitor} ${String(after?.idle)}`);
+        }
+      }
+    expect([...seen].sort()).toEqual(['hanchar false', 'hanchar true', 'kobzar false', 'kobzar true']);
   });
 
   it('a pysanka is a pysanka of play: two in Koliada, as the preview says', () => {
@@ -431,16 +458,32 @@ describe('achievements (Q8): derived, claimed once', () => {
   });
 });
 
-describe('the «Ще» dot: a waiting news leaves it off until its window comes (M6-15)', () => {
+describe('the «Ще» dot: a waiting news lights it (M6-15)', () => {
   /** An untouched game on a later day with nothing else to claim: today's calendar step taken. */
   const quiet = (ms: number): GameState => {
     const s = advance(createInitialState({ seed: 1, now: ORDINARY }), ORDINARY + ms).state;
-    return { ...s, daily: { ...s.daily, claimedDay: s.quests.daily.day } };
+    return {
+      ...s,
+      daily: { ...s.daily, claimedDay: s.quests.daily.day },
+      stats: { ...s.stats, calendarClaims: 1 },
+    };
   };
 
-  it('dark with the sheet down and only a news waiting: nowhere to answer it yet', () => {
+  it('lit with the sheet down and only a news waiting; out with the sheet up, before its day and once answered', () => {
     const s = quiet(OPENS);
     expect(newsWaiting(s)).toBe(true);
-    expect(tabMarks(s, true).more).toBe(false);
+    expect(tabMarks(s, true).more).toBe(true);
+    expect(tabMarks(s, false).more).toBe(false);
+    const early = quiet(OPENS - DAY);
+    expect(newsWaiting(early)).toBe(false);
+    expect(tabMarks(early, true).more).toBe(false);
+    expect(tabMarks(run(s, answer(0, 0), ORDINARY + OPENS).state, true).more).toBe(false);
+  });
+
+  it('an achievement to claim marks its entry only (SPEC §3.9): the tab stays dark', () => {
+    const s = quiet(OPENS - DAY);
+    const done: GameState = { ...s, stats: { ...s.stats, storks: 1e6 } };
+    expect(achievementsClaimable(done)).toBe(true);
+    expect(tabMarks(done, true).more).toBe(false);
   });
 });

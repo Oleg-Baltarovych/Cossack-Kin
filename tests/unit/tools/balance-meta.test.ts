@@ -57,16 +57,19 @@ describe('newsPick: the answer worth more', () => {
     reward: { kind: 'incomeMinutes', minutes: 10 },
     granted: { currency: 'ducats', amount: Big.from(ducats) },
     buffSec: null,
+    buff: null,
   });
   const glory = (amount: number): NewsAnswerView => ({
     reward: { kind: 'gloryMinutes', minutes: 5 },
     granted: { currency: 'glory', amount: Big.from(amount) },
     buffSec: null,
+    buff: null,
   });
   const pysanka: NewsAnswerView = {
     reward: { kind: 'pysanky', n: 1 },
     granted: { currency: 'pysanky', amount: 1 },
     buffSec: null,
+    buff: null,
   };
 
   it('weighs each currency by the day it brings', () => {

@@ -2,7 +2,7 @@
 // the raid map's card and a culture node's price — or raises the fair day's × («+15 % · Троїсті музики» on the fair's
 // row, M6-10). One line per source of the field, from core `modifierBreakdown`; none while nothing changes it.
 import { useCallback } from 'react';
-import { modifierBreakdown, type BreakdownSource } from '../../core/culture-selectors.ts';
+import { modifierBreakdown, type BreakdownSource } from '../../core/sources-selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { reducingField } from '../../core/modifiers.ts';
 import { useGame } from '../hooks/useGame.ts';

@@ -10,7 +10,7 @@ import {
   type AmountField,
   type ModifierBreakdown,
   type SourcesAmount,
-} from '../../core/culture-selectors.ts';
+} from '../../core/sources-selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';

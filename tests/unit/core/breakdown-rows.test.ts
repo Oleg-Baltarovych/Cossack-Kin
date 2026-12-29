@@ -2,7 +2,7 @@
 // content share is that small (percent-step.test.ts), so a relic share below `PERCENT_STEP` is mocked in.
 import { describe, expect, it, vi } from 'vitest';
 import { PERCENT_STEP } from '../../../src/content/effects.ts';
-import { modifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown } from '../../../src/core/sources-selectors.ts';
 import { collectModifiers, modifierSources } from '../../../src/core/modifiers.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 
