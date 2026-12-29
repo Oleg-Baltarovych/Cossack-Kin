@@ -36,5 +36,5 @@
 
 ## As built (M6-20)
 - **Start budget:** 8 300 B instead of the 4 500 B above (owner, 2026-12-19 and 2026-12-24); 6 929 B used.
-- **The overlays on the scene are not built:** M6 has the banner with an emblem only. Whether they move to M10 is the owner's decision.
+- **The overlays on the scene move to M10** with the other holiday content (owner, 2026-12-29): M6 has the banner with an emblem only.
 - `TEMPORARY_MAX` caps the stack: a visitor's buff is cut to it, the rest is held by a content test.
