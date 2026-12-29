@@ -120,15 +120,23 @@ jobs:
           echo "$files" | sed 's/^/  /'
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 
-  # Every push/PR: the functional e2e only (no @screens matrices, no @perf) — one job, a few minutes. The @screens
-  # matrices are 225 of ~245 tests and took ~85 runner-minutes per push (private repo: limited Actions minutes);
-  # they run nightly and on manual dispatch in `e2e-full` below.
-  e2e:
-    name: e2e (functional)
+  # Every push/PR: the functional e2e only (no @screens matrices, no @perf); the matrices run nightly and on manual
+  # dispatch in `e2e-full` below. Two jobs of about equal length, by phone: in one job it took 17-20 min, and on a slow
+  # runner 27-30 (the limit; run 52556277837). `e2e` below is the check that counts.
+  e2e-parts:
+    name: e2e part (${{ matrix.name }})
     needs: changes
     # Runs unless `changes` positively said docs-only: a failed or skipped `changes` leaves the output empty, and a
     # job skipped because a `needs` job failed would report as passed to a required check.
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') && needs.changes.outputs.code != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: '390', projects: '--project=390x844@3' }
+          - { name: '360-412', projects: '--project=360x800@3 --project=412x915@3.5' }
+    env:
+      E2E_ARGS: ${{ matrix.projects }}
     runs-on: ubuntu-26.04 # pinned: screenshot baselines depend on the OS image (fonts, SwiftShader)
     timeout-minutes: 30
     steps:
@@ -155,24 +163,38 @@ jobs:
           done
           exit 1
 
-      - name: e2e (functional)
+      - name: e2e
         run: |
           if [ -z "$(find tests/e2e/__screenshots__ -name '*.png' -print -quit 2>/dev/null)" ]; then
-            pnpm e2e --grep-invert "@screens|@perf" --ignore-snapshots
+            pnpm e2e $E2E_ARGS --grep-invert "@screens|@perf" --ignore-snapshots
           else
-            pnpm e2e --grep-invert "@screens|@perf" --update-snapshots=none
+            pnpm e2e $E2E_ARGS --grep-invert "@screens|@perf" --update-snapshots=none
           fi
 
       - name: Upload e2e reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-reports-functional
+          name: e2e-reports-functional-${{ matrix.name }}
           path: |
             playwright-report/
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The required check: green only when every part above is. Skipped with them on docs-only changes.
+  e2e:
+    name: e2e (functional)
+    needs: [changes, e2e-parts]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.e2e-parts.result }}
+        run: |
+          echo "e2e parts: $RESULT"
+          [ "$RESULT" = success ]
 
   # Scheduled runs only when main moved in the last 24 h (26 h window: scheduled starts drift) (no minutes spent on a quiet day).
   recent:
