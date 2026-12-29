@@ -3,7 +3,7 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-29 (M6-19).
+> Last updated: 2026-12-29 (M6-20).
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: web check, fps/cold start.
@@ -11,7 +11,7 @@
 - M0–M4.5 done (open: M2-29, M3-20, M4-19)
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19 done (ADR 026–028). MVP = M0, M-ART, M1–M5, M8, lands 1–2.
+- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19, 20 done (ADR 026–028); open: 18 (phone), 21. MVP = M0, M-ART, M1–M5, M8, lands 1–2.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -67,7 +67,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | culture (2 branches), 3 heroes, `modifierSources`, sources window, heroes on the scene, night light map, save v5 | M4 | ✅ — `systems/culture.ts`, `culture-selectors.ts`, `Culture/CultureTree/Sources`, `render/lightMap.ts`; SPEC §3.5 |
 | UI skin + refresh: `ui-frame` sheet, 2-row HUD, 5 tabs, «Ще» pages, settings, best-buy hints, larger text | M4/M4.5 | ✅ — `ui/theme.ts`, `frames.ts` + `FrameArt`, `hint-selectors`, `tab-selectors`; SPEC §6.1 |
 | lands & prestige: land 2, Bloom, resettle, regalia, legacy tree, save v6, «Край», «Сіті», land view | M5 | ✅ M5-23 — `content/lands.ts`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets*`, `kray-selectors.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx` |
-| meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays | M6 | 🚧 time f(), multipliers, lazy `meta-actions` + `{meta,sources}-selectors`; `render/{birds,guests}.ts`, `ui/components/{Guests (+ holiday banner),NewsWindow,Achievements}.tsx`; content `meta-time.ts` start, `meta.ts` lazy |
+| meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays (no scene overlays) | M6 | 🚧 time f(), multipliers, lazy `meta-actions` + `{meta,sources}-selectors`; `render/{birds,guests}.ts`, `ui/components/{Guests (+ holiday banner),NewsWindow,Achievements}.tsx`; content `meta-time.ts` start, `meta.ts` lazy |
 | audio | M7 | 🚧 ADR 025: 2 themes + night, switching, ambience (7 layers), SFX (`cuesOf`, pool ≤ 3), ad hush; `WorldApp.soundScene()`/`onCue` (knock, bird, thunder) via `render/onScreen.ts` |
 | daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | ✅ `content/monetization.ts`, save v7/v8; `systems/{day-roll,daily,spend,ads,shop}`; `platform/{ads,admob*,store,playStore}`, `android/`; `ui/{adsHost,adPlace}`, `Daily`, `ShopPage` |
 | polish, en, a11y, Android release | M9 | — |
@@ -114,19 +114,19 @@ Legend: — not started · 🚧 in progress · ✅ done.
 Read only the section you need: `grep -n "^##" docs/SPEC.md`, then read that range.
 | § | Line | Topic |
 |---|---|---|
-| 0 | 15 | instructions for Claude Code (stage gates, core purity, balance, i18n, screenshots, art gate) |
-| 1–2 | 28 | vision, pillars, loops, pacing + novelty + bounds, 2.4 discovery calendar (land 2 in M5), 2.5 story beats (+ Bloom beats), 2.6 seeded variety |
-| 3 | 178 | zones, currencies, buildings, taps, army/raids (+ relics per land), culture/heroes, 3.6 prestige (M5 model + «Як збудовано в M5»), 3.7 lands + nets/water (+ as built), offline + `ReturnReport`, meta, 3.10 quests |
-| 4 | 501 | monetization: principles, pysanky, shop + sinks, rewarded placements/caps, billing, onboarding (+ M8 as built) |
-| 5 | 599 | art direction: 320–400 px, sizes, palette, font, code-generated art |
-| 6 | 640 | visuals: screen + UI as built through M5 (HUD + over-limit, tabs, «Край», «Сіті», land view, gold rule), skin, layers, atmosphere, characters, buildings, village life, juice, a11y |
-| 7 | 817 | audio |
-| 8 | 858 | tech stack |
-| 9 | 879 | architecture: repo tree, data flow + store + events (+ M5/M8 actions, `byPlayer`), GameState v3–v9 + migrations, platform interfaces, saves, modifiers |
-| 10–11 | 1172 | UX flows (onboarding, tabs incl. «Край» as built in M5, settings), localization |
-| 12 | 1208 | quality: tests, e2e, balance sim (+ lands 1–2 bot, profiles), performance budgets (start after M8, land-2 world) |
-| 13 | 1271 | analytics events (+ mock M5/M8) |
-| 14 | 1282 | roadmap M0 … M10 (+ M4.5 DoD, M5 row) with acceptance criteria; status 2026-12-15; MVP |
-| 15–17 | 1337 | release & store, cultural notes, questions |
+| 0 | 16 | instructions for Claude Code (stage gates, core purity, balance, i18n, screenshots, art gate) |
+| 1–2 | 29 | vision, pillars, loops, pacing + novelty + bounds, 2.4 discovery calendar (land 2 in M5), 2.5 story beats (+ Bloom beats), 2.6 seeded variety |
+| 3 | 188 | zones, currencies, buildings, taps, army/raids (+ relics per land), culture/heroes, 3.6 prestige (M5 model + «Як збудовано в M5»), 3.7 lands + nets/water (+ as built), offline + `ReturnReport`, meta, 3.10 quests |
+| 4 | 514 | monetization: principles, pysanky, shop + sinks, rewarded placements/caps, billing, onboarding (+ M8 as built) |
+| 5 | 616 | art direction: 320–400 px, sizes, palette, font, code-generated art |
+| 6 | 657 | visuals: screen + UI as built through M5 (HUD + over-limit, tabs, «Край», «Сіті», land view, gold rule), skin, layers, atmosphere, characters, buildings, village life, juice, a11y |
+| 7 | 835 | audio |
+| 8 | 876 | tech stack |
+| 9 | 897 | architecture: repo tree, data flow + store + events (+ M5/M8 actions, `byPlayer`), GameState v3–v9 + migrations, platform interfaces, saves, modifiers |
+| 10–11 | 1214 | UX flows (onboarding, tabs incl. «Край» as built in M5, settings), localization |
+| 12 | 1250 | quality: tests, e2e, balance sim (+ lands 1–2 bot, profiles), performance budgets (start after M8, land-2 world) |
+| 13 | 1316 | analytics events (+ mock M5/M8) |
+| 14 | 1327 | roadmap M0 … M10 (+ M4.5 DoD, M5 row) with acceptance criteria; status 2026-12-29; MVP |
+| 15–17 | 1386 | release & store, cultural notes, questions |
 
 Art: `docs/art/ART-BIBLE.md` (style source of truth), `docs/art/palette.png`, `assets-src/palettes/master.json`.
