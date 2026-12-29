@@ -85,7 +85,7 @@
   "news.harvestToloka.b": "Sing while you work",
   "news.obzhynky.title": "Obzhynky",
   "news.obzhynky.text": "The last sheaf is woven into a wreath and carried to the host. Supper and dancing till midnight lie ahead.",
-  "news.obzhynky.a": "Hang the wreath in the pokuttia",
+  "news.obzhynky.a": "Hang the wreath in the icon corner",
   "news.obzhynky.b": "Dance till midnight",
   "news.reedSheep.title": "A Sheep in the Reeds",
   "news.reedSheep.text": "A sheep wandered into the reeds and bleats so sadly that she can be heard on the maidan.",
@@ -177,7 +177,7 @@
   "news.fairOpens.b": "Hire a folk trio",
   "ui.news.double": "×2: {reward}",
   "ui.news.what": "the answer «{answer}» with its reward doubled",
-  "ui.news.ad": "▶ — watch an ad. After it, this answer is given with its reward doubled, once a day.",
+  "ui.news.ad": "▶ — watch an ad: the answer above the button is given, with its reward doubled. Once a day.",
   "ui.news.noAds": "«No ads»: the reward is doubled at once.",
   "ui.news.dismissed": "The ad was closed early, so there was no reward. The news still waits for your answer.",
   "ui.news.failed": "The news still waits for your answer.",
@@ -200,5 +200,10 @@
   "ui.news.term.uzvar.word": "uzvar",
   "ui.news.term.uzvar.text": "A drink brewed from dried apples, pears and plums.",
   "ui.news.term.lirnyk.word": "lirnyk",
-  "ui.news.term.lirnyk.text": "A wandering singer who plays the hurdy-gurdy."
+  "ui.news.term.lirnyk.text": "A wandering singer who plays the hurdy-gurdy.",
+  "ui.news.holiday": "{name}. {gives}",
+  "ui.news.term.kurin.word": "kurin",
+  "ui.news.term.kurin.text": "A company of Cossacks who live and serve together, and the long house they share.",
+  "ui.news.term.chumak.word": "chumak",
+  "ui.news.term.chumak.text": "A trader who drives ox carts in a caravan to Crimea for salt and fish."
 }

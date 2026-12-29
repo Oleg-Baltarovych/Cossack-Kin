@@ -444,14 +444,15 @@ function VisitorChip({ id, slot, granted, ...host }: ChipProps & Extract<Chip, {
   );
 }
 
-/** The holidays whose banner this session has shown (module memory: a reload is a new session, a new world is not). */
+/** The holidays whose banner this session has read out to its end or closed (module memory: a reload is a new session, a new world is not). */
 const celebrated = new Set<HolidayId>();
 
 const selectHoliday = (s: GameState): HolidayId | null => holidayAt(s.time.lastSeen, s.settings.tzOffsetMin);
 
 /**
  * The holiday to announce: today's by the player's date, not announced yet, once the place is `free`; from then on it
- * stands until `close` (or the holiday's own end). `under`: a new tier's banner is over the place.
+ * stands until `close` (or the holiday's own end). Only then is it done: one whose world went while it stood (the land
+ * view, a move) comes again with the next world. `under`: a new tier's banner is over the place.
  */
 function useHolidayBanner(free: boolean): {
   readonly id: HolidayId | null;
@@ -478,12 +479,12 @@ function useHolidayBanner(free: boolean): {
   );
   useEffect(() => {
     if (today === null || !free || under || celebrated.has(today) || !guestsShown()) return;
-    celebrated.add(today);
     setShown(today);
   }, [today, free, under]);
   const close = useCallback(() => {
+    if (shown !== null) celebrated.add(shown);
     setShown(null);
-  }, []);
+  }, [shown]);
   return { id: shown === today ? shown : null, under, close };
 }
 

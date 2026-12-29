@@ -52,11 +52,11 @@
   "holiday.easter.name": "Easter",
   "holiday.kupala.name": "Kupala Night",
   "holiday.pokrova.name": "Pokrova",
-  "ui.holiday.pysankyMult": "Pysanky from birds, news and raids: ×{mult}",
+  "ui.holiday.pysankyMult": "Pysanky from birds, news and raids: ×{mult}",
   "ui.holiday.gloryMult": "Glory: ×{mult}",
   "ui.holiday.dailyRows": {
-    "one": "{count} Easter task may come among the daily ones",
-    "other": "{count} Easter tasks may come among the daily ones"
+    "one": "{count} Easter task may join the daily ones",
+    "other": "{count} Easter tasks may join the daily ones"
   },
   "ui.day.heading": "Also adding today",
   "ui.day.rain": "Rain",

@@ -3,7 +3,7 @@
 // text for a term without its row here.
 import type { NewsId } from '../content/news.ts';
 
-export const GLOSSARY = ['toloka', 'obzhynky', 'vechornytsi', 'uzvar', 'lirnyk'] as const;
+export const GLOSSARY = ['toloka', 'obzhynky', 'vechornytsi', 'uzvar', 'lirnyk', 'kurin', 'chumak'] as const;
 export type GlossaryTerm = (typeof GLOSSARY)[number];
 
 const TERM_OF: Readonly<Partial<Record<NewsId, GlossaryTerm>>> = {
@@ -12,6 +12,10 @@ const TERM_OF: Readonly<Partial<Record<NewsId, GlossaryTerm>>> = {
   vechornytsi: 'vechornytsi',
   orchard: 'uzvar',
   lirnyk: 'lirnyk',
+  kobzarAtWell: 'kurin',
+  smithy: 'kurin',
+  horseRace: 'kurin',
+  chumakCamp: 'chumak',
 };
 
 export const termOf = (id: NewsId): GlossaryTerm | undefined => TERM_OF[id];

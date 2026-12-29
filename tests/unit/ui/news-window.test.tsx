@@ -27,11 +27,15 @@ const DAY = 86_400_000;
 const NOW = FROZEN_NOW + 3 * DAY;
 const base = (seed: number): GameState => advance(presetState('daily', seed, FROZEN_NOW), NOW).state;
 /** A game whose waiting news has a `kind` answer, and which one. */
-function withAnswer(kind: 'buff' | 'incomeMinutes' | 'pysanky'): { state: GameState; pick: 0 | 1 } {
+function withAnswer(kind: 'buff' | 'incomeMinutes' | 'pysanky', visitor?: string): { state: GameState; pick: 0 | 1 } {
   for (let seed = 1; seed < 80; seed++) {
     const state = base(seed);
     const v = newsView(state);
-    for (const pick of [0, 1] as const) if (v?.answers[pick].reward.kind === kind) return { state, pick };
+    for (const pick of [0, 1] as const) {
+      const r = v?.answers[pick].reward;
+      if (r?.kind === kind && (visitor === undefined || (r.kind === 'buff' && r.visitor === visitor)))
+        return { state, pick };
+    }
   }
   throw new Error(`no news with ${kind}`);
 }
@@ -40,14 +44,15 @@ interface Opts {
   readonly ready?: boolean;
   readonly noAds?: boolean;
   readonly result?: Promise<AdResult>;
+  readonly show?: () => Promise<AdResult>;
 }
 async function open(
   state: GameState,
-  { ready = false, noAds = false, result = Promise.resolve('rewarded') }: Opts = {},
+  { ready = false, noAds = false, result = Promise.resolve('rewarded'), show: shows = () => result }: Opts = {},
 ) {
   const clock = { t: state.time.lastSeen };
   const store = createStore(state);
-  const show = vi.fn(() => result);
+  const show = vi.fn(shows);
   const ads: AdsService = {
     isReady: () => ready,
     showRewarded: show,
@@ -135,6 +140,16 @@ describe('the news window', () => {
     const again = await screen.findByRole('dialog');
     expect(answers(again)).toHaveLength(0);
     expect(again.textContent).toContain('Наступна прийде завтра.');
+  });
+
+  it('while Koliada runs the window says what it gives, news or none; other days nothing', async () => {
+    const line = 'Коляда. Писанки від птахів, вістей і походів:\u00a0×2';
+    const { dialog } = await open(presetState('news', 1, Date.UTC(2026, 11, 28, 12)));
+    expect(dialog.textContent).toContain(line);
+    fireEvent.click(pickOf(dialog, 0));
+    expect(dialog.textContent).toContain(line);
+    cleanup();
+    expect((await open(base(1))).dialog.textContent).not.toContain('Коляда');
   });
 
   it('before the first news: which day it comes', async () => {
@@ -237,6 +252,60 @@ describe('«▶ ×2» on the news', () => {
     },
   );
 
+  it('the status speaks of the last ad only: A closed early, then B not shown', async () => {
+    const results: AdResult[] = ['dismissed', 'failed'];
+    const { dialog } = await open(base(1), {
+      ready: true,
+      show: () => Promise.resolve(results.shift() ?? 'failed'),
+    });
+    fireEvent.click(adOf(dialog, 0) as HTMLButtonElement);
+    await waitFor(() => {
+      expect(status(dialog)).toContain('закрито завчасно');
+    });
+    fireEvent.click(adOf(dialog, 1) as HTMLButtonElement);
+    await waitFor(() => {
+      expect(status(dialog)).toBe('Вість досі чекає на відповідь.');
+    });
+    expect(answers(dialog)[0]?.textContent).not.toContain('Реклама недоступна');
+    expect(answers(dialog)[1]?.textContent).toContain('Реклама недоступна');
+  });
+
+  it('while an ad is on the window has the focus; closed early, it goes back to the button pressed', async () => {
+    let settle: (r: AdResult) => void = () => undefined;
+    const result = new Promise<AdResult>((r) => (settle = r));
+    const { dialog } = await open(base(1), { ready: true, result });
+    const ad = adOf(dialog, 1) as HTMLButtonElement;
+    ad.focus();
+    fireEvent.click(ad);
+    expect(document.activeElement).toBe(dialog);
+    await act(async () => {
+      settle('dismissed');
+      await result;
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(adOf(dialog, 1));
+    });
+  });
+
+  it.each([
+    [2 * 3600, false],
+    [40 * 60, true],
+  ] as const)(
+    'the potter’s buff under a fair of %i s more: «▶ ×2» only if the doubled hour outlives it (%s)',
+    async (sec, offered) => {
+      const { state, pick } = withAnswer('buff', 'hanchar');
+      const fair: GameState = { ...state, boosts: { ...state.boosts, fairUntil: NOW + sec * 1000 } };
+      const { dialog } = await open(fair, { ready: true });
+      expect(answers(dialog)[pick]?.textContent).toContain('цей нічого не додає');
+      expect(adOf(dialog, pick) !== null).toBe(offered);
+      expect(adOf(dialog, pick === 0 ? 1 : 0)).not.toBeNull();
+      cleanup();
+      // «Без реклами»: nothing to double, the plain answer.
+      const own = await open(fair, { noAds: true });
+      expect(/×2/.test(gives(pickOf(own.dialog, pick)))).toBe(offered);
+    },
+  );
+
   it('no ad loaded: no «▶», no line about ads, both answers as they are', async () => {
     const { dialog } = await open(base(1));
     expect(adOf(dialog, 0) ?? adOf(dialog, 1)).toBeNull();
@@ -250,10 +319,14 @@ describe('«▶ ×2» on the news', () => {
     expect(dialog.textContent).not.toContain('▶');
     const said = gives(pickOf(dialog, 0));
     expect(said).toMatch(/^×2: /);
+    const plain = newsView(store.getState())?.answers[0].granted;
+    if (plain?.currency !== 'pysanky') throw new Error('seed 1: pysanky');
+    const before = store.getState().currencies.pysanky;
     fireEvent.click(pickOf(dialog, 0));
     expect(show).not.toHaveBeenCalled();
     expect(`×2: ${got(dialog)}`).toBe(said);
     expect(store.getState().news.n).toBe(1);
+    expect(store.getState().currencies.pysanky - before).toBe(2 * plain.amount);
   });
 
   it('one a day: with today’s used, the button is off with its reason; a plain answer stays', async () => {
@@ -262,7 +335,8 @@ describe('«▶ ×2» on the news', () => {
     const { dialog } = await open(used, { ready: true });
     expect(adOf(dialog, 0)?.disabled).toBe(true);
     expect(dialog.textContent).toContain('Ліміт вичерпано');
-    expect(dialog.querySelector('[data-ad-disclosure]')).toBeNull();
+    // The «▶» still stands there: so does what it is.
+    expect(dialog.querySelector('[data-ad-disclosure]')).not.toBeNull();
     expect(gives(pickOf(dialog, 0))).not.toMatch(/×2/);
   });
 });

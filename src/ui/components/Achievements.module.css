@@ -1,5 +1,5 @@
 /* «Ще › Досягнення» (plan M6-15): the quest lines' look (QuestStrip.module.css) — plain CSS only, no pixel-art layer a
-   row: 52 of them stay cheap to scroll. Gold is the one «Забрати» of a row that can be taken. */
+   row: 52 of them stay cheap to scroll. «Забрати» is wood in the 1-px gold rim: several stand at once (ui.md). */
 .page {
   display: grid;
   gap: calc(6 * var(--px));
@@ -91,7 +91,48 @@
 }
 
 .claim {
-  composes: claim from './QuestStrip.module.css';
+  composes: set from './Nets.module.css';
+  flex: none;
+  min-width: calc(72 * var(--px));
+}
+
+/* A 7×6 pixel tick before a claimed name. */
+.tick {
+  display: inline-block;
+  width: calc(7 * var(--px));
+  height: calc(6 * var(--px));
+  margin-right: calc(4 * var(--px));
+  background: var(--ui-gain);
+  clip-path: polygon(
+    0 50%,
+    14.3% 50%,
+    14.3% 66.7%,
+    28.6% 66.7%,
+    28.6% 83.3%,
+    42.9% 83.3%,
+    42.9% 50%,
+    57.1% 50%,
+    57.1% 33.3%,
+    71.4% 33.3%,
+    71.4% 16.7%,
+    85.7% 16.7%,
+    85.7% 0,
+    100% 0,
+    100% 33.3%,
+    85.7% 33.3%,
+    85.7% 50%,
+    71.4% 50%,
+    71.4% 66.7%,
+    57.1% 66.7%,
+    57.1% 83.3%,
+    42.9% 83.3%,
+    42.9% 100%,
+    28.6% 100%,
+    28.6% 100%,
+    14.3% 100%,
+    14.3% 83.3%,
+    0 83.3%
+  );
 }
 
 .said {

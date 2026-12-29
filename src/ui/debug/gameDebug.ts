@@ -108,7 +108,7 @@ export interface GameDebug {
   readonly tier: number;
   /** `?land=<id>` (M5-14): the land of `fresh`, `rich` and `tiers`. */
   readonly land: VillageId;
-  /** `?ads=off|ready|fail|noads` (M8-07): the web ads mock; `off` (production's) when absent. */
+  /** `?ads=off|ready|fail|dismiss|noads` (M8-07): the web ads mock; `off` (production's) when absent. */
   readonly ads: AdsMode;
   /** `?store=off|ok|pending|fail|refund|kill-before-save|kill-before-finish` (M8-11): the web store mock; `off` when absent. */
   readonly store: StoreMode;
@@ -121,7 +121,7 @@ export interface GameDebug {
   readonly audio: boolean;
 }
 
-const ADS_MODES: readonly AdsMode[] = ['off', 'ready', 'fail', 'noads', 'privacy'];
+const ADS_MODES: readonly AdsMode[] = ['off', 'ready', 'fail', 'dismiss', 'noads', 'privacy'];
 const STORE_MODES: readonly StoreMode[] = [
   'off',
   'ok',

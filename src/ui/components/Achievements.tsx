@@ -1,5 +1,5 @@
-// «Ще › Досягнення» (plan M6-15; SPEC §3.9, Q8): all 52, none hidden. First what can be taken now, each with a gold
-// «Забрати»; then what is under way, by theme, with its progress in words and a bar; what is taken closes the page. The
+// «Ще › Досягнення» (plan M6-15; SPEC §3.9, Q8): all 52, none hidden. First what can be taken now, each with its
+// «Забрати» — several stand at once, so wood in the gold rim, never solid gold (ui.md); then what is under way, by theme, with its progress in words and a bar; what is taken closes the page. The
 // pysanky count on the head answers a claim («+N», as in the calendar); the focus goes on to the next one to take.
 // Rows are memoized on primitives and drawn with plain CSS — a tick re-renders only the row whose count moved.
 import '../../i18n/areas/meta.ts';
@@ -149,7 +149,10 @@ const Row = memo(function Row({
   return (
     <li className={styles.line} data-achievement={id} data-state={claimed ? 'claimed' : done ? 'ready' : 'going'}>
       <div className={styles.text}>
-        <p className={styles.name}>{name}</p>
+        <p className={styles.name}>
+          {claimed && <span className={styles.tick} aria-hidden="true" />}
+          {name}
+        </p>
         <p className={styles.goal}>{t(`achievement.counter.${counter}`, { count: n })}</p>
         {!done && (
           <>

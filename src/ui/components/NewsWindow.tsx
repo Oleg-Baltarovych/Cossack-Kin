@@ -3,7 +3,7 @@
 //   answer   irreversible, so nothing takes the focus of its own accord: the window itself does.
 //   «▶ ×2»   under each answer: a watched ad gives that very answer with its reward doubled, once a day (the `news`
 //            placement, `newsRef`). Its line says so. With «Без реклами» no ad stands between the two, so the answer
-//            itself is the doubled one. An ad closed early or not shown leaves the news waiting, and the window says it.
+//            itself is the doubled one. A bonus idle under the day's ceiling even when doubled has no «▶». An ad closed early or not shown leaves the news waiting, and the window says it.
 //            While an ad is on, nothing here answers or closes.
 //   after    what was received, from the event (a late `rewarded` too); its coins fly on close.
 // Nothing presses: the news waits as long as it takes, no timer. None waiting: when the next one comes.
@@ -13,15 +13,17 @@ import '../../i18n/areas/ads.ts';
 import '../../i18n/areas/guests.ts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { HOLIDAYS, type HolidayId } from '../../content/holidays.ts';
 import { NEWS_DRAW } from '../../content/meta-time.ts';
 import type { GameEvent, NewsPick } from '../../core/events.ts';
 import { visitorBuffView, type VisitorBuffView } from '../../core/guest-selectors.ts';
 import { newsView, type NewsAnswerView, type NewsView } from '../../core/meta-selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { applyMeta, newsRef } from '../../core/systems/meta-actions.ts';
+import { holidayAt } from '../../core/systems/meta-time.ts';
 import type { Granted } from '../../core/systems/reward.ts';
 import { formatShortDuration } from '../../i18n/index.ts';
-import { useAdPreview, usePlace } from '../adPlace.ts';
+import { useAdPreview, usePlace, type Place } from '../adPlace.ts';
 import { useBackClose } from '../backStack.ts';
 import { termOf } from '../glossary.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
@@ -29,7 +31,7 @@ import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGa
 import { useText, type Text } from '../hooks/useText.ts';
 import { usePageWindow } from '../pageWindow.ts';
 import { grantedText } from '../rewards.ts';
-import { AdButton } from './AdButton.tsx';
+import { AdButton, AdNote, AdScope } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import styles from './NewsWindow.module.css';
 import { SectionHeading } from './Rushnyk.tsx';
@@ -41,6 +43,7 @@ const LETTER = ['a', 'b'] as const;
 
 const sameAnswer = (a: NewsAnswerView, b: NewsAnswerView): boolean =>
   a.reward === b.reward &&
+  a.worthDouble === b.worthDouble &&
   (a.granted === null || b.granted === null ? a.granted === b.granted : sameView(a.granted, b.granted)) &&
   a.buff?.idle === b.buff?.idle;
 const sameNews = (a: NewsView | null, b: NewsView | null): boolean =>
@@ -75,7 +78,17 @@ const answeredOf = (e: Extract<GameEvent, { type: 'NewsAnswered' }>, s: GameStat
 
 /** The first news of the game has not come yet (else: today's is answered). */
 const beforeFirst = (s: GameState): boolean => s.news.n === 0;
+/** Koliada and its like (pysanky × in play): the banner goes, this line stays where the pysanky are. */
+const pysankyHoliday = (s: GameState): HolidayId | null => {
+  const id = holidayAt(s.time.lastSeen, s.settings.tzOffsetMin);
+  return id !== null && HOLIDAYS[id].effect.kind === 'pysankyMult' ? id : null;
+};
 const buffRuns = (s: GameState): boolean => visitorBuffView(s) !== null;
+
+const pysankyMult = (id: HolidayId): number => {
+  const e = HOLIDAYS[id].effect;
+  return e.kind === 'pysankyMult' ? e.mult : 1;
+};
 
 export interface NewsWindowProps {
   readonly onClose: () => void;
@@ -100,7 +113,20 @@ export function NewsWindow({ onClose }: NewsWindowProps) {
   });
   // Both of the news' placements: one ad at a time, whichever it answers with.
   const n = news?.n ?? 0;
-  const places = [usePlace('news', newsRef(n, 0)), usePlace('news', newsRef(n, 1))] as const;
+  // The words (and the focus) are of the last one that ran: the other's failure is over with its press.
+  const [last, setLast] = useState<NewsPick | null>(null);
+  const pressed = useRef<Element | null>(null);
+  const own = (place: Place, pick: NewsPick): Place => ({
+    ...place,
+    failed: place.failed && last === pick,
+    dismissed: place.dismissed && last === pick,
+    run: (from, then) => {
+      setLast(pick);
+      pressed.current = from;
+      place.run(from, then);
+    },
+  });
+  const places = [own(usePlace('news', newsRef(n, 0)), 0), own(usePlace('news', newsRef(n, 1)), 1)] as const;
   const busy = places[0].busy;
   const close = (): void => {
     if (done !== null) launch(closeButton.current, done.granted);
@@ -113,10 +139,25 @@ export function NewsWindow({ onClose }: NewsWindowProps) {
   useEffect(() => {
     if (shown) (answered ? closeButton.current : box.current)?.focus({ preventScroll: true });
   }, [shown, answered]);
+  // While an ad is on, every control here is off, and the browser drops the focus of one that goes off to the page: the
+  // window holds it, and gives it back to the button pressed (gone with its ad: the window keeps it).
+  useEffect(() => {
+    if (!shown || answered) return undefined;
+    if (busy) {
+      box.current?.focus({ preventScroll: true });
+      return undefined;
+    }
+    const from = pressed.current;
+    pressed.current = null;
+    if (from instanceof HTMLElement && from.isConnected && document.activeElement === box.current)
+      from.focus({ preventScroll: true });
+    return undefined;
+  }, [shown, answered, busy]);
   useEffect(() => {
     if (blocked && !busy && !answered) onClose();
   }, [blocked, busy, answered, onClose]);
 
+  const holiday = useGame(pysankyHoliday);
   const showing = done ?? news;
   const status = done
     ? t('ui.quest.claimed', { reward: rewardWords(text, done.granted, done.buff, done.sec) })
@@ -163,6 +204,14 @@ export function NewsWindow({ onClose }: NewsWindowProps) {
                   </>
                 )}
               </>
+            )}
+            {holiday !== null && (
+              <p className={styles.quiet}>
+                {t('ui.news.holiday', {
+                  name: t(`holiday.${holiday}.name`),
+                  gives: t('ui.holiday.pysankyMult', { mult: text.num(pysankyMult(holiday)) }),
+                })}
+              </p>
             )}
           </div>
           {news !== null && done === null && (
@@ -213,26 +262,28 @@ function Answers({
   onAnswer,
 }: {
   readonly news: NewsView;
-  readonly places: readonly [ReturnType<typeof usePlace>, ReturnType<typeof usePlace>];
+  readonly places: readonly [Place, Place];
   readonly busy: boolean;
   readonly onAnswer: (pick: NewsPick) => void;
 }) {
   const { t } = useText();
   const running = useGame(buffRuns);
-  const ready = places.some((p) => p.state.kind === 'ready');
+  // «Без реклами»: said while a doubled answer stands here.
+  const instant = PICKS.some((p) => places[p].noAds && places[p].state.kind === 'ready' && news.answers[p].worthDouble);
   const buff = news.answers.some((a) => a.buff !== null);
   return (
-    <>
+    <AdScope>
       {PICKS.map((pick) => (
         <Answer key={pick} news={news} pick={pick} place={places[pick]} busy={busy} onAnswer={onAnswer} />
       ))}
-      {ready && (
+      <AdNote words={t('ui.news.ad')} className={styles.note} />
+      {instant && (
         <p className={styles.note} data-ad-disclosure="">
-          {t(places[0].noAds ? 'ui.news.noAds' : 'ui.news.ad')}
+          {t('ui.news.noAds')}
         </p>
       )}
       {buff && running && <p className={styles.note}>{t('ui.news.replaces')}</p>}
-    </>
+    </AdScope>
   );
 }
 
@@ -258,24 +309,29 @@ function Answer({
 }: {
   readonly news: NewsView;
   readonly pick: NewsPick;
-  readonly place: ReturnType<typeof usePlace>;
+  readonly place: Place;
   readonly busy: boolean;
   readonly onAnswer: (pick: NewsPick) => void;
 }) {
   const text = useText();
   const { t } = text;
-  const { granted, buff, buffSec } = news.answers[pick];
+  const { granted, buff, buffSec, worthDouble } = news.answers[pick];
   const read = useCallback((events: readonly GameEvent[], s: GameState) => doubledWords(text)(events, s), [text]);
   const offered = useAdPreview('news', newsRef(news.n, pick), read);
   const answer = t(`news.${news.id}.${LETTER[pick]}`);
-  const double =
-    offered === null
-      ? null
-      : t('ui.news.double', { reward: buff === null ? offered : buffText(text, buff, Number(offered)) });
+  // Capped: the button has no offer to read, only its «×2».
+  const reward = offered === null ? null : buff === null ? offered : buffText(text, buff, Number(offered));
+  const double = reward === null ? null : t('ui.news.double', { reward });
   // «Без реклами»: no ad to choose, so the answer is the doubled one.
-  const instant = place.noAds && place.state.kind === 'ready' && double !== null;
+  const instant = place.noAds && worthDouble && place.state.kind === 'ready' && double !== null;
   return (
-    <div className={styles.answer} role="group" aria-label={answer} data-news-answer={LETTER[pick]}>
+    <div
+      className={styles.answer}
+      data-paired={(!instant && worthDouble && place.state.kind !== 'hidden') || undefined}
+      role="group"
+      aria-label={answer}
+      data-news-answer={LETTER[pick]}
+    >
       <button
         type="button"
         className={styles.pick}
@@ -291,10 +347,11 @@ function Answer({
         </span>
       </button>
       {buff?.idle === true && <p className={styles.note}>{t('ui.guests.idle')}</p>}
-      {!instant && (
+      {!instant && worthDouble && (
         <AdButton
           place={place}
           words={double ?? t('ui.ads.double')}
+          {...(reward === null ? {} : { gain: { text: reward, className: styles.gives } })}
           what={t('ui.news.what', { answer })}
           className={styles.double}
           noteClass={styles.note}

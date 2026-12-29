@@ -23,6 +23,7 @@ import { advance } from '../../../src/core/advance.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { achievementsClaimable, achievementViews, newsView } from '../../../src/core/meta-selectors.ts';
 import { visitorBuffView } from '../../../src/core/guest-selectors.ts';
+import { visitorMultAt } from '../../../src/core/modifiers.ts';
 import { applyOffline } from '../../../src/core/offline.ts';
 import { hash32, pickStable } from '../../../src/core/rng.ts';
 import { validateState } from '../../../src/core/save/gate.ts';
@@ -229,6 +230,52 @@ describe('the reward: preview = grant, never rolled (AC 5)', () => {
     const r = run(busy, answer(0, pick), ORDINARY);
     expect(r.state.boosts.visitor).toMatchObject({ until: ORDINARY + BUFF_MS, doubled: true });
     expect(r.state.boosts.visitor?.id).not.toBe('lirnyk');
+  });
+
+  it('«▶ ×2» is worth an ad only if the doubled buff adds something before it ends (M6-15 review)', () => {
+    const seen = new Set<string>();
+    // Pokrova's last half-hour: the doubled hour outlives the holiday; from its noon it does not.
+    const lateEve = POKROVA - (POKROVA % DAY) + DAY - 30 * MIN;
+    for (const [now, fairFor] of [
+      [ORDINARY, 0],
+      [ORDINARY, 40 * MIN],
+      [ORDINARY, 60 * MIN],
+      [ORDINARY, 180 * MIN],
+      [POKROVA, 0],
+      [lateEve, 0],
+    ] as const)
+      for (let seed = 1; seed < 60; seed++) {
+        const g = game(seed, now);
+        const s: GameState = { ...g, boosts: { ...g.boosts, fairUntil: fairFor === 0 ? 0 : now + fairFor } };
+        const view = newsView(s);
+        for (const pick of [0, 1] as const) {
+          const shown = view?.answers[pick];
+          if (shown?.reward.kind !== 'buff') {
+            expect(shown?.worthDouble).toBe(true);
+            continue;
+          }
+          const visitor = shown.reward.visitor;
+          const field = visitor === 'hanchar' ? 'incomeMult' : visitor === 'kobzar' ? 'gloryMult' : null;
+          if (field === null) {
+            expect(shown.worthDouble).toBe(true);
+            continue;
+          }
+          const doubled: GameState = {
+            ...s,
+            boosts: { ...s.boosts, visitor: { id: visitor, until: now + 2 * BUFF_MS, doubled: true } },
+          };
+          let adds = false;
+          for (let t = now; t < now + 2 * BUFF_MS; t += MIN) adds ||= visitorMultAt(doubled, t, field) > 1;
+          expect(shown.worthDouble, `${visitor} fair ${String(fairFor)} seed ${String(seed)}`).toBe(adds);
+          seen.add(`${visitor} ${String(shown.buff?.idle)} ${String(adds)}`);
+        }
+      }
+    for (const v of ['hanchar', 'kobzar'])
+      expect([...seen].filter((k) => k.startsWith(v)).sort()).toEqual([
+        `${v} false true`,
+        `${v} true false`,
+        `${v} true true`,
+      ]);
   });
 
   it('a buff is previewed as it will be in force: its percent, or idle under the day’s ceiling (M6-15)', () => {

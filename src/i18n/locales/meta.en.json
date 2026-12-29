@@ -116,20 +116,20 @@
     "other": "Catch {count} storks"
   },
   "achievement.counter.newsAnswered": {
-    "one": "Answer the news {count} time",
-    "other": "Answer the news {count} times"
+    "one": "Answer {count} news item",
+    "other": "Answer {count} news items"
   },
   "achievement.counter.visitorBuffs": {
-    "one": "Welcome travellers {count} time",
-    "other": "Welcome travellers {count} times"
+    "one": "Greet a traveller {count} time",
+    "other": "Greet a traveller {count} times"
   },
   "achievement.counter.relics": {
     "one": "Find {count} relic",
     "other": "Find {count} relics"
   },
   "achievement.counter.heroes": {
-    "one": "Let {count} hero come to the khutir",
-    "other": "Let {count} heroes come to the khutir"
+    "one": "Welcome {count} hero to the khutir",
+    "other": "Welcome {count} heroes to the khutir"
   },
   "ui.achievements.ready": "Ready to claim",
   "ui.achievements.claimed": "Claimed",

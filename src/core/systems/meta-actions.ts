@@ -190,7 +190,12 @@ export function answerNewsDoubled(s: GameState, ref: number | undefined, mult: n
 /** The fact an achievement counts: a monotone `stats` counter, the relics found or the heroes who came. */
 export function achievementCount(s: GameState, counter: AchievementCounter): number {
   if (counter === 'relics') return s.relics.length;
-  if (counter === 'heroes') return HERO_IDS.filter((id) => heroLevel(id, s) > 0).length;
+  if (counter === 'heroes') {
+    // Counted in place: the «Досягнення» entry's dot asks on every tick.
+    let came = 0;
+    for (const id of HERO_IDS) if (heroLevel(id, s) > 0) came += 1;
+    return came;
+  }
   return s.stats[counter];
 }
 

@@ -68,9 +68,12 @@ export function AdScope({ children }: { readonly children: ReactNode }) {
 
 /** The scope's one quiet line «▶ — перегляд реклами, нагорода після неї»; nothing while no «▶» shows. */
 export function AdNote({
+  words,
   className,
   style,
 }: {
+  /** The host's own words, where its «▶» does more than reward (the news: it answers). */
+  readonly words?: string;
   readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
 }) {
@@ -78,7 +81,7 @@ export function AdNote({
   if (!useContext(AdShown)) return null;
   return (
     <p className={className} style={{ margin: 0, ...style }} data-ad-disclosure="">
-      {text.t('ui.ads.disclosure')}
+      {words ?? text.t('ui.ads.disclosure')}
     </p>
   );
 }
@@ -100,6 +103,8 @@ export interface AdButtonProps {
   readonly place: Place;
   /** The visible words after «▶» («×2», «Швидше»). */
   readonly words: string;
+  /** The part of `words` in a class of its own (the news: what it gives, in the gain colour). */
+  readonly gain?: { readonly text: string; readonly className: string | undefined };
   /** What the reward is, for readers: «{words}: реклама, {what}». */
   readonly what: string;
   /** «Без реклами»: the visible words instead (default `words`), and its accessible name. */
@@ -126,6 +131,7 @@ function Countdown({ until }: { readonly until: number }) {
 export function AdButton({
   place,
   words,
+  gain,
   what,
   instant,
   className,
@@ -174,7 +180,14 @@ export function AdButton({
           place.run(from, (events) => onGranted?.(from, events));
         }}
       >
-        {visible}
+        {gain !== undefined && visible.endsWith(gain.text) ? (
+          <>
+            {visible.slice(0, -gain.text.length)}
+            <span className={gain.className}>{gain.text}</span>
+          </>
+        ) : (
+          visible
+        )}
       </button>
       {(reason !== null || failed) && (
         <Note id={noteId} className={noteClass} failed={failed}>

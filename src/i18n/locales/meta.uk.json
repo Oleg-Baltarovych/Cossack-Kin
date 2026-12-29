@@ -148,16 +148,16 @@
     "other": "Злови {count} лелеки"
   },
   "achievement.counter.newsAnswered": {
-    "one": "Відповідай на вісті {count} раз",
-    "few": "Відповідай на вісті {count} рази",
-    "many": "Відповідай на вісті {count} разів",
-    "other": "Відповідай на вісті {count} разу"
+    "one": "Дай відповідь на {count} вість",
+    "few": "Дай відповідь на {count} вісті",
+    "many": "Дай відповідь на {count} вістей",
+    "other": "Дай відповідь на {count} вісті"
   },
   "achievement.counter.visitorBuffs": {
-    "one": "Прийми мандрівників {count} раз",
-    "few": "Прийми мандрівників {count} рази",
-    "many": "Прийми мандрівників {count} разів",
-    "other": "Прийми мандрівників {count} разу"
+    "one": "Привітайся з мандрівником {count} раз",
+    "few": "Привітайся з мандрівником {count} рази",
+    "many": "Привітайся з мандрівником {count} разів",
+    "other": "Привітайся з мандрівником {count} разу"
   },
   "achievement.counter.relics": {
     "one": "Знайди {count} реліквію",
@@ -166,10 +166,10 @@
     "other": "Знайди {count} реліквії"
   },
   "achievement.counter.heroes": {
-    "one": "Хай на хутір прийде {count} герой",
-    "few": "Хай на хутір прийдуть {count} герої",
-    "many": "Хай на хутір прийдуть {count} героїв",
-    "other": "Хай на хутір прийдуть {count} героя"
+    "one": "Прийми на хутір {count} героя",
+    "few": "Прийми на хутір {count} героїв",
+    "many": "Прийми на хутір {count} героїв",
+    "other": "Прийми на хутір {count} героя"
   },
   "ui.achievements.ready": "Можна забрати",
   "ui.achievements.claimed": "Забрано",
@@ -181,6 +181,6 @@
   "ui.achievements.group.days": "Дні й гості",
   "ui.achievements.progress": "{have} з {need}",
   "ui.achievements.claimLabel": "Забрати за «{name}»: {reward}",
-  "ui.achievements.said": "«{name}»: отримано {reward}",
+  "ui.achievements.said": "«{name}»: нагорода — {reward}",
   "ui.achievements.count": "Забрано {have} з {need}"
 }

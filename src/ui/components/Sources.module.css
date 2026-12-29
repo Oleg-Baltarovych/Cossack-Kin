@@ -43,6 +43,12 @@
   color: var(--ui-gain);
 }
 
+/* A bonus that adds nothing now is no gain. */
+.idle {
+  composes: value;
+  color: var(--ui-desc);
+}
+
 /* An absolute number (income/s, glory/s, power): tabular figures, plain body colour — the gain is the percent. */
 .amount {
   flex: none;
@@ -57,6 +63,8 @@
 
 .now {
   margin: 0;
+  padding-top: calc(4 * var(--px));
+  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -109,13 +117,6 @@
 }
 
 .dayNote {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 calc(6 * var(--px));
+  display: grid;
   color: var(--ui-desc);
-}
-
-.whole {
-  white-space: nowrap;
 }

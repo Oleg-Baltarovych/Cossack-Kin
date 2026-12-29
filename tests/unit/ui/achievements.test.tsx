@@ -68,7 +68,7 @@ describe('«Досягнення»', () => {
     expect(rows(page, 'claimed')).toEqual(['storks1']);
     expect(rows(page, 'ready')).toEqual(['purchases10', 'storks25']);
     expect(document.activeElement).toBe(within(page).getByRole('button', { name: /«Лелечий приятель»/ }));
-    expect(page.querySelector('[role="status"]')?.textContent).toMatch(/^«Лелека прилетів»: отримано /);
+    expect(page.querySelector('[role="status"]')?.textContent).toMatch(/^«Лелека прилетів»: нагорода — 1.писанка$/);
     expect(page.querySelector('[data-gain]')?.textContent).toBe(`+${String(def.pysanky)}`);
     fireEvent.click(within(page).getByRole('button', { name: /«Лелечий приятель»/ }));
     fireEvent.click(within(page).getByRole('button', { name: /«Господар»/ }));

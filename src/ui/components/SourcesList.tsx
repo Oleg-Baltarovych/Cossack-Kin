@@ -166,7 +166,7 @@ function DayRow({ row }: { readonly row: TemporaryRow }) {
     <li data-row="day" data-day={row.kind}>
       <span className={styles.row}>
         <span>{dayName(text, row)}</span>
-        <span className={styles.value}>
+        <span className={row.idle ? styles.idle : styles.value}>
           {text.t('ui.sources.plusTime', {
             value: text.t(`ui.amount.${glory ? 'gloryPerSec' : 'ducatsPerSec'}`, { value: text.num(row.gain) }),
           })}
@@ -174,9 +174,7 @@ function DayRow({ row }: { readonly row: TemporaryRow }) {
       </span>
       <span className={styles.dayNote}>
         <span>{row.idle ? text.t('ui.guests.idle') : dayPercent(text, row)}</span>
-        <span className={styles.whole}>
-          {text.t('ui.day.left', { time: formatShortDuration(text.lang, Math.max(60, left)) })}
-        </span>
+        <span>{text.t('ui.day.left', { time: formatShortDuration(text.lang, Math.max(60, left)) })}</span>
       </span>
     </li>
   );

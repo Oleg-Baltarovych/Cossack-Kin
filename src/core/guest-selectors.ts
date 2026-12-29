@@ -34,6 +34,18 @@ export function visitorBuffView(s: GameState): VisitorBuffView | null {
     : { id, percent: effectPercent(lasting.mult - 1), idle: true, until };
 }
 
+/**
+ * When the day's bonus that leaves no room for the buff of `id` is over (`TEMPORARY_MAX`): the fair for the income, the
+ * holiday for the glory; now when none runs.
+ */
+export function ceilingEnd(s: GameState, id: VisitorId): number {
+  const now = s.time.lastSeen;
+  const tz = s.settings.tzOffsetMin;
+  if (id === 'hanchar') return Math.max(now, s.boosts.fairUntil);
+  const holiday = id === 'kobzar' ? holidayAt(now, tz) : null;
+  return holiday === null ? now : holidayEnd(holiday, now, tz);
+}
+
 /** The deal of the day on building `id`, % of its income; 0 on the others. */
 export const dealPercent = (s: GameState, id: BuildingId): number =>
   dealMultAt(s, s.time.lastSeen, id) > 1 ? effectPercent(DEAL.mult - 1) : 0;

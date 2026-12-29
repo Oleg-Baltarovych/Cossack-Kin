@@ -55,7 +55,7 @@ async function mount(from: GameState | Promise<GameState>) {
       <Guests world={world} {...over} />
     </GameProvider>
   );
-  const view = render(page());
+  let view = render(page());
   return {
     store,
     clock,
@@ -64,7 +64,7 @@ async function mount(from: GameState | Promise<GameState>) {
     },
     remount: () => {
       view.unmount();
-      render(page());
+      view = render(page());
     },
   };
 }
@@ -79,7 +79,7 @@ describe('the holiday’s banner', () => {
   it('Koliada: its name, ×2 pysanky and where from, the time left; read out; closed, it does not come back', async () => {
     const g = await mount(game(KOLIADA));
     expect(banner()?.textContent).toContain('Коляда');
-    expect(banner()?.textContent).toContain('Писанки від птахів, вістей і походів: ×2');
+    expect(banner()?.textContent).toContain('Писанки від птахів, вістей і походів:\u00a0×2');
     expect(banner()?.textContent).toContain('Ще 11');
     expect(document.querySelector('[role="status"]')?.textContent).toContain('Коляда. Писанки від птахів');
     const close = banner()?.querySelector('button');
@@ -88,6 +88,17 @@ describe('the holiday’s banner', () => {
     fireEvent.click(close);
     expect(banner()).toBeNull();
     // Another world, the same session.
+    g.remount();
+    expect(banner()).toBeNull();
+  });
+
+  it('its world goes while it stands (the land view): the next one shows it again, until it is read', async () => {
+    const g = await mount(game(KOLIADA));
+    later(3000);
+    g.remount();
+    expect(banner()?.textContent).toContain('Коляда');
+    later(9100);
+    expect(banner()).toBeNull();
     g.remount();
     expect(banner()).toBeNull();
   });
@@ -142,7 +153,7 @@ describe('the holiday’s banner', () => {
   it('Easter: how many of its tasks the daily ones may hold', async () => {
     await mount(game(EASTER));
     expect(banner()?.textContent).toContain('Великдень');
-    expect(banner()?.textContent).toContain('можуть бути 3');
+    expect(banner()?.textContent).toMatch(/До щоденних завдань можуть додатися 3\sвеликодні/);
   });
 
   it('a new tier’s banner has the place: this one hides and its time stands still', async () => {
