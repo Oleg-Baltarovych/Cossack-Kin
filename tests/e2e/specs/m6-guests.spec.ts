@@ -10,12 +10,13 @@ import { expectBaseline } from '../helpers/baseline.ts';
 import { MAX_DRAW_CALLS } from '../helpers/budgets.ts';
 import { gameState } from '../helpers/gameState.ts';
 import { expect, test } from '../helpers/test.ts';
-import { cameraSettled, gotoReady, gotoReadyPaused, readStats, stepClock } from '../helpers/world.ts';
+import { cameraSettled, gotoReady, gotoReadyPaused, readStats, stepClock, waitReady } from '../helpers/world.ts';
 
 test.use({ timezoneId: 'UTC' });
 
-/** Seeds of the frozen moment: a bird just taking off; a lirnyk by the well; the wheat field is the day's deal. */
-const SEED = { bird: 160, lirnyk: 241, deal: 5 } as const;
+/** Seeds of the frozen moment: a bird just taking off; a lirnyk by the well; the wheat field is the day's deal;
+ * the showcase's nearest goal is the day's deal. */
+const SEED = { bird: 160, lirnyk: 241, deal: 5, both: 11 } as const;
 /** Seconds into the flight: the bird over the middle of the view. */
 const MID = 9;
 /** Where the lirnyk of `SEED.lirnyk` stands on every phone. */
@@ -80,7 +81,7 @@ test.describe('M6-15 guests @guests', () => {
     await expect(chip(page)).toHaveCount(0);
   });
 
-  test('a visitor’s buff once a visit; a second tap says the same; «▶ ×2 тривалість» doubles it', async ({ page }) => {
+  test('a visitor’s buff once a visit; a second tap says the same; «▶ Вдвічі довше» doubles it', async ({ page }) => {
     await gotoReady(page, url(SEED.lirnyk, `&ads=ready&cam=${String(LIRNYK_CAM)}`));
     const full = VISITOR_BUFFS.durationSec * 1000;
     await tapGuest(page, 'visitor', 12);
@@ -109,6 +110,82 @@ test.describe('M6-15 guests @guests', () => {
     await expect(page.locator('[data-guests] p[role="status"]')).toContainText('Лелека на щастя: +');
     await expect(chip(page)).toBeFocused();
     expect((await gameState(page)).stats.storks).toBe(1);
+  });
+
+  test('without the guests’ chunk a tap on a visitor is the building’s behind him; the chunk is asked for again', async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    let down = true;
+    let loads = 0;
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) loads += 1;
+    });
+    await page.route(/\/assets\/Guests-[\w-]+\.js$/, (route) => {
+      asked.push(route.request().url());
+      return down ? route.abort('internetdisconnected') : route.continue();
+    });
+    await page.goto(url(SEED.lirnyk, `&ads=off&cam=${String(LIRNYK_CAM)}`));
+    // A chunk that fails reloads the page once (platform/chunkReload.ts), then the game goes on without it.
+    await expect.poll(() => loads).toBe(2);
+    await waitReady(page);
+    const before = (await gameState(page)).stats.taps;
+    const row = page.locator('[aria-current="true"][data-building]');
+    await tapGuest(page, 'visitor', 0);
+    // Whatever is behind him hears it: a building opens its row, open ground earns.
+    await expect.poll(async () => (await row.count()) + (await gameState(page)).stats.taps - before).toBeGreaterThan(0);
+    expect((await gameState(page)).stats.visitorBuffs).toBe(0);
+    // Asked for again meanwhile, and never reloaded for it.
+    expect(asked.length).toBeGreaterThanOrEqual(2);
+    expect(loads).toBe(2);
+
+    down = false;
+    const tried = asked.length;
+    await page.getByRole('button', { name: 'Шторка' }).click();
+    await expect.poll(() => asked.length).toBeGreaterThan(tried);
+    await expect(page.locator('[data-guests]')).toBeAttached();
+    // The sheet down again, off the visitor.
+    await page.getByRole('button', { name: 'Шторка' }).click();
+    await cameraSettled(page);
+    await tapGuest(page, 'visitor', 0);
+    await expect.poll(async () => (await gameState(page)).stats.visitorBuffs).toBe(1);
+  });
+
+  test('the raised sheet covers the chip, which waits under it; the guests come right after the HUD for Tab', async ({
+    page,
+  }) => {
+    await gotoReady(page, url(SEED.bird, '&ads=ready'));
+    expect(
+      await page.evaluate(() =>
+        document.querySelector('[data-guests]')?.previousElementSibling?.contains(document.querySelector('header')),
+      ),
+    ).toBe(true);
+    await tapGuest(page, 'bird');
+    await expect(chip(page)).toBeVisible();
+    const over = await chip(page).evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.x + b.width / 2, b.bottom - 4));
+    });
+    expect(over, 'the chip is over whatever it meets').toBe(true);
+    await page.getByRole('button', { name: 'Шторка' }).click();
+    await expect(page.locator('section[data-state="full"]')).toBeVisible();
+    await expect(chip(page)).toBeHidden();
+    await page.getByRole('button', { name: 'Шторка' }).click();
+    await expect(chip(page)).toBeVisible();
+  });
+
+  test('larger text: «Товар дня» and the shortage are two lines of one row', async ({ page }) => {
+    await gotoReady(page, url(SEED.both, '&ads=off').replace('state=daily', 'state=showcase'));
+    await page.evaluate(() => window.__CK_GAME__?.prefs.set({ text: 'large' }));
+    const row = page.locator('[data-building]').filter({ has: page.locator('[data-deal]') });
+    await row.scrollIntoViewIfNeeded();
+    const deal = await row.locator('[data-deal]').boundingBox();
+    const note = await row
+      .getByText(/^Бракує/u)
+      .first()
+      .boundingBox();
+    if (!deal || !note) throw new Error('both lines are shown');
+    expect(Math.min(deal.y + deal.height, note.y + note.height)).toBeLessThanOrEqual(Math.max(deal.y, note.y) + 0.5);
   });
 
   test('a missed bird is out by the end of its flight and pays nothing', async ({ page }) => {
