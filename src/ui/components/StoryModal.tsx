@@ -13,6 +13,7 @@ import { trapTab } from '../hooks/useDialogFocus.ts';
 import { useText } from '../hooks/useText.ts';
 import { grantedText } from '../rewards.ts';
 import { useCoinLaunch } from './CoinFlight.tsx';
+import { FrameArt } from './FrameArt.tsx';
 import type { ShownBeat, StoryLead } from '../storyQueue.ts';
 import { Portrait } from './Portrait.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
@@ -83,6 +84,7 @@ export function StoryModal({ beat, onClose, onLead }: StoryModalProps) {
         <WindowArt />
         <WindowTitle id={titleId}>{t(view.titleKey)}</WindowTitle>
         <div className={styles.doc}>
+          <FrameArt id="parchment" />
           <div id={bodyId} className={styles.body}>
             <Portrait id={view.portrait} />
             <p className={styles.text}>{t(view.textKey)}</p>

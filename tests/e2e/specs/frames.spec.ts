@@ -8,9 +8,11 @@
 // - The рушник in the game (UI-17): every strip on screen (HUD + its fringe, a window's title, the section rules) is
 //   painted on whole device px, each image px one flat palette block — the HUD's fringe on the strip's own grid, its
 //   ends flush with the strip's.
+// - The documents' `parchment` (M6-19): the corners show the wood under them, never the host's own paper; no word in them.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { expect, test } from '../helpers/test.ts';
 import { screensDir } from '../helpers/reports.ts';
 import { decodePng, encodePng, type RgbaImage } from '../../../tools/lib/png.ts';
@@ -223,6 +225,99 @@ test.describe('UI-17 the рушник in the game', () => {
     await check('window', ['title']);
     expect(problems).toEqual([]);
   });
+});
+
+test.describe('M6-19 documents on parchment', () => {
+  const PIECE = 'public/atlases/ui-frame-parchment.png';
+  const PAPER = Number.parseInt((master.ramps['thatch']?.[6] ?? '').slice(1), 16);
+  const RIM = Number.parseInt((master.ramps['thatch']?.[4] ?? '').slice(1), 16);
+
+  /** The page's parchment sheet: its host's box (device px) and the words that reach into its worn corners. */
+  const sheet = (page: Page, corner: number) =>
+    page.locator('[data-frame="parchment"]').evaluate((layer, size) => {
+      const host = layer.parentElement;
+      if (!host) throw new Error('no host');
+      const d = devicePixelRatio;
+      const px = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px-n'));
+      const r = host.getBoundingClientRect();
+      const c = size * px;
+      const words: string[] = [];
+      const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const t of range.getClientRects()) {
+          const x = t.left < r.left + c - 0.5 || t.right > r.right - c + 0.5;
+          const y = t.top < r.top + c - 0.5 || t.bottom > r.bottom - c + 0.5;
+          if (t.width > 0 && x && y) words.push(n.textContent ?? '');
+        }
+      }
+      return { k: Math.round(px * d), x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, words };
+    }, corner);
+
+  for (const text of ['normal', 'large'] as const)
+    test(`the corners are worn through to the wood, no word in them, no blended row (${text})`, async ({ page }) => {
+      const piece = decodePng(readFileSync(PIECE));
+      const { slice, w: pw, h: ph } = FRAME_SPECS.parchment;
+      const size = slice[0];
+      const problems: string[] = [];
+      const check = async (where: string): Promise<void> => {
+        await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+        const s = await sheet(page, size);
+        if (s.words.length > 0) problems.push(`${where}: in a corner: ${s.words.join(' | ')}`);
+        const shot = decodePng(await page.screenshot());
+        // Where the piece is painted: its second px in (thatch 4) along the middle of the left and of the top edge.
+        const from = (along: 'x' | 'y'): number => {
+          const [start, mid] = along === 'x' ? [s.x, Math.round(s.y + s.h / 2)] : [s.y, Math.round(s.x + s.w / 2)];
+          for (let p = Math.floor(start) - s.k; p < start + 3 * s.k; p++)
+            if ((along === 'x' ? rgb(shot, p, mid) : rgb(shot, mid, p)) === RIM) return p - s.k;
+          throw new Error(`${where}: no parchment edge along ${along}`);
+        };
+        const [x0, y0] = [from('x'), from('y')];
+        const cols = Math.round(s.w / s.k);
+        const rows = Math.round(s.h / s.k);
+        let bare = 0;
+        for (const bottom of [false, true])
+          for (const right of [false, true])
+            for (let v = 0; v < size; v++)
+              for (let u = 0; u < size; u++) {
+                const [cx, cy] = [right ? cols - 1 - u : u, bottom ? rows - 1 - v : v];
+                const alpha = piece.data[((bottom ? ph - 1 - v : v) * pw + (right ? pw - 1 - u : u)) * 4 + 3];
+                const [dx, dy] = [x0 + cx * s.k, y0 + cy * s.k];
+                if (dy + s.k > shot.height) continue;
+                for (let i = 0; i < s.k * s.k; i++) {
+                  const c = rgb(shot, dx + (i % s.k), dy + Math.floor(i / s.k));
+                  if (alpha === 0 && c === PAPER)
+                    problems.push(`${where}: paper outside the rim at ${String(cx)},${String(cy)}`);
+                  if (alpha !== 0 && !PALETTE.has(c)) problems.push(`${where}: a blend at ${String(cx)},${String(cy)}`);
+                }
+                if (alpha === 0) bare += 1;
+              }
+        expect(bare, 'the piece is worn').toBeGreaterThan(0);
+      };
+      const open = async (query: string): Promise<void> => {
+        await gotoReady(page, `/?time=13:00&freeze&still&ui=1&${query}`);
+        if (text === 'large')
+          await page.evaluate(() => {
+            window.__CK_GAME__?.prefs.set({ text: 'large' });
+          });
+      };
+      await open('seed=1&state=away');
+      await check('return');
+      await open('seed=1&state=fresh');
+      await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'tap' }));
+      await expect(page.getByRole('dialog', { name: 'Берег Дніпра' })).toBeVisible();
+      await check('story');
+      await open('seed=45&state=news');
+      await page.getByRole('tab', { name: 'Ще' }).click();
+      await page.getByRole('button', { name: /^Вісті дня/u }).click();
+      await expect(page.locator('[data-news-window]')).toBeVisible();
+      await check('news');
+      await open('seed=1&state=mid');
+      await openMorePage(page, 'Ще', 'Про гру');
+      await check('about');
+      expect(problems).toEqual([]);
+    });
 });
 
 test.describe('UI-06 ui-frame nine-slices', () => {

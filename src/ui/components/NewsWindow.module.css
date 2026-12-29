@@ -11,9 +11,13 @@
 
 .card {
   composes: body scroll from './ReturnModal.module.css';
-  /* The focus frames of the answers stay whole inside the scroller. */
-  margin: 0 calc(-3 * var(--px));
-  padding: 0 calc(3 * var(--px)) calc(3 * var(--px));
+  /* The focus frames of the answers stay whole inside the scroller; 1 px over the page, or at 412@3.5 the scroller's
+     edge (a whole css px) cuts half a device px off the parchment's. */
+  margin: calc(-1 * var(--px)) calc(-3 * var(--px)) 0;
+  padding: var(--px) calc(3 * var(--px)) calc(3 * var(--px));
+  /* `contain` puts even a page that fits on its own layer: at 412@3.5 that one starts mid device px and the parchment
+     in it blends. Nothing behind the window scrolls, so there is nothing to contain. */
+  overscroll-behavior: auto;
 }
 
 .doc {

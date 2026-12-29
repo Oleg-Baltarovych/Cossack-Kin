@@ -1,8 +1,10 @@
 // M6 baselines the specs of the single features lack (plan M6-17; AC 13): their UI is shot on 390 (and news at 360),
 // so here are the other widths. `m6-screens-chip-360` / `-412`: the guest's chip with its «▶», the M6 window under the
 // HUD, by day on the narrowest phone and at night on the widest. `m6-screens-sources-360`: all four rows of the day's
-// bonuses in «— джерела» on the narrowest phone. Linux baselines: CI only.
+// bonuses in «— джерела» on the narrowest phone. `m6-screens-story` (M6-19): a story beat with its reward, at 390 and,
+// in larger text, at 360. Linux baselines: CI only.
 import type { Page } from '@playwright/test';
+import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { moreMenu } from '../helpers/more.ts';
 import { expect, test } from '../helpers/test.ts';
@@ -26,9 +28,38 @@ async function chip(page: Page, time: string): Promise<void> {
   });
 }
 
+/** «Гонець з городка»: the first hires' beat — a portrait, a text and a reward. */
+async function story(page: Page, large = false): Promise<void> {
+  await gotoReady(page, '/?seed=1&freeze&still&noswatch&ui=1&state=rich&time=13:00');
+  if (large)
+    await page.evaluate(() => {
+      window.__CK_GAME__?.prefs.set({ text: 'large' });
+    });
+  await page.evaluate(() => {
+    const game = window.__CK_GAME__;
+    for (let i = 0; i < 10 && !game?.dispatch({ type: 'hire', n: 3 }).includes('StoryBeatReached'); i++)
+      game?.dispatch({ type: 'buyBuilding', id: 'field', mode: 10 });
+  });
+  await expect(page.getByRole('dialog', { name: 'Гонець з городка' }).locator('dd')).toBeVisible();
+  await expect(page.locator('[data-portrait] > span')).toBeAttached();
+}
+
 test.describe('M6-17 screens @screens', () => {
+  test.describe('390', () => {
+    only(390);
+    test('a story beat', async ({ page }) => {
+      await story(page);
+      await expectBaseline(page, 'm6-screens-story');
+    });
+  });
+
   test.describe('360', () => {
     only(360);
+    test('a story beat, larger text', async ({ page }) => {
+      await story(page, true);
+      await expectBaseline(page, 'm6-screens-story');
+    });
+
     test('the guest’s chip by day', async ({ page }) => {
       await chip(page, '13:00');
       await expectBaseline(page, 'm6-screens-chip');

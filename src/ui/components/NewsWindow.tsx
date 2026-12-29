@@ -33,6 +33,7 @@ import { usePageWindow } from '../pageWindow.ts';
 import { grantedText } from '../rewards.ts';
 import { AdButton, AdNote, AdScope } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
+import { FrameArt } from './FrameArt.tsx';
 import styles from './NewsWindow.module.css';
 import { SectionHeading } from './Rushnyk.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
@@ -192,6 +193,7 @@ export function NewsWindow({ onClose }: NewsWindowProps) {
         <WindowTitle id={titleId}>{t('ui.more.news')}</WindowTitle>
         <div className={styles.card} data-news-card="">
           <div id={bodyId} className={styles.doc}>
+            <FrameArt id="parchment" />
             {showing === null ? (
               <p>{first ? t('ui.news.first', { n: NEWS_DRAW.opensOnGameDay }) : t('ui.news.heard')}</p>
             ) : (
