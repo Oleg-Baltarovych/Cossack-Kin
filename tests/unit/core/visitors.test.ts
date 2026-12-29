@@ -112,10 +112,10 @@ describe('visitors never touch the economy or the state (M2-21)', () => {
     expect(types).toEqual([]);
   });
 
-  it('the content visitors: the timetable and the gate read them; the state and its events name them by type only', () => {
+  it('the content visitors: the timetable and the gate read them; the state, its events and the views name them by type only', () => {
     const { values, types } = importersOf('src/content/visitors.ts');
     expect(values.sort()).toEqual(['src/core/save/gate.ts', 'src/core/systems/visitors.ts']);
-    expect(types.sort()).toEqual(['src/core/events.ts', 'src/core/state.ts']);
+    expect(types.sort()).toEqual(['src/core/events.ts', 'src/core/guest-selectors.ts', 'src/core/state.ts']);
   });
 
   it('the content durations fit their slot (a visit never spills into the next one)', () => {
