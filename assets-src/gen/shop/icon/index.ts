@@ -13,7 +13,7 @@
 //   basket-s/m/l  wicker baskets of pysanky: one and a half, three, five over the rim (L has a handle).
 //   set-*         the cosmetic sets' thumbnails: starter — a hanging рушник and the корогва on a gilt pole;
 //                 khortytsia — the festive wreath with its ribbons; velykyi-luh — a boat with ribbons off its stem post.
-//   news          a letter: an unrolled sheet with lines of writing and a crimson wax seal («Вісті дня», M6-15).
+//   news          a letter: folded, blank, lying on its side, a crimson wax seal in its middle («Вісті дня», M6-15).
 //   achievements  the otaman's булава: a ribbed gilt head on a wood haft with gold rings («Досягнення», M6-15).
 // The products' and the sets' icons are shown ×2 (`Icon big`): drawn to read at that size.
 import type { RampName } from '../../lib/buffer.ts';
@@ -362,67 +362,70 @@ function setVelykyiLuh(i: Icon): void {
   );
 }
 
-/** Вісті дня: a sheet with rolled ends, lines of writing, a crimson seal hanging from its foot. */
+/** Вісті дня: a sealed letter lying on its side — a folded flap, no writing (the quest is the sheet with lines). */
 function news(i: Icon): void {
   paint(
     i,
     [
       '................',
-      '..WWWWWWWWWWWW..',
-      '.WttttttttttttT.',
-      '.TwwwwwwwwwwwwT.',
-      '...WWWWWWWWWw...',
-      '...WkkkkkkWWw...',
-      '...WWWWWWWWWw...',
-      '...WkkkkkkkWw...',
-      '...WWWWWWWWWw...',
-      '...WkkkkWWWWw...',
-      '...WWWWWWRRWw...',
-      '..WWWWWWRRrrWW..',
-      '.WttttttRrrrttT.',
-      '.Twwwwwwwrrwww..',
-      '.........r.r....',
+      '................',
+      '................',
+      '.WWWWWWWWWWWWWW.',
+      '.WTwwwwwwwwwwTt.',
+      '.WWTwwwwwwwwTWt.',
+      '.WWWTwwwwwwTWWt.',
+      '.WWWWTwRRwTWWWt.',
+      '.WWWWWRRrrWWWWt.',
+      '.WWWWTRrrrTWWWt.',
+      '.WWWTWWrrWWTWWt.',
+      '.WWTWWWWWWWWTWt.',
+      '.WTWWWWWWWWWWTt.',
+      '.tttttttttttttt.',
+      '................',
       '................',
     ],
     {
       W: ['plaster', 6],
-      w: ['plaster', 4],
-      t: ['plaster', 5],
+      w: ['plaster', 5],
+      t: ['plaster', 4],
       T: ['plaster', 3],
-      k: ['wood', 3],
       R: ['crimson', 4],
       r: ['crimson', 3],
     },
   );
 }
 
-/** Досягнення: the булава, head up to the right, its haft down to the left. */
+/**
+ * Досягнення: the булава of glory (`ui/icon`) laid on the slant — a round gilt head with dark ribs along the haft's
+ * axis, a finial, a dark collar.
+ */
 function achievements(i: Icon): void {
   paint(
     i,
     [
       '................',
-      '.........GGGg...',
-      '........GYGgGg..',
-      '.......GYGgGgGh.',
-      '.......GGgGgGgh.',
-      '.......GgGgGghh.',
-      '.......gGgGghh..',
-      '......GGgghhh...',
-      '......Dgghh.....',
-      '.....Dde........',
-      '....Dde.........',
-      '...Gde..........',
-      '..DGg...........',
-      '.Ddeg...........',
-      '.dde............',
+      '..............G.',
+      '........YYhG.G..',
+      '.......YYhGGh...',
+      '......YYhGGhGG..',
+      '......YhGGhGGh..',
+      '......hGGhGGhg..',
+      '......GGhGGhgg..',
+      '.....cchGGhgg...',
+      '.....DccGhgg....',
+      '....Ddec........',
+      '...Dde..........',
+      '..Dde...........',
+      '.Dde............',
+      '..e.............',
       '................',
     ],
     {
-      Y: ['gold', 6],
-      G: ['gold', 5],
-      g: ['gold', 4],
+      Y: ['gold', 5],
+      G: ['gold', 4],
+      g: ['gold', 3],
       h: ['gold', 2],
+      c: ['gold', 1],
       D: ['wood', 5],
       d: ['wood', 4],
       e: ['wood', 2],
