@@ -39,8 +39,11 @@ const dealPennant: SpriteGenerator = {
       const n = CLOTH.h - Math.floor((c * 5) / CLOTH.w);
       const band = c < 3;
       for (let r = 0; r < n; r++) {
-        const shade = r === 0 ? 4 : r === n - 1 ? 1 : 3 - fold;
-        p.set(POLE + 2 + c, CLOTH.y + r + dy, band ? 'crimson' : 'gold', shade);
+        const x = POLE + 2 + c;
+        const y = CLOTH.y + r + dy;
+        // Its lit rim, almost white: graded with the world it is what one still sees of it at night.
+        if (r === 0 || c === CLOTH.w - 1) p.set(x, y, 'plaster', band ? 6 : 5);
+        else p.set(x, y, band ? 'crimson' : 'gold', r === n - 1 ? 1 : 3 - fold);
       }
     }
     compose(buffer, [p.part(1, 1)], rampSize, { light: false, occlusion: false });

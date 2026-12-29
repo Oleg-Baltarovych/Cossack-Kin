@@ -1,6 +1,6 @@
 // Сорока — the bird of winter («сорока на хвості принесла», plan M6-15): black and white, with a tail as long as the
 // rest of it and a blue sheen on the black, so that it is no crow and shows on snow and against a night sky. `fly`:
-// 0 wings up (white primaries), 1 half up, 2 down, 3 folded (it drops between bursts of beats); `landing`: it brakes with
+// 0 wings up (white primaries), 1 half up, 2 down, 3 half closed over the back (it drops between bursts of beats); `landing`: it brakes with
 // the tail spread, folds up, the tail flicks and settles. Facing left; 26×20, pivot = its feet.
 import { compose } from '../../lib/passes.ts';
 import { drawn, type Legend } from '../../lib/drawn.ts';
@@ -71,9 +71,9 @@ const FLY: readonly (readonly string[])[] = [
     '',
     '',
     '',
-    '',
-    '...bbb....................',
-    '.nnkkkbbbWWcbbbbbbbbbbb...',
+    '...........WWWWk..........',
+    '...bbb....WWWWkk..........',
+    '.nnkkkbbbWWckkkbbbbbbbb...',
     '....kkkWWWWkkkkkkkkkkkkk..',
     '......wWWWwkkk............',
   ],
@@ -137,6 +137,7 @@ const LANDING: readonly (readonly string[])[] = [
     '',
     '',
     '',
+    '',
     '......................bk..',
     '.....................bkk..',
     '....................bkk...',
@@ -150,10 +151,10 @@ const LANDING: readonly (readonly string[])[] = [
     '.........wwwkk............',
     '..........n.n.............',
     '..........n.n.............',
-    '..........n.n.............',
     '.........nn.n.............',
   ],
   [
+    '',
     '',
     '',
     '',
@@ -171,10 +172,10 @@ const LANDING: readonly (readonly string[])[] = [
     '.........wwkk.............',
     '..........n.n.............',
     '..........n.n.............',
-    '..........n.n.............',
     '.........nn.n.............',
   ],
   [
+    '',
     '',
     '',
     '',
@@ -189,11 +190,10 @@ const LANDING: readonly (readonly string[])[] = [
     '.......kWWWWcbb...........',
     '........WWWWckbb..........',
     '.........wwwkkkbbb........',
-    '..........n.n.kkkbbb......',
-    '..........n.n...kkkbbb....',
-    '..........n.n.....kkkbk...',
-    '..........n.n........kk...',
-    '.........nn.n.............',
+    '..........n.n.kkkbbc......',
+    '..........n.n...kkkccc....',
+    '..........n.n.....kkkck...',
+    '.........nn.n........kk...',
   ],
 ];
 
