@@ -1,6 +1,6 @@
 # 014. UI skin: carved wood and рушник, colour roles, a separate `ui-frame` sheet
 
-- Status: Accepted (owner decision 2026-11-28)
+- Status: Superseded in its look by [029](029-ui-whitewashed-khata.md) (2026-12-29); was Accepted (owner decision 2026-11-28)
 - Date: 2026-11-28
 
 ## Context
