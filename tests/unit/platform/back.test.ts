@@ -48,6 +48,9 @@ function fakeWindow(initial: readonly Entry[] = [{ state: null }]) {
         entries.splice(index + 1, entries.length, { state: data });
         index = entries.length - 1;
       },
+      replaceState(data: unknown) {
+        entries[index] = { state: data };
+      },
       back() {
         if (ownBack === 'cancelled') return;
         go(-1, ownBack === 'normal');
@@ -180,12 +183,13 @@ describe('webBack', () => {
     expect(pressed).toBe(1);
   });
 
-  it('a reload on a guard entry steps off it: no dead entry for the player’s Back, the next window guards anew', () => {
+  // A reload with a window open is on the guard's entry; right after a window closed, a busy Chromium gives the page's
+  // own entry the guard's old state (M6-17): the two cannot be told apart, so neither is stepped off.
+  it('a reload on an entry with an old guard’s state never steps back: a step could leave the game', () => {
     const page = fakeWindow();
-    const first = webBack(page.win, page.schedule, page.later);
-    first.guard(true);
+    webBack(page.win, page.schedule, page.later).guard(true);
     page.settle();
-    // Reload: a new document on the old guard entry, nothing open.
+    // 0 is the page before the game.
     const reloaded = fakeWindow([{ state: null }, { state: page.win.history.state }]);
     const back = webBack(reloaded.win, reloaded.schedule, reloaded.later);
     let pressed = 0;
@@ -195,29 +199,33 @@ describe('webBack', () => {
     });
     back.guard(false);
     reloaded.settle();
-    expect(reloaded.index()).toBe(0);
-    expect(pressed).toBe(0); // stepping off is not a back press
-    // A window opens after the reload: one fresh guard replaces the old entry; Back closes it.
+    reloaded.elapse();
+    expect(reloaded.index()).toBe(1);
+    // A plain entry again: the next window guards over it, and closing it either way comes back onto it.
+    expect(reloaded.win.history.state).toBeNull();
     back.guard(true);
     reloaded.settle();
-    expect(reloaded.length()).toBe(2);
+    back.guard(false);
+    reloaded.settle();
+    expect(reloaded.index()).toBe(1);
+    back.guard(true);
+    reloaded.settle();
     reloaded.userBack();
     expect(pressed).toBe(1);
-    expect(reloaded.index()).toBe(0);
+    expect(reloaded.index()).toBe(1);
   });
 
-  it('a window opening while the reload steps off the old guard still gets its own', () => {
+  it('a window open from the start of a reload (the return window) gets its own guard', () => {
     const page = fakeWindow();
     webBack(page.win, page.schedule, page.later).guard(true);
     page.settle();
     const reloaded = fakeWindow([{ state: null }, { state: page.win.history.state }]);
     const back = webBack(reloaded.win, reloaded.schedule, reloaded.later);
-    back.guard(true); // the return window at boot
-    reloaded.settle();
-    expect(reloaded.index()).toBe(1);
-    expect(reloaded.length()).toBe(2);
     let pressed = 0;
     back.onBack(() => (pressed += 1));
+    back.guard(true);
+    reloaded.settle();
+    expect(reloaded.index()).toBe(2);
     reloaded.userBack();
     expect(pressed).toBe(1);
   });
