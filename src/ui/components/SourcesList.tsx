@@ -116,7 +116,7 @@ export function SourcesList({ field }: SourcesListProps) {
         </>
       )}
       {a !== null && (
-        <p className={styles.now} data-row="now">
+        <p className={styles.nowRuled} data-row="now">
           <span>{text.t('ui.sources.now')}</span>
           <span className={styles.amount}>{amountText(text, a, a.now)}</span>
         </p>

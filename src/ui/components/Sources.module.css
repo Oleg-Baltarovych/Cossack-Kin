@@ -63,14 +63,19 @@
 
 .now {
   margin: 0;
-  padding-top: calc(4 * var(--px));
-  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: calc(6 * var(--px));
   overflow-wrap: anywhere;
   color: var(--ui-heading);
+}
+
+/* The sources window rules it off from the day's bonuses above; an explanation does not. */
+.nowRuled {
+  composes: now;
+  padding-top: calc(4 * var(--px));
+  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
 }
 
 .total {
