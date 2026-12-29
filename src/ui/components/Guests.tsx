@@ -46,8 +46,10 @@ import type { WorldApp } from '../../render/index.ts';
 import { AdsContext, PlaceSlot } from '../adsHost.ts';
 import { useBackClose } from '../backStack.ts';
 import { debugModules } from '../debug/loader.ts';
+import { useDeviceSnap } from '../hooks/useDeviceSnap.ts';
 import { sameView, useDispatchWith, useGame, useGameEvent, useGameReader } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
+import { HOLIDAY_SHEET } from '../holidayEmblems.ts';
 import { grantedText } from '../rewards.ts';
 import type { AdState, GuestAdProps } from './GuestAds.tsx';
 import { FrameArt } from './FrameArt.tsx';
@@ -276,6 +278,7 @@ function ChipBody({
   facts,
   ad,
   stage,
+  emblem,
   focus,
   say,
   onClose,
@@ -285,6 +288,8 @@ function ChipBody({
   children,
 }: ChipProps & {
   readonly kind: Chip['kind'] | 'holiday';
+  /** A picture at the left; it says nothing the words do not. */
+  readonly emblem?: ReactNode;
   readonly head: string;
   readonly whole?: string | undefined;
   /** The lines under the head. */
@@ -357,6 +362,7 @@ function ChipBody({
       }}
     >
       <FrameArt id="panel" />
+      {emblem}
       <div className={styles.words}>
         <p id={headId}>
           <Line text={head} whole={whole} />
@@ -491,6 +497,25 @@ function useHolidayBanner(free: boolean): {
   return { id: shown === today ? shown : null, under, close };
 }
 
+/** The holiday's sign (M6-19): its box while the sheet loads, nothing if it never comes. */
+function HolidayEmblem({ id }: { readonly id: HolidayId }) {
+  const atlas = HOLIDAY_SHEET.use();
+  const ref = useDeviceSnap([atlas]);
+  if (atlas === 'loading') return <span className={styles.emblem} aria-hidden="true" />;
+  const f = atlas === 'failed' ? undefined : atlas.frames.get(id);
+  if (atlas === 'failed' || !f) return null;
+  return (
+    <span ref={ref} className={styles.emblem} aria-hidden="true" data-emblem={id}>
+      <span
+        style={{
+          backgroundImage: `url("${atlas.url}")`,
+          backgroundPosition: `${String(-f.x)}px ${String(-f.y)}px`,
+        }}
+      />
+    </span>
+  );
+}
+
 const EASTER_ROWS = DAILY.pool.filter((q) => q.requires === 'easter').length;
 
 function HolidayChip({ id, ...host }: ChipProps & { readonly id: HolidayId }) {
@@ -512,6 +537,7 @@ function HolidayChip({ id, ...host }: ChipProps & { readonly id: HolidayId }) {
     <ChipBody
       {...host}
       kind="holiday"
+      emblem={<HolidayEmblem id={id} />}
       focus={false}
       head={text.t(`holiday.${id}.name`)}
       facts={[
