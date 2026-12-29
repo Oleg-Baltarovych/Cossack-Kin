@@ -39,7 +39,7 @@ import { WorldError } from './components/WorldError.tsx';
 import type { LandViewProps } from './components/LandView.tsx';
 import { debugModules } from './debug/loader.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
-import { AdsContext } from './adsHost.ts';
+import { AdsContext, AdSlot } from './adsHost.ts';
 import { installAudio } from './audioHost.ts';
 import { loadSavedLang, type Game } from './game.ts';
 import type { Notifier } from './notifier.ts';
@@ -414,6 +414,8 @@ export function GameUi({
                   lead={lead}
                 />
               </LandViewContext>
+              {/* The bird and the visitors (M6-15): their chips and controls, inert under a window like the sheet. */}
+              {world && <AdSlot place="guests" world={world} />}
             </PageWindowContext>
           </SourcesContext>
         </div>

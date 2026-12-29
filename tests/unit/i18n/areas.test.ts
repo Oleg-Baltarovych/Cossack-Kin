@@ -20,6 +20,7 @@ const AREAS = {
   daily: () => import('../../../src/i18n/areas/daily.ts'),
   shop: () => import('../../../src/i18n/areas/shop.ts'),
   saveRefused: () => import('../../../src/i18n/areas/saveRefused.ts'),
+  guests: () => import('../../../src/i18n/areas/guests.ts'),
   meta: () => import('../../../src/i18n/areas/meta.ts'),
   news: () => import('../../../src/i18n/areas/news.ts'),
   notify: () => import('../../../src/i18n/areas/notify.ts'),

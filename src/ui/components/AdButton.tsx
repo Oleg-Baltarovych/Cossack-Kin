@@ -9,6 +9,8 @@
 // the button: one name in the start's dependency map); each renders nothing without ads or «Без реклами».
 //   return  «▶ ×2» beside «Забрати» (a wood control; the claim stays gold); with «Без реклами» one gold «Забрати ×2»
 //           in its place (`onInstant` hides the plain one; Esc / «Назад» stays «Забрати» ×1).
+//   guests  the bird and the visitor one can tap on the world: their chips and controls (M6-15, Guests.tsx).
+//   deal    «Товар дня» in the row of the day's building (M6-15).
 //   fair    the time the fair still runs (from `boosts.fairUntil`, never only from `FairEnded`) and «▶ +30 хвилин».
 //
 // The «▶» keeps its short words (owner 2026-12-15, M8-19): each window, page or block with ad buttons wraps them in
@@ -36,6 +38,8 @@ import { useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { SourceLines } from './SourceLines.tsx';
 import a11y from '../a11y.module.css';
+import { DealLine, Guests, type GuestsWorld } from './Guests.tsx';
+import type { BuildingId } from '../../content/lands.ts';
 import raids from './Raids.module.css';
 import ret from './ReturnModal.module.css';
 import rows from './Rows.module.css';
@@ -216,10 +220,22 @@ function Said({ failed }: { readonly failed: boolean }) {
 }
 
 export type AdPlacesProps =
-  { readonly place: 'return'; readonly onInstant: (on: boolean) => void } | { readonly place: 'fair' };
+  | { readonly place: 'return'; readonly onInstant: (on: boolean) => void }
+  | { readonly place: 'fair' }
+  | { readonly place: 'guests'; readonly world: GuestsWorld }
+  | { readonly place: 'deal'; readonly id: BuildingId };
 
 export function AdPlaces(props: AdPlacesProps) {
-  return props.place === 'return' ? <ReturnDouble onInstant={props.onInstant} /> : <FairLine />;
+  switch (props.place) {
+    case 'return':
+      return <ReturnDouble onInstant={props.onInstant} />;
+    case 'fair':
+      return <FairLine />;
+    case 'guests':
+      return <Guests world={props.world} />;
+    case 'deal':
+      return <DealLine id={props.id} />;
+  }
 }
 
 /** The return window's lines go under its row of buttons (the row wraps; `order` puts them after «Забрати»). */

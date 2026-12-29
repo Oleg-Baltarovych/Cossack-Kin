@@ -8,6 +8,8 @@ import enAbout from '../../../src/i18n/locales/about.en.json';
 import ukAbout from '../../../src/i18n/locales/about.uk.json';
 import enCulture from '../../../src/i18n/locales/culture.en.json';
 import ukCulture from '../../../src/i18n/locales/culture.uk.json';
+import enGuests from '../../../src/i18n/locales/guests.en.json';
+import ukGuests from '../../../src/i18n/locales/guests.uk.json';
 import enLuh from '../../../src/i18n/locales/land.velykyi-luh.en.json';
 import ukLuh from '../../../src/i18n/locales/land.velykyi-luh.uk.json';
 import enMeta from '../../../src/i18n/locales/meta.en.json';
@@ -49,7 +51,9 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   shop: { uk: ukShop, en: enShop },
   // M8-04b (ADR 024): the refused-save boot screen (the lazy `save-refused` chunk).
   saveRefused: { uk: ukSaveRefused, en: enSaveRefused },
-  // M6-04: achievements, holiday banners, visitor buffs (the lazy meta views, M6-15).
+  // M6-15: the bird, the visitors and the deal of the day.
+  guests: { uk: ukGuests, en: enGuests },
+  // M6-04: achievements, holiday banners (the lazy meta views).
   meta: { uk: ukMeta, en: enMeta },
   // M6-05: «Вісті дня» (the lazy news card, M6-15).
   news: { uk: ukNews, en: enNews },

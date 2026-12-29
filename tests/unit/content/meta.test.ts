@@ -106,6 +106,7 @@ function kinds(value: unknown): string[] {
 }
 
 const meta = AREA_TABLES['meta'];
+const guests = AREA_TABLES['guests'];
 const list: readonly AchievementDef[] = ACHIEVEMENTS.list;
 const whole = (n: number): boolean => Number.isInteger(n) && n > 0;
 
@@ -192,7 +193,7 @@ describe('the stork, the deal and the weather (Q3, Q4, Q7; SPEC §3.3, §2.6)', 
 });
 
 describe('visitor buffs and news rewards (Q5, Q6; SPEC §2.6)', () => {
-  it('every visitor has one buff: small, temporary; the line is in the lazy meta table (uk, en)', () => {
+  it('every visitor has one buff: small, temporary; the line is in the lazy guests table (uk, en)', () => {
     expect(Object.keys(VISITOR_BUFFS.buffs).sort()).toEqual([...VISITOR_IDS].sort());
     expect(whole(VISITOR_BUFFS.durationSec)).toBe(true);
     for (const id of VISITOR_IDS) {
@@ -203,8 +204,8 @@ describe('visitor buffs and news rewards (Q5, Q6; SPEC §2.6)', () => {
         expect(b.cut, id).toBeGreaterThan(0);
         expect(b.cut, id).toBeLessThan(1);
       }
-      expect(meta?.uk, id).toHaveProperty([`visitor.${id}.buff`]);
-      expect(meta?.en, id).toHaveProperty([`visitor.${id}.buff`]);
+      expect(guests?.uk, id).toHaveProperty([`visitor.${id}.buff`]);
+      expect(guests?.en, id).toHaveProperty([`visitor.${id}.buff`]);
     }
   });
 
