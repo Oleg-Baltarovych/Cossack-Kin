@@ -19,6 +19,7 @@ import { paintSkyBase, prepared } from '../../../src/render/atmosphere/skyPaint.
 import { flakeOffset, paintFlakeTile } from '../../../src/render/atmosphere/snow.ts';
 import {
   dissolve,
+  createStrikes,
   dissolveAt,
   ditherBounds,
   fallLevel,
@@ -229,6 +230,49 @@ describe('lightning', () => {
     }
     for (const draw of draws) expect(flashAt(draw, STORM.from - 0.01)).toBe(0);
     expect(rises(5)).not.toEqual(rises(6));
+  });
+});
+
+describe('the strikes heard (M6-16)', () => {
+  const STEP = 1 / 60;
+  /** When each strike is told, and how far it is, over `minutes` of a storm drawing `draw`. */
+  const told = (draw: number, minutes: number, light = flashAt) => {
+    const next = createStrikes();
+    const out: { at: number; far: number }[] = [];
+    for (let i = 0; i < minutes * 3600; i++) {
+      const far = next(draw, i * STEP, light(draw, i * STEP));
+      if (far !== null) out.push({ at: i * STEP, far });
+    }
+    return out;
+  };
+
+  it('one per strike (its two pulses are one), on the first lit frame', () => {
+    const at = told(5, 10);
+    expect(at.length).toBeGreaterThan(5);
+    at.forEach(({ at: t }, i) => {
+      expect(flashAt(5, t)).toBeGreaterThan(0);
+      expect(flashAt(5, t - STEP)).toBe(0);
+      expect((at[i + 1]?.at ?? Infinity) - t).toBeGreaterThan(STORM.periodS - (STORM.to - STORM.from) - 1);
+    });
+  });
+
+  it('near and far strikes, the same every time', () => {
+    const far = told(5, 20).map((s) => s.far);
+    expect(Math.min(...far)).toBeLessThan(0.3);
+    expect(Math.max(...far)).toBeGreaterThan(0.7);
+    for (const f of far) expect(f >= 0 && f <= 1).toBe(true);
+    expect(told(5, 20).map((s) => s.far)).toEqual(far);
+  });
+
+  it('no light on screen («менше руху», no storm): no thunder', () => {
+    expect(told(5, 10, () => 0)).toEqual([]);
+  });
+
+  it('another storm in the same window tells its own strike', () => {
+    const next = createStrikes();
+    expect(next(5, 10, 1)).not.toBeNull();
+    expect(next(5, 10.1, 0.7)).toBeNull();
+    expect(next(6, 10.2, 1)).not.toBeNull();
   });
 });
 

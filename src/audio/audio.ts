@@ -6,12 +6,12 @@
 // buffers in idle slices, and crossfades to another theme or variant on a bar line when the scene changes, and plays
 // the ambience of what the camera sees (M7-09) — both read the world on screen through `WorldApp.soundScene()`
 // (`render/onScreen.ts`, a lazy import of the render entry) — and plays the SFX (M7-10): the store's batches (`cues.ts`
-// `cuesOf`), the builders' knocks of the world on screen (`listenCues`), `ui_click` on an enabled button with no sound
-// of its own (Q6) and on the «Звуки» slider's release, at its new level. Reads only; writes nothing anywhere. Called
-// once per page: its listeners and timer live as long as the page does.
+// `cuesOf`), the knocks, the bird and the thunder of the world on screen (`listenCues`), `ui_click` on an enabled
+// button with no sound of its own (Q6) and on the «Звуки» slider's release, at its new level.
+// Reads only; writes nothing anywhere. Called once per page: its listeners and timer live as long as the page does.
 import type { GameStore } from '../core/store.ts';
 import type { PrefsStore } from '../ui/prefs.ts';
-import { AMBIENCE, NOTE_CACHE, SCHEDULER, SFX, SONG_LOAD, THEME } from './config.ts';
+import { AMBIENCE, NOTE_CACHE, SCHEDULER, SFX, SONG_LOAD, THEME, type SfxId } from './config.ts';
 import { createSfx, type Sfx } from './sfxVoices.ts';
 import { wireSfx } from './sfxWiring.ts';
 import { createDirector } from './director.ts';
@@ -38,6 +38,7 @@ type Store = Pick<GameStore, 'onEvents'>;
 
 /** Dev/test: tick durations kept for the p95 (`__CK_AUDIO__.live().tickMs`). */
 const TICK_SAMPLES = 2_000;
+const PLAYED_KEPT = 50;
 
 /**
  * Loads a song chunk and hands it to `use` once; returns the call for each gesture: it starts a load if none is
@@ -114,13 +115,19 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
   let sfx: Sfx | null = null;
   /** Dev/test (`?sfx=idle`, the perf spec's control): no SFX bank is made and no cue plays; the other buses sound. */
   const sfxIdle = __CK_DEBUG__ && new URLSearchParams(location.search).get('sfx') === 'idle';
+  /** Dev/test: the last sounds played (`__CK_AUDIO__.live().sfx.played`). */
+  const playedIds: SfxId[] = [];
   const sfxCues = wireSfx({
     clock: ctx,
     active: () => audio.active('sfx'),
-    play: (id, o) => sfx?.play(id, o),
+    play: (id, o) => {
+      const played = sfx?.play(id, o);
+      if (__CK_DEBUG__ && played && playedIds.push(id) > PLAYED_KEPT) playedIds.shift();
+    },
     doc: document,
     prefs,
     store,
+    raining: () => sceneOf()?.weather === 'rain',
   });
   // The world on screen (M7-09: `WorldApp.soundScene()`), through a lazy import of the render entry — loaded already
   // when a world is up, so it costs no start bytes and no fetch; a failed import is asked again on a later gesture.
@@ -129,9 +136,9 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
     () => import('../render/index.ts'),
     (m) => {
       sceneOf = m.soundSceneOnScreen;
-      // The builders' knocks of the world on screen, placed in the view the scene last showed (M7-10).
+      // Its moments (the builders' knocks, the bird, the lightning), placed in the view of their own frame.
       m.listenCues((c) => {
-        sfxCues.knock(c.x, scene);
+        sfxCues.world(c, sceneOf());
       });
     },
   );
@@ -213,7 +220,12 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
               p95: [...tickMs.samples].sort((a, b) => a - b)[Math.floor(tickMs.samples.length * 0.95)] ?? 0,
             },
             bankSliceMs: ambience.longestSliceMs(),
-            sfx: { ready: sfx?.ready() ?? false, bytes: sfx?.bytes() ?? 0, sliceMs: sfx?.longestSliceMs() ?? 0 },
+            sfx: {
+              ready: sfx?.ready() ?? false,
+              bytes: sfx?.bytes() ?? 0,
+              sliceMs: sfx?.longestSliceMs() ?? 0,
+              played: [...playedIds],
+            },
           };
         },
         (p) => {

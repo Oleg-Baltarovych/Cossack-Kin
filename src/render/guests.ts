@@ -138,12 +138,23 @@ export interface GuestsOptions {
   readonly onChange: (now: GuestsNow) => void;
   /** A guest was just caught or tapped, at ground-space `x`, `y`: the glint (never on a frozen clock). */
   readonly onTaken: (x: number, y: number) => void;
+  /** A bird came into view at ground-space `x`: its cry (M6-16; once a flight, never on a frozen clock). */
+  readonly onSeen: (kind: BirdKind, x: number) => void;
 }
 
 const frames = (frame: (name: string) => Texture, stem: string, n: number): Texture[] =>
   Array.from({ length: n }, (_, i) => frame(`${stem}/${String(i).padStart(2, '0')}`));
 
-export function createGuests({ land, layout, frame, lessMotion, frozen, onChange, onTaken }: GuestsOptions): Guests {
+export function createGuests({
+  land,
+  layout,
+  frame,
+  lessMotion,
+  frozen,
+  onChange,
+  onTaken,
+  onSeen,
+}: GuestsOptions): Guests {
   const birdFrames = (kind: BirdKind) => ({
     fly: frames(frame, `${kind}/fly`, 4),
     landing: frames(frame, `${kind}/landing`, BIRD.landFrames),
@@ -213,9 +224,11 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
     const taken = from.caught();
     if (inSight(s) && taken < slot) {
       const kind: BirdKind = f.winter ? 'magpie' : 'stork';
-      if (seen?.slot !== slot || seen.kind !== kind) seen = { slot, kind };
+      const came = seen?.slot !== slot;
+      if (came || seen?.kind !== kind) seen = { slot, kind };
       caught = null;
       birdBox = crossing(kind, slot, s, f.sky, still, free);
+      if (came && !frozen) onSeen(kind, birdBox.x);
       showBird(kind, birdBox, birdTint(f, night.free));
       const { bird } = now;
       return bird?.slot === slot && bird.kind === kind ? bird : { kind, slot };

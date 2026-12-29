@@ -1,4 +1,4 @@
-// The SFX player (M7-10, SPEC §7.3, AC 3–4): the fourteen sounds (`dsp/sfx.ts`) made once in idle slices
+// The SFX player (M7-10, SPEC §7.3, AC 3–4): the sounds (`dsp/sfx.ts`) made once in idle slices
 // (`slicer.ts`) at the context's rate, played as buffers on the `sfx` bus. Each play has its own level gain and pan;
 // a varied sound's pitch moves by a seeded detune (`cues.ts` `detuneOf`); at most `SFX.maxSame` identical voices sound
 // at once — a newcomer past them fades the oldest out (a ramp of `SFX.stealMs` from where it is, then its source stops).
@@ -25,6 +25,8 @@ export interface PlayOptions {
   readonly pan?: number;
   /** × the sound's level (the knock's distance). Default 1. */
   readonly gain?: number;
+  /** × the playback rate (a far thunder is deeper). Default 1. */
+  readonly rate?: number;
 }
 
 export interface Sfx {
@@ -89,7 +91,7 @@ export function createSfx(ctx: BaseAudioContext, out: AudioNode, o: SfxOptions =
       if (!buffer) return false;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      const rate = detuneOf(id, plays++);
+      const rate = detuneOf(id, plays++) * (p.rate ?? 1);
       src.playbackRate.value = rate;
       const level = ctx.createGain();
       preset(level.gain, SFX_LEVEL[id] * (p.gain ?? 1));

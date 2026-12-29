@@ -73,6 +73,7 @@ function setup(
   const game = { ms: start, caught: 0, tapped: 0 };
   const changes: GuestsNow[] = [];
   const glints: [number, number][] = [];
+  const cries: { kind: string; x: number }[] = [];
   const guests = createGuests({
     land: 'khortytsia',
     layout: KHORTYTSIA_WORLD,
@@ -81,6 +82,7 @@ function setup(
     frozen,
     onChange: (now) => changes.push(now),
     onTaken: (x, y) => glints.push([x, y]),
+    onSeen: (kind, x) => cries.push({ kind, x }),
   });
   const feedOf = () => ({
     seed: SEED,
@@ -105,9 +107,11 @@ function setup(
   if (!sign || !bird) throw new Error('two sprites');
   return {
     guests,
+    now: guests.now,
     game,
     changes,
     glints,
+    cries,
     sign,
     bird,
     /** Another game under the same world (`StateReplaced`: the bridge gives a new feed). */
@@ -166,6 +170,26 @@ describe('the bird (M6-15)', () => {
   it('winter sends the magpie, the other seasons the stork', () => {
     expect(setup(FLIGHT.start + 5000, { winter: true }).at(0).bird?.kind).toBe('magpie');
     expect(setup(FLIGHT.start + 5000).at(0).bird?.kind).toBe('stork');
+  });
+
+  it('its cry (M6-16): once a flight, by the edge it comes in by, each bird its own; none frozen or already caught', () => {
+    for (const winter of [false, true]) {
+      const w = setup(FLIGHT.start - 1000, { winter });
+      w.at(0);
+      expect(w.cries).toEqual([]);
+      for (let s = 0.1; s < 30; s += 0.1) w.at(s);
+      expect(w.cries.map((c) => c.kind)).toEqual([winter ? 'magpie' : 'stork']);
+      const x = w.cries[0]?.x ?? 0;
+      expect(Math.min(Math.abs(x - SKY.x0), Math.abs(x - (SKY.x0 + SKY.w)))).toBeLessThanOrEqual(BIRD.half);
+    }
+    const frozen = setup(FLIGHT.start, { frozen: true });
+    frozen.at(9);
+    expect(frozen.now().bird).not.toBeNull();
+    expect(frozen.cries).toEqual([]);
+    const taken = setup(FLIGHT.start + 5000);
+    taken.game.caught = FLIGHT.slot;
+    taken.at(0);
+    expect(taken.cries).toEqual([]);
   });
 
   it('caught: a glint where it was, it is no target any more, and it lands on the nest', () => {

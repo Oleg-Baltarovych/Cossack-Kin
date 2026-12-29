@@ -3,7 +3,7 @@
 // touches Web Audio: `sfxVoices.ts` plays what these decide.
 import { hashUnit } from '../core/rng.ts';
 import type { GameEvent } from '../core/events.ts';
-import { SFX, SFX_OF, SFX_VARIED, type SfxId, type SfxRule } from './config.ts';
+import { SFX, SFX_OF, SFX_VARIED, THUNDER, type SfxId, type SfxRule } from './config.ts';
 
 export interface Cue {
   readonly id: SfxId;
@@ -40,7 +40,7 @@ export function detuneOf(id: SfxId, n: number): number {
 }
 
 /**
- * Where the builders' knock at world x sounds in the view (left edge `camX`, width `viewW`, logical px): its pan
+ * Where a sound at world x (a builders' knock, a bird's cry) sounds in the view (left edge `camX`, width `viewW`, logical px): its pan
  * (± `SFX.knockPan` at the edges) and level — full inside the view, falling to `SFX.knockFar` at one view width out;
  * null further away (not played).
  */
@@ -53,6 +53,12 @@ export function knockMix(
   const out = Math.max(0, (Math.abs(off) - 1) / 2);
   if (out > 1) return null;
   return { pan: Math.max(-1, Math.min(1, off)) * SFX.knockPan, gain: 1 - out * (1 - SFX.knockFar) };
+}
+
+/** The thunder of a strike `far` (0 near … 1 far) away: when after its flash, how loud and how deep. */
+export function thunderMix(far: number): { readonly delayMs: number; readonly gain: number; readonly rate: number } {
+  const at = ([near, off]: readonly [number, number]): number => near + (off - near) * far;
+  return { delayMs: at(THUNDER.delayMs), gain: at(THUNDER.gain), rate: at(THUNDER.rate) };
 }
 
 /** The voices of one SFX in play: when each started and ends, and its handle. */

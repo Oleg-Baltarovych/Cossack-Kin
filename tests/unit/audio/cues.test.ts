@@ -4,8 +4,8 @@
 // place in the view.
 import { describe, expect, it } from 'vitest';
 import { CHEST_OPEN } from '../../../src/ui/chestOpen.ts';
-import { CHEST_OPEN_EVENT, SFX, SFX_IDS, SFX_OF, SFX_VARIED, type SfxId } from '../../../src/audio/config.ts';
-import { createPool, cuesOf, detuneOf, knockMix } from '../../../src/audio/cues.ts';
+import { CHEST_OPEN_EVENT, SFX, SFX_IDS, SFX_OF, SFX_VARIED, THUNDER, type SfxId } from '../../../src/audio/config.ts';
+import { createPool, cuesOf, detuneOf, knockMix, thunderMix } from '../../../src/audio/cues.ts';
 import { Big } from '../../../src/core/big.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { createStore } from '../../../src/core/store.ts';
@@ -23,6 +23,13 @@ const away: GameEvent = {
 const replaced: GameEvent = { type: 'StateReplaced' };
 const raidBack: GameEvent = { type: 'RaidReturned', slot: 0, region: 'samara', success: true };
 const rejected: GameEvent = { type: 'ActionRejected', action: 'buyBuilding', reason: 'ducats' };
+const caught: GameEvent = {
+  type: 'StorkCaught',
+  slot: 1,
+  granted: { currency: 'ducats', amount: Big.from(5) },
+};
+const answered: GameEvent = { type: 'NewsAnswered', n: 1, id: 'geese', pick: 0, granted: null, until: null };
+const achieved: GameEvent = { type: 'AchievementClaimed', id: 'storks1', pysanky: 5 };
 const quest: GameEvent = { type: 'QuestCompleted', kind: 'chain', id: 'chain.generated' };
 
 describe('cuesOf', () => {
@@ -51,13 +58,23 @@ describe('cuesOf', () => {
       [{ type: 'AdRewarded', placement: 'fair', proof: 'rewarded' }, 'ad_reward'],
       [rejected, 'ui_error'],
       [quest, 'notification'],
+      [caught, 'tap_coin'],
+      [answered, 'glory_gain'],
+      [achieved, 'glory_gain'],
     ];
     for (const [event, id] of table) expect(ids([event]), event.type).toEqual([id]);
-    // Every rule of the table is covered here, and every SFX but the stork's, the knock's, the click's and buy_max
-    // (not events of their own) has an event.
+    // Every rule of the table is covered here, and every SFX but the world's (the birds', the knock's, the thunder's), the
+    // click's and buy_max (not events of their own) has an event.
     expect(new Set(table.map(([e]) => e.type))).toEqual(new Set(Object.keys(SFX_OF)));
     const sounded = new Set<SfxId>(Object.values(SFX_OF).map((r) => r.id));
-    expect(SFX_IDS.filter((id) => !sounded.has(id))).toEqual(['buy_max', 'build_hammer', 'stork_call', 'ui_click']);
+    expect(SFX_IDS.filter((id) => !sounded.has(id))).toEqual([
+      'buy_max',
+      'build_hammer',
+      'stork_call',
+      'ui_click',
+      'magpie_call',
+      'thunder',
+    ]);
   });
 
   it('events without a sound add nothing to a batch', () => {
@@ -85,8 +102,11 @@ describe('cuesOf', () => {
       raidBack,
       quest,
       { type: 'TierReached', zone: 'farm', id: 'field', tier: 3 },
+      caught,
+      answered,
+      achieved,
     ];
-    expect(ids(loud)).toEqual(['tap_coin', 'buy_max', 'raid_return', 'notification', 'tier_up']);
+    expect(ids(loud)).toEqual(['tap_coin', 'buy_max', 'raid_return', 'notification', 'tier_up', 'glory_gain']);
     for (const quiet of [away, replaced]) {
       expect(cuesOf([...loud, quiet], true)).toEqual([]);
       expect(cuesOf([quiet, ...loud], false)).toEqual([]);
@@ -182,5 +202,24 @@ describe('knockMix', () => {
     expect(knockMix(100 - 130, view)?.gain).toBeCloseTo(SFX.knockFar);
     expect(knockMix(100 - 131, view)).toBeNull();
     expect(knockMix(230 + 200, view)).toBeNull();
+  });
+});
+
+describe('thunderMix (M6-16)', () => {
+  it('the farther the strike, the later, the softer and the deeper; never as loud as the flash is bright', () => {
+    const mixes = [0, 0.25, 0.5, 0.75, 1].map(thunderMix);
+    mixes.forEach((m, i) => {
+      const nearer = mixes[i - 1];
+      // The flash's own level is 1 at its brightest; sound runs a kilometre in about 3 s.
+      expect(m.gain).toBeLessThan(1);
+      expect(m.gain).toBeGreaterThan(0);
+      expect(m.delayMs).toBeGreaterThanOrEqual(500);
+      expect(m.delayMs).toBeLessThanOrEqual(5_000);
+      if (!nearer) return;
+      expect(m.delayMs).toBeGreaterThan(nearer.delayMs);
+      expect(m.gain).toBeLessThan(nearer.gain);
+      expect(m.rate).toBeLessThan(nearer.rate);
+    });
+    expect(mixes[0]?.delayMs).toBe(THUNDER.delayMs[0]);
   });
 });
