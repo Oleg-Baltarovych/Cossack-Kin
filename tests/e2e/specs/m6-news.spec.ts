@@ -104,6 +104,42 @@ test.describe('M6-15 news @news', () => {
     await expect(box.locator('[data-news-got]')).toContainText('+1 писанка');
   });
 
+  test('an ad closed early: said so, and the keyboard goes on from the button pressed, never from the page', async ({
+    page,
+  }) => {
+    await gotoReady(page, url(SEED.plain, '&ads=dismiss'));
+    const box = await openNews(page);
+    const ad = answer(page, 'b').locator('[data-ad]');
+    await ad.focus();
+    await page.keyboard.press('Enter');
+    await expect(ad).toBeDisabled();
+    // The ad is on: the browser took the focus from the button; the window has it.
+    await expect(box).toBeFocused();
+    await expect(box.locator('p[role="status"]').last()).toContainText('Рекламу закрито завчасно');
+    await expect(ad).toBeFocused();
+    expect((await gameState(page)).stats.newsAnswered).toBe(0);
+  });
+
+  test('«▶ ×2» is second to its answer: narrower, close under it, far from the next one', async ({ page }) => {
+    await gotoReady(page, url(SEED.plain, '&ads=ready'));
+    const box = await openNews(page);
+    for (const text of ['normal', 'large'] as const) {
+      if (text === 'large') await largeText(page);
+      const boxOf = async (l: Locator) => {
+        const b = await l.boundingBox();
+        if (!b) throw new Error('not shown');
+        return b;
+      };
+      const a = await boxOf(answer(page, 'a').getByRole('button').first());
+      const ad = await boxOf(answer(page, 'a').locator('[data-ad]'));
+      const next = await boxOf(answer(page, 'b').getByRole('button').first());
+      expect(ad.width).toBeLessThan(a.width);
+      expect(ad.x + ad.width).toBeCloseTo(a.x + a.width, 0);
+      expect(next.y - (ad.y + ad.height)).toBeGreaterThan(3 * (ad.y - (a.y + a.height)));
+      expect(await cuts(box)).toEqual([]);
+    }
+  });
+
   test('«Без реклами»: the answer itself is doubled, at once, no «▶»', async ({ page }) => {
     await gotoReady(page, url(SEED.plain, '&ads=noads'));
     const box = await openNews(page);
