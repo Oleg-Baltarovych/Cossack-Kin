@@ -1010,7 +1010,7 @@ export const RAIN_LOOKS: Readonly<
   // overcast they mirror is grey; sky 5 read as orange glints on the roads and the maidan.
   golden: { streak: ['stone', 4], wet: 0.25, puddle: ['stone', 3], ripple: ['sky', 6] },
   dusk: { streak: ['stone', 3], wet: 0.18, puddle: ['sky', 3], ripple: ['water', 5] },
-  night: { streak: ['stone', 2], wet: 0.12, puddle: ['plaster', 0], ripple: ['water', 4] },
+  night: { streak: ['stone', 2], wet: 0.12, puddle: ['plaster', 1], ripple: ['water', 4] },
 };
 /** Wet ground: a dark film (ink 1) over the land below the river band, alpha per key (RAIN_LOOKS.wet). */
 export const WET = { color: ['ink', 1] } as const;
