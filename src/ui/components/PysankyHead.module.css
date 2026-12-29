@@ -1,0 +1,76 @@
+/* The pysanky a «Ще» page's head counts, with a claim's «+N» (M8-08; its own sheet since M6-15). */
+.have {
+  margin: 0;
+  padding: 0 calc(6 * var(--px));
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+  color: var(--ui-name);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3 * var(--px));
+}
+
+/* A gain (the calendar, its ×2): the counter's one hop, as a row turned affordable (Rows.module.css). */
+.count[data-hop] {
+  animation: hop var(--hop-ms) both;
+}
+
+@keyframes hop {
+  0% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  20% {
+    translate: 0 calc(-1 * var(--hop-y));
+    animation-timing-function: steps(1, end);
+  }
+  60% {
+    translate: 0 calc(-1 * var(--px));
+    animation-timing-function: steps(1, end);
+  }
+  85%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+/* «+N» beside it: rises a little and fades, in whole steps (TapFeedback's float). */
+.gain {
+  color: var(--ui-gain);
+  animation: gain-up 900ms steps(9, end) forwards;
+}
+
+@keyframes gain-up {
+  0%,
+  60% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 calc(-6 * var(--px));
+    opacity: 0;
+  }
+}
+
+/* «Менше руху»: no hop, the «+N» fades where it stands. */
+:global([data-motion='reduced']) .count[data-hop] {
+  animation: none;
+}
+
+:global([data-motion='reduced']) .gain {
+  animation: gain-fade 900ms steps(3, end) forwards;
+}
+
+@keyframes gain-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

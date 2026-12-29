@@ -23,18 +23,17 @@ import { applyDaily } from '../../core/systems/daily-actions.ts';
 import { poolDef } from '../../core/systems/daily.ts';
 import type { Granted } from '../../core/systems/reward.ts';
 import { useAdPreview, usePlace } from '../adPlace.ts';
-import { sameView, useDispatchWith, useGame, useGameEvent, useGameEvents } from '../hooks/useGame.ts';
+import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { grantedText, REWARD_ICON, rewardText } from '../rewards.ts';
 import { AdButton, AdNote, AdScope } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import { Icon } from './Icon.tsx';
+import { PysankyHead } from './PysankyHead.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import a11y from '../a11y.module.css';
 import q from './QuestStrip.module.css';
 import styles from './Daily.module.css';
-
-const selectPysanky = (s: GameState): number => s.currencies.pysanky;
 
 const DAILY_REWARD: readonly Reward[] = DAILY.reward;
 const DAILY_BONUS: readonly Reward[] = DAILY.bonus;
@@ -95,21 +94,11 @@ function useDailyNews(): { readonly said: News | null; readonly coins: Coins } {
   return { said, coins };
 }
 
-/**
- * The pysanky the calendar just credited (they fly no coins): one «+N» per batch — a ×2 before the claim is both
- * events (`CalendarClaimed` today's step, `CalendarDoubled` the same once more), so the «+N» is their sum.
- */
-function usePysankyGain(): { readonly id: number; readonly n: number } | null {
-  const [gain, setGain] = useState<{ readonly id: number; readonly n: number } | null>(null);
-  useGameEvents((events) => {
-    let n = 0;
-    for (const e of events) if (e.type === 'CalendarDoubled' || e.type === 'CalendarClaimed') n += e.pysanky;
-    if (n > 0) setGain((prev) => ({ id: (prev?.id ?? 0) + 1, n }));
-  });
-  return gain;
-}
+/** The calendar's pysanky: a ×2 before the claim is both events (today's step and the same once more). */
+const calendarGain = (e: GameEvent): number =>
+  e.type === 'CalendarDoubled' || e.type === 'CalendarClaimed' ? e.pysanky : 0;
 
-/** What an event of this page credited (its coins fly; pysanky fly none — `usePysankyGain` shows them). */
+/** What an event of this page credited (its coins fly; pysanky fly none — the page's head shows them). */
 function grantedOf(e: GameEvent): readonly Granted[] {
   switch (e.type) {
     case 'CalendarDoubled':
@@ -162,30 +151,17 @@ export function CalendarPage() {
 function Calendar() {
   const text = useText();
   const v = useGame(calendarView, sameCalendar);
-  const pysanky = useGame(selectPysanky);
   const daily = useDaily();
   const double = usePlace('calendarDouble');
   const doubled = useAdPreview('calendarDouble', undefined, doubledPysanky);
   const { said } = useDailyNews();
-  const gain = usePysankyGain();
   const todayAmount = CALENDAR.pysanky[v.step] ?? 0;
   const today = text.t('reward.pysanky', { count: todayAmount });
   // «Без реклами» with its ×2 at hand: that one gold button is the claim.
   const instantDouble = double.noAds && double.state.kind === 'ready';
   return (
     <section className={styles.page} aria-label={text.t('ui.more.calendar')} tabIndex={-1} data-page="calendar">
-      <p className={[styles.have, styles.pad].join(' ')} data-pysanky="">
-        {/* A gain remounts the counter (its hop) and the «+N» beside it; «менше руху»: no hop, the «+N» only fades. */}
-        <span key={gain?.id ?? 0} className={styles.count} data-hop={gain ? '' : undefined}>
-          <Icon id="pysanka" />
-          {text.t('ui.calendar.have', { count: text.num(pysanky) })}
-        </span>
-        {gain && (
-          <span key={gain.id} className={styles.gain} aria-hidden="true" data-gain="">
-            {text.t('ui.calendar.gain', { n: text.num(gain.n) })}
-          </span>
-        )}
-      </p>
+      <PysankyHead gainOf={calendarGain} />
       <ol className={styles.cells} aria-label={text.t('ui.calendar.days')}>
         {v.cells.map((c, k) => {
           const word =

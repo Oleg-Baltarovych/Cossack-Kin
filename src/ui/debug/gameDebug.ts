@@ -22,6 +22,8 @@
 //                     squads 1–2 back with their chests, squad 3 away and hurried (back ≈ 1 min after `now`), the fair
 //                     day running (real `grantPurchase`/`buyCosmetic`/`buySink`/`equipCosmetic`/`adReward` actions)
 //   ?state=starter    — the same village (land from `?land=`) with only the starter pack bought and worn
+//   ?state=news       — the `daily` village on its 5th game day (M6-15): a news waits (which one: `?seed=`), some
+//                     achievements to claim and one claimed
 //   ?land=<id>        — the land of `fresh`, `rich`, `tiers`, `festive` and `starter` (M5-14: `state=tiers&land=velykyi-luh`);
 //                     others ignore it
 //   ?freeze           — the game clock stands still (no loop) at FROZEN_NOW, so numbers and the wind are fixed
@@ -79,6 +81,7 @@ export const PRESETS = [
   'moved',
   'daily',
   'return2',
+  'news',
   'festive',
   'starter',
 ] as const;
@@ -470,6 +473,21 @@ function withDaily(seed: number, now: number): GameState {
 }
 
 /**
+ * `?state=news` (M6-15): the `daily` village `days` later — past the first day of news, today's waiting — with the facts
+ * of a week of play: achievements to claim, under way, and one claimed.
+ */
+export const NEWS_PRESET = { days: 2, stats: { taps: 640, storks: 4 }, claimed: 'purchases10' } as const;
+
+function withNews(seed: number, now: number): GameState {
+  const from = now - NEWS_PRESET.days * 24 * 60 * MIN_MS;
+  const s = advance(withDaily(seed, from), now).state;
+  const played = { ...s, stats: { ...s.stats, ...NEWS_PRESET.stats } };
+  const r = applyAny(played, { type: 'claimAchievement', id: NEWS_PRESET.claimed }, now);
+  if (r.events.some((e) => e.type === 'ActionRejected')) throw new Error('state=news: the claim refused');
+  return r.state;
+}
+
+/**
  * `?state=festive` / `?state=starter` (M8-14): the showcase village of `land` played on for an afternoon. `starter`:
  * the starter pack bought and both its pieces worn. `festive`: also a basket of pysanky, the land's own set and the
  * third raid slot bought; the starter рушник and the land's banner and overlays worn; squads 1–2 back from 5-min
@@ -638,6 +656,7 @@ export function presetState(
   if (preset === 'away') return applyOffline(presetState('mid', seed, now - AWAY_MS), now).state;
   if (preset === 'daily') return withDaily(seed, now);
   if (preset === 'return2') return applyOffline(withDaily(seed, now - AWAY_MS), now).state;
+  if (preset === 'news') return withNews(seed, now);
   if (preset === 'festive' || preset === 'starter') return withFestive(preset, seed, now, land);
   const any = createInitialState({ seed, now });
   const s = preset === 'fresh' || preset === 'rich' || preset === 'tiers' ? inLand(any, land) : any;

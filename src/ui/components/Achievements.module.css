@@ -1,0 +1,99 @@
+/* «Ще › Досягнення» (plan M6-15): the quest lines' look (QuestStrip.module.css) — plain CSS only, no pixel-art layer a
+   row: 52 of them stay cheap to scroll. Gold is the one «Забрати» of a row that can be taken. */
+.page {
+  display: grid;
+  gap: calc(6 * var(--px));
+  padding: calc(6 * var(--px)) 0;
+}
+
+.page:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
+.head {
+  display: grid;
+  gap: calc(3 * var(--px));
+}
+
+.count {
+  margin: 0;
+  padding: 0 calc(6 * var(--px));
+  color: var(--ui-desc);
+}
+
+.heading {
+  padding-inline: calc(6 * var(--px));
+}
+
+.list {
+  composes: list from './QuestStrip.module.css';
+}
+
+.line {
+  composes: line from './QuestStrip.module.css';
+}
+
+.text {
+  composes: text from './QuestStrip.module.css';
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name,
+.goal,
+.meta {
+  margin: 0;
+}
+
+.name {
+  color: var(--ui-name);
+}
+
+.line[data-state='claimed'] .name {
+  color: var(--ui-desc);
+}
+
+.goal {
+  color: var(--ui-desc);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(1 * var(--px)) calc(6 * var(--px));
+  color: var(--ui-name);
+}
+
+.whole,
+.reward {
+  white-space: nowrap;
+}
+
+.reward {
+  margin: 0;
+  color: var(--ui-gain);
+}
+
+/* The progress: a sunken groove, filled in the gain colour; the words under it say the same. */
+.bar {
+  display: block;
+  height: calc(4 * var(--px));
+  background: var(--ui-card);
+  border: var(--px) solid var(--ui-edge);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ui-gain);
+}
+
+.claim {
+  composes: claim from './QuestStrip.module.css';
+}
+
+.said {
+  composes: srOnly from '../a11y.module.css';
+}

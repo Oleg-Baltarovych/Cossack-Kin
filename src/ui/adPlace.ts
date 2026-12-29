@@ -7,7 +7,7 @@
 //   capped    the placement's or the day's cap is used up; cooldown — ready again at `until`.
 // The reward is granted only after `showRewarded` resolves `rewarded` (`adReward { proof: 'rewarded' }`), or at once
 // with «Без реклами» (`proof: 'noAds'`, checked by core against the platform's live rights). `dismissed` gives nothing
-// and says nothing; `failed` (or an SDK that throws) says «Реклама недоступна». One ad at a time: every placement is off
+// and says nothing (a host that must, the news, reads `Place.dismissed`); `failed` (or an SDK that throws) says «Реклама недоступна». One ad at a time: every placement is off
 // while one shows, and the sound is hushed until the ad is off the screen (`AD_HUSH`; not for «Без реклами» — no ad
 // shows). A show that never settles frees everything after `AD_SHOW_LIMIT_MS`.
 import { useCallback, useContext, useState, useSyncExternalStore } from 'react';
@@ -36,6 +36,8 @@ export interface Place {
   readonly busy: boolean;
   /** The last show of this placement failed: «Реклама недоступна, спробуй пізніше». */
   readonly failed: boolean;
+  /** The last show was closed before its reward (silent here: a host may say what it left as it was — M6-15). */
+  readonly dismissed: boolean;
   /**
    * Shows the ad (or grants at once with «Без реклами»); `from`: where the coins of the grant take off; `then` gets
    * the grant's events (a page launches the coins of what it credited).
@@ -116,6 +118,7 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
   );
   const offer = useGame(select, sameView);
   const [failed, setFailed] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const send = useDispatchWith();
   const clock = useGameClock();
   const withOrigin = useFlightOrigin();
@@ -142,6 +145,7 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
       then?.(out);
     };
     setFailed(false);
+    setDismissed(false);
     if (ads.rights().noAds) {
       grant('noAds');
       return;
@@ -184,6 +188,7 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
       if (open) {
         open = false;
         if (r === 'failed') setFailed(true);
+        if (r === 'dismissed') setDismissed(true);
       } else if (r === 'rewarded') setFailed(false); // Timed out, then paid: the reward after all.
       // Late or not, a `rewarded` show grants once: its promise settles once.
       if (r === 'rewarded') grant('rewarded');
@@ -199,7 +204,7 @@ export function usePlace(placement: AdPlacement, ref?: number): Place {
       done('failed');
     });
   };
-  return { placement, state, noAds: avail === 'noAds', busy, failed, run };
+  return { placement, state, noAds: avail === 'noAds', busy, failed, dismissed, run };
 }
 
 /**

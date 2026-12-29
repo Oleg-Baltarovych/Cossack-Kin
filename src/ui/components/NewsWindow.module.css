@@ -1,0 +1,112 @@
+/* «Вісті дня» (plan M6-15): every window's frame and title; one part that scrolls — the parchment with the news, then the
+   two answers on the wood — over «Закрити». Laid out to NEWS.card: at 360 px the page holds 26 columns of text, an answer
+   24, so an answer takes the whole width and its «▶» stands under it. No fixed heights: longer text scrolls the card. */
+.backdrop {
+  composes: backdrop from './ReturnModal.module.css';
+}
+
+.dialog {
+  composes: dialog from './ReturnModal.module.css';
+}
+
+.card {
+  composes: body scroll from './ReturnModal.module.css';
+  /* The focus frames of the answers stay whole inside the scroller. */
+  margin: 0 calc(-3 * var(--px));
+  padding: 0 calc(3 * var(--px)) calc(3 * var(--px));
+}
+
+.doc {
+  composes: doc from './ReturnModal.module.css';
+}
+
+.doc .headline {
+  margin: 0;
+  padding: 0;
+  color: var(--ui-parch-head);
+}
+
+.quiet {
+  color: var(--ui-parch-soft);
+}
+
+.gains {
+  composes: gains from './ReturnModal.module.css';
+}
+
+.gain {
+  composes: gain from './ReturnModal.module.css';
+  flex-wrap: wrap;
+}
+
+.gain dd {
+  font-size: inherit;
+}
+
+.answer {
+  display: grid;
+  gap: calc(3 * var(--px));
+}
+
+.pick,
+.double {
+  composes: lead from './ReturnModal.module.css';
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Said inside a control: the words of the answer, then what it gives on a line of its own. */
+.pick {
+  display: grid;
+  gap: calc(2 * var(--px));
+  line-height: 1.4;
+}
+
+.gives {
+  color: var(--ui-gain);
+}
+
+.pick:disabled .gives {
+  color: inherit;
+}
+
+.note {
+  composes: adNote from './ReturnModal.module.css';
+}
+
+.status {
+  color: var(--ui-calm);
+}
+
+.status:empty {
+  display: none;
+}
+
+.said {
+  composes: srOnly from '../a11y.module.css';
+}
+
+.dismiss {
+  composes: dismiss from './ReturnModal.module.css';
+}
+
+.dismiss:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+}
+
+.glossary summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap, 44px);
+  text-decoration: underline;
+  text-underline-offset: calc(2 * var(--px));
+  cursor: pointer;
+}
+
+.glossary summary:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--px));
+}
