@@ -2,7 +2,8 @@
 // failed lazy load as `vite:preloadError` on window; the first one of a build in a tab session reloads the page (fresh
 // index.html). sessionStorage keeps the build that reloaded: the same one never does again, so a chunk that is really
 // broken — also one fetched after the world came up (M6-15) — ends in its own notice or retry, never in a reload loop;
-// another build, a later deploy, may.
+// another build, a later deploy, may. Offline there is nothing to reload from (a browser's own error page, the game gone):
+// no reload, and the build keeps its one.
 const KEY = 'ck.chunkReload';
 
 export interface ChunkReloadEnv {
@@ -12,6 +13,7 @@ export interface ChunkReloadEnv {
   readonly reload: () => void;
   /** What tells one build from another: the start chunk's hashed address. */
   readonly build: string;
+  readonly online: () => boolean;
 }
 
 const browser = (): ChunkReloadEnv => ({
@@ -21,11 +23,13 @@ const browser = (): ChunkReloadEnv => ({
     window.location.reload();
   },
   build: import.meta.url,
+  online: () => navigator.onLine,
 });
 
 /** Listens for failed lazy loads; returns the uninstaller. */
 export function installChunkReload(env: ChunkReloadEnv = browser()): () => void {
   const onError = (): void => {
+    if (!env.online()) return;
     try {
       const storage = env.storage();
       if (storage.getItem(KEY) === env.build) return;

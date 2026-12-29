@@ -123,10 +123,10 @@ describe('a new start identity (M5-14: another land) restarts the world', () => 
 });
 
 describe('stale deploy reload (M2-04)', () => {
-  function env(storage: () => Storage = () => window.sessionStorage, build = '/assets/index-a.js') {
+  function env(storage: () => Storage = () => window.sessionStorage, build = '/assets/index-a.js', online = true) {
     const target = new EventTarget();
     const reload = vi.fn();
-    const uninstall = installChunkReload({ target, storage, reload, build });
+    const uninstall = installChunkReload({ target, storage, reload, build, online: () => online });
     const fail = (): void => {
       target.dispatchEvent(new Event('vite:preloadError', { cancelable: true }));
     };
@@ -153,6 +153,17 @@ describe('stale deploy reload (M2-04)', () => {
     again.fail();
     expect(again.reload).not.toHaveBeenCalled();
     again.uninstall();
+  });
+
+  it('offline it never reloads (there is nothing to reload from), and the build keeps its one reload', () => {
+    const off = env(undefined, undefined, false);
+    off.fail();
+    expect(off.reload).not.toHaveBeenCalled();
+    off.uninstall();
+    const back = env();
+    back.fail();
+    expect(back.reload).toHaveBeenCalledTimes(1);
+    back.uninstall();
   });
 
   it('another build, a later stale deploy, may reload again', () => {
