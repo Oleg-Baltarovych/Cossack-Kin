@@ -36,3 +36,12 @@ export function newestSaved(slots: Pick<Stored, 'a' | 'b'>): GameState | null {
 /** Dispatches one action in the page; the event types it produced. */
 export const dispatch = (page: Page, action: Parameters<NonNullable<Window['__CK_GAME__']>['dispatch']>[0]) =>
   page.evaluate((a) => window.__CK_GAME__?.dispatch(a) ?? [], action);
+
+/** Puts `save` into slot A before the page's scripts, once a tab: a reload finds what the game itself wrote. */
+export async function seedSaveOnce(page: Page, save: string): Promise<void> {
+  await page.addInitScript((text) => {
+    if (sessionStorage.getItem('e2e.seeded') !== null) return;
+    sessionStorage.setItem('e2e.seeded', '1');
+    localStorage.setItem('ck.save_a', text);
+  }, save);
+}
