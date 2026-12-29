@@ -349,7 +349,7 @@
   "ui.quest.count": "Зарахувати",
   "ui.quest.countLabel": "Зарахувати справу без нагороди",
   "ui.quest.limit": "Ліміт нагород на сьогодні: нічого не дасть.",
-  "ui.quest.claimable": "Є нагорода",
+  "ui.more.claimable": "Є нове",
   "ui.quest.claimed": "Отримано: {reward}",
   "ui.quest.goLabel": "{title} — показати ціль",
   "ui.quest.shown": "Ціль — на вкладці «{tab}», рядок підсвічено.",

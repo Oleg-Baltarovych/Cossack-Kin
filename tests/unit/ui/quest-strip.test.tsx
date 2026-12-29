@@ -174,7 +174,7 @@ describe('red dot on «Ще» (M2-25 review, SPEC §6.7)', () => {
   it('the sheet down and a claim waiting: the dot on «Ще», said in its description; the name stays', () => {
     mount(fieldBuilt(game()), { initial: 'collapsed' });
     expect(more().textContent).toBe('Ще');
-    expect(description(more())).toBe('Є нагорода');
+    expect(description(more())).toBe('Є нове');
     expect(more().querySelector('[data-dot]')).not.toBeNull();
     expect(document.querySelectorAll('[data-dot]')).toHaveLength(1);
   });

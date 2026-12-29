@@ -79,10 +79,10 @@ test.describe('M8-18 a11y: calendar', () => {
     const labels = await days
       .getByRole('listitem')
       .evaluateAll((els) => els.map((e) => e.querySelector('span')?.textContent ?? ''));
-    // «День N: N писанок. Взято / Сьогодні / …»: every cell has day + reward, claimed and today say it in words.
+    // «День N: N писанок. Забрано / Сьогодні / …»: every cell has day + reward, claimed and today say it in words.
     for (const [k, label] of labels.entries())
       expect(label, `day ${String(k + 1)}`).toMatch(new RegExp(`^День ${String(k + 1)}: `, 'u'));
-    expect(labels.filter((l) => l.includes('Взято')).length).toBeGreaterThan(0);
+    expect(labels.filter((l) => l.includes('Забрано')).length).toBeGreaterThan(0);
     expect(labels.filter((l) => l.includes('Сьогодні'))).toHaveLength(1);
 
     const names = await expectNamedButtons(cal);

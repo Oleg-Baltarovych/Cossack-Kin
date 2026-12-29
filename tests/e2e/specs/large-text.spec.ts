@@ -410,7 +410,7 @@ test.describe('UI-15 larger text: nothing cut', () => {
       });
     }
 
-  // M8-08: the calendar's cells hold their words («Сьогодні», «Взято», «Today») whole, both text sizes, every phone.
+  // M8-08: the calendar's cells hold their words («Сьогодні», «Забрано», «Today») whole, both text sizes, every phone.
   for (const lang of LANGS)
     for (const text of TEXTS)
       test(`«Календар»: every cell's words inside its rim (${lang}, ${text} text)`, async ({ page }) => {
