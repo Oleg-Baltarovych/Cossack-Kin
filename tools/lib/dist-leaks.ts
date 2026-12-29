@@ -270,6 +270,50 @@ export function checkSaveChunks(files: readonly string[], sizeOf: (path: string)
   return problems;
 }
 
+/**
+ * The lazy chunks a fresh game fetches by itself, without a tap (`index.html` lists only the start scripts): the world,
+ * its guests (M6-15), the HUD's fitting, the raid UI preloaded once the world is up (`preloadRaidUi`). Another chunk
+ * fetched so goes in here.
+ */
+export const BOOT_CHUNKS = ['render', 'Guests', 'hudFit', 'Raids', 'RaidChest'] as const;
+
+/** The chunks a built script imports statically (`import … from`, `export … from`, bare), dist-relative. */
+export function staticImports(code: string): string[] {
+  return [...code.matchAll(/(?:\bfrom|\bimport)\s*(["'`])\.\/([\w.-]+\.js)\1/g)].map((m) => `assets/${m[2] ?? ''}`);
+}
+
+/**
+ * ADR 023: a fresh game reads no save, so nothing its boot fetches may reach a save chunk through static imports. The
+ * test build cannot show it: its debug chunk takes the shared content first (vite.config `DEBUG_CHUNK`).
+ */
+export function checkBootGraph(
+  html: string,
+  files: readonly string[],
+  read: (path: string) => string | undefined,
+): string[] {
+  const problems: string[] = [];
+  const queue: (readonly [path: string, trail: string])[] = entryScripts(html).map((p) => [p, p]);
+  for (const name of BOOT_CHUNKS) {
+    const path = files.find((p) => new RegExp(`^assets/${name}-[\\w-]+\\.js$`).test(p));
+    if (path === undefined) problems.push(`no chunk ${name} (BOOT_CHUNKS): renamed, or no longer fetched at boot`);
+    else queue.push([path, path]);
+  }
+  const met = new Set<string>();
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    const [path, trail] = next;
+    if (met.has(path)) continue;
+    met.add(path);
+    if (SAVE_CHUNKS.some(([name]) => path.startsWith(`assets/${name}-`))) {
+      problems.push(
+        `a fresh boot fetches ${trail} (ADR 023: keep what they share out of the save chunks, vite.config)`,
+      );
+      continue;
+    }
+    for (const to of staticImports(read(path) ?? '')) queue.push([to, `${trail} → ${to}`]);
+  }
+  return problems;
+}
+
 const attr = (tag: string, name: string): string | undefined =>
   new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i').exec(tag)?.[2];
 

@@ -38,16 +38,24 @@ const SAVE_MIGRATIONS_CHUNK = {
   priority: 1,
 };
 
-// The visitors' timetable (save v9, M6-06): the world draws the visits and the gate bounds `visitors.slot`. Left to the
-// gate's group it would make the lazy world import `save-gate`, so a fresh game would fetch it; its own small chunk is
-// shared by both (ahead of the gate's group). The season rides along (M6-13): the world and the news read it, and a
-// 300-byte chunk of its own would only add its name to the start's preload map. So does the stork's timetable (M6-15) with
-// the content it reads.
-const VISITORS_CHUNK = {
-  name: 'visitors',
-  test: /\/src\/(content|core\/systems)\/(visitors|season|stork|meta)\.ts$/,
+// Small pieces that the gate and other lazy chunks share, in one chunk ahead of the gate's group — left to that group
+// they would make a chunk of the world or of a tab import `save-gate`, so a fresh game would fetch it (the test build
+// hides it: DEBUG_CHUNK takes them first; `check:dist` walks what a boot fetches, `checkBootGraph`):
+//   the visitors' timetable (M6-06), the season (M6-13) and the stork's (M6-15) — the world draws by them, the gate
+//   bounds what a save says of them;
+//   the shop's and the ads' numbers (M6-15 review) — the gate checks a save against them, the ad buttons offer by them,
+//   and «Походи», fetched once the world is up, has such a button.
+// One chunk, not one each: every name goes into the start's preload map. The two one-line steps of the pysanky, shared by
+// most action groups, ride along for the same reason.
+const SHARED_CHUNK = {
+  name: 'shared',
+  test: /\/src\/(content\/(visitors|season|meta|monetization|products)|core\/systems\/(visitors|season|stork|spend|play-pysanky))\.ts$/,
   priority: 1,
 };
+
+// What Pixi's renderers (each a lazy chunk of Pixi's own) share with the world: one chunk instead of nine, all of them
+// fetched with the world anyway — nine names in the start's preload map and eight requests less (M6-15 review).
+const PIXI_CHUNK = { name: 'pixi', test: /\/node_modules\/pixi\.js\//, minShareCount: 2 };
 
 // See `build.rolldownOptions`: the modules the entry imports statically (Rolldown's `$initial` tag), in one chunk.
 const START_CHUNK = { name: 'start', tags: ['$initial' as const], priority: 2 };
@@ -77,9 +85,10 @@ export default defineConfig(({ mode }) => ({
         codeSplitting: {
           groups: [
             ...(isDebugMode(mode) ? [DEBUG_CHUNK] : []),
-            VISITORS_CHUNK,
+            SHARED_CHUNK,
             SAVE_GATE_CHUNK,
             SAVE_MIGRATIONS_CHUNK,
+            PIXI_CHUNK,
             START_CHUNK,
           ],
         },
