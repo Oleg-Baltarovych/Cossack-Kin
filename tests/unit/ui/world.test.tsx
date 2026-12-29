@@ -6,7 +6,7 @@ import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
-import { chunksLoaded, installChunkReload } from '../../../src/platform/chunkReload.ts';
+import { installChunkReload } from '../../../src/platform/chunkReload.ts';
 import { WorldError } from '../../../src/ui/components/WorldError.tsx';
 import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { useWorld, type StartWorld } from '../../../src/ui/hooks/useWorld.ts';
@@ -123,10 +123,10 @@ describe('a new start identity (M5-14: another land) restarts the world', () => 
 });
 
 describe('stale deploy reload (M2-04)', () => {
-  function env(storage: () => Storage = () => window.sessionStorage) {
+  function env(storage: () => Storage = () => window.sessionStorage, build = '/assets/index-a.js') {
     const target = new EventTarget();
     const reload = vi.fn();
-    const uninstall = installChunkReload({ target, storage, reload });
+    const uninstall = installChunkReload({ target, storage, reload, build });
     const fail = (): void => {
       target.dispatchEvent(new Event('vite:preloadError', { cancelable: true }));
     };
@@ -145,13 +145,24 @@ describe('stale deploy reload (M2-04)', () => {
     uninstall();
   });
 
-  it('after the world code loaded, a later stale deploy may reload again', () => {
-    const { reload, fail, uninstall } = env();
-    fail();
-    chunksLoaded();
-    fail();
-    expect(reload).toHaveBeenCalledTimes(2);
-    uninstall();
+  it('the reloaded page of the same build never reloads again, whatever loaded before the failure (no loop)', () => {
+    const first = env();
+    first.fail();
+    first.uninstall();
+    const again = env();
+    again.fail();
+    expect(again.reload).not.toHaveBeenCalled();
+    again.uninstall();
+  });
+
+  it('another build, a later stale deploy, may reload again', () => {
+    const first = env();
+    first.fail();
+    first.uninstall();
+    const next = env(undefined, '/assets/index-b.js');
+    next.fail();
+    expect(next.reload).toHaveBeenCalledTimes(1);
+    next.uninstall();
   });
 
   it('never reloads without storage (no way to stop a loop)', () => {

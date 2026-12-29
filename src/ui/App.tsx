@@ -15,7 +15,6 @@ import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
 import { firstBuyTarget } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import { startAutosave } from '../platform/autosave.ts';
-import { chunksLoaded } from '../platform/chunkReload.ts';
 import { webHaptics } from '../platform/haptics.ts';
 import { driveGame, startHaptics } from '../platform/lifecycle.ts';
 import type { WorldApp } from '../render/index.ts';
@@ -170,7 +169,6 @@ export function App({ game }: { game: Game }) {
       // A view of a land that is no longer the kin's draws nothing (null): the board is about to end the view.
       const seen = view ? (await landView()).viewGame(game.store, view.land) : game.store;
       await strings;
-      chunksLoaded();
       return signal.aborted || !seen
         ? null
         : render.startWorld(host, seen, game.sceneTiers, game.sceneVariants, game.sceneVisitors, lessMotion(), signal);
