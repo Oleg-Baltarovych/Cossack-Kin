@@ -132,8 +132,14 @@
   align-items: flex-start;
   gap: calc(6 * var(--px));
   font-size: var(--font-m);
+  line-height: 1.4;
   color: var(--ui-name);
   overflow-wrap: anywhere;
+}
+
+/* In the middle of that first line. */
+.item > [data-icon] {
+  margin-top: calc((1.4 * var(--font-m) - 16 * var(--px)) / 2);
 }
 
 /* A relic: its own beat — its legend on a document's page (UI-13): the relic ×2, its name, its bonus
