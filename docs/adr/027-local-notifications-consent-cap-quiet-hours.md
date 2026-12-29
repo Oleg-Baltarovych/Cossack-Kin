@@ -33,4 +33,4 @@
 ## Consequences
 - Positive: one planner, all limits testable in Node; the plugin never reaches the web build or the start.
 - Negative / trade-offs: a new dependency and permission (Data safety: none collected); OEM background killers may delay alerts; prefs v2 migration.
-- Follow-ups: iOS after Android; Capacitor Preferences for `ck.prefs` (M9); `platform.md` lines (M6-20).
+- Follow-ups: iOS after Android; Capacitor Preferences for `ck.prefs` (M9).

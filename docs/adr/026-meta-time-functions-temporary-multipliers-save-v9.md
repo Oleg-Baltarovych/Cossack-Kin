@@ -32,4 +32,9 @@
 ## Consequences
 - Positive: every M6 system is offline-exact and reload-proof; nets and rewards untouched; one migration.
 - Negative / trade-offs: more `advance` segments (weather slots) — sim CPU to be measured (60 d ≤ 10 s); holidays make pacing depend on the start date (balance gate on a Коляда start); the core rule's single fair exception grows to five.
-- Follow-ups: `.claude/rules/core.md` — the fair exception becomes «fair, weather, deal, visitor buff, holiday» (M6-20, outside `docs/`); `render.md` — load both LUT sets for live weather (M6-13); holiday content M10.
+- Follow-ups: rules updated in M6-13 and M6-20 (`core.md`, `render.md`); holiday content M10.
+
+## As built (M6-20)
+- **Start budget:** 8 300 B instead of the 4 500 B above (owner, 2026-12-19 and 2026-12-24); 6 929 B used.
+- **The overlays on the scene are not built:** M6 has the banner with an emblem only. Whether they move to M10 is the owner's decision.
+- `TEMPORARY_MAX` caps the stack: a visitor's buff is cut to it, the rest is held by a content test.
