@@ -7,9 +7,10 @@
 //
 // Traps: `history.back()` (dropping the guard when the last window closed by its own button) moves later and fires a
 // `popstate` that is ours, not the player's; a window may open before it arrives. A reload (or a restored session)
-// starts on the old document's guard entry: the page steps back off it at once, so no dead entry is left for the
-// player's Back (Chromium keeps the entry below in the same document after a reload — no second load, e2e back.spec).
-// Should a browser load the page again there, that is one extra load, never a loop (the entry below has no guard).
+// with a window open starts on the old document's guard entry: the page only cleans it and never steps off it — one Back
+// press then closes nothing. The step cannot be trusted there: reloaded right after a window closed, a busy Chromium gives
+// the page's own entry the guard's old state, and the step left the game (M6-17; session storage came back as old, and
+// even the Navigation API's index was once wrong).
 // A step back whose `popstate` is lost must not leave the guard dead: once history is off every guard, `DROP_WAIT_MS`
 // later or at the next `guard(true)`, the page stops waiting. While history still stands on our guard the step may
 // only be slow (a busy page) — adopting the guard then would read the late `popstate` as a back press and close a
@@ -27,7 +28,7 @@ export interface BackButton {
 
 /** What `webBack` uses of `window` (a fake in tests). */
 export interface BackWindow {
-  readonly history: Pick<History, 'state' | 'pushState' | 'back'>;
+  readonly history: Pick<History, 'state' | 'pushState' | 'replaceState' | 'back'>;
   addEventListener(type: 'popstate', listener: () => void): void;
   removeEventListener(type: 'popstate', listener: () => void): void;
 }
@@ -135,8 +136,8 @@ export function webBack(
     if (!queued) sync();
   };
   win.addEventListener('popstate', onPop);
-  // A guard left by an old document (a reload with a window open): step off it, as if its window had closed.
-  if (isGuard(win.history.state)) stepBack();
+  // A guard's state left by an old document (a reload): a plain entry from now on.
+  if (isGuard(win.history.state)) win.history.replaceState(null, '');
 
   return {
     onBack(cb) {

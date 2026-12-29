@@ -1,6 +1,6 @@
 // «Назад» and Esc (plan M4.5 UI-04, SPEC §6.7 Q14): one stack closes the topmost window. The web build keeps one guard
 // history entry (same URL) only while a window is open: the browser's Back closes the window and the page stays; with
-// nothing open Back leaves as it always did (no trap); a reload with a window open steps off the old guard.
+// nothing open Back leaves as it always did (no trap); a reload with a window open leaves one plain entry.
 // Esc with two layers (a window over the open sheet) closes only the window, the next Esc the sheet.
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
@@ -74,19 +74,25 @@ test.describe('UI-04 back stack', () => {
     await expect(sheet).toHaveAttribute('data-state', 'collapsed');
   });
 
-  test('a reload with a window open leaves no guard: Back closes the next window, then leaves', async ({ page }) => {
+  test('a reload with a window open leaves a plain entry: Back closes the next window, never the game, then leaves', async ({
+    page,
+  }) => {
     await fromBlank(page);
     await openMap(page);
     const opened = await historyLength(page);
     await page.reload();
     await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
-    // Stepped off the old guard (same document: no second load); the entry stays only as a forward one.
+    // The old guard is a plain entry now: the page stays on it (a step back at boot could leave the game, M6-17).
     await expect.poll(() => page.evaluate(() => history.state as unknown)).toBeNull();
     expect(await historyLength(page)).toBe(opened);
     const map = await openMap(page);
     await page.goBack();
     await expect(map).toBeHidden();
     expect(await onGame(page)).toBe(true);
+    // One Back over the plain entry changes nothing; the next is the browser's.
+    await page.goBack();
+    expect(await onGame(page)).toBe(true);
+    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
     await page.goBack();
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/luts/1300.png');
   });
