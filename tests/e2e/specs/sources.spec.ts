@@ -70,7 +70,9 @@ test.describe('M4-14 buff sources', () => {
         b.textContent.startsWith('Обрати похід'),
       );
       const s = slot?.getBoundingClientRect();
-      const onSlot = s ? document.elementFromPoint(s.left + 2, s.top + 2) : null;
+      // Right under the chip (or the button's nearest point to it, clear of its cut corners).
+      const x = s ? Math.min(Math.max(r.left + r.width / 2, s.left + 8), s.right - 8) : 0;
+      const onSlot = s ? document.elementFromPoint(x, s.top + 2) : null;
       return { above: above === p || p.contains(above), slot: slot !== undefined && slot.contains(onSlot) };
     });
     expect(hits).toEqual({ above: false, slot: true });
