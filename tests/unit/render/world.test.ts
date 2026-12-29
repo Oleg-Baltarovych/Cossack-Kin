@@ -10,7 +10,7 @@ describe('worldOf (M5-14)', () => {
   it('land 1 keeps its layout and exactly the shared atlas list (the cherries in a sheet of their own, M6-14)', async () => {
     const w = await worldOf('khortytsia');
     expect(w.layout).toBe(KHORTYTSIA_WORLD);
-    expect(w.atlases).toEqual(['khortytsia', 'people', 'sky', 'orchard']);
+    expect(w.atlases).toEqual(['khortytsia', 'people', 'sky', 'orchard', 'meta']);
     expect(w.atlases).not.toContain('velykyi-luh');
   });
 

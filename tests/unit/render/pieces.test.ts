@@ -13,7 +13,7 @@ import {
 } from '../../../src/content/villages/khortytsia.layout.ts';
 import { LUH_BANNER, LUH_WORLD, LUH_WORN } from '../../../src/content/villages/velykyi-luh.layout.ts';
 import { TIER_LEVELS } from '../../../src/content/economy.ts';
-import { BUILDING_IDS } from '../../../src/content/lands.ts';
+import { BUILDING_IDS, landOf } from '../../../src/content/lands.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import { bannerSwapped, pieceShown, propSwappedOut, worldPieces, type ScenePiece } from '../../../src/render/pieces.ts';
 import type { VisualTiers } from '../../../src/core/selectors.ts';
@@ -165,6 +165,43 @@ describe('pieceShown (M8-14)', () => {
     expect(pieceShown(garland1, { tiers: allAt(1), variants: null, fair: false })).toBe(false);
     expect(pieceShown(garland1, { tiers: allAt(0), variants: null, fair: true })).toBe(false);
     expect(pieceShown(garland1, { tiers: null, variants: null })).toBe(false);
+  });
+});
+
+describe('the pennant of the deal of the day (M6-15)', () => {
+  const deals = (w: ReturnType<typeof worldPieces>) => w.pieces.filter((p) => p.when.kind === 'deal');
+
+  it('one for every farm building of the land, by its yard and in no other’s, all four frames in the wind', () => {
+    for (const [w, layout, ids] of [
+      [L1, KHORTYTSIA_WORLD, landOf('khortytsia').buildings],
+      [L2, LUH_WORLD, landOf('velykyi-luh').buildings],
+    ] as const) {
+      const standing = deals(w);
+      const all: readonly { readonly id: string }[] = ids;
+      expect(standing.map((p) => p.prop.plot?.building).sort()).toEqual(all.map((b) => b.id).sort());
+      for (const { prop, when } of standing) {
+        expect(prop.sprite).toBe('deal-pennant');
+        expect(prop.animate).toEqual({ kind: 'cycle', frames: 4, fps: 'wind' });
+        const building = when.kind === 'deal' ? when.building : '';
+        const site = tierOf(layout, building);
+        expect(Math.abs(prop.x - site.x)).toBeLessThanOrEqual(94);
+        expect(prop.ground).toBeGreaterThan(site.ground);
+        expect(prop.ground - site.ground).toBeLessThanOrEqual(5);
+      }
+    }
+  });
+
+  it('it stands on the day’s building alone, once that is built; never without a deal or a game', () => {
+    const shown = (deal: 'smithy' | null | undefined, tier: number): string[] =>
+      L1.pieces
+        .filter((p) => p.when.kind === 'deal')
+        .filter((p) => pieceShown(p, { tiers: allAt(tier), variants: null, ...(deal === undefined ? {} : { deal }) }))
+        .map((p) => p.prop.plot?.building ?? '');
+    expect(shown('smithy', 1)).toEqual(['smithy']);
+    expect(shown('smithy', 6)).toEqual(['smithy']);
+    expect(shown('smithy', 0)).toEqual([]);
+    expect(shown(null, 1)).toEqual([]);
+    expect(shown(undefined, 1)).toEqual([]);
   });
 });
 

@@ -4,7 +4,7 @@
 // breeze blows.
 import { isVariantPlot } from '../content/variants.ts';
 import type { Plot, PlotBuilding, WorldZone } from '../content/villages/khortytsia.layout.ts';
-import type { VillageId } from '../content/lands.ts';
+import type { BuildingId, VillageId } from '../content/lands.ts';
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import type { CosmeticId } from '../content/monetization.ts';
 import type { WaterLevel } from '../content/villages/velykyi-luh.ts';
@@ -72,6 +72,13 @@ export interface SceneState {
    * Absent = none (no game).
    */
   readonly worn?: readonly CosmeticId[];
+  /** The building of the deal of the day (M6-15, core `dealBuildingAt`): its pennant is out. Absent, null = none. */
+  readonly deal?: BuildingId | null;
+  /**
+   * What the bird and the visitor's sign are read from (M6-15, render/guests.ts); absent or null = none (no game, a land
+   * on view). The same object for the bridge's whole life.
+   */
+  readonly guests?: GuestFeed | null;
   /**
    * Buildings popping in right now (plan M2-12, Q5): their props are drawn at this scale about their pivots, in whole
    * px. Set by render/fx/build.ts for one frame at a time, never by the bridge.
@@ -91,6 +98,14 @@ export type NetLook = 'idle' | 'set' | 'ready';
 export interface VisitorFeed {
   readonly seed: number;
   readonly gameMs: () => number;
+}
+
+/** What the game tells the guests: its seed and time, the last caught bird's slot and the last tapped visit's. */
+export interface GuestFeed {
+  readonly seed: number;
+  readonly gameMs: () => number;
+  readonly caught: () => number;
+  readonly tapped: () => number;
 }
 
 export const DEFAULT_SCENE: SceneState = { tiers: null, variants: null, wind: WIND.strength };

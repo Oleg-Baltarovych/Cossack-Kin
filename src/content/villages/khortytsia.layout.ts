@@ -201,6 +201,7 @@ export interface Prop {
     | 'plough'
     | 'pennant.a'
     | 'pennant.b'
+    | 'deal-pennant'
     | 'kovyla.a'
     | 'kovyla.b'
     | 'sorrel.a'

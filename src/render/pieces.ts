@@ -1,8 +1,11 @@
 // The scene's conditional pieces (plan M8-14): sprites that stand only while the game says so — the shop's cosmetics
-// worn (`shop.equipped`, placed ONLY from their `CosmeticArt` descriptors) and the fair day's garlands (the layout's
-// tier table). Made once per world from its layout; the Ground layer draws them after the layout's props (so the
-// light pools' seeds and every older sprite keep their order), the post-grade container their night masks. Pure.
+// worn (`shop.equipped`, placed ONLY from their `CosmeticArt` descriptors), the fair day's garlands (the layout's tier
+// table) and the pennant of the deal of the day (M6-15, `DEAL_POLES`). Made once per world from its layout; the Ground
+// layer draws them after the layout's props (so the light pools' seeds and every older sprite keep their order), the
+// post-grade container their night masks. Pure.
+import type { BuildingId } from '../content/lands.ts';
 import type { CosmeticId } from '../content/monetization.ts';
+import { DEAL_POLES } from '../content/villages/guests.layout.ts';
 import type {
   BannerArt,
   CosmeticArt,
@@ -20,8 +23,11 @@ import { plotShown, type SceneState } from './scene.ts';
 /** What a land's world can wear: a descriptor per cosmetic id (render/world.ts `LandWorld.worn`). */
 export type WornArt = Readonly<Partial<Record<CosmeticId, CosmeticArt>>>;
 
-/** When a piece stands: while a cosmetic is worn, or while the fair day runs (and, either way, its plot stands). */
-export type PieceWhen = { readonly kind: 'worn'; readonly id: CosmeticId } | { readonly kind: 'fair' };
+/** When a piece stands: a cosmetic is worn, the fair day runs, a building is the day's deal (and its plot stands). */
+export type PieceWhen =
+  | { readonly kind: 'worn'; readonly id: CosmeticId }
+  | { readonly kind: 'fair' }
+  | { readonly kind: 'deal'; readonly building: BuildingId };
 
 export interface ScenePiece {
   /** Where and what: a plain prop (world x), its `plot` the host's tier run. */
@@ -97,9 +103,26 @@ function bannerPieces(layout: WorldLayout, id: CosmeticId, art: BannerArt, banne
   return cloth ? [...hung, { prop: cloth, anim: art.still.anim, z: cloth.lift ? LIFTED_Z : 0, when }] : hung;
 }
 
+/** The deal's pennant by every farm building of the land (a building drawn in two parts has one). */
+function dealPieces(layout: WorldLayout): ScenePiece[] {
+  return (Object.keys(DEAL_POLES) as BuildingId[]).flatMap((building) => {
+    const site = layout.tierSprites.find((t) => t.building === building);
+    if (!site) return [];
+    const { dx, dground } = DEAL_POLES[building];
+    const prop: Prop = {
+      sprite: 'deal-pennant',
+      x: site.x + dx,
+      ground: site.ground + dground,
+      animate: { kind: 'cycle', frames: 4, fps: 'wind' },
+      plot: { building, from: 1 },
+    };
+    return [{ prop, anim: 'idle', z: 0, when: { kind: 'deal', building } }];
+  });
+}
+
 /**
- * The pieces of a world: every cosmetic of `worn` (its land's set and the starter set) and the fair day's garlands.
- * A banner swaps the land's own Sich banner `banner` (`LandWorld.banner`), so the starter banner swaps land 2's
+ * The pieces of a world: every cosmetic of `worn` (its land's set and the starter set), the fair day's garlands and the
+ * deal's pennants. A banner swaps the land's own Sich banner `banner` (`LandWorld.banner`), so the starter banner swaps land 2's
  * `luh-banner` as it swaps land 1's `banner`.
  */
 export function worldPieces(layout: WorldLayout, worn: WornArt, banner: SichBanner): WorldPieces {
@@ -125,16 +148,23 @@ export function worldPieces(layout: WorldLayout, worn: WornArt, banner: SichBann
         pieces.push({ prop, anim: 'idle', z: 0, when: { kind: 'fair' } });
     });
   }
+  pieces.push(...dealPieces(layout));
   return { pieces, banner, bannerIds: new Set(banners.map(([id]) => id)) };
 }
 
 /** Whether a piece stands in `scene`: its condition holds and its plot stands; never without a game (`tiers` null). */
 export function pieceShown(
   piece: ScenePiece,
-  scene: Pick<SceneState, 'tiers' | 'variants' | 'fair' | 'worn'>,
+  scene: Pick<SceneState, 'tiers' | 'variants' | 'fair' | 'worn' | 'deal'>,
 ): boolean {
   if (!scene.tiers) return false;
-  const on = piece.when.kind === 'fair' ? scene.fair === true : (scene.worn ?? []).includes(piece.when.id);
+  const { when } = piece;
+  const on =
+    when.kind === 'fair'
+      ? scene.fair === true
+      : when.kind === 'deal'
+        ? scene.deal === when.building
+        : (scene.worn ?? []).includes(when.id);
   return on && plotShown(piece.prop.plot, scene.tiers, scene.variants);
 }
 

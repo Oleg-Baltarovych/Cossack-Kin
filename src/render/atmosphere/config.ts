@@ -1442,3 +1442,39 @@ export const PLOT_TAP = {
   revealMarginPx: 4,
   revealEdgePx: 16,
 } as const;
+
+// --- The bird and the visitor's sign (M6-15, SPEC §2.6) ----------------------------------------------------------------
+/**
+ * The bird that crosses the view while core `storkAt` has it in the air (render/birds.ts): in by one edge at the flight's
+ * first ms, out by the other at its last. `half` — half the frame's width, `body` — px from its feet up to its middle;
+ * `lane` — where between the HUD and the horizon it flies (a share, per slot), at least `margin` px from both. A caught
+ * one flies `home` px/s to its perch, comes down the last `drop` px in the `landing` frames, stays `perchS` s and flies
+ * off (`climb` px/s up). `stroke` — the fly frames of one beat; `beatS` of every `cycleS` s it beats, else it holds
+ * `hold`; it rides ± `bob` px once in `bobS` s. The stork soars; the magpie beats fast and drops with its wings shut.
+ */
+export const BIRD = {
+  half: 14,
+  body: 11,
+  lane: [0.25, 0.7],
+  margin: 14,
+  landFps: 10,
+  landFrames: 6,
+  drop: 10,
+  perchS: 25,
+  leaveS: 8,
+  climb: 22,
+  kinds: {
+    stork: { fps: 8, stroke: [0, 3, 1, 2], beatS: 1, cycleS: 4.5, hold: 1, bob: 3, bobS: 9, home: 60 },
+    magpie: { fps: 12, stroke: [0, 1, 2], beatS: 0.75, cycleS: 1.3, hold: 3, bob: 4, bobS: 1.3, home: 80 },
+  },
+  /**
+   * It is drawn after the grade, or a night bird would be a hole in a night sky: at full night (`emissiveLevel` 1) its
+   * colours are multiplied by `free` in the air — moonlit, one can see and catch it — and by `home` once caught, as dark
+   * as the nest it goes to.
+   */
+  night: { free: ['water', 6], home: ['water', 5] },
+  /** What a finger hits (CSS px): a guest's target is at least this wide and high. */
+  tapCss: 44,
+} as const;
+/** The sign over a visitor's head: `lift` px over his feet, up and down a px every `bobS` s until he is tapped. */
+export const VISIT_MARK = { lift: 28, bobS: 0.6, figure: { w: 14, h: 28 } } as const;

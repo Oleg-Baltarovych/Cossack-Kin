@@ -4,7 +4,7 @@ import { Big } from '../../../src/core/big.ts';
 import { plotVariant, plotVariants, visualTiers } from '../../../src/core/selectors.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
-import { weatherAt, weatherChanges } from '../../../src/core/systems/meta-time.ts';
+import { dealAt, weatherAt, weatherChanges } from '../../../src/core/systems/meta-time.ts';
 import { windAt } from '../../../src/core/systems/village-mechanics/wind.ts';
 import type { WorldTap } from '../../../src/render/App.ts';
 import { WIND_STRENGTH } from '../../../src/render/atmosphere/config.ts';
@@ -152,6 +152,32 @@ describe('the weather on the scene (M6-13)', () => {
     off();
   });
 
+  // M6-15: the deal of the day turns at the player's midnight without an event.
+  it('the deal of the day goes to the scene, and moves on with the date on a silent tick', () => {
+    const s = presetState('tiers', 5, FROZEN_NOW);
+    const store = createStore(s);
+    const f = fakeWorld();
+    const off = connectWorld(f.world, store);
+    const tz = s.settings.tzOffsetMin;
+    const deals = Array.from({ length: 6 }, (_, d) => dealAt(s.seed, FROZEN_NOW + d * 86_400_000, tz, 'khortytsia'));
+    expect(f.scenes.at(-1)?.deal).toBe(deals[0]);
+    const seen = deals.map((_, d) => {
+      store.tick(FROZEN_NOW + d * 86_400_000);
+      return f.scenes.at(-1)?.deal;
+    });
+    expect(seen).toEqual(deals);
+    expect(new Set(deals).size).toBeGreaterThan(1);
+    off();
+  });
+
+  it('the guests’ feed reads the game: its seed, time, caught slot and tapped visit', () => {
+    const s = rich();
+    const f = fakeWorld();
+    connectWorld(f.world, createStore({ ...s, stork: { slot: 41 }, visitors: { slot: 12 } }));
+    const feed = f.scenes.at(-1)?.guests;
+    expect([feed?.seed, feed?.gameMs(), feed?.caught(), feed?.tapped()]).toEqual([s.seed, T0, 41, 12]);
+  });
+
   it('a land on view hears no events, but its sky is the game’s', () => {
     const r = decodeSave(readFileSync('tests/fixtures/saves/v6-land2.json', 'utf8').trim(), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);
@@ -164,6 +190,11 @@ describe('the weather on the scene (M6-13)', () => {
     store.tick(turn);
     expect(f.scenes.at(-1)?.weather?.weather).toBe(weatherAt(r.state.seed, turn));
     expect(f.scenes).toHaveLength(2);
+    // Nobody to tap there and no deal of the day (M6-15): it is only looked at.
+    expect(f.scenes.map((s) => [s.guests, s.deal])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
     off();
   });
 });

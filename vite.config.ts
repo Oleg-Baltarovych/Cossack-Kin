@@ -41,10 +41,11 @@ const SAVE_MIGRATIONS_CHUNK = {
 // The visitors' timetable (save v9, M6-06): the world draws the visits and the gate bounds `visitors.slot`. Left to the
 // gate's group it would make the lazy world import `save-gate`, so a fresh game would fetch it; its own small chunk is
 // shared by both (ahead of the gate's group). The season rides along (M6-13): the world and the news read it, and a
-// 300-byte chunk of its own would only add its name to the start's preload map.
+// 300-byte chunk of its own would only add its name to the start's preload map. So does the stork's timetable (M6-15) with
+// the content it reads.
 const VISITORS_CHUNK = {
   name: 'visitors',
-  test: /\/src\/(content|core\/systems)\/(visitors|season)\.ts$/,
+  test: /\/src\/(content|core\/systems)\/(visitors|season|stork|meta)\.ts$/,
   priority: 1,
 };
 
