@@ -7,7 +7,7 @@
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: web check, fps/cold start.
-- **Budgets:** prod start 479 982 B after M6-15 (`save-gate` 22 540, `audio` 40 797 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); ceilings: gate 24 540, `shared` 11 824 (now 9 824); ceiling 491 000 (aim 487 000); M6 Δ ≤ 8 300 (owner 12-24; 6 823 used). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
+- **Budgets:** prod start 479 996 B after M6-15 (`save-gate` 22 540, `audio` 40 797 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); ceilings: gate 24 540, `shared` 11 824 (now 9 824); ceiling 491 000 (aim 487 000); M6 Δ ≤ 8 300 (owner 12-24; 6 837 used). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
 - M0–M4.5 done (open: M2-29, M3-20, M4-19)
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
@@ -101,7 +101,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Windows dev machine:** hooks are Node scripts; Git Bash heredocs with quotes break — use Write or script files. Python writes CRLF in text mode — use `newline=''`, then `pnpm format`.
 - **Node and pnpm:** Node 26 locally (CI 24); pnpm via `npm i -g`; `corepack enable` fails (EPERM). Node runs `.ts` directly: erasable-only tools code, relative imports end in `.ts`.
 - **Lint escapes:** only `eslint-disable-next-line <rule> -- <reason>`; a file-wide `/* eslint-disable */` silences the report about itself — catch it in review.
-- **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=news`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`, `?guests=on|off` (birds, signs, pennant, holiday banner; test off). `body[data-ready]` = `"error"` on a failed atlas load.
+- **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=news`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`, `?guests=on|off` (+ holiday banner; test off), `?ads=dismiss`. `body[data-ready]` = `"error"` on a failed atlas load.
 - **DOM pixel snap (UI-06):** `frameSnap` measured on emulated DSF only — recheck on WebView/WKWebView (ui.md).
 - **Cold start (ADR 023, opt-in):** `PERF=1 COLD_LABEL=<label> pnpm e2e --grep "cold start" --project 390x844@3 --workers=1` → `reports/perf/<date>/cold-start.md`. Runs drift ×1.3: compare builds interleaved in one session.
 - **Audio (M7-05…12):** `pnpm audio:render`, `@audio-perf` — CLAUDE.md; `--song khortytsia|velykyi-luh`; one perf theme: `--grep "@audio-perf.*Velykyi"`; `__CK_AUDIO__.pin({ minutes, weather, camX })` pins the sound's scene (dev/test).
