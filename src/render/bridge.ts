@@ -165,22 +165,27 @@ export function connectWorld(
   visitorsOf: VisitorsOf = gameSeed,
 ): () => void {
   // The visitors' timetable (M2-21): the seed is fixed for a game; time is read from the state each frame by render.
-  const seed = visitorsOf(game.getState());
-  const visitors: VisitorFeed | null = seed === null ? null : { seed, gameMs: () => game.getState().time.lastSeen };
+  const visitorFeed = (): VisitorFeed | null => {
+    const seed = visitorsOf(game.getState());
+    return seed === null ? null : { seed, gameMs: () => game.getState().time.lastSeen };
+  };
+  let visitors = visitorFeed();
   let raids = squadsOf(game.getState(), null, []);
   let heroes = heroesOf(game.getState(), null, []);
   const gameMs = (): number => game.getState().time.lastSeen;
   // The bird and the visitor one can tap (M6-15); a land on view is only looked at.
-  const guests: GuestFeed | null = game.view
-    ? null
-    : {
-        get seed() {
-          return game.getState().seed;
-        },
-        gameMs,
-        caught: () => game.getState().stork.slot,
-        tapped: () => game.getState().visitors.slot,
-      };
+  const guestFeed = (): GuestFeed | null =>
+    game.view
+      ? null
+      : {
+          get seed() {
+            return game.getState().seed;
+          },
+          gameMs,
+          caught: () => game.getState().stork.slot,
+          tapped: () => game.getState().visitors.slot,
+        };
+  let guests = guestFeed();
   const look = (): SceneState => {
     const s = sceneOf(game.getState(), tiersOf, variantsOf, visitors, raids, heroes);
     return { ...s, gameMs, guests, ...(game.view ? { deal: null } : {}) };
@@ -204,6 +209,7 @@ export function connectWorld(
       next.water === scene.water &&
       next.fair === scene.fair &&
       next.deal === scene.deal &&
+      next.guests === scene.guests &&
       sameWeather(next.weather, scene.weather) &&
       sameList(next.worn, scene.worn) &&
       sameList(next.nets, scene.nets) &&
@@ -254,7 +260,13 @@ export function connectWorld(
     if (moved()) return;
     const nextRaids = squadsOf(game.getState(), raids, events);
     const nextHeroes = heroesOf(game.getState(), heroes, events);
-    if (nextRaids === raids && nextHeroes === heroes) return;
+    // Another game (a new one, an import): its own visits, and the guests of the last one are forgotten (M6-15).
+    const replaced = guests !== null && events.some((e) => e.type === 'StateReplaced');
+    if (replaced) {
+      visitors = visitorFeed();
+      guests = guestFeed();
+    }
+    if (nextRaids === raids && nextHeroes === heroes && !replaced) return;
     raids = nextRaids;
     heroes = nextHeroes;
     refresh();

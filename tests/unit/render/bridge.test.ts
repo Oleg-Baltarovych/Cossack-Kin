@@ -178,6 +178,21 @@ describe('the weather on the scene (M6-13)', () => {
     expect([feed?.seed, feed?.gameMs(), feed?.caught(), feed?.tapped()]).toEqual([s.seed, T0, 41, 12]);
   });
 
+  it('another game (an import, a reset): the guests and the visits get a feed of their own', () => {
+    const f = fakeWorld();
+    const store = createStore(rich());
+    connectWorld(f.world, store);
+    const before = f.scenes.at(-1);
+    store.replace({ ...rich(), seed: 77, stork: { slot: 5 } });
+    const after = f.scenes.at(-1);
+    expect(after?.guests).not.toBe(before?.guests);
+    expect(after?.visitors).not.toBe(before?.visitors);
+    expect([after?.guests?.seed, after?.guests?.caught(), after?.visitors?.seed]).toEqual([77, 5, 77]);
+    // The same game goes on under the same feed.
+    store.dispatch({ type: 'tap' }, T0 + 1000);
+    expect(f.scenes.at(-1)?.guests).toBe(after?.guests);
+  });
+
   it('a land on view hears no events, but its sky is the game’s', () => {
     const r = decodeSave(readFileSync('tests/fixtures/saves/v6-land2.json', 'utf8').trim(), MIGRATIONS);
     if (!r.ok) throw new Error(r.reason);

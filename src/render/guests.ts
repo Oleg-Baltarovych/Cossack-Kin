@@ -8,10 +8,19 @@ import type { VillageId } from '../content/lands.ts';
 import { PERCHES } from '../content/villages/guests.layout.ts';
 import type { WorldLayout } from '../content/villages/khortytsia.layout.ts';
 import type { VisitorId } from '../content/visitors.ts';
-import { storkAt, storkSlot, type StorkFlight } from '../core/systems/stork.ts';
+import { storkFlight, storkSlot, type StorkFlight } from '../core/systems/stork.ts';
 import type { AgentPose, VisitNow } from './agents/sim.ts';
 import { BIRD, VISIT_MARK } from './atmosphere/config.ts';
-import { crossing, homing, type BirdKind, type BirdPose, type BirdSky, type PerchSpot } from './birds.ts';
+import {
+  crossing,
+  homing,
+  inSight,
+  poseSlot,
+  type BirdKind,
+  type BirdPose,
+  type BirdSky,
+  type PerchSpot,
+} from './birds.ts';
 import { createGameClock } from './gameClock.ts';
 import type { LessMotion } from './layers/Layer.ts';
 import { rampColor } from './palette.ts';
@@ -49,12 +58,22 @@ export interface TapBox {
 
 /**
  * The box a finger hits round a guest's middle: at least `min` px wide and high and never smaller than the guest
- * (`w` × `h`); near the edge of the view it moves in, so that a half-seen guest is as easy to hit as any.
+ * (`w` × `h`). While at least a px of him is in the view the whole box is (a half-seen guest is as easy to hit as any);
+ * out of it there is none (null): what stands at the edge is tapped. `min` 0 — his figure alone, where it is.
  */
-export function tapBox(middle: { x: number; y: number }, w: number, h: number, min: number, sky: BirdSky): TapBox {
+export function tapBox(
+  middle: { x: number; y: number },
+  w: number,
+  h: number,
+  min: number,
+  sky: BirdSky,
+): TapBox | null {
+  const right = sky.x0 + sky.w;
+  if (middle.x + w / 2 <= sky.x0 || middle.x - w / 2 >= right) return null;
   const bw = Math.max(w, Math.ceil(min));
   const bh = Math.max(h, Math.ceil(min));
-  const x0 = Math.max(sky.x0, Math.min(sky.x0 + sky.w - bw, Math.round(middle.x - bw / 2)));
+  const own = Math.round(middle.x - bw / 2);
+  const x0 = min > 0 ? Math.max(sky.x0, Math.min(right - bw, own)) : own;
   const y0 = Math.round(middle.y - bh / 2);
   return { x0, y0, x1: x0 + bw, y1: y0 + bh };
 }
@@ -71,26 +90,28 @@ function mixColor(a: number, b: number, k: number): number {
 const inside = (b: TapBox | null, p: { x: number; y: number }): boolean =>
   b !== null && p.x >= b.x0 && p.x < b.x1 && p.y >= b.y0 && p.y < b.y1;
 
-/** Where a caught bird goes: a stork to the nest while it stands, else the nearest free spot of its kind. */
+/**
+ * Where a caught bird goes: a stork to the nest while it stands, else the nearest free spot of its kind; `y` from the
+ * horizon's row (a turned screen moves that row, and the perch with it).
+ */
 export function perchOf(
   kind: BirdKind,
   land: VillageId,
   layout: Pick<WorldLayout, 'props'>,
   scene: Pick<SceneState, 'tiers' | 'variants'>,
   fromX: number,
-  horizon: number,
 ): PerchSpot {
   if (kind === 'stork') {
     const nest = layout.props.find((p) => p.sprite === 'stork-nest');
     if (nest && plotShown(nest.plot, scene.tiers, scene.variants)) {
       const { dx, lift, facing } = PERCHES.nest;
-      return { x: nest.x + dx, y: horizon + nest.ground - lift, facing };
+      return { x: nest.x + dx, y: nest.ground - lift, facing };
     }
   }
   const [first, ...rest] = PERCHES[kind][land];
   const there = rest.filter((p) => p.plot === undefined || plotShown(p.plot, scene.tiers, scene.variants));
   const near = there.reduce((a, b) => (Math.abs(b.x - fromX) < Math.abs(a.x - fromX) ? b : a), first);
-  return { x: near.x, y: horizon + near.ground - near.lift };
+  return { x: near.x, y: near.ground - near.lift };
 }
 
 export interface Guests {
@@ -137,6 +158,8 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
   const sign = add(container, signs.ask);
   const bird = add(container, textures.stork.fly[0] ?? signs.ask);
   const night = { free: rampColor(...BIRD.night.free), home: rampColor(...BIRD.night.home) };
+  const golden = rampColor(...BIRD.night.golden);
+  const signNight = rampColor(...VISIT_MARK.night);
   const agentOf = new Map<VisitorId, number>();
   let hero = -1;
   layout.agents.forEach((a, i) => {
@@ -144,13 +167,17 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
     if (a.routine === 'hero' && a.hero === 'kobzar') hero = i;
   });
 
-  const clock = createGameClock(frozen);
+  // Nearer to the game's clock than the visitors': one catches only a bird that flies by the game's.
+  const clock = createGameClock(frozen, BIRD.rebaseMs);
   let feed: GuestFeed | null = null;
-  /** The free bird of the last frame. */
-  let flying: { slot: number; pose: BirdPose; kind: BirdKind } | null = null;
-  /** The caught one: from where and when (game ms) it went to its perch. */
-  let caught: { slot: number; kind: BirdKind; from: { x: number; y: number }; at: number; spot: PerchSpot } | null =
-    null;
+  /** The flight of the slot (looked up once a slot). */
+  let flight: StorkFlight | null = null;
+  /** The bird last seen free, and where: the next catch of its slot is its own, however late the frame that hears it. */
+  const free = poseSlot();
+  let seen: { slot: number; kind: BirdKind } | null = null;
+  /** The caught one: from where (`y` from the horizon's row) and when (game ms) it went to its perch. */
+  let caught: { kind: BirdKind; from: { x: number; y: number }; at: number; spot: PerchSpot } | null = null;
+  const home = poseSlot();
   let now: GuestsNow = NO_GUESTS;
   let birdBox: BirdPose | null = null;
   let guestPose: AgentPose | null = null;
@@ -168,49 +195,74 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
     bird.scale.x = -pose.facing;
   };
 
+  /** The bird's light at emissive level `level`: white by day, warm about the golden hour, `dark` at full night. */
+  const birdTint = (level: number, dark: number): number => {
+    const { from } = BIRD.night;
+    return level < from
+      ? mixColor(0xffffff, golden, level / from)
+      : mixColor(golden, dark, (level - from) / (1 - from));
+  };
+
   const birdNow = (f: GuestFrame, from: GuestFeed, t: number): GuestsNow['bird'] => {
     birdBox = null;
     const still = lessMotion();
-    const flight: StorkFlight | null = storkAt(from.seed, t);
-    const done = from.caught() >= storkSlot(t);
-    if (flight && !done) {
+    const slot = storkSlot(t);
+    if (flight?.slot !== slot) flight = storkFlight(from.seed, slot);
+    const s = (t - flight.start) / 1000;
+    const taken = from.caught();
+    if (inSight(s) && taken < slot) {
       const kind: BirdKind = f.winter ? 'magpie' : 'stork';
-      const pose = crossing(kind, flight.slot, (t - flight.start) / 1000, f.sky, still);
-      flying = { slot: flight.slot, pose, kind };
+      if (seen?.slot !== slot || seen.kind !== kind) seen = { slot, kind };
       caught = null;
-      showBird(kind, pose, mixColor(0xffffff, night.free, f.night));
-      birdBox = pose;
-      return { kind, slot: flight.slot };
+      birdBox = crossing(kind, slot, s, f.sky, still, free);
+      showBird(kind, birdBox, birdTint(f.night, night.free));
+      const { bird } = now;
+      return bird?.slot === slot && bird.kind === kind ? bird : { kind, slot };
     }
     // Caught on this screen: off to its perch from where it was. A catch this screen did not see (a load) leaves none.
-    if (done && flying?.slot === storkSlot(t)) {
-      const { slot, kind, pose } = flying;
-      caught = { slot, kind, from: pose, at: t, spot: perchOf(kind, land, layout, f.scene, pose.x, f.sky.horizon) };
-      if (!frozen) onTaken(pose.x, pose.y - BIRD.body);
+    if (seen?.slot === taken) {
+      const { kind } = seen;
+      const { horizon } = f.sky;
+      caught = {
+        kind,
+        from: { x: free.x, y: free.y - horizon },
+        at: t,
+        spot: perchOf(kind, land, layout, f.scene, free.x),
+      };
+      seen = null;
+      if (!frozen) onTaken(free.x, free.y - BIRD.body);
     }
-    flying = null;
     // On a frozen clock it stands on its perch at once.
-    const pose = caught && homing(caught.kind, caught.from, caught.spot, (t - caught.at) / 1000, still || frozen);
-    if (!pose) caught = null;
-    showBird(caught?.kind ?? 'stork', pose, mixColor(0xffffff, night.home, f.night));
+    const pose = caught && homing(caught.kind, caught.from, caught.spot, (t - caught.at) / 1000, still || frozen, home);
+    if (pose) home.y += f.sky.horizon;
+    else caught = null;
+    showBird(caught?.kind ?? 'stork', pose, birdTint(f.night, night.home));
     return null;
   };
 
-  const visitorNow = (f: GuestFrame, from: GuestFeed): GuestsNow['visitor'] => {
+  const poseOf = (poses: readonly AgentPose[], id: number | undefined): AgentPose | null => {
+    if (id !== undefined) for (const p of poses) if (p.id === id) return p;
+    return null;
+  };
+
+  /** `fresh`: the first frame of a game — what is heard already was heard before it. */
+  const visitorNow = (f: GuestFrame, from: GuestFeed, fresh: boolean): GuestsNow['visitor'] => {
     const v = f.visit;
-    const of = (id: number | undefined): AgentPose | undefined => f.poses.find((p) => p.id === id);
     // The wandering кобзар may still finish a visit he took up before the hero came.
-    const pose = v ? (of(agentOf.get(v.visitor)) ?? (v.visitor === 'kobzar' ? of(hero) : undefined)) : undefined;
-    guestPose = pose ?? null;
-    sign.visible = pose !== undefined;
+    const pose =
+      v && (poseOf(f.poses, agentOf.get(v.visitor)) ?? (v.visitor === 'kobzar' ? poseOf(f.poses, hero) : null));
+    guestPose = pose;
+    sign.visible = pose !== null;
     if (!v || !pose) return null;
-    const tapped = from.tapped() >= v.slot;
-    if (tapped && now.visitor?.slot === v.slot && !now.visitor.tapped && !frozen)
-      onTaken(pose.x, f.sky.horizon + pose.ground - VISIT_MARK.lift);
-    const up = !tapped && !lessMotion() && Math.floor(f.seconds / VISIT_MARK.bobS) % 2 === 1 ? 1 : 0;
-    sign.texture = tapped ? signs.done : signs.ask;
-    sign.position.set(pose.x, f.sky.horizon + pose.ground - VISIT_MARK.lift - up);
     const last = now.visitor;
+    const tapped = from.tapped() >= v.slot;
+    const lift = pose.anim === 'play' || pose.anim === 'sit-smoke' ? VISIT_MARK.seated : VISIT_MARK.lift;
+    if (tapped && !fresh && last?.slot === v.slot && !last.tapped && !frozen)
+      onTaken(pose.x, f.sky.horizon + pose.ground - lift);
+    const up = !tapped && !lessMotion() && Math.floor(f.seconds / VISIT_MARK.bobS) % 2 === 1 ? 1 : 0;
+    sign.tint = mixColor(0xffffff, signNight, f.night);
+    sign.texture = tapped ? signs.done : signs.ask;
+    sign.position.set(pose.x, f.sky.horizon + pose.ground - lift - up);
     return last?.slot === v.slot && last.tapped === tapped && last.id === v.visitor
       ? last
       : { id: v.visitor, slot: v.slot, tapped };
@@ -228,9 +280,12 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
     update: (f) => {
       sky = f.sky;
       const from = f.scene.guests ?? null;
-      if (from !== feed) {
+      // Another game: its flight, its catch, its visit.
+      const fresh = from !== feed;
+      if (fresh) {
         feed = from;
-        flying = null;
+        flight = null;
+        seen = null;
         caught = null;
       }
       if (!feed) {
@@ -239,13 +294,10 @@ export function createGuests({ land, layout, frame, lessMotion, frozen, onChange
         birdBox = null;
         guestPose = null;
       }
-      const seen = feed && birdNow(f, feed, clock(feed, f.seconds));
-      const next: GuestsNow = {
-        bird: seen && now.bird?.slot === seen.slot && now.bird.kind === seen.kind ? now.bird : seen,
-        visitor: feed && visitorNow(f, feed),
-      };
-      if (next.bird === now.bird && next.visitor === now.visitor) return;
-      now = next;
+      const flyer = feed && birdNow(f, feed, clock(feed, f.seconds));
+      const visitor = feed && visitorNow(f, feed, fresh);
+      if (flyer === now.bird && visitor === now.visitor) return;
+      now = { bird: flyer, visitor };
       onChange(now);
     },
     hit: (p, min) => {

@@ -29,8 +29,8 @@ export const PERCHES: {
   readonly stork: Spots;
   readonly magpie: Spots;
 } = {
-  /** On the nest's rim beside its stork, back to back; from the nest's own pivot. */
-  nest: { dx: 6, lift: 38, facing: 1 },
+  /** In the nest behind its stork, facing as it does: a pair; from the nest's own pivot. */
+  nest: { dx: 9, lift: 40, facing: -1 },
   // The willow in leaf.
   stork: {
     khortytsia: [KHATA, { x: 600, ground: 108, lift: 75 }, GATE],
@@ -50,8 +50,8 @@ export const DEAL_POLES: Readonly<Record<BuildingId, { readonly dx: number; read
   apiary: { dx: 46, dground: 2 },
   windmill: { dx: -36, dground: 2 },
   potter: { dx: 94, dground: 4 },
-  smithy: { dx: -46, dground: 4 },
-  tavern: { dx: 69, dground: 4 },
+  smithy: { dx: -70, dground: 4 },
+  tavern: { dx: 65, dground: 4 },
   fair: { dx: -92, dground: 4 },
   hayfield: { dx: -65, dground: 2 },
   cattle: { dx: -55, dground: 4 },
@@ -59,6 +59,6 @@ export const DEAL_POLES: Readonly<Record<BuildingId, { readonly dx: number; read
   smokehouse: { dx: -62, dground: 4 },
   reeds: { dx: -84, dground: 2 },
   boatyard: { dx: -91, dground: 3 },
-  ferry: { dx: -73, dground: 4 },
+  ferry: { dx: -77, dground: 4 },
   fishmarket: { dx: -92, dground: 4 },
 };

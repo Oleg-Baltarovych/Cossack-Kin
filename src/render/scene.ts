@@ -76,7 +76,7 @@ export interface SceneState {
   readonly deal?: BuildingId | null;
   /**
    * What the bird and the visitor's sign are read from (M6-15, render/guests.ts); absent or null = none (no game, a land
-   * on view). The same object for the bridge's whole life.
+   * on view). The same object for a game's whole life: another one is another game (`StateReplaced`).
    */
   readonly guests?: GuestFeed | null;
   /**

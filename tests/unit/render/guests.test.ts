@@ -3,16 +3,15 @@
 // the game's seed, time, caught and tapped slots.
 import { Rectangle, Texture, TextureSource, type Container, type Sprite } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
-import { VISITOR_CLOCK } from '../../../src/content/visitors.ts';
 import { KHORTYTSIA_WORLD } from '../../../src/content/villages/khortytsia.layout.ts';
 import { LUH_WORLD } from '../../../src/content/villages/velykyi-luh.layout.ts';
 import { PERCHES } from '../../../src/content/villages/guests.layout.ts';
 import { BUILDING_IDS } from '../../../src/content/lands.ts';
 import { SICH_BUILDING_IDS } from '../../../src/content/sich.ts';
 import type { PlotVariants, VisualTiers } from '../../../src/core/selectors.ts';
-import { storkFlight } from '../../../src/core/systems/stork.ts';
+import { storkAt, storkFlight } from '../../../src/core/systems/stork.ts';
 import type { AgentPose, VisitNow } from '../../../src/render/agents/sim.ts';
-import { BIRD, VISIT_MARK } from '../../../src/render/atmosphere/config.ts';
+import { BIRD, EMISSIVE_LEVELS, VISIT_MARK } from '../../../src/render/atmosphere/config.ts';
 import type { BirdSky } from '../../../src/render/birds.ts';
 import { createGuests, perchOf, tapBox, type GuestFrame, type GuestsNow } from '../../../src/render/guests.ts';
 
@@ -20,6 +19,7 @@ const SEED = 160;
 const FLIGHT = storkFlight(SEED, 2_967_200);
 const SKY: BirdSky = { x0: 0, w: 390, top: 100, horizon: 297 };
 const TAP = 44;
+const EDGE = BIRD.edgeS;
 
 function tiers(n: number, over: Partial<Record<string, number>> = {}): VisualTiers {
   const out: Record<string, number> = {};
@@ -59,12 +59,16 @@ interface Setup {
   readonly frozen?: boolean;
   readonly still?: boolean;
   readonly winter?: boolean;
+  readonly night?: number;
   readonly visit?: VisitNow;
   readonly poses?: readonly AgentPose[];
 }
 
 /** The guests at `start` of the game's time, stepped by `at(s)`. */
-function setup(start: number, { frozen = false, still = false, winter = false, visit, poses = [] }: Setup = {}) {
+function setup(
+  start: number,
+  { frozen = false, still = false, winter = false, night = 0, visit, poses = [] }: Setup = {},
+) {
   const game = { ms: start, caught: 0, tapped: 0 };
   const changes: GuestsNow[] = [];
   const glints: [number, number][] = [];
@@ -77,18 +81,20 @@ function setup(start: number, { frozen = false, still = false, winter = false, v
     onChange: (now) => changes.push(now),
     onTaken: (x, y) => glints.push([x, y]),
   });
-  const feed = {
+  const feedOf = () => ({
     seed: SEED,
     gameMs: () => game.ms,
     caught: () => game.caught,
     tapped: () => game.tapped,
-  };
+  });
+  let feed = feedOf();
+  let sky = SKY;
   const f = (seconds: number): GuestFrame => ({
     seconds,
     scene: { tiers: tiers(1), variants: NEST, wind: 0.5, guests: feed },
     winter,
-    night: 0,
-    sky: SKY,
+    night,
+    sky,
     visit: visit ?? null,
     poses,
   });
@@ -102,8 +108,16 @@ function setup(start: number, { frozen = false, still = false, winter = false, v
     glints,
     sign,
     bird,
-    at: (s: number) => {
-      if (!frozen) game.ms = start + s * 1000;
+    /** Another game under the same world (`StateReplaced`: the bridge gives a new feed). */
+    replace: () => {
+      feed = feedOf();
+    },
+    view: (next: BirdSky) => {
+      sky = next;
+    },
+    /** A frame at `s`; the game's own clock is `lag` s behind the animation's. */
+    at: (s: number, lag = 0) => {
+      if (!frozen) game.ms = start + (s - lag) * 1000;
       guests.update(f(s));
       return guests.now();
     },
@@ -111,20 +125,36 @@ function setup(start: number, { frozen = false, still = false, winter = false, v
 }
 
 describe('the bird (M6-15)', () => {
-  it('it can be tapped in exactly core’s flight, once per slot', () => {
+  it('it is there inside core’s flight alone, `edgeS` within both its ends, once per slot', () => {
     const w = setup(FLIGHT.start - 2000);
     expect(w.at(0).bird).toBeNull();
+    expect(w.at(2 + EDGE - 0.05).bird).toBeNull();
     expect(w.bird.visible).toBe(false);
-    expect(w.at(2).bird).toEqual({ kind: 'stork', slot: FLIGHT.slot });
+    expect(w.at(2 + EDGE + 0.01).bird).toEqual({ kind: 'stork', slot: FLIGHT.slot });
     expect(w.bird.visible).toBe(true);
-    expect(w.at(21.9).bird).not.toBeNull();
-    expect(w.at(22).bird).toBeNull();
+    expect(w.at(22 - EDGE - 0.05).bird).not.toBeNull();
+    expect(w.at(22 - EDGE + 0.05).bird).toBeNull();
     expect(w.bird.visible).toBe(false);
     // Missed: nothing lands, nothing glints.
     expect(w.at(40).bird).toBeNull();
     expect(w.bird.visible).toBe(false);
     expect(w.glints).toEqual([]);
     expect(w.changes.map((c) => c.bird?.slot ?? null)).toEqual([FLIGHT.slot, null]);
+  });
+
+  it('its light: none by day, warm at the golden hour and at dawn, cold only at night; the sign is dimmer at night', () => {
+    const tint = (night: number) => {
+      const w = setup(FLIGHT.start + 9000, { night });
+      w.at(0);
+      return [w.bird.tint >> 16, w.bird.tint & 0xff] as const;
+    };
+    expect(tint(0)).toEqual([0xff, 0xff]);
+    for (const level of [EMISSIVE_LEVELS.golden, EMISSIVE_LEVELS.dawn]) {
+      const [red, blue] = tint(level);
+      expect(red).toBeGreaterThan(blue);
+    }
+    const [red, blue] = tint(1);
+    expect(red).toBeLessThan(blue);
   });
 
   it('winter sends the magpie, the other seasons the stork', () => {
@@ -169,8 +199,72 @@ describe('the bird (M6-15)', () => {
     expect(w.glints).toEqual([]);
   });
 
-  it('it follows the game’s clock only as far as the visitors do', () => {
-    expect(VISITOR_CLOCK.rebaseMs).toBeLessThan(5000);
+  it('one can see it only while core takes the catch, however far the two clocks have drifted apart', () => {
+    // The action is judged at the game's time: at most a tick (0.1 s) past the state's last one.
+    const caught = (ms: number) => storkAt(SEED, ms)?.slot === FLIGHT.slot;
+    for (const lag of [-1.9, -0.24, 0, 0.1, 0.24, 1.9]) {
+      const w = setup(FLIGHT.start - 3000);
+      w.at(0);
+      let seen = 0;
+      for (let s = 0.05; s < 27; s += 0.05)
+        if (w.at(s, lag).bird) {
+          seen += 1;
+          expect(w.bird.visible).toBe(true);
+          expect([w.game.ms, w.game.ms + 100].every(caught), `${String(s)} s, lag ${String(lag)}`).toBe(true);
+        }
+      expect(seen, String(lag)).toBeGreaterThan(370);
+    }
+  });
+
+  it('a catch core took is always shown, also when the next frame comes after the flight', () => {
+    const w = setup(FLIGHT.start);
+    w.at(19);
+    expect(w.at(19.5).bird).not.toBeNull();
+    w.game.caught = FLIGHT.slot;
+    w.at(21);
+    expect(w.glints).toHaveLength(1);
+    expect(w.bird.visible).toBe(true);
+    // Even one whole slot later is not the bird of another slot.
+    const late = setup(FLIGHT.start);
+    late.at(19.5);
+    late.at(20.5);
+    expect(late.bird.visible).toBe(false);
+    late.game.caught = FLIGHT.slot;
+    late.at(21);
+    expect(late.bird.visible).toBe(true);
+  });
+
+  it('another game under the same world: the flight, the catch and the visit of the last one are forgotten', () => {
+    const w = setup(FLIGHT.start);
+    w.at(9);
+    // The new game caught this slot long ago: no glint, no bird home.
+    w.game.caught = FLIGHT.slot;
+    w.replace();
+    expect(w.at(9.1).bird).toBeNull();
+    expect(w.bird.visible).toBe(false);
+    expect(w.glints).toEqual([]);
+    // Caught here, then a new game: the bird on its way is gone, the same slot flies again.
+    const c = setup(FLIGHT.start);
+    c.at(9);
+    c.game.caught = FLIGHT.slot;
+    c.at(9.1);
+    expect(c.at(9.2).bird).toBeNull();
+    expect(c.bird.visible).toBe(true);
+    c.game.caught = 0;
+    c.replace();
+    expect(c.at(9.3).bird).toEqual({ kind: 'stork', slot: FLIGHT.slot });
+    expect(c.changes.map((n) => n.bird?.slot ?? null)).toEqual([FLIGHT.slot, null, FLIGHT.slot]);
+  });
+
+  it('it stands on its perch after the screen has turned: the horizon moved, the perch with it', () => {
+    const w = setup(FLIGHT.start + 8000);
+    w.at(0);
+    w.game.caught = FLIGHT.slot;
+    for (let s = 0.1; s < 15; s += 0.1) w.at(s);
+    const y = w.bird.y;
+    w.view({ ...SKY, w: 844, horizon: SKY.horizon - 90 });
+    w.at(15.1);
+    expect(w.bird.y).toBe(y - 90);
   });
 });
 
@@ -180,9 +274,11 @@ describe('where a finger hits (M6-15, SPEC §6.7)', () => {
     expect(tapBox({ x: 200, y: 200 }, 60, 50, TAP, SKY)).toEqual({ x0: 170, y0: 175, x1: 230, y1: 225 });
   });
 
-  it('at the edge the whole target is in the view', () => {
-    expect(tapBox({ x: -14, y: 200 }, 28, 22, TAP, SKY)).toMatchObject({ x0: 0, x1: 44 });
-    expect(tapBox({ x: 404, y: 200 }, 28, 22, TAP, SKY)).toMatchObject({ x0: 346, x1: 390 });
+  it('at the edge the whole target is in the view, as long as a px of the guest is', () => {
+    expect(tapBox({ x: -13, y: 200 }, 28, 22, TAP, SKY)).toMatchObject({ x0: 0, x1: 44 });
+    expect(tapBox({ x: 403, y: 200 }, 28, 22, TAP, SKY)).toMatchObject({ x0: 346, x1: 390 });
+    expect(tapBox({ x: -14, y: 200 }, 28, 22, TAP, SKY)).toBeNull();
+    expect(tapBox({ x: 404, y: 200 }, 28, 22, TAP, SKY)).toBeNull();
   });
 
   it('the bird is hit anywhere within 22 px of its middle, and nowhere far from it', () => {
@@ -203,13 +299,13 @@ describe('where a finger hits (M6-15, SPEC §6.7)', () => {
 describe('where a caught bird goes (M6-15)', () => {
   const at = (n: number, variants = NEST) => ({ tiers: tiers(n), variants });
   const khortytsia = (kind: 'stork' | 'magpie', n: number, x: number, variants = NEST) =>
-    perchOf(kind, 'khortytsia', KHORTYTSIA_WORLD, at(n, variants), x, 0);
+    perchOf(kind, 'khortytsia', KHORTYTSIA_WORLD, at(n, variants), x);
 
   it('the stork: the nest by the mill; with none (no mill yet, another add-on, the plavni) the nearest roof or crown', () => {
     const nest = KHORTYTSIA_WORLD.props.find((p) => p.sprite === 'stork-nest');
     expect(khortytsia('stork', 1, 1300).x).toBe((nest?.x ?? 0) + PERCHES.nest.dx);
     const [house] = PERCHES.stork['velykyi-luh'];
-    const luh = (n: number, x: number) => perchOf('stork', 'velykyi-luh', LUH_WORLD, at(n), x, 0).x;
+    const luh = (n: number, x: number) => perchOf('stork', 'velykyi-luh', LUH_WORLD, at(n), x).x;
     expect(luh(1, 0)).toBe(house.x);
     // The Sich roofs only once they stand.
     expect(luh(1, 1400)).toBe(1350);
@@ -265,6 +361,42 @@ describe('the visitor (M6-15)', () => {
     w.at(1);
     expect(w.guests.hit(aside, TAP)).toBeNull();
     expect(w.guests.hit(p, TAP)).toBe('visitor');
+  });
+
+  it('out of the view he is no target at all, on either side, tapped or not: what stands at the edge is tapped', () => {
+    for (const x of [-VISIT_MARK.figure.w, -300, SKY.w + VISIT_MARK.figure.w, 1200])
+      for (const tapped of [0, 90]) {
+        const w = setup(between, { visit: visitOf('kobzar'), poses: [pose(wanderer, x)] });
+        w.game.tapped = tapped;
+        expect(w.at(0).visitor?.tapped).toBe(tapped === 90);
+        const y = w.guests.middle('visitor')?.y ?? 0;
+        for (let px = 0; px < SKY.w; px += 2) expect(w.guests.hit({ x: px, y }, TAP)).toBeNull();
+      }
+    // Half in: he is whole for the finger; tapped, his figure alone, not moved in.
+    const half = setup(between, { visit: visitOf('kobzar'), poses: [pose(wanderer, 0)] });
+    half.at(0);
+    const y = half.guests.middle('visitor')?.y ?? 0;
+    expect(half.guests.hit({ x: TAP - 1, y }, TAP)).toBe('visitor');
+    half.game.tapped = 90;
+    half.at(1);
+    expect(half.guests.hit({ x: VISIT_MARK.figure.w / 2 - 1, y }, TAP)).toBe('visitor');
+    expect(half.guests.hit({ x: VISIT_MARK.figure.w / 2, y }, TAP)).toBeNull();
+  });
+
+  it('seated he has the sign lower, over his own head', () => {
+    const seated = { ...pose(wanderer, 200), sprite: 'kobzar.a', anim: 'play' } as const;
+    const w = setup(between, { still: true, visit: visitOf('kobzar'), poses: [seated] });
+    w.at(0);
+    expect(w.sign.y).toBe(SKY.horizon + seated.ground - VISIT_MARK.seated);
+  });
+
+  it('another game whose visit is already heard: no glint', () => {
+    const w = setup(between, { visit: visitOf('kobzar'), poses: [pose(wanderer, 200)] });
+    w.at(0);
+    w.game.tapped = 90;
+    w.replace();
+    expect(w.at(1).visitor?.tapped).toBe(true);
+    expect(w.glints).toEqual([]);
   });
 
   it('Кобзар the hero stands in for the wandering one, in the kobzar’s visits alone (Q4)', () => {

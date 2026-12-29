@@ -12,12 +12,12 @@ const steps = (from: number, to: number, by: number): number[] =>
   Array.from({ length: Math.round((to - from) / by) + 1 }, (_, i) => from + i * by);
 
 describe('the crossing (M6-15)', () => {
-  it('out of sight as the flight starts and as it ends, in sight between: in by one edge, out by the other', () => {
+  it('out of sight `edgeS` within the flight’s both ends, in sight between: in by one edge, out by the other', () => {
     const ways = new Set<number>();
     for (const kind of KINDS)
       for (const slot of SLOTS) {
-        const first = crossing(kind, slot, 0, SKY, false);
-        const last = crossing(kind, slot, STORK.flightSec, SKY, false);
+        const first = crossing(kind, slot, BIRD.edgeS, SKY, false);
+        const last = crossing(kind, slot, STORK.flightSec - BIRD.edgeS, SKY, false);
         const [enter, leave] = first.facing === 1 ? [first.x, last.x] : [last.x, first.x];
         expect(enter).toBeLessThanOrEqual(SKY.x0 - BIRD.half);
         expect(leave).toBeGreaterThanOrEqual(SKY.x0 + SKY.w + BIRD.half);
@@ -85,6 +85,17 @@ describe('the caught bird (M6-15)', () => {
       expect(landing.map((p) => p?.frame)).toEqual([0, 1, 2, 3, 4, 5]);
       expect(landing.at(-1)).toMatchObject({ x: spot.x, y: spot.y, facing: 1 });
     }
+  });
+
+  it('it turns to the perch’s way while it brakes, not on the last frame', () => {
+    const down = homeS('stork', { x: 0, y: 200 }, { x: spot.x - BIRD.drop, y: over.y });
+    // From the left, to a perch that faces left.
+    const facing = [0, 1, 2, 3, 4, 5].map(
+      (i) => homing('stork', { x: 0, y: 200 }, { ...spot, facing: -1 }, down + i / BIRD.landFps + 0.001, false)?.facing,
+    );
+    expect(facing[0]).toBe(1);
+    expect(facing.slice(BIRD.turnFrame)).toEqual(facing.slice(BIRD.turnFrame).map(() => -1));
+    expect(BIRD.turnFrame).toBeLessThan(BIRD.landFrames - 2);
   });
 
   it('it stands `perchS` s, then takes off, climbs away and is gone', () => {

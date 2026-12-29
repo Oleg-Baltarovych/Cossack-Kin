@@ -72,7 +72,8 @@ import type { AgentContext, AgentCounts, SquadPhase } from './agents/sim.ts';
 import { AGENT_BUDGET, BUILDERS } from '../content/agents.ts';
 import { propFrames, type Figure } from './layers/Ground.ts';
 import { horizonY } from './layers/Layer.ts';
-import { createGuests, type GuestKind, type GuestsNow } from './guests.ts';
+import { createGuests, type GuestFrame, type GuestKind, type GuestsNow } from './guests.ts';
+import type { BirdSky } from './birds.ts';
 import { createWater } from './water.ts';
 import { createBoats } from './boats.ts';
 import { createPostGrade } from './postGrade.ts';
@@ -548,6 +549,17 @@ export async function createWorldApp(
       return settings.fixedWater === null ? windy : { ...windy, water: settings.fixedWater };
     };
     let scene: SceneState = withWind(DEFAULT_SCENE);
+    /** What the guests read, written anew each frame. */
+    const guestSky: { -readonly [K in keyof BirdSky]: BirdSky[K] } = { x0: 0, w: 0, top: 0, horizon: 0 };
+    const guestFrame: { -readonly [K in keyof GuestFrame]: GuestFrame[K] } = {
+      seconds: 0,
+      scene,
+      winter: false,
+      night: 0,
+      sky: guestSky,
+      visit: null,
+      poses: [],
+    };
     // The weather (M6-13): the game's, or the pins'; what is on screen moves to it over WEATHER_SHIFT.seconds. Until the
     // first frame there is nothing to move from: a world opened in rain (a load, another land) starts in rain.
     let sky: SkyScene = skyScene(settings, scene);
@@ -766,20 +778,17 @@ export async function createWorldApp(
         horizon: skyH,
         margin: CAMERA.skyDiscMarginPx,
       });
-      guests.update({
-        seconds,
-        scene: shown,
-        winter: sky.season === 'winter',
-        night: emissive,
-        sky: {
-          x0: cam.worldPx,
-          w: Math.ceil(vp.deviceW / lv.scale),
-          top: camY + Math.round((FRAMING.windowTop * vp.deviceH) / lv.scale),
-          horizon: horizonAt(target.height),
-        },
-        visit: agentCtx.visit,
-        poses: agents.poses(),
-      });
+      guestSky.x0 = cam.worldPx;
+      guestSky.w = Math.ceil(vp.deviceW / lv.scale);
+      guestSky.top = camY + Math.round((FRAMING.windowTop * vp.deviceH) / lv.scale);
+      guestSky.horizon = skyH;
+      guestFrame.seconds = seconds;
+      guestFrame.scene = shown;
+      guestFrame.winter = sky.season === 'winter';
+      guestFrame.night = emissive;
+      guestFrame.visit = agentCtx.visit;
+      guestFrame.poses = agents.poses();
+      guests.update(guestFrame);
       let painted = false;
       const frameInfo = {
         minutes,
@@ -939,8 +948,9 @@ export async function createWorldApp(
       if (!r.tap) return;
       // Ground-space px of the frame on screen.
       const g = groundAtClient(e.clientX, e.clientY);
-      // A guest first (M6-15): it is small, it moves and it goes.
-      const guest = guests.hit(g, (BIRD.tapCss * dprNow()) / lastCam.scale);
+      // A guest first (M6-15): it is small, it moves and it goes. With nobody to send the action (the UI's chunk is on
+      // its way, or failed) the tap is an ordinary one.
+      const guest = guestTap.size > 0 && guests.hit(g, (BIRD.tapCss * dprNow()) / lastCam.scale);
       if (guest) {
         motion = skipCentre(motion);
         for (const l of [...guestTap]) l(guest);
