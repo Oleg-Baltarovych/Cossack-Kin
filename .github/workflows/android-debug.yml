@@ -1,0 +1,73 @@
+# A debug APK to install on a phone by hand (M7-14, M8-17, M6-18 device checks). Google's test ads only, no secrets, no
+# release signing (M9). Hardening as in ci.yml: actions pinned by commit SHA, read-only token.
+# Each run signs with the runner's own fresh debug key, so Android refuses to install one build over another: export the
+# save in the game's settings, uninstall, install, import.
+name: Android debug APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/android-debug.yml
+      - android/**
+      - capacitor.config.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Debug APK
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: pnpm install --frozen-lockfile
+
+      # The production web build with the test-ads opt-in; a release build refuses its marker (android/app/build.gradle).
+      - run: pnpm build
+        env:
+          VITE_ADMOB_TEST: '1'
+      - run: pnpm check:dist
+      - run: pnpm exec cap sync android
+
+      # `sh`: gradlew is committed without the executable bit (Windows).
+      - run: sh ./gradlew --no-daemon assembleDebug
+        working-directory: android
+
+      - name: Name the APK by its commit
+        id: apk
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          file="cossack-kin-debug-${SHA::7}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          ls -l "$file"
+
+      # As a bare .apk, not a zip: a phone's browser can open it. Downloading needs a GitHub login.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.apk.outputs.file }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
