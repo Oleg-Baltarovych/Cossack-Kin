@@ -178,12 +178,12 @@ export function flashAt(draw: number, seconds: number): number {
 /**
  * What tells the sound of a strike (M6-16): asked each frame with the light on screen (`flash`), it answers once per
  * strike, on its first lit frame — how far it fell, 0 (near) … 1 (far), drawn from the storm; else null. No light on
- * screen, no strike.
+ * screen, no strike; none on a `frozen` clock, which may stand in one's light.
  */
-export function createStrikes(): (draw: number, seconds: number, flash: number) => number | null {
+export function createStrikes(frozen: boolean): (draw: number, seconds: number, flash: number) => number | null {
   let told: { readonly draw: number; readonly window: number } | null = null;
   return (draw, seconds, flash) => {
-    if (flash <= 0) return null;
+    if (frozen || flash <= 0) return null;
     const window = Math.floor(seconds / STORM.periodS);
     if (told?.draw === draw && told.window === window) return null;
     told = { draw, window };

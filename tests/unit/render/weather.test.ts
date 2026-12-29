@@ -237,7 +237,7 @@ describe('the strikes heard (M6-16)', () => {
   const STEP = 1 / 60;
   /** When each strike is told, and how far it is, over `minutes` of a storm drawing `draw`. */
   const told = (draw: number, minutes: number, light = flashAt) => {
-    const next = createStrikes();
+    const next = createStrikes(false);
     const out: { at: number; far: number }[] = [];
     for (let i = 0; i < minutes * 3600; i++) {
       const far = next(draw, i * STEP, light(draw, i * STEP));
@@ -268,8 +268,13 @@ describe('the strikes heard (M6-16)', () => {
     expect(told(5, 10, () => 0)).toEqual([]);
   });
 
+  it('a frozen world, though it stands in the light of a strike: none', () => {
+    expect(createStrikes(false)(5, 10, 1)).not.toBeNull();
+    expect(createStrikes(true)(5, 10, 1)).toBeNull();
+  });
+
   it('another storm in the same window tells its own strike', () => {
-    const next = createStrikes();
+    const next = createStrikes(false);
     expect(next(5, 10, 1)).not.toBeNull();
     expect(next(5, 10.1, 0.7)).toBeNull();
     expect(next(6, 10.2, 1)).not.toBeNull();

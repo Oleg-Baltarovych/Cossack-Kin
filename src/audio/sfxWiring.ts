@@ -106,6 +106,8 @@ export function wireSfx(d: SfxWiringDeps): SfxWiring {
     cue('chest_open');
   });
 
+  /** The flight of the last cry: a world built anew (another land and back) meets the same bird again. */
+  let cried: number | null = null;
   // The thunder waits on a timer, not on the audio clock: what is placed ahead cannot be taken back.
   let waiting = 0;
   /** Audio time the last thunder is over. */
@@ -129,6 +131,10 @@ export function wireSfx(d: SfxWiringDeps): SfxWiring {
       if (c.kind === 'thunder') {
         thunder(c.far);
         return;
+      }
+      if (c.kind !== 'knock') {
+        if (c.slot === cried) return;
+        cried = c.slot;
       }
       const mix = view ? knockMix(c.x, view) : null;
       if (mix) cue(CUE_SFX[c.kind], 0, mix);

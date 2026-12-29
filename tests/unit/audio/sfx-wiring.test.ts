@@ -233,18 +233,27 @@ describe('cues', () => {
 describe('the bird of the slot (M6-16)', () => {
   it('each bird has its own cry, from the side it comes in by', () => {
     const s = setup();
-    s.wiring.world({ kind: 'stork', x: 100 }, VIEW);
-    s.wiring.world({ kind: 'magpie', x: 230 }, VIEW);
+    s.wiring.world({ kind: 'stork', x: 100, slot: 1 }, VIEW);
+    s.wiring.world({ kind: 'magpie', x: 230, slot: 2 }, VIEW);
     expect(s.ids()).toEqual(['stork_call', 'magpie_call']);
     expect(s.played[0]?.o.pan).toBeCloseTo(-SFX.knockPan);
     expect(s.played[1]?.o.pan).toBeCloseTo(SFX.knockPan);
   });
 
+  it('once a flight, though its world is built anew meanwhile (another land and back); the next flight cries again', () => {
+    const s = setup();
+    s.wiring.world({ kind: 'stork', x: 100, slot: 7 }, VIEW);
+    s.wiring.world({ kind: 'stork', x: 160, slot: 7 }, VIEW);
+    expect(s.ids()).toEqual(['stork_call']);
+    s.wiring.world({ kind: 'stork', x: 100, slot: 8 }, VIEW);
+    expect(s.ids()).toEqual(['stork_call', 'stork_call']);
+  });
+
   it('silent while the sfx bus is, and with no scene', () => {
     const s = setup();
-    s.wiring.world({ kind: 'stork', x: 165 }, undefined);
+    s.wiring.world({ kind: 'stork', x: 165, slot: 1 }, undefined);
     s.silence();
-    s.wiring.world({ kind: 'stork', x: 165 }, VIEW);
+    s.wiring.world({ kind: 'stork', x: 165, slot: 1 }, VIEW);
     expect(s.played).toEqual([]);
   });
 });

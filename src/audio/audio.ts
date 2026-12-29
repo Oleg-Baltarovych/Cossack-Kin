@@ -108,7 +108,7 @@ function begin(prefs: Prefs, store: Store): { readonly wake: () => void } {
     );
   /** Dev/test (`__CK_AUDIO__.pin`): scene fields pinned over the world's (the perf spec's day → night). */
   let pinned: Partial<SoundScene> | null = null;
-  /** The scene, read every `AMBIENCE.sceneEveryMs` (SPEC §7.1: 4 Hz) — the music, the ambience and the knocks share it. */
+  /** The scene, read every `AMBIENCE.sceneEveryMs` (SPEC §7.1: 4 Hz) — the music and the ambience share it. */
   let scene: SoundScene | undefined;
   // The SFX (M7-10): the bank is made once the sfx bus first sounds and the song's opening is made (`tick`); cues before
   // it are silent. What plays them: `sfxWiring.ts`.

@@ -517,8 +517,8 @@ export async function createWorldApp(
       onTaken: (x, y) => {
         glints.spawn(x, y, performance.now() / 1000);
       },
-      onSeen: (kind, x) => {
-        tell({ kind, x });
+      onSeen: (kind, x, slot) => {
+        tell({ kind, x, slot });
       },
     });
     worldTop.addChild(guests.container);
@@ -632,7 +632,7 @@ export async function createWorldApp(
       };
     };
     let skyNow: SkyFrame = skyAt(0, 0);
-    const strikes = createStrikes();
+    const strikes = createStrikes(settings.frozenAt !== null);
     // The scene drawn in the last frame (a building under scaffolding is still empty there): what a tap hits.
     let drawn: SceneState = DEFAULT_SCENE;
     /** The building whose row is selected in the sheet (`mark`), outlined in the world. */
@@ -761,7 +761,7 @@ export async function createWorldApp(
       const cycle = dayCycle(minutes);
       opened = true;
       skyNow = skyAt(seconds, cycle.sun.y);
-      const far = clock.frozen ? null : strikes(sky.draw, seconds, skyNow.flash);
+      const far = strikes(sky.draw, seconds, skyNow.flash);
       if (far !== null) tell({ kind: 'thunder', far });
       // The scene as it looks this frame: a building under scaffolding still empty, a popping one scaled (M2-12).
       const emissive = emissiveLevel(cycle);

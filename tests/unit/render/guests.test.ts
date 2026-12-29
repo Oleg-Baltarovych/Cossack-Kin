@@ -73,7 +73,7 @@ function setup(
   const game = { ms: start, caught: 0, tapped: 0 };
   const changes: GuestsNow[] = [];
   const glints: [number, number][] = [];
-  const cries: { kind: string; x: number }[] = [];
+  const cries: { kind: string; x: number; slot: number }[] = [];
   const guests = createGuests({
     land: 'khortytsia',
     layout: KHORTYTSIA_WORLD,
@@ -82,7 +82,7 @@ function setup(
     frozen,
     onChange: (now) => changes.push(now),
     onTaken: (x, y) => glints.push([x, y]),
-    onSeen: (kind, x) => cries.push({ kind, x }),
+    onSeen: (kind, x, slot) => cries.push({ kind, x, slot }),
   });
   const feedOf = () => ({
     seed: SEED,
@@ -179,6 +179,7 @@ describe('the bird (M6-15)', () => {
       expect(w.cries).toEqual([]);
       for (let s = 0.1; s < 30; s += 0.1) w.at(s);
       expect(w.cries.map((c) => c.kind)).toEqual([winter ? 'magpie' : 'stork']);
+      expect(w.cries[0]?.slot).toBe(FLIGHT.slot);
       const x = w.cries[0]?.x ?? 0;
       expect(Math.min(Math.abs(x - SKY.x0), Math.abs(x - (SKY.x0 + SKY.w)))).toBeLessThanOrEqual(BIRD.half);
     }

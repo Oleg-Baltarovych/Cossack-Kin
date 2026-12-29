@@ -144,10 +144,13 @@ export interface SoundScene {
 
 /**
  * A moment of the world the sound plays (`WorldApp.onCue`): a builders' knock (M7-10) or the slot's bird coming into view
- * (M6-16) at world x (logical px), or a lightning strike seen, `far` 0 (near) … 1. None on a frozen clock but the knocks.
+ * (M6-16; `slot`: which flight) at world x (logical px), or a lightning strike seen, `far` 0 (near) … 1.
+ * None on a frozen clock but the knocks.
  */
 export type WorldCue =
-  { readonly kind: 'knock' | BirdKind; readonly x: number } | { readonly kind: 'thunder'; readonly far: number };
+  | { readonly kind: 'knock'; readonly x: number }
+  | { readonly kind: BirdKind; readonly x: number; readonly slot: number }
+  | { readonly kind: 'thunder'; readonly far: number };
 
 /** Whether a prop or decal with `plot` stands now. A variant add-on needs its plot's variant (none without a game). */
 export function plotShown(plot: Plot | undefined, tiers: VisualTiers | null, variants: PlotVariants | null): boolean {

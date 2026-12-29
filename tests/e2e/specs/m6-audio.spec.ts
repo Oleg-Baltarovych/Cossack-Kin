@@ -1,11 +1,11 @@
 // M6-16: the sounds of the world and the meta, through the audio's debug hook (`__CK_AUDIO__.live().sfx.played`), never
 // through sound. A live world: the bird cries as it comes into view (the stork's cry, in winter the magpie's) and its
-// catch pays like a tap; thunder follows a strike; a frozen world is silent.
+// catch pays like a tap; a running storm thunders.
 import type { Page } from '@playwright/test';
 import { storkFlight, storkSlot } from '../../../src/core/systems/stork.ts';
 import { flashAt, skyScene } from '../../../src/render/atmosphere/weather.ts';
 import { expect, test } from '../helpers/test.ts';
-import { gotoReady, readStats } from '../helpers/world.ts';
+import { gotoReady } from '../helpers/world.ts';
 
 declare global {
   interface Window {
@@ -74,23 +74,13 @@ test.describe('M6-16 sounds of the world', () => {
       expect(all).not.toContain('raid_return');
     });
 
-  test('thunder follows a strike', async ({ page }) => {
+  test('a running storm is heard to thunder', async ({ page }) => {
     await sounding(page, STORM);
     // To a few seconds before the next strike (the world opened a little after the page did).
     const s = (await page.evaluate(() => performance.now())) / 1000;
     const next = STRIKES.find((t) => t > s + 6);
     if (next === undefined) throw new Error('no strike ahead');
-    expect(await played(page)).not.toContain('thunder');
     await forward(page, (next - s - 4) * 1000);
     await expect.poll(() => played(page), AUDIO_POLL).toContain('thunder');
-  });
-
-  test('a world frozen in the light of a strike is silent', async ({ page }) => {
-    await sounding(page, `${STORM}&freeze=${String(STRIKES[0])}`);
-    expect((await readStats(page)).sky.flash).toBeGreaterThan(0.8);
-    await forward(page, 5_000);
-    await page.waitForTimeout(4_000);
-    expect((await readStats(page)).sky.flash).toBeGreaterThan(0.8);
-    expect(await played(page)).not.toContain('thunder');
   });
 });

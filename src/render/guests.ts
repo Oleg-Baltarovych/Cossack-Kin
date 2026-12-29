@@ -138,8 +138,11 @@ export interface GuestsOptions {
   readonly onChange: (now: GuestsNow) => void;
   /** A guest was just caught or tapped, at ground-space `x`, `y`: the glint (never on a frozen clock). */
   readonly onTaken: (x: number, y: number) => void;
-  /** A bird came into view at ground-space `x`: its cry (M6-16; once a flight, never on a frozen clock). */
-  readonly onSeen: (kind: BirdKind, x: number) => void;
+  /**
+   * A bird came into view at ground-space `x`: its cry (M6-16; never on a frozen clock). A world built
+   * anew during the flight tells it again: `slot` names the flight.
+   */
+  readonly onSeen: (kind: BirdKind, x: number, slot: number) => void;
 }
 
 const frames = (frame: (name: string) => Texture, stem: string, n: number): Texture[] =>
@@ -228,7 +231,7 @@ export function createGuests({
       if (came || seen?.kind !== kind) seen = { slot, kind };
       caught = null;
       birdBox = crossing(kind, slot, s, f.sky, still, free);
-      if (came && !frozen) onSeen(kind, birdBox.x);
+      if (came && !frozen) onSeen(kind, birdBox.x, slot);
       showBird(kind, birdBox, birdTint(f, night.free));
       const { bird } = now;
       return bird?.slot === slot && bird.kind === kind ? bird : { kind, slot };
