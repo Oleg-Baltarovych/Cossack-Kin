@@ -16,6 +16,7 @@
 - **Chunk failure** (network, stale deploy after `chunkReload`) → boot state `unavailable`: no fresh game, saving disabled, a retry screen. Never a fresh game over an existing slot.
 - **Rejected:** validating ledgers lazily when their module loads (the state would live and autosave unvalidated; a late refusal has no honest outcome); picking daily quests lazily (quest `base` would depend on chunk timing, not time); compacting the gate (≈ 1–2 KB, too little); raising the ceiling (excluded by the owner).
 - **Guards:** start-imports test forbids static imports of `save/gate|decode|load|migrations`; `check:dist` adds `SAVE_GATE_CEILING_BYTES` (measured + 2 KB) next to the start ceiling; startup.spec pins which boots fetch `save-gate`/`save-migrations`.
+- **Re-measured (2026-12-29, M6-15):** what the gate shares with the world and the ads is its own chunk `shared`, ahead of the gate's group, so a fresh boot — which needs `shared` anyway — never imports `save-gate`. The gate's own cost is `save-gate` alone: 22 540 B, ceiling 24 540; `shared` 9 824 B, ceiling 11 824 (`SHARED_CHUNK_CEILING_BYTES`), both measured + 2 KB. `check:dist` walks the static imports of all a fresh boot fetches (`BOOT_CHUNKS`, `checkBootGraph`); startup.spec fails when a boot fetches a chunk outside that list.
 
 ## Alternatives considered
 - Lazy migrations only (≈ 9 KB) — leaves the v1–v7 gate in the start; too little margin for M8-05…M8-16.
