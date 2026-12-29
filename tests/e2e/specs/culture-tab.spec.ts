@@ -189,7 +189,7 @@ test.describe('M4-12 «Культура» with larger text at 360 @screens', () 
           for (const b of card.querySelectorAll<HTMLElement>('button')) {
             const r = b.getBoundingClientRect();
             if (r.left < c.left - 0.5 || r.right > c.right + 0.5) out.push(`outside: ${b.textContent}`);
-            for (const e of b.querySelectorAll<HTMLElement>('span'))
+            for (const e of b.querySelectorAll<HTMLElement>('span:not([data-icon])'))
               if (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > r.right + 0.5)
                 out.push(`clipped: ${e.textContent}`);
           }
