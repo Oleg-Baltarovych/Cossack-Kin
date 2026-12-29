@@ -1,7 +1,8 @@
 // The ad's part of a guest's chip (plan M6-15; SPEC §3.9, §4.3): «▶ 10 хв» on a caught bird's income, «▶ Вдвічі довше»
 // on a visitor's buff — a chunk of its own behind the chip (Guests.tsx), which a chip that offers nothing never fetches.
 // The chip hears what stands here (`report`): it waits while the ad is on, stays longer with something to press, and
-// starts its time anew after a failure. Mounted for the chip's whole life: the show outlives the offer.
+// starts its time anew after a failure. It can go under a show — the visitor's buff over, or idle — so it takes back what
+// it said as it goes: a chip told of an ad on screen would wait for it for ever.
 import '../../i18n/areas/ads.ts';
 import '../../i18n/areas/guests.ts';
 import { useCallback, useEffect } from 'react';
@@ -28,6 +29,8 @@ export interface AdState {
   readonly failed: boolean;
 }
 
+const GONE: AdState = { offer: null, busy: false, failed: false };
+
 interface Host {
   readonly slot: number;
   /** Stable. */
@@ -48,6 +51,12 @@ function useReport(place: Place, words: string, report: Host['report']): void {
   useEffect(() => {
     report({ offer, busy, failed });
   }, [report, offer, busy, failed]);
+  useEffect(
+    () => () => {
+      report(GONE);
+    },
+    [report],
+  );
 }
 
 export function GuestAd(props: GuestAdProps) {

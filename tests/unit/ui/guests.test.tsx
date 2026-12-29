@@ -26,6 +26,7 @@ const MIN = 60_000;
 const BIRD_SEED = 160;
 const LIRNYK_SEED = 241;
 const CHUMAK_SEED = 127;
+const HANCHAR_SEED = 14;
 
 interface AdOpts {
   readonly ready?: boolean;
@@ -431,11 +432,71 @@ describe('the chip’s time (M6-15 review)', () => {
     expect(chip()).toBeNull();
   });
 
-  it('it stands still while the focus is inside, a window is over it or the sheet covers it', async () => {
+  it('the buff runs out under the ad, which is dismissed: the chip still goes by itself', async () => {
+    vi.useFakeTimers();
+    let end: (r: AdResult) => void = () => undefined;
+    const { state, now } = visiting(LIRNYK_SEED);
+    const g = mount(state, now, { result: new Promise((done) => (end = done)) });
+    g.tap('visitor');
+    show();
+    await pass(1000);
+    act(() => {
+      g.clock.t = FROZEN_NOW + VISITOR_BUFFS.durationSec * 1000 + 1000;
+      g.store.tick(g.clock.t);
+    });
+    expect(adButton()).toBeNull();
+    end('dismissed');
+    await pass(21_000);
+    expect(chip()).toBeNull();
+  });
+
+  it('the buff turns idle under the ad, which pays: the chip still goes by itself', async () => {
+    vi.useFakeTimers();
+    let pay: (r: AdResult) => void = () => undefined;
+    const { state, now } = visiting(HANCHAR_SEED);
+    const g = mount(state, now, { result: new Promise((done) => (pay = done)) });
+    g.tap('visitor');
+    show();
+    await pass(1000);
+    // The fair's day begins: its ×2 leaves nothing of the hanchar's +10 %.
+    act(() => {
+      g.store.run(
+        (s) => ({ state: { ...s, boosts: { ...s.boosts, fairUntil: FROZEN_NOW + 20 * MIN } }, events: [] }),
+        g.clock.t,
+      );
+    });
+    expect(chipText()).toContain('Зараз діє більший бонус');
+    pay('rewarded');
+    await pass(0);
+    expect(g.store.getState().boosts.visitor?.doubled).toBe(true);
+    await pass(21_000);
+    expect(chip()).toBeNull();
+  });
+
+  it('a finger’s focus does not hold it: only the keyboard’s, which one sees, does', async () => {
+    const matches = vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+      this: HTMLElement,
+      selector: string,
+    ) {
+      return selector !== ':focus-visible' && Element.prototype.matches.call(this, selector);
+    });
+    caught({ ready: false });
+    act(() => {
+      chip()?.focus();
+    });
+    await pass(5100);
+    expect(chip()).toBeNull();
+    matches.mockRestore();
+  });
+
+  it('it stands still while the keyboard’s focus is inside, a window is over it or the sheet covers it', async () => {
     const g = caught({ ready: false });
     for (const [on, off] of [
       [
-        () => chip()?.focus(),
+        () => {
+          fireEvent.keyDown(document.body, { key: 'Tab' });
+          chip()?.focus();
+        },
         () => {
           screen.getByRole('button', { name: 'сторінка' }).focus();
         },
@@ -475,6 +536,18 @@ describe('the chip’s time (M6-15 review)', () => {
     expect(chip()?.hasAttribute('data-covered')).toBe(false);
     g.cover({ covered: true });
     expect(chip()?.hasAttribute('data-covered')).toBe(true);
+  });
+
+  it('caught from the keyboard under the raised sheet: the focus stays with the guests, not on the hidden chip', () => {
+    const { state, slot } = flying();
+    const g = mount(state, birdOf(slot));
+    g.cover({ covered: true });
+    const button = screen.getByRole('button', { name: 'Зловити лелеку' });
+    button.focus();
+    fireEvent.click(button);
+    g.set({ bird: null, visitor: null });
+    expect(chip()).not.toBeNull();
+    expect(document.activeElement).toBe(document.querySelector('[data-guests]'));
   });
 
   it('another game: the last one’s chip is gone', () => {

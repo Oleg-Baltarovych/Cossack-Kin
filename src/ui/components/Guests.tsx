@@ -5,8 +5,8 @@
 //   visitor  the buff, its time left and «▶ Вдвічі довше», but not while the buff gives nothing (the day's fair or
 //            holiday already gives the most: an ad would buy nothing); tapped again — the same chip, or that this visit
 //            is heard.
-// The chip goes by itself once read. Its time stands still while it cannot be read or is in use: an ad is on, the focus
-// is inside, a window or the raised sheet covers it; what changes on it (a reward, a failure) starts the time anew.
+// The chip goes by itself once read. Its time stands still while it cannot be read or is in use: an ad is on, the
+// keyboard's focus is inside (a finger leaves its own behind), a window or the raised sheet covers it; what changes on it (a reward, a failure) starts the time anew.
 // For everyone who does not see or aim: each guest is also a button (out of sight until focused) and a line in the live
 // region, there exactly while he can be tapped. `DealLine` — «Товар дня» in the row of the day's building.
 //
@@ -240,6 +240,10 @@ interface Fact {
   readonly ticks?: true;
 }
 
+/** What takes the focus of a chip: itself, or — hidden, it can hold none — the guests' region round it. */
+const place = (chip: HTMLElement | null, hidden: boolean): HTMLElement | null =>
+  hidden ? (chip?.closest<HTMLElement>('[data-guests]') ?? null) : chip;
+
 /** The chip: its words, its «×», its ad; the focus and the time of it. */
 function ChipBody({
   kind,
@@ -269,20 +273,24 @@ function ChipBody({
   const { t } = useText();
   const headId = useId();
   const box = useRef<HTMLDivElement>(null);
+  /** The keyboard's focus is in the chip. */
   const [inside, setInside] = useState(false);
-  /** Whether the focus in the chip is a keyboard's (one sees it): only that one is brought back when its button goes. */
+  /** Whether the focus in the chip is a keyboard's (one sees it): only that one holds the chip and is brought back. */
   const keys = useRef(false);
+  /** The raised sheet hid the chip from its first frame. */
+  const [under] = useState(covered);
   // The control pressed goes with its guest: the focus goes on to the chip, not to the top of the page.
   useLayoutEffect(() => {
-    if (focus) box.current?.focus({ preventScroll: true });
-  }, [focus]);
+    if (focus) place(box.current, under)?.focus({ preventScroll: true });
+  }, [focus, under]);
   const now = `${stage}:${String(ad.failed)}`;
   useEffect(() => {
-    if (keys.current && document.activeElement === document.body) box.current?.focus({ preventScroll: true });
-  }, [now]);
+    if (keys.current && document.activeElement === document.body)
+      place(box.current, covered)?.focus({ preventScroll: true });
+  }, [now, covered]);
   // A button that goes with the focus on it says nothing (no blur): asked after every change.
   useEffect(() => {
-    setInside(box.current?.contains(document.activeElement) ?? false);
+    setInside(keys.current && box.current?.contains(document.activeElement) === true);
   }, [now, ad]);
   useChipTime(
     now,
@@ -311,7 +319,7 @@ function ChipBody({
       tabIndex={-1}
       onFocus={(e: FocusEvent<HTMLDivElement>) => {
         keys.current = e.target.matches(':focus-visible');
-        setInside(true);
+        setInside(keys.current);
       }}
       onBlur={(e: FocusEvent<HTMLDivElement>) => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
