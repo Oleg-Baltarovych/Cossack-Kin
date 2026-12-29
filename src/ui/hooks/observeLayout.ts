@@ -4,11 +4,15 @@
 // (the pixel font arriving moves line boxes). Every notification runs the jobs in phases over all boxes: undo the
 // jobs' own writes, read every rect (dpr and `--px-n` read once), then write — one forced layout, no per-box thrash.
 
+import { layoutUnit } from '../pixelSnap.ts';
+
 /** What a read phase gets, read once per pass. */
 export interface LayoutContext {
   readonly dpr: number;
   /** `--px-n` on the root (one logical px in css px); NaN when the page has not set it. */
   readonly pxN: number;
+  /** The px layout works in, in css px (`layoutUnit`): 1/dpr on a phone, 1 where the dpr is emulated. */
+  readonly unit: number;
 }
 
 export interface LayoutJob<R> {
@@ -28,10 +32,14 @@ const watched = new Map<Element, number>();
 let observer: ResizeObserver | null = null;
 let fonts: FontFaceSet | null = null;
 
+/** `layoutUnit` of the dpr it was probed at: a dpr changes only with the screen. */
+let probed: { readonly dpr: number; readonly unit: number } | null = null;
+
 function context(): LayoutContext {
   const dpr = window.devicePixelRatio || 1;
+  if (probed?.dpr !== dpr) probed = { dpr, unit: layoutUnit(dpr) };
   const pxN = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px-n'));
-  return { dpr, pxN };
+  return { dpr, pxN, unit: probed.unit };
 }
 
 function run(list: readonly Entry[]): void {

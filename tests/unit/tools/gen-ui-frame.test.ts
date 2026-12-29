@@ -15,7 +15,6 @@ import {
   FRAME_IDS,
   FRAME_SPECS,
   frameAtlas,
-  frameSnap,
   repeatFits,
   RUSHNYK_TILE,
   rushnykWidth,
@@ -166,16 +165,5 @@ describe('frames.ts (the DOM side)', () => {
       'url("/atlases/ui-frame-rushnyk.png") 0 6 0 6 fill / 0px 6px 0px 6px / 0 repeat repeat',
     );
     expect(set.get('--frame-rushnyk-border')).toBe('0px 6px 0px 6px');
-  });
-
-  it('frameSnap paints the layer where the host box lands: round(pos · dpr) device px', () => {
-    for (const dpr of [3, 3.5]) {
-      for (const pos of [0, 4.5625, 5, 6.859375, 7.25, 15.96875, 100.015625]) {
-        // Chromium paints the transformed layer from round(pos) css px; the translate takes it the rest of the way.
-        const painted = (Math.round(pos) + frameSnap(pos, dpr)) * dpr;
-        expect(painted, `${String(pos)}@${String(dpr)}`).toBeCloseTo(Math.round(pos * dpr), 9);
-      }
-    }
-    expect(frameSnap(5, 3)).toBe(0);
   });
 });

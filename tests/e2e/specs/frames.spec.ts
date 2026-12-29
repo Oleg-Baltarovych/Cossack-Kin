@@ -1,6 +1,6 @@
 // `?frames` (plan UI-06): every `ui-frame` nine-slice at the sizes of debug/frameBoxes.ts on the three phones.
 // - Seam guard (functional, permanent): inside every box each device px is a palette colour (no blend = no blur, no soft
-//   seam); the piece is painted within 1 device px of where its host lands (`round(edge · dpr)`, frames.ts `frameSnap`);
+//   seam); the piece is painted within 1 device px of where its host lands (`round(edge · dpr)`, pixelSnap.ts `layerSnap`);
 //   a colour changes only on the image-px grid — except across the run of an axis that repeats, whose tile may sit half
 //   an image px off at an odd length (whole device px still, so the palette check covers it).
 // - Review shots (@screens @frames, not baselines): reports/screens/<date>/frames/frames-<project>.png plus ×6 zoom

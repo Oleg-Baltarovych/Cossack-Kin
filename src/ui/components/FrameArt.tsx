@@ -1,11 +1,11 @@
 // One `ui-frame` nine-slice behind a box (plan UI-06; FRAME_SPECS in ui/frames.ts). The piece is drawn on a decoration
 // layer at 1 css px per image px — its `border-image` slices land on whole css px, where Chromium puts them — scaled by
-// `--px-n` and moved to where the host's box lands on the device grid (`frameSnap`). A plain `border-image` sized in
+// `--px-n` and moved to where the host's box lands on the device grid (`layerSnap`, pixelSnap.ts). A plain `border-image` sized in
 // `--px` is exact at dpr 3 but at 412@3.5 lays each 4-device-px image px out as 3 or 4 px with blended joins (UI-06
 // seam spike). The layer covers its host's padding box, under the host's content; it is decorative and takes no events.
 // Host contract (asserted in dev/test): positioned, `isolation: isolate`, no border. Needs `applyFrames` on an ancestor.
 import { useLayoutEffect, useRef } from 'react';
-import { FRAME_SPECS, frameFit, frameSnap, repeatFits, type FrameId } from '../frames.ts';
+import { FRAME_SPECS, frameFit, repeatFits, type FrameId } from '../frames.ts';
 import { observeLayout } from '../hooks/observeLayout.ts';
 import styles from './FrameArt.module.css';
 
@@ -36,7 +36,7 @@ export function FrameArt({ id }: { readonly id: FrameId }) {
     if (!el || !host) return;
     if (__CK_DEBUG__) assertHost(host);
     return observeLayout<Fit | null>(el, {
-      read: ({ dpr, pxN }) => {
+      read: ({ dpr, pxN, unit }) => {
         if (!Number.isFinite(pxN) || pxN <= 0) {
           if (__CK_DEBUG__) throw new Error('FrameArt: --px-n is not set (ui/theme.ts trackScale)');
           return null;
@@ -53,10 +53,10 @@ export function FrameArt({ id }: { readonly id: FrameId }) {
         // An odd device-px scale (dpr 3) ties a half-px tile phase: the box must keep the parity rule (frames.ts).
         if (__CK_DEBUG__ && Math.round(pxN * dpr) % 2 === 1 && !repeatFits(id, w, h))
           console.warn('FrameArt %s: a %d×%d box breaks repeatFits (even length on a repeated axis)', id, w, h);
-        // Where the layer is painted (its layout box is the host's, Chromium starts it on a whole css px — frameSnap).
+        // Where the layer is painted (its layout box is the host's, Chromium starts it on a whole layout px — `layerSnap`).
         const at = (host0: number, shift: number): number => {
           const pos = host0 - shift * pxN;
-          return frameSnap(pos, dpr) + Math.round(pos) - Math.round(host0);
+          return Math.round(pos * dpr) / dpr - Math.round(host0 / unit) * unit;
         };
         const dx = at(r.left, fx.shift);
         const dy = at(r.top, fy.shift);

@@ -100,13 +100,3 @@ export function applyFrames(root: StyleTarget, dir: string): void {
     root.style.setProperty(`--frame-${id}-border`, frameBorderWidth(id));
   }
 }
-
-/**
- * The translate (css px) that paints a decoration layer laid out at `pos` css px (its host's padding-box edge) where
- * the host's own box lands, `round(pos · dpr)` device px. Chromium paints a transformed layer from its layout position
- * rounded to a whole css px (UI-06 spike: an odd css px is half a device px off at 412@3.5), so the correction starts
- * there. Measured on Chromium (emulated DSF) only: re-check on Android WebView (M9) and WKWebView (M8).
- */
-export function frameSnap(pos: number, dpr: number): number {
-  return Math.round(pos * dpr) / dpr - Math.round(pos);
-}
