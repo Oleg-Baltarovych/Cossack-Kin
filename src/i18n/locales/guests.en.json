@@ -47,5 +47,31 @@
   "visitor.lirnyk.buff": "The lirnyk plays: culture costs -{value}%",
   "visitor.chumak.buff": "The chumak brought salt: {minutes} min of income",
   "visitor.korobeinyk.buff": "The pedlar trades: the cheapest building costs {value}% less",
-  "visitor.hanchar.buff": "The potter at the fair: income +{value}%"
+  "visitor.hanchar.buff": "The potter at the fair: income +{value}%",
+  "holiday.koliada.name": "Koliada",
+  "holiday.easter.name": "Easter",
+  "holiday.kupala.name": "Kupala Night",
+  "holiday.pokrova.name": "Pokrova",
+  "ui.holiday.pysankyMult": "Pysanky from birds, news and raids: ×{mult}",
+  "ui.holiday.gloryMult": "Glory: ×{mult}",
+  "ui.holiday.dailyRows": {
+    "one": "{count} Easter task may come among the daily ones",
+    "other": "{count} Easter tasks may come among the daily ones"
+  },
+  "ui.day.heading": "Also adding today",
+  "ui.day.rain": "Rain",
+  "ui.day.snow": "Snow",
+  "ui.day.clear": "Clear skies",
+  "ui.day.fog": "Fog",
+  "ui.day.deal": "Deal of the day",
+  "ui.day.fair": "Fair day",
+  "ui.day.visitor.hanchar": "The potter at the fair",
+  "ui.day.visitor.kobzar": "The kobzar's duma",
+  "ui.day.visitor.lirnyk": "The lirnyk's song",
+  "ui.day.visitor.korobeinyk": "The pedlar's wares",
+  "ui.day.visitor.chumak": "The chumak's salt",
+  "ui.day.percent": "+{value}%",
+  "ui.day.to": "{what}: +{value}%",
+  "ui.day.food": "Food buildings",
+  "ui.day.left": "{time} left"
 }

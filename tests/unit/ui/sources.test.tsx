@@ -155,6 +155,51 @@ describe('«… — джерела» (M4-14)', () => {
   });
 });
 
+describe('«Сьогодні ще додають» (M6-15)', () => {
+  const HOUR = 3_600_000;
+  const day = (over: Partial<GameState['boosts']>, at = T0): GameState => {
+    const s = late();
+    return {
+      ...s,
+      time: { created: at, lastSeen: at, maxSeen: at },
+      boosts: { ...s.boosts, ...over },
+    };
+  };
+  const dayRows = (d: HTMLElement): HTMLElement[] => [...d.querySelectorAll<HTMLElement>('[data-row="day"]')];
+
+  it('income: a row for each bonus that runs, with its gain and its time left; an idle guest says so', async () => {
+    const s = day({ fairUntil: T0 + 0.5 * HOUR, visitor: { id: 'hanchar', until: T0 + 0.25 * HOUR, doubled: false } });
+    mount(s);
+    const a = sourcesAmount(s, 'incomeMult');
+    if (a.unit === 'power') throw new Error('a rate expected');
+    expect(a.temporary.map((x) => x.kind)).toEqual(expect.arrayContaining(['deal', 'fair', 'visitor']));
+    fireEvent.click(screen.getByRole('button', { name: /^Дохід .* — джерела$/ }));
+    const dialog = screen.getByRole('dialog');
+    await rowsOf(dialog);
+    const rows = dayRows(dialog);
+    expect(rows.map((r) => r.dataset.day)).toEqual(a.temporary.map((x) => x.kind));
+    for (const [i, x] of a.temporary.entries())
+      expect(rows[i]?.textContent).toContain(`+${formatBig(x.gain, 'uk', 'words')}`);
+    const of = (kind: string): string => rows.find((r) => r.dataset.day === kind)?.textContent ?? '';
+    expect(of('fair')).toMatch(/^Ярмарковий день.*\+100\s%.*ще 30\sхв$/u);
+    expect(of('visitor')).toMatch(/^Гончар на ярмарку.*Зараз діє більший бонус.*ще 15\sхв$/u);
+  });
+
+  it('glory on Pokrova: the holiday’s row; on an ordinary day none', async () => {
+    mount(day({}, Date.UTC(2026, 9, 1, 12)));
+    fireEvent.click(screen.getByRole('button', { name: /^Слава .* — джерела$/ }));
+    const dialog = screen.getByRole('dialog');
+    await rowsOf(dialog);
+    expect(dayRows(dialog).map((r) => r.dataset.day)).toEqual(['holiday']);
+    expect(dayRows(dialog)[0]?.textContent).toMatch(/^Покрова.*\+100\s%.*ще 12\sгод$/u);
+    cleanup();
+    mount(late());
+    fireEvent.click(screen.getByRole('button', { name: /^Слава .* — джерела$/ }));
+    await rowsOf(screen.getByRole('dialog'));
+    expect(dayRows(screen.getByRole('dialog'))).toEqual([]);
+  });
+});
+
 describe('who shortens and who lowers (M4-14)', () => {
   it('«Ще раз» reads the time its start would roll, with the Характерник', () => {
     const s0 = late();

@@ -170,9 +170,5 @@
     "few": "Хай на хутір прийдуть {count} герої",
     "many": "Хай на хутір прийдуть {count} героїв",
     "other": "Хай на хутір прийдуть {count} героя"
-  },
-  "holiday.koliada.name": "Коляда",
-  "holiday.easter.name": "Великдень",
-  "holiday.kupala.name": "Івана Купала",
-  "holiday.pokrova.name": "Покрова"
+  }
 }

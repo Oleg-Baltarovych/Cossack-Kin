@@ -1,7 +1,7 @@
 // Holidays (SPEC §3.9; plan M6 §0, Q1; ADR 026): the new church calendar of the OCU and UGCC (from 1 September 2023:
 // Christmas 25.12, Kupala 24.06, Pokrova 01.10); Easter by the Julian paschalion, converted to the Gregorian date.
 // Every boundary is in the player's local time (`settings.tzOffsetMin`). M6-03 holds the dates `holidayAt` reads;
-// M6-04 the effects (Q1; read from M6-07 on); banner names: `HolidayNameKey` (the lazy `meta` area). The effects are temporary
+// M6-04 the effects (Q1; read from M6-07 on); banner names: `HolidayNameKey` (the lazy `guests` area). The effects are temporary
 // multipliers outside `steadyModifiers` (ADR 026): missing a holiday takes nothing away.
 
 export type HolidayId = 'koliada' | 'easter' | 'kupala' | 'pokrova';
@@ -36,7 +36,7 @@ export interface HolidayDef {
   readonly effect: HolidayEffect;
 }
 
-/** The holiday banner's name (lazy `meta` area). */
+/** The holiday banner's name (lazy `guests` area). */
 export type HolidayNameKey = `holiday.${HolidayId}.name`;
 
 /** In the order `holidayAt` checks them (the spans never overlap — content test in M6-04). */

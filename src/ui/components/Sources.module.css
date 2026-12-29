@@ -101,3 +101,21 @@
   justify-self: start;
   align-self: flex-start;
 }
+
+/* «Сьогодні ще додають» (M6-15): the day's bonuses under a rule, each a name with its gain over a quiet line. */
+.day {
+  composes: total;
+  color: var(--ui-heading);
+}
+
+.dayNote {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 calc(6 * var(--px));
+  color: var(--ui-desc);
+}
+
+.whole {
+  white-space: nowrap;
+}

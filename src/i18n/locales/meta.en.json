@@ -130,9 +130,5 @@
   "achievement.counter.heroes": {
     "one": "Let {count} hero come to the khutir",
     "other": "Let {count} heroes come to the khutir"
-  },
-  "holiday.koliada.name": "Koliada",
-  "holiday.easter.name": "Easter",
-  "holiday.kupala.name": "Kupala Night",
-  "holiday.pokrova.name": "Pokrova"
+  }
 }

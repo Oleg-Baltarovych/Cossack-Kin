@@ -7,6 +7,9 @@
 //            is heard.
 // The chip goes by itself once read. Its time stands still while it cannot be read or is in use: an ad is on, the
 // keyboard's focus is inside (a finger leaves its own behind), a window or the raised sheet covers it; what changes on it (a reward, a failure) starts the time anew.
+//   holiday  the holiday's banner (SPEC §3.9): its name, what it gives in content's numbers and how long it lasts; once a
+//            session a holiday, also when one begins with the game open. It stands where the chips stand and gives way:
+//            to a guest's chip, a new tier's banner, a window, the raised sheet.
 // For everyone who does not see or aim: each guest is also a button (out of sight until focused) and a line in the live
 // region, there exactly while he can be tapped. `DealLine` — «Товар дня» in the row of the day's building.
 //
@@ -26,19 +29,23 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
+import { TIER_CELEBRATION_MS } from '../../content/juice.ts';
+import { HOLIDAYS, type HolidayId } from '../../content/holidays.ts';
+import { DAILY } from '../../content/quests.ts';
 import type { BuildingId } from '../../content/lands.ts';
 import { STORK, VISITOR_BUFFS } from '../../content/meta.ts';
 import type { VisitorId } from '../../content/visitors.ts';
 import type { GameEvent } from '../../core/events.ts';
-import { dealPercent, visitorBuffView } from '../../core/guest-selectors.ts';
+import { dealPercent, holidayEnd, visitorBuffView } from '../../core/guest-selectors.ts';
 import type { GameState } from '../../core/state.ts';
 import { applyMeta } from '../../core/systems/meta-actions.ts';
+import { holidayAt } from '../../core/systems/meta-time.ts';
 import type { Granted } from '../../core/systems/reward.ts';
 import { countdownShown, formatCountdown } from '../../i18n/index.ts';
 import type { WorldApp } from '../../render/index.ts';
 import { AdsContext, PlaceSlot } from '../adsHost.ts';
 import { debugModules } from '../debug/loader.ts';
-import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
+import { sameView, useDispatchWith, useGame, useGameEvent, useGameReader } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import { grantedText } from '../rewards.ts';
 import type { AdState, GuestAdProps } from './GuestAds.tsx';
@@ -47,8 +54,9 @@ import { retryable } from './LazySlot.tsx';
 import styles from './Guests.module.css';
 
 const MS_PER_SEC = 1000;
-/** How long a chip stands: `read` with nothing to press, `offer` with an ad to think about. */
-const CHIP_MS = { read: 5000, offer: 20_000 } as const;
+/** How long a chip stands: `read` with nothing to press, `offer` with an ad to think about, `holiday` three
+ * lines nobody asked for. */
+const CHIP_MS = { read: 5000, offer: 20_000, holiday: 9000 } as const;
 
 const GUEST_AD = retryable<GuestAdProps>(() => import('./GuestAds.tsx').then((m) => ({ default: m.GuestAd })));
 
@@ -163,6 +171,12 @@ export function Guests({
     ),
   );
   const host = { say: setSaid, onClose: close, paused, covered };
+  const holiday = useHolidayBanner(chip === null && !paused && !covered);
+  const endHoliday = holiday.close;
+  const closeHoliday = useCallback(() => {
+    close();
+    endHoliday();
+  }, [close, endHoliday]);
 
   return (
     <div
@@ -186,6 +200,15 @@ export function Guests({
       <p className={styles.said} role="status">
         {said}
       </p>
+      {chip === null && holiday.id !== null && (
+        <HolidayChip
+          key={holiday.id}
+          {...host}
+          id={holiday.id}
+          covered={covered || holiday.under}
+          onClose={closeHoliday}
+        />
+      )}
       {chip?.kind === 'bird' && <BirdChip {...chip} {...host} key={chip.key} />}
       {chip?.kind === 'visitor' && <VisitorChip {...chip} {...host} key={chip.key} />}
     </div>
@@ -257,9 +280,10 @@ function ChipBody({
   onClose,
   paused,
   covered,
+  read = CHIP_MS.read,
   children,
 }: ChipProps & {
-  readonly kind: Chip['kind'];
+  readonly kind: Chip['kind'] | 'holiday';
   readonly head: string;
   readonly whole?: string | undefined;
   /** The lines under the head. */
@@ -268,6 +292,8 @@ function ChipBody({
   /** What the chip says now: another starts its time anew. */
   readonly stage: string;
   readonly focus: boolean;
+  /** How long it stands with nothing to press. */
+  readonly read?: number;
   readonly children?: ReactNode;
 }) {
   const { t } = useText();
@@ -294,7 +320,7 @@ function ChipBody({
   }, [now, ad]);
   useChipTime(
     now,
-    ad.offer !== null || ad.failed ? CHIP_MS.offer : CHIP_MS.read,
+    ad.offer !== null || ad.failed ? CHIP_MS.offer : read,
     ad.busy || inside || paused || covered,
     onClose,
   );
@@ -418,18 +444,95 @@ function VisitorChip({ id, slot, granted, ...host }: ChipProps & Extract<Chip, {
   );
 }
 
+/** The holidays whose banner this session has shown (module memory: a reload is a new session, a new world is not). */
+const celebrated = new Set<HolidayId>();
+
+const selectHoliday = (s: GameState): HolidayId | null => holidayAt(s.time.lastSeen, s.settings.tzOffsetMin);
+
+/**
+ * The holiday to announce: today's by the player's date, not announced yet, once the place is `free`; from then on it
+ * stands until `close` (or the holiday's own end). `under`: a new tier's banner is over the place.
+ */
+function useHolidayBanner(free: boolean): {
+  readonly id: HolidayId | null;
+  readonly under: boolean;
+  readonly close: () => void;
+} {
+  const today = useGame(selectHoliday);
+  const [shown, setShown] = useState<HolidayId | null>(null);
+  const [under, setUnder] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useGameEvent((e) => {
+    if (e.type !== 'TierReached') return;
+    clearTimeout(timer.current);
+    setUnder(true);
+    timer.current = setTimeout(() => {
+      setUnder(false);
+    }, TIER_CELEBRATION_MS);
+  });
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (today === null || !free || under || celebrated.has(today) || !guestsShown()) return;
+    celebrated.add(today);
+    setShown(today);
+  }, [today, free, under]);
+  const close = useCallback(() => {
+    setShown(null);
+  }, []);
+  return { id: shown === today ? shown : null, under, close };
+}
+
+const EASTER_ROWS = DAILY.pool.filter((q) => q.requires === 'easter').length;
+
+function HolidayChip({ id, ...host }: ChipProps & { readonly id: HolidayId }) {
+  const text = useText();
+  const read = useGameReader();
+  const [until] = useState(() => {
+    const s = read();
+    return holidayEnd(id, s.time.lastSeen, s.settings.tzOffsetMin);
+  });
+  const left = useGame(
+    useCallback((s: GameState) => countdownShown(Math.max(0, (until - s.time.lastSeen) / MS_PER_SEC)), [until]),
+  );
+  const e = HOLIDAYS[id].effect;
+  const gives =
+    e.kind === 'dailyRows'
+      ? text.t('ui.holiday.dailyRows', { count: EASTER_ROWS })
+      : text.t(`ui.holiday.${e.kind}`, { mult: text.num(e.mult) });
+  return (
+    <ChipBody
+      {...host}
+      kind="holiday"
+      focus={false}
+      head={text.t(`holiday.${id}.name`)}
+      facts={[
+        { text: gives },
+        { text: text.t('ui.guests.left', { time: formatCountdown(text.lang, left) }), ticks: true },
+      ]}
+      ad={NO_AD}
+      stage={id}
+      read={CHIP_MS.holiday}
+    />
+  );
+}
+
 const sameBuff = (a: ReturnType<typeof visitorBuffView>, b: ReturnType<typeof visitorBuffView>): boolean =>
   a === b || (a !== null && b !== null && sameView(a, b));
 
-/** Dev/test: `?guests=off` (the test build's own) hides the mark with the pennant. */
-const dealShown = (): boolean =>
+/** Dev/test: `?guests=off` (the test build's own) hides the deal's mark with the pennant, and the holiday's banner. */
+const guestsShown = (): boolean =>
   !__CK_DEBUG__ ||
   (debugModules()?.params.parseDebugParams(window.location.search, import.meta.env.MODE).guests ?? true);
 
 export function DealLine({ id }: { readonly id: BuildingId }) {
   const text = useText();
   const value = useGame(useCallback((s: GameState) => dealPercent(s, id), [id]));
-  if (value === 0 || !dealShown()) return null;
+  if (value === 0 || !guestsShown()) return null;
   return (
     <p className={styles.deal} data-deal="">
       <span className={styles.flag} aria-hidden="true" />

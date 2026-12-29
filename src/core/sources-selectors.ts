@@ -7,7 +7,7 @@ import { DEAL, WEATHER, type WeatherEffects, type WeatherId } from '../content/m
 import type { VisitorId } from '../content/visitors.ts';
 import type { Big } from './big.ts';
 import { shown, type ShareUnit } from './culture-selectors.ts';
-import { visitorBuffView } from './guest-selectors.ts';
+import { holidayEnd, nextChange, visitorBuffView } from './guest-selectors.ts';
 import {
   buildingMultOf,
   collectModifiers,
@@ -29,12 +29,10 @@ import {
 import { effectPercent } from './percent.ts';
 import type { GameState } from './state.ts';
 import { armyPower, gloryRate } from './systems/army.ts';
-import { dayChanges, holidayAt, weatherAt, weatherChanges } from './systems/meta-time.ts';
+import { holidayAt, weatherAt, weatherChanges } from './systems/meta-time.ts';
 import { dayAt, dayStart } from './systems/quests.ts';
 import { seasonAt } from './systems/season.ts';
 import { isWindLand, windLookAt } from './systems/village-mechanics/wind.ts';
-
-const MS_PER_HOUR = 3_600_000;
 
 const FIELD_UNIT: Readonly<Record<ScalarField, ShareUnit>> = {
   incomeMult: 'percent',
@@ -281,7 +279,7 @@ function gloryDays(state: GameState, at: number, steady: Modifiers): readonly Te
       percent: effectPercent(holiday - 1),
       gain: base.mul(holiday - 1),
       idle: false,
-      until: nextChange(at, (to) => dayChanges(at, to, tz).filter((t) => holidayAt(t, tz) !== id)),
+      until: holidayEnd(id, at, tz),
     });
   const buff = visitorBuffView(state);
   if (buff?.id === 'kobzar')
@@ -291,12 +289,4 @@ function gloryDays(state: GameState, at: number, steady: Modifiers): readonly Te
       gain: base.mul(holiday * (visitorMultAt(state, at, 'gloryMult') - 1)),
     });
   return rows;
-}
-
-/** The first time `changes` finds after `from`: its span doubles from one hour (the content's spans all end). */
-export function nextChange(from: number, changes: (to: number) => readonly number[]): number {
-  for (let span = MS_PER_HOUR; ; span *= 2) {
-    const [first] = changes(from + span);
-    if (first !== undefined) return first;
-  }
 }
