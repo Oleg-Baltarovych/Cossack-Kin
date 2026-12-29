@@ -52,7 +52,7 @@ import { useText } from '../hooks/useText.ts';
 import { HOLIDAY_SHEET } from '../holidayEmblems.ts';
 import { grantedText } from '../rewards.ts';
 import type { AdState, GuestAdProps } from './GuestAds.tsx';
-import { FrameArt } from './FrameArt.tsx';
+import { Surface } from './Surface.tsx';
 import { retryable } from './LazySlot.tsx';
 import styles from './Guests.module.css';
 
@@ -361,7 +361,7 @@ function ChipBody({
         setInside(false);
       }}
     >
-      <FrameArt id="panel" />
+      <Surface kind="plate" />
       {emblem}
       <div className={styles.words}>
         <p id={headId}>

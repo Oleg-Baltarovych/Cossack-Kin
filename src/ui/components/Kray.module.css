@@ -1,9 +1,9 @@
-/* «Край» (plan M5-15): the land card, the Bloom's conditions and the resettle card — sunken cards in an ink rim, as
-   «Культура»'s heroes (ADR 014); progress bars as the raid road's; gold only on «Переселитися» once it can be pressed. */
+/* «Край» (plan M5-15): the land card, the Bloom's conditions and the resettle card — cards as «Культура»'s
+   heroes (ADR 029); progress bars as the raid road's; gold only on «Переселитися» once it can be pressed. */
 .tab {
   display: grid;
   gap: calc(4 * var(--px));
-  padding: calc(5 * var(--px)) calc(6 * var(--px));
+  padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(10 * var(--px));
 }
 
 .tab p,
@@ -17,18 +17,16 @@
 .card {
   display: grid;
   gap: calc(4 * var(--px));
-  padding: calc(4 * var(--px));
+  padding: calc(9 * var(--px)) calc(10 * var(--px));
   line-height: 1.5;
   color: var(--ui-body);
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
 }
 
 .heading {
   margin: 0;
-  font-size: inherit;
-  font-weight: normal;
 }
 
 .meta {
@@ -69,10 +67,8 @@
 /* The bar: the share behind, cut to whole logical px, sunk like the raid road (Raids.module.css) — but no 1-px least
    fill: a condition at 0 must read empty (a road or a net in the water has begun). */
 .bar {
-  height: calc(4 * var(--px));
-  background: var(--ui-edge);
-  border: var(--px) solid var(--ui-edge);
-  border-bottom-color: var(--ui-bevel-hi);
+  height: calc(6 * var(--px));
+  background: var(--ui-track);
 }
 
 .fill {
@@ -103,7 +99,6 @@
 .sub {
   margin: 0;
   font-size: inherit;
-  font-weight: normal;
   color: var(--ui-heading);
 }
 
@@ -129,14 +124,14 @@
   white-space: normal;
 }
 
-/* The window's gain (art-director A6): parchment with its ink (ADR 014 `parch-*`, AA in theme.test), the regalia the
-   largest text in the window. */
+/* The window's gain (art-director A6): a document's page (the `doc-*` roles), the regalia the largest text in
+   the window. */
 .inset {
   display: grid;
   gap: calc(4 * var(--px));
   padding: calc(6 * var(--px)) calc(8 * var(--px));
-  color: var(--ui-parch-ink);
-  background: var(--ui-parchment);
+  color: var(--ui-doc-text);
+  background: var(--ui-doc);
   border: var(--px) solid var(--ui-edge);
 }
 
@@ -146,7 +141,7 @@
 
 .gainBig {
   font-size: var(--font-m);
-  color: var(--ui-parch-gain);
+  color: var(--ui-doc-gain);
 }
 
 /* The reason on the left, the button on the right (≥ 44 pt); narrow, the button drops under the reason. */
@@ -178,19 +173,20 @@
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(6 * var(--px));
   font: inherit;
-  font-variant-ligatures: inherit;
-  word-spacing: inherit;
   line-height: 1.4;
   border: var(--px) solid var(--ui-edge);
   cursor: pointer;
 }
 
-/* A lead (to the lowest building) is a raised wood control, never gold (ADR 014). */
+/* A lead (to the lowest building) is a control, never gold. */
 .lead {
   justify-self: start;
-  color: var(--ui-body);
+  color: var(--ui-name);
   background: var(--ui-control);
-  box-shadow: var(--ui-raised);
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
+  font-weight: 600;
 }
 
 .move {
@@ -198,8 +194,10 @@
   color: var(--ui-buy-text);
   background: var(--ui-buy);
   box-shadow:
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
-    inset 0 var(--px) 0 var(--ui-buy-hi);
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
 .lead:active,
@@ -238,15 +236,14 @@
 .move:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
 
 .lead:focus-visible,
 .move:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 /* The legacy tree (M5-16): four node cards in the section, as a culture node's card (UI-14) laid in the list — a ruled
@@ -285,8 +282,8 @@
 }
 
 .node:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 .effect {
@@ -297,7 +294,7 @@
   color: var(--ui-gain);
 }
 
-/* «Господар» (Q5): the settings page's switch (SettingsPage.module.css) — its state a word on a raised control. */
+/* «Господар» (Q5): the settings page's switch (SettingsPage.module.css) — its state a word on a control. */
 .switchRow {
   display: grid;
   gap: calc(2 * var(--px));
@@ -318,22 +315,21 @@
   min-height: var(--tap, 44px);
   padding: 0;
   font: inherit;
-  font-variant-ligatures: inherit;
-  word-spacing: inherit;
-  color: var(--ui-body);
+  color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 .switch[aria-checked='true'] {
-  color: var(--ui-name);
-  background: var(--ui-control-on);
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi),
-    inset calc(-4 * var(--px)) calc(-4 * var(--px)) 0 var(--ui-bevel-lo);
+  color: var(--ui-on-text);
+  background: var(--ui-on);
+  box-shadow: none;
 }
 
 .switch:active {
@@ -367,9 +363,8 @@
   padding-bottom: calc(4 * var(--px));
 }
 
-/* «Вивчити» (M5-16 review, the gold rule for a tree): a compact right-hand control as «Забрати»; affordable — a raised
-   wood control in a 1-px gold rim with light words (several nodes may be bought at once; solid gold stays for the
-   one claim of a view); off — flat, the reason on its left. */
+/* «Вивчити» (M5-16 review, the gold rule for a tree): a compact right-hand control as «Забрати»; affordable — a
+   control in a gold rim (several nodes may be bought at once; solid gold stays for the one claim of a view); off — flat, the reason on its left. */
 .learn {
   flex: none;
   display: grid;
@@ -379,14 +374,16 @@
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(6 * var(--px));
   font: inherit;
-  font-variant-ligatures: inherit;
-  word-spacing: inherit;
   line-height: 1.4;
-  color: var(--ui-name);
-  background: var(--ui-control);
-  border: var(--px) solid var(--ui-buy);
-  box-shadow: var(--ui-raised);
+  color: var(--ui-buy-text);
+  background: var(--ui-buy);
+  border: none;
+  box-shadow:
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
   cursor: pointer;
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
 .learn:active:not(:disabled) {
@@ -404,14 +401,13 @@
 .learn:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
 
 .learn:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 /* The tribute (M5-16 review): the amount and its cap or reason on the left (wrapping in their column), «Забрати» beside

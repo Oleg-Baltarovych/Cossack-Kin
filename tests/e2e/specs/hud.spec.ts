@@ -52,12 +52,13 @@ async function iconsLoaded(page: Page): Promise<void> {
   }, src);
 }
 
-/** Buttons in the open list whose price overflows the button or grows it past one tap-target line. */
+/** Buttons in the open list whose price overflows the button or breaks into a second line. */
 const overflowing = (page: Page) =>
   page.evaluate(() => {
-    const tap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tap'));
+    const oneLine = (e: Element | null): boolean =>
+      e === null || e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).fontSize);
     return [...document.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] li button')]
-      .filter((b) => b.scrollWidth > b.clientWidth || b.offsetHeight > tap + 1)
+      .filter((b) => b.scrollWidth > b.clientWidth || !oneLine(b.querySelector('[data-icon] + span')))
       .map((b) => `${b.getAttribute('aria-label') ?? ''} → ${b.textContent}`);
   });
 
@@ -98,11 +99,6 @@ test.describe('M2-14 HUD and prices', () => {
     // took 46–90 s of the test's 90 s on CI SwiftShader at 412×915@3.5.
     const box = await header.boundingBox();
     if (!box) throw new Error('no HUD box');
-    // The planks' grain under an icon keeps the board's own pixel phase (UI-08 `ui-frame`), not the icon's: hide the
-    // frames for this shot so a block holds only the icon over a flat fill.
-    await page.evaluate(() => {
-      for (const e of document.querySelectorAll<HTMLElement>('header [data-frame]')) e.style.visibility = 'hidden';
-    });
     const hud = decodePng(await page.screenshot({ clip: box, scale: 'device' }));
     const dpr = await page.evaluate(() => devicePixelRatio);
     const rects = await page.evaluate(() =>
@@ -240,7 +236,7 @@ test.describe('UI-08 shell: HUD height, tab bar, gear', () => {
           if (!header) return ['no HUD'];
           const box = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
           const [ducats, glory] = [...header.querySelectorAll('p')].map((p) =>
-            box(p.querySelector('span:last-of-type')),
+            box(p.querySelector('[data-counter]')?.parentElement ?? null),
           );
           const gear = box(header.querySelector('button[aria-label]:not([data-chip])'));
           const inner = header.getBoundingClientRect();

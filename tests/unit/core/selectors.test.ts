@@ -129,22 +129,22 @@ describe('farmRowView (M1-17)', () => {
     expect(r.count).toBe(0);
   });
 
-  it('tier counts the milestones reached; nextMilestone is the next one (null at the top)', () => {
+  it('tier counts the milestones reached; nextMilestone is the next one (null at the top), milestoneShare the way to it', () => {
     expect(farmRowView(makeState({ levels: { field: 9 } }), 'field', 1)).toMatchObject({
       tier: 0,
       nextMilestone: { level: 10, mult: 2 },
-      milestoneLeft: 1,
+      milestoneShare: 0.9,
     });
-    // «до ×2: 18 рів.» (UI-10): the levels still to buy, from the core.
+    // 32 on the way from 25 to 50: the row's bar.
     expect(farmRowView(makeState({ levels: { field: 32 } }), 'field', 1)).toMatchObject({
       tier: 2,
       nextMilestone: { level: 50, mult: 2 },
-      milestoneLeft: 18,
+      milestoneShare: 7 / 25,
     });
     expect(farmRowView(makeState({ levels: { field: 100 } }), 'field', 1)).toMatchObject({
       tier: 5,
       nextMilestone: null,
-      milestoneLeft: null,
+      milestoneShare: 1,
     });
   });
 

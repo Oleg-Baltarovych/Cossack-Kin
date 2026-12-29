@@ -1,9 +1,9 @@
-/* «Скарбниця» on «Ще» (plan M3-12): a sunken card per relic — the ×2 picture in a framed niche (found: lit wood on a
-   plinth rim; unfound: the flat off recipe, no slate or lavender — ADR 014), the words beside it. */
+/* «Скарбниця» on «Ще» (plan M3-12): a card per relic — the ×2 picture on a tile (unfound: the flat off
+   face), the words beside it. */
 .treasury {
   display: grid;
   gap: calc(6 * var(--px));
-  padding: calc(6 * var(--px));
+  padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(12 * var(--px));
 }
 
 .treasury p {
@@ -26,10 +26,10 @@
   display: flex;
   align-items: flex-start;
   gap: calc(6 * var(--px));
-  padding: calc(4 * var(--px));
+  padding: calc(9 * var(--px)) calc(10 * var(--px));
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
 }
 
 .niche {
@@ -43,11 +43,8 @@
 }
 
 .relic[data-found] .niche {
-  background: var(--ui-niche);
+  background: var(--ui-tile);
   border-color: var(--ui-edge);
-  box-shadow:
-    inset var(--px) var(--px) 0 var(--ui-plinth-hi),
-    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-plinth-lo);
 }
 
 .text {
@@ -59,6 +56,7 @@
 }
 
 .name {
+  font-weight: 700;
   color: var(--ui-title);
 }
 

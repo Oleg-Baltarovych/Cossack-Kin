@@ -1,6 +1,5 @@
-// «Ще» as a menu (plan M4.5 UI-11, SPEC §6.1 «Оболонка M4.5», Q4/Q5): one board per page under the tab bar —
-// Завдання · Скарбниця · Налаштування · Про гру — each with its icon in a socket, its line and a `›`; the rest of the
-// sheet is plain wood (the boards end with the last entry). A press opens the page in the same sheet (Panel keeps which
+// «Ще» as a menu (plan M4.5 UI-11, SPEC §6.1 «Оболонка M4.5», Q4/Q5): one tile per page in two columns (ADR 029) —
+// Завдання · Скарбниця · Налаштування · Про гру — each with its icon and its line. A press opens the page in the same sheet (Panel keeps which
 // page, UI state only; the pages are lazy chunks). «Календар» (M8-08) carries it while today's step waits.
 // «Крамниця» (M8-12) carries no dot ever (SPEC §4.5: no pressure); after the first Bloom it says once a session that the
 // starter pack is there (`starterMention`, the session's one reminder) — a line, never a window.
@@ -20,7 +19,7 @@ import { useTransferHost } from '../transferHost.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import type { StartIconId } from '../icons.ts';
-import { FrameArt } from './FrameArt.tsx';
+import { Surface } from './Surface.tsx';
 import { Icon } from './Icon.tsx';
 import { LazySlot, retryable } from './LazySlot.tsx';
 import type { NewsWindowProps } from './NewsWindow.tsx';
@@ -115,7 +114,7 @@ export function MoreMenu({ onOpen, from }: MoreMenuProps) {
             : null;
         return (
           <li key={page} className={styles.entry}>
-            <FrameArt id="board" />
+            <Surface kind="card" />
             <button
               type="button"
               className={styles.button}
@@ -128,10 +127,7 @@ export function MoreMenu({ onOpen, from }: MoreMenuProps) {
                 else onOpen(page);
               }}
             >
-              <span className={styles.socket}>
-                <FrameArt id="card" />
-                {lazyIcon(page) ? <ShopIcon id={LAZY_ICON[page]} /> : <Icon id={PAGE_ICON[page]} />}
-              </span>
+              {lazyIcon(page) ? <ShopIcon id={LAZY_ICON[page]} big /> : <Icon id={PAGE_ICON[page]} big />}
               <span className={styles.label}>
                 <span id={`${base}-${page}-name`} className={styles.name}>
                   {t(`ui.more.${page}`)}
@@ -147,9 +143,6 @@ export function MoreMenu({ onOpen, from }: MoreMenuProps) {
                 </span>
               </span>
               {dot && <span className={styles.dot} aria-hidden="true" data-dot="" />}
-              <span className={styles.chevron} aria-hidden="true">
-                ›
-              </span>
             </button>
             {page === 'news' && news && (
               <LazySlot of={NEWS_WINDOW} props={{ onClose: closeNews }} onClose={closeNews} />

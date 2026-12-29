@@ -29,6 +29,7 @@ import { grantedText, REWARD_ICON, rewardText } from '../rewards.ts';
 import { AdButton, AdNote, AdScope } from './AdButton.tsx';
 import { useCoinLaunch } from './CoinFlight.tsx';
 import { Icon } from './Icon.tsx';
+import { Surface } from './Surface.tsx';
 import { PysankyHead } from './PysankyHead.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import a11y from '../a11y.module.css';
@@ -326,13 +327,13 @@ function Line({
   const title = text.t(v.titleKey, { count: v.target });
   return (
     <li className={q.line} data-set={data} data-done={v.claimed ? '' : undefined}>
+      <Surface kind="card" />
       <div className={q.text}>
-        <span className={q.title}>
-          <span className={q.socket}>
-            <Icon id={icon} />
-          </span>
-          <span className={q.titleText}>{title}</span>
+        <span className={q.socket}>
+          <Surface kind="tile" />
+          <Icon id={icon} big />
         </span>
+        <span className={q.title}>{title}</span>
         <span className={q.meta}>
           <span className={q.token}>{text.t('ui.quest.progress', { progress: v.progress, target: v.target })}</span>
           <Rewards rewards={rewards} />
@@ -466,7 +467,7 @@ function WeeklyLine({ i }: { readonly i: number }) {
         <span className={styles.done}>{text.t('ui.weekly.ticked')}</span>
       ) : (
         v.done && (
-          // A tick grants nothing (the chest does): a raised control, never gold (ADR 014).
+          // A tick grants nothing (the chest does): a control, never gold.
           <button
             type="button"
             className={styles.second}

@@ -1,5 +1,5 @@
 // Device prefs live (plan UI-03, ADR 016, SPEC §6.8): «більший текст» and «менше руху» flip without a reload —
-// the font vars step by one device px per font px, `html[data-motion]` follows prefs ⊕ the system (an explicit choice
+// the font vars step to the second size pair (SPEC §6.8), `html[data-motion]` follows prefs ⊕ the system (an explicit choice
 // beats it, Q9) and the world stills its particles at once; the switch and `?still` give the same world frame.
 // Until the settings page (UI-12) the switch is the dev/test hook `__CK_GAME__.prefs`.
 import type { Page } from '@playwright/test';
@@ -15,15 +15,16 @@ const setPrefs = (page: Page, patch: PrefsPatch) =>
     window.__CK_GAME__?.prefs.set(p);
   }, patch);
 
-/** Device px per font px of both text sizes, and `html[data-text]`. */
+/** Both text sizes in logical px, and `html[data-text]`. */
 const fonts = (page: Page) =>
   page.evaluate(() => {
     const css = getComputedStyle(document.documentElement);
-    const device = (v: string): number => (parseFloat(css.getPropertyValue(v)) * devicePixelRatio) / 8;
+    const px = parseFloat(css.getPropertyValue('--px'));
+    const logical = (v: string): number => Math.round((parseFloat(css.getPropertyValue(v)) / px) * 100) / 100;
     return {
       text: document.documentElement.dataset['text'],
-      s: device('--font-s'),
-      m: device('--font-m'),
+      s: logical('--font-s'),
+      m: logical('--font-m'),
       px: css.getPropertyValue('--px'),
       tap: css.getPropertyValue('--tap'),
     };
@@ -44,15 +45,14 @@ const mark = (page: Page) =>
   });
 const marked = (page: Page) => page.evaluate(() => document.documentElement.dataset['e2eMark'] === '1');
 
-test('larger text steps the font vars by one device px per font px, live; --px and --tap stay', async ({ page }) => {
+test('larger text steps the font vars 14 → 17 and 20 → 23, live; --px and --tap stay', async ({ page }) => {
   await gotoReady(page, `${BASE}&ui=1`);
   await mark(page);
   const normal = await fonts(page);
-  expect(normal.text).toBe('normal');
-  expect(Number.isInteger(normal.s) && Number.isInteger(normal.m)).toBe(true);
+  expect(normal).toMatchObject({ text: 'normal', s: 14, m: 20 });
   await setPrefs(page, { text: 'large' });
   const large = await fonts(page);
-  expect(large).toEqual({ ...normal, text: 'large', s: normal.s + 1, m: normal.m + 1 });
+  expect(large).toEqual({ ...normal, text: 'large', s: 17, m: 23 });
   await setPrefs(page, { text: 'normal' });
   expect(await fonts(page)).toEqual(normal);
   expect(await marked(page)).toBe(true);

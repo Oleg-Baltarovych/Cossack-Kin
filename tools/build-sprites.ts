@@ -1,7 +1,7 @@
 // `pnpm sprites` (plan M0-08, ADR 004): runs every generator in assets-src/gen/<atlas>/<entity>/index.ts
 // (assets-src/gen/lib/ is the shared library, not a generator), checks and packs the frames, and writes
 // public/atlases/<atlas>.png|json (Pixi Spritesheet) plus public/atlases/index.json (the list render loads).
-// Standalone images (`SpriteGenerator.standalone`, the `ui-frame-*` nine-slices) are written as `<atlas>.png` only.
+// Standalone images (`SpriteGenerator.standalone`, the рушник's nine-slice, the buildings' `<land>-thumbs`) are written as `<atlas>.png` only.
 // The output directory is generated and git-ignored: .png/.json files of atlases that no longer exist are
 // removed. Prints SHA-256 per file (two runs must print the same hashes) and atlas utilisation.
 import { createHash } from 'node:crypto';

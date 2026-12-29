@@ -1,5 +1,4 @@
-/* «Ще › Досягнення» (plan M6-15): the quest lines' look (QuestStrip.module.css) — plain CSS only, no pixel-art layer a
-   row: 52 of them stay cheap to scroll. «Забрати» is wood in the 1-px gold rim: several stand at once (ui.md). */
+/* «Ще › Досягнення» (plan M6-15): the quest cards' look (QuestStrip.module.css). */
 .page {
   display: grid;
   gap: calc(6 * var(--px));
@@ -18,12 +17,12 @@
 
 .count {
   margin: 0;
-  padding: 0 calc(6 * var(--px));
+  padding: 0 calc(8 * var(--px));
   color: var(--ui-desc);
 }
 
 .heading {
-  padding-inline: calc(6 * var(--px));
+  padding-inline: calc(8 * var(--px));
 }
 
 .list {
@@ -35,7 +34,9 @@
 }
 
 .text {
-  composes: text from './QuestStrip.module.css';
+  flex: 1;
+  display: grid;
+  gap: calc(3 * var(--px));
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -47,6 +48,7 @@
 }
 
 .name {
+  font-weight: 700;
   color: var(--ui-name);
 }
 
@@ -76,12 +78,11 @@
   color: var(--ui-gain);
 }
 
-/* The progress: a sunken groove, filled in the gain colour; the words under it say the same. */
+/* The progress: a groove, filled in the gain colour; the words under it say the same. */
 .bar {
   display: block;
-  height: calc(4 * var(--px));
-  background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
+  height: calc(6 * var(--px));
+  background: var(--ui-track);
 }
 
 .bar > span {

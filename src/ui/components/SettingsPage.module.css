@@ -1,6 +1,6 @@
 /* «Ще › Налаштування» (UI-11, UI-12): game settings, device prefs, the offline limit, save transfer and reset. */
 .settings {
-  padding: calc(6 * var(--px));
+  padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(12 * var(--px));
 }
 
 .settings:focus-visible {
@@ -10,8 +10,6 @@
 
 .title {
   margin: 0 0 calc(6 * var(--px));
-  font-size: inherit;
-  font-weight: normal;
 }
 
 .modes {
@@ -24,22 +22,22 @@
   flex: 1 1 auto;
   min-height: var(--tap, 44px);
   font: inherit;
-  word-spacing: inherit;
-  color: var(--ui-body);
+  color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
-/* The chosen radio (UI-17: the motion group had no chosen look — it keyed on aria-pressed): a lighter raised control in the selection's 2-px crimson frame, its shade inside the frame. */
+/* The chosen radio (UI-17: the motion group had no chosen look — it keyed on aria-pressed): the blue `on` face with light words. */
 .mode[aria-checked='true'] {
-  color: var(--ui-name);
-  background: var(--ui-control-on);
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi),
-    inset calc(-4 * var(--px)) calc(-4 * var(--px)) 0 var(--ui-bevel-lo);
+  color: var(--ui-on-text);
+  background: var(--ui-on);
+  box-shadow: none;
 }
 
 /* Pressed (SPEC §6.7): down by the shared offset (whole logical px, plan M2-26). */
@@ -97,19 +95,21 @@
   color: var(--ui-body);
 }
 
-/* On/off as a word on a raised control; on = the chosen look (as a checked .mode), off = plain. */
+/* On/off as a word on a control; on = the chosen look (as a checked .mode), off = plain. */
 .switch,
 .action {
   min-height: var(--tap, 44px);
   padding: 0 calc(6 * var(--px));
   font: inherit;
-  font-variant-ligatures: inherit;
-  word-spacing: inherit;
-  color: var(--ui-body);
+  color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 .switch {
@@ -121,12 +121,9 @@
 }
 
 .switch[aria-checked='true'] {
-  color: var(--ui-name);
-  background: var(--ui-control-on);
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi),
-    inset calc(-4 * var(--px)) calc(-4 * var(--px)) 0 var(--ui-bevel-lo);
+  color: var(--ui-on-text);
+  background: var(--ui-on);
+  box-shadow: none;
 }
 
 .switch:active:not(:disabled),
@@ -142,14 +139,13 @@
   outline-offset: calc(-2 * var(--px));
 }
 
-/* Disabled (ADR 014): flat wood 1 in an `edge-off` rim, its words dim; the reason is a line of its own. A button busy
+/* Disabled: the flat face, its words dim; the reason is a line of its own. A button busy
    with its own job is `aria-disabled` (it keeps the focus) and looks the same. */
 .switch:disabled,
 .action:disabled,
 .action[aria-disabled='true'] {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
@@ -168,7 +164,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The slider: the whole input is the tap box (≥ 44 px high); a sunken track, brass up to the value, a raised thumb. */
+/* The slider: the whole input is the tap box (≥ 44 px high); a track, filled up to the value, a thumb. */
 .range {
   grid-column: 1 / -1;
   width: 100%;
@@ -181,9 +177,8 @@
 
 .range::-webkit-slider-runnable-track {
   height: calc(6 * var(--px));
-  background: linear-gradient(to right, var(--ui-slider-fill) var(--fill, 0%), var(--ui-slider-track) var(--fill, 0%));
+  background: linear-gradient(to right, var(--ui-progress) var(--fill, 0%), var(--ui-track) var(--fill, 0%));
   border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
 }
 
 /* 12×20: (6 − 20) / 2 − the track's 1-px border = −8. */
@@ -191,23 +186,22 @@
   width: calc(12 * var(--px));
   height: calc(20 * var(--px));
   margin-top: calc(-8 * var(--px));
-  background: var(--ui-control-on);
+  background: var(--ui-on);
   border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
   border-radius: 0;
   appearance: none;
 }
 
 .range::-moz-range-track {
   height: calc(6 * var(--px));
-  background: linear-gradient(to right, var(--ui-slider-fill) var(--fill, 0%), var(--ui-slider-track) var(--fill, 0%));
+  background: linear-gradient(to right, var(--ui-progress) var(--fill, 0%), var(--ui-track) var(--fill, 0%));
   border: var(--px) solid var(--ui-edge);
 }
 
 .range::-moz-range-thumb {
   width: calc(12 * var(--px));
   height: calc(20 * var(--px));
-  background: var(--ui-control-on);
+  background: var(--ui-on);
   border: var(--px) solid var(--ui-edge);
   border-radius: 0;
 }
@@ -223,20 +217,18 @@
   flex: 1 1 auto;
 }
 
-/* The paste field: sunken like a card; a save is one long word of base64 — it breaks anywhere. */
+/* The paste field: a card's face; a save is one long word of base64 — it breaks anywhere. */
 .paste {
   box-sizing: border-box;
   width: 100%;
   min-height: calc(3 * var(--tap, 44px) / 2);
   padding: calc(3 * var(--px));
   font: inherit;
-  font-variant-ligatures: inherit;
-  word-spacing: inherit;
   line-height: 1.5;
   color: var(--ui-body);
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
   border-radius: 0;
   resize: none;
   word-break: break-all;
@@ -289,20 +281,21 @@
     inset calc(-2 * var(--px)) calc(-2 * var(--px)) 0 var(--ui-danger-lo);
 }
 
-/* A step that leads to it (the page's «Скинути прогрес», «Далі до скидання»): dark wood, crimson words. */
+/* A step that leads to it (the page's «Скинути прогрес», «Далі до скидання»): a card's face, crimson words. */
 .dangerSoft {
   color: var(--ui-danger-soft-text);
   background: var(--ui-card);
 }
 
-/* An irreversible step that gains (resettling, M5-15): the gold face of buy and claim (ADR 014). */
+/* An irreversible step that gains (resettling, M5-15): the gold face of buy and claim. */
 .gold {
   color: var(--ui-buy-text);
   background: var(--ui-buy);
-  border-color: var(--ui-edge);
   box-shadow:
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
-    inset 0 var(--px) 0 var(--ui-buy-hi);
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
 /* The reset's «export first» part: apart from the window's choices by a rule and a gap. */
@@ -314,15 +307,15 @@
   border-top: var(--px) solid var(--ui-rule);
 }
 
-/* The import's summary: a sunken card of «name — value» lines. */
+/* The import's summary: a card of «name — value» lines. */
 .summary {
   margin: 0;
   display: grid;
   gap: calc(4 * var(--px));
-  padding: calc(6 * var(--px));
+  padding: calc(9 * var(--px)) calc(10 * var(--px));
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
 }
 
 .summary > div {
@@ -347,7 +340,7 @@
   display: inline-block;
   margin-right: calc(3 * var(--px));
   padding: 0 calc(2 * var(--px));
-  color: var(--ui-plate-ink);
+  color: var(--ui-warn-ink);
   background: var(--ui-warn-plaque);
   border: var(--px) solid var(--ui-edge);
 }
@@ -372,7 +365,7 @@
   color: var(--ui-name);
 }
 
-/* The privacy-policy link (M8-17b) wears the action's raised look; it stays a link (`role=link`), its words centred. */
+/* The privacy-policy link (M8-17b) wears the action's look; it stays a link (`role=link`), its words centred. */
 a.action {
   display: flex;
   align-items: center;

@@ -3,21 +3,13 @@
 // so the mark and the time do not flicker with the wind and match what the offline return pays (online = offline).
 // `bestBuy` is the balance bot's own choice (tools/lib/balance/sim.ts calls it): the mark shows the play the balance
 // report measures. No new state: everything is derived.
-import { FARM, SICH } from '../content/economy.ts';
-import { SICH_BUILDINGS, type SichBuildingId } from '../content/sich.ts';
+import { FARM } from '../content/economy.ts';
 import { AFFORD } from '../content/hints.ts';
 import { landOf, type BuildingId } from '../content/lands.ts';
 import { Big } from './big.ts';
 import { offer, type BuyMode, type Offer } from './economy.ts';
 import { levelOf, withLevel } from './levels.ts';
-import {
-  collectModifiers,
-  costMultOf,
-  farmIncomeRate,
-  sichUnlocked,
-  steadyModifiers,
-  weatherTouches,
-} from './modifiers.ts';
+import { farmIncomeRate, steadyModifiers, weatherTouches } from './modifiers.ts';
 import type { GameState } from './state.ts';
 import { isWindLand } from './systems/village-mechanics/wind.ts';
 import { gloryRate } from './systems/army.ts';
@@ -150,51 +142,4 @@ export function shortfall(state: GameState, price: Big, currency: AffordCurrency
     affordApprox: approx,
     affordUnder: t !== null && t < AFFORD.roundSec,
   };
-}
-
-/** The lists with a nearest row: the farm (ducats) and the Sich buildings (glory). */
-export type ShortList = 'farm' | 'sich';
-
-/**
- * The one row of `list` that says «Бракує N · час» (Q8, M4-16a): the first in display order whose button is off for
- * the money alone — the farm's ducats, the Sich's glory — by the offers the row views make (`offer`, the same costMult);
- * null when none is. One pass with the modifiers folded at most once (a list reads it every tick; a row view per row
- * would fold them per row).
- */
-export function nearestShort(state: GameState, mode: BuyMode, list: 'farm'): BuildingId | null;
-export function nearestShort(state: GameState, mode: BuyMode, list: 'sich'): SichBuildingId | null;
-export function nearestShort(state: GameState, mode: BuyMode, list: ShortList): BuildingId | SichBuildingId | null {
-  const village = landOf(state.village.id);
-  if (list === 'farm') {
-    const mods = collectModifiers(state, state.time.lastSeen);
-    return (
-      village.buildings.find((b) => {
-        const o = offer(
-          b,
-          levelOf(state.village, b.id),
-          FARM.levelMax,
-          state.currencies.ducats,
-          village.scale,
-          mode,
-          costMultOf(mods, b.id),
-        );
-        return o.count > 0 && !o.affordable;
-      })?.id ?? null
-    );
-  }
-  return (
-    SICH_BUILDINGS.find((b) => {
-      if (b.unlock.kind === 'land' && village.number < b.unlock.land) return false;
-      const o = offer(
-        b,
-        state.village.sichLevels[b.id],
-        SICH.levelMax,
-        state.currencies.glory,
-        village.gloryScale,
-        mode,
-        1,
-      );
-      return o.count > 0 && !o.affordable && sichUnlocked(b, state);
-    })?.id ?? null
-  );
 }

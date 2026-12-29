@@ -3,7 +3,7 @@
 // section heading, no stamp) and the catch toward the Bloom's goal; then one line of water — now, and when it turns
 // within the longest тоня; then a step that opens no net (the flood: a net's own card says when it opens). Then one
 // card per net, as the raid squads' are:
-//   idle    «Сіть N · Вільна» + «Обрати тоню» (a raised wood control: a choice, nothing set yet); open, first what a
+//   idle    «Сіть N · Вільна» + «Обрати тоню» (a control: a choice, nothing set yet); open, first what a
 //           тоня is and the honest line (the catch and the ducats are fixed at the set from the water over the whole
 //           тоня, a flood that comes mid-тоня adds nothing), then the тоні with their time, the catch and the ducats a
 //           net set now would bring — «≈»: the preview is read at the store's clock and the set is the action's moment
@@ -12,7 +12,7 @@
 //   ready   one line as a free net's: «Сіть N · тоня», «Сіть повна», and a compact «Витягти»;
 //   closed  a net the step has not opened: «Відкриється з уловом N».
 // With both nets full, «Витягти все · N» in the head's line hauls them in one action (M5-21, the mirror of the raids'
-// «Забрати все · N»). «Поставити», «Витягти» and «Витягти все» are the compact wood control in a 1-px gold rim: several
+// «Забрати все · N»). «Поставити», «Витягти» and «Витягти все» are the compact control in a gold rim: several
 // can stand beside a quest's «Забрати», so never solid gold (ui.md, the owner's rule of M5-16).
 // The catch is fractional in the core (∫ water over the тоня): the UI rounds it — a net's to a tenth, the total down to
 // whole fish (a step never looks open before it is). Every number comes from the core's views (`netsView`,
@@ -41,7 +41,7 @@ import { sameView, useDispatchWith, useGame, useGameEvents } from '../hooks/useG
 import { useText, type Text } from '../hooks/useText.ts';
 import skin from '../skin.module.css';
 import { scrollerOf, scrollNearest } from '../scrollNearest.ts';
-import { FrameArt } from './FrameArt.tsx';
+import { Surface } from './Surface.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import raids from './Raids.module.css';
 import styles from './Nets.module.css';
@@ -218,7 +218,7 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
           </p>
         </div>
         {v.kind === 'idle' && (
-          // A choice, nothing set yet: a raised wood control (ADR 014), as the squads' «Обрати похід».
+          // A choice, nothing set yet: a control, as the squads' «Обрати похід».
           <button
             type="button"
             className={[raids.button, raids.second].join(' ')}
@@ -325,7 +325,7 @@ const Card = memo(function Card({ card, onOwnPress, lit, current }: CardProps) {
       aria-labelledby={titleId}
       aria-current={current ? 'true' : undefined}
     >
-      {v.kind === 'ready' ? <FrameArt id="card" key="card" /> : <FrameArt id="board" key="board" />}
+      <Surface kind="card" />
       {body}
     </li>
   );

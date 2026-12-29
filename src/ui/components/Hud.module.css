@@ -1,8 +1,7 @@
-/* Top HUD (SPEC §6.1 «Оболонка M4.5», plan UI-08): the oak `frame` (a border with the «зубці» lip, ADR 014) over a
-   plank `panel` board that stops above the teeth, so the sky shows between them. Fixed height: 96 logical px under
-   the safe area — the M4 HUD's at normal text (Q18; `FRAMING.windowTop` and the world's framing stay); at larger text
-   at least 96 (below). Inside: the
-   frame's 3-px top and 4-px sides, then the two rows; the рушник hangs over the lower lintel at the middle. */
+/* Top HUD (SPEC §6.1, ADR 029): plates over the sky, no board. Fixed height: 96 logical px under the safe area at
+   normal text (Q18; `FRAMING.windowTop` and the world's framing hang on it): 4 + a 44-px row, then 5 + a 30-px row +
+   13 of open sky (the full sheet's handle reaches there). The rows own the height as two
+   tap bands of 48. */
 .hud {
   position: absolute;
   top: 0;
@@ -13,90 +12,62 @@
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
-  isolation: isolate;
   color: var(--ui-body);
+  /* The sky between the plates belongs to the world. */
+  pointer-events: none;
 }
 
-/* Larger text (UI-15, plan §5): at least 96, taller only when its content needs it — a rate chip's wrapped «/с» in row 1
-   and a stacked half in row 2 at once (109.6 px of content at 360). `--hud-h` follows (the HUD measures itself), so the
-   full sheet and the tier banner stand under it; normal text stays a fixed 96 (the world's framing hangs on it). */
+.hud button {
+  pointer-events: auto;
+}
+
+/* Larger text (UI-15): at least 96, taller only when its content needs it — a wrapped «/с» in row 1, a stacked half in
+   row 2. `--hud-h` follows (the HUD measures itself). */
 :global([data-text='large']) .hud {
   height: auto;
   min-height: calc(env(safe-area-inset-top) + 96 * var(--px));
 }
 
-/* The full sheet meets the HUD (UI-08 review): the row behind the teeth is the lip's ink — a shadow, never the sky
-   between the HUD and the beam. Under every layer of the HUD. */
-.hud:has(~ section[data-state='full'])::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(2 * var(--px));
-  z-index: -3;
-  background: var(--ui-edge);
-}
-
-/* The planks under the frame (their own layer, under the frame's): the fallback colour until the PNG is in. */
-.board {
-  position: absolute;
-  inset: 0 0 calc(2 * var(--px)) 0;
-  isolation: isolate;
-  z-index: -2;
-  background: var(--ui-panel);
-  pointer-events: none;
-}
-
-/* The rows own the HUD's whole height as two tap bands (UI-09 review): row 1 from the HUD's top into the 9-px gap,
-   row 2 from there to the HUD's lower edge. They take the old paddings (6 top, 7 sides, 11 bottom) and the gap — 2.5
-   to row 1, 6.5 to row 2, not 4.5/4.5: at the midpoint row 2's band was 42.3 px at 390 (row 1's content is 32.3 tall),
-   2 px up it is a full 44 — and grow alike: the free height splits as `justify-content: center` split it, and the
-   gap's split moves no content. Each clips what overhangs it: its controls' tap boxes reach far and stop at the band. */
+/* Each band clips what overhangs it: its controls' tap boxes reach far and stop at the band, so no two meet. */
 .row1,
 .row2 {
   position: relative;
-  flex: 1 1 auto;
   overflow: clip;
-  padding-left: calc(env(safe-area-inset-left) + 7 * var(--px));
-  padding-right: calc(env(safe-area-inset-right) + 7 * var(--px));
+  padding-left: calc(env(safe-area-inset-left) + 8 * var(--px));
+  padding-right: calc(env(safe-area-inset-right) + 8 * var(--px));
 }
 
-/* Row 1: ducats, glory (next to the gear), the gear. The middle stays free (the full sheet's handle reaches here). One
-   grid line at the band's bottom: ducats take the rest of the row, glory its own width, the gear its box; short of
-   room (worst-case rates at larger text) a block narrows to its amount and its rate's «/с» wraps inside the chip
-   (UI-15 — never dropped). */
+/* Row 1: ducats, glory, the gear. Ducats take the rest of the row; short of room (worst-case rates at larger text) a
+   plate narrows to its amount and its rate's «/с» wraps under the number (UI-15 — never dropped). */
 .row1 {
+  flex: none;
   display: grid;
-  grid-template-columns: minmax(min-content, 1fr) minmax(min-content, max-content) auto;
-  align-content: end;
-  align-items: start;
-  column-gap: calc(8 * var(--px));
-  padding-top: calc(6 * var(--px));
-  padding-bottom: calc(2.5 * var(--px));
-}
-
-/* Its focus ring hugs the chip: 2.5 px is all row 1 keeps under it. */
-.currency .rate:focus-visible {
-  outline-offset: 0;
+  grid-template-columns: minmax(min-content, 1.25fr) minmax(min-content, 1fr) auto;
+  column-gap: calc(6 * var(--px));
+  padding-top: calc(4 * var(--px));
 }
 
 .currency {
   position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  min-height: calc(44 * var(--px));
   margin: 0;
   display: flex;
-  align-items: flex-start;
-  gap: calc(3 * var(--px));
+  align-items: center;
+  gap: calc(6 * var(--px));
+  padding: calc(2 * var(--px)) calc(8 * var(--px));
 }
 
 .figures {
   display: grid;
   justify-items: start;
-  gap: calc(3 * var(--px));
+  gap: calc(2 * var(--px));
 }
 
 .amount {
   font-size: var(--font-m);
+  font-weight: 700;
   line-height: 1;
   color: var(--ui-name);
   white-space: nowrap;
@@ -108,8 +79,11 @@
   font-size: var(--font-m-n, var(--font-m));
 }
 
-/* The income opens its sources (M4-14): the chip keeps the line's height; the currency block's width is its tap box,
-   row 1's band its height. */
+:global([data-text='large']) .figures {
+  gap: 0;
+}
+
+/* The income opens its sources (M4-14): the plate's width is its tap box, row 1's band its height. */
 .rate {
   composes: tapNumber from '../skin.module.css';
   font-size: var(--font-s);
@@ -119,9 +93,9 @@
   white-space: nowrap;
 }
 
-/* Row 1 too short for both chips on one line each (larger text, `data-wrap` from `hudFit.ts`): the plain line
-   steps out of the flow, hidden but still laid out on one line (`hudFit.ts` measures it), and its twin draws the
-   number and «/с» as two atomic boxes — the break between them is the chip's only one, «/с» drops whole. */
+/* Row 1 too short for both rates on one line each (`data-wrap` from `hudFit.ts`): the plain line steps out of the flow,
+   hidden but still laid out on one line (`hudFit.ts` measures it), and its twin draws the number and «/с» as two atomic
+   boxes — the break between them is the only one, «/с» drops whole. */
 .wrapped {
   display: none;
 }
@@ -149,8 +123,8 @@
   display: inline-block;
 }
 
-/* Up and down past the band: the row clips it (no transform — the box is the band, not a 44-px strip). Scoped by the
-   block so it outranks `tapNumber`'s own ::after, which loads later. */
+/* Up and down past the band: the row clips it. Scoped by the block so it outranks `tapNumber`'s own ::after, which
+   loads later. */
 .currency .rate::after {
   top: calc(-1 * var(--hud-h, 120px));
   bottom: calc(-1 * var(--hud-h, 120px));
@@ -158,94 +132,80 @@
   transform: none;
 }
 
-/* The gear (→ «Ще» › Налаштування): a raised `control` around its 16-px icon; the tap box is ≥ 44 px around it. */
+/* The gear (→ «Ще» › Налаштування): a square plate; its tap box runs to the screen's edge and the band's. */
 .gear {
   position: relative;
   isolation: isolate;
-  flex: none;
-  align-self: center;
   display: grid;
   place-items: center;
-  width: calc(22 * var(--px));
-  height: calc(22 * var(--px));
+  width: var(--tap, 44px);
   padding: 0;
   border: none;
-  background: var(--ui-control);
+  background: none;
   cursor: pointer;
-  touch-action: manipulation;
 }
 
-/* Its tap box: from the middle of the 8-px gap to its left to the screen's edge, row 1's band in height (the row clips
-   both). Narrower than a tap target (33 logical px: 4 + 22 + 7) — the glory block's box owns the rest of the gap. */
 .gear::after {
   content: '';
   position: absolute;
-  left: calc(-4 * var(--px));
-  right: calc(-1 * var(--hud-h, 120px));
-  top: calc(-1 * var(--hud-h, 120px));
-  bottom: calc(-1 * var(--hud-h, 120px));
+  inset: calc(-1 * var(--hud-h, 120px)) calc(-1 * var(--hud-h, 120px)) calc(-1 * var(--hud-h, 120px)) 0;
 }
 
-.gear:active {
+.gear:active,
+.statButton:active {
   transform: translateY(var(--press-y));
 }
 
-.gear:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
-}
-
-/* Row 2: kharch with the cossacks | the wind over the рушник | defence and power. Its one grid row sits at the band's
-   top; the band reaches the HUD's lower edge. */
+/* Row 2: kharch with the cossacks | the wind | defence and power, up to the HUD's lower edge. */
 .row2 {
-  display: grid;
-  /* `minmax(0, …)`: a side never widens past its half (over the wind's middle) — what one line cannot hold stacks. */
-  grid-template-columns: minmax(0, 1fr) var(--tap, 44px) minmax(0, 1fr);
-  align-content: start;
-  align-items: center;
-  padding-top: calc(6.5 * var(--px));
-  padding-bottom: calc(11 * var(--px));
-  font-size: var(--font-s);
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-start;
+  column-gap: calc(5 * var(--px));
+  padding-top: calc(5 * var(--px));
   line-height: 1;
-  color: var(--ui-body);
 }
 
+/* A side never widens past its half — what one line cannot hold stacks. */
 .side {
+  flex: 1 1 0;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
-  gap: calc(4 * var(--px));
+  gap: calc(5 * var(--px));
 }
 
-/* A stat fills its share of the side (its tap box is that share), its content centred in it. */
+/* A stat fills its share of the side: the plate and its tap box are that share. */
 .stat {
-  position: relative;
   flex: 1 1 0;
-  display: flex;
-  justify-content: center;
   min-width: max-content;
 }
 
-/* The button carries no surface of its own: its numbers are the raised faces. */
 .statButton {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(30 * var(--px));
   display: flex;
   align-items: center;
-  gap: calc(4 * var(--px));
+  justify-content: center;
+  gap: calc(8 * var(--px));
   margin: 0;
-  padding: 0;
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
   font: inherit;
+  font-weight: 600;
   line-height: inherit;
-  word-spacing: inherit;
   color: inherit;
   background: none;
   border: none;
   cursor: pointer;
-  touch-action: manipulation;
   white-space: nowrap;
 }
 
-/* The tap box: the stat's width, row 2's band in height (the row clips it). */
+/* The tap box: the plate's width, row 2's band in height (the row clips it). */
 .statButton::after {
   content: '';
   position: absolute;
@@ -255,34 +215,29 @@
   bottom: calc(-1 * var(--hud-h, 120px));
 }
 
+.gear:focus-visible,
 .statButton:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline-offset: calc(-5 * var(--px));
 }
 
-/* A side that one line does not hold (UI-15, `data-stack` from `hudFit.ts`): its items one over the other,
-   2 px apart — kharch over the Cossacks inside their one button, defence over power as two buttons. Two 16-px lines
-   fit the band at both text sizes (with a wrapped «/с» in row 1 too, the HUD grows at larger text). The two buttons
-   split the band at the middle of the gap: the upper one's tap box runs up to the band's top, the lower one's down to
-   the HUD's edge. */
+/* A side that one line does not hold (UI-15, `data-stack` from `hudFit.ts`): its items one over the other — kharch over
+   the Cossacks inside their one plate, defence over power as two plates. The two buttons split the band at the middle
+   of the gap: the upper one's tap box runs up to the band's top, the lower one's down to the HUD's edge. */
 .side[data-stack] {
   flex-direction: column;
-  align-items: stretch;
   row-gap: calc(2 * var(--px));
-}
-
-/* `row-gap` only: `hudFit.ts` measures the one-line width with the column gaps, which stay as they were. The items stand
-   on one icon column under row 1's icon on that side (`--stack-at` from `hudFit.ts`); the tap box stays the whole slot
-   (the `.stat`'s). */
-.side[data-stack] .stat {
-  justify-content: flex-start;
+  /* Centred on the band, so each button gets half of it (24, the floor); larger text grows the band, not past it. */
+  margin-top: calc(-2 * var(--px));
+  padding-bottom: calc(3 * var(--px));
 }
 
 .side[data-stack] .statButton {
+  min-height: calc(20 * var(--px));
+  padding-block: calc(2 * var(--px));
   flex-direction: column;
   align-items: flex-start;
   row-gap: calc(2 * var(--px));
-  margin-left: var(--stack-at, 0);
 }
 
 .side[data-stack] .stat:first-child:not(:last-child) .statButton::after {
@@ -297,55 +252,28 @@
 .part {
   display: flex;
   align-items: center;
-  gap: calc(3 * var(--px));
+  gap: calc(4 * var(--px));
 }
 
-/* A number of a row-2 button: the raised chip face of `tapNumber` (its own tap box is the button's). */
 .face {
-  margin: calc(-1 * var(--px)) calc(-1 * var(--px));
-  padding: var(--px) calc(2 * var(--px));
-  background: var(--ui-control);
-  box-shadow: var(--ui-raised);
+  color: var(--ui-name);
 }
 
-/* A shortage the player must act on (M5-21 #2: an army carried over a limit of 0): `short` crimson passes AA only on
-   wood 0 (theme.ts), so the face sinks to a card — the icon beside it and the button's name say «бракує» too. */
+/* A shortage the player must act on (M5-21 #2: an army carried over a limit of 0): «0!» — the mark and the button's
+   name say it too, never the colour alone. */
 .face[data-short] {
   color: var(--ui-short);
-  background: var(--ui-card);
-  box-shadow: var(--ui-sunken);
-}
-
-.statButton:active .face {
-  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
 }
 
 .wind {
   position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(30 * var(--px));
+  height: calc(30 * var(--px));
   margin: 0;
-  display: flex;
-  justify-content: center;
-}
-
-/* The рушник (ADR 014, place 3 of 3; `Rushnyk place="hud"`): its strip over the lower lintel, centred on whole
-   logical px (its width `--rw` is even). `.hud` first: the strip's own module may load after this one. */
-.hud .rushnyk {
-  position: absolute;
-  bottom: 0;
-  left: calc(50% - var(--rw) / 2 * var(--px));
-}
-
-/* It drapes over the lintel: its hem row turns into a fringe of alternating linen and crimson threads, 1–2 px below
-   the lip (the crimson ones the longer), from the strip's left edge (art-director UI-08). It rides the strip's FrameArt
-   layer (`Rushnyk fringe`): every length here is image px (1 css px, scaled and snapped with the strip — UI-17: in
-   `--px` it sat 1–2 device px left of the strip with a blended rim at 412@3.5); its left/right come from the caps. */
-.fringe {
-  position: absolute;
-  top: calc(100% - 1px);
-  height: 3px;
-  background:
-    repeating-linear-gradient(90deg, var(--ui-linen) 0 1px, var(--ui-stitch) 1px 2px) top / 100% 2px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 1px, var(--ui-stitch) 1px 2px) bottom / 100% 1px no-repeat;
 }
 
 /* The full value in the same format for screen readers (the rolling one on screen is aria-hidden, plan M2-26). */

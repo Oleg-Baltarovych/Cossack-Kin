@@ -282,11 +282,10 @@ describe('culture tree (M4-13)', () => {
     expect(fact.closest('[aria-expanded]')).toBeNull();
   });
 
-  it('the buy-amount chip stands in the «Герої» block on this tab, not above the tree (UI-10: one chip, no row)', async () => {
+  it('the buy amount stands in the «Герої» block on this tab, not above the tree (one picker)', async () => {
     const panel = await openCulture(createStore(culture()));
     const heroes = within(panel).getByRole('region', { name: 'Герої' });
-    const chip = /^Скільки купувати: /;
-    expect(within(heroes).getByRole('button', { name: chip })).toBeDefined();
-    expect(within(panel).getAllByRole('button', { name: chip })).toHaveLength(1);
+    expect(within(heroes).getByRole('radiogroup', { name: 'Скільки купувати' })).toBeDefined();
+    expect(within(panel).getAllByRole('radiogroup')).toHaveLength(1);
   });
 });

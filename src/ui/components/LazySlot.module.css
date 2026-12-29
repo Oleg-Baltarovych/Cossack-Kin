@@ -6,7 +6,7 @@
 }
 
 .loading {
-  padding: calc(5 * var(--px)) calc(6 * var(--px));
+  padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(10 * var(--px));
   color: var(--ui-desc);
 }
 
@@ -21,43 +21,49 @@
   border: var(--px) solid var(--ui-edge);
 }
 
-/* A retry buys nothing: a raised wood control (ADR 014 — gold is only buy or claim now). */
+/* A retry buys nothing: a control (gold is only buy or claim now). */
 .retry {
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(8 * var(--px));
   font: inherit;
-  word-spacing: inherit;
   color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 .retry:active {
   transform: translateY(var(--press-y));
-  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
+  box-shadow: inset 0 calc(2 * var(--px)) 0 var(--ui-control-lo);
 }
 
 .retry:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
-/* A window's way out while its chunk loads or after it failed (M4-14 review): a raised control, never gold. */
+/* A window's way out while its chunk loads or after it failed (M4-14 review): a control, never gold. */
 .close {
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(8 * var(--px));
   font: inherit;
-  word-spacing: inherit;
   color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 .close:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }

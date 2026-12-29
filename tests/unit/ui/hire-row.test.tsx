@@ -71,10 +71,9 @@ describe('hire row (M2-14)', () => {
     pickMode(document.body, '×25');
     expect(hireView(store.getState(), 25).blocked).toBe('ducats');
     expect(hireButton(panel).disabled).toBe(true);
-    // The list's one ducat row says how much is missing (UI-10), crimson after the ducat icon.
+    // The reason for readers; on screen the button itself waits.
     const note = document.getElementById(hireButton(panel).getAttribute('aria-describedby') ?? '');
-    expect(note?.textContent).toMatch(/^Бракує \d/u);
-    expect(note?.querySelector('[data-icon="ducat"]')).not.toBeNull();
+    expect(note?.textContent).toBe('Бракує дукатів');
   });
 
   it('at the food limit the button is off, says why, and shows no price', () => {

@@ -21,11 +21,11 @@ const t = (key: string): string => text(START.lang, key);
 
 // The confirmation windows' look (keep in step with SettingsPage.module.css `.choices`, `.danger`, `.dangerSoft`, which
 // point back here) as CSSOM styles over the
-// start sheet's raised `lead` control: an own CSS module or the settings sheet would cost the start its chunk names
+// start sheet's `lead` control: an own CSS module or the settings sheet would cost the start its chunk names
 // (ui.md, `__vite__mapDeps`). «Скасувати» first, the dangerous button last and 4 px apart.
 const CHOICES: CSSProperties = { flex: 'none', display: 'flex', flexDirection: 'column', gap: 'calc(4 * var(--px))' };
 const LAST: CSSProperties = { marginTop: 'calc(4 * var(--px))' };
-/** A step that leads to the destructive one: dark wood, crimson words. */
+/** A step that leads to the destructive one: a card's face, crimson words. */
 const LEADS_ON: CSSProperties = { ...LAST, color: 'var(--ui-danger-soft-text)', background: 'var(--ui-card)' };
 /** The final destructive step: filled crimson, lit top-left, shaded bottom-right, cream words. */
 const DANGER: CSSProperties = {

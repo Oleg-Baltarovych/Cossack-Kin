@@ -87,9 +87,14 @@ test.describe('M2-13 bottom sheet', () => {
     await settled(page, 'collapsed');
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('tabpanel')).toBeHidden();
-    // Collapsed = the tab bar only.
-    const box = await sheetState(page).boundingBox();
-    expect(box?.height ?? 0).toBeLessThanOrEqual(60);
+    // Collapsed = the grip and the tab bar, nothing of the list between them.
+    const heights = await sheetState(page).evaluate((s) => ({
+      sheet: s.getBoundingClientRect().height,
+      tabs: s.querySelector('[role="tablist"]')?.parentElement?.getBoundingClientRect().height ?? 0,
+      px: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),
+    }));
+    expect(heights.tabs).toBeGreaterThan(0);
+    expect(heights.sheet).toBeLessThanOrEqual(heights.tabs + 18 * heights.px + 1);
     await toggle(page).click();
     await settled(page, 'half');
   });

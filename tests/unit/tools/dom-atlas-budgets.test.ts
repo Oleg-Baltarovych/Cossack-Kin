@@ -2,7 +2,7 @@
 // sheet the game ships — the PNG `meta.size`, power-of-two sides for every DOM-only sheet since UI-09 (`DOM_ATLASES`) —
 // plus the exact area the shelf packer fills inside it, so any new frame or bigger icon turns this red and must be
 // accepted here on purpose. AC 7's «`nav` ≤ 160×40» was superseded by the UI-07 deviation (113×56 packed: the shared
-// shelf packer cannot give 160×40) and UI-09's (every DOM sheet a power-of-two PNG: 128×64). Sizes come from the
+// shelf packer cannot give 160×40) and UI-09's (every DOM sheet a power-of-two PNG). Sizes come from the
 // generators' own output (buildAtlases), never from `public/atlases/` (CI runs the tests before `pnpm sprites`).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -21,8 +21,8 @@ interface Size {
 const ACCEPTED: Readonly<Record<'ui' | 'nav', { readonly png: Size; readonly packed: Size }>> = {
   // Unchanged by M4.5 (Q5: new icons went to `nav`); the PNG is 128×64 since UI-09's power-of-two rule.
   ui: { png: { w: 128, h: 64 }, packed: { w: 113, h: 37 } },
-  // UI-07: 8 icons + dim twins, UI-09: `power` — 14 frames.
-  nav: { png: { w: 128, h: 64 }, packed: { w: 113, h: 56 } },
+  // UI-07: 8 icons, UI-09: `power` — 9 frames (the dim twins went with ADR 029).
+  nav: { png: { w: 64, h: 64 }, packed: { w: 56, h: 56 } },
 };
 
 /** The built sheet's PNG size and the bounding box of its frames. */

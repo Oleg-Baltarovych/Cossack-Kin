@@ -139,7 +139,7 @@ test.describe('UI-09 HUD chips', () => {
           const h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
           if (w > 0.5 && h > 0.5) problems.push(`${p.name} meets ${q.name} (${w.toFixed(1)}×${h.toFixed(1)})`);
         }
-      // Every box is a tap target tall (row 1: 52 logical px, row 2: 44 — the gear is narrower, ui.md).
+      // Every box is a tap target tall (both bands: 48 logical px — the gear is narrower, ui.md).
       for (const b of boxes)
         if (b.bottom - b.top < tap - 0.5) problems.push(`${b.name} only ${(b.bottom - b.top).toFixed(1)} px tall`);
       return { problems, boxes: boxes.map((b) => b.name) };

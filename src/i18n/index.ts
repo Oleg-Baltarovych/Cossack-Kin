@@ -298,7 +298,7 @@ export function formatBig(value: Big, lang: Lang, format: NumberFormat): string 
   return `${mantissa(m2, decimal)}e${String(e)}`;
 }
 
-/** Most characters a button price may take: icon + this many Press Start 2P glyphs fit a 360-px row (plan M2-14). */
+/** Most characters a button price may take: icon + this many glyphs fit a 360-px row (plan M2-14). */
 export const PRICE_MAX_CHARS = 8;
 
 /**

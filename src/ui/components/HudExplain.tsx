@@ -19,7 +19,7 @@ export interface HudExplainProps {
   readonly onTab?: ((tab: TabZone) => void) | undefined;
 }
 
-/** The way on: a raised wood control (it leads, nothing is bought — never gold). */
+/** The way on: a control (it leads, nothing is bought — never gold). */
 function Go({
   tab,
   label,

@@ -1,13 +1,8 @@
-/* «Ще › Про гру» (UI-11 art review): a document on `parchment` (ADR 014; the raid map's recipe), inset 4 px from the
-   sheet's edges under the plaque head, top-anchored: the parchment ends after its last line. Ink on parchment
-   (thatch 6): names `parch-ink` (ink 0, 15.2:1), lines `parch-soft` (ink 1, 13.9:1), section heads `parch-head`
-   (crimson 3, 5.1:1) with the section's рушник — measured in theme.test. */
+/* «Ще › Про гру»: a document page (`doc` Surface), inset from the sheet's edges; it ends after its last line. */
 .page {
   padding: calc(4 * var(--px));
 }
 
-/* FrameArt host: positioned, isolated, no border; the parchment's tone until the PNG is in. Text stays clear of the
-   8-px worn corners. */
 .about {
   position: relative;
   isolation: isolate;
@@ -16,10 +11,7 @@
   padding: calc(10 * var(--px));
   line-height: 1.5;
   overflow-wrap: anywhere;
-  color: var(--ui-parch-ink);
-  background: var(--ui-parchment);
-  /* Under the words alone: the piece's corners are worn through to the wood. */
-  background-clip: content-box;
+  color: var(--ui-doc-text);
 }
 
 .about p {
@@ -31,20 +23,19 @@
   gap: calc(3 * var(--px));
 }
 
-/* `.about` first: the skin's section heading (ochre) loads after this module. */
+/* `.about` first: the skin's section heading loads after this module. */
 .about .title {
   margin: 0 0 calc(3 * var(--px));
-  font-size: inherit;
-  font-weight: normal;
-  color: var(--ui-parch-head);
+  color: var(--ui-doc-head);
 }
 
 .name {
-  color: var(--ui-parch-ink);
+  font-weight: 700;
+  color: var(--ui-doc-text);
 }
 
 .soft {
-  color: var(--ui-parch-soft);
+  color: var(--ui-doc-soft);
 }
 
 .list {

@@ -58,7 +58,7 @@ const net: SpriteGenerator = {
       if (state === 'catch') {
         // The float by the middle stake catches the light (M5-21 Б3, art-director M5-17 and Б3 review): a 2×2 gold
         // block (gold 4, the palette's nearest to #f2c84b) with a gold 5 highlight top-left (nearest to #fff4c0 in the
-        // gold ramp) — the one mark of a full net that reads at a glance (gold = take, ADR 014). Still, no pulse.
+        // gold ramp) — the one mark of a full net that reads at a glance (gold = take, ADR 029). Still, no pulse.
         const floats: number[] = [];
         for (let x = x0; x <= x1; x++) if ((x - x0) % 5 === 2 && ropeAt(x) <= wl - 9) floats.push(x);
         const mid = STAKES[1]?.[0] ?? 19;

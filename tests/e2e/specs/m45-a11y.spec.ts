@@ -4,7 +4,7 @@
 // no draw call and no particle to the world. Contrast on the new surfaces is measured in tests/unit/ui/theme.test.ts.
 import type { Locator, Page } from '@playwright/test';
 import { PARTICLE_BUDGET, MAX_DRAW_CALLS } from '../helpers/budgets.ts';
-import { MODE_CHIP } from '../helpers/mode.ts';
+import { modePicker } from '../helpers/mode.ts';
 import { moreBack, openMorePage } from '../helpers/more.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady, readStats } from '../helpers/world.ts';
@@ -95,43 +95,54 @@ test.describe('UI-16 focus ring (AC 6)', () => {
   test.skip(({ viewport }) => viewport?.width !== 390, 'runs on the 390×844 project only');
 
   /** What a keyboard-focused element wears: outline style/width/colour (on `::before` for the sheet's handle). */
-  async function ring(page: Page, target: Locator, pseudo: '::before' | null = null) {
+  async function ring(page: Page, target: Locator, pseudo: '::before' | null, role: string) {
     // A key press first: script focus after a tap does not match :focus-visible, after a key it does.
     await page.keyboard.press('Shift');
     await target.focus();
-    return target.evaluate((e, p) => {
-      const css = getComputedStyle(e, p);
-      const probe = document.createElement('span');
-      probe.style.color = 'var(--ui-focus)';
-      document.body.append(probe);
-      const focus = getComputedStyle(probe).color;
-      probe.remove();
-      const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
-      return {
-        style: css.outlineStyle,
-        width: parseFloat(css.outlineWidth),
-        px,
-        colour: css.outlineColor,
-        focus,
-      };
-    }, pseudo);
+    return target.evaluate(
+      (e, [p, name]) => {
+        const css = getComputedStyle(e, p);
+        const probe = document.createElement('span');
+        probe.style.color = `var(--ui-${name})`;
+        document.body.append(probe);
+        const focus = getComputedStyle(probe).color;
+        probe.remove();
+        const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
+        return {
+          style: css.outlineStyle,
+          width: parseFloat(css.outlineWidth),
+          px,
+          colour: css.outlineColor,
+          focus,
+        };
+      },
+      [pseudo, role] as const,
+    );
   }
 
-  const expectRing = async (page: Page, name: string, target: Locator, pseudo: '::before' | null = null) => {
-    const r = await ring(page, target, pseudo);
+  const expectRing = async (
+    page: Page,
+    name: string,
+    target: Locator,
+    pseudo: '::before' | null = null,
+    role = 'focus',
+  ) => {
+    const r = await ring(page, target, pseudo, role);
     expect(r.style, `${name}: outline style`).toBe('solid');
-    // 2 logical px, as every ring of the skin (ADR 014 role `focus`).
+    // 2 logical px, as every ring of the skin (role `focus`).
     expect(r.width, `${name}: outline width`).toBeGreaterThanOrEqual(2 * r.px - 0.01);
-    expect(r.colour, `${name}: outline colour = --ui-focus`).toBe(r.focus);
+    expect(r.colour, `${name}: outline colour = --ui-${role}`).toBe(r.focus);
   };
 
   test('shell controls: the gear, a tab, a HUD chip, the picker, the handle', async ({ page }) => {
     await gotoReady(page, PRESET);
     await page.getByRole('tab', { name: 'Хутір' }).click();
     await expectRing(page, 'gear', page.locator('header').getByRole('button', { name: 'Налаштування' }));
-    await expectRing(page, 'tab', page.getByRole('tab', { name: 'Січ' }));
+    // On the blue bar the navy ring would vanish: the tabs wear the bar's own light one.
+    await expectRing(page, 'tab', page.getByRole('tab', { name: 'Січ' }), null, 'nav-text');
     await expectRing(page, 'HUD chip', page.locator('header button[data-chip]').first());
-    await expectRing(page, 'mode picker', page.getByRole('button', { name: MODE_CHIP }));
+    // The chosen segment is blue: its ring, inside it, is in its words' colour.
+    await expectRing(page, 'mode picker', modePicker(page).getByRole('radio', { checked: true }), null, 'on-text');
     await expectRing(page, 'handle', page.getByRole('button', { name: 'Шторка' }), '::before');
   });
 

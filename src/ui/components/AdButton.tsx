@@ -1,4 +1,4 @@
-// A rewarded placement's button (plan M8-08; SPEC §4.3; ADR 014): «▶ ×2» on the host's wood control while an ad can
+// A rewarded placement's button (plan M8-08; SPEC §4.3): «▶ ×2» on the host's control while an ad can
 // show; with «Без реклами» its instant words («Забрати ×2») and no «▶», gold where the host says so; capped or cooling
 // it stays, off (flat disabled), with the reason beside it in words — never by colour alone; the countdown runs on the
 // store's clock. Hidden (nothing rendered) when the placement offers nothing. After a failed show the line says «Реклама
@@ -7,7 +7,7 @@
 // `AdPlaces` — the two placements whose hosts are start code (SPEC §4.3, §3.8): the return window's «▶ ×2» and the
 // fair building's row («Ярмарковий день»). This module is their lazy chunk (`AD_PLACES`, ui/adsHost.ts — one file with
 // the button: one name in the start's dependency map); each renders nothing without ads or «Без реклами».
-//   return  «▶ ×2» beside «Забрати» (a wood control; the claim stays gold); with «Без реклами» one gold «Забрати ×2»
+//   return  «▶ ×2» beside «Забрати» (a control; the claim stays gold); with «Без реклами» one gold «Забрати ×2»
 //           in its place (`onInstant` hides the plain one; Esc / «Назад» stays «Забрати» ×1).
 //   fair    the time the fair still runs (from `boosts.fairUntil`, never only from `FairEnded`) and «▶ +30 хвилин».
 //

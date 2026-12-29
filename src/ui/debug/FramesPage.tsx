@@ -1,5 +1,5 @@
 // `?frames` (dev/test only, plan UI-06): every `ui-frame` nine-slice at four box sizes, for the seam check and the
-// art review (frames.spec). The border-only `frame` is shown over a `panel`, as the UI will use it. main.tsx renders it instead of the game behind `__CK_DEBUG__` as a lazy chunk, so
+// art review (frames.spec). main.tsx renders it instead of the game behind `__CK_DEBUG__` as a lazy chunk, so
 // it never reaches the start scripts or production. `body[data-ready="1"]` once the PNGs and the font are in.
 import { useEffect } from 'react';
 import { ATLAS_DIR } from '../atlasSource.ts';
@@ -56,7 +56,6 @@ export function FramesPage() {
                 data-box={`${id}-${String(w)}x${String(h)}`}
                 style={{ width: `calc(${String(w)} * var(--px))`, height: `calc(${String(h)} * var(--px))` }}
               >
-                {id === 'frame' && <FrameArt id="panel" />}
                 <FrameArt id={id} />
               </div>
             ))}

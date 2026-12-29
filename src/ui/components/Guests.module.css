@@ -22,7 +22,6 @@
 }
 
 .chip {
-  /* A FrameArt host; an even width (the piece repeats along x, `repeatFits`). */
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
@@ -31,9 +30,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  background: var(--ui-frame);
-  /* An ink line round it, or the wood melts into a dusk sky. */
-  box-shadow: 0 0 0 var(--px) var(--ui-edge-off);
   color: var(--ui-title);
   font-size: var(--font-s);
   line-height: 1.25;
@@ -173,7 +169,7 @@
   margin-right: calc(6 * var(--px));
   /* Stepped, in whole logical px: a cloth of three rows of px off its pole. */
   background:
-    linear-gradient(var(--ui-control-on), var(--ui-control-on)) 0 0 / var(--px) 100% no-repeat,
+    linear-gradient(var(--ui-edge), var(--ui-edge)) 0 0 / var(--px) 100% no-repeat,
     linear-gradient(var(--ui-select), var(--ui-select)) var(--px) 0 / calc(2 * var(--px)) calc(5 * var(--px)) no-repeat,
     linear-gradient(var(--ui-pennant), var(--ui-pennant)) calc(3 * var(--px)) 0 / calc(3 * var(--px))
       calc(4 * var(--px)) no-repeat,

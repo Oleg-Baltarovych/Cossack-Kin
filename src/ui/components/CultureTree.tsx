@@ -277,7 +277,7 @@ function NodeCard({
   readonly b: CultureBranchView;
   readonly onClose: () => void;
   readonly onRefocus: () => void;
-  /** Over a half sheet the card stands over the world: a window's frame over planks (UI-14 art review). */
+  /** Over a half sheet the card stands over the world: in a window's face (UI-14 art review). */
   readonly overWorld: boolean;
 }) {
   const text = useText();

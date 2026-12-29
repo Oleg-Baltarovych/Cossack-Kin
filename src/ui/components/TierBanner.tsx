@@ -3,7 +3,6 @@
 // decoration: a polite live region (role=status) that is always in the page, so screen readers hear each new tier; it
 // never takes taps (the world and the panel stay usable under it). It clears when its CSS animation ends — the
 // reduced-motion variant included (`html[data-motion=reduced]`: the player's «менше руху» or the system, ui/motion.ts).
-// The banner is a nailed `plaque` (UI-13, ADR 014) of one fixed even width (256) — the plaque repeats along x.
 import { useCallback, useState, type CSSProperties } from 'react';
 import { TIER_CELEBRATION_MS } from '../../content/juice.ts';
 import type { GameEvent } from '../../core/events.ts';
@@ -12,7 +11,7 @@ import type { GameState } from '../../core/state.ts';
 import { romanTier } from '../../i18n/index.ts';
 import { useGameEvent } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
-import { FrameArt } from './FrameArt.tsx';
+import { Surface } from './Surface.tsx';
 import styles from './TierBanner.module.css';
 
 interface Shown extends TierBannerView {
@@ -47,7 +46,7 @@ export function TierBanner() {
             setShown((prev) => (prev?.id === shown.id ? null : prev));
           }}
         >
-          <FrameArt id="plaque" />
+          <Surface kind="plate" />
           {t('ui.tier.reached', { name: t(shown.nameKey), tier: romanTier(shown.tier) })}
         </p>
       )}

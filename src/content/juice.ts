@@ -11,17 +11,17 @@ export const HAPTICS = {
 } as const;
 
 /**
- * The bottom sheet (plan M2-13, SPEC §6.1): three heights — collapsed (the tab bar), half, full (up to the HUD). Half
- * is `halfRatio` of the screen (ART-BIBLE §9: it leaves the work zone in view; the lowest plots stand at ~70–75 % of
- * the height), never less than the bar plus `minHalfBodyPx` (the one-line quest strip, the buy picker and the first
- * building row whole — M2-25 review). A drag on the bar
+ * The bottom sheet (plan M2-13, SPEC §6.1, ADR 029): three heights — collapsed (the tab bar), half, full (up to the
+ * HUD). Half is `halfRatio` of the screen (the lists' cards need the room; the world's framing follows it, `FRAMING`),
+ * never less than the bar plus `minHalfBodyPx` (the head, the quest's card and the first building's card). A drag on
+ * the grip or the bar
  * starts past `dragSlopPx` css px; on release a flick faster than `flickPxPerMs` (over the last `velocityWindowMs`)
  * goes one state on in its direction, a slower one snaps to the nearest height. Snapping takes `snapMs` («менше
  * руху»: none). A tapped building's row keeps its gold rim `highlightMs` (aria-current until the next action).
  */
 export const SHEET = {
-  halfRatio: 0.3,
-  minHalfBodyPx: 190,
+  halfRatio: 0.48,
+  minHalfBodyPx: 250,
   dragSlopPx: 8,
   flickPxPerMs: 0.5,
   velocityWindowMs: 100,

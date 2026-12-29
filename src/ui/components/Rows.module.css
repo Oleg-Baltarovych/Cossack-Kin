@@ -1,87 +1,58 @@
-/* Building rows: text on the left, the buy button on the right (≥ 44 pt tap target). `--buy-w`: the buy button's
-   width at normal text and its floor at larger text (the «Найкраще» plate's slot too). */
+/* A building's card (ADR 029): its picture, the words and the bar to its next milestone, the price button (≥ 44 pt). */
 .row {
-  --buy-w: calc(112 * var(--px));
   position: relative;
   isolation: isolate;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: calc(6 * var(--px));
-  padding: calc(5 * var(--px)) calc(6 * var(--px));
+  gap: calc(6 * var(--px)) calc(9 * var(--px));
+  padding: calc(8 * var(--px));
 }
 
-/* Rims over the board (ui-frame `board` covers the host's own box-shadow): the lit row's crimson, the best buy's brass. */
-.row::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+/* The row of a building just tapped in the world, or a quest's (M2-13): a crimson frame in place of the soft outline
+   and a pointer on its left edge — not by colour alone: the sheet also scrolls to it. */
+.row.lit > [data-surface] {
+  --line: var(--ui-select);
+  --w: calc(3 * var(--px));
 }
 
-/* The list's empty rest: more boards (UI-10 art review). It takes only the room left (no scroll height) and clips. */
-.floor {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.floorBoard {
-  position: relative;
-  isolation: isolate;
-  flex: none;
-  height: calc(54 * var(--px));
-}
-
-/* One butt joint per floor board (not on content rows): 1 px ink 1, then 1 px wood 2 on its right, staggered from
-   board to board (≈ 28 / 71 / 46 / 83 % of a 320-px list, in whole logical px). */
-.floorBoard::after {
-  content: '';
-  position: absolute;
-  top: var(--px);
-  bottom: calc(2 * var(--px));
-  left: calc(var(--joint, 90) * var(--px));
-  width: var(--px);
-  background: var(--ui-rule);
-  border-left: var(--px) solid var(--ui-bevel-lo);
-}
-
-.floorBoard:nth-child(4n + 2)::after {
-  --joint: 228;
-}
-
-.floorBoard:nth-child(4n + 3)::after {
-  --joint: 148;
-}
-
-.floorBoard:nth-child(4n + 4)::after {
-  --joint: 266;
-}
-
-/* The row of a building just tapped in the world (M2-13): lit with the selection's crimson frame, like the selected
-   tab — not by colour alone: the sheet also scrolls to it. */
-.lit::after {
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
-}
-
-/* Not by colour alone (M3-15 review): a pointer notch on the rim's left edge, pointing at the row. */
 .lit::before {
   content: '';
   position: absolute;
-  left: calc(2 * var(--px));
+  left: calc(3 * var(--px));
   top: 50%;
-  width: calc(3 * var(--px));
-  height: calc(6 * var(--px));
-  margin-top: calc(-3 * var(--px));
+  width: calc(4 * var(--px));
+  height: calc(8 * var(--px));
+  margin-top: calc(-4 * var(--px));
   background: var(--ui-select);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
+/* The picture: the sky, a strip of grass, the building at one logical px per px (the sheet's margin keeps the scaled
+   layer's edge off it). */
+.tile {
+  composes: picture from '../skin.module.css';
+  --ground: 10;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(56 * var(--px));
+  height: calc(56 * var(--px));
+}
+
+.thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  transform: scale(var(--px-n, 1));
+  transform-origin: 0 0;
+}
+
 .text {
-  flex: 1;
   min-width: 0;
   display: grid;
   gap: calc(3 * var(--px));
@@ -89,301 +60,143 @@
 
 .head {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: calc(2 * var(--px)) calc(4 * var(--px));
 }
 
 .name {
+  display: block;
+  font-size: calc(16 / 14 * var(--font-s));
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--ui-name);
 }
 
 .level {
-  flex: none;
-  /* Wrapped under a long name (larger text) it stays on the right. */
-  margin-left: auto;
+  margin-right: calc(8 * var(--px));
+  font-weight: 700;
   color: var(--ui-heading);
 }
 
 .info {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: calc(2 * var(--px)) calc(6 * var(--px));
+  display: grid;
+  gap: calc(3 * var(--px));
 }
 
-/* Green only on the delta (UI audit §4 p. 8, M5): one «+1,3тис./с», never split; at the cap the plain income now. */
+/* Green only on the gain (UI audit §4 p. 8, M5): one «+1,3тис./с», never split; at the cap the plain income now. */
 .income {
   color: var(--ui-desc);
 }
 
-.delta {
-  white-space: nowrap;
+.delta,
+.count {
+  font-weight: 600;
   color: var(--ui-gain);
 }
 
-/* «×2 через 18 рів.»: secondary words, the `desc` tier (UI-10 review); on the right, also when it wraps. */
+/* The way to the next milestone: the bar, and what it gives at its end. */
 .milestone {
-  margin-left: auto;
+  display: grid;
+  gap: calc(3 * var(--px));
   color: var(--ui-desc);
+}
+
+.bar {
+  height: calc(6 * var(--px));
+  background: var(--ui-track);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  width: calc(var(--p, 0) * 100%);
+  width: round(down, calc(var(--p, 0) * 100%), var(--px));
+  background: var(--ui-progress);
 }
 
 .desc {
   color: var(--ui-desc);
-  line-height: 1.4;
 }
 
-/* A reason the player need not act on — «Найвищий рівень», a ducat shortage (the money comes by itself): quiet. */
-.note {
-  color: var(--ui-meta);
-}
-
-/* «Найвигідніше» (UI-10, Q6 + art re-check): a brass inlay as wide as the crimson lit frame (2 px + 1 px line, so the
-   states swap without a jump) — outer thatch 4, then thatch 5 on the top/left and thatch 2 on the bottom/right, then a
-   wood 1 line — and a brass name-plate on the row's top rim over the button. Never colour alone, never the buy gold
-   or the selection crimson. Lit (crimson) wins. */
-.best:not(.lit)::after {
-  box-shadow:
-    inset 0 0 0 var(--px) var(--ui-brass),
-    inset calc(2 * var(--px)) calc(2 * var(--px)) 0 0 var(--ui-brass-hi),
-    inset calc(-2 * var(--px)) calc(-2 * var(--px)) 0 0 var(--ui-brass-lo),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-disabled);
-}
-
-/* «Найкраще» while its price is out of reach (UI-17 art review): the bright brass read as a call to buy next to a
-   disabled price. The same 3-px band and plate, quiet: a 1-px ochre `heading` line on wood 0 and the plate wood 0 with
-   ochre words and outline, no rivets; the lit brass comes back once the button can buy. */
-.bestOff:not(.lit)::after {
-  box-shadow:
-    inset 0 0 0 var(--px) var(--ui-heading),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-frame);
-}
-
-.bestOff .badgeText {
-  color: var(--ui-heading);
-  background: var(--ui-frame);
-  border-color: var(--ui-heading);
-  box-shadow: none;
-}
-
-.bestOff .badgeText::before,
-.bestOff .badgeText::after {
-  content: none;
-}
-
-/* The best row's content sits 3 px lower (padding 8 over 2 instead of 5 and 5: the row keeps its height), so the
-   plate overlaps the button's top edge by only a few px. */
-.best {
-  padding-top: calc(8 * var(--px));
-  padding-bottom: calc(2 * var(--px));
-}
-
-/* The plate's slot: the button's column, from the row's top edge — over the row's rim overlay (z 1), so the plate
-   sits on the brass rim instead of under it. */
-.badge {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  right: calc(6 * var(--px));
-  width: var(--buy-w);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-/* The name-plate: thatch 4 body lit top-left (thatch 5) and shaded bottom-right (thatch 2), an ink 0 outline on the
-   left, right and top (its bottom sits on the button), ink 0 words, a thatch 6 rivet 2 px in from each end. Font
-   height + 1 px above and below + the outline: inside the row box at any text size. */
-.badgeText {
-  position: relative;
-  padding: var(--px) calc(5 * var(--px));
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--ui-plate-ink);
-  background: var(--ui-brass);
-  border: var(--px) solid var(--ui-plate-ink);
-  border-bottom: none;
-  box-shadow:
-    inset var(--px) var(--px) 0 var(--ui-brass-hi),
-    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-brass-lo);
-}
-
-.badgeText::before,
-.badgeText::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  width: var(--px);
-  height: var(--px);
-  margin-top: calc(-0.5 * var(--px));
-  background: var(--ui-brass-glint);
-}
-
-.badgeText::before {
-  left: calc(2 * var(--px));
-}
-
-.badgeText::after {
-  right: calc(2 * var(--px));
-}
-
-/* The row's note (reason, shortage, lock): its own grid line under the row at larger text. */
-.tail {
-  margin: 0;
-}
-
-/* A ducat shortage below the nearest one: read out with its button (aria-describedby), not shown (M4-16a). */
-.hiddenNote {
-  composes: srOnly from '../a11y.module.css';
-}
-
-/* «Бракує …» where the player must act (kharch, the hire, glory): crimson with the missing currency's icon — never by
-   colour alone. An unlock condition is quiet, after the lock icon. */
-.noteText {
-  min-width: 0;
-}
-
+/* Why a button is off, when it is not the money: the top level, a condition after its lock, kharch (crimson: the
+   player must act). */
 .note,
 .short,
 .locked {
   margin: 0;
   display: flex;
-  align-items: center;
-  gap: calc(3 * var(--px));
+  align-items: flex-start;
+  gap: calc(4 * var(--px));
+  color: var(--ui-meta);
 }
 
 .short {
   color: var(--ui-short);
 }
 
-.locked {
-  color: var(--ui-meta);
+.noteText {
+  min-width: 0;
 }
 
-/* How many Cossacks the hire button hires under the picker (M2-14). */
-.count {
-  color: var(--ui-gain);
+/* Short of money: read out with the button (aria-describedby); on screen the button says it. */
+.hiddenNote {
+  composes: srOnly from '../a11y.module.css';
 }
 
-/* A button's price: the currency icon and the compact number, never split over two lines (M2-14) and never clipped.
-   Its box is as wide as its content, never capped by the button: Linux Chromium sets each Press Start 2P glyph on whole
-   css px (10.667 → 11 at 360/390 normal text), so an 8-glyph price is 106 css, not 103.3, in a 104-css content box —
-   with `max-width: 100%` its own `overflow: hidden` cut the coin's left column and the last glyph's (UI-15 CI). It may
-   reach into the button's 3-px padding instead (Windows: 103.3, nothing moves). `overflow: hidden` stays only as the
-   box the icon snaps in (without it the snapped icon lands a device px over in the row baselines); it hides nothing
-   now — the box holds its content (large-text e2e measures rendered extents). */
+/* «Найкраще» (UI-10, Q6): a blue tag on the card's top edge over the button — never the buy gold. */
+.badge {
+  position: absolute;
+  z-index: 1;
+  top: calc(-3 * var(--px));
+  right: calc(12 * var(--px));
+  padding: calc(2 * var(--px)) calc(7 * var(--px));
+  font-size: calc(12 / 14 * var(--font-s));
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ui-on-text);
+  background: var(--ui-on);
+  clip-path: var(--ui-corner-s);
+  pointer-events: none;
+}
+
+.buy {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: calc(2 * var(--px));
+  min-width: calc(108 * var(--px));
+  min-height: calc(50 * var(--px));
+  padding: calc(3 * var(--px)) calc(8 * var(--px)) calc(5 * var(--px));
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ui-buy-text);
+  background: var(--ui-buy);
+  border: none;
+  box-shadow:
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
+  clip-path: var(--ui-corner);
+  cursor: pointer;
+}
+
+/* A price: the currency icon and the compact number, never split over two lines (M2-14) and never clipped. */
 .price {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: calc(2 * var(--px));
-  overflow: hidden;
+  gap: calc(4 * var(--px));
+  font-size: calc(16 / 14 * var(--font-s));
   white-space: nowrap;
 }
 
-.buy {
-  flex: none;
-  width: var(--buy-w);
-  min-height: var(--tap, 44px);
-  padding: calc(3 * var(--px));
-  font: inherit;
-  line-height: 1.4;
-  color: var(--ui-buy-text);
-  background: var(--ui-buy);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow:
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
-    inset 0 var(--px) 0 var(--ui-buy-hi);
-  cursor: pointer;
-}
-
-/* The button and its badge: no box of their own at normal text (the badge's slot is the row's top rim). */
-.buyBox {
-  display: contents;
-}
-
-/* Larger text (UI-15, audit H2): the name takes the row's whole width and the price stands under it, on the right,
-   beside the level and the gain; the note (a whole «Бракує 9,74млрд» token is wider than the price's neighbour) runs
-   under both across the row. The row is a subgrid of its list (Panel `.list`): the price column is the list's widest
-   price and plate (`auto`, at least `--buy-w`), so every button of a list has one width and both edges line up. The
-   text block and the head lend their items to the grid; the button's cell spans down to a flexible row, so a short
-   text column keeps its lines at the top while the button centres on it. Lines 2 px apart (normal text: 3). */
-:global([data-text='large']) .row {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-template-rows: auto auto auto 1fr auto;
-  /* The flex row's 6-px gap stays between the columns only; lines are spaced by their own margins. */
-  row-gap: 0;
-}
-
-:global([data-text='large']) .text,
-:global([data-text='large']) .head {
-  display: contents;
-}
-
-:global([data-text='large']) .name {
-  grid-area: 1 / 1 / 2 / -1;
-}
-
-:global([data-text='large']) .level {
-  grid-area: 2 / 1;
-  justify-self: start;
-  margin: calc(2 * var(--px)) 0 0;
-}
-
-/* «+1,26/с  ×2 через 18 рів.» on the name's left edge, wrapping under it. */
-:global([data-text='large']) .info {
-  grid-area: 3 / 1;
-  justify-content: flex-start;
-  margin-top: calc(2 * var(--px));
-  row-gap: var(--px);
-}
-
-:global([data-text='large']) .milestone {
-  margin-left: 0;
-}
-
-:global([data-text='large']) .desc {
-  line-height: 1.25;
-}
-
-:global([data-text='large']) .tail {
-  grid-area: 5 / 1 / 6 / -1;
-  margin-top: calc(2 * var(--px));
-}
-
-/* The button and the plate share one cell (the wider sets it; the button stretches): the plate is lifted onto the
-   button's top edge by a translate, which takes no room. */
-:global([data-text='large']) .buyBox {
-  grid-area: 2 / 2 / 5 / 3;
-  align-self: center;
-  display: grid;
-  min-width: var(--buy-w);
-  margin-top: calc(2 * var(--px));
-}
-
-:global([data-text='large']) .buyBox > * {
-  grid-area: 1 / 1;
-}
-
-:global([data-text='large']) .buy {
-  width: auto;
-}
-
-:global([data-text='large']) .badge {
-  position: relative;
-  top: auto;
-  right: auto;
-  width: auto;
-  align-self: start;
-  translate: 0 calc(-100% + 3 * var(--px));
+.wait {
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .buy:active:not(:disabled) {
   transform: translateY(var(--press-y));
-  box-shadow: inset 0 var(--px) 0 var(--ui-buy-lo);
+  box-shadow: inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
 }
 
 /* Turned affordable (SPEC §6.7, plan M2-26): one hop, in whole logical px (each keyframe holds, steps(1)). It moves
@@ -416,22 +229,30 @@
   animation: none;
 }
 
-/* Off (ADR 014): flat wood in an ink rim, quiet text, the price in dark ochre — no slate; the reason stands beside it. */
+/* Off: flat and quiet, never gold. */
 .buy:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
 
 .buy:disabled .price {
-  color: var(--ui-off-price);
+  font-size: inherit;
 }
 
 .buy:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
+}
+
+/* Larger text (UI-15): the words take the room, the button its own line under them, across the card. */
+:global([data-text='large']) .row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+:global([data-text='large']) .buy {
+  grid-column: 1 / -1;
 }
 
 /* One income rate: its number and unit never split over two lines. */

@@ -1,12 +1,12 @@
 // «Ще › Про гру» (plan M4.5 UI-11, SPEC §10.5, Q20): the author (the owner's own line), the build version, the
 // libraries the game ships with and their licences, the font under the OFL, the public-domain references — a document,
-// so on `parchment` (ADR 014) inset under the page's plaque head, top-anchored, ending after its last line. A lazy page
+// so on a page (`doc`) under the page's head, top-anchored, ending after its last line. A lazy page
 // of the «Ще» menu. `CREDITS` mirrors `package.json` (dependencies) and `THIRD_PARTY.md` — a unit test holds it to
 // both. Names, holders and licence names are proper names: not translated.
 import '../../i18n/areas/about.ts';
 import { useText } from '../hooks/useText.ts';
 import styles from './AboutPage.module.css';
-import { FrameArt } from './FrameArt.tsx';
+import { Surface } from './Surface.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 
 interface Credit {
@@ -56,7 +56,7 @@ export function AboutPage() {
   return (
     <div className={styles.page}>
       <section className={styles.about} aria-label={t('ui.more.about')} data-page="about">
-        <FrameArt id="parchment" />
+        <Surface kind="doc" />
         <div className={styles.block}>
           <p className={styles.name}>{t('about.game')}</p>
           <p className={styles.name}>{t('about.author')}</p>
@@ -81,8 +81,10 @@ export function AboutPage() {
         </div>
         <div className={styles.block}>
           <SectionHeading className={styles.title}>{t('about.font')}</SectionHeading>
-          <p className={styles.name}>Press Start 2P</p>
-          <p className={styles.soft}>{t('about.license', { holder: 'Cody Boisclair', license: 'SIL OFL 1.1' })}</p>
+          <p className={styles.name}>Rubik</p>
+          <p className={styles.soft}>
+            {t('about.license', { holder: 'The Rubik Project Authors', license: 'SIL OFL 1.1' })}
+          </p>
         </div>
         <div className={styles.block}>
           <SectionHeading className={styles.title}>{t('about.refs')}</SectionHeading>

@@ -1,7 +1,7 @@
 // «Ще» as a menu of pages (plan M4.5 UI-11, SPEC §6.1 «Оболонка M4.5», §6.7 Q14): the gear opens the Settings page;
 // «Завдання» carries the red dot and «Ще» always opens its menu; the browser's Back, Esc and «‹ Назад» go page → menu
 // (one layer per press), then Esc collapses the sheet and Back is the browser's. Nothing cut on the menu or a page in
-// uk and en at both text sizes; no «fi» ligature anywhere (UI-11 review). Baselines «Ще» (@screens, uk, 13:00).
+// uk and en at both text sizes. Baselines «Ще» (@screens, uk, 13:00).
 import type { Page } from '@playwright/test';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { moreBack, moreMenu, openMorePage } from '../helpers/more.ts';
@@ -120,27 +120,6 @@ test.describe('UI-11 «Ще» menu', () => {
     while ((await waiting.count()) > 0) await waiting.first().click();
     await moreBack(page).click();
     await expect(quests().locator('[data-dot]')).toHaveCount(0);
-  });
-
-  test('no ligatures: «Wheat field» and the buttons keep one cell per letter (en)', async ({ page }) => {
-    await gotoReady(page, url('showcase', 'en'));
-    const name = page.locator('li[data-building="field"]').getByText('Wheat field', { exact: true });
-    await expect(name).toBeVisible();
-    const styles = await name.evaluate((el) => {
-      const button = el.closest('li')?.querySelector('button');
-      return [getComputedStyle(el).fontVariantLigatures, button ? getComputedStyle(button).fontVariantLigatures : ''];
-    });
-    expect(styles).toEqual(['none', 'none']);
-    // One 8-font-px cell per letter: «Wheat field» is as wide as any other 11 letters (no «fi» in half cells).
-    const cells = await name.evaluate((el) => {
-      const probe = document.createElement('span');
-      probe.textContent = 'Wheat xxeld';
-      el.after(probe);
-      const same = Math.abs(probe.getBoundingClientRect().width - el.getBoundingClientRect().width) < 0.5;
-      probe.remove();
-      return same;
-    });
-    expect(cells).toBe(true);
   });
 
   test('leaving the tab drops the page: «Ще» again shows the menu', async ({ page }) => {
