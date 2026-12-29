@@ -15,6 +15,12 @@
     "other": "Разом дохід за {count} хвилини"
   },
   "ui.guests.adIncome": "{count} хв",
+  "ui.guests.adIncome.instant": {
+    "one": "Забрати дохід за {count} хвилину",
+    "few": "Забрати дохід за {count} хвилини",
+    "many": "Забрати дохід за {count} хвилин",
+    "other": "Забрати дохід за {count} хвилини"
+  },
   "ui.guests.adIncome.what": {
     "one": "дохід за {count} хвилину",
     "few": "дохід за {count} хвилини",
@@ -22,11 +28,14 @@
     "other": "дохід за {count} хвилини"
   },
   "ui.guests.left": "Ще {time}",
-  "ui.guests.adLonger": "×{mult} тривалість",
+  "ui.guests.adLonger": "Вдвічі довше",
+  "ui.guests.adLonger.instant": "Подовжити вдвічі",
   "ui.guests.adLonger.what": "бонус триватиме ще {time}",
   "ui.guests.idle": "Зараз діє більший бонус — цей нічого не додає",
   "ui.guests.heard": "Бонус цього візиту вже отримано",
+  "ui.guests.offer": "Є пропозиція: {offer}",
   "ui.guests.close": "Закрити",
+  "ui.guests.region": "Гості хутора",
   "ui.guests.seen.stork": "Над хутором летить лелека",
   "ui.guests.seen.magpie": "Над хутором летить сорока",
   "ui.guests.catch.stork": "Зловити лелеку",
@@ -43,8 +52,8 @@
   "ui.guests.greet.hanchar": "Привітати гончаря",
   "ui.guests.deal": "Товар дня: дохід +{value} %",
   "visitor.kobzar.buff": "Кобзар співає думу: слава +{value} %",
-  "visitor.lirnyk.buff": "Лірник грає: ціна культури −{value} %",
+  "visitor.lirnyk.buff": "Лірник грає: ціна культури -{value} %",
   "visitor.chumak.buff": "Чумак привіз сіль: {minutes} хв доходу",
-  "visitor.korobeinyk.buff": "Коробейник торгує: найдешевша будівля −{value} %",
+  "visitor.korobeinyk.buff": "Коробейник торгує: найдешевша будівля дешевша на {value} %",
   "visitor.hanchar.buff": "Гончар на ярмарку: дохід +{value} %"
 }

@@ -6,9 +6,11 @@
   pointer-events: none;
 }
 
-/* HUD + panel: a full-size box that itself lets taps through to the world. */
+/* HUD + panel: a full-size box that itself lets taps through to the world. Its own stacking context: what is lifted in
+   it (the guests' chip over the half sheet) stays under the windows and the banner. */
 .layer {
   position: absolute;
+  isolation: isolate;
   inset: 0;
   pointer-events: none;
 }

@@ -38,7 +38,7 @@ import { WorldError } from './components/WorldError.tsx';
 import type { LandViewProps } from './components/LandView.tsx';
 import { debugModules } from './debug/loader.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
-import { AdsContext, AdSlot } from './adsHost.ts';
+import { AdsContext, GuestSlot } from './adsHost.ts';
 import { installAudio } from './audioHost.ts';
 import { loadSavedLang, type Game } from './game.ts';
 import type { Notifier } from './notifier.ts';
@@ -353,6 +353,8 @@ export function GameUi({
       }),
     [world],
   );
+  /** The sheet is up to the HUD: over the guests' chip (M6-15). */
+  const [sheetFull, setSheetFull] = useState(false);
   // What the sheet is led to from here (M4-16): a new object per request.
   const [lead, setLead] = useState<Lead | null>(null);
   // A story window's way on: «До героя» (M4-16), «До сітей» (M5-17), or a Bloom's «До Краю» (M5-15) — as a tab press.
@@ -401,6 +403,8 @@ export function GameUi({
           <SourcesContext value={setSources}>
             <PageWindowContext value={pageWindowHost}>
               <Hud onSettings={toSettings} />
+              {/* The bird and the visitors (M6-15): their chips and controls, inert under a window like the sheet. */}
+              {world && <GuestSlot place="guests" world={world} paused={windowOpen} covered={sheetFull} />}
               <LandViewContext value={setView}>
                 <Panel
                   onZone={(zone) => world?.focusZone(zone)}
@@ -410,10 +414,9 @@ export function GameUi({
                   onSelect={(building) => world?.mark(building)}
                   onChooseRaid={setMapSlot}
                   lead={lead}
+                  onFull={setSheetFull}
                 />
               </LandViewContext>
-              {/* The bird and the visitors (M6-15): their chips and controls, inert under a window like the sheet. */}
-              {world && <AdSlot place="guests" world={world} />}
             </PageWindowContext>
           </SourcesContext>
         </div>

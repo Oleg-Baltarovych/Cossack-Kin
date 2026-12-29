@@ -8,6 +8,12 @@
   display: grid;
   justify-items: center;
   gap: calc(2 * var(--px));
+  /* Before the sheet in the page (the Tab order), over it while it is half up. */
+  z-index: 2;
+}
+
+.region:focus {
+  outline: none;
 }
 
 /* `.layer > *` (App.module.css) takes taps: the region gives them back. */
@@ -26,10 +32,17 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   background: var(--ui-frame);
+  /* An ink line round it, or the wood melts into a dusk sky. */
+  box-shadow: 0 0 0 var(--px) var(--ui-edge-off);
   color: var(--ui-title);
   font-size: var(--font-s);
   line-height: 1.25;
   pointer-events: auto;
+}
+
+/* Under the sheet raised to the HUD it waits. */
+.chip[data-covered] {
+  visibility: hidden;
 }
 
 .words {
@@ -39,6 +52,10 @@
 
 .words > p {
   margin: 0;
+}
+
+.whole {
+  white-space: nowrap;
 }
 
 .fact {
@@ -66,7 +83,7 @@
   padding: 0 calc(9 * var(--px));
 }
 
-.offer:has(> button) {
+.offer:has(> button, > [data-ad-note]) {
   padding-bottom: calc(8 * var(--px));
 }
 
@@ -107,23 +124,29 @@
   composes: srOnly from '../a11y.module.css';
 }
 
-/* «Товар дня» in its row: the pennant in small — brass, for gold means «buy» in the UI (theme.ts) — then the words. */
+/* «Товар дня» in its row: the pennant in small, then the words. */
 .deal {
   margin: 0;
   color: var(--ui-gain);
+}
+
+/* Larger text (Rows.module.css): the row is a grid, its fifth line the note's; this is a line of its own under it. */
+:global([data-text='large']) .deal {
+  grid-area: 6 / 1 / 7 / -1;
+  margin-top: calc(2 * var(--px));
 }
 
 .flag {
   display: inline-block;
   width: calc(9 * var(--px));
   height: calc(8 * var(--px));
-  margin-right: calc(4 * var(--px));
+  margin-right: calc(6 * var(--px));
   /* Stepped, in whole logical px: a cloth of three rows of px off its pole. */
   background:
     linear-gradient(var(--ui-control-on), var(--ui-control-on)) 0 0 / var(--px) 100% no-repeat,
     linear-gradient(var(--ui-select), var(--ui-select)) var(--px) 0 / calc(2 * var(--px)) calc(5 * var(--px)) no-repeat,
-    linear-gradient(var(--ui-brass), var(--ui-brass)) calc(3 * var(--px)) 0 / calc(3 * var(--px)) calc(4 * var(--px))
-      no-repeat,
-    linear-gradient(var(--ui-brass), var(--ui-brass)) calc(6 * var(--px)) var(--px) / calc(3 * var(--px))
+    linear-gradient(var(--ui-pennant), var(--ui-pennant)) calc(3 * var(--px)) 0 / calc(3 * var(--px))
+      calc(4 * var(--px)) no-repeat,
+    linear-gradient(var(--ui-pennant), var(--ui-pennant)) calc(6 * var(--px)) var(--px) / calc(3 * var(--px))
       calc(2 * var(--px)) no-repeat;
 }

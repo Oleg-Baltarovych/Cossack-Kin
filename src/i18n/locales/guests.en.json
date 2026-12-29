@@ -11,16 +11,23 @@
     "other": "{count} minutes of income in all"
   },
   "ui.guests.adIncome": "{count} min",
+  "ui.guests.adIncome.instant": {
+    "one": "Claim {count} minute of income",
+    "other": "Claim {count} minutes of income"
+  },
   "ui.guests.adIncome.what": {
     "one": "{count} minute of income",
     "other": "{count} minutes of income"
   },
   "ui.guests.left": "{time} left",
-  "ui.guests.adLonger": "×{mult} longer",
+  "ui.guests.adLonger": "Twice as long",
+  "ui.guests.adLonger.instant": "Make it twice as long",
   "ui.guests.adLonger.what": "{time} more of the bonus",
   "ui.guests.idle": "A bigger bonus is running — this one adds nothing now",
   "ui.guests.heard": "This visit's bonus is already yours",
+  "ui.guests.offer": "There is an offer: {offer}",
   "ui.guests.close": "Close",
+  "ui.guests.region": "Guests of the farmstead",
   "ui.guests.seen.stork": "A stork is flying over the farmstead",
   "ui.guests.seen.magpie": "A magpie is flying over the farmstead",
   "ui.guests.catch.stork": "Catch the stork",
@@ -37,8 +44,8 @@
   "ui.guests.greet.hanchar": "Greet the potter",
   "ui.guests.deal": "Deal of the day: +{value}%",
   "visitor.kobzar.buff": "The kobzar sings a duma: glory +{value}%",
-  "visitor.lirnyk.buff": "The lirnyk plays: culture costs −{value}%",
+  "visitor.lirnyk.buff": "The lirnyk plays: culture costs -{value}%",
   "visitor.chumak.buff": "The chumak brought salt: {minutes} min of income",
-  "visitor.korobeinyk.buff": "The pedlar trades: cheapest building −{value}%",
+  "visitor.korobeinyk.buff": "The pedlar trades: the cheapest building costs {value}% less",
   "visitor.hanchar.buff": "The potter at the fair: income +{value}%"
 }

@@ -13,7 +13,7 @@ import { useHop } from '../hooks/useHop.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import type { Big } from '../../core/big.ts';
 import type { UiIconId } from '../icons.ts';
-import { AdSlot } from '../adsHost.ts';
+import { AdSlot, GuestSlot } from '../adsHost.ts';
 import { FrameArt } from './FrameArt.tsx';
 import { Icon } from './Icon.tsx';
 import { ShortBy } from './ShortBy.tsx';
@@ -276,7 +276,7 @@ export const FarmRow = memo(function FarmRow({
       // «Товар дня» (M6-15): a lazy slot too; it shows in the day's row alone.
       extra={
         <>
-          <AdSlot place="deal" id={id} />
+          <GuestSlot place="deal" id={id} />
           {fair && v.level > 0 && <AdSlot place="fair" />}
         </>
       }

@@ -2,27 +2,32 @@
 // the world (render/guests.ts), the actions go from here — `catchStork`, `tapVisitor` (the lazy `applyMeta` group) — and
 // so does what comes of them, a chip under the HUD:
 //   bird     what it brought, as the event has it, and — for an income catch — «▶ 10 хв» while core offers it;
-//   visitor  the buff, its time left and «▶ ×2 тривалість», but not while the buff gives nothing (the day's fair or
+//   visitor  the buff, its time left and «▶ Вдвічі довше», but not while the buff gives nothing (the day's fair or
 //            holiday already gives the most: an ad would buy nothing); tapped again — the same chip, or that this visit
 //            is heard.
+// The chip goes by itself once read. Its time stands still while it cannot be read or is in use: an ad is on, the focus
+// is inside, a window or the raised sheet covers it; what changes on it (a reward, a failure) starts the time anew.
 // For everyone who does not see or aim: each guest is also a button (out of sight until focused) and a line in the live
 // region, there exactly while he can be tapped. `DealLine` — «Товар дня» in the row of the day's building.
 //
-// A part of the ad places' lazy chunk (AdButton.tsx `AdPlaces`).
+// A lazy chunk (`GUEST_PLACES`, ui/adsHost.ts), fetched once the world is up; the ads are behind it (GuestAds.tsx).
 import '../../i18n/areas/guests.ts';
 import {
   useCallback,
+  useContext,
   useEffect,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type Dispatch,
+  type FocusEvent,
   type ReactNode,
   type SetStateAction,
 } from 'react';
 import type { BuildingId } from '../../content/lands.ts';
 import { STORK, VISITOR_BUFFS } from '../../content/meta.ts';
-import { ADS } from '../../content/monetization.ts';
 import type { VisitorId } from '../../content/visitors.ts';
 import type { GameEvent } from '../../core/events.ts';
 import { dealPercent, visitorBuffView } from '../../core/guest-selectors.ts';
@@ -31,27 +36,44 @@ import { applyMeta } from '../../core/systems/meta-actions.ts';
 import type { Granted } from '../../core/systems/reward.ts';
 import { countdownShown, formatCountdown } from '../../i18n/index.ts';
 import type { WorldApp } from '../../render/index.ts';
-import { usePlace } from '../adPlace.ts';
+import { AdsContext, PlaceSlot } from '../adsHost.ts';
 import { debugModules } from '../debug/loader.ts';
-import { sameView, useDispatchWith, useGame } from '../hooks/useGame.ts';
+import { sameView, useDispatchWith, useGame, useGameEvent } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
 import { grantedText } from '../rewards.ts';
-import { AdButton, AdNote, AdScope } from './AdButton.tsx';
+import type { AdState, GuestAdProps } from './GuestAds.tsx';
 import { FrameArt } from './FrameArt.tsx';
-import raids from './Raids.module.css';
-import rows from './Rows.module.css';
+import { retryable } from './LazySlot.tsx';
 import styles from './Guests.module.css';
 
 const MS_PER_SEC = 1000;
-const SEC_PER_MIN = 60;
-/** How long a chip stands: `read` with nothing to press, at most `offer` with an ad to think about. */
+/** How long a chip stands: `read` with nothing to press, `offer` with an ad to think about. */
 const CHIP_MS = { read: 5000, offer: 20_000 } as const;
 
-export type GuestsWorld = Pick<WorldApp, 'guests'>;
+const GUEST_AD = retryable<GuestAdProps>(() => import('./GuestAds.tsx').then((m) => ({ default: m.GuestAd })));
+
+export type GuestsWorld = Pick<WorldApp, 'guests' | 'onTap'>;
+
+export type GuestPlacesProps =
+  | {
+      readonly place: 'guests';
+      readonly world: GuestsWorld;
+      /** A window is over the chip. */
+      readonly paused: boolean;
+      /** The sheet is up to the HUD, where the chip stands. */
+      readonly covered: boolean;
+    }
+  | { readonly place: 'deal'; readonly id: BuildingId };
+
+export function GuestPlaces(props: GuestPlacesProps) {
+  return props.place === 'guests' ? <Guests {...props} /> : <DealLine id={props.id} />;
+}
+
 type Now = ReturnType<GuestsWorld['guests']['now']>;
 type Bird = NonNullable<Now['bird']>;
 
-type Chip = { readonly key: number } & (
+/** `focus`: it was called from a control that is gone with its guest. */
+type Chip = { readonly key: number; readonly focus: boolean } & (
   | { readonly kind: 'bird'; readonly bird: Bird['kind']; readonly slot: number; readonly granted: Granted }
   | { readonly kind: 'visitor'; readonly id: VisitorId; readonly slot: number; readonly granted: Granted | null }
 );
@@ -60,19 +82,27 @@ type NewChip = Chip extends infer C ? (C extends Chip ? Omit<C, 'key'> : never) 
 const eventOf = <T extends GameEvent['type']>(events: readonly GameEvent[], type: T) =>
   events.find((e): e is Extract<GameEvent, { type: T }> => e.type === type);
 
-export function Guests({ world: { guests } }: { readonly world: GuestsWorld }) {
+export function Guests({
+  world: { guests },
+  paused = false,
+  covered = false,
+}: {
+  readonly world: Pick<GuestsWorld, 'guests'>;
+  readonly paused?: boolean;
+  readonly covered?: boolean;
+}) {
   const { t } = useText();
   const { bird, visitor } = useSyncExternalStore(guests.onChange, guests.now);
   const send = useDispatchWith();
   const [chip, setChip] = useState<Chip | null>(null);
   const [said, setSaid] = useState('');
-  const box = useRef<HTMLDivElement>(null);
+  const region = useRef<HTMLDivElement>(null);
   const show = useCallback((next: NewChip) => {
     setChip((prev) => ({ ...next, key: (prev?.key ?? 0) + 1 }));
   }, []);
 
   const act = useCallback(
-    (kind: 'bird' | 'visitor') => {
+    (kind: 'bird' | 'visitor', focus: boolean) => {
       const now = guests.now();
       if (kind === 'bird' && now.bird) {
         const { slot, kind: which } = now.bird;
@@ -80,7 +110,7 @@ export function Guests({ world: { guests } }: { readonly world: GuestsWorld }) {
           send((s, at) => applyMeta(s, { type: 'catchStork', slot }, at)),
           'StorkCaught',
         );
-        if (caught) show({ kind: 'bird', bird: which, slot, granted: caught.granted });
+        if (caught) show({ focus, kind: 'bird', bird: which, slot, granted: caught.granted });
       }
       if (kind === 'visitor' && now.visitor) {
         const { slot, id, tapped } = now.visitor;
@@ -91,12 +121,18 @@ export function Guests({ world: { guests } }: { readonly world: GuestsWorld }) {
               'VisitorTapped',
             );
         // A visit that has just left the hours or the road takes no tap: nothing to say.
-        if (heard || tapped) show({ kind: 'visitor', id, slot, granted: heard?.granted ?? null });
+        if (heard || tapped) show({ focus, kind: 'visitor', id, slot, granted: heard?.granted ?? null });
       }
     },
     [guests, send, show],
   );
-  useEffect(() => guests.onTap(act), [guests, act]);
+  useEffect(
+    () =>
+      guests.onTap((kind) => {
+        act(kind, false);
+      }),
+    [guests, act],
+  );
 
   const birdKind = bird?.kind;
   const caller = visitor?.id;
@@ -108,18 +144,35 @@ export function Guests({ world: { guests } }: { readonly world: GuestsWorld }) {
     if (caller) setSaid(t(`ui.guests.seen.${caller}`));
   }, [caller, t]);
 
-  /** A control goes with its guest: the focus goes on to the chip, not to the top of the page. */
   const press = (kind: 'bird' | 'visitor') => (): void => {
-    act(kind);
-    requestAnimationFrame(() => box.current?.focus());
+    act(kind, true);
   };
   const close = useCallback(() => {
+    // The focus stays where the chip was: the next Tab goes on to the sheet, not to the top of the page.
+    if (region.current?.contains(document.activeElement)) region.current.focus({ preventScroll: true });
     setChip(null);
     setSaid('');
   }, []);
+  // Another game (an import, a reset): what the last one's guest brought is not its.
+  useGameEvent(
+    useCallback(
+      (e: GameEvent) => {
+        if (e.type === 'StateReplaced') close();
+      },
+      [close],
+    ),
+  );
+  const host = { say: setSaid, onClose: close, paused, covered };
 
   return (
-    <div className={styles.region} data-guests="">
+    <div
+      ref={region}
+      className={styles.region}
+      data-guests=""
+      role="group"
+      aria-label={t('ui.guests.region')}
+      tabIndex={-1}
+    >
       {bird && (
         <button type="button" className={styles.control} data-guest="bird" onClick={press('bird')}>
           {t(`ui.guests.catch.${bird.kind}`)}
@@ -133,16 +186,8 @@ export function Guests({ world: { guests } }: { readonly world: GuestsWorld }) {
       <p className={styles.said} role="status">
         {said}
       </p>
-      {chip && (
-        <div ref={box} key={chip.key} className={styles.chip} data-guest-chip={chip.kind} tabIndex={-1}>
-          <FrameArt id="panel" />
-          {chip.kind === 'bird' ? (
-            <BirdChip {...chip} say={setSaid} onClose={close} />
-          ) : (
-            <VisitorChip {...chip} say={setSaid} onClose={close} />
-          )}
-        </div>
-      )}
+      {chip?.kind === 'bird' && <BirdChip {...chip} {...host} key={chip.key} />}
+      {chip?.kind === 'visitor' && <VisitorChip {...chip} {...host} key={chip.key} />}
     </div>
   );
 }
@@ -150,59 +195,138 @@ export function Guests({ world: { guests } }: { readonly world: GuestsWorld }) {
 interface ChipProps {
   readonly say: Dispatch<SetStateAction<string>>;
   readonly onClose: () => void;
+  readonly paused: boolean;
+  readonly covered: boolean;
 }
 
-/** The chip's words, its «×» and its offer; it goes by itself once read, later while an ad is on offer. */
+const NO_AD: AdState = { offer: null, busy: false, failed: false };
+
+/**
+ * Closes the chip once its time is over: `limit` ms of standing to be read, not counting while `held`. The time belongs
+ * to the `stage`: another one starts at 0, so what has just been added is never closed by the time of what was.
+ */
+function useChipTime(stage: string, limit: number, held: boolean, onClose: () => void): void {
+  const spent = useRef({ stage, ms: 0 });
+  useEffect(() => {
+    if (spent.current.stage !== stage) spent.current = { stage, ms: 0 };
+    if (held) return undefined;
+    const time = spent.current;
+    const from = performance.now();
+    const timer = setTimeout(onClose, Math.max(0, limit - time.ms));
+    return () => {
+      clearTimeout(timer);
+      time.ms += performance.now() - from;
+    };
+  }, [stage, limit, held, onClose]);
+}
+
+/** A line with `whole` — an amount, its number and unit — never broken inside. */
+function Line({ text, whole }: { readonly text: string; readonly whole?: string | undefined }) {
+  const at = whole ? text.indexOf(whole) : -1;
+  if (whole === undefined || at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className={styles.whole}>{whole}</span>
+      {text.slice(at + whole.length)}
+    </>
+  );
+}
+
+interface Fact {
+  readonly text: string;
+  readonly whole?: string;
+  /** It ticks: left out of the live region. */
+  readonly ticks?: true;
+}
+
+/** The chip: its words, its «×», its ad; the focus and the time of it. */
 function ChipBody({
+  kind,
   head,
+  whole,
   facts,
-  open,
+  ad,
   stage,
+  focus,
   say,
   onClose,
+  paused,
+  covered,
   children,
 }: ChipProps & {
+  readonly kind: Chip['kind'];
   readonly head: string;
-  /** The lines under it; the ones that tick are left out of the live region. */
-  readonly facts: readonly { readonly text: string; readonly ticks?: true }[];
-  /** An ad is on offer (or on screen, or has just failed). */
-  readonly open: boolean;
-  /** Another stage starts the time anew (a reward added). */
-  readonly stage: number;
+  readonly whole?: string | undefined;
+  /** The lines under the head. */
+  readonly facts: readonly Fact[];
+  readonly ad: AdState;
+  /** What the chip says now: another starts its time anew. */
+  readonly stage: string;
+  readonly focus: boolean;
   readonly children?: ReactNode;
 }) {
   const { t } = useText();
-  const [time, setTime] = useState<'read' | 'offer' | 'over'>('read');
+  const headId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [inside, setInside] = useState(false);
+  /** Whether the focus in the chip is a keyboard's (one sees it): only that one is brought back when its button goes. */
+  const keys = useRef(false);
+  // The control pressed goes with its guest: the focus goes on to the chip, not to the top of the page.
+  useLayoutEffect(() => {
+    if (focus) box.current?.focus({ preventScroll: true });
+  }, [focus]);
+  const now = `${stage}:${String(ad.failed)}`;
   useEffect(() => {
-    setTime('read');
-    const read = setTimeout(() => {
-      setTime('offer');
-    }, CHIP_MS.read);
-    const offer = setTimeout(() => {
-      setTime('over');
-    }, CHIP_MS.offer);
-    return () => {
-      clearTimeout(read);
-      clearTimeout(offer);
-    };
-  }, [stage]);
-  const done = time === 'over' || (time === 'offer' && !open);
+    if (keys.current && document.activeElement === document.body) box.current?.focus({ preventScroll: true });
+  }, [now]);
+  // A button that goes with the focus on it says nothing (no blur): asked after every change.
   useEffect(() => {
-    if (done) onClose();
-  }, [done, onClose]);
-  const words = [head, ...facts.filter((f) => !f.ticks).map((f) => f.text)]
+    setInside(box.current?.contains(document.activeElement) ?? false);
+  }, [now, ad]);
+  useChipTime(
+    now,
+    ad.offer !== null || ad.failed ? CHIP_MS.offer : CHIP_MS.read,
+    ad.busy || inside || paused || covered,
+    onClose,
+  );
+  const words = [
+    head,
+    ...facts.filter((f) => !f.ticks).map((f) => f.text),
+    ...(ad.offer === null ? [] : [t('ui.guests.offer', { offer: ad.offer })]),
+  ]
     .map((w) => (w.endsWith('.') ? w : `${w}.`))
     .join(' ');
   useEffect(() => {
     say(words);
   }, [say, words]);
   return (
-    <>
+    <div
+      ref={box}
+      className={styles.chip}
+      data-guest-chip={kind}
+      data-covered={covered || undefined}
+      role="group"
+      aria-labelledby={headId}
+      tabIndex={-1}
+      onFocus={(e: FocusEvent<HTMLDivElement>) => {
+        keys.current = e.target.matches(':focus-visible');
+        setInside(true);
+      }}
+      onBlur={(e: FocusEvent<HTMLDivElement>) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        if (e.relatedTarget !== null) keys.current = false;
+        setInside(false);
+      }}
+    >
+      <FrameArt id="panel" />
       <div className={styles.words}>
-        <p>{head}</p>
+        <p id={headId}>
+          <Line text={head} whole={whole} />
+        </p>
         {facts.map((f) => (
           <p key={f.text} className={styles.fact}>
-            {f.text}
+            <Line {...f} />
           </p>
         ))}
       </div>
@@ -210,102 +334,78 @@ function ChipBody({
         ×
       </button>
       <div className={styles.offer}>{children}</div>
-    </>
+    </div>
   );
 }
 
-const offered = (p: ReturnType<typeof usePlace>): boolean => p.state.kind === 'ready' || p.busy || p.failed;
+/** Nothing without ads in the game (a view, a test): the ads' chunk is not even asked for. */
+function AdPart(props: GuestAdProps) {
+  return useContext(AdsContext) === null ? null : <PlaceSlot of={GUEST_AD} props={props} />;
+}
 
-function BirdChip({ bird, slot, granted, say, onClose }: ChipProps & Extract<Chip, { kind: 'bird' }>) {
+function BirdChip({ bird, slot, granted, ...host }: ChipProps & Extract<Chip, { kind: 'bird' }>) {
   const text = useText();
-  const place = usePlace('stork', slot);
-  const [more, setMore] = useState<Granted | null>(null);
+  const [ad, setAd] = useState(NO_AD);
+  const [more, setMore] = useState<{ readonly granted: Granted; readonly minutes: number } | null>(null);
+  const onMore = useCallback((g: Granted, minutes: number) => {
+    setMore({ granted: g, minutes });
+  }, []);
   const income = granted.currency === 'pysanky' ? 0 : STORK.incomeSec;
-  const adMin = ADS.placements.stork.reward.incomeSec / SEC_PER_MIN;
+  const amount = grantedText(text, more?.granted ?? granted);
   return (
     <ChipBody
-      head={text.t(more ? 'ui.guests.more' : `ui.guests.${bird}`, { granted: grantedText(text, more ?? granted) })}
+      {...host}
+      kind="bird"
+      head={text.t(more ? 'ui.guests.more' : `ui.guests.${bird}`, { granted: amount })}
+      whole={amount}
       facts={
         more
-          ? [{ text: text.t('ui.guests.moreIncome', { count: adMin }) }]
+          ? [{ text: text.t('ui.guests.moreIncome', { count: more.minutes }) }]
           : income > 0
             ? [{ text: text.t('ui.guests.income', { count: income }) }]
             : []
       }
-      open={offered(place)}
-      stage={more ? 1 : 0}
-      say={say}
-      onClose={onClose}
+      ad={ad}
+      stage={more ? 'more' : 'caught'}
     >
-      {!more && (
-        <AdScope>
-          <AdButton
-            place={place}
-            words={text.t('ui.guests.adIncome', { count: adMin })}
-            what={text.t('ui.guests.adIncome.what', { count: adMin })}
-            className={[raids.button, raids.second].join(' ')}
-            noteClass={styles.note}
-            hideCapped
-            onGranted={(_from, events) => {
-              const top = eventOf(events, 'StorkToppedUp');
-              if (top) setMore(top.granted);
-            }}
-          />
-          <AdNote className={styles.note} />
-        </AdScope>
-      )}
+      {income > 0 && <AdPart guest="bird" slot={slot} report={setAd} onMore={onMore} />}
     </ChipBody>
   );
 }
 
-function VisitorChip({ id, slot, granted, say, onClose }: ChipProps & Extract<Chip, { kind: 'visitor' }>) {
+function VisitorChip({ id, slot, granted, ...host }: ChipProps & Extract<Chip, { kind: 'visitor' }>) {
   const text = useText();
+  const [ad, setAd] = useState(NO_AD);
   const running = useGame(visitorBuffView, sameBuff);
   const buff = running?.id === id ? running : null;
   const until = buff?.until ?? 0;
   const left = useGame(
     useCallback((s: GameState) => countdownShown(Math.max(0, (until - s.time.lastSeen) / MS_PER_SEC)), [until]),
   );
-  const place = usePlace('visitor', slot);
-  const longer = useGame(useCallback((s: GameState) => (s.boosts.visitor?.doubled === true ? 1 : 0), []));
-  const { mult } = ADS.placements.visitor.reward;
-  const offer = buff !== null && !buff.idle;
   const pays = VISITOR_BUFFS.buffs.chumak.reward.minutes;
   const head = buff
     ? text.t(`visitor.${id}.buff`, { value: text.num(buff.percent) })
     : granted
       ? text.t(`visitor.${id}.buff`, { minutes: pays })
       : text.t('ui.guests.heard');
+  const amount = granted && grantedText(text, granted);
   return (
     <ChipBody
+      {...host}
+      kind="visitor"
       head={head}
       facts={[
-        ...(granted ? [{ text: grantedText(text, granted) }] : []),
+        ...(amount ? [{ text: amount, whole: amount }] : []),
         ...(buff?.idle ? [{ text: text.t('ui.guests.idle') }] : []),
         ...(buff
           ? [{ text: text.t('ui.guests.left', { time: formatCountdown(text.lang, left) }), ticks: true as const }]
           : []),
       ]}
-      open={offer && offered(place)}
-      stage={longer}
-      say={say}
-      onClose={onClose}
+      ad={ad}
+      // Doubled, it runs till another time.
+      stage={String(until)}
     >
-      {offer && (
-        <AdScope>
-          <AdButton
-            place={place}
-            words={text.t('ui.guests.adLonger', { mult })}
-            what={text.t('ui.guests.adLonger.what', {
-              time: text.dur(left + (mult - 1) * VISITOR_BUFFS.durationSec),
-            })}
-            className={[raids.button, raids.second].join(' ')}
-            noteClass={styles.note}
-            hideCapped
-          />
-          <AdNote className={styles.note} />
-        </AdScope>
-      )}
+      {buff && !buff.idle && <AdPart guest="visitor" slot={slot} report={setAd} />}
     </ChipBody>
   );
 }
@@ -323,7 +423,7 @@ export function DealLine({ id }: { readonly id: BuildingId }) {
   const value = useGame(useCallback((s: GameState) => dealPercent(s, id), [id]));
   if (value === 0 || !dealShown()) return null;
   return (
-    <p className={[rows.tail, styles.deal].join(' ')} data-deal="">
+    <p className={styles.deal} data-deal="">
       <span className={styles.flag} aria-hidden="true" />
       {text.t('ui.guests.deal', { value: text.num(value) })}
     </p>
