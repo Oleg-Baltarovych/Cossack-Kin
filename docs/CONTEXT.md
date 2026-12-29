@@ -7,7 +7,7 @@
 
 ## 1. Status
 - **M5 accepted (M5-23)**; open: web check, fps/cold start.
-- **Budgets:** prod start 480 567 B after M6-15a (`save-gate` 29 161, `audio` 41 118 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`visitors` chunk: world, gate, season); ceiling 491 000 (aim 487 000); M6 Δ ≤ 8 300 (owner 12-24; 7 388 used). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
+- **Budgets:** prod start 480 649 B after M6-15a (`save-gate` 22 540, `audio` 40 797 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); gate ceiling 30 559 (`shared` chunk: world, gate, ads); ceiling 491 000 (aim 487 000); M6 Δ ≤ 8 300 (owner 12-24; 7 470 used). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
 - M0–M4.5 done (open: M2-29, M3-20, M4-19)
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
