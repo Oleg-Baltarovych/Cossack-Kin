@@ -1,0 +1,136 @@
+/* «Вісті дня» (plan M6-15): every window's frame and title; one part that scrolls — the parchment with the news, then the
+   two answers on the wood — over «Закрити». Laid out to NEWS.card: at 360 px the page holds 26 columns of text, an answer
+   24, so an answer takes the whole width and its «▶» stands under it. No fixed heights: longer text scrolls the card. */
+.backdrop {
+  composes: backdrop from './ReturnModal.module.css';
+}
+
+.dialog {
+  composes: dialog from './ReturnModal.module.css';
+}
+
+.card {
+  composes: body scroll from './ReturnModal.module.css';
+  /* The focus frames of the answers stay whole inside the scroller. */
+  margin: 0 calc(-3 * var(--px));
+  padding: 0 calc(3 * var(--px)) calc(3 * var(--px));
+}
+
+.doc {
+  composes: doc from './ReturnModal.module.css';
+}
+
+.doc .headline {
+  margin: 0;
+  padding: 0;
+  color: var(--ui-parch-head);
+}
+
+.quiet {
+  color: var(--ui-parch-soft);
+}
+
+.gains {
+  composes: gains from './ReturnModal.module.css';
+}
+
+.gain {
+  composes: gain from './ReturnModal.module.css';
+  flex-wrap: wrap;
+}
+
+.gain dd {
+  font-size: inherit;
+}
+
+.answer {
+  display: grid;
+  gap: calc(2 * var(--px));
+}
+
+/* Each «▶» belongs to the answer over it: 2 px inside a pair, a rule and 16 px between two. */
+.answer[data-paired] + .answer {
+  padding-top: calc(9 * var(--px));
+  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
+}
+
+.pick {
+  composes: lead from './ReturnModal.module.css';
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Second to its answer: narrower, at the right, sunken into the wood; what it gives in the gain colour. */
+.double {
+  composes: lead from './ReturnModal.module.css';
+  justify-self: end;
+  max-width: calc(100% - 10 * var(--px));
+  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  overflow-wrap: anywhere;
+  background: var(--ui-card);
+  box-shadow: var(--ui-sunken);
+}
+
+/* Said inside a control: the words of the answer, then what it gives on a line of its own. */
+.pick {
+  display: grid;
+  gap: calc(2 * var(--px));
+  line-height: 1.4;
+}
+
+.gives {
+  color: var(--ui-gain);
+}
+
+/* Whole on the next line rather than an amount away from its unit. */
+.double .gives {
+  display: inline-block;
+}
+
+.pick:disabled .gives,
+.double:disabled .gives {
+  color: inherit;
+}
+
+.note {
+  composes: adNote from './ReturnModal.module.css';
+  padding-inline: calc(10 * var(--px));
+}
+
+.status {
+  padding-inline: calc(10 * var(--px));
+  color: var(--ui-calm);
+}
+
+.status:empty {
+  display: none;
+}
+
+.said {
+  composes: srOnly from '../a11y.module.css';
+}
+
+.dismiss {
+  composes: dismiss from './ReturnModal.module.css';
+}
+
+.dismiss:disabled {
+  color: var(--ui-off-text);
+  background: var(--ui-disabled);
+  border-color: var(--ui-edge-off);
+  box-shadow: none;
+}
+
+.glossary summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap, 44px);
+  text-decoration: underline;
+  text-underline-offset: calc(2 * var(--px));
+  cursor: pointer;
+}
+
+.glossary summary:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--px));
+}

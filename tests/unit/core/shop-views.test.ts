@@ -9,7 +9,7 @@ import { LEGACY_NODES } from '../../../src/content/legacy-tree.ts';
 import { SINKS } from '../../../src/content/monetization.ts';
 import { COSMETIC_SETS, PRODUCT_IDS, PRODUCTS } from '../../../src/content/products.ts';
 import { RAIDS } from '../../../src/content/raids.ts';
-import { modifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown } from '../../../src/core/sources-selectors.ts';
 import { steadyModifiers } from '../../../src/core/modifiers.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { applyPrestige } from '../../../src/core/systems/prestige.ts';

@@ -11,7 +11,8 @@ import { ADS, CALENDAR } from '../../../src/content/monetization.ts';
 import { applyAny } from '../../../src/core/action-groups.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import { advance } from '../../../src/core/advance.ts';
-import { cultureView, modifierBreakdown, sourcesAmount } from '../../../src/core/culture-selectors.ts';
+import { cultureView } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown, sourcesAmount } from '../../../src/core/sources-selectors.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { newsView } from '../../../src/core/meta-selectors.ts';
 import { collectModifiers, fairMultAt, steadyModifiers } from '../../../src/core/modifiers.ts';
@@ -280,7 +281,10 @@ describe('«Троїсті музики»: the fair day’s multiplier (M6-10)',
     const amount = sourcesAmount(fair, 'incomeMult');
     if (amount.unit !== 'ducatsPerSec') throw new Error(amount.unit);
     const ratio = amount.now.div(amount.without).toNumber();
-    expect(ratio).toBeCloseTo(b.base + b.sources.reduce((n, x) => n + x.share, 0), 9);
+    expect(ratio).toBeCloseTo((b.base + b.sources.reduce((n, x) => n + x.share, 0)) * b.fair, 9);
+    expect(amount.temporary.find((x) => x.kind === 'fair')?.percent).toBe(
+      Math.round((FAIR_INCOME_MULT * (1 + TRIO * RANK) - 1) * 100),
+    );
   });
 });
 

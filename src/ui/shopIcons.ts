@@ -1,5 +1,5 @@
 // The «Крамниця»'s icon sheet (plan M8-13; assets-src/gen/shop/icon → public/atlases/shop.png|json): a DOM-only atlas
-// read only by the lazy shop page and the «Ще» menu's entry, so neither its ids nor its loader sit in the start chunk
+// read only by the lazy shop page and the «Ще» menu's entries (the stall; the news and the achievements, M6-15), so neither its ids nor its loader sit in the start chunk
 // and its JSON is fetched the first time one of them draws an icon. Draw one with `ShopIcon` (components/ShopIcon.tsx):
 // the sheet, and the M8-12 start icon if the sheet never comes.
 import type { ShopSinkId } from '../core/actions.ts';
@@ -21,6 +21,8 @@ export const SHOP_ICON_IDS: readonly ShopIconId[] = [
   'set-starter',
   'set-khortytsia',
   'set-velykyi-luh',
+  'news',
+  'achievements',
 ];
 
 export const SHOP_SHEET = iconSheet('shop.json', 'shop', SHOP_ICON_IDS, 'shop-icon');
@@ -39,6 +41,8 @@ export const SHOP_FALLBACK: Readonly<Record<ShopIconId, StartIconId>> = {
   'set-starter': 'pysanka',
   'set-khortytsia': 'pysanka',
   'set-velykyi-luh': 'pysanka',
+  news: 'quest',
+  achievements: 'milestone',
 };
 
 /** A sink's icon on its card. */

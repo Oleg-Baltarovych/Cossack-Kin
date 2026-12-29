@@ -1,9 +1,8 @@
 // Culture and hero view selectors (SPEC §3.5 «Модель M4», §10.3; plan M4-07, §0.1 П1/П3/П4/П8; ADR 013): what the
-// «Культура» tab, the buff breakdown and the scene read. Pure reads of the state at its own clock (`time.lastSeen`).
+// «Культура» tab and the scene read (the buff breakdown: sources-selectors.ts). Pure reads of the state at its own clock (`time.lastSeen`).
 // The preview of a purchase is computed on the state the action would leave (a rank or levels more), through the same
 // functions the HUD, the offline cap and the raid card use — so «after» is what the player sees once he buys (test).
-// The breakdown reads `modifierSources`, the list the engine folds: its value is the field by construction. Data only:
-// the UI formats the numbers (`effect.<kind>` with `{value}`, `formatBig`, `formatDuration`).
+// Data only: the UI formats the numbers (`effect.<kind>` with `{value}`, `formatBig`, `formatDuration`).
 import {
   CULTURE_BRANCHES,
   CULTURE_NODES,
@@ -18,7 +17,7 @@ import type { EffectKind, RankedEffect } from '../content/effects.ts';
 import { HEROES, type HeroDef, type HeroId } from '../content/heroes.ts';
 import { RAID_TIER_IDS, type RaidTierId } from '../content/raids.ts';
 import { STORY_BEATS, type StoryTrigger } from '../content/story.ts';
-import { landOf, type BuildingId } from '../content/lands.ts';
+import { landOf } from '../content/lands.ts';
 import type { Big } from './big.ts';
 import { offer, type BuyMode } from './economy.ts';
 import {
@@ -26,22 +25,10 @@ import {
   cultureBranchOpen,
   cultureNodeOpen,
   farmIncomeRate,
-  dealMultAt,
-  fairMultAt,
-  holidayMultAt,
-  weatherMultAt,
-  foldSources,
   heroBeat,
   heroLevel,
-  modifierSources,
-  reducingField,
   steadyModifiers,
-  visitorMultAt,
-  buildingMultOf,
-  type ModSource,
   type Modifiers,
-  type ModSourceRef,
-  type ScalarField,
 } from './modifiers.ts';
 import { effectPercent } from './percent.ts';
 import { raidSuggested } from './raid-selectors.ts';
@@ -49,26 +36,9 @@ import type { GameState } from './state.ts';
 import { armyPower, gloryRate } from './systems/army.ts';
 import { culturePrereqMet, culturePrice } from './systems/culture.ts';
 import { MS_PER_SEC, previewRaid } from './systems/raids.ts';
-import { isWindLand, windLookAt } from './systems/village-mechanics/wind.ts';
 
 /** How a share reads: a percent (`effectPercent`) or seconds (the caps; the UI formats a duration). */
 export type ShareUnit = 'percent' | 'seconds';
-
-const FIELD_UNIT: Readonly<Record<ScalarField, ShareUnit>> = {
-  incomeMult: 'percent',
-  costMult: 'percent',
-  cultureCostMult: 'percent',
-  gloryMult: 'percent',
-  powerMult: 'percent',
-  offlineMult: 'percent',
-  offlineCapSec: 'seconds',
-  gloryCapSec: 'seconds',
-  lootMult: 'percent',
-  relicChanceMult: 'percent',
-  raidTimeMult: 'percent',
-  pysankyMult: 'percent',
-  fairMult: 'percent',
-};
 
 const KIND_UNIT: Readonly<Record<EffectKind, ShareUnit>> = {
   income: 'percent',
@@ -193,7 +163,7 @@ export interface HeroView {
 }
 
 /** Shown value of a share. */
-function shown(unit: ShareUnit, share: number): number {
+export function shown(unit: ShareUnit, share: number): number {
   return unit === 'percent' ? effectPercent(share) : share;
 }
 
@@ -425,123 +395,6 @@ export function cultureClaimable(state: GameState): boolean {
 function heroNew(h: HeroDef, state: GameState): boolean {
   if (heroLevel(h.id, state) !== 1) return false;
   return offer(h, 1, h.levelMax, state.currencies.glory, landOf(state.village.id).gloryScale, 1, 1).affordable;
-}
-
-/** A scalar field, or one farm building's multiplier. */
-export type BreakdownField = ScalarField | { readonly building: BuildingId };
-
-export interface BreakdownSource {
-  readonly source: ModSourceRef;
-  /** Raw, as folded (positive; a reducing field subtracts it). */
-  readonly share: number;
-  /** As the player reads it (percent or seconds). */
-  readonly shown: number;
-}
-
-/** «Звідки цей множник» (П3, Q15): the field = base ± Σ shares (in list order), × the wind on its building. */
-export interface ModifierBreakdown {
-  readonly unit: ShareUnit;
-  readonly reducing: boolean;
-  readonly base: number;
-  /** The wind of the moment on the wind's building; 1 elsewhere. */
-  readonly wind: number;
-  /** The fair day's multiplier on `incomeMult` while it runs (M8-06: on top of the fold, like the wind); 1 elsewhere. */
-  readonly fair: number;
-  /** The weather's multiplier on a building (M6-07: on top of the fold, like the fair); 1 on a scalar field. */
-  readonly weather: number;
-  /** The deal of the day on its building (M6-07); 1 elsewhere. */
-  readonly deal: number;
-  /** The holiday's multiplier on `gloryMult` (Kupala, Pokrova; M6-07); 1 elsewhere. */
-  readonly holiday: number;
-  /** The visitor buff on its field (income, glory, culture prices; M6-08), within `TEMPORARY_MAX`; 1 elsewhere. */
-  readonly visitor: number;
-  /** The field the economy uses at `lastSeen` (= `collectModifiers`). */
-  readonly value: number;
-  /**
-   * The rows the player reads: every source of the field whose shown value is not 0. Content shares are multiples of
-   * `PERCENT_STEP` (content test), so the rows add up to `shownTotal` exactly.
-   */
-  readonly sources: readonly BreakdownSource[];
-  /** Σ shares as shown (the bonus or reduction the sources make together). */
-  readonly shownTotal: number;
-  /** The offline limit's 24-h ceiling when base + Σ shares pass it (SPEC §3.8: «Разом» is then the ceiling); else null. */
-  readonly cut: number | null;
-}
-
-export function modifierBreakdown(state: GameState, field: BreakdownField): ModifierBreakdown {
-  const at = state.time.lastSeen;
-  const mods = collectModifiers(state, at);
-  const land = landOf(state.village.id);
-  const bare = foldSources([], land, 1);
-  const mine = (s: ModSource): boolean =>
-    typeof field === 'string' ? s.field === field : s.field === 'buildingMult' && s.building === field.building;
-  const list = modifierSources(state).filter(mine);
-  const unit = typeof field === 'string' ? FIELD_UNIT[field] : 'percent';
-  let total = 0;
-  for (const s of list) total += s.share;
-  const common = {
-    unit,
-    sources: list
-      .map((s) => ({ source: s.source, share: s.share, shown: shown(unit, s.share) }))
-      .filter((s) => s.shown !== 0),
-    shownTotal: shown(unit, total),
-    cut: null,
-  };
-  if (typeof field === 'string') {
-    const fair = field === 'incomeMult' ? fairMultAt(state, at) : 1;
-    const holiday = field === 'gloryMult' ? holidayMultAt(state, at, 'gloryMult') : 1;
-    const base = bare[field];
-    const cut = field === 'offlineCapSec' && base + total > mods[field] ? mods[field] : null;
-    const reducing = reducingField(field);
-    const visitor = visitorMultAt(state, at, field);
-    return { ...common, cut, reducing, base, wind: 1, fair, weather: 1, deal: 1, holiday, visitor, value: mods[field] };
-  }
-  const wind =
-    isWindLand(land) && field.building === land.mechanic.building ? windLookAt(state.seed, at, land).windmillMult : 1;
-  return {
-    ...common,
-    reducing: false,
-    base: buildingMultOf(bare, field.building),
-    wind,
-    fair: 1,
-    weather: weatherMultAt(state, at, field.building),
-    deal: dealMultAt(state, at, field.building),
-    holiday: 1,
-    visitor: 1,
-    value: buildingMultOf(mods, field.building),
-  };
-}
-
-/** A field whose sources window shows the number it moves (income/s, glory/s, power). */
-export type AmountField = 'incomeMult' | 'gloryMult' | 'powerMult';
-
-/** The number the sources move, without them (the field folded to 1, the rest as the HUD has it) and as it is now. */
-export type SourcesAmount =
-  | { readonly unit: 'ducatsPerSec' | 'gloryPerSec'; readonly without: Big; readonly now: Big }
-  | { readonly unit: 'power'; readonly without: number; readonly now: number };
-
-/**
- * «Без цих бонусів 28,2 млн/с … Тепер 43,2 млн/с» (M4-14 review): the HUD's own functions on its own fold, once as it
- * is and once with `field` at 1. The shares add up in the field and the field multiplies the number, so
- * without × (1 + Σ shares) = now (test).
- */
-export function sourcesAmount(state: GameState, field: AmountField): SourcesAmount {
-  const mods = collectModifiers(state, state.time.lastSeen);
-  // The fair day multiplies income, a holiday glory and a visitor buff either on top of the sources (M8-06, M6-07,
-  // M6-08): «without these bonuses» keeps them.
-  const at = state.time.lastSeen;
-  const day =
-    field === 'incomeMult' ? fairMultAt(state, at) : field === 'gloryMult' ? holidayMultAt(state, at, 'gloryMult') : 1;
-  const top = day * visitorMultAt(state, at, field);
-  const bare: Modifiers = { ...mods, [field]: top };
-  switch (field) {
-    case 'incomeMult':
-      return { unit: 'ducatsPerSec', without: farmIncomeRate(state, bare), now: farmIncomeRate(state, mods) };
-    case 'gloryMult':
-      return { unit: 'gloryPerSec', without: gloryRate(state, bare), now: gloryRate(state, mods) };
-    case 'powerMult':
-      return { unit: 'power', without: armyPower(state, bare), now: armyPower(state, mods) };
-  }
 }
 
 /** Who of the heroes render may show (M4-15): the ones who came — no levels, no numbers. */

@@ -15,7 +15,7 @@ import {
   type CSSProperties,
 } from 'react';
 import { PRIVACY_POLICY_URL } from '../../content/links.ts';
-import { modifierBreakdown } from '../../core/culture-selectors.ts';
+import { modifierBreakdown } from '../../core/sources-selectors.ts';
 import { LANGS, NUMBER_FORMATS, type GameState, type Lang } from '../../core/state.ts';
 import { addStrings, langLoaded, loadLang } from '../../i18n/index.ts';
 import enPage from '../../i18n/locales/settings.en.json';

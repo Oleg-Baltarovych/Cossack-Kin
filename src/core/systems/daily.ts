@@ -152,7 +152,7 @@ export function calendarDay(s: Pick<GameState, 'time' | 'settings' | 'quests'>):
 export const newsOpens = (s: GameState): number =>
   Math.max(s.news.day + 1, dayAt(s.time.created, s.settings.tzOffsetMin) + NEWS_DRAW.opensOnGameDay - 1);
 
-/** A news waits for its answer (the «Ще» dot, once M6-15 brings its window). */
+/** A news waits for its answer (the «Ще» dot, `tabMarks`). */
 export const newsWaiting = (s: GameState): boolean => s.quests.daily.day >= newsOpens(s);
 
 const PLACES = [0, 1, 2] as const;

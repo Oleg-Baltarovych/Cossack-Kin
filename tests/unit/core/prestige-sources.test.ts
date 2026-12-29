@@ -14,7 +14,7 @@ import { applyAny } from '../../../src/core/action-groups.ts';
 import { advance } from '../../../src/core/advance.ts';
 import { withLevels } from '../../../src/core/levels.ts';
 import { Big } from '../../../src/core/big.ts';
-import { modifierBreakdown } from '../../../src/core/culture-selectors.ts';
+import { modifierBreakdown } from '../../../src/core/sources-selectors.ts';
 import { cost } from '../../../src/core/economy.ts';
 import { collectModifiers, modifierSources, steadyModifiers, type ScalarField } from '../../../src/core/modifiers.ts';
 import { applyOffline } from '../../../src/core/offline.ts';

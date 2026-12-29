@@ -116,23 +116,31 @@
     "other": "Catch {count} storks"
   },
   "achievement.counter.newsAnswered": {
-    "one": "Answer the news {count} time",
-    "other": "Answer the news {count} times"
+    "one": "Answer {count} news item",
+    "other": "Answer {count} news items"
   },
   "achievement.counter.visitorBuffs": {
-    "one": "Welcome travellers {count} time",
-    "other": "Welcome travellers {count} times"
+    "one": "Greet a traveller {count} time",
+    "other": "Greet a traveller {count} times"
   },
   "achievement.counter.relics": {
     "one": "Find {count} relic",
     "other": "Find {count} relics"
   },
   "achievement.counter.heroes": {
-    "one": "Let {count} hero come to the khutir",
-    "other": "Let {count} heroes come to the khutir"
+    "one": "Welcome {count} hero to the khutir",
+    "other": "Welcome {count} heroes to the khutir"
   },
-  "holiday.koliada.name": "Koliada",
-  "holiday.easter.name": "Easter",
-  "holiday.kupala.name": "Kupala Night",
-  "holiday.pokrova.name": "Pokrova"
+  "ui.achievements.ready": "Ready to claim",
+  "ui.achievements.claimed": "Claimed",
+  "ui.achievements.group.farm": "Farmstead",
+  "ui.achievements.group.army": "Army",
+  "ui.achievements.group.culture": "Culture and heroes",
+  "ui.achievements.group.nature": "Storms and nets",
+  "ui.achievements.group.kin": "Kin and lands",
+  "ui.achievements.group.days": "Days and guests",
+  "ui.achievements.progress": "{have} of {need}",
+  "ui.achievements.claimLabel": "Claim for «{name}»: {reward}",
+  "ui.achievements.said": "«{name}»: received {reward}",
+  "ui.achievements.count": "Claimed {have} of {need}"
 }
