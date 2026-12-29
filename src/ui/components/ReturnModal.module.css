@@ -124,6 +124,8 @@
   padding: calc(8 * var(--px)) calc(10 * var(--px));
   color: var(--ui-parch-ink);
   background: var(--ui-parchment);
+  /* Under the words alone: the piece's corners are worn through to the wood. */
+  background-clip: content-box;
 }
 
 /* The limit cut the absence: a fact in the quiet ink, not a warning (UX audit H6). */

@@ -1,5 +1,5 @@
 // Notifications in the real page (plan M6-12; ADR 027, SPEC §3.9) on the scripted mock (`?notify=`): the soft card comes
-// once a raid is back; alerts are planned only while the page is hidden and only after a «Так»; the Settings switch; a
+// once the first raid was claimed; alerts are planned only while the page is hidden and only after a «Так»; the Settings switch; a
 // system that refuses is explained; a web page without notifications shows neither the card nor the switch.
 import type { Page } from '@playwright/test';
 import { NOTIFY } from '../../../src/content/meta-time.ts';

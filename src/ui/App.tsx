@@ -66,9 +66,8 @@ const RAID_MAP = retryable<RaidMapProps>(() =>
 const landView = () => import('./components/LandView.tsx');
 const LAND_VIEW = retryable<LandViewProps>(() => landView().then((m) => ({ default: m.LandView })));
 
-/** A raid of the player's has come back at least once (claimed or with its chest waiting). */
-const selectRaidBack = (s: GameState): boolean =>
-  s.stats.raidsDone > 0 || s.raids.slots.some((x) => x.kind === 'returned');
+/** The player has claimed a raid's loot at least once: «Сповіщати?» follows his own press, never a squad's return. */
+const selectRaidClaimed = (s: GameState): boolean => s.stats.raidsDone > 0;
 const selectFirstBuy = (s: GameState): boolean => firstBuyTarget(s) !== null;
 
 export function App({ game }: { game: Game }) {
@@ -242,7 +241,7 @@ export function App({ game }: { game: Game }) {
  * «… — джерела» (M4-14) opens from a tap on a HUD number, the army's power or the offline limit, like the map: beats
  * wait for it, the save notice and the return window close it. The HUD's «Харч» and «Оборона» open the same window
  * with a short explanation (UI-09).
- * «Сповіщати?» (M6-12) comes on its own after every other window, once a raid has come back; once open it stays — a
+ * «Сповіщати?» (M6-12) comes on its own after every other window, once the first raid's loot is claimed (M6-19); once open it stays — a
  * beat a tick fires waits for the answer.
  * Onboarding (M4-16): a hero beat's «До героя» closes the window and leads the sheet to his card (a Bloom's «До Краю»
  * to «Край», M5-15); a fresh game lights
@@ -306,14 +305,20 @@ export function GameUi({
   const mapOpen = mapSlot !== null && !away && !noticeOpen && chest === null;
   const sourcesOpen = sources !== null && !away && !noticeOpen && chest === null && !mapOpen;
   const busy = away || noticeOpen || mapOpen || sourcesOpen || chest !== null || pageWindowOpen;
-  // «Сповіщати?» (M6-12), the last in the queue: once the first raid is back, until the player answers.
+  // «Сповіщати?» (M6-12), the last in the queue: once the first raid's loot is claimed, until the player answers.
   const { notify: notifier } = useContext(TransferHostContext) ?? {};
-  const raidBack = useGame(selectRaidBack);
+  const raidClaimed = useGame(selectRaidClaimed);
   const { notify } = usePrefs();
   const [asked, setAsked] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const asking =
-    !!notifier && notify === 'unset' && raidBack && !asked && !busy && !view && (askOpen || queue.waiting.length === 0);
+    !!notifier &&
+    notify === 'unset' &&
+    raidClaimed &&
+    !asked &&
+    !busy &&
+    !view &&
+    (askOpen || queue.waiting.length === 0);
   if (asking !== askOpen) setAskOpen(asking);
   const beat = shownBeat(queue, busy || asking);
   const windowOpen = busy || asking || beat !== null;

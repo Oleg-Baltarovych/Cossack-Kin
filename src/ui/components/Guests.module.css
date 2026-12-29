@@ -54,6 +54,36 @@
   margin: 0;
 }
 
+/* The holiday's banner (M6-19): wider by its emblem, the words keep their lines. */
+.chip[data-guest-chip='holiday'] {
+  width: calc(336 * var(--px));
+}
+
+.chip:has(> .emblem) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.emblem {
+  width: calc(24 * var(--px));
+  height: calc(24 * var(--px));
+  margin-left: calc(9 * var(--px));
+}
+
+.emblem + .words {
+  padding-left: calc(6 * var(--px));
+}
+
+/* The frame at 1 css px per atlas px, scaled to whole device px (as Icon.module.css). */
+.emblem > span {
+  display: block;
+  width: 24px;
+  height: 24px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  transform: scale(var(--px-n, 1));
+  transform-origin: 0 0;
+}
+
 .whole {
   white-space: nowrap;
 }

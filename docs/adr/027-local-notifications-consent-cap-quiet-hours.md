@@ -12,7 +12,7 @@
 ## Decision
 - **Plugin:** `@capacitor/local-notifications` 8.3.1 (official, MIT, peer `@capacitor/core >= 8`, no install scripts; 9.x is for Capacitor 9). Imported only by `platform/localNotifications.ts`, loaded by `import()` on native (`check:dist` `nativeInStart`). Int ids through an append-only table; inexact scheduling with `allowWhileIdle`; an adapter-owned channel; no exact-alarm permission in the merged manifest (`tools:node="remove"` if the plugin declares one).
 - **Planner (start code), three changes:** quiet hours — an alert in [22:00, 08:00) local moves to 08:00 (`NOTIFY` in content); one shared cap ≤ 2 per local day after the move, by source priority raids > nets > calendar > storage, the rest not planned; consent — without it every id is cancelled and nothing is planned. Sources: raids, nets, the calendar (`ui/dailyAlert.ts` joins `ALERTS`, its keys move to the start table) and a new «Комора майже повна» (`lastSeen + offline cap × share`).
-- **Consent:** `ck.prefs` v2 adds `notify: 'unset' | 'on' | 'off'` (ADR 016: a new key bumps `v`; v1 reads as `unset`). An in-game card after the first returned raid asks first; only «Так» opens the system prompt; a refusal or «Ні» → `off`; a switch in Settings, with an explanation when the system permission is denied.
+- **Consent:** `ck.prefs` v2 adds `notify: 'unset' | 'on' | 'off'` (ADR 016: a new key bumps `v`; v1 reads as `unset`). An in-game card after the first claimed raid (M6-19) asks first; only «Так» opens the system prompt; a refusal or «Ні» → `off`; a switch in Settings, with an explanation when the system permission is denied.
 - **Device gate:** the owner checks consent, quiet hours, the cap, Doze delivery, tap → game, reboot (M6-18).
 
 ## As built (M6-12)

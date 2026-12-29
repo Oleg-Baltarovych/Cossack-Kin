@@ -100,6 +100,10 @@ describe('the news window', () => {
         expect(dialog.querySelector('[data-news-text]')?.textContent).toBe(
           AREA_TABLES['news']?.uk[`news.${v.id}.text`],
         );
+        const about = dialog.getAttribute('aria-describedby') ?? '';
+        expect(document.getElementById(about)?.textContent).toContain(
+          dialog.querySelector('[data-news-text]')?.textContent,
+        );
         const said = gives(pickOf(dialog, i));
         expect(said).not.toBe('');
         fireEvent.click(pickOf(dialog, i));

@@ -47,8 +47,8 @@ const HEAD_AT = { x: 4, y: 2 } as const;
 
 /** Баранкова шапка (winter, M6-14): a tall sheepskin hat without a brim, dark wool with a lit left side. */
 const FUR_HAT: Mask = ['...Ccggg...', '..CccgGgG..', '..CcgcgGg..'];
-/** Its wool: wood 0–1, the lit rim wood 3. */
-export const FUR: Swatch = { ramp: 'wood', tones: [0, 0, 1, 3] };
+/** Its wool: stone, lit at the rim, off the snow and off the wood behind it (M6-19). */
+export const FUR: Swatch = { ramp: 'stone', tones: [0, 1, 2, 4] };
 
 /** Свита over the chest (shirt slot = the coat), the shirt collar (accent), the sash (belt), the coat below it. */
 /** A 2-px shirt collar (the night anchor, art-director ART-15) and the front edge of the coat (V) down to the hem. */

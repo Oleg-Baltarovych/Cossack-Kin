@@ -169,6 +169,41 @@ describe('the holiday’s banner', () => {
     expect(banner()?.dataset.covered).toBeUndefined();
   });
 
+  it.each([
+    ['koliada', KOLIADA],
+    ['easter', EASTER],
+    ['kupala', Date.UTC(2026, 5, 23, 22)],
+    ['pokrova', Date.UTC(2026, 9, 1, 12)],
+  ])('%s: its emblem from its own sheet, said to nobody; without the sheet the words stand alone', async (id, at) => {
+    const { default: emblem } = await import('../../../assets-src/gen/holiday/emblem/index.ts');
+    const { buildAtlases } = await import('../../../tools/lib/sprites/atlas.ts');
+    const { loadSpritePalettes } = await import('../../../tools/lib/sprites/load.ts');
+    const sheet = buildAtlases([emblem], loadSpritePalettes().forAtlas('holiday'))[0]?.json;
+    const flush = (): Promise<void> =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    const fetched = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(sheet) }));
+    vi.stubGlobal('fetch', fetched);
+    await mount(game(at));
+    await flush();
+    expect(fetched.mock.calls).toEqual([['/atlases/holiday.json']]);
+    const shown = banner()?.querySelector<HTMLElement>('[data-emblem]');
+    expect(shown?.dataset.emblem).toBe(id);
+    expect(shown?.getAttribute('aria-hidden')).toBe('true');
+    cleanup();
+    vi.resetModules();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    await mount(game(at));
+    await flush();
+    await flush();
+    expect(banner()?.textContent).not.toBe('');
+    expect(banner()?.querySelector('[data-emblem], .emblem')).toBeNull();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('an ordinary day: nothing', async () => {
     await mount(game(Date.UTC(2026, 10, 17, 12)));
     expect(banner()).toBeNull();

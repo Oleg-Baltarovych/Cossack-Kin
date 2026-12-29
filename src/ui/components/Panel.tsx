@@ -943,7 +943,7 @@ export function Panel({
     sich: tabState.sich ? 'ui.raids.claimable' : null,
     culture: tabState.culture ? 'ui.culture.claimable' : null,
     kray: tabState.kray && (krayWhy & ~krayHeld) !== 0 ? 'ui.kray.claimable' : null,
-    more: tabState.more ? 'ui.quest.claimable' : null,
+    more: tabState.more ? 'ui.more.claimable' : null,
   };
   const lockOf: Readonly<Record<Tab, string | null>> = {
     farm: null,

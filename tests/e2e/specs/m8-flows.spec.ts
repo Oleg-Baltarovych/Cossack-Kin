@@ -191,7 +191,7 @@ test.describe('M8-18 calendar and dailies (AC 3)', () => {
     expect(after.daily.step).toBe((before.daily.step + 1) % CALENDAR.pysanky.length);
   });
 
-  test('a finished daily is claimed once for its pysanky; «Взято» replaces the button', async ({ page }) => {
+  test('a finished daily is claimed once for its pysanky; «Забрано» replaces the button', async ({ page }) => {
     await gotoReady(page, memory('daily', 'off'));
     const before = await gameState(page);
     const view = dailyView(before);
@@ -200,7 +200,7 @@ test.describe('M8-18 calendar and dailies (AC 3)', () => {
     await openMorePage(page, 'Ще', 'Завдання');
     const line = page.locator(`[data-set="daily.${String(i)}"]`);
     await line.getByRole('button', { name: /^Забрати нагороду/u }).click();
-    await expect(line.getByText('Взято')).toBeVisible();
+    await expect(line.getByText('Забрано')).toBeVisible();
     await expect(line.getByRole('button')).toHaveCount(0);
     const after = await gameState(page);
     const reward = DAILY.reward[0];

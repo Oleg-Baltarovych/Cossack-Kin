@@ -19,6 +19,7 @@ import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { regionName } from '../raidText.ts';
 import { useFlightOrigin } from './CoinFlight.tsx';
+import { FrameArt } from './FrameArt.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './ReturnModal.module.css';
@@ -190,6 +191,7 @@ export const ReturnModal = memo(function ReturnModal({ onSich }: { readonly onSi
         <WindowArt />
         <WindowTitle id={titleId}>{t('return.title')}</WindowTitle>
         <div className={styles.doc}>
+          <FrameArt id="parchment" />
           <div id={bodyId} className={[styles.body, styles.scroll].join(' ')}>
             {report.reason === 'clockBack' ? (
               <p>{t('return.clockBack')}</p>

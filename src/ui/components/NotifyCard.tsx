@@ -1,4 +1,4 @@
-// «Сповіщати?» (ADR 027, M6-12; SPEC §3.9): the game's own question, once, after the first raid came back — before any
+// «Сповіщати?» (ADR 027, M6-12; SPEC §3.9): the game's own question, once, after the first raid's loot is claimed — before any
 // system prompt, which only «Так» opens. «Ні», Esc and «Назад» are a no for good: the switch in «Налаштування» changes
 // it. It opens on its own, so the window takes the focus, not a button; neither answer buys or claims — wood, no gold
 // (ADR 014). It ships in the raid chest's chunk (ui/raidChunks.ts), which is loaded once the world is up.

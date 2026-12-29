@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-// The player's consent to notifications (ADR 027, M6-12; SPEC §3.9): the game's own question once, after the first raid
-// is back and after every other window; only «Так» asks the system; a refusal is a no; the web has no word of it. The
+// The player's consent to notifications (ADR 027, M6-12; SPEC §3.9): the game's own question once, after the player
+// took the first raid's loot (his own press, M6-19) and after every other window; only «Так» asks the system; a refusal is a no; the web has no word of it. The
 // Settings switch shows what will really come and says where a refusing phone allows it.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTIFY } from '../../../src/content/meta-time.ts';
 import { Big } from '../../../src/core/big.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore } from '../../../src/core/store.ts';
+import { applyRaids } from '../../../src/core/systems/raids-actions.ts';
 import type { RaidRoll } from '../../../src/core/systems/raids.ts';
 import { mockNotifications, type NotificationService } from '../../../src/platform/notifications.ts';
 import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
@@ -19,6 +20,7 @@ import { GameProvider } from '../../../src/ui/hooks/useGame.ts';
 import { appPrefs } from '../../../src/ui/prefs.ts';
 import { preloadRaidUi } from '../../../src/ui/raidChunks.ts';
 import { TransferHostContext, type TransferHost } from '../../../src/ui/transferHost.ts';
+import { LAND1_BEAT_IDS } from '../core/land1.ts';
 
 const T0 = 1_763_400_000_000;
 vi.stubGlobal('fetch', () => new Promise(() => undefined));
@@ -67,7 +69,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('«Сповіщати?»', () => {
-  it('waits for the first raid back; then it asks, says the limits, and takes the focus itself', () => {
+  it('waits for the first raid’s loot to be claimed; then it asks, says the limits, and takes the focus itself', () => {
     const store = mountGame(fresh(), phone('ask').service);
     expect(card()).toBeNull();
     act(() => {
@@ -78,7 +80,7 @@ describe('«Сповіщати?»', () => {
     expect(card()?.textContent).toContain(`${String(NOTIFY.quietStart)}:00 до ${String(NOTIFY.quietEnd)}:00`);
   });
 
-  it('comes for a squad back with its chest still waiting too', () => {
+  it('a squad only back asks nothing (no window under a tapping finger); «Забрати», its chest, then the card', async () => {
     const s = fresh();
     const [, ...rest] = s.raids.slots;
     const raid: RaidRoll = {
@@ -91,8 +93,27 @@ describe('«Сповіщати?»', () => {
       hurries: 0,
       loot: { ducats: Big.from(10), glory: Big.from(1), pysanky: 0, relic: null },
     };
-    mountGame({ ...s, raids: { ...s.raids, slots: [{ kind: 'returned', raid }, ...rest] } }, phone('ask').service);
-    expect(card()).not.toBeNull();
+    const store = mountGame(
+      {
+        ...s,
+        army: { infantry: 60 },
+        story: { seen: LAND1_BEAT_IDS },
+        stats: { ...s.stats, raidsSent: 1 },
+        raids: { ...s.raids, slots: [{ kind: 'returned', raid }, ...rest] },
+      },
+      phone('ask').service,
+    );
+    expect(card()).toBeNull();
+    act(() => {
+      store.run((x) => applyRaids(x, { type: 'claimRaid', slot: 0 }, T0), T0);
+    });
+    expect(store.getState().stats.raidsDone).toBe(1);
+    const chest = await screen.findByRole('dialog', { name: /^Здобич/u });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(within(chest).getByRole('button', { name: 'Забрати' }));
+    // The first press may only finish the chest's show; the second closes it.
+    if (chest.isConnected) fireEvent.click(within(chest).getByRole('button', { name: 'Забрати' }));
+    expect(card()).toBe(screen.getByRole('dialog'));
   });
 
   it('«Так» asks the system and switches them on; the card never comes back', async () => {
