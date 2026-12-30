@@ -1,6 +1,6 @@
 # Release documents (Google Play)
 
-Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §13, §15). English, because the Play Console forms are filled in English. Markers: `TODO(owner)` — owner decision; `TODO(M9)` — changes with the analytics SDK; `GAP` — code must change before the answer is true.
+Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §13, §15). English, because the Play Console forms are filled in English. Markers: `TODO(owner)` — owner decision; `Later` — changes if an analytics SDK ever ships (none in v1, ADR 033); `GAP` — code must change before the answer is true.
 
 | File | What |
 |---|---|
@@ -47,4 +47,4 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
 2. ~~**In-app privacy-policy link**~~ — done M8-17b: Settings › «Конфіденційність» › «Політика конфіденційності» → `PRIVACY_POLICY_URL` (`src/content/links.ts`). **TODO(owner):** put the hosted URL there; until then `pnpm check:dist --release` and the Android release tasks refuse the build.
 3. ~~**Backup rules**~~ — done M8-17b: `dataExtractionRules` + `fullBackupContent` include only the WebView's localStorage (`app_webview/Default/Local Storage/`; it may include entries the ad SDK keeps there); device check below.
 4. **`maxAdContentRating`** — AdMob console (decision 6) or the plugin's initialize options (verify the field names against the installed typings).
-5. Known for M9: R8 strip of cdv-purchase `Log.d` token logs (ADR 021); analytics SDK → re-do Data safety §2 and policy §7.
+5. Known for M9: R8 strip of cdv-purchase `Log.d` token logs (ADR 021).

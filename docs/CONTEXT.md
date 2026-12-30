@@ -3,7 +3,7 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-30 (ADR 032).
+> Last updated: 2026-12-30 (ADR 033).
 
 ## 1. Status
 - **M5 accepted**; open: web check, fps/cold start.

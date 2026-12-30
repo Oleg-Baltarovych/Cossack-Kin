@@ -1,6 +1,6 @@
 # Privacy policy — draft
 
-> **Draft for M8-17** (architect, 2026-12-15). Everything below the line is the public text; publish it at a stable URL (`README.md`). Every statement must stay true to the shipped build — re-check against `data-safety.md` §0 before each release. `TODO(owner)` = owner decision; `TODO(M9)` = changes when the analytics SDK ships. Do not insert personal details here until the owner provides them. A Ukrainian translation (`uk`) is recommended for the store's main audience — **TODO(owner)**.
+> **Draft for M8-17** (architect, 2026-12-15). Everything below the line is the public text; publish it at a stable URL (`README.md`). Every statement must stay true to the shipped build — re-check against `data-safety.md` §0 before each release. `TODO(owner)` = owner decision; v1 has no analytics SDK (ADR 033). Do not insert personal details here until the owner provides them. A Ukrainian translation (`uk`) is recommended for the store's main audience — **TODO(owner)**.
 
 ---
 
@@ -53,7 +53,7 @@ Implications of the choice (for the owner, not for publication):
 - **Includes under-13 (mixed audience or children):** Families policy applies — Families-certified ad SDK use only, `tagForChildDirectedTreatment` / `tagForUnderAgeOfConsent` for child users (which disables the advertising ID), `maxAdContentRating` **G**, an age screen before ads, no `AD_ID` for child users, teacher-approved/"Designed for Families" rules, and a different version of sections 4 and 6. This is a code change (lead) and a new plan, not a text edit.
 
 ## 7. Analytics
-The current version of the game sends **no analytics** of its own. TODO(M9): if a future version adds analytics, it will be off until you consent where consent is required, will contain no names, contact details, payment amounts or order ids, and this policy will be updated before that version is released.
+The current version of the game sends **no analytics** of its own. If a future version adds analytics, it will be off until you consent where consent is required, will contain no names, contact details, payment amounts or order ids, and this policy will be updated before that version is released.
 
 ## 8. Notifications
 If you say yes, the game shows reminders (for example "your squad has returned"). They are **local notifications** created on your device, only with your permission; no data leaves the device for them. You can turn them off in the game's Settings or in your phone's settings.
