@@ -48,7 +48,7 @@ test.describe('UI-05 export / import / reset', () => {
     const before = await gameState(page);
     expect(levelOf(before.village, 'field')).toBe(0);
 
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
     const prefs = (await stored(page)).prefs;
     expect(prefs).not.toBeNull();
@@ -89,7 +89,7 @@ test.describe('UI-05 export / import / reset', () => {
     await closeWelcome(page);
     await page.evaluate(() => window.__CK_GAME__?.prefs.set({ motion: 'less' }));
     await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'setSettings', numberFormat: 'short' }));
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     const old = await gameState(page);
     expect(levelOf(old.village, 'field')).toBe(1);
     const prefs = (await stored(page)).prefs;

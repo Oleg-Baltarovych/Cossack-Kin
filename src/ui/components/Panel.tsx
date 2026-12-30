@@ -55,7 +55,7 @@ import { QuestStrip } from './QuestStrip.tsx';
 // The «Походи» block is a lazy chunk (M5-02); its sheet stays here, in the start CSS order (ui/raidChunks.ts).
 import './Raids.module.css';
 import type { MoreMenuProps, MorePage } from './MoreMenu.tsx';
-import { FarmRow, HireRow, SichRow } from './Rows.tsx';
+import { FarmRow, HireRow, SichRow, type ShowBuilding } from './Rows.tsx';
 import { ModePicker } from './ModePicker.tsx';
 import { Rushnyk } from './Rushnyk.tsx';
 import { Surface } from './Surface.tsx';
@@ -140,6 +140,11 @@ export interface PanelProps {
    * else `null` — the world outlines it.
    */
   readonly onSelect?: ((building: PlotBuilding | null) => void) | undefined;
+  /**
+   * A card pressed in the list: take the camera to `building`, over a sheet whose top edge is at client y `sheetTop`.
+   * Whether it stands clear of the sheet there; null = it has no place in this world (nothing moved).
+   */
+  readonly onShow?: ((building: PlotBuilding, sheetTop: number) => boolean | null) | undefined;
   /** The state to start in (half by default). */
   readonly initial?: SheetState;
   /** «Обрати похід» on an idle slot: open the raid map for it (GameUi, M3-11; absent: the idle cards have no button). */
@@ -343,7 +348,13 @@ interface Marks {
   readonly current: RowKey | null;
 }
 
-function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
+interface ListProps {
+  readonly mode: BuyMode;
+  readonly marks: Marks;
+  readonly onShow: ShowBuilding;
+}
+
+function FarmList({ mode, marks, onShow }: ListProps) {
   const ids = useGame((s) => landOf(s.village.id).buildings.map((b) => b.id), sameIds);
   // «Найвигідніше» (UI-10, Q6/Q7): the balance bot's own pick for the picker's mode — one row, or none.
   const best = useGame((s) => bestBuy(s, mode));
@@ -359,19 +370,27 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
           best={id === best}
           highlighted={id === marks.lit}
           current={id === marks.current}
+          onShow={onShow}
         />
       ))}
     </ul>
   );
 }
 
-function SichList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
+function SichList({ mode, marks, onShow }: ListProps) {
   const ids = useGame(visibleSichIds, sameIds);
   return (
     <ul className={styles.list}>
       <HireRow mode={mode} highlighted={marks.lit === 'hire'} current={marks.current === 'hire'} />
       {ids.map((id) => (
-        <SichRow key={id} id={id} mode={mode} highlighted={id === marks.lit} current={id === marks.current} />
+        <SichRow
+          key={id}
+          id={id}
+          mode={mode}
+          highlighted={id === marks.lit}
+          current={id === marks.current}
+          onShow={onShow}
+        />
       ))}
     </ul>
   );
@@ -427,6 +446,7 @@ export function Panel({
   reveal = null,
   onReveal,
   onSelect,
+  onShow,
   initial = 'half',
   onChooseRaid,
   lead = null,
@@ -611,7 +631,18 @@ export function Panel({
   useEffect(() => onFull?.(full), [onFull, full]);
 
   // The world outlines the current row's building while the sheet shows it (M2-29).
-  const selected = sheet === 'collapsed' ? null : buildingOf(current);
+  // A building just shown keeps its outline for a moment also with the sheet down.
+  const [pointed, setPointed] = useState<{ readonly building: PlotBuilding } | null>(null);
+  useEffect(() => {
+    if (!pointed) return undefined;
+    const timer = setTimeout(() => {
+      setPointed(null);
+    }, SHEET.highlightMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [pointed]);
+  const selected = sheet === 'collapsed' ? (pointed?.building ?? null) : buildingOf(current);
   const notifySelect = useRef(onSelect);
   useLayoutEffect(() => {
     notifySelect.current = onSelect;
@@ -726,10 +757,26 @@ export function Panel({
   // Once the list shows the row: say what was found, let the camera clear the building, and scroll the row into view
   // (inside the list only) once the sheet stands at its height. Only a new reveal does this — later sheet moves and
   // resizes are the player's — so the rest is read from a ref.
-  const latest = useRef({ onReveal, sheet, heights, box, t });
+  const latest = useRef({ onReveal, onShow, sheet, heights, box, t });
   useLayoutEffect(() => {
-    latest.current = { onReveal, sheet, heights, box, t };
+    latest.current = { onReveal, onShow, sheet, heights, box, t };
   });
+  // A card pressed (owner 2026-12-30): the camera goes to its building. The list stays at half when the building stands
+  // clear above it; one the half sheet hides (the front rows) puts the sheet down. Stable: the rows are memoised.
+  const showBuilding = useCallback<ShowBuilding>(
+    (id, name, built) => {
+      const { onShow: show, heights: hs, box: b, t: tr } = latest.current;
+      if (!show || !hs || !b) return;
+      const clear = show(id, b.bottom - hs.half);
+      if (clear === null) return;
+      if (!clear) show(id, b.bottom - hs.collapsed);
+      dispatch({ type: clear ? 'half' : 'escape' });
+      setCurrent(id);
+      setPointed({ building: id });
+      say(tr(built ? 'ui.row.shown' : 'ui.row.place', { name }), !built);
+    },
+    [say],
+  );
   useEffect(() => {
     if (!shown) return undefined;
     const scroll = scrollRef.current;
@@ -1042,7 +1089,7 @@ export function Panel({
           {tab === 'farm' && (
             <div className={styles.listPage}>
               {nets && <LazySlot of={NETS_BLOCK} props={{ lit: netSlotOf(lit), current: netSlotOf(current) }} />}
-              <FarmList mode={mode} marks={marks} />
+              <FarmList mode={mode} marks={marks} onShow={showBuilding} />
             </div>
           )}
           {tab === 'sich' && (
@@ -1051,7 +1098,7 @@ export function Panel({
                 of={RAIDS_BLOCK}
                 props={{ onChoose: onChooseRaid, lit: raidSlotOf(lit), current: raidSlotOf(current) }}
               />
-              <SichList mode={mode} marks={marks} />
+              <SichList mode={mode} marks={marks} onShow={showBuilding} />
             </div>
           )}
           {tab === 'culture' && (

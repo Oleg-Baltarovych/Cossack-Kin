@@ -38,7 +38,7 @@ function mount(store: GameStore, ui: ReactNode) {
   );
 }
 
-const fieldButton = () => screen.getByRole<HTMLButtonElement>('button', { name: /Пшеничне поле/ });
+const fieldButton = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Купити .*Пшеничне поле/ });
 const hopping = () => fieldButton().dataset['hop'] !== undefined;
 
 /** Ticks the store at 10 Hz until the field button turns on (20 fields earn; 150 ducats is a few ticks short). */

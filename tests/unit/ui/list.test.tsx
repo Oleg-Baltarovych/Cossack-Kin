@@ -99,10 +99,10 @@ describe('building rows (M1-17)', () => {
   it('buying through the button raises the level; a refused buy is a disabled button with the reason', () => {
     const store = createStore(makeState({ ducats: 10 }));
     mount(store, <Panel />);
-    const field = screen.getByRole('button', { name: /Пшеничне поле/ });
+    const field = screen.getByRole('button', { name: /^Купити .*Пшеничне поле/ });
     fireEvent.click(field);
     expect(levelOf(store.getState().village, 'field')).toBe(1);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Город/ }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Купити .*Город/ }).disabled).toBe(true);
     expect(screen.getAllByText('Бракує дукатів').length).toBeGreaterThan(0);
   });
 

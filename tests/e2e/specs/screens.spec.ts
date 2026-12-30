@@ -639,7 +639,7 @@ test.describe('M1-17 UI list @screens', () => {
     const row = page.getByRole('listitem').filter({ hasText: 'Пшеничне поле' });
     const rate = /(\+[\d,]+\S*\/с)/.exec(await row.innerText())?.[1];
     expect(rate, 'the field row shows what the buy adds').toMatch(/^\+(?!0\/)/);
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     await expect(row.getByText('Рів. 1', { exact: true })).toBeVisible();
     await expect(hud.getByText(rate ?? '', { exact: true })).toBeVisible();
   });
@@ -893,7 +893,7 @@ test.describe('M1-19 the scene follows the game @screens', () => {
     });
     const canvas = page.locator('#world canvas');
     const before = await canvas.screenshot();
-    await page.getByRole('button', { name: /Хата гончаря/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Хата гончаря/ }).click();
     await expect(page.getByText('Рів. 1', { exact: true })).toBeVisible();
     // The plot appears on the next frame; poll until the canvas changed. A canvas screenshot under SwiftShader on the
     // CI runner takes seconds, so 5 s left room for only one or two polls (CI failure on 914c8da).

@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import master from '../../../assets-src/palettes/master.json';
-import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
+import own from '../../../src/ui/palette.json';
+import { DEFAULT_PREFS, type LookChoice } from '../../../src/platform/prefs.ts';
 import {
   applyPalette,
   applyRoles,
@@ -108,12 +109,12 @@ const ratio = (a: string, b: string): number => {
 };
 
 describe('colour roles (ADR 029)', () => {
-  const palette = new Set(Object.values(master.ramps).flat());
+  const palette = new Set([...Object.values(master.ramps), ...Object.values(own.ramps)].flat());
   const css = readdirSync(UI_DIR, { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('.css'))
     .map((f) => ({ file: f, text: readFileSync(join(UI_DIR, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
 
-  it('every role resolves into a colour of master.json', () => {
+  it('every role resolves into a colour of master.json or ui/palette.json', () => {
     expect(Object.keys(UI_ROLES).length).toBeGreaterThan(0);
     for (const theme of THEMES)
       for (const [role, hex] of Object.entries(roleColors(theme)))
@@ -122,17 +123,27 @@ describe('colour roles (ADR 029)', () => {
 
   it('applyPalette writes one --ui-<role> variable per role, next to the ramps', () => {
     const vars = new Map<string, string>();
-    const root = { style: { setProperty: (k: string, v: string) => vars.set(k, v) } } as unknown as HTMLElement; // a stub: only setProperty is read
+    const dataset: Record<string, string> = {};
+    const root = {
+      dataset,
+      style: { setProperty: (k: string, v: string) => vars.set(k, v) },
+    } as unknown as HTMLElement; // a stub: only dataset + setProperty are read
     applyPalette(root);
-    for (const [role, hex] of Object.entries(roleColors('day'))) expect(vars.get(`--ui-${role}`)).toBe(hex);
+    // The default look is the dark one (owner 2026-12-30).
+    for (const [role, hex] of Object.entries(roleColors('night'))) expect(vars.get(`--ui-${role}`)).toBe(hex);
+    expect(dataset['look']).toBe('night');
     expect(vars.get('--c-wood-0')).toBe(master.ramps.wood[0]);
     // The other look rewrites every role in place.
-    applyRoles(root, 'night');
-    for (const [role, hex] of Object.entries(roleColors('night'))) expect(vars.get(`--ui-${role}`)).toBe(hex);
+    applyRoles(root, 'day');
+    for (const [role, hex] of Object.entries(roleColors('day'))) expect(vars.get(`--ui-${role}`)).toBe(hex);
+    expect(dataset['look']).toBe('day');
   });
 
-  it('the look follows the phase: bright by day, navy from dusk', () => {
-    expect([themeOf('day'), themeOf('dusk'), themeOf('night')]).toEqual(['day', 'night', 'night']);
+  it('the look is the player’s; «Авто» follows the phase: white by day, black from dusk (ADR 030)', () => {
+    const over = (look: LookChoice) => (['day', 'dusk', 'night'] as const).map((p) => themeOf(look, p));
+    expect(over('auto')).toEqual(['day', 'night', 'night']);
+    expect(over('light')).toEqual(['day', 'day', 'day']);
+    expect(over('dark')).toEqual(['night', 'night', 'night']);
     expect(lum(roleColors('day').frame)).toBeGreaterThan(0.6);
     expect(lum(roleColors('night').frame)).toBeLessThan(0.05);
   });

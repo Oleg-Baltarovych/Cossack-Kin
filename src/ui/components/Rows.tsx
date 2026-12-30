@@ -109,8 +109,13 @@ function rate(text: Text, value: Big): ReactNode {
 /** How a row's reason reads: quiet `meta`, a crimson shortage the player must act on, or a lock. */
 type Tone = 'quiet' | 'short' | 'locked';
 
+/** Shows a building in the world: `built` — it stands there; else its place, still empty. */
+export type ShowBuilding = (id: BuildingId | SichBuildingId, name: string, built: boolean) => void;
+
 interface RowProps {
   readonly picture: ReactNode;
+  /** A press on the card anywhere but its controls (owner 2026-12-30): the building in the world. */
+  readonly onShow?: (() => void) | undefined;
   readonly name: string;
   readonly level: string;
   /** What the purchase adds, by the level. */
@@ -153,6 +158,7 @@ const TONE_CLASS: Readonly<Record<Tone, string | undefined>> = {
 
 function Row({
   picture,
+  onShow,
   name,
   level,
   gain,
@@ -187,7 +193,20 @@ function Row({
       aria-current={current ? 'true' : undefined}
     >
       <Surface kind="card" />
-      {picture}
+      {onShow ? (
+        // Its `::after` spans the card, under the card's own controls.
+        <button
+          type="button"
+          className={styles.show}
+          data-show=""
+          aria-label={t('ui.row.show', { name })}
+          onClick={onShow}
+        >
+          {picture}
+        </button>
+      ) : (
+        picture
+      )}
       <div className={styles.text}>
         <p className={styles.head}>
           <span className={styles.name}>{name}</span>
@@ -241,6 +260,7 @@ interface BuildingRowProps<Id> {
   readonly mode: BuyMode;
   readonly highlighted?: boolean;
   readonly current?: boolean;
+  readonly onShow?: ShowBuilding | undefined;
 }
 
 export const FarmRow = memo(function FarmRow({
@@ -248,6 +268,7 @@ export const FarmRow = memo(function FarmRow({
   mode,
   highlighted = false,
   current = false,
+  onShow,
   best = false,
   fair = false,
 }: BuildingRowProps<BuildingId> & {
@@ -266,6 +287,12 @@ export const FarmRow = memo(function FarmRow({
   return (
     <Row
       picture={<Picture id={id} />}
+      onShow={
+        onShow &&
+        (() => {
+          onShow(id, name, v.level > 0);
+        })
+      }
       name={name}
       level={text.t('ui.row.level', { level: v.level })}
       // One delta (audit M5): what the purchase adds; at the cap the income itself, without «+».
@@ -319,6 +346,7 @@ export const SichRow = memo(function SichRow({
   mode,
   highlighted = false,
   current = false,
+  onShow,
 }: BuildingRowProps<SichBuildingId>) {
   const select = useCallback((s: GameState) => sichRowView(s, id, mode), [id, mode]);
   const v = useGame(select, sameView);
@@ -331,6 +359,12 @@ export const SichRow = memo(function SichRow({
   return (
     <Row
       picture={<Picture id={id} />}
+      onShow={
+        onShow &&
+        (() => {
+          onShow(id, name, v.level > 0);
+        })
+      }
       name={name}
       level={text.t('ui.row.level', { level: v.level })}
       // A closed row says its condition once, in the note (UI-10 review): its description would repeat it.

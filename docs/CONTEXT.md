@@ -3,7 +3,7 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-29 (ADR 029).
+> Last updated: 2026-12-30 (ADR 030).
 
 ## 1. Status
 - **M5 accepted**; open: web check, fps/cold start.
@@ -81,7 +81,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - Continuous world (011): one world per land (`worldOf(land)`; a land change restarts the render app), 1920 px, zones as x-ranges; tabs follow the camera; 2 integer zooms; camera never in `GameState`.
 - Raids (012, SPEC §3.4): power snapshot; outcome rolled at `startRaid`; `returnAt` an `advance` breakpoint; preview = grant; relics append-only and per land, pity moves on the claim (v6), threshold per current land.
 - Culture & heroes (013, SPEC §3.5): glory currency, ranked nodes, no respec, derived unlocks; `modifierSources` folded by `collectModifiers` and read by the UI breakdown; raid time fixed at start.
-- UI skin (029 over 014, SPEC §6.1): whitewash + blue by day, navy from dusk, no brown; Rubik; gold = buy/claim now only, blue = chosen, levels; рушник in 3 places. Night light map inside the grade (015). Device prefs in `ck.prefs`, outside the save (016). Save slot = higher write `seq` (017).
+- UI skin (029 over 014, SPEC §6.1): light = whitewash + blue, dark (default) = black + red; «Вигляд» (030); Rubik; gold = buy/claim now only; рушник in 3 places. Night light map inside the grade (015). Device prefs in `ck.prefs`, outside the save (016). Save slot = higher write `seq` (017).
 - **Prestige (018, built M5):** `resettle` = `resettlePreview` over `RESETTLE`; regalia only on the move; legacy tree 4 ranked nodes («Господар» — store-run auto-buy, online only); tribute = source `lands` + a glory pool claimed by action; glory prices × `land.gloryScale`; land 2's Bloom → `noNextLand` until land 3 (M10+); «Край» opens with the church in land 1; no raid-slot node (Q6).
 - **Lands & save v6 (019, built M5):** `village` a union by land id (own building ids, mechanic `wind` | `nets`); completed lands = the lands before the current one; nets: water = pure `(seed, 30-min slot)`, catch and ducats fixed at `setNets`, `until` a breakpoint, catch moves only on the haul; land strings and layout lazy.
 - **Lazy action groups (020, built M5-08b):** `applyWith(state, now, type, act)`; `applyAction` (start), `applyPrestige`/`Nets`/`Raids`/`Culture` lazy; `store.run(apply, now)`; lazy UI imports its group's reducer, bot/debug/tests use `applyAny` (`core/action-groups.ts`); no registry; import-guard test.

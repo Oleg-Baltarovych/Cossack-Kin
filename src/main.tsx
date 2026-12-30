@@ -13,13 +13,13 @@ import { initGame } from './ui/game.ts';
 import './ui/global.css';
 import { trackMotion } from './ui/motion.ts';
 import { startAppPrefs } from './ui/prefs.ts';
-import { applyPalette, trackScale } from './ui/theme.ts';
+import { applyPalette, applyRoles, themeOf, trackScale } from './ui/theme.ts';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('#root element is missing in index.html');
 
 applyPalette(document.documentElement);
-// The рушник's nine-slice (ui/frames.ts): `--frame-rushnyk` from FRAME_SPECS.
+// The рушник's nine-slice (ui/frames.ts): `--frame-<id>` from FRAME_SPECS.
 applyFrames(document.documentElement, ATLAS_DIR);
 
 // A page restored from the back/forward cache holds a stale game (and maybe no tab lock): start over from the save.
@@ -49,6 +49,8 @@ async function start(): Promise<void> {
   // prefs ⊕ prefers-reduced-motion ⊕ the dev/test `?still`); both follow changes live. Only the tab that owns the game
   // writes them (a second tab, `OtherTab`, never does — UI-12).
   const prefs = startAppPrefs(claim);
+  // The chosen look for every screen without the game's clock («Авто» there is the day's); DocumentPhase takes over.
+  applyRoles(document.documentElement, themeOf(prefs.get().look, 'day'));
   trackScale(document.documentElement, window, prefs);
   trackMotion(document.documentElement, window, prefs, params?.still ?? false);
   if (frames) {

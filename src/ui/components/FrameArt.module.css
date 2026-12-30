@@ -17,3 +17,10 @@
   border-image: var(--frame-rushnyk);
   border-width: var(--frame-rushnyk-border);
 }
+
+/* The dark look's strip (ADR 030): red on black, the same slices. */
+.rushnyk-night,
+:global([data-look='night']) .rushnyk {
+  border-image: var(--frame-rushnyk-night);
+  border-width: var(--frame-rushnyk-night-border);
+}

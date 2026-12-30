@@ -7,10 +7,12 @@
 
 export type MotionChoice = 'system' | 'less' | 'full';
 export type TextSize = 'normal' | 'large';
+/** «Вигляд» (v3, ADR 030): the white shirt, the black one, or by the hour (`themeOf`). */
+export type LookChoice = 'dark' | 'light' | 'auto';
 export type NotifyChoice = 'unset' | 'on' | 'off';
 
 export interface Prefs {
-  readonly v: 2;
+  readonly v: 3;
   /** «Менше руху»: `system` follows prefers-reduced-motion; an explicit choice beats it (Q9). */
   readonly motion: MotionChoice;
   /** «Більший текст» (Q2): +1 device px per font px. */
@@ -21,12 +23,13 @@ export interface Prefs {
   readonly sfx: number;
   /** Local notifications (v2, ADR 027): not asked yet, wanted or not. */
   readonly notify: NotifyChoice;
+  readonly look: LookChoice;
 }
 
 export const PREFS_KEY = 'ck.prefs';
-/** Longest stored text read at all: a valid record is under 120 chars. */
+/** Longest stored text read at all: a valid record is under 140 chars. */
 export const PREFS_MAX_CHARS = 256;
-const VERSION = 2;
+const VERSION = 3;
 const VOLUME_MAX = 10;
 
 export const DEFAULT_PREFS: Prefs = Object.freeze({
@@ -37,11 +40,13 @@ export const DEFAULT_PREFS: Prefs = Object.freeze({
   music: 7,
   sfx: 7,
   notify: 'unset',
+  look: 'dark',
 });
 
 const MOTIONS: readonly MotionChoice[] = ['system', 'less', 'full'];
 const TEXTS: readonly TextSize[] = ['normal', 'large'];
 const NOTIFY: readonly NotifyChoice[] = ['unset', 'on', 'off'];
+const LOOKS: readonly LookChoice[] = ['dark', 'light', 'auto'];
 const KEYS: readonly string[] = Object.keys(DEFAULT_PREFS);
 
 const isVolume = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= VOLUME_MAX;
@@ -57,10 +62,11 @@ export function validPrefs(x: unknown): Prefs | null {
   const motion = MOTIONS.find((m) => m === r['motion']);
   const text = TEXTS.find((t) => t === r['text']);
   const notify = NOTIFY.find((n) => n === r['notify']);
+  const look = LOOKS.find((l) => l === r['look']);
   const { vibration, music, sfx } = r;
-  if (r['v'] !== VERSION || !motion || !text || !notify || typeof vibration !== 'boolean') return null;
+  if (r['v'] !== VERSION || !motion || !text || !notify || !look || typeof vibration !== 'boolean') return null;
   if (!isVolume(music) || !isVolume(sfx)) return null;
-  return { v: VERSION, motion, text, vibration, music, sfx, notify };
+  return { v: VERSION, motion, text, vibration, music, sfx, notify, look };
 }
 
 /** The stored text → prefs; garbage, a wrong shape or a too-long text → the defaults. Never throws. */
@@ -84,9 +90,16 @@ function readStored(raw: string | null): { readonly prefs: Prefs; readonly locke
   // Any object may carry `v`; reading one property of unknown type is safe (checked right below).
   const v = typeof parsed === 'object' && parsed !== null ? (parsed as { v?: unknown }).v : undefined;
   const locked = typeof v === 'number' && Number.isInteger(v) && v > VERSION;
-  // v1 had every key but `notify`: the player's choices stay, the question is still to come (ADR 027). A spread keeps
-  // any other own key, so `validPrefs` still refuses a record with one.
-  const record = v === 1 ? { ...(parsed as object), v: VERSION, notify: 'unset' } : parsed;
+  // An older record lacks only the keys added since: the player's choices stay, a new key takes its default (v1 → the
+  // question about notifications is still to come, ADR 027; v2 → the default look, ADR 030). The spread keeps any other
+  // own key, so `validPrefs` still refuses a record with one.
+  const { notify, look } = DEFAULT_PREFS;
+  const record =
+    v === 1
+      ? { ...(parsed as object), v: VERSION, notify, look }
+      : v === 2
+        ? { ...(parsed as object), v: VERSION, look }
+        : parsed;
   return { prefs: (locked ? null : validPrefs(record)) ?? DEFAULT_PREFS, locked };
 }
 

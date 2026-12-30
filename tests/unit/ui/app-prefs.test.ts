@@ -20,7 +20,16 @@ describe('startAppPrefs(claim)', () => {
   it('a second tab reads ck.prefs and never writes it', () => {
     localStorage.setItem(
       PREFS_KEY,
-      JSON.stringify({ v: 2, motion: 'less', text: 'normal', vibration: true, music: 7, sfx: 7, notify: 'unset' }),
+      JSON.stringify({
+        v: 3,
+        motion: 'less',
+        text: 'normal',
+        vibration: true,
+        music: 7,
+        sfx: 7,
+        notify: 'unset',
+        look: 'dark',
+      }),
     );
     const before = localStorage.getItem(PREFS_KEY);
     const store = startAppPrefs('elsewhere');

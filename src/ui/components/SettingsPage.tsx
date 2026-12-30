@@ -1,6 +1,6 @@
 // «Ще › Налаштування» (plan M4.5 UI-12, SPEC §10.5 / §6.8, Q1/Q2/Q9/Q10/Q11): a lazy page of the «Ще» menu; the HUD's
 // gear leads here (its region takes the focus, `data-target`). The game's own settings — language and number format —
-// are `GameState.settings` (actions); the device's — less motion, larger text, vibration, volumes — are `ck.prefs`
+// are `GameState.settings` (actions); the device's — the look, less motion, larger text, vibration, volumes — are `ck.prefs`
 // (ADR 016, `ui/prefs.ts`) and take effect live. Then the offline limit (a tap opens its sources, M4-14), «Покупки»,
 // «Конфіденційність» (the privacy policy, ad privacy — M8-17b), then the save's export / import and the reset last
 // (SaveTransfer). The page's strings ship in this chunk (`addStrings`), not at start.
@@ -22,7 +22,7 @@ import enPage from '../../i18n/locales/settings.en.json';
 import ukPage from '../../i18n/locales/settings.uk.json';
 import { canVibrate } from '../../platform/haptics.ts';
 import type { NotificationPermission } from '../../platform/notifications.ts';
-import type { MotionChoice } from '../../platform/prefs.ts';
+import type { LookChoice, MotionChoice } from '../../platform/prefs.ts';
 import type { CheckResult } from '../../platform/store.ts';
 import { askNotify, NOTIFY_RULES, type NotifyHost } from '../askNotify.ts';
 import { AdsContext } from '../adsHost.ts';
@@ -38,6 +38,7 @@ import { SectionHeading } from './Rushnyk.tsx';
 addStrings({ uk: ukPage, en: enPage });
 
 const MOTIONS: readonly MotionChoice[] = ['system', 'less', 'full'];
+const LOOKS: readonly LookChoice[] = ['dark', 'light', 'auto'];
 const VOLUME_MAX = 10;
 
 /** The offline limit the game uses now (seconds), from the breakdown's own fold. */
@@ -409,6 +410,8 @@ export function SettingsPage() {
   const store = appPrefs();
   const langHead = useId();
   const formatHead = useId();
+  const lookHead = useId();
+  const lookNote = useId();
   const motionLabel = useId();
   const motionNote = useId();
   const soundHead = useId();
@@ -459,6 +462,25 @@ export function SettingsPage() {
       <p className={styles.langStatus} role="status">
         {failed ? t('ui.settings.langFailed') : null}
       </p>
+
+      <div className={styles.block}>
+        <SectionHeading id={lookHead} className={styles.title}>
+          {t('ui.settings.look')}
+        </SectionHeading>
+        <Radios
+          labelledBy={lookHead}
+          describedBy={lookNote}
+          options={LOOKS}
+          chosen={prefs.look}
+          name={(l) => t(`ui.settings.look.${l}`)}
+          onChoose={(look) => {
+            store.set({ look });
+          }}
+        />
+        <p id={lookNote} className={styles.note}>
+          {t('ui.settings.look.desc')}
+        </p>
+      </div>
 
       <div className={styles.block}>
         <SectionHeading id={formatHead} className={styles.title}>

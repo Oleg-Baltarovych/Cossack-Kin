@@ -1,6 +1,6 @@
-// DOM UI theme (SPEC §5.3, §6.1; ADR 029 «Біла хата»; .claude/rules/ui.md). Colours come from the master palette, so the
+// DOM UI theme (SPEC §5.3, §6.1; ADR 029 «Біла хата»; .claude/rules/ui.md). Colours come from the master palette (and `palette.json`), so the
 // UI CSS holds no hex of its own. Components read colour ROLES (`--ui-<role>`): one meaning per role, each a pair of
-// palette refs — whitewash and blue by day, navy at dusk and at night (`applyRoles`, driven by ui/components/
+// palette refs — the white shirt (whitewash and blue) and the black one (black with red embroidery) (`applyRoles`, driven by ui/components/
 // DocumentPhase.tsx). The recipes that combine roles live in global.css (UI_RECIPES).
 // Sizes: `--px` is one logical px of the world in CSS px (a whole number of device px), the unit of every box, gap and
 // icon. Text is a smooth font (Rubik), so its two sizes need no pixel grid: `--font-s` (row text) and `--font-m` (the
@@ -8,8 +8,9 @@
 // (plan M2-26, content BUTTON): `--press-y` is the pressed offset and `--hop-y` the affordable hop, both in whole
 // logical px; `--hop-ms` its length.
 import master from '../../assets-src/palettes/master.json';
+import own from './palette.json';
 import { BUTTON } from '../content/juice.ts';
-import type { Prefs, TextSize } from '../platform/prefs.ts';
+import { DEFAULT_PREFS, type LookChoice, type Prefs, type TextSize } from '../platform/prefs.ts';
 import type { SkyPhase } from '../render/atmosphere/skyKeys.ts';
 import { computeViewport } from '../render/viewport.ts';
 
@@ -19,41 +20,43 @@ const FONT_M_PX: Record<TextSize, number> = { normal: 20, large: 23 };
 /** Minimum tap target, css px (SPEC §6.8: 44×44 pt). */
 const TAP_MIN_CSS_PX = 44;
 
-type Ramp = keyof typeof master.ramps;
+const RAMPS = { ...master.ramps, ...own.ramps };
+type Ramp = keyof typeof RAMPS;
 type Ref = readonly [ramp: Ramp, index: number];
-/** The UI's two looks: `day`, and `night` from dusk to dawn. */
+/** The UI's two looks: `day` — the white shirt, `night` — the black one with red embroidery. */
 export type UiTheme = 'day' | 'night';
 
 /**
  * Colour roles (ADR 029): role → [day, night]. Surfaces: `frame` (the sheet, a window), `panel` (a block or a head on
  * it), `card` (raised a step off it), `control` (a button that neither buys nor claims), `disabled` (flat), `nav` (the
- * tab bar). Accents: gold = buy or claim now and nothing else, blue = levels, headings and what is chosen, crimson =
- * embroidery, the lit row, a shortage and danger, green = a gain. Text tiers: name > body > desc > meta; each reads at
+ * tab bar). Accents: gold = buy or claim now and nothing else, levels, headings and
+ * what is chosen = blue on white, cream words and a red face on black, crimson = embroidery, the lit row, a shortage and
+ * danger, green = a gain. Text tiers: name > body > desc > meta; each reads at
  * ≥ 4.5:1 on every surface it sits on in both looks (theme.test).
  */
 export const UI_ROLES = {
   // Surfaces.
   frame: [
     ['plaster', 5],
-    ['cloth', 0],
+    ['ink', 0],
   ],
   panel: [
     ['plaster', 5],
-    ['cloth', 0],
+    ['ink', 0],
   ],
   card: [
     ['plaster', 6],
-    ['cloth', 1],
+    ['stone', 0],
   ],
   control: [
     ['water', 6],
-    ['cloth', 2],
+    ['stone', 1],
   ],
   disabled: [
     ['plaster', 4],
-    ['cloth', 0],
+    ['ink', 1],
   ],
-  // A picture's tile (a building, a hero, a relic, an entry's icon): sky by day, deep water at night.
+  // A picture's tile (a building, a hero, a relic, an entry's icon): sky on white, deep water on black.
   tile: [
     ['water', 6],
     ['water', 2],
@@ -61,42 +64,42 @@ export const UI_ROLES = {
   // Lines: a card's outline, a control's and a window's outline, a disabled box's rim and a plain rule.
   line: [
     ['plaster', 3],
-    ['cloth', 2],
+    ['stone', 1],
   ],
   edge: [
     ['cloth', 1],
-    ['cloth', 3],
+    ['crimson', 3],
   ],
   'edge-off': [
     ['plaster', 3],
-    ['cloth', 2],
+    ['stone', 1],
   ],
   rule: [
     ['plaster', 3],
-    ['cloth', 2],
+    ['stone', 1],
   ],
   // Culture-tree prerequisite lines: plain, and a learned path.
   link: [
     ['plaster', 2],
-    ['cloth', 3],
+    ['stone', 2],
   ],
   'link-on': [
     ['cloth', 2],
-    ['water', 6],
+    ['crimson', 4],
   ],
   // A control's lit top and shaded foot.
   'control-hi': [
     ['water', 7],
-    ['cloth', 3],
+    ['stone', 2],
   ],
   'control-lo': [
     ['water', 5],
-    ['cloth', 1],
+    ['ink', 1],
   ],
   // The tab bar: its ground and words; the chosen tab's face and words.
   nav: [
     ['cloth', 2],
-    ['water', 0],
+    ['ink', 0],
   ],
   'nav-text': [
     ['water', 7],
@@ -104,7 +107,7 @@ export const UI_ROLES = {
   ],
   'nav-on': [
     ['plaster', 6],
-    ['cloth', 3],
+    ['thread', 0],
   ],
   'nav-on-text': [
     ['cloth', 1],
@@ -114,11 +117,11 @@ export const UI_ROLES = {
   // What is chosen (a picker's option, a switch that is on) and its words.
   on: [
     ['cloth', 2],
-    ['water', 6],
+    ['thread', 0],
   ],
   'on-text': [
     ['plaster', 6],
-    ['cloth', 0],
+    ['plaster', 6],
   ],
   // A row lit by a tap or a quest, an opened node; keyboard focus has its own `focus` ring (≥ 3:1 on every surface).
   select: [
@@ -147,7 +150,7 @@ export const UI_ROLES = {
   ],
   heading: [
     ['cloth', 2],
-    ['water', 6],
+    ['plaster', 5],
   ],
   title: [
     ['cloth', 1],
@@ -163,7 +166,7 @@ export const UI_ROLES = {
   ],
   calm: [
     ['water', 3],
-    ['water', 6],
+    ['plaster', 3],
   ],
   dot: [
     ['crimson', 4],
@@ -176,21 +179,21 @@ export const UI_ROLES = {
   // A bar's groove and its share: never the buy gold — nothing on a bar can be bought.
   track: [
     ['plaster', 4],
-    ['cloth', 0],
+    ['ink', 0],
   ],
   progress: [
     ['cloth', 3],
-    ['water', 5],
+    ['crimson', 4],
   ],
   // A scroller's foot over a window's footer (UI-13 art review: the chest).
   'scroll-shade': [
     ['plaster', 3],
-    ['water', 0],
+    ['ink', 0],
   ],
-  // A document (a story beat, the return window, a relic's legend, «Про гру»): linen by day, a navy page at night.
+  // A document (a story beat, the return window, a relic's legend, «Про гру»): linen, or a dark page.
   doc: [
     ['plaster', 6],
-    ['cloth', 1],
+    ['stone', 0],
   ],
   'doc-text': [
     ['ink', 0],
@@ -277,7 +280,7 @@ export const UI_ROLES = {
   // Window scrims.
   scrim: [
     ['cloth', 0],
-    ['water', 0],
+    ['ink', 0],
   ],
 } as const satisfies Record<string, readonly [day: Ref, night: Ref]>;
 
@@ -293,29 +296,33 @@ export function roleColors(theme: UiTheme): Record<UiRole, string> {
   // Object.entries loses the key type; the keys are exactly UiRole by construction.
   for (const [role, [day, night]] of Object.entries(UI_ROLES) as [UiRole, readonly [Ref, Ref]][]) {
     const [ramp, i] = theme === 'day' ? day : night;
-    const hex = master.ramps[ramp][i];
+    const hex = RAMPS[ramp][i];
     if (hex === undefined) throw new Error(`theme: --ui-${role} → ${ramp} ${String(i)} is not in the palette`);
     out[role] = hex;
   }
   return out;
 }
 
-/** The look of a phase of the day: navy from dusk, so a bright sheet never glares over the evening. */
-export const themeOf = (phase: SkyPhase): UiTheme => (phase === 'day' ? 'day' : 'night');
+/** The look the player chose («Вигляд»); «Авто» is the white shirt by day and the black one from dusk to dawn. */
+export function themeOf(choice: LookChoice, phase: SkyPhase): UiTheme {
+  if (choice === 'auto') return phase === 'day' ? 'day' : 'night';
+  return choice === 'light' ? 'day' : 'night';
+}
 
-/** Writes the colour roles of `theme` on `root`. */
+/** Writes the colour roles of `theme` on `root`, and `data-look` (the рушник's thread and linen follow it). */
 export function applyRoles(root: HTMLElement, theme: UiTheme): void {
+  root.dataset['look'] = theme;
   for (const [role, hex] of Object.entries(roleColors(theme))) root.style.setProperty(`--ui-${role}`, hex);
 }
 
-/** Writes the palette variables (once) and the day's roles: the look until the game's clock is known. */
+/** Writes the palette variables (once) and the default look's roles: the look until the prefs are read. */
 export function applyPalette(root: HTMLElement): void {
   for (const [ramp, colors] of Object.entries(master.ramps)) {
     colors.forEach((hex, i) => {
       root.style.setProperty(`--c-${ramp}-${String(i)}`, hex);
     });
   }
-  applyRoles(root, 'day');
+  applyRoles(root, themeOf(DEFAULT_PREFS.look, 'day'));
 }
 
 export interface UiScale {

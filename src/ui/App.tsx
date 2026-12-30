@@ -417,6 +417,7 @@ export function GameUi({
                   reveal={reveal}
                   onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
                   onSelect={(building) => world?.mark(building)}
+                  onShow={(building, sheetTop) => world?.show(building, sheetTop) ?? null}
                   onChooseRaid={setMapSlot}
                   lead={lead}
                   onFull={setSheetFull}

@@ -128,8 +128,9 @@ describe('ui-frame nine-slices (UI-06)', () => {
     for (const [w] of frameBoxes('rushnyk')) expect((w - FRAME_SPECS.rushnyk.w) % RUSHNYK_TILE).toBe(0);
   });
 
-  it('the рушник is linen with a crimson hem and stitches', () => {
+  it('the рушник is linen with a crimson hem and stitches; the dark look’s is red on black (ADR 030)', () => {
     expect(colorStats(image('rushnyk'), palette).ramps).toEqual(['crimson', 'plaster']);
+    expect(colorStats(image('rushnyk-night'), palette).ramps).toEqual(['crimson', 'ink']);
   });
 });
 
@@ -165,5 +166,6 @@ describe('frames.ts (the DOM side)', () => {
       'url("/atlases/ui-frame-rushnyk.png") 0 6 0 6 fill / 0px 6px 0px 6px / 0 repeat repeat',
     );
     expect(set.get('--frame-rushnyk-border')).toBe('0px 6px 0px 6px');
+    expect(set.get('--frame-rushnyk-night')).toContain('url("/atlases/ui-frame-rushnyk-night.png")');
   });
 });

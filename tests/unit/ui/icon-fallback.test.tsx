@@ -34,7 +34,7 @@ describe('icons without the atlas', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(warn).toHaveBeenCalledWith('icons: the UI atlas did not load: %o', expect.any(Error));
     // Farm prices keep their currency as text.
-    const field = screen.getByRole('button', { name: /Пшеничне поле/ });
+    const field = screen.getByRole('button', { name: /^Купити .*Пшеничне поле/ });
     expect(field.textContent).toMatch(/^дук\.\d/);
     // The Sich: glory prices and the lock note.
     fireEvent.click(screen.getByRole('tab', { name: 'Січ' }));

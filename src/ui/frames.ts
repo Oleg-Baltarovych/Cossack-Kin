@@ -1,8 +1,8 @@
-// The `ui-frame` nine-slice (plan UI-06; since ADR 029 the рушник alone): the one table the generator
+// The `ui-frame` nine-slice (plan UI-06; since ADR 029 the рушник alone, one per look): the one table the generator
 // (assets-src/gen/ui-frame) draws and the DOM reads; each piece is its own PNG `atlases/ui-frame-<id>.png`. Pure (the generator imports it in Node). Seam rules
 // of the art: .claude/rules/art.md; how the DOM draws a piece: components/FrameArt.tsx, .claude/rules/ui.md.
 
-export const FRAME_IDS = ['rushnyk'] as const;
+export const FRAME_IDS = ['rushnyk', 'rushnyk-night'] as const;
 export type FrameId = (typeof FRAME_IDS)[number];
 
 /** `border-image-repeat` per axis. */
@@ -23,10 +23,12 @@ export interface FrameSpec {
 /**
  * `rushnyk`: the 6-px cross-stitch strip (crimson on linen) with end caps — only in ADR 029's places; a short strip's
  * width is `rushnykWidth(n)` (caps + whole 12-px tiles), or the ends cut a lozenge. Every other box is drawn by CSS
- * (components/Surface.tsx).
+ * (components/Surface.tsx). `rushnyk-night`: the same strip, red on black, for the dark look (ADR 030).
  */
+const RUSHNYK: FrameSpec = { w: 24, h: 6, slice: [0, 6, 0, 6], repeat: ['repeat', 'repeat'], fill: true };
 export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
-  rushnyk: { w: 24, h: 6, slice: [0, 6, 0, 6], repeat: ['repeat', 'repeat'], fill: true },
+  rushnyk: RUSHNYK,
+  'rushnyk-night': RUSHNYK,
 };
 
 /** The рушник's repeated tile, image px (two lozenges). */

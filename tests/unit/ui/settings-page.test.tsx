@@ -130,6 +130,19 @@ describe('settings page: game settings and device prefs (UI-12)', () => {
     expect(document.activeElement).toBe(within(lang).getByRole('radio', { name: 'English' }));
   });
 
+  it('the look: a radiogroup Темна / Світла / Авто — the device pref, dark by default (ADR 030)', () => {
+    mount();
+    const look = screen.getByRole('radiogroup', { name: 'Вигляд' });
+    const radio = (name: string) => within(look).getByRole('radio', { name });
+    expect(radio('Темна').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(radio('Авто'));
+    expect(appPrefs().get().look).toBe('auto');
+    fireEvent.click(radio('Світла'));
+    expect(appPrefs().get().look).toBe('light');
+    fireEvent.click(radio('Темна'));
+    expect(appPrefs().get().look).toBe('dark');
+  });
+
   it('less motion: a radiogroup Система / Увімк. / Вимк. — the device pref, «Система» by default; arrows choose', () => {
     mount();
     const group = screen.getByRole('radiogroup', { name: 'Менше руху' });
