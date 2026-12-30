@@ -185,7 +185,10 @@ describe('v4 saves load, and a newer one is never touched (M3-04)', () => {
     const newer = STATE_VERSION + 1;
     expect(decodeSave(envelope(v4, newer), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
     expect(decodeSave(envelope({ ...v4, version: newer }, 4), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(raw(4), envelope({ ...v4, version: newer }, newer), MIGRATIONS)).toEqual({ kind: 'newer' });
+    expect(chooseSave(raw(4), envelope({ ...v4, version: newer }, newer), MIGRATIONS)).toEqual({
+      kind: 'newer',
+      slot: 'b',
+    });
   });
 
   it('decode → encode → decode leaves the migrated v4 save unchanged (the byte-exact check is the current fixture)', () => {

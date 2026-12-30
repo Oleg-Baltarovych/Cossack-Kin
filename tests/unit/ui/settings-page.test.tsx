@@ -13,7 +13,7 @@ import { IMPORT_MAX_CHARS } from '../../../src/core/save/decode.ts';
 import { createInitialState, type GameState } from '../../../src/core/state.ts';
 import { createStore, type GameStore } from '../../../src/core/store.ts';
 import { DEFAULT_PREFS } from '../../../src/platform/prefs.ts';
-import { createSaver, type BootNotice } from '../../../src/platform/saves.ts';
+import { createSaver } from '../../../src/platform/saves.ts';
 import type { CheckResult, Purchases } from '../../../src/platform/store.ts';
 import { memoryStorage, webStorage, type StorageService } from '../../../src/platform/storage.ts';
 import { GameUi } from '../../../src/ui/App.tsx';
@@ -45,15 +45,14 @@ const otherGame = (ahead = false): GameState => {
 function mount({
   state = game(),
   enabled = true,
-  notice = 'none',
   storage = memoryStorage(),
-}: { state?: GameState; enabled?: boolean; notice?: BootNotice; storage?: StorageService } = {}) {
+}: { state?: GameState; enabled?: boolean; storage?: StorageService } = {}) {
   void storage.save('a', encodeSave(state, 1));
   const saver = createSaver(storage, 'a', 1, enabled);
   const store: GameStore = createStore(state);
   const tree = (key: number) => (
     <GameProvider store={store} now={() => T0}>
-      <TransferHostContext value={{ saver, notice }}>
+      <TransferHostContext value={{ saver }}>
         <SettingsPage key={key} />
       </TransferHostContext>
     </GameProvider>
@@ -419,30 +418,23 @@ describe('settings page: export, import, reset (UI-12)', () => {
     }
   });
 
-  it('saving off (a newer save): import, open file and reset disabled, the field read-only, the page says why', async () => {
-    const { slots } = mount({ enabled: false, notice: 'newer' });
+  it('saving off (a storage that cannot be read): import, open file and reset disabled, the field read-only, the page says why', async () => {
+    const { slots } = mount({ enabled: false });
     const slotsBefore = await slots();
     const field = screen.getByLabelText('Вставте збереження');
     expect(field).toHaveProperty('readOnly', true);
     expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(
-      /новішої версії/u,
+      /браузер не дає/u,
     );
     for (const name of ['Імпортувати', 'Відкрити файл', 'Скинути прогрес'])
       expect(screen.getByRole('button', { name })).toHaveProperty('disabled', true);
-    expect(screen.getAllByText(/^Імпорт і скидання вимкнені: збереження з новішої версії гри/).length).toBeGreaterThan(
-      0,
-    );
+    expect(screen.getAllByText(/^Імпорт і скидання вимкнені: браузер не дає записувати/).length).toBeGreaterThan(0);
     const reset = screen.getByRole('button', { name: 'Скинути прогрес' });
     const reasons = (reset.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id));
-    expect(reasons.map((r) => r?.textContent).join(' ')).toContain('новішої версії');
+    expect(reasons.map((r) => r?.textContent).join(' ')).toContain('браузер не дає');
     // Export still works: the player can take the game away.
     expect(screen.getByRole('button', { name: 'Зберегти файлом' })).toHaveProperty('disabled', false);
     expect(await slots()).toEqual(slotsBefore);
-  });
-
-  it('unreadable storage: the other reason', () => {
-    mount({ enabled: false, notice: 'unavailable' });
-    expect(screen.getAllByText(/браузер не дає записувати збереження/).length).toBeGreaterThan(0);
   });
 
   it('en: the page and its windows read in English', () => {
@@ -503,7 +495,7 @@ describe('settings windows in the game UI (UI-12)', () => {
     const saver = createSaver(storage, null, 0, true);
     render(
       <GameProvider store={createStore(game())} now={() => T0}>
-        <TransferHostContext value={{ saver, notice: 'none' }}>
+        <TransferHostContext value={{ saver }}>
           <GameUi world={null} notice="none" />
         </TransferHostContext>
       </GameProvider>,
@@ -536,7 +528,7 @@ describe('settings windows in the game UI (UI-12)', () => {
         const saver = createSaver(memoryStorage(), null, 0, true);
         render(
           <GameProvider store={createStore(game())} now={() => T0}>
-            <TransferHostContext value={{ saver, notice: 'none' }}>
+            <TransferHostContext value={{ saver }}>
               <GameUi world={null} notice="none" />
             </TransferHostContext>
           </GameProvider>,
@@ -561,9 +553,7 @@ describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
   const restoreIn = (purchases?: () => Promise<Purchases>) => {
     const saver = createSaver(memoryStorage(), null);
     const store = createStore(game());
-    const host = purchases
-      ? { saver, notice: 'none' as const, purchases, play: true }
-      : { saver, notice: 'none' as const, play: true };
+    const host = purchases ? { saver, purchases, play: true } : { saver, notice: 'none' as const, play: true };
     render(
       <GameProvider store={store} now={() => T0}>
         <TransferHostContext value={host}>
@@ -654,7 +644,7 @@ describe('«Відновити покупки» (M8-11, SPEC §4.4)', () => {
   it('the web build (no store): no «Покупки» block at all (M8-12)', () => {
     render(
       <GameProvider store={createStore(game())} now={() => T0}>
-        <TransferHostContext value={{ saver: createSaver(memoryStorage(), null), notice: 'none', play: false }}>
+        <TransferHostContext value={{ saver: createSaver(memoryStorage(), null), play: false }}>
           <SettingsPage />
         </TransferHostContext>
       </GameProvider>,

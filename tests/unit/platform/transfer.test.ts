@@ -353,9 +353,12 @@ describe('importGame (UI-05)', () => {
 });
 
 describe('saving off (Q13): import and reset are refused with a reason', () => {
-  it('a newer save in a slot: «saveOff» before anything is read, nothing replaced or written', async () => {
-    const future = JSON.stringify({ ...(JSON.parse(encodeSave(played(9))) as object), version: SAVE_VERSION + 1 });
-    const kv = keyValue({ [PREFS_KEY]: PREFS_TEXT, 'ck.save_a': future });
+  it('slots that cannot be read: «saveOff» before anything is read, nothing replaced or written', async () => {
+    const mine = encodeSave(played(9));
+    const kv = keyValue({ [PREFS_KEY]: PREFS_TEXT, 'ck.save_a': mine });
+    kv.getItem = () => {
+      throw new Error('denied');
+    };
     const g = await setup(played(2), { kv });
     stops.push(g.stopAutosave);
     expect(g.transfer.saving).toBe(false);
@@ -365,7 +368,7 @@ describe('saving off (Q13): import and reset are refused with a reason', () => {
     expect(await g.transfer.resetGame(T0)).toEqual({ ok: false, reason: 'saveOff' });
     expect(replaced(g.events)).toBe(0);
     expect(kv.writes).toEqual([]);
-    expect(kv.data.get('ck.save_a')).toBe(future);
+    expect(kv.data.get('ck.save_a')).toBe(mine);
   });
 });
 

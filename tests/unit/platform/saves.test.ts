@@ -110,14 +110,12 @@ describe('bootGame + saver: two rotating slots (M1-13)', () => {
     expect(b && (JSON.parse(b) as { seq: number }).seq).toBe(42);
   });
 
-  it('a save from a newer game: «newer», play goes on in memory, nothing is ever written', async () => {
+  it('a save from a newer game: no game over it, its slot named, nothing written (M9-03)', async () => {
     const storage = memoryStorage();
     const future = JSON.stringify({ ...(JSON.parse(encodeSave(game(9))) as object), version: SAVE_VERSION + 1 });
     await storage.save('a', future);
-    const boot = await bootGame(storage, fresh);
-    expect(boot.notice).toBe('newer');
-    expect(boot.saver.enabled).toBe(false);
-    boot.saver.save(game(1));
+    const boot = await bootOrNull(storage, fresh);
+    expect(boot).toEqual({ kind: 'newer', slot: 'a', raw: { a: future, b: null } });
     expect(await slots(storage)).toEqual([future, null]);
   });
 });
@@ -212,12 +210,12 @@ describe('saver.writeNow / erase (UI-05)', () => {
 
   it('saving off: writeNow and erase touch nothing and resolve false', async () => {
     const storage = memoryStorage();
-    const future = JSON.stringify({ ...(JSON.parse(encodeSave(game(9))) as object), version: SAVE_VERSION + 1 });
-    await storage.save('a', future);
-    const boot = await bootGame(storage, fresh);
+    const mine = encodeSave(game(9));
+    await storage.save('a', mine);
+    const boot = await bootGame({ ...storage, load: () => Promise.reject(new Error('denied')) }, fresh);
     expect(await boot.saver.writeNow(game(1))).toBe(false);
     expect(await boot.saver.erase()).toBe(false);
-    expect(await slots(storage)).toEqual([future, null]);
+    expect(await slots(storage)).toEqual([mine, null]);
   });
 
   it('erase removes both slots, the damaged and the refused copies and their previous ones — only those keys', async () => {

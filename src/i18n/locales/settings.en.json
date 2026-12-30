@@ -44,7 +44,6 @@
   "ui.settings.reset": "Reset progress",
   "ui.settings.reset.desc": "The game starts over. The language, number format and this device's settings stay.",
   "ui.settings.resetDone": "Progress reset: a new game.",
-  "ui.settings.off.newer": "Import and reset are off: the save is from a newer version of the game. Update the game.",
   "ui.settings.off.unavailable": "Import and reset are off: the browser does not let the game write saves.",
   "ui.settings.refused.tooLarge": "Not imported: the text is too large to be a game save.",
   "ui.settings.refused.json": "Not imported: this is not a game save, or it is cut short.",

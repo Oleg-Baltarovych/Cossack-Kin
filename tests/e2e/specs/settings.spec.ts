@@ -1,7 +1,7 @@
 // «Ще › Налаштування» in the real page (plan M4.5 UI-12; SPEC §10.5, §6.8, §9.5; Q1/Q3/Q9–Q13). A normal page (no
 // preset): prefs go to `ck.prefs`, games to `ck.save_a/b`. Every control works and survives a reload; export → import
 // (by file and by the clipboard) gives the same game; a refusal names its reason and writes nothing; the reset takes two
-// «Так» and ends in the welcome of a new game; a newer save disables import and reset with the reason; import and reset
+// «Так» and ends in the welcome of a new game; import and reset
 // leave `ck.prefs` byte for byte; a second tab never writes `ck.prefs`; uk and en.
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
@@ -301,24 +301,6 @@ test.describe('UI-12 export / import / reset through the page', () => {
     const saved = await stored(page);
     expect(saved.prefs).toBe(prefs);
     expect(newestSaved(saved)?.seed).toBe(fresh.seed);
-  });
-
-  test('a newer save: import, open file and reset are disabled with the reason; export still works', async ({
-    page,
-  }) => {
-    await page.addInitScript((env) => {
-      localStorage.setItem('ck.save_a', env);
-    }, NEWER_ENVELOPE);
-    await page.goto(URL);
-    await waitReady(page);
-    await page.getByRole('alertdialog', { name: 'Онови гру' }).getByRole('button', { name: 'Зрозуміло' }).click();
-    await closeWelcome(page);
-    const settings = await openMorePage(page, 'Ще', 'Налаштування');
-    for (const name of ['Імпортувати', 'Відкрити файл', 'Скинути прогрес'])
-      await expect(settings.getByRole('button', { name, exact: true })).toBeDisabled();
-    await expect(saveGroup(settings)).toContainText('Імпорт і скидання вимкнені: збереження з новішої версії гри');
-    await expect(settings.getByRole('button', { name: 'Зберегти файлом' })).toBeEnabled();
-    expect((await stored(page)).a).toBe(NEWER_ENVELOPE);
   });
 });
 

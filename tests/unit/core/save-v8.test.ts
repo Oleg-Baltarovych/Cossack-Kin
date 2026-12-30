@@ -113,6 +113,7 @@ describe('migration v7 → v8 (M8-06b)', () => {
     });
     expect(chooseSave(envelope(g, STATE_VERSION), envelope({ ...g, version: newer }, newer), MIGRATIONS)).toEqual({
       kind: 'newer',
+      slot: 'b',
     });
   });
 });

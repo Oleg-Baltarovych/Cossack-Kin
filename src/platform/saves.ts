@@ -1,8 +1,8 @@
 // Loading the game and the saver (SPEC §9.5, rules/save.md; plan M1-13). Boot reads both slots and lets the core pick
 // (core/save/load.ts); the saver then writes each save over the slot that was NOT just loaded or written, so the last
 // good copy is never the one being replaced, and numbers its writes (`seq`) so a later save wins even with the same
-// `lastSeen`. Saving stays off when it could destroy something: a save from a newer game, or a storage that cannot be
-// read. Damaged saves are copied aside before a game writes over them. A save the game refuses (whole checksum, but a
+// `lastSeen`. Saving stays off when it could destroy something: a storage that cannot be read. A save from a newer game boots no
+// game either (`newer`). Damaged saves are copied aside before a game writes over them. A save the game refuses (whole checksum, but a
 // migration or the gate said no — most likely our bug, ADR 024) is never replaced: beside a readable slot its text is
 // kept before the saver may write over it; alone it boots no game at all (`unreadable`: the screen, nothing written).
 // The code that reads a save (decode, the gate, the migrations) is not in the start scripts (ADR 023): boot imports the
@@ -21,13 +21,11 @@ export type BootNotice =
   | 'restored'
   /** Both slots were damaged: a new game (the damaged copies are kept aside). */
   | 'corrupt'
-  /** The save is from a newer game: update it; nothing is saved meanwhile. */
-  | 'newer'
   /** The storage cannot be read (blocked, private mode): this session is not saved. */
   | 'unavailable';
 
 export interface Saver {
-  /** false when saving could destroy something (newer save, unreadable storage): saves are dropped. */
+  /** false when saving could destroy something (a storage that cannot be read, a refused save not kept aside): saves are dropped. */
   readonly enabled: boolean;
   save(state: GameState): void;
   /**
@@ -48,10 +46,13 @@ export interface Boot {
   readonly saver: Saver;
 }
 
-/** No readable slot, a refused one (ADR 024): no game, no saver — the raw slots for the screen's copy and restart. */
+/**
+ * No game, no saver — the raw slots for the screen's copy and restart (ADR 024): no readable slot and a refused one
+ * (`unreadable`), or a save from a newer game, which only an update can open (`newer`, M9-03).
+ */
 export interface RefusedBoot {
-  readonly kind: 'unreadable';
-  /** The refused slot with the later write: the one the screen exports. */
+  readonly kind: 'unreadable' | 'newer';
+  /** The slot the screen exports: the refused one with the later write, or the newer game's. */
   readonly slot: Slot;
   readonly raw: { readonly a: string | null; readonly b: string | null };
 }
@@ -184,6 +185,7 @@ export async function bootGame(
       };
     }
     case 'unreadable':
+    case 'newer':
       return { ...choice, raw: texts };
     case 'fresh':
       if (choice.reason === 'corrupt') {
@@ -195,8 +197,6 @@ export async function bootGame(
         notice: choice.reason === 'corrupt' ? 'corrupt' : 'none',
         saver: createSaver(storage, null),
       };
-    case 'newer':
-      return { state: fresh(), notice: 'newer', saver: createSaver(storage, null, 0, false) };
     case 'needsChain':
       // Unreachable: the chain was given (a step missing from it is a `migration` refusal, a corrupt slot). Never fresh.
       return null;

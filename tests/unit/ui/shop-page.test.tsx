@@ -67,7 +67,7 @@ function fakePlay(
 function mount(state: GameState, host: Partial<TransferHost> | null, ui: ReactNode = <ShopPage />): GameStore {
   const store = createStore(state);
   const full: TransferHost | null =
-    host === null ? null : { saver: createSaver(memoryStorage(), null), notice: 'none', ...host };
+    host === null ? null : { saver: createSaver(memoryStorage(), null), ...host };
   render(
     <GameProvider store={store} now={() => store.getState().time.lastSeen}>
       <TransferHostContext value={full}>{ui}</TransferHostContext>
@@ -368,7 +368,7 @@ describe('the shop’s one reminder (SPEC §4.5)', () => {
     const store = createStore(moved);
     render(
       <GameProvider store={store} now={() => moved.time.lastSeen}>
-        <TransferHostContext value={{ saver: createSaver(memoryStorage(), null), notice: 'none', play: true }}>
+        <TransferHostContext value={{ saver: createSaver(memoryStorage(), null), play: true }}>
           <GameUi world={null} notice="none" />
         </TransferHostContext>
       </GameProvider>,

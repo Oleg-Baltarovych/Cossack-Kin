@@ -42,7 +42,6 @@ function phone(mode: 'ask' | 'denied') {
 type Service = NotificationService | Promise<NotificationService> | null;
 const host = (notify: Service): TransferHost => ({
   saver: createSaver(memoryStorage(), null),
-  notice: 'none',
   notify: notify ? Promise.resolve(notify).then((service) => ({ service })) : null,
 });
 

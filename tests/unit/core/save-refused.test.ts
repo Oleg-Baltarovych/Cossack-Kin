@@ -74,7 +74,7 @@ describe('chooseSave: a refused slot is the real game, never «fresh» (ADR 024 
 
   it('«newer» and «needsChain» outrank a refusal; damage alone stays «fresh/corrupt», empty «fresh/empty»', () => {
     const future = JSON.stringify({ ...(JSON.parse(readable(1)) as object), version: SAVE_VERSION + 1 });
-    expect(chooseSave(refusedV7(5), future, MIGRATIONS)).toEqual({ kind: 'newer' });
+    expect(chooseSave(refusedV7(5), future, MIGRATIONS)).toEqual({ kind: 'newer', slot: 'b' });
     expect(chooseSave(refusedV7(5), v6, null)).toEqual({ kind: 'needsChain' });
     expect(chooseSave(damaged, 'not json', MIGRATIONS)).toEqual({ kind: 'fresh', reason: 'corrupt' });
     expect(chooseSave(null, null, MIGRATIONS)).toEqual({ kind: 'fresh', reason: 'empty' });

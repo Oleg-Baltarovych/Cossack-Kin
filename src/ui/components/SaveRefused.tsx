@@ -1,5 +1,5 @@
 // «Збереження не відкривається» (ADR 024, SPEC §9.5, plan M8-04b): the game found a whole save it cannot open (a
-// migration or the gate said no — most likely our bug). No game runs and nothing is written; this lazy chunk
+// migration or the gate said no — most likely our bug), or one from a newer game («Онови гру», M9-03). No game runs and nothing is written; this lazy chunk
 // (`save-refused`, main.tsx) offers three ways out: «Зберегти копію» (the refused text in the export format, a `.txt`
 // download — a bug report today, an import tomorrow), «Спробувати ще» (reload: after an update the save loads), and
 // «Почати заново» → one confirmation → both slots kept as `ck.save_refused_a/b`, read back, only then removed → reload
@@ -68,6 +68,8 @@ export function SaveRefused({
     else (back.current ? anewRef : exportRef).current?.focus();
   }, [confirm]);
 
+  /** Its own words for a save from a newer game: no fault of ours, an update opens it. */
+  const said = refused.kind === 'newer' ? 'saveRefused.newer' : 'saveRefused';
   // The refused slot always holds text (chooseSave named it); without it there is nothing to offer, not a failure.
   const saved = refused.raw[refused.slot];
   const onExport = (): void => {
@@ -161,9 +163,9 @@ export function SaveRefused({
           onKeyDown={onKeyDown}
         >
           <WindowArt />
-          <WindowTitle id="refused-title">{t('saveRefused.title')}</WindowTitle>
+          <WindowTitle id="refused-title">{t(`${said}.title`)}</WindowTitle>
           <div className={[modal.body, modal.scroll].join(' ')}>
-            <p id="refused-body">{t('saveRefused.body')}</p>
+            <p id="refused-body">{t(`${said}.body`)}</p>
           </div>
           {status}
           <div style={CHOICES}>

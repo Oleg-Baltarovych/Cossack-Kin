@@ -244,6 +244,7 @@ describe('v6 saves: newer is never touched; a round trip loses nothing (M5-06)',
     });
     expect(chooseSave(envelope(now, STATE_VERSION), envelope({ ...now, version: newer }, newer), MIGRATIONS)).toEqual({
       kind: 'newer',
+      slot: 'b',
     });
   });
 

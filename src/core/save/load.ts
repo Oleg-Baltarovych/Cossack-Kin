@@ -26,7 +26,8 @@ export type LoadChoice =
       readonly refused: Slot | null;
     }
   | { readonly kind: 'fresh'; readonly reason: 'empty' | 'corrupt' }
-  | { readonly kind: 'newer' }
+  /** `slot`: the one from a newer game (or too large to read); of two, `a` — the saver writes both within seconds. */
+  | { readonly kind: 'newer'; readonly slot: Slot }
   /** A slot holds an older save and `chain` was null: choose again with the migration steps. */
   | { readonly kind: 'needsChain' }
   /** No readable slot and a refused one (`slot`: the later refused write): never a fresh game over it (ADR 024). */
@@ -37,7 +38,7 @@ export function chooseSave(a: string | null, b: string | null, chain: readonly M
   const db = b === null ? null : decodeSave(b, chain);
   const blocks = (d: DecodeResult | null): boolean =>
     d !== null && !d.ok && (d.reason === 'newer' || d.reason === 'tooLarge');
-  if (blocks(da) || blocks(db)) return { kind: 'newer' };
+  if (blocks(da) || blocks(db)) return { kind: 'newer', slot: blocks(da) ? 'a' : 'b' };
   const needs = (d: DecodeResult | null): boolean => d !== null && !d.ok && d.reason === 'needsChain';
   if (needs(da) || needs(db)) return { kind: 'needsChain' };
   const okA = da?.ok ? da : null;

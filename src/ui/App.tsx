@@ -204,7 +204,6 @@ export function App({ game }: { game: Game }) {
   const transferHost = useMemo<TransferHost>(
     () => ({
       saver: game.saver,
-      notice: game.notice,
       purchases: game.purchases,
       play: game.play,
       notify: game.notifies ? game.notifications : null,
