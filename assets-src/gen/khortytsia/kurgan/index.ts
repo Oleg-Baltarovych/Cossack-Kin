@@ -7,7 +7,7 @@ import type { RampName } from '../../lib/buffer.ts';
 import { castShadow, compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
 import { seededRng } from '../../lib/rng.ts';
-import { dryBlade, steppeField } from '../../lib/recipes-steppe.ts';
+import { dryBlade, strawField } from '../../lib/recipes-steppe.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = 150;
@@ -33,7 +33,7 @@ const kurgan: SpriteGenerator = {
   anchor: { x: CX / W, y: (KURGAN_GROUND + 1) / H },
   generate(_rng, { buffer, layers, rampSize }) {
     const sward = new Plot();
-    steppeField(sward, { w: W, h: H }, 'kurgan:sward');
+    strawField(sward, { w: W, h: H }, 'kurgan:sward');
     const p = new Plot();
     const rng = seededRng('kurgan');
     for (let x = 0; x < W; x++) {

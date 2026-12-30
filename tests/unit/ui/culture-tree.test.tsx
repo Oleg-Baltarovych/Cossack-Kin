@@ -135,7 +135,7 @@ describe('culture tree (M4-13)', () => {
   });
 
   it('«Колядки»: the card says when the bonus works, before and at the max; its lock names «Велика дума» (M6-10)', async () => {
-    const months = /взимку \(грудень–лютий\)/u;
+    const months = /взимку \(кожен четвертий тиждень\)/u;
     const panel = await openCulture(createStore(culture()));
     fireEvent.click(button(panel, 'music.koliadky'));
     expect(within(card()).getByRole('listitem').textContent).toMatch(months);

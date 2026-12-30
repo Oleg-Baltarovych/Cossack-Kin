@@ -12,7 +12,7 @@ import {
   type NewsReward,
 } from '../../../src/content/meta.ts';
 import { NEWS_DRAW } from '../../../src/content/meta-time.ts';
-import { SEASON_OF_MONTH, type Season } from '../../../src/content/season.ts';
+import { SEASON_CYCLE, type Season } from '../../../src/content/season.ts';
 import { ADS } from '../../../src/content/monetization.ts';
 import { NEWS, type NewsDef } from '../../../src/content/news.ts';
 import { PYSANKY_MAX } from '../../../src/content/numbers.ts';
@@ -48,7 +48,7 @@ const OPENS = (NEWS_DRAW.opensOnGameDay - 1) * DAY;
 const ORDINARY = Date.UTC(2026, 10, 10, 12);
 const POKROVA = Date.UTC(2027, 9, 1, 12);
 const KOLIADA = Date.UTC(2026, 11, 28, 12);
-const SEASONS: readonly Season[] = [...new Set(SEASON_OF_MONTH)];
+const SEASONS: readonly Season[] = SEASON_CYCLE.order;
 
 const of = <T extends GameEvent['type']>(events: readonly GameEvent[], type: T): Extract<GameEvent, { type: T }>[] =>
   events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
@@ -400,7 +400,7 @@ describe('a news buff is not a visit’s: «▶ ×2 тривалість» of th
         const item = newsItem(s);
         for (let slot = visitSlot(s.time.lastSeen) + 1; slot < visitSlot(s.time.lastSeen) + 30; slot++) {
           const v = visitOfSlot(seed, slot);
-          if (!v || visibleVisit(seed, v.start, 0) === null || v.end > ORDINARY + 8 * HOUR) continue;
+          if (!v || visibleVisit(seed, v.start) === null || v.end > ORDINARY + 8 * HOUR) continue;
           for (const pick of [0, 1] as const) {
             const r: NewsReward = NEWS_REWARDS[item.answers[pick]];
             if (r.kind === 'buff' && r.visitor === v.visitor) return { s, v, pick };

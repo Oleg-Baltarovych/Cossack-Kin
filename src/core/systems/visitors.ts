@@ -5,6 +5,7 @@
 // add the tap buff here. Times are milliseconds (epoch), like `now` everywhere in the core.
 import { VISITOR_IDS, VISITOR_SCHEDULE, type VisitorId } from '../../content/visitors.ts';
 import { hash32, hashUnit } from '../rng.ts';
+import { worldMinutes } from './world-time.ts';
 
 /** A visit: who, in which slot, from `start` (inclusive) to `end` (exclusive), ms. */
 export interface Visit {
@@ -52,23 +53,16 @@ export function visitorAt(seed: number, t: number): Visit | null {
   return v && t >= v.start && t < v.end ? v : null;
 }
 
-const MS_PER_MIN = 60_000;
-const MIN_PER_DAY = 1440;
-
-/** Whether `minutes` after local midnight lie in the visitors' day (`VISITOR_SCHEDULE.hours`; render reads it too). */
+/** Whether `minutes` after the world's midnight lie in the visitors' day (`VISITOR_SCHEDULE.hours`; render reads it too). */
 export const visitHours = (minutes: number): boolean =>
   minutes >= VISITOR_SCHEDULE.hours.from && minutes < VISITOR_SCHEDULE.hours.until;
-
-/** Local minutes after midnight at `t` in a zone `tzOffsetMin` east of UTC. */
-const localMinutes = (t: number, tzOffsetMin: number): number =>
-  (((Math.floor(t / MS_PER_MIN) + tzOffsetMin) % MIN_PER_DAY) + MIN_PER_DAY) % MIN_PER_DAY;
 
 /**
  * The visit the village can show at `t` (M6-08: the only one a tap takes), or null. Render takes up a visit first seen
  * in the visitors' hours and lets it run to its end; a visit (≤ 7 min) crosses at most one edge of the hours, so it can
  * be on screen at `t` only if its start or `t` lies in them.
  */
-export function visibleVisit(seed: number, t: number, tzOffsetMin: number): Visit | null {
+export function visibleVisit(seed: number, t: number): Visit | null {
   const v = visitorAt(seed, t);
-  return v && (visitHours(localMinutes(v.start, tzOffsetMin)) || visitHours(localMinutes(t, tzOffsetMin))) ? v : null;
+  return v && (visitHours(worldMinutes(v.start)) || visitHours(worldMinutes(t))) ? v : null;
 }

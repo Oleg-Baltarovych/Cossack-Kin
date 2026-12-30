@@ -74,7 +74,7 @@
   "effect.cost": "discount {value} % on buildings and hires",
   "effect.cultureCost": "discount {value} % on culture",
   "effect.raidTime": "raids {value} % shorter",
-  "effect.pysankyMult": "+{value} % pysanky from raids, news and the stork in winter (December–February)",
+  "effect.pysankyMult": "+{value} % pysanky from raids, news and the stork in winter (every fourth week)",
   "effect.fairMult": "+{value} % to the fair day’s multiplier (started by watching an ad or with «No ads»)",
   "effect.income.change": "+{now} % → +{after} % income",
   "effect.foodIncome.change": "+{now} % → +{after} % food building income",
@@ -88,6 +88,6 @@
   "effect.cost.change": "discount {now} % → {after} % on buildings and hires",
   "effect.cultureCost.change": "discount {now} % → {after} % on culture",
   "effect.raidTime.change": "raids shorter: {now} % → {after} %",
-  "effect.pysankyMult.change": "+{now} % → +{after} % pysanky from raids, news and the stork in winter (December–February)",
+  "effect.pysankyMult.change": "+{now} % → +{after} % pysanky from raids, news and the stork in winter (every fourth week)",
   "effect.fairMult.change": "+{now} % → +{after} % to the fair day’s multiplier (started by watching an ad or with «No ads»)"
 }

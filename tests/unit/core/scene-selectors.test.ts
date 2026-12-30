@@ -82,10 +82,10 @@ describe('weatherView (M6-13)', () => {
     expect(new Set(draws).size).toBe(draws.length);
   });
 
-  it('takes the season of the player’s own month', () => {
-    const march = Date.UTC(2026, 2, 1); // 1 March 00:00 UTC
-    expect(weatherView(at(march)).season).toBe('spring');
-    expect(weatherView(at(march, -60)).season).toBe('winter');
-    expect(weatherView(at(march - 1)).season).toBe('winter');
+  it('takes the season of the player’s own week', () => {
+    const monday = Date.UTC(2027, 1, 1); // 00:00 UTC, the winter week over (ADR 031)
+    expect(weatherView(at(monday)).season).toBe('spring');
+    expect(weatherView(at(monday, -60)).season).toBe('winter');
+    expect(weatherView(at(monday - 1)).season).toBe('winter');
   });
 });

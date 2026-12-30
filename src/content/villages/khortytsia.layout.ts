@@ -206,6 +206,7 @@ export interface Prop {
     | 'kovyla.b'
     | 'sorrel.a'
     | 'sorrel.b'
+    | `wildflowers.${'poppies' | 'daisies' | 'sage' | 'grass'}`
     | 'kurgan'
     | LuhSprite
     | CosmeticSprite
@@ -794,15 +795,15 @@ const addOn = (building: VariantPlot, variant: number, sprite: Prop['sprite'], x
 });
 
 /**
- * The dry steppe at the bottom of the world (M2-29 A5, Q13 item 5): every zone's near grass runs down to `top`, gives
- * way to the steppe over the ragged `steppe-edge` row, and the steppe fills the rest of the view. It lies under the
- * half bottom sheet at the normal zoom (the sheet's top is ≈ row 300) and shows when the sheet is collapsed, in the
- * closer level panned down, and in shots without UI.
+ * The meadow steppe at the bottom of the world (M2-29 A5; flowering since ADR 031): every zone's near grass runs down to
+ * `top`, gives way to the steppe over the wandering `steppe-edge` row, and the steppe fills the rest of the view. It
+ * lies under the half bottom sheet at the normal zoom (the sheet's top is ≈ row 300) and shows when the sheet is
+ * collapsed, in the closer level panned down, and in shots without UI.
  */
 export const STEPPE_BAND = {
   top: 384,
-  /** The deepest ground row a steppe prop stands on: inside the view on the shortest reference phone (360×800). */
-  propsMax: 480,
+  /** The deepest ground row a steppe prop stands on: past the bottom of the view on the tallest reference phone. */
+  propsMax: 680,
 } as const;
 
 /** How far the steppe plants lean in the wind (share of the full sway): the feather grass all the way, sorrel stiffer. */
@@ -835,6 +836,61 @@ function steppeDrift(x: number, ground: number, n: number): SteppePlant[] {
     const wobble = ((i * 7 + x) % (2 * STEPPE_DRIFT.wander + 1)) - STEPPE_DRIFT.wander;
     return [i % 2 === 0 ? 'kovyla.b' : 'kovyla.a', x + i * STEPPE_DRIFT.stepPx + ((i * 5) % 3), ground + wobble];
   });
+}
+
+/**
+ * The high grass and flowers of the meadow steppe across a zone `width` px wide: drifts of one kind (маки here, шавлія
+ * there) with open sward between them, never a grid. `keep` = a box [x0, x1, y0, y1] left open (the kurgan).
+ */
+export const STEPPE_CLUMPS = {
+  /** Ground rows from the seam to under the view's bottom, `row` px apart; a clump every `step` px of a drift. */
+  from: 408,
+  row: 17,
+  step: 27,
+  stray: { x: 9, ground: 7 },
+  /** One drift's box, px, and the share of boxes that stay open. */
+  drift: { w: 88, h: 52 },
+  open: 0.45,
+  /** Lone high grass outside the drifts, and grass among the flowers of one. */
+  lone: 0.08,
+  mixed: 0.25,
+  kinds: ['poppies', 'daisies', 'grass', 'sage', 'poppies', 'daisies'],
+} as const;
+type OpenBox = readonly [x0: number, x1: number, y0: number, y1: number];
+function steppeClumps(width: number, salt: number, keep?: OpenBox): Prop[] {
+  const { from, row, step, stray, drift, open, lone, mixed, kinds } = STEPPE_CLUMPS;
+  /** An integer hash in 0…1: the same meadow on every start. */
+  const unit = (a: number, c: number, stream: number): number => {
+    let n = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(c + 1, 0x85ebca77) ^ Math.imul(salt * 16 + stream, 0xc2b2ae3d);
+    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+    n = Math.imul(n ^ (n >>> 13), 0x297a2d39);
+    return ((n ^ (n >>> 16)) >>> 0) / 4_294_967_296;
+  };
+  const out: Prop[] = [];
+  for (let r = 0; from + r * row + stray.ground <= STEPPE_BAND.propsMax; r++) {
+    for (let i = 0; i * step < width; i++) {
+      const x = Math.round((i + (r % 2) / 2 + 0.25) * step + (unit(i, r, 0) - 0.5) * 2 * stray.x);
+      const ground = from + r * row + Math.round((unit(i, r, 1) - 0.5) * 2 * stray.ground);
+      if (x < 0 || x >= width) continue;
+      if (keep && x > keep[0] && x < keep[1] && ground > keep[2] && ground < keep[3]) continue;
+      // The drift's box is read a little off the clump's own place, so its edge is ragged.
+      const [bx, by] = [
+        Math.floor((x + unit(i, r, 2) * 30) / drift.w),
+        Math.floor((ground + unit(i, r, 3) * 16) / drift.h),
+      ];
+      const inDrift = unit(bx, by, 4) >= open;
+      if (!inDrift && unit(i, r, 5) >= lone) continue;
+      const own = kinds[Math.floor(unit(bx, by, 6) * kinds.length)] ?? 'grass';
+      const kind = !inDrift || unit(i, r, 7) < mixed ? 'grass' : own;
+      out.push({
+        sprite: `wildflowers.${kind}`,
+        x,
+        ground,
+        animate: { kind: 'sway', amp: 0.8, phase: (x % 97) / 97 },
+      });
+    }
+  }
+  return out;
 }
 
 /** A zone's rows from `from` (where its own bands end) to the steppe: near grass, then the seam row. */
@@ -982,6 +1038,7 @@ export const KHORTYTSIA_FARM: ZoneScene = {
       ['sorrel.b', 560, 468],
       ['sorrel.a', 740, 436],
     ]),
+    ...steppeClumps(768, 5),
   ],
   // Behind the khata's yard fence and at the end of the potter's.
   trees: [cherry(165, 98, 0.3), cherry(370, 239, 0.75)],
@@ -1269,6 +1326,7 @@ export const KHORTYTSIA_SUBURB: ZoneScene = {
       ['sorrel.a', 100, 424],
       ['sorrel.b', 330, 432],
     ]),
+    ...steppeClumps(384, 2, [130, 300, 425, 480]),
   ],
   // Between the well and the roadside cross.
   trees: [cherry(244, 96, 0.5)],
@@ -1742,6 +1800,7 @@ export const KHORTYTSIA_SICH: ZoneScene = {
       ['sorrel.b', 540, 426],
       ['sorrel.a', 730, 466],
     ]),
+    ...steppeClumps(768, 3),
   ],
   paths: SICH_PATHS,
   // Puddles on the trodden maidan (rain only).

@@ -388,7 +388,7 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
       case 'foliage':
       case 'reed': {
         if (ramp === 'grass' && shade <= base) return cover(x, y, shade < base && rand2(x >> 1, y, k + 1) < 0.4, fades);
-        const straw = ramp === 'reed' ? 0.55 : 0.3;
+        const straw = ramp === 'reed' ? 0.55 : spec.steppe ? 0.12 : 0.3;
         return dry(straw) ? { ramp: 'thatch', shade: shade >= base + 3 ? 2 : 1 } : cover(x, y, false, fades);
       }
       case 'thatch': {

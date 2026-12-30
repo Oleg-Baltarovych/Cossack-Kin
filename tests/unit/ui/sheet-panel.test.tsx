@@ -48,6 +48,20 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     expect(screen.getByRole('tabpanel').hidden).toBe(false);
   });
 
+  it('«Згорнути» stands over the half sheet only: a press shows the whole village, the focus goes to the handle', () => {
+    mount();
+    const fold = screen.getByRole('button', { name: 'Згорнути' });
+    fold.focus();
+    fireEvent.click(fold);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Згорнути' })).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+    fireEvent.click(toggle()); // half again
+    expect(screen.getByRole('button', { name: 'Згорнути' })).toBeTruthy();
+    fireEvent.click(toggle()); // full: the list is all there is, the handle folds it
+    expect(screen.queryByRole('button', { name: 'Згорнути' })).toBeNull();
+  });
+
   it('the button controls the list (aria-controls)', () => {
     mount();
     expect(toggle().getAttribute('aria-controls')).toBe(screen.getByRole('tabpanel').id);

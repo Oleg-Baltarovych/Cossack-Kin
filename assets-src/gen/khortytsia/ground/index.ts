@@ -17,8 +17,8 @@
 // - `rampart` walls III+: the moat plus a plank fighting walk under the palisade and a revetment of short stake heads
 //            under a turf lip (periods divide 64: tiles meet seamlessly);
 // - `ditch`  the moat outside the walls (walls II+) in the row behind the palisade, turfed with the `meadow` tile.
-// - `steppe`, `steppe-b`, `steppe-c` the dry steppe at the bottom of the world (M2-29 A5): ochre sward over a green
-//            under-layer, dry blades (recipes-steppe.ts); `steppe-edge(-b, -c)` the near grass giving way to it over a
+// - `steppe`, `steppe-b`, `steppe-c` the meadow steppe at the bottom of the world (M2-29 A5; ADR 031): green sward with dry
+//            tussocks and wild flowers (recipes-steppe.ts); `steppe-edge(-b, -c)` the near grass giving way to it over a
 //            ragged seam (tongues of dry grass up, green bays down) — every variant meets its neighbours at STEPPE_SEAM.
 // Recipe parts: `light: false`, `occlusion: false` (the recipes already place every shade), no outline (tiles meet
 // edge to edge).
@@ -303,14 +303,14 @@ function paintSteppeEdge(plot: Plot, seed: string): void {
   grassField(plot, { x: 0, y: 0, w: HALF, h: H }, `${seed}:a`, { tufts: 6, flecks: 1 });
   grassField(plot, { x: HALF, y: 0, w: HALF, h: H }, `${seed}:b`, { tufts: 6, flecks: 1 });
   const steppe = new Plot();
-  steppeField(steppe, { w: W, h: H }, 'ground.steppe');
+  steppeField(steppe, { w: W, h: H }, 'ground.steppe', 0);
   const edge = steppeEdge(W, STEPPE_SEAM.row, STEPPE_SEAM.range, STEPPE_SEAM.ease, seed);
   for (let x = 0; x < W; x++) {
     const top = edge[x] ?? STEPPE_SEAM.row;
     for (let y = top - 1; y < H; y++) {
       const px = steppe.get(x, y);
       if (!px) continue;
-      // The row above the seam: dry grass on every other px (the meadow frays into the steppe).
+      // The row above the seam: every other px (the meadow frays into the steppe).
       if (y === top - 1 && (x + y) % 2 === 0) continue;
       plot.set(x, y, px.ramp, px.shade);
     }
@@ -407,7 +407,7 @@ const ground: SpriteGenerator = {
       case 'steppe':
       case 'steppe-b':
       case 'steppe-c':
-        steppeField(plot, { w: W, h: H }, seed);
+        steppeField(plot, { w: W, h: H }, seed, variant === 'steppe' ? 0 : variant === 'steppe-b' ? 1 : 2);
         break;
       case 'steppe-edge':
       case 'steppe-edge-b':
