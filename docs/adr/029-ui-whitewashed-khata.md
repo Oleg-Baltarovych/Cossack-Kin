@@ -1,6 +1,6 @@
 # 029. UI skin «Біла хата»: whitewash and blue, a smooth font, CSS surfaces
 
-- Status: Accepted (owner decision 2026-12-29)
+- Status: Accepted (owner decision 2026-12-29); its navy evening look amended by [030](030-ui-two-looks-white-and-black-shirt.md)
 - Date: 2026-12-29
 - Supersedes: the look of [014](014-ui-skin-carved-wood-and-rushnyk.md) (carved wood, parchment, the eight nine-slices, Press Start 2P). Its rules that stay: one meaning per colour role, gold for buy or claim only, the рушник in three places, roles from `master.json`.
 
