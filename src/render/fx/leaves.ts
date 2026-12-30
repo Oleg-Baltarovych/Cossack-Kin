@@ -1,7 +1,7 @@
 // Falling leaves (plan M6-14, SPEC §6.3 «восени — листя в повітрі»): leaves let go inside the crowns of the oaks and
 // willows, float down on the wind and lie on the ground a moment. Pure functions of atmosphere time and the wind
 // strength (seeded hashes, no Math.random), whole px, so `?freeze=<s>` frames repeat. render/layers/Fx.ts draws them.
-import type { Prop } from '../../content/villages/khortytsia.layout.ts';
+import { STEPPE_BAND, type Prop } from '../../content/villages/khortytsia.layout.ts';
 import { LEAVES, QUALITY_TIERS } from '../atmosphere/config.ts';
 import type { WeatherMix } from '../atmosphere/weather.ts';
 import type { Quality } from '../settings.ts';
@@ -24,13 +24,16 @@ export interface Leaf {
   readonly frame: 0 | 1;
 }
 
-/** The crowns of `props`: every tree in `LEAVES.crowns`. */
+/**
+ * The crowns of `props`: every tree in `LEAVES.crowns` down to the meadow steppe. The oaks on it are mostly under the
+ * sheet, and would thin out the leaves where they are seen.
+ */
 export function leafCrowns(props: readonly Prop[]): Crown[] {
   const crowns: Readonly<Partial<Record<Prop['sprite'], (typeof LEAVES.crowns)[keyof typeof LEAVES.crowns]>>> =
     LEAVES.crowns;
   return props.flatMap((p) => {
     const c = crowns[p.sprite];
-    if (!c) return [];
+    if (!c || p.ground >= STEPPE_BAND.top) return [];
     return [{ x0: p.x - c.half, x1: p.x + c.half, y0: p.ground - c.top, y1: p.ground - c.foot, ground: p.ground }];
   });
 }

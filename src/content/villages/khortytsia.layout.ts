@@ -407,9 +407,9 @@ export const sceneProps = (props: readonly SceneProp[]): Prop[] =>
   props.flatMap((p) => (isTierSprite(p) ? tierProps(p) : [p]));
 
 /**
- * A near-camera plant clump on the foreground layer (ART-14, SPEC §6.2 layer 5, parallax 1.2): `plant.<variant>`
- * frames swaying in the wind. `x` is in the foreground layer's own space (it scrolls 1.2× the ground), `ground` rows
- * below the horizon like the props.
+ * A near-camera plant clump on the foreground layer (ART-14, SPEC §6.2 layer 5): `plant.<variant>`
+ * frames swaying in the wind. They stand on the ground and scroll with it (ADR 032); `x` and `ground` as the
+ * props'.
  */
 export interface ForegroundPlant {
   readonly sprite: 'plant.grass' | 'plant.reeds' | 'plant.sunflowers' | 'plant.mallows';
@@ -500,8 +500,6 @@ export type FarPlane =
 /** Settlement zones along the world, left to right (SPEC §3.0). */
 export type ZoneId = 'farm' | 'suburb' | 'sich';
 
-/** Parallax of the foreground layer (SPEC §6.2 layer 5): foreground x is in its own space, 1.2× the ground's. */
-export const FOREGROUND_PARALLAX = 1.2;
 /** Ground tile size (`ground.<tile>` frames): zone edges sit on whole tile columns. */
 export const GROUND_TILE = { w: 64, h: 32 } as const;
 
@@ -839,59 +837,35 @@ function steppeDrift(x: number, ground: number, n: number): SteppePlant[] {
 }
 
 /**
- * The high grass and flowers of the meadow steppe across a zone `width` px wide: drifts of one kind (маки here, шавлія
- * there) with open sward between them, never a grid. `keep` = a box [x0, x1, y0, y1] left open (the kurgan).
+ * A drift of flowers on the meadow steppe (ADR 032): patches of one kind overlapping into one mass with a ragged edge,
+ * plain high grass at its ends. A few drifts with open sward between them make a meadow; patches strewn evenly over it
+ * read as noise.
  */
-export const STEPPE_CLUMPS = {
-  /** Ground rows from the seam to under the view's bottom, `row` px apart; a clump every `step` px of a drift. */
-  from: 408,
-  row: 17,
-  step: 27,
-  stray: { x: 9, ground: 7 },
-  /** One drift's box, px, and the share of boxes that stay open. */
-  drift: { w: 88, h: 52 },
-  open: 0.45,
-  /** Lone high grass outside the drifts, and grass among the flowers of one. */
-  lone: 0.08,
-  mixed: 0.25,
-  kinds: ['poppies', 'daisies', 'grass', 'sage', 'poppies', 'daisies'],
-} as const;
-type OpenBox = readonly [x0: number, x1: number, y0: number, y1: number];
-function steppeClumps(width: number, salt: number, keep?: OpenBox): Prop[] {
-  const { from, row, step, stray, drift, open, lone, mixed, kinds } = STEPPE_CLUMPS;
-  /** An integer hash in 0…1: the same meadow on every start. */
-  const unit = (a: number, c: number, stream: number): number => {
-    let n = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(c + 1, 0x85ebca77) ^ Math.imul(salt * 16 + stream, 0xc2b2ae3d);
-    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
-    n = Math.imul(n ^ (n >>> 13), 0x297a2d39);
-    return ((n ^ (n >>> 16)) >>> 0) / 4_294_967_296;
-  };
-  const out: Prop[] = [];
-  for (let r = 0; from + r * row + stray.ground <= STEPPE_BAND.propsMax; r++) {
-    for (let i = 0; i * step < width; i++) {
-      const x = Math.round((i + (r % 2) / 2 + 0.25) * step + (unit(i, r, 0) - 0.5) * 2 * stray.x);
-      const ground = from + r * row + Math.round((unit(i, r, 1) - 0.5) * 2 * stray.ground);
-      if (x < 0 || x >= width) continue;
-      if (keep && x > keep[0] && x < keep[1] && ground > keep[2] && ground < keep[3]) continue;
-      // The drift's box is read a little off the clump's own place, so its edge is ragged.
-      const [bx, by] = [
-        Math.floor((x + unit(i, r, 2) * 30) / drift.w),
-        Math.floor((ground + unit(i, r, 3) * 16) / drift.h),
-      ];
-      const inDrift = unit(bx, by, 4) >= open;
-      if (!inDrift && unit(i, r, 5) >= lone) continue;
-      const own = kinds[Math.floor(unit(bx, by, 6) * kinds.length)] ?? 'grass';
-      const kind = !inDrift || unit(i, r, 7) < mixed ? 'grass' : own;
-      out.push({
-        sprite: `wildflowers.${kind}`,
-        x,
-        ground,
-        animate: { kind: 'sway', amp: 0.8, phase: (x % 97) / 97 },
-      });
-    }
-  }
-  return out;
+type Bloom = 'poppies' | 'daisies' | 'sage';
+export const BLOOM_DRIFT = [
+  [-52, -3, 'grass'],
+  [-26, 5, null],
+  [4, -6, null],
+  [20, 9, null],
+  [47, 1, null],
+  [74, 7, 'grass'],
+] as const satisfies readonly (readonly [dx: number, dy: number, sprite: 'grass' | null])[];
+function bloomDrift(kind: Bloom, x: number, ground: number): Prop[] {
+  return BLOOM_DRIFT.map(([dx, dy, own]) => ({
+    sprite: `wildflowers.${own ?? kind}`,
+    x: x + dx,
+    ground: ground + dy,
+    animate: { kind: 'sway', amp: 0.8, phase: ((x + dx) % 97) / 97 },
+  }));
 }
+
+/** An oak standing alone. */
+const oak = (x: number, ground: number, phase: number): Prop => ({
+  sprite: 'oak',
+  x,
+  ground,
+  animate: { kind: 'sway', amp: 0.5, phase },
+});
 
 /** A zone's rows from `from` (where its own bands end) to the steppe: near grass, then the seam row. */
 function toSteppe(from: number): GroundRow[] {
@@ -1031,30 +1005,41 @@ export const KHORTYTSIA_FARM: ZoneScene = {
     { sprite: 'flowers.a', x: 92, ground: 348 },
     // The steppe band (M2-29 A5): drifts of feather grass, rust sorrel between them.
     ...steppePlants([
-      ...steppeDrift(110, 432, 8),
+      ...steppeDrift(20, 428, 8),
       ...steppeDrift(410, 454, 10),
       ...steppeDrift(640, 428, 6),
       ['sorrel.a', 300, 442],
       ['sorrel.b', 560, 468],
       ['sorrel.a', 740, 436],
     ]),
-    ...steppeClumps(768, 5),
+    ...bloomDrift('poppies', 348, 446),
+    ...bloomDrift('daisies', 620, 482),
+    ...bloomDrift('sage', 90, 560),
+    ...bloomDrift('poppies', 470, 600),
+    ...bloomDrift('daisies', 250, 640),
+    oak(530, 540, 0.25),
+    oak(712, 590, 0.7),
   ],
-  // Behind the khata's yard fence and at the end of the potter's.
-  trees: [cherry(165, 98, 0.3), cherry(370, 239, 0.75)],
-  // Nearest the viewer (parallax 1.2, ~786 px wide on a 390 px phone): clumps along the bottom, sunflowers and
-  // mallows at the corners of the first screen, the rest spread for the pan. No near sunflowers while the garden's
+  trees: [
+    // Behind the khata's yard fence and at the end of the potter's.
+    cherry(165, 98, 0.3),
+    cherry(370, 239, 0.75),
+    // The household's orchard on the meadow below, in two loose rows (ADR 032).
+    cherry(100, 462, 0.1),
+    cherry(168, 478, 0.55),
+    cherry(236, 466, 0.35),
+    cherry(134, 512, 0.8),
+    cherry(206, 520, 0.2),
+  ],
+  // Nearest the viewer: clumps along the near grass, sunflowers and mallows at the corners of the first screen, the rest spread for the pan. No near sunflowers while the garden's
   // own (5-px heads) are in view (art-director M2-06: they read ×2 the garden's) — the second clump is the suburb's.
   foreground: [
     { sprite: 'plant.sunflowers', x: 30, ground: 376, amp: 1, phase: 0 },
     { sprite: 'plant.grass', x: 70, ground: 380, amp: 1, phase: 0.35 },
-    { sprite: 'plant.grass', x: 190, ground: 382, amp: 1, phase: 0.7 },
     { sprite: 'plant.mallows', x: 330, ground: 377, amp: 1, phase: 0.2 },
-    { sprite: 'plant.grass', x: 372, ground: 381, amp: 1, phase: 0.5 },
     { sprite: 'plant.grass', x: 470, ground: 380, amp: 1, phase: 0.9 },
     { sprite: 'plant.grass', x: 560, ground: 377, amp: 1, phase: 0.45 },
     { sprite: 'plant.reeds', x: 660, ground: 381, amp: 1, phase: 0.1 },
-    { sprite: 'plant.grass', x: 750, ground: 379, amp: 1, phase: 0.8 },
   ],
   paths: FARM_PATHS,
   // Puddles in the ruts of the path and the trodden yards (rain only).
@@ -1326,7 +1311,10 @@ export const KHORTYTSIA_SUBURB: ZoneScene = {
       ['sorrel.a', 100, 424],
       ['sorrel.b', 330, 432],
     ]),
-    ...steppeClumps(384, 2, [130, 300, 425, 480]),
+    ...bloomDrift('sage', 70, 520),
+    ...bloomDrift('poppies', 270, 536),
+    ...bloomDrift('daisies', 150, 610),
+    oak(352, 590, 0.4),
   ],
   // Between the well and the roadside cross.
   trees: [cherry(244, 96, 0.5)],
@@ -1800,7 +1788,14 @@ export const KHORTYTSIA_SICH: ZoneScene = {
       ['sorrel.b', 540, 426],
       ['sorrel.a', 730, 466],
     ]),
-    ...steppeClumps(768, 3),
+    ...bloomDrift('poppies', 190, 452),
+    ...bloomDrift('sage', 470, 470),
+    ...bloomDrift('daisies', 330, 540),
+    ...bloomDrift('poppies', 640, 560),
+    ...bloomDrift('sage', 150, 620),
+    oak(70, 510, 0.15),
+    oak(560, 526, 0.6),
+    oak(430, 640, 0.85),
   ],
   paths: SICH_PATHS,
   // Puddles on the trodden maidan (rain only).
@@ -1822,7 +1817,7 @@ export const KHORTYTSIA_SICH: ZoneScene = {
   groundHaze: false,
 };
 
-/** Places zones edge to edge from x = 0: zone-local x → world x (foreground x by the foreground's parallax). */
+/** Places zones edge to edge from x = 0: zone-local x → world x. */
 export function composeWorld(
   base: Pick<WorldLayout, 'river' | 'farPlanes' | 'agents' | 'raid' | 'nets'> & {
     /** Path edges between zones (node ids are world-wide). */
@@ -1832,7 +1827,7 @@ export function composeWorld(
 ): WorldLayout {
   let x0 = 0;
   const placed = zones.map(({ id, scene }) => {
-    const at = { id, scene, x0, fg: Math.round(x0 * FOREGROUND_PARALLAX) };
+    const at = { id, scene, x0 };
     x0 += scene.width;
     return at;
   });
@@ -1860,7 +1855,7 @@ export function composeWorld(
       nodes: placed.flatMap(({ id, scene, x0: z }) => scene.paths.nodes.map((n) => ({ ...n, x: n.x + z, zone: id }))),
       edges: [...placed.flatMap(({ scene }) => scene.paths.edges), ...links],
     },
-    foreground: placed.flatMap(({ scene, fg }) => shift(scene.foreground, fg)),
+    foreground: placed.flatMap(({ scene, x0: z }) => shift(scene.foreground, z)),
     puddles: placed.flatMap(({ scene, x0: z }) => shift(scene.puddles, z)),
     boats: placed.flatMap(({ scene, x0: z }) => shift(scene.boats ?? [], z)),
     fireflies: placed.flatMap(({ scene, x0: z }) =>

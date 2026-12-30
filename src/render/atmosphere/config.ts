@@ -3,7 +3,6 @@
 // Colors are palette references `[ramp, index]` (index 0 = darkest), resolved by the consumer.
 import type { RampName } from '../palette.ts';
 import { SHEET, TIER_CELEBRATION_MS } from '../../content/juice.ts';
-import { FOREGROUND_PARALLAX } from '../../content/villages/khortytsia.layout.ts';
 import type { SkyKeyId } from './skyKeys.ts';
 
 // The key hours live in a pure module the DOM UI may import (M4-16a); render keeps reading them from here.
@@ -725,10 +724,10 @@ export const SWAY = {
   gustDepth: 0.35,
 } as const;
 /**
- * Foreground layer (SPEC §6.2 layer 5): plant clumps nearer than the farm, moving faster than the ground (parallax).
- * Over a person behind it a clump drops to `fadeAlpha`, so no one is hidden behind the grass.
+ * Foreground layer (SPEC §6.2 layer 5): plant clumps nearer than the farm. They stand on the ground and scroll with it:
+ * land goes on below them, and a clump moving faster slid over it (ADR 032). Over a person behind it a clump drops to `fadeAlpha`, so no one is hidden behind the grass.
  */
-export const FOREGROUND = { parallax: FOREGROUND_PARALLAX, fadeAlpha: 0.5 } as const;
+export const FOREGROUND = { parallax: 1, fadeAlpha: 0.5 } as const;
 
 // --- Night lights (ART-16; ART-BIBLE §8 night: blue, fire light warm and local) --------------------------------
 /**

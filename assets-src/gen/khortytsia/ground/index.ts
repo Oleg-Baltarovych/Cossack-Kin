@@ -17,9 +17,9 @@
 // - `rampart` walls III+: the moat plus a plank fighting walk under the palisade and a revetment of short stake heads
 //            under a turf lip (periods divide 64: tiles meet seamlessly);
 // - `ditch`  the moat outside the walls (walls II+) in the row behind the palisade, turfed with the `meadow` tile.
-// - `steppe`, `steppe-b`, `steppe-c` the meadow steppe at the bottom of the world (M2-29 A5; ADR 031): green sward with dry
-//            tussocks and wild flowers (recipes-steppe.ts); `steppe-edge(-b, -c)` the near grass giving way to it over a
-//            ragged seam (tongues of dry grass up, green bays down) — every variant meets its neighbours at STEPPE_SEAM.
+// - `steppe`, `steppe-b`, `steppe-c` the meadow steppe at the bottom of the world (M2-29 A5; ADR 032): a quiet green sward
+//            (recipes-steppe.ts); `steppe-edge(-b, -c)` the near grass giving way to it over a wandering seam — every
+//            variant meets its neighbours at STEPPE_SEAM.
 // Recipe parts: `light: false`, `occlusion: false` (the recipes already place every shade), no outline (tiles meet
 // edge to edge).
 import { compose } from '../../lib/passes.ts';
@@ -27,7 +27,7 @@ import { seedOf, valueNoise } from '../../lib/noise.ts';
 import { seededRng } from '../../lib/rng.ts';
 import { Plot } from '../../lib/plot.ts';
 import { grassField, pathField, pebbles } from '../../lib/recipes.ts';
-import { steppeEdge, steppeField, tussock } from '../../lib/recipes-steppe.ts';
+import { steppeEdge, steppeField } from '../../lib/recipes-steppe.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 export const GROUND_TILE = { w: 64, h: 32 } as const;
@@ -296,8 +296,8 @@ export const STEPPE_SEAM = { row: 16, range: 11, ease: 10 } as const;
 
 /**
  * The grass → steppe seam tile (M2-29 A5): the near-grass recipe (same counts as `grass`) above, the steppe sward from
- * the seam down (it wanders ±STEPPE_SEAM.range rows), a 1-row fray where they meet, a few dry tussocks out in the
- * grass and green runs left standing in the steppe.
+ * the seam down (it wanders ±STEPPE_SEAM.range rows), a 1-row fray where they meet, green runs left
+ * standing in the steppe.
  */
 function paintSteppeEdge(plot: Plot, seed: string): void {
   grassField(plot, { x: 0, y: 0, w: HALF, h: H }, `${seed}:a`, { tufts: 6, flecks: 1 });
@@ -315,13 +315,8 @@ function paintSteppeEdge(plot: Plot, seed: string): void {
       plot.set(x, y, px.ramp, px.shade);
     }
   }
-  // Frayed both ways: a few dry tussocks out in the grass above the seam, green runs left standing in the steppe.
+  // Green runs left standing in the steppe.
   const rng = seededRng(`${seed}:fray`);
-  for (let i = 0; i < 3; i++) {
-    const x = 8 + Math.floor(rng() * (W - 20));
-    const top = Math.min(...edge.slice(x, x + 7));
-    if (top > 8) tussock(plot, x, top - 2 - Math.floor(rng() * 4), 5 + Math.floor(rng() * 3), rng, W);
-  }
   for (let i = 0; i < 6; i++) {
     const x = Math.floor(rng() * (W - 5));
     const y = (edge[x] ?? STEPPE_SEAM.row) + 2 + Math.floor(rng() * 6);

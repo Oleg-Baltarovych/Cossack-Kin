@@ -315,8 +315,6 @@ export interface GroundSpec {
   readonly earth?: 'road' | 'trodden' | 'streaked' | 'shore' | 'keep';
   /** How much more (or less, −) of `trodden` earth lies bare on this variant than on average (`TRODDEN`). */
   readonly wear?: number;
-  /** The dry steppe: straw is the ground there, not the tufts. */
-  readonly steppe?: boolean;
   /** A sedge marsh: its mud goes under snow but for a few hollows. */
   readonly marsh?: boolean;
   /** Px rows / columns to add before the pattern is read, for decals that lie across tiles. */
@@ -388,26 +386,21 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
       case 'foliage':
       case 'reed': {
         if (ramp === 'grass' && shade <= base) return cover(x, y, shade < base && rand2(x >> 1, y, k + 1) < 0.4, fades);
-        const straw = ramp === 'reed' ? 0.55 : spec.steppe ? 0.12 : 0.3;
+        const straw = ramp === 'reed' ? 0.55 : 0.3;
         return dry(straw) ? { ramp: 'thatch', shade: shade >= base + 3 ? 2 : 1 } : cover(x, y, false, fades);
       }
       case 'thatch': {
-        if (!spec.steppe) return shade >= 3 || !dry(0.5) ? cover(x, y, false) : { ramp, shade };
-        // The steppe: the sward itself is straw (thatch 2); its tussocks (the darker feet, the lit tips) stay.
-        const stands = (shade === 1 || shade >= 3) && dry(0.3);
-        return stands ? { ramp, shade: Math.min(2, shade) } : cover(x, y, shade === 1 && dry(0.8));
+        return shade >= 3 || !dry(0.5) ? cover(x, y, false) : { ramp, shade };
       }
       case 'earth': {
         if (earth === 'keep') return null;
-        if (earth === 'road' && !spec.steppe) return shade >= 3 ? cover(x, y, false) : null;
+        if (earth === 'road') return shade >= 3 ? cover(x, y, false) : null;
         if (earth === 'trodden') {
           const here = worn(x, y);
           if (here === 'open') return shade > 3 ? { ramp, shade: 3 } : null;
           // The lip of the snow over a bare patch is in its own shade.
           return { ramp: 'stone', shade: here === 'rim' || worn(x, y + 1) ? COVER.hollow : COVER.snow };
         }
-        // The steppe's tussocks are straw; the shade under them goes with the snow.
-        if (spec.steppe) return { ramp: 'stone', shade: shade < 2 && dry(0.5) ? COVER.hollow : COVER.snow };
         return under(bare, x, y) ? null : { ramp: 'stone', shade: shade >= 3 ? COVER.snow : COVER.hollow };
       }
       case 'silt':
@@ -562,12 +555,6 @@ const BLOOMS: readonly Fleck[] = [
   ['sky', 7],
   ['plaster', 4],
 ];
-/** Wild tulips on the steppe. */
-const TULIPS: readonly Fleck[] = [
-  ['crimson', 4],
-  ['gold', 3],
-];
-
 /** Strews one to `flecks.length` single px over the places `at`, spread over the tile. */
 function strew(
   buf: IndexBuffer,
@@ -599,52 +586,6 @@ export function freshSward(buf: IndexBuffer, key: string, base = 2): void {
     }
   }
   if (sward.length >= (buf.width * buf.height) / 2) strew(buf, sward, BLOOMS, seedOf(`${key}:bloom`));
-}
-
-/** How many of the steppe's tussocks are green in spring. */
-const GREENED = 0.34;
-/**
- * The steppe in spring: a third of the tussocks (whole ones: a root of earth 1 and the blades over it) have come up
- * green (grass 3, the lit blades 4), a tulip or two a tile. The dry sward between them stays.
- */
-export function freshSteppe(buf: IndexBuffer, key: string): void {
-  const s = seedOf(`${key}:tulip`);
-  const dry: [number, number][] = [];
-  const root = (x: number, y: number): boolean => {
-    const { ramp, shade } = buf.get(x, y);
-    return ramp === 'earth' && shade === 1;
-  };
-  const green = new Map<string, readonly [number, number, number]>();
-  for (let y = 0; y < buf.height; y++) {
-    for (let x0 = 0, i = 0; x0 < buf.width; i++) {
-      let x1 = x0;
-      while (x1 < buf.width && root(x1, y)) x1++;
-      if (x1 === x0) {
-        x0++;
-        continue;
-      }
-      // Blades lean right: up to 2 px past the root, 5 rows over it.
-      if (rand2(i, y, s) < GREENED) {
-        for (let r = Math.max(0, y - 5); r < y; r++) {
-          for (let x = x0; x < Math.min(buf.width, x1 + 2); x++) {
-            const { ramp, shade } = buf.get(x, r);
-            if (ramp === 'thatch' && (shade >= 3 || (r >= y - 2 && shade >= 1))) {
-              green.set(`${String(x)},${String(r)}`, [x, r, shade >= 3 ? 4 : 3]);
-            }
-          }
-        }
-      }
-      x0 = x1;
-    }
-  }
-  for (const [x, y, shade] of green.values()) buf.set(x, y, { ...buf.get(x, y), ramp: 'grass', shade });
-  for (let y = 0; y < buf.height; y++) {
-    for (let x = 0; x < buf.width; x++) {
-      const px = buf.get(x, y);
-      if (px.ramp === 'thatch' && px.shade === 2 && inner(buf, x, y)) dry.push([x, y]);
-    }
-  }
-  strew(buf, dry, TULIPS, s);
 }
 
 /** Fallen leaves round a trunk: a flat ellipse of loose px, thinning outwards, behind whatever stands there. */

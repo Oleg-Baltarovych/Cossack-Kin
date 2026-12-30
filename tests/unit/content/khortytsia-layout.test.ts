@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isVisitorSprite, spawnNodes } from '../../../src/content/agents.ts';
 import {
-  FOREGROUND_PARALLAX,
   GROUND_TILE,
   KHORTYTSIA_FARM,
   KHORTYTSIA_SICH,
@@ -157,10 +156,9 @@ describe('the continuous world (M2-01)', () => {
   });
 
   it.each(SCENES)(
-    '%s: every item is its scene item moved by the zone edge (foreground by its parallax)',
+    '%s: every item is its scene item moved by the zone edge (the near plants too: ADR 032)',
     (id, scene) => {
       const { x0 } = zone(id);
-      const fg = Math.round(x0 * FOREGROUND_PARALLAX);
       const inZone = <T extends { readonly x: number }>(items: readonly T[], from: number, to: number): T[] =>
         items.filter((q) => q.x >= from && q.x < to);
       const back = <T extends { readonly x: number }>(items: readonly T[], dx: number): T[] =>
@@ -169,7 +167,7 @@ describe('the continuous world (M2-01)', () => {
       expect(back(inZone(W.props, x0, x1), x0)).toEqual([...sceneProps(scene.props), ...(scene.trees ?? [])]);
       expect(back(inZone(W.decals, x0, x1), x0)).toEqual(scene.decals);
       expect(back(inZone(W.puddles, x0, x1), x0)).toEqual(scene.puddles);
-      expect(back(inZone(W.foreground, fg, Math.round(x1 * FOREGROUND_PARALLAX)), fg)).toEqual(scene.foreground);
+      expect(back(inZone(W.foreground, x0, x1), x0)).toEqual(scene.foreground);
       // Path nodes (M2-16) move by the zone edge and carry the zone's id.
       const nodes = W.paths.nodes.filter((n) => n.x >= x0 && n.x < x1);
       expect(nodes.map(({ zone: z, ...n }) => ({ ...n, x: n.x - x0, z }))).toEqual(
@@ -181,12 +179,6 @@ describe('the continuous world (M2-01)', () => {
       );
     },
   );
-
-  it('the suburb foreground starts at round(768 × 1.2) = 922 in the foreground layer', () => {
-    expect(zone('suburb').x0).toBe(768);
-    const first = KHORTYTSIA_SUBURB.foreground[0];
-    expect(W.foreground.find((p) => p.x === 922 + (first?.x ?? 0))).toBeDefined();
-  });
 
   it('women never stand in the Sich and nothing of a zone leaves it', () => {
     const sich = zone('sich');

@@ -4,7 +4,16 @@
 // (thin blades would turn into ink bars) and no shadow (the foot hides under the bottom sheet).
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
-import { footProfile, mallowTall, reeds, sunflower, SWAY_SHIFTS, swayed, tallGrass } from '../../lib/recipes-plants.ts';
+import {
+  footProfile,
+  grassPatch,
+  mallowTall,
+  reeds,
+  sunflower,
+  SWAY_SHIFTS,
+  swayed,
+  tallGrass,
+} from '../../lib/recipes-plants.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
 const W = 72;
@@ -32,10 +41,8 @@ function draw(variant: string | null, p: Plot): number {
       tallGrass(p, 34, g, 20, 'fg-mal', 9);
       return 100;
     default:
-      tallGrass(p, 22, g, 38, 'fg-a', 9);
-      tallGrass(p, 46, g, 46, 'fg-b', 10);
-      tallGrass(p, 34, g, 30, 'fg-c', 8);
-      return 46;
+      grassPatch(p, { cx: 36, ground: g, rx: 28, depth: 10, height: 21 }, 'fg');
+      return 31;
   }
 }
 

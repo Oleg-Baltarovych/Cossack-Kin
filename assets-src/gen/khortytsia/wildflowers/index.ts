@@ -1,62 +1,36 @@
-// Різнотрав'я — a tall clump of the flowering steppe by the camera (ADR 031, owner 2026-12-30: the bare straw band at
-// the bottom of the world read as unfinished): `poppies` маки with blue волошки, `daisies` ромашки with yellow пижмо,
-// `sage` lilac шавлія, `grass` plain high grass that ties the others together. Light from the top-left: blades lit on
-// the left, the heads' lower right a step down. Five baked sway frames, no outline, 1-row broken contact shadow. 34×30, pivot
-// at the root centre.
+// Різнотрав'я — a patch of the flowering meadow at the bottom of the world (ADR 031, 032): `poppies` маки with blue
+// волошки, `daisies` ромашки with yellow пижмо, `sage` lilac шавлія, `grass` plain high grass. One soft clump about as
+// wide as a khata, thinning out to its edge (`grassPatch`), the flowers gathered in its middle: a few of them with open
+// sward between make a meadow, where many small tufts made noise. Five baked sway frames, no outline, a broken
+// shadow along the curve of the foot, never a straight line. Pivot at the front of the foot.
 import { compose } from '../../lib/passes.ts';
 import { Plot } from '../../lib/plot.ts';
-import { footProfile, SWAY_SHIFTS, swayed } from '../../lib/recipes-plants.ts';
+import { footProfile, grassPatch, SWAY_SHIFTS, swayed, type BladeTip } from '../../lib/recipes-plants.ts';
 import { seededRng } from '../../lib/rng.ts';
 import type { SpriteGenerator } from '../../lib/types.ts';
 
-const W = 34;
-const H = 30;
-const GROUND = 28;
-const CX = 16;
+const W = 80;
+const H = 42;
+const GROUND = 40;
+const CX = 40;
+/** The foot of the clump: half width, rows deep. */
+const RX = 34;
+const DEPTH = 16;
 const VARIANTS = ['poppies', 'daisies', 'sage', 'grass'] as const;
 type Variant = (typeof VARIANTS)[number];
 type Head = 'poppy' | 'cornflower' | 'daisy' | 'tansy' | 'sage';
 
-/** [x from the centre, stem height, head]. */
-const HEADS: Readonly<Record<Variant, readonly (readonly [number, number, Head])[]>> = {
-  poppies: [
-    [-11, 10, 'poppy'],
-    [-8, 15, 'poppy'],
-    [-5, 11, 'cornflower'],
-    [-3, 19, 'poppy'],
-    [0, 14, 'poppy'],
-    [2, 22, 'poppy'],
-    [5, 12, 'cornflower'],
-    [6, 17, 'poppy'],
-    [9, 13, 'poppy'],
-    [12, 8, 'cornflower'],
-  ],
-  daisies: [
-    [-12, 9, 'daisy'],
-    [-9, 14, 'daisy'],
-    [-6, 19, 'tansy'],
-    [-4, 12, 'daisy'],
-    [-1, 17, 'daisy'],
-    [2, 22, 'daisy'],
-    [4, 13, 'tansy'],
-    [7, 18, 'daisy'],
-    [10, 12, 'daisy'],
-    [13, 8, 'tansy'],
-  ],
-  sage: [
-    [-11, 13, 'sage'],
-    [-8, 18, 'sage'],
-    [-5, 22, 'sage'],
-    [-2, 17, 'sage'],
-    [1, 24, 'sage'],
-    [4, 19, 'sage'],
-    [7, 22, 'sage'],
-    [10, 15, 'sage'],
-  ],
-  grass: [],
+/** Per variant: the main flower, the one among it, how many heads, and the px kept between two. */
+const FLOWERS: Readonly<Record<Variant, { main: Head; among: Head; count: number; apart: number } | null>> = {
+  poppies: { main: 'poppy', among: 'cornflower', count: 22, apart: 5 },
+  daisies: { main: 'daisy', among: 'tansy', count: 22, apart: 5 },
+  sage: { main: 'sage', among: 'sage', count: 17, apart: 5 },
+  grass: null,
 };
+/** The share of the second flower. */
+const AMONG = 0.22;
 
-/** A head whose stem ends at (x, y). */
+/** A head on the tip at (x, y). */
 function head(p: Plot, x: number, y: number, kind: Head): void {
   switch (kind) {
     case 'poppy':
@@ -86,30 +60,26 @@ function head(p: Plot, x: number, y: number, kind: Head): void {
       return;
     case 'sage':
       for (let k = 0; k < 6; k++) {
-        p.set(x, y - k, 'sky', k % 2 === 0 ? 2 : 3);
-        if (k > 0 && k < 5 && k % 2 === 1) p.set(x - 1, y - k, 'sky', 2);
-        if (k > 0 && k < 4 && k % 2 === 0) p.set(x + 1, y - k, 'sky', 1);
+        p.set(x, y + 2 - k, 'sky', k % 2 === 0 ? 2 : 3);
+        if (k > 0 && k < 5 && k % 2 === 1) p.set(x - 1, y + 2 - k, 'sky', 2);
+        if (k > 0 && k < 4 && k % 2 === 0) p.set(x + 1, y + 2 - k, 'sky', 1);
       }
   }
 }
 
-/** Loose upright blades of uneven height, their tops bent to either side: high grass, never a smooth mound. */
-function blades(p: Plot, variant: Variant): void {
-  const rng = seededRng(`wildflowers:${variant}`);
-  const [low, high] = variant === 'grass' ? [8, 22] : [4, 13];
-  for (let dx = -14; dx <= 14; dx++) {
-    const edge = Math.abs(dx) > 10;
-    if (rng() < (edge ? 0.45 : 0.15)) continue;
-    p.set(CX + dx, GROUND, 'grass', 1);
-    const h = Math.round((low + rng() * (high - low)) * (edge ? 0.5 : 1));
-    const side = rng() < 0.5 ? -1 : 1;
-    const lit = rng() < 0.6;
-    for (let k = 1; k <= h; k++) {
-      const bend = k > h - 2 ? side : 0;
-      const shade = k < h * 0.35 ? 2 : k === h ? (lit ? 5 : 4) : lit ? 4 : 3;
-      p.set(CX + dx + bend, GROUND - k, 'grass', shade);
-    }
+/** The tips that flower: the middle of the patch first, none closer than `apart` to another. */
+function flowering(tips: readonly BladeTip[], count: number, apart: number, rng: () => number): BladeTip[] {
+  const out: BladeTip[] = [];
+  const order = tips
+    .map((tip) => ({ tip, at: Math.abs(tip.x - CX) / 30 + rng() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ tip }) => tip);
+  for (const tip of order) {
+    if (out.length === count) break;
+    if (out.every((o) => Math.abs(o.x - tip.x) + Math.abs(o.y - tip.y) >= apart)) out.push(tip);
   }
+  // Nearer heads over farther ones.
+  return out.sort((a, b) => a.depth - b.depth || a.x - b.x);
 }
 
 const wildflowers: SpriteGenerator = {
@@ -123,16 +93,21 @@ const wildflowers: SpriteGenerator = {
   generate(_rng, { frame, variant, buffer, layers, rampSize }) {
     const v = VARIANTS.find((x) => x === variant) ?? 'grass';
     const p = new Plot();
-    blades(p, v);
-    for (const [dx, h, kind] of HEADS[v]) {
-      for (let k = 1; k < h; k++) p.set(CX + dx, GROUND - k, 'grass', 3);
-      // A sage spike is 6 rows tall: its stem ends lower.
-      head(p, CX + dx, GROUND - h + (kind === 'sage' ? 5 : 0), kind);
+    const tips = grassPatch(p, { cx: CX, ground: GROUND, rx: RX, depth: DEPTH, height: v === 'grass' ? 17 : 13 }, v);
+    const flowers = FLOWERS[v];
+    if (flowers) {
+      const rng = seededRng(`wildflowers:${v}`);
+      for (const { x, y } of flowering(tips, flowers.count, flowers.apart, rng))
+        head(p, x, y, rng() < AMONG ? flowers.among : flowers.main);
     }
-    const out = swayed(p, SWAY_SHIFTS[frame] ?? 0, footProfile(GROUND, 24));
+    const out = swayed(p, SWAY_SHIFTS[frame] ?? 0, footProfile(GROUND, 34));
     compose(buffer, [out.part(1, 1)], rampSize, { light: false, occlusion: false });
     const shadow = layers.shadow;
-    if (shadow) for (let x = CX - 8; x <= CX + 11; x += 2) shadow.set(x, GROUND + 1, { ramp: 'ink', shade: 1 });
+    if (shadow)
+      for (let dx = 12 - RX; dx <= RX - 8; dx += 2) {
+        const y = Math.round(GROUND - DEPTH / 2 + (DEPTH / 2) * Math.sqrt(1 - (dx * dx) / (RX * RX)));
+        if ((dx * 7 + y) % 3 !== 0) shadow.set(CX + dx, y, { ramp: 'ink', shade: 1 });
+      }
   },
 };
 

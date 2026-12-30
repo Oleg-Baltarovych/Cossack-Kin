@@ -209,27 +209,6 @@ describe('the apiary without its mallows', () => {
 });
 
 describe('spring', () => {
-  it('a part of the steppe’s dry tussocks is green, with a tulip or two more on a tile than summer has', () => {
-    let straw = 0;
-    let greened = 0;
-    for (const v of ['steppe', 'steppe-b', 'steppe-c']) {
-      const px = pixels(frame('khortytsia-spring', `spring-ground.${v}/idle/00`), 'khortytsia-spring');
-      const was = pixels(summer.get(`ground.${v}/idle/00`) ?? frame('', ''), 'khortytsia');
-      const tufts = was.flatMap((p, i) => (p?.ramp === 'thatch' && p.index >= 3 ? [i] : []));
-      straw += tufts.length;
-      greened += tufts.filter((i) => px[i]?.ramp === 'grass').length;
-      const tulips = px.filter((p, i) => {
-        const before = was[i]?.ramp;
-        return (p?.ramp === 'crimson' || p?.ramp === 'gold') && before !== 'crimson' && before !== 'gold';
-      }).length;
-      expect(tulips, v).toBeGreaterThanOrEqual(1);
-      expect(tulips, v).toBeLessThanOrEqual(2);
-    }
-    // A tile has only a few dry tussocks since the steppe flowers (ADR 031), so the share is of all three.
-    expect(greened / straw).toBeGreaterThan(0.15);
-    expect(greened / straw).toBeLessThan(0.55);
-  });
-
   it('no ripe ear on the field: green blades or sprouts, and nothing reaped', () => {
     const gold = (name: string, f: FrameImage, atlas: string): number =>
       name.includes('@')
