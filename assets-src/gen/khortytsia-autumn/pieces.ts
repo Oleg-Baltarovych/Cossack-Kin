@@ -15,6 +15,7 @@ import {
   remap,
   seasonal,
   seasonOf,
+  STEPPE_TILES,
   SWARD_BASE,
   swardTiles,
 } from '../lib/recipes-season.ts';
@@ -33,7 +34,7 @@ export const ground: readonly SpriteGenerator[] = [
     ({ buffer, stem, params }) => {
       drySward(buffer, stem, SWARD_BASE[params.variant ?? '']);
     },
-    { variants: swardTiles(groundHost.variants ?? []) },
+    { variants: [...swardTiles(groundHost.variants ?? []), ...STEPPE_TILES] },
   ),
   decal(valEnd, 3),
   decal(ditchEnd, 3),

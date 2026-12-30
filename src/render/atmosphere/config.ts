@@ -1046,6 +1046,10 @@ export const WINTER = {
     'sorrel.b',
     'kovyla.a',
     'kovyla.b',
+    'wildflowers.poppies',
+    'wildflowers.daisies',
+    'wildflowers.sage',
+    'wildflowers.grass',
     'bees',
     'bort-bees',
     'luh-flora.iris',
@@ -1094,7 +1098,15 @@ const REAPED = [{ work: 'work-field', at: ['field', 'hayfield'] }] as const;
  */
 export const AUTUMN = {
   ...MILD,
-  hidden: ['mallows', 'flowers.b', 'luh-flora.iris', 'plant.mallows'],
+  hidden: [
+    'mallows',
+    'flowers.b',
+    'luh-flora.iris',
+    'plant.mallows',
+    'wildflowers.poppies',
+    'wildflowers.daisies',
+    'wildflowers.sage',
+  ],
   as: {},
   closed: REAPED,
   leaves: true,
