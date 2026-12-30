@@ -64,7 +64,7 @@ Procedures (model-invocable, used inside flows): `/sprite`, `/new-village`, `/ba
 1. Branch from `main`: `feat/*`, `fix/*`, `art/*`, `chore/*`, `docs/*`, `test/*`; Conventional Commits, one logical change per PR, referencing the milestone task / SPEC §.
 2. Commit → push the branch → `gh pr create` with the template body: what / why / verification / balance (if content or formulas changed).
 3. Required checks green: «Check, build», «Secret scan (gitleaks)», «e2e (functional)». Docs-only changes (`docs/`, `.claude/`, top-level and `.github/` markdown) skip the functional e2e via the `changes` job.
-4. A change that can move pixels: run the full `@screens` matrix on the branch first (`gh workflow run ci.yml --ref <branch>`); otherwise the nightly run (02:00 UTC, if main changed) is the safety net.
+4. A change that can move pixels: run the full `@screens` matrix on the branch first (`gh workflow run screens.yml --ref <branch>`); otherwise the weekly run (Monday 02:00 UTC, if main changed) is the safety net.
 5. `gh pr merge <N> --merge`; the branch is deleted on merge. `/ship` runs steps 2–5 after `/verify` and the user's approval.
 
 ## Guardrails (`.claude/settings.json`, `.claude/hooks/`)

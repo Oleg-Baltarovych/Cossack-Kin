@@ -1,0 +1,127 @@
+# The screenshot matrices (@screens): by hand on a branch whose change can move pixels, and once a week on main, with the
+# whole e2e, as the safety net. Hardening as in ci.yml: actions pinned by commit SHA, read-only token, no secrets.
+# No job here may carry the name of a required check (ci.yml): on a PR's commit it would stand in for it.
+name: Screens
+
+on:
+  schedule:
+    - cron: '0 2 * * 1' # Monday, 02:00 UTC
+  workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: 'Regenerate Linux toHaveScreenshot baselines and upload them as the "screenshot-baselines" artifact (commit them by hand)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # event_name: the weekly run and a run by hand on main must not cancel each other.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  # The weekly run only when main moved since the last one (a day of slack: scheduled starts drift).
+  recent:
+    name: Commits in the last week
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.log.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: log
+        run: |
+          if [ -n "$(git log --since='8 days ago' --format=%H -1)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+
+  # Split per phone project, the 390×844 project (all @screens matrices run there) further into shards: Playwright shards
+  # an ordered list, so plain --shard=N/4 gave shard 1 almost every 390-only test and it hit 30 min (run 44502063892)
+  # while other shards finished in 2–4 min. Each job builds its own test bundle via playwright webServer.
+  e2e-full:
+    name: e2e full (${{ matrix.project }} ${{ matrix.shard }})
+    needs: [recent]
+    # `recent` is skipped on dispatch; run on dispatch, or on schedule when main changed.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.recent.outputs.changed == 'true') }}
+    runs-on: ubuntu-26.04 # pinned: screenshot baselines depend on the OS image (fonts, SwiftShader)
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: 390x844@3, shard: 1/4 }
+          - { project: 390x844@3, shard: 2/4 }
+          - { project: 390x844@3, shard: 3/4 }
+          - { project: 390x844@3, shard: 4/4 }
+          - { project: 360x800@3, shard: 1/1 }
+          # 412@3.5 (1442×3203 device px a frame) in 2 jobs of 1 worker: two SwiftShader pages on one runner starved
+          # each other — run 45245190135 ran every 412 test 2–2.5× slower than run 45236717753 on the same app code
+          # and its screenshots timed out.
+          - { project: 412x915@3.5, shard: 1/2, workers: 1 }
+          - { project: 412x915@3.5, shard: 2/2, workers: 1 }
+    env:
+      UPDATE_SNAPSHOTS: ${{ github.event_name == 'workflow_dispatch' && inputs.update_snapshots }}
+      # By hand only the screenshot tests: the branch's PR runs the functional ones. The weekly run takes them all.
+      E2E_ARGS: --project=${{ matrix.project }} --shard=${{ matrix.shard }}${{ matrix.workers && format(' --workers={0}', matrix.workers) || '' }}${{ github.event_name == 'workflow_dispatch' && ' --grep=@screens' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      # Ubuntu package mirrors sometimes time out while fetching Chromium's font deps (run 44522096633: apt exit
+      # 100 in 2 of 6 jobs). Retry the whole install a few times before failing the job.
+      - name: Install Playwright Chromium (with retries)
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning title=playwright install::attempt $attempt failed, retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+
+      # Baselines (tests/e2e/__screenshots__/, compared on Linux only) are created by a manual run with
+      # update_snapshots=true and committed by the owner. Until the first set is committed, comparisons are
+      # skipped with a warning; once any baseline exists, a missing or different one fails the run.
+      - name: e2e
+        run: |
+          if [ "$UPDATE_SNAPSHOTS" = "true" ]; then
+            pnpm e2e $E2E_ARGS --update-snapshots=all
+          elif [ -z "$(find tests/e2e/__screenshots__ -name '*.png' -print -quit 2>/dev/null)" ]; then
+            echo "::warning title=Screenshot baselines::none committed yet — toHaveScreenshot skipped. Run Screens via workflow_dispatch with update_snapshots=true and commit the artifacts."
+            pnpm e2e $E2E_ARGS --ignore-snapshots
+          else
+            pnpm e2e $E2E_ARGS --update-snapshots=none
+          fi
+
+      - name: Upload e2e reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-reports-${{ strategy.job-index }}
+          path: |
+            reports/screens/
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload screenshot baselines
+        # Also after a failed test: the other shots are good, and a second whole matrix for them costs an hour of minutes.
+        if: ${{ !cancelled() && env.UPDATE_SNAPSHOTS == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-baselines-${{ strategy.job-index }}
+          path: tests/e2e/__screenshots__/
+          if-no-files-found: ignore
+          retention-days: 3
