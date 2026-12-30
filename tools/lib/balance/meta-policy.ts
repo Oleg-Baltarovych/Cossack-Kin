@@ -24,7 +24,7 @@ export function flightToCatch(s: GameState): number | null {
 
 /** The visit slot to tap now (null: nobody to see, or tapped). */
 export function visitToTap(s: GameState): number | null {
-  const v = visibleVisit(s.seed, s.time.lastSeen, s.settings.tzOffsetMin);
+  const v = visibleVisit(s.seed, s.time.lastSeen);
   return v !== null && v.slot > s.visitors.slot ? v.slot : null;
 }
 

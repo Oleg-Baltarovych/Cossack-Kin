@@ -38,6 +38,7 @@ import { poolNeeds } from '../../../src/core/systems/day-roll.ts';
 import { storkFlight, storkSlot } from '../../../src/core/systems/stork.ts';
 import { rewardAmount, rewardRates } from '../../../src/core/systems/reward.ts';
 import { visitOfSlot, visitSlot, type Visit } from '../../../src/core/systems/visitors.ts';
+import { worldMinutes } from '../../../src/core/systems/world-time.ts';
 import { landOf } from '../../../src/content/lands.ts';
 import { LAND1_BEAT_IDS, withOwnLevels } from './land1.ts';
 
@@ -94,11 +95,11 @@ function storkSlotFrom(seed: number, from: number, pysanka: boolean): number {
   throw new Error('no such stork slot');
 }
 
-/** The first visit by `who` after `from` that begins in the visitors' hours (UTC). */
+/** The first visit by `who` after `from` that begins in the visitors' hours. */
 function visitFrom(seed: number, from: number, who: (v: VisitorId) => boolean): Visit {
   for (let slot = visitSlot(from) + 1; slot < visitSlot(from) + 5000; slot++) {
     const v = visitOfSlot(seed, slot);
-    const minutes = ((v?.start ?? 0) / MIN) % 1440;
+    const minutes = worldMinutes(v?.start ?? 0);
     if (
       v &&
       who(v.visitor) &&
@@ -267,16 +268,11 @@ describe('tapVisitor (SPEC §2.6, Q6)', () => {
     expect(collectModifiers(second, b.start).incomeMult).toBeCloseTo(steadyModifiers(second).incomeMult, 12);
   });
 
-  it('notVisiting: no visit, another slot, or a visit that is all night in the player zone (render shows none)', () => {
+  it('notVisiting: no visit, another slot', () => {
     const v = visitOfKind(4, ORDINARY, 'income');
     const s = advance(game(4, ORDINARY), v.start - 2 * SEC).state;
     expect(rejected(run(s, { type: 'tapVisitor', slot: v.slot }, v.start - SEC).events)).toBe('notVisiting');
     expect(rejected(run(s, { type: 'tapVisitor', slot: v.slot + 1 }, v.start).events)).toBe('notVisiting');
-    // The same visit in a zone where it starts at 02:00 local: its start and the tap fall at night.
-    const utc = Math.floor(v.start / MIN) % 1440;
-    const tz = 2 * 60 - utc < -12 * 60 ? 2 * 60 - utc + 1440 : 2 * 60 - utc;
-    const night = { ...s, settings: { ...s.settings, tzOffsetMin: tz } };
-    expect(rejected(run(night, { type: 'tapVisitor', slot: v.slot }, v.start + SEC).events)).toBe('notVisiting');
   });
 });
 
@@ -599,33 +595,28 @@ describe('preview = charge under a buff (review M6-08): the row, the hint and th
   });
 });
 
-describe('a visit at the edge of the visitors’ day (review M6-08): its start or the tap in the hours', () => {
-  /**
-   * A visit (seed 1) and a zone that puts the local `edge` (minutes) at its middle — in whole-quarter zones a visit
-   * never crosses an hour (it lies inside its 15-min slot), so the edge case needs a zone such as UTC+0:05.
-   */
-  function across(edge: number): { v: Visit; tz: number; at: number } {
-    const v = visitFrom(1, ORDINARY, () => true);
-    const mid = Math.floor((v.start + v.end) / 2 / MIN) * MIN;
-    const utc = (mid / MIN) % 1440;
-    let tz = edge - utc;
-    if (tz < -12 * 60) tz += 1440;
-    if (tz > 14 * 60) tz -= 1440;
-    return { v, tz, at: mid };
+describe('a visit and the visitors’ day (review M6-08, ADR 031): its start or the tap in the hours', () => {
+  /** The first visit (seed 1) `where` holds for. */
+  function visitWhere(where: (v: Visit) => boolean): Visit {
+    for (let slot = visitSlot(ORDINARY) + 1; slot < visitSlot(ORDINARY) + 5000; slot++) {
+      const v = visitOfSlot(1, slot);
+      if (v && where(v)) return v;
+    }
+    throw new Error('no such visit');
   }
-  const zoned = (g: GameState, tz: number): GameState => ({ ...g, settings: { ...g.settings, tzOffsetMin: tz } });
-
-  it('begun before 06:00, tapped after: taken; tapped before: notVisiting', () => {
-    const { v, tz, at } = across(VISITOR_SCHEDULE.hours.from);
-    const s = advance(zoned(game(1, v.start - MIN), tz), v.start).state;
-    expect(rejected(run(s, { type: 'tapVisitor', slot: v.slot }, at - SEC).events)).toBe('notVisiting');
-    expect(of(run(s, { type: 'tapVisitor', slot: v.slot }, at).events, 'VisitorTapped')).toHaveLength(1);
-  });
+  const { from, until } = VISITOR_SCHEDULE.hours;
+  const night = (t: number): boolean => worldMinutes(t) < from || worldMinutes(t) >= until;
 
   it('begun before 21:00, tapped after: taken (render took it up by day and keeps it walking)', () => {
-    const { v, tz, at } = across(VISITOR_SCHEDULE.hours.until);
-    const s = advance(zoned(game(1, v.start - MIN), tz), v.start).state;
-    expect(of(run(s, { type: 'tapVisitor', slot: v.slot }, at + SEC).events, 'VisitorTapped')).toHaveLength(1);
+    const v = visitWhere((x) => !night(x.start) && night(x.end - SEC));
+    const s = advance(game(1, v.start - MIN), v.start).state;
+    expect(of(run(s, { type: 'tapVisitor', slot: v.slot }, v.end - SEC).events, 'VisitorTapped')).toHaveLength(1);
+  });
+
+  it('wholly in the night: notVisiting, nobody is on the road', () => {
+    const v = visitWhere((x) => night(x.start) && night(x.end));
+    const s = advance(game(1, v.start - MIN), v.start).state;
+    expect(rejected(run(s, { type: 'tapVisitor', slot: v.slot }, v.start + SEC).events)).toBe('notVisiting');
   });
 });
 

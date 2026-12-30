@@ -16,7 +16,7 @@ import { stripDebugAtlasesPlugin } from './tools/lib/vite-atlases.ts';
 // the save chunks into every test-build start.
 const DEBUG_CHUNK = {
   name: '__debug',
-  test: /\/src\/(content\/(monetization|products|meta|news|season|visitors)|ui\/debug\/gameDebug|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|daily-actions|spend|ads|shop|meta-actions|play-pysanky|season|stork|visitors|village-mechanics\/nets-actions)))\.ts$/,
+  test: /\/src\/(content\/(monetization|products|meta|news|season|visitors|world-time)|ui\/debug\/gameDebug|render\/(settings|debug\/(params|modes))|core\/(action-groups|systems\/(prestige|raids-actions|culture-actions|daily-actions|spend|ads|shop|meta-actions|play-pysanky|season|stork|visitors|world-time|village-mechanics\/nets-actions)))\.ts$/,
   // Only these modules: with their dependencies the group would swallow core into a start-preloaded chunk.
   includeDependenciesRecursively: false,
   // First, as before the save groups came (ADR 023): a debug module the start imports stays in this chunk.
@@ -41,7 +41,7 @@ const SAVE_MIGRATIONS_CHUNK = {
 // Small pieces that the gate and other lazy chunks share, in one chunk ahead of the gate's group — left to that group
 // they would make a chunk of the world or of a tab import `save-gate`, so a fresh game would fetch it (the test build
 // hides it: DEBUG_CHUNK takes them first; `check:dist` walks what a boot fetches, `checkBootGraph`):
-//   the visitors' timetable (M6-06), the season (M6-13) and the stork's (M6-15) — the world draws by them, the gate
+//   the visitors' timetable (M6-06) with the world's clock (ADR 031), the season (M6-13) and the stork's (M6-15) — the world draws by them, the gate
 //   bounds what a save says of them;
 //   the shop's and the ads' numbers (M6-15 review) — the gate checks a save against them, the ad buttons offer by them,
 //   and «Походи», fetched once the world is up, has such a button.
@@ -49,7 +49,7 @@ const SAVE_MIGRATIONS_CHUNK = {
 // most action groups, ride along for the same reason.
 const SHARED_CHUNK = {
   name: 'shared',
-  test: /\/src\/(content\/(visitors|season|meta|monetization|products)|core\/systems\/(visitors|season|stork|spend|play-pysanky))\.ts$/,
+  test: /\/src\/(content\/(visitors|world-time|season|meta|monetization|products)|core\/systems\/(visitors|world-time|season|stork|spend|play-pysanky))\.ts$/,
   priority: 1,
 };
 

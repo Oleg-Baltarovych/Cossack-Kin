@@ -5,7 +5,6 @@ import { HOLIDAYS } from '../../../src/content/holidays.ts';
 import { landOf, LANDS } from '../../../src/content/lands.ts';
 import { STORK } from '../../../src/content/meta.ts';
 import { WEATHER, WEATHER_IDS, type WeatherId } from '../../../src/content/meta-time.ts';
-import { SEASON_OF_MONTH } from '../../../src/content/season.ts';
 import {
   dayChanges,
   dealAt,
@@ -153,29 +152,33 @@ describe('weatherAt', () => {
   });
 });
 
-describe('seasonAt', () => {
-  const boundaries: readonly [month: number, before: string, after: string][] = [
-    [1, 'winter', 'winter'],
-    [3, 'winter', 'spring'],
-    [6, 'spring', 'summer'],
-    [9, 'summer', 'autumn'],
-    [12, 'autumn', 'winter'],
-  ];
-  it.each(ZONES)('zone %i: the season turns at local midnight of the 1st', (tz) => {
-    for (const [month, before, after] of boundaries) {
-      const at = local(tz, 2027, month, 1);
-      expect(seasonAt(at - 1, tz)).toBe(before);
-      expect(seasonAt(at, tz)).toBe(after);
+describe('seasonAt: one season a week (ADR 031)', () => {
+  it.each(ZONES)('zone %i: turns at local midnight on Monday, in order, round and round', (tz) => {
+    // From the first whole week after Koliada.
+    const year = ['summer', 'autumn', 'winter', 'spring', 'summer'];
+    for (const [i, season] of year.entries()) {
+      const monday = local(tz, 2027, 1, 11) + i * 7 * DAY;
+      expect(seasonAt(monday, tz)).toBe(season);
+      expect(seasonAt(monday + 7 * DAY - 1, tz)).toBe(season);
     }
   });
+});
 
-  it('reads the local month, not the UTC one', () => {
-    const utcMarch1 = Date.UTC(2027, 2, 1, 6); // 06:00 UTC on 1 March
-    expect(seasonAt(utcMarch1, 0)).toBe('spring');
-    expect(seasonAt(utcMarch1, -720)).toBe('winter'); // 18:00 on 28 February
-    expect(seasonAt(Date.UTC(2027, 1, 28, 12), 840)).toBe('spring'); // 02:00 on 1 March
-  });
+describe('seasonAt under a holiday (ADR 031)', () => {
+  it.each(ZONES)(
+    'zone %i: Koliada is winter to its last minute, whatever week it falls in; the round goes on',
+    (tz) => {
+      const eve = local(tz, 2026, 12, 24);
+      const end = local(tz, 2027, 1, 7);
+      expect(seasonAt(eve - 1, tz)).toBe('autumn');
+      expect(seasonAt(eve, tz)).toBe('winter');
+      expect(seasonAt(end - 1, tz)).toBe('winter');
+      expect(seasonAt(end, tz)).toBe('spring');
+    },
+  );
+});
 
+describe('localDate', () => {
   it.each(ZONES)('zone %i: localDate matches Date for every day 1960–2110, at 00:00 and 23:59:59.999', (tz) => {
     // Pins the leap rules: 2000 is a leap year, 2100 is not.
     const first = Date.UTC(1960, 0, 1) / DAY;
@@ -188,10 +191,6 @@ describe('seasonAt', () => {
           expect(got).toEqual({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() });
       }
     }
-  });
-
-  it('maps each month by content', () => {
-    for (let m = 1; m <= 12; m++) expect(seasonAt(local(0, 2028, m, 15), 0)).toBe(SEASON_OF_MONTH[m - 1]);
   });
 });
 

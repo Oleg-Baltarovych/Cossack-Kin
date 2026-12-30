@@ -1,6 +1,7 @@
 // Render clock (plan M0-05): animation time is real or pinned (screenshots), time of day is the
-// player's local time or pinned. Cosmetic randomness comes from a seeded RNG so frozen frames repeat.
-// Time sources are injected; render code passes `performance.now` and `new Date()`.
+// world's (`core/systems/world-time.ts`: a day an hour long) or pinned. Cosmetic randomness comes from a seeded RNG so
+// frozen frames repeat.
+// Time sources are injected; render code passes `performance.now` and the world clock.
 
 export interface RenderClock {
   /** `true` when animation time is pinned. */
@@ -16,21 +17,17 @@ export interface ClockOptions {
   readonly fixedMinutes: number | null;
   /** Monotonic milliseconds. */
   readonly nowMs: () => number;
-  /** Local time of day in minutes. */
-  readonly localMinutes: () => number;
+  /** The world's time of day in minutes. */
+  readonly worldMinutes: () => number;
 }
 
-export function createClock({ frozenAt, fixedMinutes, nowMs, localMinutes }: ClockOptions): RenderClock {
+export function createClock({ frozenAt, fixedMinutes, nowMs, worldMinutes }: ClockOptions): RenderClock {
   const startMs = nowMs();
   return {
     frozen: frozenAt !== null,
     seconds: frozenAt === null ? () => (nowMs() - startMs) / 1000 : () => frozenAt,
-    minutesOfDay: fixedMinutes === null ? localMinutes : () => fixedMinutes,
+    minutesOfDay: fixedMinutes === null ? worldMinutes : () => fixedMinutes,
   };
-}
-
-export function realLocalMinutes(date: Date): number {
-  return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
 }
 
 /** mulberry32: small, fast, deterministic. Cosmetic use only (never game state). */

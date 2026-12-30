@@ -31,10 +31,10 @@ const SEC = 1000;
 const MIN = 60 * SEC;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
-/** Winter and no holiday; winter inside Koliada; autumn. */
-const WINTER = Date.UTC(2027, 1, 3, 12);
+/** A winter week and no holiday; a winter week inside Koliada; an autumn week (ADR 031). */
+const WINTER = Date.UTC(2027, 0, 25, 12);
 const KOLIADA = Date.UTC(2026, 11, 28, 12);
-const AUTUMN = Date.UTC(2026, 10, 10, 12);
+const AUTUMN = Date.UTC(2026, 11, 22, 12);
 
 const perRank = (id: CultureNodeId, kind: EffectKind): number => {
   const e = CULTURE_NODES.find((n) => n.id === id)?.effects.find((x) => x.kind === kind);
@@ -116,17 +116,17 @@ describe('«Колядки»: the pysanky of play in winter (M6-10)', () => {
       }
   });
 
-  it('only from December to February of the player’s zone, by the time of the gain', () => {
+  it('only in the winter week of the player’s zone, by the time of the gain', () => {
     const s = game(WINTER, { 'music.koliadky': maxRank('music.koliadky') });
     const n = 100; // the share is whole pysanky here: no rounding
     const more = Math.round(n * (1 + CAROLS * maxRank('music.koliadky')));
     const at = (t: number, tz = 0): number => playPysanky({ ...s, settings: { ...s.settings, tzOffsetMin: tz } }, n, t);
     expect(at(WINTER)).toBe(more);
-    expect(at(Date.UTC(2027, 1, 28, 23))).toBe(more);
-    expect(at(Date.UTC(2027, 2, 1))).toBe(n);
-    expect(at(Date.UTC(2026, 10, 30, 23))).toBe(n);
-    expect(at(Date.UTC(2026, 11, 1))).toBe(more);
-    expect(at(Date.UTC(2026, 10, 30, 23), 120)).toBe(more); // 01:00 on 1 December
+    expect(at(Date.UTC(2027, 0, 31, 23))).toBe(more);
+    expect(at(Date.UTC(2027, 1, 1))).toBe(n);
+    expect(at(Date.UTC(2027, 0, 24, 23))).toBe(n);
+    expect(at(Date.UTC(2027, 0, 25))).toBe(more);
+    expect(at(Date.UTC(2027, 0, 24, 23), 120)).toBe(more); // 01:00 on Monday, 25 January
     expect(playPysanky(game(WINTER), n)).toBe(n);
   });
 

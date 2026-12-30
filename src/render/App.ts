@@ -63,7 +63,8 @@ import {
   type PointerSample,
 } from './camera/motion.ts';
 import { zoneAt } from './zones.ts';
-import { createClock, createCosmeticRng, realLocalMinutes, type RenderClock } from './clock.ts';
+import { worldMinutes } from '../core/systems/world-time.ts';
+import { createClock, createCosmeticRng, type RenderClock } from './clock.ts';
 import { createWorldLayers, type WorldLayer } from './layers/index.ts';
 import { createAgents } from './agents/sim.ts';
 import { createAgentDriver, stepCap } from './agents/driver.ts';
@@ -259,7 +260,7 @@ export async function createWorldApp(
   // A land on view at night (M5-21 Б3, art-director M5-19): the frame starts VIEW_NIGHT.lift rows lower — the dark sky
   // gives way to the yards above the board. Decided once, at the start (the clock's time of day then): the camera of a
   // short look, not a mode.
-  const lift = viewLift(options.view === true, settings.fixedMinutes ?? realLocalMinutes(new Date()));
+  const lift = viewLift(options.view === true, settings.fixedMinutes ?? worldMinutes(Date.now()));
   const horizonAt = (viewH: number): number => horizonY(viewH) - lift;
 
   // Atlases and LUTs first, so the first frame already has everything. A failed load releases what did load (a partial
@@ -662,7 +663,7 @@ export async function createWorldApp(
       frozenAt: settings.frozenAt,
       fixedMinutes: settings.fixedMinutes,
       nowMs: () => performance.now(),
-      localMinutes: () => realLocalMinutes(new Date()),
+      worldMinutes: () => worldMinutes(Date.now()),
     });
     const rng = createCosmeticRng(seed);
 

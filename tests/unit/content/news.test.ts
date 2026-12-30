@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEWS_REWARDS, type NewsRewardId } from '../../../src/content/meta.ts';
 import { NEWS_DRAW } from '../../../src/content/meta-time.ts';
-import { SEASON_OF_MONTH, type Season } from '../../../src/content/season.ts';
+import { SEASON_CYCLE, type Season } from '../../../src/content/season.ts';
 import { NEWS, type NewsCardFit, type NewsDef, type NewsKey } from '../../../src/content/news.ts';
 import { AREA_TABLES, MAIN_TABLES } from '../i18n/tables.ts';
 
@@ -108,7 +108,7 @@ describe('the news pool (Q5; SPEC §2.6)', () => {
    * untagged — cover more than 3 weeks of daily answers before the draw can repeat itself (a season lasts ~13 weeks).
    */
   const SEASON_MIN = 25;
-  const SEASONS: readonly Season[] = [...new Set(SEASON_OF_MONTH)];
+  const SEASONS: readonly Season[] = SEASON_CYCLE.order;
   const seasonsOf = (n: NewsDef): readonly Season[] =>
     n.season === undefined ? SEASONS : typeof n.season === 'string' ? [n.season] : n.season;
 

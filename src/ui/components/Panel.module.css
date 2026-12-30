@@ -78,6 +78,47 @@
   outline-offset: calc(2 * var(--px));
 }
 
+/* «Згорнути»: a plate over the world on the sheet's right shoulder, one tap target high; its arrow points down. */
+.fold {
+  position: absolute;
+  z-index: 1;
+  isolation: isolate;
+  right: calc(env(safe-area-inset-right) + 6 * var(--px));
+  bottom: calc(100% + 4 * var(--px));
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--px));
+  min-height: calc(30 * var(--px));
+  padding: 0 calc(10 * var(--px));
+  font: inherit;
+  font-size: var(--font-s);
+  color: var(--ui-body);
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* The tap box: the plate's 30 px grown to a full target. */
+.fold::after {
+  content: '';
+  position: absolute;
+  inset: calc((30 * var(--px) - var(--tap, 44px)) / 2) 0;
+}
+
+.fold::before {
+  content: '';
+  width: calc(10 * var(--px));
+  height: calc(6 * var(--px));
+  background: var(--ui-body);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.fold:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(2 * var(--px));
+}
+
 /* The tab bar: the foot of the screen, over the safe area. */
 .bar {
   order: 1;

@@ -1,11 +1,12 @@
-// Pixel recipes, steppe (plan M2-29 A5, Q13 item 5): the dry steppe band at the bottom of the world — the sward the
-// `steppe` ground tiles are made of, the ragged grass → steppe seam (`steppe-edge`), and the dry tussocks the
-// feather-grass, sorrel and kurgan props stand in. Dry grass is ochre over a green under-layer (thatch 1–4 on grass 2),
-// value a step above the meadow by day; it stays off the steps the golden-hour curve keeps bright (thatch ≥ 4 only as
-// sparse tips), so at 19:30 the steppe darkens with the meadow instead of glowing like the roofs. Shade numbers index
-// master.json: thatch 1 #6e5426 … 4 #d4ad52; grass 1 #1d3f2a, 2 #2a5931, 3 #3f7535; earth 2 #634629.
+// Pixel recipes, steppe (plan M2-29 A5; ADR 031): the meadow steppe at the bottom of the world — the sward the `steppe`
+// ground tiles are made of (green, flowering, with dry tussocks), the wandering grass → steppe seam (`steppe-edge`), and
+// the straw the feather-grass, sorrel and kurgan props stand in. Dry grass stays off the steps the golden-hour curve
+// keeps bright (thatch ≥ 4), so at 19:30 the steppe darkens with the meadow instead of glowing like the roofs. Shade
+// numbers index master.json: thatch 1 #6e5426 … 4 #d4ad52; grass 1 #1d3f2a, 2 #2a5931, 3 #3f7535; earth 2 #634629.
+import type { RampName } from './buffer.ts';
 import { seedOf, valueNoise } from './noise.ts';
 import type { Plot } from './plot.ts';
+import { grassGround, grassTuft } from './recipes.ts';
 import { seededRng } from './rng.ts';
 
 type Rng = () => number;
@@ -54,11 +55,12 @@ export function tussock(plot: Plot, x0: number, baseY: number, w: number, rng: R
 }
 
 /**
- * Steppe sward over `area` (from 0, 0): a dry ground of thatch 2 with soft green under-layer streaks (grass 2, 3–6-px
+ * Dry straw sward over `area` (from 0, 0): a dry ground of thatch 2 with soft green under-layer streaks (grass 2, 3–6-px
  * horizontal runs, ~12 %), umber specks, and wind-combed tussocks (`tussock`) 5–9 px wide on a jittered grid — the
- * grain is strokes and clumps, never a per-pixel checker. Everything wraps horizontally, so tiles meet seamlessly.
+ * grain is strokes and clumps, never a per-pixel checker. The kurgan is
+ * made of it: a straw mound over the green steppe.
  */
-export function steppeField(plot: Plot, area: SteppeArea, seed: string): void {
+export function strawField(plot: Plot, area: SteppeArea, seed: string): void {
   const rng = seededRng(`${seed}:steppe`);
   for (let y = 0; y < area.h; y++) for (let x = 0; x < area.w; x++) plot.set(x, y, 'thatch', 2);
   const wrap = (x: number): number => ((x % area.w) + area.w) % area.w;
@@ -78,6 +80,83 @@ export function steppeField(plot: Plot, area: SteppeArea, seed: string): void {
       const base = row + int(rng, -1, 1);
       if (base >= area.h) continue;
       tussock(plot, x, base, int(rng, 5, 9), rng, area.w);
+    }
+  }
+}
+
+/** What stands out on one variant of the meadow steppe: a flower and how many tufts of it. */
+type Blooms = readonly (readonly [RampName, number, number])[];
+/** Per variant: tall green tufts, dry tussocks, flowers ([ramp, shade, how many]) — rows mix the three by a hash. */
+export const STEPPE_LOOKS: readonly { readonly tufts: number; readonly dry: number; readonly blooms: Blooms }[] = [
+  { tufts: 13, dry: 3, blooms: [['thatch', 3, 3]] },
+  {
+    tufts: 9,
+    dry: 3,
+    blooms: [
+      ['plaster', 4, 4],
+      ['crimson', 3, 1],
+    ],
+  },
+  {
+    tufts: 8,
+    dry: 6,
+    blooms: [
+      ['crimson', 3, 3],
+      ['cloth', 3, 2],
+    ],
+  },
+];
+/** Sunlit streaks of the sward (grass 3 on 2): px long, and their share of the tile. */
+const STEPPE_LIGHT = { w: [10, 24], share: 0.2 } as const;
+
+/**
+ * Meadow steppe over `area` (from 0, 0; ADR 031, it was bare straw before): the near grass's own ground, sunlit
+ * streaks two rows deep, tall green tufts, wind-combed dry tussocks (`tussock`) and wild flowers, by `look`
+ * (`STEPPE_LOOKS`). Everything wraps horizontally or keeps off the side edges, so tiles meet seamlessly.
+ */
+export function steppeField(plot: Plot, area: SteppeArea, seed: string, look: number): void {
+  const rng = seededRng(`${seed}:steppe`);
+  const { tufts, dry, blooms } = STEPPE_LOOKS[look] ?? { tufts: 0, dry: 0, blooms: [] };
+  grassGround(plot, { x: 0, y: 0, ...area }, seed);
+  const wrap = (x: number): number => ((x % area.w) + area.w) % area.w;
+  const [lo, hi] = STEPPE_LIGHT.w;
+  for (let lit = 0; lit < area.w * area.h * STEPPE_LIGHT.share;) {
+    const len = int(rng, lo, hi);
+    const x0 = int(rng, 0, area.w - 1);
+    const y0 = int(rng, 0, area.h - 2);
+    for (let r = 0; r < 2; r++) {
+      const from = int(rng, 0, 4);
+      const to = len - int(rng, 0, 4);
+      for (let k = from; k < to; k++) {
+        // Frayed ends: every other px.
+        if ((k < from + 3 || k >= to - 3) && (x0 + k + y0 + r) % 2 === 0) continue;
+        plot.set(wrap(x0 + k), y0 + r, 'grass', 3);
+      }
+    }
+    lit += len * 2;
+  }
+  /** Things stand on a jittered grid, nearer ones over farther ones; none is cut by an edge. */
+  const spots = Array.from({ length: 24 }, (_, i) => ({
+    x: Math.round(((i % 6) + 0.5) * (area.w / 6)) + int(rng, -4, 4),
+    y: Math.min(area.h - 1, Math.round((Math.floor(i / 6) + 1) * (area.h / 4)) - 1 + int(rng, -2, 1)),
+    order: rng(),
+  }));
+  const kinds = [...spots].sort((a, b) => a.order - b.order);
+  const tall = new Set(kinds.slice(0, tufts));
+  const straw = new Set(kinds.slice(tufts, tufts + dry));
+  for (const s of spots) {
+    if (tall.has(s)) {
+      const w = rng() < 0.4 ? 3 : 5;
+      grassTuft(plot, Math.max(4, Math.min(area.w - 5, s.x)), Math.max(5, s.y), w, 4, rng() < 0.3);
+    } else if (straw.has(s)) tussock(plot, s.x, Math.max(6, s.y), int(rng, 5, 8), rng, area.w);
+  }
+  for (const [ramp, shade, count] of blooms) {
+    for (let i = 0; i < count; i++) {
+      const x = int(rng, 3, area.w - 5);
+      const y = int(rng, 4, area.h - 3);
+      plot.set(x, y, ramp, shade);
+      plot.set(x + 1, y, ramp, shade - 1);
+      plot.set(x, y + 1, 'grass', 3);
     }
   }
 }

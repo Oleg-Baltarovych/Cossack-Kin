@@ -61,9 +61,7 @@ const generators: SpriteGenerator[] = [
     groundHost,
     ATLAS,
     ({ buffer, stem, params }) => {
-      if (!(STEPPE_TILES as readonly string[]).includes(params.variant ?? '')) {
-        freshSward(buffer, stem, SWARD_BASE[params.variant ?? '']);
-      }
+      freshSward(buffer, stem, SWARD_BASE[params.variant ?? '']);
       if (steppeSeam(stem)) freshSteppe(buffer, stem);
     },
     { variants: [...swardTiles(groundHost.variants ?? []), ...STEPPE_TILES] },

@@ -132,7 +132,7 @@ function withPysanka(): { state: GameState; slot: number } {
 }
 function visiting(seed: number): { state: GameState; now: GuestsNow; slot: number } {
   const state = presetState('daily', seed, FROZEN_NOW);
-  const v = visibleVisit(state.seed, FROZEN_NOW, state.settings.tzOffsetMin);
+  const v = visibleVisit(state.seed, FROZEN_NOW);
   if (!v) throw new Error(`no visit for seed ${String(seed)}`);
   return { state, slot: v.slot, now: { bird: null, visitor: { id: v.visitor, slot: v.slot, tapped: false } } };
 }
