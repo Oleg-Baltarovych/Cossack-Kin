@@ -10,12 +10,12 @@ import { gotoReady, gotoReadyPaused, readStats, type WorldStats } from '../helpe
 
 test.use({ timezoneId: 'UTC' });
 
-/** The first of December, 00:00 where the player lives (UTC here). */
-const WINTER_COMES = Date.UTC(2026, 11, 1);
-/** The first of September. */
-const SUMMER_ENDS = Date.UTC(2026, 8, 1);
-/** The first of June. */
-const SUMMER_COMES = Date.UTC(2027, 5, 1);
+/** A Monday, 00:00 where the player lives (UTC here), when the week of winter follows autumn's (ADR 031). */
+const WINTER_COMES = Date.UTC(2026, 10, 30);
+/** The Monday autumn came, a week before. */
+const SUMMER_ENDS = Date.UTC(2026, 10, 23);
+/** The Monday of the next summer: after winter's week and spring's. */
+const SUMMER_COMES = Date.UTC(2026, 11, 14);
 const SEASON_SHEET = /\/atlases\/[a-z-]+-(?:winter|autumn|spring)\.(?:json|png)$/;
 const FARM = 'seed=1&freeze=1.3&noswatch&weather=clear&zone=farm&time=13:00';
 

@@ -142,10 +142,10 @@ test.describe('M2-02 camera', () => {
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(SICH.anchorX);
 
-    // The world between the HUD and the panel: whole scale×scale blocks at the camera's device-px phase.
+    // The world between the HUD and «Згорнути» over the panel: whole scale×scale blocks at the camera's device-px phase.
     const hud = await page.locator('header').boundingBox();
-    const panel = await page.locator('section').first().boundingBox();
-    if (!hud || !panel) throw new Error('no HUD or panel on the page');
+    const fold = await page.locator('[data-fold]').boundingBox();
+    if (!hud || !fold) throw new Error('no HUD or «Згорнути» on the page');
     const px = await page.evaluate(() =>
       parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),
     );
@@ -160,8 +160,8 @@ test.describe('M2-02 camera', () => {
       fracDevicePx: split(mid, scale).fracDevicePx,
       // The рушник's fringe (UI-08) drapes 2 logical px under the HUD: the world starts below it.
       y0: Math.ceil((hud.y + hud.height + 2 * px) * dpr) + 1,
-      // The handle pill (UI-08) stands 3 logical px over the sheet's top edge: the world ends above it.
-      y1: Math.floor((panel.y - 3 * px) * dpr) - 1,
+      // «Згорнути» stands over the sheet's top edge, higher than the handle pill: the world ends above it.
+      y1: Math.floor(fold.y * dpr) - 1,
       x1: Math.floor(viewport.width * dpr),
     });
     expect(report.violations, `${String(report.violationCount)} px break the grid at cam ${String(mid)}`).toEqual([]);

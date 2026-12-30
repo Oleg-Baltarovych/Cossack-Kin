@@ -71,15 +71,15 @@ async function advance(page: Page, ms: number): Promise<void> {
   );
 }
 
-/** The world between the HUD and the panel (device px rows). */
+/** The world between the HUD and «Згорнути», which stands over the panel (device px rows). */
 async function worldRows(page: Page, testInfo: TestInfo): Promise<{ y0: number; y1: number; x1: number }> {
   const hud = await page.locator('header').boundingBox();
-  const panel = await page.locator('section').first().boundingBox();
+  const fold = await page.locator('[data-fold]').boundingBox();
   const { viewport, deviceScaleFactor: dpr = 1 } = testInfo.project.use;
-  if (!hud || !panel || !viewport) throw new Error('no HUD, panel or viewport');
+  if (!hud || !fold || !viewport) throw new Error('no HUD, «Згорнути» or viewport');
   return {
     y0: Math.ceil((hud.y + hud.height) * dpr) + 1,
-    y1: Math.floor(panel.y * dpr) - 1,
+    y1: Math.floor(fold.y * dpr) - 1,
     x1: Math.floor(viewport.width * dpr),
   };
 }
