@@ -58,7 +58,7 @@ const badgeLook = (marked: Locator) =>
     };
     const badge = li.querySelector('[data-badge]');
     return {
-      off: li.querySelector('button')?.disabled ?? false,
+      off: li.querySelector<HTMLButtonElement>('button:not([data-show])')?.disabled ?? false,
       bg: badge ? getComputedStyle(badge).backgroundColor : '',
       roles: { buy: role('buy'), on: role('on') },
     };
@@ -110,7 +110,7 @@ test.describe('UI-10 sheet head and rows', () => {
     }
     // The mid preset's ×1 best row (the mill) is out of reach: the badge stood over a disabled price at least once.
     await pickMode(page, '×1');
-    await expect(page.locator('[role="tabpanel"] li[data-best] button')).toBeDisabled();
+    await expect(page.locator('[role="tabpanel"] li[data-best] button:not([data-show])')).toBeDisabled();
   });
 
   for (const lang of LANGS)
@@ -174,7 +174,7 @@ test.describe('UI-10 rows @screens', () => {
     await pickMode(page, '×1');
     const marked = page.locator('[role="tabpanel"] li[data-best]');
     await expect(marked).toHaveCount(1);
-    await expect(marked.locator('button')).toBeDisabled();
+    await expect(marked.locator('button:not([data-show])')).toBeDisabled();
     await marked.evaluate((li) => {
       li.scrollIntoView({ block: 'center' });
     });

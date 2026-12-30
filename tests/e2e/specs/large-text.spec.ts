@@ -362,7 +362,9 @@ test.describe('UI-15 larger text: nothing cut', () => {
         // «Забрати» ends on the price buttons' right edge: one column of gold down the list.
         const off = await page.evaluate(() => {
           const claim = document.querySelector('[data-claim]')?.getBoundingClientRect();
-          const buy = document.querySelector('[role="tabpanel"] li[data-building] button')?.getBoundingClientRect();
+          const buy = document
+            .querySelector('[role="tabpanel"] li[data-building] button:not([data-show])')
+            ?.getBoundingClientRect();
           return claim && buy ? Math.abs(claim.right - buy.right) : null;
         });
         expect(off).not.toBeNull();

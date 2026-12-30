@@ -170,7 +170,7 @@ test.describe('M2-13 bottom sheet @screens', () => {
     await page.clock.install({ time: new Date('2026-06-01T10:00:00Z').getTime() });
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=rich&ui=1&cam=140');
     await page.clock.pauseAt(new Date('2026-06-01T10:01:00Z').getTime());
-    await page.getByRole('button', { name: /Хата гончаря/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Хата гончаря/ }).click();
     await toggle(page).click(); // full
     await toggle(page).click(); // collapsed
     await page.clock.runFor(700);

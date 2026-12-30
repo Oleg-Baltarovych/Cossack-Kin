@@ -25,7 +25,7 @@ test.describe('M1-13 saves', () => {
     await waitReady(page);
     // A new game: its welcome beat first (M2-25).
     await closeWelcome(page);
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     const before = await gameState(page);
     expect(levelOf(before.village, 'field')).toBe(1);
 

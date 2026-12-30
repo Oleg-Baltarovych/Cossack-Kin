@@ -62,7 +62,7 @@ test.describe('M1-20 progress across reloads', () => {
 
   test('buy → reload: the same levels and the same ducats (clock fixed)', async ({ page }) => {
     await newGame(page);
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     const before = await gameState(page);
     expect(levelOf(before.village, 'field')).toBe(1);
 
@@ -78,7 +78,7 @@ test.describe('M1-20 progress across reloads', () => {
     page,
   }) => {
     await newGame(page);
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     // Hiding the page saves it (lifecycle onPause): that save is what the reload loads.
     await hide(page);
     const saved = await savedState(page);

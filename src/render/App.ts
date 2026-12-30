@@ -209,6 +209,12 @@ export interface WorldApp {
    */
   reveal(building: PlotBuilding, sheetTop: number, centre?: boolean): void;
   /**
+   * A card pressed in the list (owner 2026-12-30): the camera x glides to centre `building`'s plot («менше руху»: a
+   * jump) and, at the closer level, y clears a sheet with its top edge at client y `sheetTop`. Whether the plot then
+   * stands clear above that edge; null = this land has no such plot, nothing moved.
+   */
+  show(building: PlotBuilding, sheetTop: number): boolean | null;
+  /**
    * The building whose row is selected in the sheet (M2-29), or `null`: a 1-px warm outline on it in the world while it
    * is set. Cosmetic: no game state.
    */
@@ -1140,6 +1146,22 @@ export async function createWorldApp(
           margin: PLOT_TAP.revealMarginPx,
         });
         motion = setY(motion, y, view);
+      },
+      show: (building, sheetTop) => {
+        const site = layout.tierSprites.find((t) => t.building === building);
+        if (!site) return null;
+        const view = cameraView();
+        const lv = view.levels[motion.level];
+        motion = glideTo(motion, site.x - lv.viewW / 2, performance.now(), view);
+        const horizon = horizonAt(target.height);
+        // Not built yet: its bare plot's ground row.
+        const ground = horizon + site.ground;
+        const span = plotSpan(targets.at(horizon), building, drawn) ?? { top: ground, bottom: ground };
+        const edge = (sheetTop - canvas.getBoundingClientRect().top) * dprNow();
+        const margin = PLOT_TAP.revealMarginPx;
+        const y = revealY({ camY: motion.y, maxY: lv.maxY, scale: lv.scale, sheetTop: edge, ...span, margin });
+        motion = setY(motion, y, view);
+        return span.bottom + margin <= motion.y + edge / lv.scale;
       },
       mark: (building) => {
         marked = building;

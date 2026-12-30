@@ -26,38 +26,51 @@ const LOZENGES = [
   { start: 7, filled: false },
 ];
 
+/** What a strip is sewn with: its ground, thread, the filled lozenge's heart and the hem. */
+interface Cloth {
+  readonly linen: Px;
+  readonly thread: Px;
+  readonly heart: Px;
+  readonly hem: Px;
+}
+const WHITE: Cloth = { linen: ['plaster', 4], thread: ['crimson', 3], heart: ['crimson', 1], hem: ['crimson', 1] };
+const BLACK: Cloth = { linen: ['ink', 0], thread: ['crimson', 4], heart: ['crimson', 2], hem: ['crimson', 2] };
+
 /** One lozenge 4 px wide (`c` = 0…3 across it) on rows 1–4: tips at the middle columns, sides at the outer ones. */
-function lozenge(c: number, row: number, filled: boolean): Px {
+function lozenge(cloth: Cloth, c: number, row: number, filled: boolean): Px {
   const tip = row === 1 || row === 4;
-  if (tip) return c === 1 || c === 2 ? ['crimson', 3] : ['plaster', 4];
-  if (c === 0 || c === 3) return ['crimson', 3];
-  return filled ? ['crimson', 1] : ['plaster', 4];
+  if (tip) return c === 1 || c === 2 ? cloth.thread : cloth.linen;
+  if (c === 0 || c === 3) return cloth.thread;
+  return filled ? cloth.heart : cloth.linen;
 }
 
 /** End caps (the 6-px left/right slices): the hem, 2 px of linen, half a hollow lozenge facing the middle, 1 px of linen. */
 const CAP_LINEN = 2;
 
-function rushnyk(a: At): Px {
+function rushnyk(a: At, cloth: Cloth): Px {
   const { slice } = a.spec;
-  if (a.top === 0 || a.bottom === 0 || a.left === 0 || a.right === 0) return ['crimson', 1];
+  if (a.top === 0 || a.bottom === 0 || a.left === 0 || a.right === 0) return cloth.hem;
   const row = a.y; // 1..4
   if (a.left < slice[3]) {
     const c = a.left - 1 - CAP_LINEN; // 0, 1: the lozenge's left half
-    return c === 0 || c === 1 ? lozenge(c, row, false) : ['plaster', 4];
+    return c === 0 || c === 1 ? lozenge(cloth, c, row, false) : cloth.linen;
   }
   if (a.right < slice[1]) {
     const c = 3 - (a.right - 1 - CAP_LINEN); // 3, 2: its right half
-    return c === 2 || c === 3 ? lozenge(c, row, false) : ['plaster', 4];
+    return c === 2 || c === 3 ? lozenge(cloth, c, row, false) : cloth.linen;
   }
   const i = a.x - slice[3];
   for (const z of LOZENGES) {
     const c = i - z.start;
-    if (c >= 0 && c <= 3) return lozenge(c, row, z.filled);
+    if (c >= 0 && c <= 3) return lozenge(cloth, c, row, z.filled);
   }
-  return ['plaster', 4];
+  return cloth.linen;
 }
 
-const PAINT: Readonly<Record<FrameId, (a: At) => Px>> = { rushnyk };
+const PAINT: Readonly<Record<FrameId, (a: At) => Px>> = {
+  rushnyk: (a) => rushnyk(a, WHITE),
+  'rushnyk-night': (a) => rushnyk(a, BLACK),
+};
 
 /** The standalone generator of one piece (`ui-frame-<id>`). */
 export function nineSlice(id: FrameId): SpriteGenerator {

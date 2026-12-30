@@ -74,18 +74,25 @@ test.describe('UI-12 settings page', () => {
     const vibration = settings.getByRole('switch', { name: 'Вібрація' });
     await expect(vibration).toHaveAttribute('aria-checked', 'true');
     await vibration.click();
+    // «Вигляд» (ADR 030): dark by default, live, kept over the reload below.
+    const look = settings.getByRole('radiogroup', { name: 'Вигляд' });
+    await expect(look.getByRole('radio', { name: 'Темна' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'night');
+    await look.getByRole('radio', { name: 'Світла' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'day');
     await settings.getByRole('slider', { name: 'Музика' }).fill('3');
     await settings.getByRole('slider', { name: 'Звуки' }).fill('0');
     await settings.getByRole('radio', { name: 'English' }).click();
     await expect(page.getByRole('tab', { name: 'More' })).toBeVisible();
     expect(JSON.parse((await stored(page)).prefs ?? '{}')).toEqual({
-      v: 2,
+      v: 3,
       motion: 'less',
       text: 'large',
       vibration: false,
       music: 3,
       sfx: 0,
       notify: 'unset',
+      look: 'light',
     });
     expect((await gameState(page)).settings).toMatchObject({ lang: 'en', numberFormat: 'short' });
 
@@ -93,6 +100,7 @@ test.describe('UI-12 settings page', () => {
     await waitReady(page);
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     await expect(page.locator('html')).toHaveAttribute('data-text', 'large');
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'day');
     settings = await openMorePage(page, 'More', 'Settings');
     await expect(
       settings.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'English' }),

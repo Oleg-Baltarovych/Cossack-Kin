@@ -163,6 +163,41 @@ describe('bottom sheet (M2-13): states, keyboard, aria', () => {
     expect(onSelect).toHaveBeenLastCalledWith(null);
   });
 
+  it('a press on a card shows its building: the list stays when it stands clear, else the sheet goes down', () => {
+    vi.useFakeTimers();
+    try {
+      const onSelect = vi.fn();
+      const clear = vi.fn(() => true);
+      mount({ onSelect, onShow: clear });
+      fireEvent.click(screen.getByRole('button', { name: 'Показати на хуторі: Пшеничне поле' }));
+      expect(clear).toHaveBeenCalledWith('field', expect.any(Number));
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(onSelect).toHaveBeenLastCalledWith('field');
+
+      cleanup();
+      const hidden = vi.fn(() => false);
+      mount({ onSelect, onShow: hidden });
+      fireEvent.click(screen.getByRole('button', { name: 'Показати на хуторі: Город' }));
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      // Not built yet: the empty place says whose it is, and its outline goes with the moment.
+      expect(screen.getByRole('status').textContent).toBe('Тут буде: Город');
+      expect(onSelect).toHaveBeenLastCalledWith('garden');
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(onSelect).toHaveBeenLastCalledWith(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a press on a card without a world, or of a building it has no place for, changes nothing', () => {
+    mount({ onShow: () => null });
+    fireEvent.click(screen.getByRole('button', { name: 'Показати на хуторі: Город' }));
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.queryByText(/показано|Тут буде/)).toBeNull();
+  });
+
   it('the HUD gear (UI-08, UI-11) leads to «Ще» › the Settings page: the sheet full, the page focused, nothing selected', async () => {
     const onSelect = vi.fn();
     const onZone = vi.fn();

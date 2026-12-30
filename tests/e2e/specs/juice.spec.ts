@@ -54,7 +54,7 @@ async function claimMidFlight(page: Page): Promise<void> {
 test.describe('M2-26 juice', () => {
   test('a pressed buy button sits BUTTON.pressPx logical px lower, and comes back', async ({ page }) => {
     await gotoReady(page, URL);
-    const button = page.locator('[role="tabpanel"] li[data-building] button:not([disabled])').first();
+    const button = page.locator('[role="tabpanel"] li[data-building] button:not([disabled], [data-show])').first();
     await expect(button).toBeVisible();
     const px = await page.evaluate(() =>
       parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px')),

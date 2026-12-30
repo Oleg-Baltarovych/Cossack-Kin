@@ -121,7 +121,7 @@ test.describe('M2-12 construction and tiers', () => {
       const empty = region(await shot(page, testInfo, `${key}-0-empty`), rows);
       const { particles: idle, scale } = await readStats(page);
 
-      await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+      await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
       // The economy never waits for the animation.
       expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
 
@@ -162,12 +162,12 @@ test.describe('M2-12 construction and tiers', () => {
     test(`a milestone: banner «тір II», flash, rising standard (${time})`, async ({ page }, testInfo) => {
       const key = time.replace(':', '');
       await openPaused(page, `/?seed=1&freeze&time=${time}&cam=${String(CAM)}&ui=1&state=rich`);
-      await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+      await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
       await advance(page, SETTLE_MS); // the build starts
       await advance(page, SCAFFOLD_MS + BUILD.confettiMs + SETTLE_MS);
 
       await pickMode(page, '×10');
-      await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+      await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
       expect(levelOf((await gameState(page)).village, 'field')).toBe(11);
       const banner = tierBanner(page);
       await expect(banner).toHaveText('Пшеничне поле — тір II');
@@ -222,7 +222,7 @@ test.describe('M2-12 construction and tiers', () => {
     const { particles: idle } = await readStats(page);
     const before = region(await shot(page, testInfo, 'still-0-empty'), rows);
 
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     expect(levelOf((await gameState(page)).village, 'field')).toBe(1);
     await advance(page, SETTLE_MS); // the build starts
     await advance(page, 40);
@@ -238,7 +238,7 @@ test.describe('M2-12 construction and tiers', () => {
     expect(popTime.equals(built), 'no squash: the building stands at its size from the reveal').toBe(true);
 
     await pickMode(page, '×10');
-    await page.getByRole('button', { name: /Пшеничне поле/ }).click();
+    await page.getByRole('button', { name: /^Купити .*Пшеничне поле/ }).click();
     await expect(tierBanner(page)).toHaveText('Пшеничне поле — тір II');
   });
 });

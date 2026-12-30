@@ -171,7 +171,7 @@ test.describe('UI-16 vibration on purchases (AC 8)', () => {
     expect(await vibrations()).toEqual([]);
 
     // A real tap on a real row (a touch: the browser lets a page vibrate only after one).
-    await page.locator('li[data-building="field"] button').click();
+    await page.locator('li[data-building="field"] button:not([data-show])').click();
     await expect.poll(vibrations).toEqual([HAPTICS.buy]);
 
     // The setting off: purchases go on, the phone stays quiet.

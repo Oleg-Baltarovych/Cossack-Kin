@@ -1,0 +1,6 @@
+{
+  "$comment": "Colours only the DOM UI uses (ui/theme.ts, ADR 030). Never in master.json: the light LUTs snap to every colour there, so a new one moves the world's light. thread: the red of what is chosen in the dark look, 3:1 on a card and 4.5:1 under words.",
+  "ramps": {
+    "thread": ["#d03540"]
+  }
+}
