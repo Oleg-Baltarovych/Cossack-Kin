@@ -222,6 +222,54 @@ export function tallGrass(plot: Plot, cx: number, ground: number, height: number
   }
 }
 
+/** A clump of standing grass (`grassPatch`): its oval foot on the ground and how high the blades stand in its middle. */
+export interface GrassPatch {
+  /** Centre column and the front row of the foot. */
+  readonly cx: number;
+  readonly ground: number;
+  /** The foot's half width and its depth in rows. */
+  readonly rx: number;
+  readonly depth: number;
+  readonly height: number;
+}
+/** Where a blade ends and how deep it stands: 0 = the back row, 1 = the front. */
+export interface BladeTip {
+  readonly x: number;
+  readonly y: number;
+  readonly depth: number;
+}
+
+/**
+ * Standing grass over an oval of ground, nearer rows over farther ones: every blade bends off to a side of its own, the
+ * clump is highest in the middle and thins out to its edge, so it grows out of the sward and never stands as a fence.
+ * Feet grass 1–2, body 2–3, the tips 4–5. Returns the tips, back to front, for the flowers.
+ */
+export function grassPatch(plot: Plot, { cx, ground, rx, depth, height }: GrassPatch, seed: string): BladeTip[] {
+  const rng = seededRng(`${seed}:patch`);
+  const tips: BladeTip[] = [];
+  for (let row = 0; row <= depth; row += 2) {
+    const near = depth === 0 ? 1 : row / depth;
+    const half = rx * Math.sqrt(Math.max(0, 1 - (2 * near - 1) * (2 * near - 1) * 0.75));
+    for (let dx = -half; dx <= half; dx += 1 + Math.floor(rng() * 2)) {
+      const edge = Math.abs(dx) / rx;
+      if (rng() < 0.1 + edge * edge * 0.55) continue;
+      const h = Math.max(3, Math.round(height * (1 - 0.65 * edge * edge) * (0.55 + rng() * 0.45)));
+      const bend = Math.round((rng() - 0.5) * 5 + (dx / rx) * 2);
+      const x0 = Math.round(cx + dx);
+      const y0 = ground - depth + row - (rng() < 0.4 ? 1 : 0);
+      const lit = rng() < 0.55;
+      for (let k = 0; k < h; k++) {
+        const t = k / h;
+        const shade = k === 0 ? 1 : t < 0.4 ? 2 : k === h - 1 ? (lit ? 5 : 4) : near < 0.35 || !lit ? 2 : 3;
+        plot.set(x0 + Math.round(bend * t * t), y0 - k, 'grass', shade);
+      }
+      const t = (h - 1) / h;
+      tips.push({ x: x0 + Math.round(bend * t * t), y: y0 - h + 1, depth: near });
+    }
+  }
+  return tips;
+}
+
 /** A heart-ish leaf on a stalk at (x, y) toward `dir`: 6×4, lit top (grass 4), body grass 3, underside grass 2. */
 function leaf(plot: Plot, x: number, y: number, dir: 1 | -1): void {
   const rows: readonly (readonly [number, number])[] = [

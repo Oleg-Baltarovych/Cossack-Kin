@@ -14,7 +14,7 @@ import shore from '../khortytsia/shore/index.ts';
 import valEnd from '../khortytsia/val-end/index.ts';
 import { willowTree } from '../khortytsia/willow/index.ts';
 import { CROWN_TONES } from '../lib/recipes-plants.ts';
-import { freshSteppe, freshSward, seasonal, STEPPE_TILES, SWARD_BASE, swardTiles } from '../lib/recipes-season.ts';
+import { freshSward, seasonal, STEPPE_TILES, SWARD_BASE, swardTiles } from '../lib/recipes-season.ts';
 import type { SpriteGenerator } from '../lib/types.ts';
 import { CHERRY_LOOKS, cherryTree } from '../orchard/cherry/index.ts';
 
@@ -53,16 +53,12 @@ const apiary = seasonal(apiaryMeadow(APIARY_NO_MALLOWS), ATLAS, ({ buffer }) => 
   }
 });
 
-/** The steppe's tiles and the seam above it: the grass turns by its own rule, the straw by the steppe's. */
-const steppeSeam = (stem: string): boolean => stem.startsWith('ground.steppe');
-
 const generators: SpriteGenerator[] = [
   seasonal(
     groundHost,
     ATLAS,
     ({ buffer, stem, params }) => {
       freshSward(buffer, stem, SWARD_BASE[params.variant ?? '']);
-      if (steppeSeam(stem)) freshSteppe(buffer, stem);
     },
     { variants: [...swardTiles(groundHost.variants ?? []), ...STEPPE_TILES] },
   ),

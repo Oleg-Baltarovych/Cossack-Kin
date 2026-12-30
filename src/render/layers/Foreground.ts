@@ -1,4 +1,4 @@
-// Layer 5 — foreground (parallax 1.2, plan ART-14). Near-camera plant clumps from the scene layout (`plant.<variant>`
+// Layer 5 — foreground (plan ART-14; it scrolls with the ground, ADR 032). Near-camera plant clumps from the scene layout (`plant.<variant>`
 // frames of the `khortytsia` atlas), sorted back to front by their ground row. Each frame the wind picks one of the
 // baked lean frames (render/sway.ts) — whole-px offsets drawn by the generator, so the grid never breaks — and a clump
 // that covers a walker drops to half alpha, so no one is hidden behind the grass. One atlas texture: it batches with
@@ -63,12 +63,10 @@ export function createForegroundLayer({ layout, frame, lessMotion }: ForegroundL
         horizon = size.horizon;
         for (const { plant, sprite } of plants) sprite.position.set(plant.x, horizon + plant.ground);
       },
-      update: ({ agents, ambient, camX, scene }) => {
-        // People in this layer's space: the ground scrolls by camX, this layer by camX × parallax.
-        const shift = camX * (FOREGROUND.parallax - 1);
+      update: ({ agents, ambient, scene }) => {
         boxes.length = Math.min(boxes.length, agents.length);
         for (const [i, pose] of agents.entries()) {
-          boxes[i] = box(idleFrame(pose.sprite), pose.x + shift, horizon + pose.ground, boxes[i]);
+          boxes[i] = box(idleFrame(pose.sprite), pose.x, horizon + pose.ground, boxes[i]);
         }
         const still = lessMotion();
         for (const { plant, frames, sprite } of plants) {

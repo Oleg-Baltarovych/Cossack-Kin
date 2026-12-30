@@ -47,12 +47,12 @@ const GROUND_SPECS: Readonly<Record<string, GroundSpec>> = {
   trodden: { earth: 'trodden', wear: -0.06 },
   'trodden-b': { earth: 'trodden' },
   'trodden-c': { earth: 'trodden', wear: 0.06 },
-  steppe: { steppe: true },
-  'steppe-b': { steppe: true },
-  'steppe-c': { steppe: true },
-  'steppe-edge': { steppe: true },
-  'steppe-edge-b': { steppe: true },
-  'steppe-edge-c': { steppe: true },
+  steppe: {},
+  'steppe-b': {},
+  'steppe-c': {},
+  'steppe-edge': {},
+  'steppe-edge-b': {},
+  'steppe-edge-c': {},
 };
 
 /** Snow on a ground frame; `frozen` = its still water is ice (land 1), else every water px stays (land 2). */

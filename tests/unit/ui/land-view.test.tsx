@@ -153,8 +153,11 @@ describe('the view of a land of the kin (M5-19)', () => {
     await waitFor(() => {
       expect(shown()?.land).toBe('velykyi-luh');
     });
-    expect(worlds.filter((w) => !w.destroyed)).toHaveLength(1);
-    expect(shown()?.taps).toBeGreaterThan(0);
+    // A world is recorded here as it begins to start: it takes taps, and the view's is destroyed, only later.
+    await waitFor(() => {
+      expect(worlds.filter((w) => !w.destroyed)).toHaveLength(1);
+      expect(shown()?.taps).toBeGreaterThan(0);
+    });
     expect(screen.queryByRole('button', { name: 'Повернутися' })).toBeNull();
     expect(opener.closest('[inert]')).toBeNull();
     expect(document.activeElement).toBe(opener);
@@ -217,7 +220,9 @@ describe('the view of a land of the kin (M5-19)', () => {
     await waitFor(() => {
       expect(shown()?.game.getState()).toBe(store.getState());
     });
-    expect(worlds.filter((w) => !w.destroyed)).toHaveLength(1);
+    await waitFor(() => {
+      expect(worlds.filter((w) => !w.destroyed)).toHaveLength(1);
+    });
   });
 
   it('a move to another land (an imported save) ends it', async () => {

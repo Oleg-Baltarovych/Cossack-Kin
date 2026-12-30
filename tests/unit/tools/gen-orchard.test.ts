@@ -37,8 +37,8 @@ const inked = (p: Prop): Set<string> => {
 };
 
 describe('the cherries', () => {
-  it('three on land 1, one on land 2, none in a Sich, after every other prop (light pools flicker by index)', () => {
-    expect(KHORTYTSIA_WORLD.props.filter(isCherry)).toHaveLength(3);
+  it('two in the yards, one by the well and the orchard of five on land 1, one on land 2, none in a Sich, after every other prop (light pools flicker by index)', () => {
+    expect(KHORTYTSIA_WORLD.props.filter(isCherry)).toHaveLength(8);
     expect(LUH_WORLD.props.filter(isCherry)).toHaveLength(1);
     for (const [land, { props, zones }] of worlds) {
       const first = props.findIndex(isCherry);
