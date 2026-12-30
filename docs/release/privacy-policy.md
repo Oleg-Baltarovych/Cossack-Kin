@@ -6,7 +6,7 @@
 
 # Cossack Kin: Idle Village — Privacy Policy
 
-**Effective date:** TODO(owner) · **Applies to:** the Android app «Козацький хутір: Idle» / "Cossack Kin: Idle Village" (`com.cossackkin.game`) on Google Play, and its web demo.
+**Effective date:** TODO(owner) · **Applies to:** the Android app "Cossack Kin: Idle Village" (`com.cossackkin.game`) on Google Play, and its web demo.
 
 ## 1. Who we are
 The game is made and published by **TODO(owner): developer name as shown on the Google Play listing**. Contact: **TODO(owner): a contact e-mail address** (used only to answer your message).

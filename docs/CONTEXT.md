@@ -1,4 +1,4 @@
-# Козацький хутір — Working Context
+# Cossack Kin — Working Context
 
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in

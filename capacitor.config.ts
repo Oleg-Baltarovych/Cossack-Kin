@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.cossackkin.game',
-  appName: 'Козацький хутір',
+  appName: 'Cossack Kin',
   webDir: 'dist',
   // The start screen's night blue (cloth 0, res/values/ic_launcher_background.xml): no white flash before the page.
   backgroundColor: '#151c3a',

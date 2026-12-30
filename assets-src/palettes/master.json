@@ -1,5 +1,5 @@
 {
-  "$comment": "Master palette of Козацький хутір. Source of truth for build-sprites quantization and docs/art/ART-BIBLE.md. Ramps run dark -> light and are hue-shifted (cool/violet shadows, warm lights).",
+  "$comment": "Master palette of Cossack Kin. Source of truth for build-sprites quantization and docs/art/ART-BIBLE.md. Ramps run dark -> light and are hue-shifted (cool/violet shadows, warm lights).",
   "version": 1,
   "ramps": {
     "ink": ["#140e17", "#21162a", "#2f2034", "#3f2c3c"],

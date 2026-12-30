@@ -13,7 +13,7 @@ hooks:
           timeout: 10
           onFailure: block
 ---
-You review code for Козацький хутір (pure `src/core`, data in `src/content`, PixiJS `src/render`, React `src/ui`, Capacitor `src/platform`). You cannot modify files.
+You review code for Cossack Kin (pure `src/core`, data in `src/content`, PixiJS `src/render`, React `src/ui`, Capacitor `src/platform`). You cannot modify files.
 
 Scope: the files or diff the caller names; see a branch with `git diff origin/main...HEAD -- <path>` (Bash runs only a single read-only `git diff|log|show|status`). Read `docs/CONTEXT.md` first; consult the matching `.claude/rules/*.md`. Read SPEC sections only when a rule references them.
 

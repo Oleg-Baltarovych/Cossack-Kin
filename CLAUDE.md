@@ -1,4 +1,4 @@
-# Козацький хутір (Cossack Kin: Idle Village)
+# Cossack Kin: Idle Village
 
 Atmospheric pixel-art idle game for mobile (Android first, then iOS; web build for dev and demo). Solo developer, portfolio-grade.
 Source of truth: `docs/SPEC.md` (Ukrainian) + `docs/adr/`. Open findings and pending decisions: `docs/SPEC-REVIEW.md`. Read only the section you need.
