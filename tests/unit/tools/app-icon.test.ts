@@ -2,6 +2,7 @@
 // what every launcher mask shows, and the Android resources name them.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import config from '../../../capacitor.config.ts';
 import { drawIcon, drawMonochrome, ICON_PX } from '../../../assets-src/icon/mill.ts';
 import { iconFiles } from '../../../tools/build-icon.ts';
 import { decodePng, type RgbaImage } from '../../../tools/lib/png.ts';
@@ -35,6 +36,28 @@ describe('the app icon', () => {
         expect(r, `mill px ${String(x)},${String(y)}`).toBeLessThanOrEqual(SAFE_R + 1);
       }
     expect(drawn).toBeGreaterThan(300);
+  });
+
+  it('a notification shows the mill as a white shape that fills its 24 dp (M9-02)', () => {
+    const icon = iconFiles().get(`${RES}/drawable-xxhdpi/ic_stat_mill.png`);
+    if (!icon) throw new Error('no small icon');
+    expect([icon.width, icon.height]).toEqual([72, 72]);
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const colours = new Set<string>();
+    for (let i = 0; i < 72 * 72; i++) {
+      if (icon.data[i * 4 + 3] === 0) continue;
+      xs.push(i % 72);
+      ys.push(Math.floor(i / 72));
+      colours.add(icon.data.subarray(i * 4, i * 4 + 3).join());
+    }
+    // Android reads the alpha alone: a coloured picture would be a full square in the status bar.
+    expect([...colours]).toEqual(['255,255,255']);
+    expect(xs.length / (72 * 72)).toBeLessThan(0.6);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(56);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(56);
+    // The plugin finds it by this name; a name it cannot find is the system's «i».
+    expect(config.plugins?.LocalNotifications?.smallIcon).toBe('ic_stat_mill');
   });
 
   it('the adaptive icons and the start screen use it', () => {

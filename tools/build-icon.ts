@@ -1,5 +1,5 @@
-// The app's icon from its drawing (assets-src/icon/mill.ts): `pnpm icon` writes the Android launcher pictures and the
-// web page's icon. They are committed (the Android build reads them from `res/`); tests/unit/tools/app-icon.test.ts
+// The app's icon from its drawing (assets-src/icon/mill.ts): `pnpm icon` writes the Android launcher pictures, the
+// notifications' small icon and the web page's icon. They are committed (the Android build reads them from `res/`); tests/unit/tools/app-icon.test.ts
 // fails when they no longer match the drawing.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -12,6 +12,9 @@ import { loadSpritePalettes } from './lib/sprites/load.ts';
 const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 } as const;
 const ADAPTIVE_DP = 108;
 const LEGACY_DP = 48;
+const STATUS_DP = 24;
+/** The part of the picture a notification's icon shows: the mill alone, to the tips of its sails. */
+const STATUS_SHOWN_PX = 44;
 const WEB_PX = 192;
 
 /** Is (u, v), each −1…1, inside the mask? */
@@ -44,6 +47,12 @@ export function scaled(from: RgbaImage, shown: number, side: number, mask: Mask)
   return { width: side, height: side, data };
 }
 
+/** The shape alone in pure white: Android colours a notification's icon by its alpha. */
+const white = (img: RgbaImage): RgbaImage => ({
+  ...img,
+  data: img.data.map((v, i) => (i % 4 === 3 || (img.data[i - (i % 4) + 3] ?? 0) === 0 ? v : 255)),
+});
+
 /** Every picture of the icon by its path. */
 export function iconFiles(): Map<string, RgbaImage> {
   const { master } = loadSpritePalettes();
@@ -54,6 +63,8 @@ export function iconFiles(): Map<string, RgbaImage> {
     const dir = `android/app/src/main/res/mipmap-${name}`;
     out.set(`${dir}/ic_launcher_foreground.png`, scaled(icon, ICON_PX, ADAPTIVE_DP * density, full));
     out.set(`${dir}/ic_launcher_monochrome.png`, scaled(mono, ICON_PX, ADAPTIVE_DP * density, full));
+    const status = `android/app/src/main/res/drawable-${name}/ic_stat_mill.png`;
+    out.set(status, white(scaled(mono, STATUS_SHOWN_PX, STATUS_DP * density, full)));
     // Android 7 (API 24–25) has no adaptive icons: the picture comes with its shape.
     out.set(`${dir}/ic_launcher.png`, scaled(icon, ICON_VISIBLE_PX, LEGACY_DP * density, squircle));
     out.set(`${dir}/ic_launcher_round.png`, scaled(icon, ICON_VISIBLE_PX, LEGACY_DP * density, circle));
