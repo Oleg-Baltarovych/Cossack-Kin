@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createClock, createCosmeticRng, realLocalMinutes } from '../../../src/render/clock.ts';
+import { createClock, createCosmeticRng } from '../../../src/render/clock.ts';
 
 const fakeNow = () => {
   let ms = 1000;
@@ -14,7 +14,7 @@ const fakeNow = () => {
 describe('createClock', () => {
   it('real clock: seconds since creation follow nowMs', () => {
     const t = fakeNow();
-    const clock = createClock({ frozenAt: null, fixedMinutes: null, nowMs: t.nowMs, localMinutes: () => 600 });
+    const clock = createClock({ frozenAt: null, fixedMinutes: null, nowMs: t.nowMs, worldMinutes: () => 600 });
     expect(clock.frozen).toBe(false);
     expect(clock.seconds()).toBe(0);
     t.advance(2500);
@@ -23,7 +23,7 @@ describe('createClock', () => {
 
   it('frozen clock: always returns the pinned animation time', () => {
     const t = fakeNow();
-    const clock = createClock({ frozenAt: 12.5, fixedMinutes: null, nowMs: t.nowMs, localMinutes: () => 600 });
+    const clock = createClock({ frozenAt: 12.5, fixedMinutes: null, nowMs: t.nowMs, worldMinutes: () => 600 });
     expect(clock.frozen).toBe(true);
     expect(clock.seconds()).toBe(12.5);
     t.advance(10_000);
@@ -32,17 +32,13 @@ describe('createClock', () => {
 
   it('time of day: pinned minutes win over local time; local time is read live', () => {
     let local = 600;
-    const live = createClock({ frozenAt: null, fixedMinutes: null, nowMs: () => 0, localMinutes: () => local });
+    const live = createClock({ frozenAt: null, fixedMinutes: null, nowMs: () => 0, worldMinutes: () => local });
     expect(live.minutesOfDay()).toBe(600);
     local = 601.5;
     expect(live.minutesOfDay()).toBe(601.5);
 
-    const pinned = createClock({ frozenAt: null, fixedMinutes: 1170, nowMs: () => 0, localMinutes: () => local });
+    const pinned = createClock({ frozenAt: null, fixedMinutes: 1170, nowMs: () => 0, worldMinutes: () => local });
     expect(pinned.minutesOfDay()).toBe(1170);
-  });
-
-  it('realLocalMinutes reads hours, minutes and seconds of a date', () => {
-    expect(realLocalMinutes(new Date(2026, 10, 16, 19, 30, 30))).toBeCloseTo(1170.5, 9);
   });
 });
 

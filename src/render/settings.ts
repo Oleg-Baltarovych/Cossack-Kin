@@ -29,7 +29,7 @@ export interface RenderSettings {
   readonly seed: number | null;
   /** Animation time pinned to this many seconds; `null` = real time. */
   readonly frozenAt: number | null;
-  /** Time of day pinned to minutes after midnight; `null` = the player's local time. */
+  /** Time of day pinned to minutes after midnight; `null` = the world's own clock (a day an hour long). */
   readonly fixedMinutes: number | null;
   /** Dev/test pin (`?weather=`; the test build's own is clear); `null` = the game's weather (M6-13). */
   readonly weather: Weather | null;

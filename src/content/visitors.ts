@@ -20,7 +20,7 @@ export const VISITOR_SCHEDULE = {
   /** The least a visitor stays at its spot between walking in and out (content test against the land's routes). */
   minStayS: 90,
   /**
-   * The visitors' day, local minutes after midnight (M6-08; = the villagers' hours, `VILLAGER_DAY`): render takes up a
+   * The visitors' day, minutes after the world's midnight (`worldMinutes`, ADR 031) (M6-08; = the villagers' hours, `VILLAGER_DAY`): render takes up a
    * visit first seen in them, and only such a visit can be tapped (core `visibleVisit`).
    */
   hours: { from: 6 * 60, until: 21 * 60 },

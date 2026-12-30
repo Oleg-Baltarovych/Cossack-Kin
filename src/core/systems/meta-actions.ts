@@ -6,7 +6,7 @@
 //   stork    one catch a slot, only while it flies at the action's time (`lastSeen`): time alone never catches, so an
 //            absence catches nothing. The reward is `hashUnit(seed, slot)` against `STORK.pysankaChance` — fixed by
 //            the slot, so a reload or a later tap never re-rolls it (the RNG cursor is not touched).
-//   visitor  one tap a visit, only a visit render can show (`visibleVisit`: the visitors' hours in the player's zone);
+//   visitor  one tap a visit, only a visit render can show (`visibleVisit`: the visitors' hours of the world's day);
 //            a buff of `VISITOR_BUFFS.durationSec` from the tap replaces the running one (buffs never stack, M6-06
 //            review); the chumak pays his minutes of steady income at once and leaves the running buff alone.
 //   news     one waits from its day on (`newsWaiting`), fixed by (seed, n, the season it opened in) and never lost; its
@@ -76,7 +76,7 @@ export function catchStork(s: GameState, slot: number): Step {
  */
 export function tapVisitor(s: GameState, slot: number): Step {
   const at = s.time.lastSeen;
-  const v = visibleVisit(s.seed, at, s.settings.tzOffsetMin);
+  const v = visibleVisit(s.seed, at);
   if (v === null || v.slot !== slot) return 'notVisiting';
   if (s.visitors.slot >= slot) return 'claimed';
   const tapped: GameState = {

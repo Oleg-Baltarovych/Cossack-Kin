@@ -21,7 +21,7 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const SLOT = WEATHER.slotSec * 1000;
 const ORDINARY = Date.UTC(2026, 10, 17, 12);
-const WINTER = Date.UTC(2026, 11, 10, 12);
+const WINTER = Date.UTC(2026, 10, 30, 12);
 const POKROVA = Date.UTC(2026, 9, 1, 12);
 const KUPALA = Date.UTC(2026, 5, 23, 23);
 
