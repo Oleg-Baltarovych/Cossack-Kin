@@ -5,6 +5,8 @@
 // never written over. The key set is exact on purpose: any new key is a `v` bump (ADR 016). Storage that throws
 // (blocked, quota, private mode — even touching `localStorage` can throw) falls back to memory for the session.
 
+import { deviceStore, type KeyValue } from './storage.ts';
+
 export type MotionChoice = 'system' | 'less' | 'full';
 export type TextSize = 'normal' | 'large';
 /** «Вигляд» (v3, ADR 030): the white shirt, the black one, or by the hour (`themeOf`). */
@@ -109,10 +111,8 @@ export interface PrefsService {
   save(prefs: Prefs): void;
 }
 
-type KeyValue = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** `localStorage` (Capacitor Preferences in M9). Writes only when the record changed. */
-export function webPrefs(open: () => KeyValue = () => localStorage): PrefsService {
+/** In the device's storage (`deviceStore`). Writes only when the record changed. */
+export function webPrefs(open: () => Pick<KeyValue, 'getItem' | 'setItem'> = deviceStore): PrefsService {
   /** The text in storage as last read or written; `undefined` before the first read. */
   let stored: string | null | undefined;
   let locked = false;
@@ -143,7 +143,8 @@ export function webPrefs(open: () => KeyValue = () => localStorage): PrefsServic
       const text = JSON.stringify(prefs);
       if (text === raw) return;
       try {
-        open().setItem(PREFS_KEY, text);
+        // Refused later (the phone's storage): as below, the choice holds for this session.
+        Promise.resolve(open().setItem(PREFS_KEY, text)).catch(() => undefined);
         stored = text;
       } catch {
         // Not saved: the choice holds for this session only (the store keeps it in memory).

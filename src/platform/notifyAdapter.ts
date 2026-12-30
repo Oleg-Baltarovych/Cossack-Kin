@@ -11,6 +11,7 @@
 //   past     an `at` already gone fires at once: never sent.
 //   cancel   leaves a shown notification in the shade: `removeDeliveredNotificationsById` clears it (stale on return).
 import type { NotificationPermission, NotificationService } from './notifications.ts';
+import type { KeyValue } from './storage.ts';
 
 export interface LocalNotificationsLike {
   schedule(options: {
@@ -59,7 +60,7 @@ export interface AdapterOptions {
   readonly now: () => number;
   /** The channel's name in the player's language (shown in the system settings). */
   readonly channelName: () => string;
-  readonly storage: () => Pick<Storage, 'getItem' | 'setItem'>;
+  readonly storage: () => Pick<KeyValue, 'getItem' | 'setItem'>;
 }
 
 function readLog(open: AdapterOptions['storage']): Log {
@@ -88,7 +89,7 @@ export function notifyAdapter(plugin: LocalNotificationsLike, o: AdapterOptions)
     log = log.filter(([i, t]) => t > now - LOG_KEEP_MS && (i !== id || t <= now));
     if (at !== undefined) log = [...log, [id, at]];
     try {
-      o.storage().setItem(NOTIFY_LOG_KEY, JSON.stringify(log));
+      Promise.resolve(o.storage().setItem(NOTIFY_LOG_KEY, JSON.stringify(log))).catch(() => undefined);
     } catch {
       // Not kept: the day's limit is counted from this session alone.
     }

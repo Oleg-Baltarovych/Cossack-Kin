@@ -3,7 +3,7 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-30 (ADR 033).
+> Last updated: 2026-12-30 (ADR 034).
 
 ## 1. Status
 - **M5 accepted**; open: web check, fps/cold start.
@@ -11,7 +11,7 @@
 - M0–M4.5 done
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19, 20 done (ADR 026–028); open: 18 (phone), 21; UI `docs/plans/2026-12-29-ui-bila-khata.md`. MVP = M0, M-ART, M1–M5, M8, lands 1–2.
+- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19, 20 done (ADR 026–028); open: 18 (phone), 21; UI `docs/plans/2026-12-29-ui-bila-khata.md`. MVP: M0–M5, M8, lands 1–2.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -32,7 +32,7 @@ src/
              lazy chunks: Raids + RaidChest (`raidChunks.ts`, preloaded), RaidMap, Culture/CultureTree, Sources, MoreMenu + pages,
              Kray + KrayLegacy, Nets, LandView (`landView.ts`); Surface, thumbs, frames.ts + FrameArt (рушник), icons/atlasSource, prefs, backStack, motion,
              pageWindow, alerts.ts (`AlertSource`s: raids, nets, calendar, storage), notifier.ts (lazy planner), resettleRows.ts (lazy), debug/{gameDebug,loader}
-  platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab,
+  platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab, nativeStore (native, ADR 034),
              chunkReload, notifications (planned on leaving; native `notifyAdapter`), haptics (`byPlayer` only), analytics (mock, lazy,
              debug only), back, transfer + refusedSave (lazy), ads (`AdsService`, `MockAds`, runtime web/native pick),
              admob + admobNative (lazy, native only: UMP → init → load, offer watcher), store (lazy: `StoreService`,

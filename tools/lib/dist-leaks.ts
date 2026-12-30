@@ -153,6 +153,7 @@ const NATIVE_MARKERS: readonly (readonly [string, RegExp])[] = [
   ['@capacitor/core', /registerPlugin|CapacitorHttp/],
   ['@capacitor-community/admob', /onRewardedVideoAd|(["'`])AdMob\1/],
   ['@capacitor/local-notifications', /(["'`])LocalNotifications\1|isExactNotification/],
+  ['@capacitor/preferences', /(["'`])Preferences\1/],
   ['capacitor-plugin-cdv-purchase', /CdvPurchase|PurchasePlugin/],
   ['the purchase protocol (platform/store.ts)', /(["'`])grantPurchase\1/],
 ];

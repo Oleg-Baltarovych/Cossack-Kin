@@ -187,6 +187,9 @@ importers:
       '@capacitor/local-notifications':
         specifier: 8.3.1
         version: 8.3.1(@capacitor/core@8.6.3)
+      '@capacitor/preferences':
+        specifier: 8.0.2
+        version: 8.0.2(@capacitor/core@8.6.3)
       break_eternity.js:
         specifier: 2.2.2
         version: 2.2.2
@@ -377,6 +380,11 @@ packages:
 
   '@capacitor/local-notifications@8.3.1':
     resolution: {integrity: sha512-F7zu/+p/mIR958YP4axOkeI5hBKRaXDyYjbNPrAil2wWfd7OxScPSTvP9t85NpQ0eULVRu0/sntoxOg6ck477A==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+
+  '@capacitor/preferences@8.0.2':
+    resolution: {integrity: sha512-TPiMX0llV0buzwFXfEW/fZv1qxJY5fuqWBuJ/wGXOz8uszfjzMSSB9JK1H+QGJdBB1exrr1Xnez2CpC7g9+F0g==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
@@ -2109,6 +2117,10 @@ snapshots:
       tslib: 2.9.1
 
   '@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.3)':
+    dependencies:
+      '@capacitor/core': 8.6.3
+
+  '@capacitor/preferences@8.0.2(@capacitor/core@8.6.3)':
     dependencies:
       '@capacitor/core': 8.6.3
 

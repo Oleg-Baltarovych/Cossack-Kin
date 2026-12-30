@@ -5,6 +5,7 @@ import type { GameStore } from '../core/store.ts';
 import '../i18n/areas/notify.ts';
 import { t } from '../i18n/index.ts';
 import type { NotificationService } from './notifications.ts';
+import { deviceStore } from './storage.ts';
 import { notifyAdapter, type LocalNotificationsLike } from './notifyAdapter.ts';
 
 // The installed 8.3.1 typings are the check that the adapter's subset matches the plugin.
@@ -14,5 +15,5 @@ export const nativeNotifications = (store: Pick<GameStore, 'getState'>, now: () 
   notifyAdapter(plugin, {
     now,
     channelName: () => t(store.getState().settings.lang, 'ui.notify.channel'),
-    storage: () => localStorage,
+    storage: deviceStore,
   });

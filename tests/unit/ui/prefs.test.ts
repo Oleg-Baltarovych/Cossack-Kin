@@ -58,7 +58,11 @@ describe('createPrefsStore', () => {
 describe('prefsServiceFor (debug params and a second tab never write)', () => {
   const storage = () => {
     const data = new Map<string, string>([[PREFS_KEY, JSON.stringify({ ...DEFAULT_PREFS, text: 'large' })]]);
-    return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v) };
+    return {
+      data,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+    };
   };
 
   it('a memory-only page starts from the stored prefs and leaves ck.prefs untouched', () => {
@@ -91,7 +95,13 @@ describe('prefsServiceFor (debug params and a second tab never write)', () => {
   it('a second tab (OtherTab: the game runs elsewhere) reads ck.prefs and never writes it (UI-12)', () => {
     const s = storage();
     let writes = 0;
-    const counted = { getItem: s.getItem, setItem: (k: string, v: string) => ((writes += 1), s.setItem(k, v)) };
+    const counted = {
+      getItem: s.getItem,
+      setItem: (k: string, v: string) => {
+        writes += 1;
+        s.setItem(k, v);
+      },
+    };
     const store = createPrefsStore(
       prefsServiceFor(
         { owner: false, memoryOnly: false },
