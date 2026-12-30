@@ -3,12 +3,7 @@
 // ≤ 4 ramps, an ink outline). The DOM knows the same ids and reads the sheet by its own prefix.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import nav, {
-  DIM_DARKEST_MAX,
-  DIM_PALE_MIN,
-  DIM_PALE_RAMPS,
-  NAV_ICONS,
-} from '../../../assets-src/gen/nav/icon/index.ts';
+import nav, { NAV_ICONS } from '../../../assets-src/gen/nav/icon/index.ts';
 import { ICON_FRAME } from '../../../assets-src/gen/ui/icon/index.ts';
 import { loadPalette } from '../../../assets-src/gen/lib/palette.ts';
 import { NAV_ICON_IDS, parseIconAtlas } from '../../../src/ui/icons.ts';
@@ -54,43 +49,6 @@ describe('nav icons (UI-07)', () => {
 
   it('no gold in any nav icon (ADR 014: gold = buy/claim only)', () => {
     for (const [id, img] of frames()) expect(colorStats(img, palette).ramps, id).not.toContain('gold');
-  });
-
-  it('every tab has a `-dim` twin: same shape, ink stays ink, crimson and the darkest fills → stone 1, light plaster/earth → stone 4, others stone 2/3', () => {
-    const fs = frames();
-    const rgb = (img: { data: Uint8Array | Uint8ClampedArray }, k: number) =>
-      ((img.data[k * 4] ?? 0) << 16) | ((img.data[k * 4 + 1] ?? 0) << 8) | (img.data[k * 4 + 2] ?? 0);
-    const ramp = (name: string) => palette.ramps.get(name) ?? [];
-    const ink = new Set(ramp('ink'));
-    const dimTones = new Set([ramp('stone')[2], ramp('stone')[3]]);
-    const crimson = new Set(ramp('crimson'));
-    // The pale lines and paths (the kobza's strings and pegs, the beads, the steppe road) take the lightest dim tone.
-    expect([...DIM_PALE_RAMPS].sort()).toEqual(['earth', 'plaster']);
-    const pale = new Set([...DIM_PALE_RAMPS].flatMap((r) => ramp(r).slice(DIM_PALE_MIN)));
-    // The darkest fills (UI-08 review: the sheaf's band) of every other ramp.
-    const darkest = new Set(
-      [...palette.ramps.keys()]
-        .filter((r) => r !== 'ink' && r !== 'crimson' && !DIM_PALE_RAMPS.has(r))
-        .flatMap((r) => ramp(r).slice(0, DIM_DARKEST_MAX + 1)),
-    );
-    const tabs = NAV_ICONS.filter((id) => id.startsWith('tab-') && !id.endsWith('-dim'));
-    expect(tabs).toHaveLength(5);
-    for (const id of tabs) {
-      const base = fs.get(id);
-      const dim = fs.get(`${id}-dim`);
-      if (!base || !dim) throw new Error(`no ${id} or its -dim`);
-      for (let k = 0; k < ICON_FRAME * ICON_FRAME; k++) {
-        const b = rgb(base, k);
-        const d = rgb(dim, k);
-        expect(base.data[k * 4 + 3], `${id} alpha at ${String(k)}`).toBe(dim.data[k * 4 + 3]);
-        if (base.data[k * 4 + 3] === 0) continue;
-        if (ink.has(b)) expect(d, `${id} ink at ${String(k)}`).toBe(b);
-        else if (crimson.has(b)) expect(d, `${id} accent at ${String(k)}`).toBe(ramp('stone')[1]);
-        else if (pale.has(b)) expect(d, `${id} pale at ${String(k)}`).toBe(ramp('stone')[4]);
-        else if (darkest.has(b)) expect(d, `${id} darkest at ${String(k)}`).toBe(ramp('stone')[1]);
-        else expect(dimTones.has(d), `${id} fill at ${String(k)}: ${d.toString(16)}`).toBe(true);
-      }
-    }
   });
 
   it('the DOM reads the sheet by its own generator prefix', () => {

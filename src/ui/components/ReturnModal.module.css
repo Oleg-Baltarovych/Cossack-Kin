@@ -1,4 +1,4 @@
-/* Return window (SPEC §3.8) and the look every centred window composes: an oak-framed board over a dimmed world; it
+/* Return window (SPEC §3.8) and the look every centred window composes: a card over a dimmed world; it
    takes every tap until claimed. */
 .backdrop {
   position: absolute;
@@ -12,45 +12,23 @@
   z-index: 10;
   /* Takes every tap until claimed (the .ui overlay lets taps through by default). */
   pointer-events: auto;
-  background: color-mix(in srgb, var(--ui-scrim) 80%, transparent);
+  background: color-mix(in srgb, var(--ui-scrim) 72%, transparent);
 }
 
-/* At dusk and at night the scrim turns cool (ADR 014): the world under it stays the evening, not mud. The phase is the
-   sky keys' (`html[data-phase]`, ui/phase.ts). */
-:global(html[data-phase='dusk']) .backdrop {
-  background: color-mix(in srgb, var(--ui-scrim-dusk) 80%, transparent);
-}
-
-:global(html[data-phase='night']) .backdrop {
-  background: color-mix(in srgb, var(--ui-scrim-night) 80%, transparent);
-}
-
-/* Never taller than the screen (small phones, larger text): the body scrolls, the title and the button stay. The oak
-   `frame` (its «зубці» lip at the foot, ADR 014) over a plank `panel` that stops above the teeth (WindowChrome.tsx):
-   a FrameArt host — positioned, isolated, no border; its width stays even in logical px (the frame repeats along x:
-   336 on 360, 300 on 390; 412@3.5 is fractional and `frameFit` overhangs). */
+/* Never taller than the screen (small phones, larger text): the body scrolls, the title and the button stay. Its face
+   is a `window` Surface (WindowChrome.tsx). */
 .dialog {
   position: relative;
   isolation: isolate;
   width: 100%;
-  max-width: calc(300 * var(--px));
+  max-width: calc(340 * var(--px));
   max-height: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: calc(8 * var(--px));
-  padding: calc(10 * var(--px));
+  gap: calc(12 * var(--px));
+  padding: calc(16 * var(--px));
   color: var(--ui-body);
-}
-
-/* The planks under the frame (their own layer under the frame's): the fallback colour until the PNG is in. */
-.board {
-  position: absolute;
-  inset: 0 0 calc(2 * var(--px)) 0;
-  isolation: isolate;
-  z-index: -2;
-  background: var(--ui-panel);
-  pointer-events: none;
 }
 
 /* A window that opens on its own takes the focus itself (tabindex -1), not its button: no ring on the call to action
@@ -59,29 +37,22 @@
   outline: none;
 }
 
-/* The title (ADR 014 place 1 of 3): a nailed `plaque` across the window inside the frame's 3-px top and 4-px sides
-   (its width = the window's − 8: even), the рушник hanging from the middle of its foot into the gap under it. Shared
-   by every window that composes it. */
+/* The title over the window's embroidered band (WindowTitle). Shared by every window that composes it. */
 .title {
   position: relative;
-  /* Over the page below it: the рушник hangs past the plaque's foot. */
-  z-index: 1;
-  isolation: isolate;
-  margin: calc(-7 * var(--px)) calc(-6 * var(--px)) 0;
-  padding: calc(6 * var(--px)) calc(9 * var(--px)) calc(8 * var(--px));
+  margin: 0;
+  padding: 0 0 calc(14 * var(--px));
   font-size: var(--font-m);
-  font-weight: normal;
+  font-weight: 700;
   line-height: 1.2;
   color: var(--ui-title);
   text-align: center;
-  background: var(--ui-frame);
 }
 
-/* `.title` first: the strip's own module may load after this one. 2 px of it below the plaque's foot (art review), centred on whole
-   logical px (its width `--rw` is even). */
+/* `.title` first: the strip's own module may load after this one. Centred on whole logical px (`--rw` is even). */
 .title .titleRushnyk {
   position: absolute;
-  bottom: calc(-2 * var(--px));
+  bottom: 0;
   left: calc(50% - var(--rw) / 2 * var(--px));
 }
 
@@ -110,9 +81,8 @@
   margin: 0;
 }
 
-/* A document window's page (ADR 014: story beats, the return window, a relic's legend): `parchment` inset in the
-   wood, the text clear of its 8-px worn corners. Ink on thatch 6: `parch-ink` words, `parch-soft` quiet lines,
-   `parch-gain` gains (each ≥ 4.5:1, theme.test). A FrameArt host; its body scrolls inside it. */
+/* A document window's page (story beats, the return window, a relic's legend): a `doc` Surface; its body scrolls inside
+   it. */
 .doc {
   position: relative;
   isolation: isolate;
@@ -121,16 +91,13 @@
   display: flex;
   flex-direction: column;
   gap: calc(6 * var(--px));
-  padding: calc(8 * var(--px)) calc(10 * var(--px));
-  color: var(--ui-parch-ink);
-  background: var(--ui-parchment);
-  /* Under the words alone: the piece's corners are worn through to the wood. */
-  background-clip: content-box;
+  padding: calc(12 * var(--px));
+  color: var(--ui-doc-text);
 }
 
 /* The limit cut the absence: a fact in the quiet ink, not a warning (UX audit H6). */
 .capped {
-  color: var(--ui-parch-soft);
+  color: var(--ui-doc-soft);
 }
 
 /* Gains on the page: a ruled list, not a card (the reward inset is no list card — UI audit 7). */
@@ -138,19 +105,19 @@
   padding: calc(4 * var(--px)) 0 0;
   background: none;
   border: none;
-  border-top: var(--px) solid var(--ui-parch-soft);
+  border-top: var(--px) solid var(--ui-doc-soft);
   box-shadow: none;
 }
 
 .doc .gain dt {
-  color: var(--ui-parch-soft);
+  color: var(--ui-doc-soft);
 }
 
 .doc .gain dd {
-  color: var(--ui-parch-gain);
+  color: var(--ui-doc-gain);
 }
 
-/* «Що далі» (UI-13, UX audit H6): on the wood under the page — the way on and the offline limit as a plain fact. */
+/* «Що далі» (UI-13, UX audit H6): under the page — the way on and the offline limit as a plain fact. */
 .next {
   flex: none;
   display: grid;
@@ -161,8 +128,6 @@
 .next p,
 .next h3 {
   margin: 0;
-  font-size: inherit;
-  font-weight: normal;
 }
 
 .fact {
@@ -186,40 +151,43 @@
 }
 
 /* A lead goes somewhere and a plain dismiss («Гаразд», «Далі» of a beat without a grant) only closes: neither buys nor
-   claims, so a raised wood control (ADR 014), never gold. */
+   claims, so a control, never gold. */
 .lead,
 .dismiss {
   min-height: var(--tap, 44px);
   padding: calc(4 * var(--px));
   font: inherit;
-  word-spacing: inherit;
   color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 .lead:active,
 .dismiss:active {
   transform: translateY(var(--press-y));
-  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
+  box-shadow: inset 0 calc(2 * var(--px)) 0 var(--ui-control-lo);
 }
 
 .lead:focus-visible,
 .dismiss:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 .gains {
   margin: 0;
   display: grid;
   gap: calc(4 * var(--px));
-  padding: calc(6 * var(--px));
+  padding: calc(9 * var(--px)) calc(10 * var(--px));
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
 }
 
 .gain {
@@ -235,6 +203,7 @@
 .gain dd {
   margin: 0;
   font-size: var(--font-m);
+  font-weight: 700;
   color: var(--ui-gain);
 }
 
@@ -242,14 +211,15 @@
   min-height: var(--tap, 44px);
   padding: calc(4 * var(--px));
   font: inherit;
-  word-spacing: inherit;
   color: var(--ui-buy-text);
   background: var(--ui-buy);
-  border: var(--px) solid var(--ui-edge);
+  border: none;
   box-shadow:
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
-    inset 0 var(--px) 0 var(--ui-buy-hi);
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
   cursor: pointer;
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
 .claim:active {
@@ -257,10 +227,10 @@
   box-shadow: inset 0 var(--px) 0 var(--ui-buy-lo);
 }
 
-/* Focus (ADR 014): the selection's frame, never a white browser ring on the gold button. */
+/* Focus: the selection's frame, never a white browser ring on the gold button. */
 .claim:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 /* The «▶ ×2» while it cannot show yet (a limit, the 30-s wait): the off recipe, its reason as a line under the row
@@ -268,7 +238,6 @@
 .lead:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
   transform: none;

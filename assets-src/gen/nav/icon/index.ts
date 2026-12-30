@@ -1,14 +1,13 @@
 // The navigation icons 16×16 (plan M4.5 UI-07, Q5): the five tabs of the sheet's bar (Хутір, Січ, Культура, Край, Ще),
 // the HUD's settings gear, «Назад» and «Про гру». Drawn like the UI icons (`../../ui/icon`: the same outline, top-left
 // light, ≤ 16 colours / 4 ramps) in a DOM-only `nav` atlas of their own: the `ui` sheet does not grow (its HUD icons
-// went soft at 412@3.5 when it did), and Pixi loads only the world atlases. A tab icon stands over its label on the
-// dark wood bar, also dimmed (an unselected tab): each is one bold silhouette with a pale or bright core, never a fine
-// detail that only reads in colour. The gear is drawn, never the ⚙ glyph (Press Start 2P has none).
+// went soft at 412@3.5 when it did), and Pixi loads only the world atlases. A tab icon stands over its label
+// on the blue bar and on the chosen tab's white plate: each is one bold silhouette with a pale or bright core, never a
+// fine detail that only reads in colour.
 import type { SpriteGenerator } from '../../lib/types.ts';
 import { Icon, ICON_FRAME, ICON_MARGIN, ICON_SIZE, paint } from '../../ui/icon/index.ts';
 
-/** The icons as drawn. */
-const DRAWN = [
+export const NAV_ICONS = [
   'tab-farm',
   'tab-sich',
   'tab-culture',
@@ -19,37 +18,7 @@ const DRAWN = [
   'about',
   'power',
 ] as const;
-type DrawnId = (typeof DRAWN)[number];
-/**
- * Every tab icon also comes as `<id>-dim` (an unselected tab; art-director UI-07): the same pixels at full opacity, the
- * fills remapped to two stone tones by their shade (a crimson accent to a darker third), the ink kept — crisp, unlike
- * CSS opacity or a filter.
- */
-export const NAV_ICONS = [
-  ...DRAWN,
-  'tab-farm-dim',
-  'tab-sich-dim',
-  'tab-culture-dim',
-  'tab-kray-dim',
-  'tab-more-dim',
-] as const;
 export type NavIconId = (typeof NAV_ICONS)[number];
-const DIM_SUFFIX = '-dim';
-/** A dim icon's fill in the lighter half of its ramp turns `DIM_LIGHT`, the rest `DIM_DARK` (stone shades). */
-const DIM_LIGHT = 3;
-const DIM_DARK = 2;
-/** A dim icon's crimson accent (the Sich pennant, the kobza's tassel) turns stone 1, apart from the stakes and wood. */
-const DIM_ACCENT = 1;
-/**
- * A dim icon's pale line or path (plaster: the kobza's strings and pegs, the beads; earth: the steppe road) turns the
- * lightest dim tone, stone 4, so it still parts from the stone-2/3 body it crosses (art-director UI-07).
- */
-export const DIM_PALE_RAMPS: ReadonlySet<string> = new Set(['plaster', 'earth']);
-const DIM_PALE = 4;
-/** Only their light shades are lines or paths (art-director UI-08: the Хутір soil's dark row stays a body tone). */
-export const DIM_PALE_MIN = 3;
-/** A dim icon's darkest fills (shade ≤ 1: the sheaf's band, a shadow) take the accent's stone 1, so a tie still reads. */
-export const DIM_DARKEST_MAX = 1;
 
 /** Хутір: a stout sheaf of wheat (ears fanned, a straw band, the stalks splayed) standing on a strip of the field. */
 function farm(i: Icon): void {
@@ -305,7 +274,7 @@ function about(i: Icon): void {
  * bend in the silhouette, not a «×»); light steel on its outer edge, mid-grey on the inner, the left-to-right blade on
  * top (the other darkens where it passes under). Dark-iron crossguards (3-px bars, 2 px thick, lit top row); 2-px
  * wooden grips with one light-brown px at their top left, an ink line down both sides (they part from the brown bar)
- * and a 2×1 light-brown pommel at the end. No gold (ADR 014); steel on the ink outline like the defence shield.
+ * and a 2×1 light-brown pommel at the end. No gold (ADR 029); steel on the ink outline like the defence shield.
  */
 function power(i: Icon): void {
   paint(
@@ -358,7 +327,7 @@ function power(i: Icon): void {
     i.set(x, y, 'ink', 1, { flat: true, solid: false });
 }
 
-const DRAW: Readonly<Record<DrawnId, (i: Icon) => void>> = {
+const DRAW: Readonly<Record<NavIconId, (i: Icon) => void>> = {
   'tab-farm': farm,
   'tab-sich': sich,
   'tab-culture': culture,
@@ -381,28 +350,12 @@ const icon: SpriteGenerator = {
   generate(_rng, { variant, buffer, rampSize }) {
     const id = NAV_ICONS.find((x) => x === variant);
     if (!id) throw new Error(`nav icon: unknown variant ${String(variant)}`);
-    const dim = id.endsWith(DIM_SUFFIX);
-    const base = dim ? id.slice(0, -DIM_SUFFIX.length) : id;
-    const drawn = DRAWN.find((x) => x === base);
-    if (!drawn) throw new Error(`nav icon: nothing drawn for ${id}`);
     const shape = new Icon();
-    DRAW[drawn](shape);
+    DRAW[id](shape);
     for (const [k, p] of shape.finish(rampSize)) {
-      const shade =
-        !dim || p.ramp === 'ink'
-          ? p.shade
-          : p.ramp === 'crimson'
-            ? DIM_ACCENT
-            : DIM_PALE_RAMPS.has(p.ramp) && p.shade >= DIM_PALE_MIN
-              ? DIM_PALE
-              : p.shade <= DIM_DARKEST_MAX
-                ? DIM_ACCENT
-                : p.shade * 2 >= rampSize(p.ramp) - 1
-                  ? DIM_LIGHT
-                  : DIM_DARK;
       buffer.set(ICON_MARGIN + (k % ICON_SIZE), ICON_MARGIN + Math.floor(k / ICON_SIZE), {
-        ramp: dim && p.ramp !== 'ink' ? 'stone' : p.ramp,
-        shade,
+        ramp: p.ramp,
+        shade: p.shade,
       });
     }
   },

@@ -57,6 +57,8 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', FakeObserver);
   vi.stubGlobal('devicePixelRatio', DPR);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    // The probe of layout's own px (pixelSnap.ts `layoutUnit`): an emulated dpr, layout in css px.
+    if (this.tagName === 'I') return new DOMRect();
     const [dx, dy] = translateOf(this);
     return DOMRect.fromRect({ x: layout.left + dx, y: layout.top + dy, width: 18, height: 18 });
   });

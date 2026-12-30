@@ -484,16 +484,16 @@ export interface CloudPlacement {
 
 /**
  * Two big clouds and a mid-size one in the sky the game shows (M2-29 framing, art-director 2nd pass: c1/c5 lay wholly
- * under the HUD), then a loose group of small ones low over the horizon. Bases from 0.53 of the sky height: every cloud
- * stands wholly below the HUD edge on the reference phones (clouds.test). The big ones at three heights (no 2×2
+ * under the HUD), then a loose group of small ones low over the horizon. Bases from 0.58 of the sky height: at least
+ * half of every cloud shows below the HUD's floating plates on the reference phones (clouds.test). The big ones at three heights (no 2×2
  * checker) and clear of the night moon's disc and halo core in every zone's frame at freeze 0 (art-director M2-29a:
  * a cloud chopped the moon in the Sich night frame; clouds.test) — so they keep to the layer's ends, where the moon is
  * not, and the small ones fill the middle low over the horizon.
  */
 export const CLOUDS: readonly CloudPlacement[] = [
-  { variant: 'c1', x: 10, y: 0.53, speed: 1.6 },
-  { variant: 'c2', x: 330, y: 0.58, speed: 1.1 },
-  { variant: 'c5', x: 480, y: 0.63, speed: 1.4 },
+  { variant: 'c1', x: 10, y: 0.58, speed: 1.6 },
+  { variant: 'c2', x: 330, y: 0.61, speed: 1.1 },
+  { variant: 'c5', x: 480, y: 0.64, speed: 1.4 },
   { variant: 'c3', x: 160, y: 0.76, speed: 0.8 },
   { variant: 'c4', x: 250, y: 0.84, speed: 0.7 },
 ];

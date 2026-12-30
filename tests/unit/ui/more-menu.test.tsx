@@ -207,7 +207,7 @@ describe('«Про гру» (UI-11, Q20)', () => {
       expect(page.textContent).toContain(c.name);
       expect(page.textContent).toContain(`Ліцензія ${c.license}, ${c.holder}`);
     }
-    expect(page.textContent).toContain('Press Start 2P');
+    expect(page.textContent).toContain('Rubik');
     expect(page.textContent).toContain('SIL OFL 1.1');
     expect(page.textContent).toContain('суспільне надбання');
   });

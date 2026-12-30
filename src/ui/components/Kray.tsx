@@ -255,7 +255,6 @@ function Summary() {
     <div className={styles.summary}>
       {group(t('kray.move.resets'), 'resets', RESETS)}
       {group(t('kray.move.stays'), 'stays', STAYS)}
-      {/* `desc`, not `meta`: the window's panel (wood 1) fails AA for `meta` (ui.md). */}
       {CREDITED.length > 0 && <p className={styles.desc}>{t('kray.move.creditedNote', { names: credited })}</p>}
     </div>
   );
@@ -332,7 +331,7 @@ function Resettle() {
             close();
           }}
         >
-          {/* The gain on a parchment inset, as the return window's account (art-director A6). */}
+          {/* The gain on a page of its own, as the return window's account (art-director A6). */}
           <div className={styles.inset}>
             <p className={styles.gainBig}>{t('kray.confirm.regalia', { count: v.regalia })}</p>
             {chest !== '' && <p>{chest}</p>}

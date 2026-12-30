@@ -3,8 +3,8 @@
 // lazy slot beside it (`AdPlaces`, AdButton.tsx). A clock set back earns nothing and the window says why. Raids (M3-12, §0.1 П8) get one line, not a
 // window of their own: how many squads are back with their regions — their chests wait on «Січ» — and, if some are
 // still on the road, how many and when the first comes home (`raidSlotsView`; the report itself has no raids).
-// UI-13 (ADR 014): a document window — the account on `parchment` in the oak frame; under it «Що далі»
-// (`returnNextView`): «До Січі» while a squad waits with its chest (a wood lead: it claims and opens the sheet on «Січ»)
+// UI-13: a document window — the account on a page (`doc`); under it «Що далі»
+// (`returnNextView`): «До Січі» while a squad waits with its chest (a lead: it claims and opens the sheet on «Січ»)
 // and the offline limit as a plain fact.
 import { memo, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { RegionId } from '../../content/raids.ts';
@@ -19,7 +19,7 @@ import { useAct, useGame } from '../hooks/useGame.ts';
 import { useText, type Text } from '../hooks/useText.ts';
 import { regionName } from '../raidText.ts';
 import { useFlightOrigin } from './CoinFlight.tsx';
-import { FrameArt } from './FrameArt.tsx';
+import { Surface } from './Surface.tsx';
 import { SectionHeading } from './Rushnyk.tsx';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
 import styles from './ReturnModal.module.css';
@@ -191,7 +191,7 @@ export const ReturnModal = memo(function ReturnModal({ onSich }: { readonly onSi
         <WindowArt />
         <WindowTitle id={titleId}>{t('return.title')}</WindowTitle>
         <div className={styles.doc}>
-          <FrameArt id="parchment" />
+          <Surface kind="doc" />
           <div id={bodyId} className={[styles.body, styles.scroll].join(' ')}>
             {report.reason === 'clockBack' ? (
               <p>{t('return.clockBack')}</p>

@@ -1,7 +1,7 @@
 // A confirmation window of the settings page (UI-12, SPEC §9.5 / §10.5, Q13): the import's summary, the reset's two
 // steps; «Край»'s resettling (M5-15) with its summary. Opened by a press, so it focuses a control of its own — «Скасувати», first and never the dangerous one: Enter
 // or a stray tap on the focused button must not import or reset. The dangerous button stands last, a little apart
-// (art review: filled crimson on the final step, a softer wood one on a step that only leads on). Rendered out of the
+// (art review: filled crimson on the final step, a softer one on a step that only leads on). Rendered out of the
 // sheet into GameUi's window host (ui/pageWindow.ts: the HUD and the sheet go inert, the focus returns to the opener
 // when the last one closes — so it focuses «Скасувати» only once GameUi shows it and has noted the opener); Esc and
 // «Назад» cancel it — swallowed while its action runs, so a press then closes neither the window nor the page under it;

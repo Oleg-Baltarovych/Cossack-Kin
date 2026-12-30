@@ -15,30 +15,13 @@
 .water,
 .next {
   margin: 0;
-  padding: 0 calc(6 * var(--px)) calc(3 * var(--px));
+  padding: 0 0 calc(6 * var(--px));
   color: var(--ui-desc);
-}
-
-/* The cards' own paddings outrank the squads' idle line at any text size (`.block ul >` over the large-text rule). A
-   closed net is one line with no button: the boards' own padding (an idle squad's card takes its button's height). */
-.block ul > .card[data-net='closed'] {
-  padding-block: calc(4 * var(--px));
-}
-
-/* A full net's two short lines beside «Витягти»: 3 px off the board's edges. */
-.block ul > .card[data-net='ready'] {
-  padding-block: calc(3 * var(--px));
-}
-
-/* A full net: an ochre rim on the left, as a returned squad's (not by colour alone: «Сіть повна»). */
-.card[data-net='ready']::after {
-  box-shadow: inset calc(2 * var(--px)) 0 0 var(--ui-heading);
 }
 
 /* A free net's choice: its тоні under the card's line, across the card. */
 .block ul > .card[data-choosing] {
   flex-wrap: wrap;
-  padding-bottom: calc(4 * var(--px));
 }
 
 .choice {
@@ -77,20 +60,21 @@
   color: var(--ui-desc);
 }
 
-/* «Поставити» and «Витягти» (the gold rule for several buys, ui.md): a compact raised wood control in a 1-px gold
-   rim with light words; off — flat, the reason on its left. */
+/* «Поставити» and «Витягти» (the gold rule for several buys, ui.md): a compact control in a gold rim; off — flat, the reason on its left. */
 .set {
   min-width: calc(88 * var(--px));
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(6 * var(--px));
   font: inherit;
-  font-variant-ligatures: inherit;
-  word-spacing: inherit;
-  color: var(--ui-name);
-  background: var(--ui-control);
-  border: var(--px) solid var(--ui-buy);
-  box-shadow: var(--ui-raised);
+  color: var(--ui-buy-text);
+  background: var(--ui-buy);
+  border: none;
+  box-shadow:
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
   cursor: pointer;
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
 .set:active:not(:disabled) {
@@ -104,12 +88,11 @@
 .set:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
 
 .set:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }

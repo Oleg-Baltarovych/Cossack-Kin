@@ -31,7 +31,7 @@ import { useText, type Text } from '../hooks/useText.ts';
 import { lootText, raidWhere } from '../raidLines.ts';
 import { tierName } from '../raidText.ts';
 import { useOpenSources } from '../sources.ts';
-import { FrameArt } from './FrameArt.tsx';
+import { Surface } from './Surface.tsx';
 import { Icon } from './Icon.tsx';
 import skin from '../skin.module.css';
 import styles from './Raids.module.css';
@@ -140,7 +140,7 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
           )}
         </div>
         {onChoose && (
-          // Opening the map buys nothing yet: a raised wood control (ADR 014 — gold is «Вирушити» / «Забрати»).
+          // Opening the map buys nothing yet: a control (gold is «Вирушити» / «Забрати»).
           <button
             type="button"
             className={[styles.button, styles.second].join(' ')}
@@ -242,9 +242,7 @@ const Card = memo(function Card({ card, onChoose, onOwnPress, lit, current }: Ca
       aria-labelledby={titleId}
       aria-current={current ? 'true' : undefined}
     >
-      {/* One floor board per card, as the rows below (UI-10 art review); a squad that is back sits in a sunken `card`
-          so its button row reads as one box (UI-14 art review) — the same box, no height. */}
-      {v.kind === 'returned' ? <FrameArt id="card" key="card" /> : <FrameArt id="board" key="board" />}
+      <Surface kind="card" />
       {body}
     </li>
   );
@@ -269,7 +267,7 @@ function Hurry({ slot }: { readonly slot: number }) {
 }
 
 /**
- * A returned card's claim (M8-08): «Забрати» (gold) and «▶ ×2» (wood); with «Без реклами» one gold «Забрати ×2» in its
+ * A returned card's claim (M8-08): «Забрати» (gold) and «▶ ×2»; with «Без реклами» one gold «Забрати ×2» in its
  * place while the ×2 is at hand.
  */
 function Claim({

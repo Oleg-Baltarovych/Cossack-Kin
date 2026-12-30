@@ -1,11 +1,11 @@
-// The buy-amount chip (UI-10): one button in the sheet's head that steps ×1 → ×10 → ×25 → Макс; tests press it until it
-// shows the amount they want.
-import { fireEvent, getByRole } from '@testing-library/react';
+// The buy amount (ADR 029): a radio group, every amount in sight; tests press the one they want.
+import { fireEvent, getByRole, within } from '@testing-library/react';
 import { expect } from 'vitest';
 
-/** Presses the chip inside `box` until it shows `mode` («×10», «Макс», …); fails if four presses never get there. */
+/** Presses the amount `mode` («×10», «Макс», …) of the picker inside `box`. */
 export function pickMode(box: HTMLElement, mode: string): void {
-  const chip = getByRole(box, 'button', { name: /^(Скільки купувати|How many to buy): / });
-  for (let i = 0; i < 4 && chip.textContent !== mode; i += 1) fireEvent.click(chip);
-  expect(chip.textContent).toBe(mode);
+  const picker = getByRole(box, 'radiogroup', { name: /^(Скільки купувати|How many to buy)$/ });
+  const radio = within(picker).getByRole('radio', { name: mode });
+  fireEvent.click(radio);
+  expect(radio.getAttribute('aria-checked')).toBe('true');
 }

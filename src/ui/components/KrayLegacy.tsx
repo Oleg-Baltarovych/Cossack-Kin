@@ -2,7 +2,7 @@
 // lazy chunk. The tree: four nodes, no prerequisites, all shown — each a card as a culture node's (UI-14): its rank,
 // its effect «зараз → після» with the absolute number, the flavour line and a compact «Вивчити» for regalia on the
 // right, the reason it is off on its left. Not solid gold (M5-16 review): several nodes can be bought at once, so an
-// affordable one is a wood control in a gold rim — solid gold stays for the one claim of a view. «Господар» carries its
+// affordable one is a control in a gold rim — solid gold stays for the one claim of a view. «Господар» carries its
 // switch (`settings.autoBuy`, Q5) once learned. The lands: each bloomed land of the kin, their share of the income, and
 // the glory tribute «≈ N слави», «стеля через …» under it, «Забрати» beside it (one for the pool of all the lands, Q7);
 // with no land the land card says what one is (Kray.tsx); «Подивитися» (Q8, M5-19) opens a land's view. Every number is a core view's
@@ -249,7 +249,7 @@ function LandRow({ index }: { readonly index: number }) {
   const r = useGame(select, sameLand);
   if (r === null) return null;
   const name = t('kray.land.heading', { name: t(r.nameKey), n: r.number });
-  // «Подивитися» (Q8, M5-19): the land's world as it stood at its Bloom — a lead, so a raised wood control, not gold.
+  // «Подивитися» (Q8, M5-19): the land's world as it stood at its Bloom — a lead, so a control, not gold.
   return (
     <li className={styles.landRow} data-land={r.id}>
       <span className={culture.name}>{name}</span>

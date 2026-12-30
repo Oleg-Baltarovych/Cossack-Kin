@@ -101,7 +101,7 @@ describe('clouds and the HUD (M2-29 framing review)', () => {
     { w: 412, h: 915, dpr: 3.5, hud: 0.117 },
   ] as const;
 
-  it('every cloud stands wholly below the HUD edge at the default framing (none hidden under it, none sliced)', () => {
+  it('at least half of every cloud shows below the HUD’s floating plates at the default framing (ADR 029)', () => {
     for (const p of PHONES) {
       const viewH = worldTargetSize(computeViewport(p.w, p.h, p.dpr)).height;
       const hud = Math.ceil(viewH * p.hud);
@@ -111,9 +111,9 @@ describe('clouds and the HUD (M2-29 framing review)', () => {
         const top = base - Math.ceil(ABOVE * scaleY);
         const bottom = base + Math.ceil(BELOW * scaleY);
         expect(
-          top >= hud,
+          (bottom - Math.max(top, hud)) / (bottom - top),
           `${c.variant} on ${String(p.w)}: rows ${String(top)}–${String(bottom)}, HUD ${String(hud)}`,
-        ).toBe(true);
+        ).toBeGreaterThanOrEqual(0.5);
       }
     }
   });

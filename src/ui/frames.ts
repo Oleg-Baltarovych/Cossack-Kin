@@ -1,8 +1,8 @@
-// The `ui-frame` nine-slices (ADR 014, plan UI-06): the one table the generator (assets-src/gen/ui-frame) draws and the
-// DOM reads; each piece is its own PNG `atlases/ui-frame-<id>.png`. Pure (the generator imports it in Node). Seam rules
+// The `ui-frame` nine-slice (plan UI-06; since ADR 029 the рушник alone): the one table the generator
+// (assets-src/gen/ui-frame) draws and the DOM reads; each piece is its own PNG `atlases/ui-frame-<id>.png`. Pure (the generator imports it in Node). Seam rules
 // of the art: .claude/rules/art.md; how the DOM draws a piece: components/FrameArt.tsx, .claude/rules/ui.md.
 
-export const FRAME_IDS = ['frame', 'panel', 'card', 'control', 'plaque', 'rushnyk', 'parchment', 'board'] as const;
+export const FRAME_IDS = ['rushnyk'] as const;
 export type FrameId = (typeof FRAME_IDS)[number];
 
 /** `border-image-repeat` per axis. */
@@ -21,36 +21,13 @@ export interface FrameSpec {
 }
 
 /**
- * - `frame`: an oak border (no middle) with a 2-px bevel lit from the top-left and a «зубці» lip along the bottom edge —
- *   over a `panel` (HUD, the sheet's top, a window's border); never on a box under ~24 logical px wide (use `plaque`);
- * - `panel`: wood 1 planks with sparse vertical grain, one step of contrast (boards, a window's body, the tab bar);
- * - `card`: sunken grained wood 0; `control`: raised wood 2 (pressed = a CSS shift); `plaque`: a grained heading board
- *   with 2×2 nail heads and a plank seam per tile;
- * - `rushnyk`: the 6-px cross-stitch strip (crimson on linen) with end caps — only in ADR 014's three places; its width
- *   is `rushnykWidth(n)` (caps + whole 12-px tiles), or the ends cut a lozenge;
- * - `parchment`: document windows (direction B, the raid map's recipe), worn in its 8-px corners;
- * - `board` (UI-10 art reviews): one horizontal floor board per list row — its caps only (no `fill`): a wood 2
- *   highlight on top, an ink 1 then ink 0 seam at the bottom (every joint reads dark, then lit). Its grain is the
- *   `BOARD_GRAIN` tile under the caps — a CSS background anchored at the top-left, so no box length can put it half an
- *   image px off (a repeated nine-slice axis is centred: every row would need an even height).
+ * `rushnyk`: the 6-px cross-stitch strip (crimson on linen) with end caps — only in ADR 029's places; a short strip's
+ * width is `rushnykWidth(n)` (caps + whole 12-px tiles), or the ends cut a lozenge. Every other box is drawn by CSS
+ * (components/Surface.tsx).
  */
 export const FRAME_SPECS: Readonly<Record<FrameId, FrameSpec>> = {
-  frame: { w: 18, h: 12, slice: [3, 4, 5, 4], repeat: ['repeat', 'stretch'], fill: false },
-  panel: { w: 32, h: 8, slice: [1, 2, 1, 2], repeat: ['repeat', 'stretch'], fill: true },
-  card: { w: 36, h: 8, slice: [2, 3, 2, 3], repeat: ['repeat', 'stretch'], fill: true },
-  control: { w: 10, h: 10, slice: [3, 3, 3, 3], repeat: ['stretch', 'stretch'], fill: true },
-  plaque: { w: 40, h: 12, slice: [4, 5, 4, 5], repeat: ['repeat', 'stretch'], fill: true },
   rushnyk: { w: 24, h: 6, slice: [0, 6, 0, 6], repeat: ['repeat', 'repeat'], fill: true },
-  parchment: { w: 24, h: 24, slice: [8, 8, 8, 8], repeat: ['stretch', 'stretch'], fill: true },
-  board: { w: 4, h: 14, slice: [7, 0, 6, 0], repeat: ['stretch', 'stretch'], fill: false },
 };
-
-/**
- * The board's grain tile (`ui-grain-board.png`, a standalone image of its own generator): broken wood 1 streaks on
- * wood 0, one every 4–5 px, each streak's dashes shifted along so they never stack into columns. Laid under the
- * board's caps from `top` image px down (the first streak 5 px under the top highlight).
- */
-export const BOARD_GRAIN = { atlas: 'ui-grain-board', w: 48, h: 18, top: 7 } as const;
 
 /** The рушник's repeated tile, image px (two lozenges). */
 export const RUSHNYK_TILE = 12;
@@ -122,16 +99,4 @@ export function applyFrames(root: StyleTarget, dir: string): void {
     root.style.setProperty(`--frame-${id}`, frameBorderImage(id, dir));
     root.style.setProperty(`--frame-${id}-border`, frameBorderWidth(id));
   }
-  root.style.setProperty('--frame-board-grain', `url("${dir}${BOARD_GRAIN.atlas}.png")`);
-  root.style.setProperty('--frame-board-grain-top', px(BOARD_GRAIN.top));
-}
-
-/**
- * The translate (css px) that paints a decoration layer laid out at `pos` css px (its host's padding-box edge) where
- * the host's own box lands, `round(pos · dpr)` device px. Chromium paints a transformed layer from its layout position
- * rounded to a whole css px (UI-06 spike: an odd css px is half a device px off at 412@3.5), so the correction starts
- * there. Measured on Chromium (emulated DSF) only: re-check on Android WebView (M9) and WKWebView (M8).
- */
-export function frameSnap(pos: number, dpr: number): number {
-  return Math.round(pos * dpr) / dpr - Math.round(pos);
 }

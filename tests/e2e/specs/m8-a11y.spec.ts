@@ -30,26 +30,27 @@ async function expectNamedButtons(root: Locator): Promise<string[]> {
 }
 
 /** What `target` wears when keyboard-focused (a key press first: script focus after a tap is not `:focus-visible`). */
-async function ring(page: Page, target: Locator) {
+async function ring(page: Page, target: Locator, role: string) {
   await page.keyboard.press('Shift');
   await target.focus();
-  return target.evaluate((e) => {
+  return target.evaluate((e, r) => {
     const css = getComputedStyle(e);
     const probe = document.createElement('span');
-    probe.style.color = 'var(--ui-focus)';
+    probe.style.color = `var(--ui-${r})`;
     document.body.append(probe);
     const focus = getComputedStyle(probe).color;
     probe.remove();
     const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
     return { style: css.outlineStyle, width: parseFloat(css.outlineWidth), colour: css.outlineColor, focus, px };
-  });
+  }, role);
 }
 
-async function expectRing(page: Page, what: string, target: Locator): Promise<void> {
-  const r = await ring(page, target);
+/** The keyboard ring in `role`'s colour: `focus`, or a filled button's own words (its ring is drawn inside it). */
+async function expectRing(page: Page, what: string, target: Locator, role = 'focus'): Promise<void> {
+  const r = await ring(page, target, role);
   expect(r.style, `${what}: outline style`).toBe('solid');
   expect(r.width, `${what}: outline width`).toBeGreaterThanOrEqual(2 * r.px - 0.01);
-  expect(r.colour, `${what}: outline colour = --ui-focus`).toBe(r.focus);
+  expect(r.colour, `${what}: outline colour = --ui-${role}`).toBe(r.focus);
 }
 
 /** Marks the element so a later check knows it is the same node (a live region must not be re-created). */
@@ -110,13 +111,13 @@ test.describe('M8-18 a11y: calendar', () => {
   test('the new controls wear the keyboard ring: claim, «▶», the shop’s buy, a reroll', async ({ page }) => {
     await gotoReady(page, memory('daily', 'ready', 'ok'));
     const cal = await openMorePage(page, 'Ще', 'Календар');
-    await expectRing(page, 'calendar claim', cal.getByRole('button', { name: /^Забрати нагороду дня/u }));
-    await expectRing(page, 'calendar ▶', cal.locator('[data-ad="calendarDouble"]'));
+    await expectRing(page, 'calendar claim', cal.getByRole('button', { name: /^Забрати нагороду дня/u }), 'buy-text');
+    await expectRing(page, 'calendar ▶', cal.locator('[data-ad="calendarDouble"]'), 'name');
     await page.getByRole('button', { name: /^Назад до меню/u }).click();
     const shop = await openMorePage(page, 'Ще', 'Крамниця');
-    await expectRing(page, 'gift ▶', shop.locator('[data-ad="gift"]'));
+    await expectRing(page, 'gift ▶', shop.locator('[data-ad="gift"]'), 'name');
     await expect(shop.locator('[data-product]').first()).toBeVisible();
-    await expectRing(page, 'buy', shop.locator('[data-product] [data-buy]').first());
+    await expectRing(page, 'buy', shop.locator('[data-product] [data-buy]').first(), 'buy-text');
   });
 
   test('a claim is said in a live region that was already mounted', async ({ page }) => {
@@ -190,7 +191,7 @@ test.describe('M8-18 a11y: return window', () => {
     }
     expect([...seen].some((n) => n === '×2: реклама, подвоїти дохід за час відсутності')).toBe(true);
     expect([...seen].some((n) => n === 'Забрати')).toBe(true);
-    await expectRing(page, 'return ▶', dialog.locator('[data-ad="return"]'));
+    await expectRing(page, 'return ▶', dialog.locator('[data-ad="return"]'), 'name');
   });
 
   test('«Без реклами»: the one claim says ×2 in its name, no «▶» remains', async ({ page }) => {

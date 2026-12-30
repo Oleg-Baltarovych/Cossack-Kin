@@ -69,29 +69,25 @@ describe('building rows (M1-17)', () => {
     expect(screen.getAllByRole<HTMLButtonElement>('button').map((b) => b.disabled)).toEqual([false, false]);
   });
 
-  it('the nearest row follows the ticks only in its «Бракує N» words; a farther row out of reach stays put (UI-10)', () => {
-    // Both rows out of reach for the whole run; only `nearest` mounts the live shortage. The row views carry `gain` and
-    // `milestoneLeft` (a fresh nested object in a view would re-render the farther row on every tick too).
+  it('a row out of reach stays put while the wait on its button follows the ticks (ADR 029)', () => {
     const store = createStore(makeState({ ducats: 0, field: 20 }));
-    const commits = { near: 0, far: 0 };
-    mount(
-      store,
-      <>
-        <Profiler id="near" onRender={() => (commits.near += 1)}>
-          <FarmRow id="garden" mode={1} nearest />
-        </Profiler>
-        <Profiler id="far" onRender={() => (commits.far += 1)}>
-          <FarmRow id="fair" mode={1} />
-        </Profiler>
-      </>,
-    );
-    const mounted = { ...commits };
+    let commits = 0;
+    const { container } = mount(store, <FarmRow id="garden" mode={1} />);
+    const row = container.querySelector('li');
+    const seen = new MutationObserver(() => undefined);
+    if (row) seen.observe(row, { subtree: true, childList: true, characterData: true });
+    const wait = screen.getByRole<HTMLButtonElement>('button').lastElementChild;
     act(() => {
       for (let i = 1; i <= 50; i += 1) store.tick(T0 + i * 100);
     });
-    expect(commits.far).toBe(mounted.far);
-    expect(commits.near).toBeGreaterThan(mounted.near);
-    expect(screen.getAllByRole<HTMLButtonElement>('button').every((b) => b.disabled)).toBe(true);
+    // Only the wait's own words may change.
+    for (const r of seen.takeRecords()) {
+      commits += 1;
+      expect(wait?.contains(r.target)).toBe(true);
+    }
+    seen.disconnect();
+    expect(commits).toBeLessThan(50);
+    expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true);
   });
 
   it('ShortBy falls back to the plain reason once the price is in reach', () => {

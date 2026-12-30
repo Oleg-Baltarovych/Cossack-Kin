@@ -13,6 +13,7 @@ import { DailyWeekly } from './Daily.tsx';
 // «Ще › Календар» lives in this chunk (Panel loads both pages through one import).
 export { CalendarPage } from './Daily.tsx';
 import { ClaimNews, QuestLine, useClaimNews } from './QuestStrip.tsx';
+import { Surface } from './Surface.tsx';
 import styles from './QuestStrip.module.css';
 
 export interface QuestsPageProps {
@@ -35,6 +36,7 @@ export function QuestsPage({ onGo }: QuestsPageProps) {
         <ul className={styles.list}>
           {chainDone ? (
             <li className={[styles.line, styles.done].join(' ')} data-quest="chain" data-done="">
+              <Surface kind="card" />
               {text.t('ui.quest.chainDone')}
             </li>
           ) : (

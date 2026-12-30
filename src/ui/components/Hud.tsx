@@ -1,8 +1,7 @@
-// The top HUD (SPEC §6.1 «Оболонка M4.5», plan UI-08): two rows on an oak `frame` over a plank `panel` (ADR 014), the
-// рушник at the middle of its lower edge. Row 1: ducats and glory, each with its income chip (→ sources, M4-14), and
-// the gear (→ «Ще» › Налаштування). Row 2: kharch with the cossacks it feeds, the wind (an icon only, centred over the
-// рушник), defence and the army's power — buttons too (UI-09): kharch and defence open a short explanation, the power
-// its sources. Each row clips its controls' tap boxes to its band (row 1 down to the middle of the gap, row 2 below
+// The top HUD (SPEC §6.1, ADR 029): small plates that float over the sky, no board behind them. Row 1: ducats and glory,
+// each with its income (→ sources, M4-14), and the gear (→ «Ще» › Налаштування). Row 2: kharch with the cossacks it
+// feeds, the wind (an icon only), defence and the army's power — buttons too (UI-09): kharch and defence open a short
+// explanation, the power its sources. Each row clips its controls' tap boxes to its band (row 1 down to the middle of the gap, row 2 below
 // it), so no two tap boxes meet. Its height is fixed — 96 logical px under the safe area, the M4 HUD's at normal text (Q18:
 // `FRAMING.windowTop` and the world's framing stay; at larger text at least 96, taller only when its content needs it,
 // UI-15) — and it is the shared token `--hud-h` on the root (plan M2-13):
@@ -15,10 +14,9 @@ import { sameView, useGame } from '../hooks/useGame.ts';
 import { useCounter } from '../hooks/useCounter.ts';
 import { useText } from '../hooks/useText.ts';
 import { useOpenExplain, useOpenSources, type SourceField } from '../sources.ts';
-import { FrameArt } from './FrameArt.tsx';
 import type { StartIconId } from '../icons.ts';
 import { Icon } from './Icon.tsx';
-import { Rushnyk } from './Rushnyk.tsx';
+import { Surface } from './Surface.tsx';
 import styles from './Hud.module.css';
 
 /** The screen-reader twin: re-renders only when its formatted text changes (not on every tick of the amount). */
@@ -55,7 +53,7 @@ function Amount({
 const MARK = '\u{E000}';
 
 /**
- * The income line: a raised chip that opens its sources (M4-14); its tap box is the whole currency block. On screen the
+ * The income line: a number that opens its sources (M4-14); its tap box is the whole currency plate. On screen the
  * compact rate (Q16) and its unit «/с» — never dropped (without it the rate reads as a total, UI-15 review). Its text
  * is one plain span «+43,2млн/с» (one glyph run: the pixels of every HUD shot, and what a locator or a reading cursor
  * finds). While row 1 is too short for both chips (`data-wrap`, `hudFit.ts`), that span steps aside (hidden, still
@@ -86,8 +84,7 @@ function Rate({ field, what, rate }: { readonly field: SourceField; readonly wha
 type IconName = StartIconId;
 
 /**
- * A row-2 stat that opens its window (UI-09 + review): one button per stat — each number a raised face, its icon beside
- * it (never inside the face). Its tap box is its whole slot of the row, up to the middle of the gap above and down to
+ * A row-2 stat that opens its window (UI-09 + review): one plate and button per stat, each number by its icon. Its tap box is its whole slot of the row, up to the middle of the gap above and down to
  * the HUD's lower edge (row 2 clips it). Its name is the words with the full values and what the tap opens.
  */
 function HudButton({
@@ -96,7 +93,7 @@ function HudButton({
   chip,
   onOpen,
 }: {
-  /** `short`: a shortage the player must act on — crimson on a sunken wood-0 face beside its icon (ADR 014). */
+  /** `short`: a shortage the player must act on — crimson beside its icon. */
   readonly parts: readonly { readonly icon: IconName; readonly shown: string; readonly short?: boolean }[];
   readonly name: string;
   readonly chip: string;
@@ -105,8 +102,9 @@ function HudButton({
   return (
     <li className={styles.stat}>
       <button type="button" className={styles.statButton} data-chip={chip} onClick={onOpen}>
+        <Surface kind="plate" />
         {parts.map((p) => (
-          <span key={p.icon} className={styles.part}>
+          <span key={p.icon} className={styles.part} data-part="">
             <Icon id={p.icon} />
             <span className={styles.face} aria-hidden="true" data-short={p.short ? '' : undefined}>
               {p.shown}
@@ -161,13 +159,9 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
   const power = Math.floor(v.power);
   return (
     <header ref={ref} className={styles.hud}>
-      {/* The planks stop above the frame's teeth: the gaps between them show the sky. */}
-      <span className={styles.board} aria-hidden="true">
-        <FrameArt id="panel" />
-      </span>
-      <FrameArt id="frame" />
       <div className={styles.row1}>
         <p className={styles.currency}>
+          <Surface kind="plate" />
           <Icon id="ducat" />
           <span className={styles.figures}>
             <Amount
@@ -180,6 +174,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           </span>
         </p>
         <p className={styles.currency}>
+          <Surface kind="plate" />
           <Icon id="glory" />
           <span className={styles.figures}>
             <Amount
@@ -192,7 +187,7 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           </span>
         </p>
         <button type="button" className={styles.gear} aria-label={t('ui.hud.gear')} onClick={onSettings}>
-          <FrameArt id="control" />
+          <Surface kind="plate" />
           <Icon id="gear" />
         </button>
       </div>
@@ -225,9 +220,10 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
             }}
           />
         </ul>
-        {/* The wind: its icon only, over the рушник (Q19); the word is for screen readers. None in a land without wind. */}
+        {/* The wind: its icon only (Q19); the word is for screen readers. None in a land without wind. */}
         {v.wind !== null && (
           <p className={styles.wind}>
+            <Surface kind="plate" />
             <Icon id={`wind-${v.wind}`} />
             <span className={styles.exact}>{t('ui.hud.wind', { wind: t(`wind.${v.wind}`) })}</span>
           </p>
@@ -251,7 +247,6 @@ export const Hud = memo(function Hud({ onSettings }: { readonly onSettings?: () 
           />
         </ul>
       </div>
-      <Rushnyk place="hud" className={styles.rushnyk} fringe={styles.fringe} />
     </header>
   );
 });

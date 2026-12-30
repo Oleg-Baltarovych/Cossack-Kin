@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { Action } from '../../../src/core/actions.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
-import { MODE_CHIP, pickMode } from '../helpers/mode.ts';
+import { modePicker, pickMode } from '../helpers/mode.ts';
 import { openMorePage } from '../helpers/more.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady } from '../helpers/world.ts';
@@ -107,7 +107,7 @@ const hudProblems = (page: Page) =>
     const parts: { name: string; r: DOMRect }[] = [];
     for (const side of header.querySelectorAll('ul')) {
       const s = rect(side);
-      for (const p of side.querySelectorAll(':scope > li > button > span:not(:last-child)')) {
+      for (const p of side.querySelectorAll('[data-part]')) {
         const r = rect(p);
         const name = p.textContent;
         if (r.left < s.left - 0.5 || r.right > s.right + 0.5) out.push(`${name} out of its half`);
@@ -139,7 +139,7 @@ const hudProblems = (page: Page) =>
       if (p.b.closest('ul[data-stack]') && p.box.height < 24 - 0.5)
         out.push(`${p.name}: stacked box ${p.box.height.toFixed(1)} px tall`);
       // A row-2 box covers the icons and numbers of its control.
-      for (const e of p.b.closest('ul') ? p.b.querySelectorAll(':scope > span:not(:last-child)') : []) {
+      for (const e of p.b.closest('ul') ? p.b.querySelectorAll('[data-part]') : []) {
         const r = rect(e);
         if (
           r.left < p.box.left - 0.5 ||
@@ -199,7 +199,7 @@ const worstHud = (page: Page, rows: 1 | 2 | 'both') =>
       }
     if (r === 1) return;
     const faces = (chip: string) => [
-      ...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > span:not(:last-child) > span:last-child`),
+      ...header.querySelectorAll<HTMLElement>(`[data-chip="${chip}"] > [data-part] > span:last-child`),
     ];
     const [kharch, cossacks] = faces('kharch');
     if (!kharch || !cossacks) throw new Error('no kharch faces');
@@ -292,12 +292,15 @@ test.describe('UI-15 larger text: nothing cut', () => {
         // Normal text holds the real numbers on one line per half on every phone.
         if (text === 'normal') expect(real.stacked, 'real numbers stack at normal text').toEqual([false, false]);
         for (const row of [1, 2] as const) {
-          // One worst row alone keeps the HUD at 96: row 1's rates on a host whose row 2 holds one line (`mid`).
+          // One worst row alone keeps the HUD at 96 at normal text: row 1's rates on a host whose row 2 holds one line (`mid`).
           await open(page, row === 1 ? 'mid' : 'showcase', lang, text);
           await worstHud(page, row);
           await expect.poll(async () => (await hudProblems(page)).out, `worst row ${String(row)}`).toEqual([]);
           const worst = await hudProblems(page);
-          expect(Math.abs(worst.height - 96), `HUD ${worst.height.toFixed(2)} logical px`).toBeLessThan(0.05);
+          // Larger text may grow it: a wrapped «/с» is a third line in row 1.
+          if (text === 'normal')
+            expect(Math.abs(worst.height - 96), `HUD ${worst.height.toFixed(2)} logical px`).toBeLessThan(0.05);
+          else expect(worst.height, 'HUD at least 96').toBeGreaterThan(96 - 0.05);
           // The narrowest phone at larger text: neither half holds the worst numbers on one line.
           if (row === 2 && text === 'large' && testInfo.project.name.startsWith('360'))
             expect(worst.stacked, 'worst row 2 at 360 large').toEqual([true, true]);
@@ -329,8 +332,8 @@ test.describe('UI-15 larger text: nothing cut', () => {
             expect(await listCuts(page), `${name} ${mode}`).toEqual([]);
           }
         }
-        const chip = page.getByRole('button', { name: MODE_CHIP });
-        expect(await chip.evaluate((e) => e.scrollWidth <= e.clientWidth + 0.5)).toBe(true);
+        for (const radio of await modePicker(page).getByRole('radio').all())
+          expect(await radio.evaluate((e) => e.scrollWidth <= e.clientWidth + 0.5)).toBe(true);
         await page.getByRole('tab', { name: T[lang].culture }).click();
         await expect(page.locator('[data-culture]')).toBeVisible();
         await still(page);
@@ -356,17 +359,14 @@ test.describe('UI-15 larger text: nothing cut', () => {
         const strip = page.getByRole('region', { name: T[lang].tasks });
         await expect(strip.getByRole('button', { name: T[lang].claim })).toBeVisible();
         expect(await questProblems(strip)).toEqual([]);
-        // «Забрати» and the chip: one height, bottoms in line, the chip's right edge on the price buttons' (UI-15).
-        const edges = await page.evaluate(() => {
+        // «Забрати» ends on the price buttons' right edge: one column of gold down the list.
+        const off = await page.evaluate(() => {
           const claim = document.querySelector('[data-claim]')?.getBoundingClientRect();
-          const chip = document.querySelector('[data-quest] [data-mode]')?.getBoundingClientRect();
           const buy = document.querySelector('[role="tabpanel"] li[data-building] button')?.getBoundingClientRect();
-          return claim && chip && buy
-            ? { dh: claim.height - chip.height, db: claim.bottom - chip.bottom, dr: chip.right - buy.right }
-            : null;
+          return claim && buy ? Math.abs(claim.right - buy.right) : null;
         });
-        expect(edges).not.toBeNull();
-        for (const [k, v] of Object.entries(edges ?? {})) expect(Math.abs(v), k).toBeLessThan(0.5);
+        expect(off).not.toBeNull();
+        expect(off ?? 1).toBeLessThan(0.5);
         const board = await openMorePage(page, T[lang].more, T[lang].tasks);
         await expect(board.locator('li[data-quest]')).toHaveCount(2);
         expect(await questProblems(board)).toEqual([]);
@@ -394,10 +394,10 @@ test.describe('UI-15 larger text: nothing cut', () => {
             if (bar && (r.left < bar.left - 0.5 || r.right > bar.right + 0.5))
               problems.push(`${label.textContent}: out`);
             if (r.left < -0.5 || r.right > innerWidth + 0.5) problems.push(`${label.textContent}: off screen`);
-            // At least 1 px between a label and the selected frame (3 px: crimson 2 + lit line 1).
+            // The chosen tab's tile keeps clear of its words.
             const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px'));
             const l = label.getBoundingClientRect();
-            if (Math.min(l.left - r.left, r.right - l.right) < 4 * px - 0.5)
+            if (Math.min(l.left - r.left, r.right - l.right) < 2 * px - 0.5)
               problems.push(`${label.textContent}: ${(l.left - r.left).toFixed(1)} px to the tab's edge`);
           }
           if (document.documentElement.scrollWidth > innerWidth) problems.push('page scrolls sideways');

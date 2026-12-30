@@ -1,5 +1,5 @@
-/* «Вісті дня» (plan M6-15): every window's frame and title; one part that scrolls — the parchment with the news, then the
-   two answers on the wood — over «Закрити». Laid out to NEWS.card: at 360 px the page holds 26 columns of text, an answer
+/* «Вісті дня» (plan M6-15): every window's frame and title; one part that scrolls — the page with the news, then the two
+   answers under it — over «Закрити». Laid out to NEWS.card: at 360 px the page holds 26 columns of text, an answer
    24, so an answer takes the whole width and its «▶» stands under it. No fixed heights: longer text scrolls the card. */
 .backdrop {
   composes: backdrop from './ReturnModal.module.css';
@@ -12,11 +12,11 @@
 .card {
   composes: body scroll from './ReturnModal.module.css';
   /* The focus frames of the answers stay whole inside the scroller; 1 px over the page, or at 412@3.5 the scroller's
-     edge (a whole css px) cuts half a device px off the parchment's. */
+     edge (a whole css px) cuts half a device px off the page's. */
   margin: calc(-1 * var(--px)) calc(-3 * var(--px)) 0;
   padding: var(--px) calc(3 * var(--px)) calc(3 * var(--px));
-  /* `contain` puts even a page that fits on its own layer: at 412@3.5 that one starts mid device px and the parchment
-     in it blends. Nothing behind the window scrolls, so there is nothing to contain. */
+  /* `contain` puts even a page that fits on its own layer: at 412@3.5 that one starts mid device px and the page's
+     edge blends. Nothing behind the window scrolls, so there is nothing to contain. */
   overscroll-behavior: auto;
 }
 
@@ -27,11 +27,11 @@
 .doc .headline {
   margin: 0;
   padding: 0;
-  color: var(--ui-parch-head);
+  color: var(--ui-doc-head);
 }
 
 .quiet {
-  color: var(--ui-parch-soft);
+  color: var(--ui-doc-soft);
 }
 
 .gains {
@@ -55,7 +55,7 @@
 /* Each «▶» belongs to the answer over it: 2 px inside a pair, a rule and 16 px between two. */
 .answer[data-paired] + .answer {
   padding-top: calc(9 * var(--px));
-  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
+  box-shadow: inset 0 var(--px) 0 var(--ui-rule);
 }
 
 .pick {
@@ -64,7 +64,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Second to its answer: narrower, at the right, sunken into the wood; what it gives in the gain colour. */
+/* Second to its answer: narrower, at the right; what it gives in the gain colour. */
 .double {
   composes: lead from './ReturnModal.module.css';
   justify-self: end;
@@ -72,7 +72,6 @@
   padding: calc(3 * var(--px)) calc(6 * var(--px));
   overflow-wrap: anywhere;
   background: var(--ui-card);
-  box-shadow: var(--ui-sunken);
 }
 
 /* Said inside a control: the words of the answer, then what it gives on a line of its own. */
@@ -121,7 +120,6 @@
 .dismiss:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
 }
 

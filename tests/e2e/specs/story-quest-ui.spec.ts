@@ -27,7 +27,7 @@ async function shot(page: Page, name: string): Promise<void> {
 
 /**
  * Layout problems of the quest strip (or the «Ще» board): a claim button not one tap target tall, a token cut in its
- * line, the one-line strip taller than a tap target + its padding (≈ 50 css px), and — at half height — the first
+ * line, the strip taller than one card (a tap target + the paddings, ≈ 66 css px), and — at half height — the first
  * building row not wholly in view under it.
  */
 const questProblems = (page: Page, board: 'strip' | 'more') =>
@@ -40,7 +40,7 @@ const questProblems = (page: Page, board: 'strip' | 'more') =>
     );
     if (!box) return ['no quest box'];
     // The title of a line is a button too (M3-15): at least one tap target; the claim buttons exactly one.
-    const go = (b: HTMLElement): boolean => b.matches('[data-quest] > button:first-child');
+    const go = (b: HTMLElement): boolean => b.matches('[data-quest] > button:not([data-claim])');
     const out = [...box.querySelectorAll<HTMLElement>('button')]
       .filter((b) =>
         go(b)
@@ -49,11 +49,13 @@ const questProblems = (page: Page, board: 'strip' | 'more') =>
       )
       .map((b) => `button ${b.textContent}: ${String(b.offsetHeight)} px`);
     // Tokens never wrap inside (white-space: nowrap): a wider box than its line is cut.
-    for (const e of box.querySelectorAll<HTMLElement>('[data-quest] > :first-child > span > span'))
-      if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
+    for (const e of box.querySelectorAll<HTMLElement>('[data-quest] span'))
+      if (e.closest('[data-icon]') || e.textContent.trim() === '' || getComputedStyle(e).position === 'absolute')
+        continue;
+      else if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
     if (which === 'strip') {
-      // One line: the tap target and 2 × 3 logical px of padding (+ the border); a two-line title fits inside.
-      const limit = tap + 7 * px + 1;
+      // One card: the tap target, the card's padding (2 × 6 logical px) and the strip's own (2 + 6).
+      const limit = tap + 20 * px + 2;
       if (box.offsetHeight > limit) out.push(`strip ${String(box.offsetHeight)} px > ${String(limit)}`);
       // The list's scroller (the strip stands in the sheet's head beside the buy-amount chip since UI-10).
       const scroll = box.closest('[role="tabpanel"]')?.querySelector<HTMLElement>('[data-scroll]');

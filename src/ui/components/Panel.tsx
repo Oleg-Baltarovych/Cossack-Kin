@@ -1,7 +1,7 @@
-// The bottom sheet (SPEC §6.1, plan M2-13): tabs Хутір / Січ / Культура (M4-12) / Край (UI-08: shown, not chosen
-// before M5) / Ще, icon over label on an oak beam, the buy amount (×1 / ×10 / ×25 / MAX, shared by every row) and the
-// list, in three states — collapsed (only the tab bar), half, full (up to the HUD). A drag on the bar snaps between them
-// (ui/sheet.ts), the handle pill on the bar's top edge («Шторка: …», UI-08) cycles them, Esc collapses. A tap on a building in the world
+// The bottom sheet (SPEC §6.1, plan M2-13, ADR 029): a grip under the рушник, the list, and at the foot of the screen
+// — in every state, under the thumb — the tabs Хутір / Січ / Культура (M4-12) / Край / Ще. Three states: collapsed (the
+// grip and the tabs), half, full (up to the HUD). A drag on the grip or the tabs snaps between them
+// (ui/sheet.ts), a tap on the grip («Шторка») cycles them, Esc collapses. A tap on a building in the world
 // (`reveal`) opens half with that building's row in view and lit; `onReveal` then lets the camera clear it. Choosing
 // «Хутір» or «Січ» also takes the camera to that zone (SPEC §6.1, M2-02) through `onZone`; the other way round, the tab
 // follows the camera where it settles (`zoneSource`) — without moving the camera again, moving focus, or leaving «Ще».
@@ -28,6 +28,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { SHEET } from '../../content/juice.ts';
@@ -37,12 +38,11 @@ import type { SichUnlock } from '../../content/sich.ts';
 import type { PlotBuilding } from '../../content/villages/khortytsia.layout.ts';
 import { sheetReducer, tabOfBuilding, type SheetAction, type SheetHeights, type SheetState } from '../sheet.ts';
 import type { ZoneId } from '../../content/villages/khortytsia.layout.ts';
-import { BUY_MODES } from '../../content/economy.ts';
 import type { GameState } from '../../core/state.ts';
 import type { BuyMode } from '../../core/economy.ts';
 import { landOf } from '../../content/lands.ts';
 import { tabMarks, type TabMarks } from '../../core/tab-selectors.ts';
-import { bestBuy, nearestShort } from '../../core/hint-selectors.ts';
+import { bestBuy } from '../../core/hint-selectors.ts';
 import { firstBuyTarget, questTarget, visibleSichIds, type QuestTarget } from '../../core/selectors.ts';
 import type { QuestKind } from '../../core/systems/quests.ts';
 import { isNetsVillage } from '../../core/systems/village-mechanics/nets.ts';
@@ -55,8 +55,10 @@ import { QuestStrip } from './QuestStrip.tsx';
 // The «Походи» block is a lazy chunk (M5-02); its sheet stays here, in the start CSS order (ui/raidChunks.ts).
 import './Raids.module.css';
 import type { MoreMenuProps, MorePage } from './MoreMenu.tsx';
-import { FarmRow, HireRow, ListFloor, SichRow } from './Rows.tsx';
-import { FrameArt } from './FrameArt.tsx';
+import { FarmRow, HireRow, SichRow } from './Rows.tsx';
+import { ModePicker } from './ModePicker.tsx';
+import { Rushnyk } from './Rushnyk.tsx';
+import { Surface } from './Surface.tsx';
 import { Icon } from './Icon.tsx';
 
 import type { CultureTabProps, OpenNode } from './Culture.tsx';
@@ -171,55 +173,6 @@ export interface Reveal {
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
-}
-
-/**
- * The buy amount (×1 / ×10 / ×25 / Макс, shared by every row) as one chip in the sheet's head (UI-10, audit M4: the
- * picker's own row went to the list): a raised control that shows the amount and steps to the next on a press — four
- * pips under it say that it cycles and where it stands, Макс is a brass inlay. Its name says what it sets and the
- * amount now, its description what the next press sets; a press is read out. The amount is the sheet's UI state: it
- * stays as chosen (no reset on a tab change or a purchase).
- */
-function ModeChip({ mode, onChange }: { mode: BuyMode; onChange: (m: BuyMode) => void }) {
-  const { t } = useText();
-  const nextId = useId();
-  const [said, setSaid] = useState<BuyMode | null>(null);
-  const shown = modeText(mode, t);
-  const next = BUY_MODES[(BUY_MODES.indexOf(mode) + 1) % BUY_MODES.length] ?? 1;
-  return (
-    <>
-      <button
-        type="button"
-        className={styles.modeChip}
-        data-mode={mode}
-        aria-label={t('ui.buy.chip', { mode: shown })}
-        aria-describedby={nextId}
-        onClick={() => {
-          onChange(next);
-          setSaid(next);
-        }}
-      >
-        <FrameArt id="control" />
-        <span className={styles.modeText}>{shown}</span>
-        <span className={styles.pips} aria-hidden="true">
-          {BUY_MODES.map((m) => (
-            <span key={m} className={styles.pip} data-on={m === mode || undefined} />
-          ))}
-        </span>
-      </button>
-      <span id={nextId} hidden>
-        {t('ui.buy.next', { mode: modeText(next, t) })}
-      </span>
-      <span className={styles.said} role="status">
-        {said !== null && t('ui.buy.said', { mode: modeText(said, t) })}
-      </span>
-    </>
-  );
-}
-
-/** An amount as the chip shows it. */
-function modeText(mode: BuyMode, t: Text['t']): string {
-  return mode === 'max' ? t('ui.buy.max') : t('ui.buy.times', { n: mode });
 }
 
 /**
@@ -392,9 +345,6 @@ interface Marks {
 
 function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const ids = useGame((s) => landOf(s.village.id).buildings.map((b) => b.id), sameIds);
-  // The nearest goal (M4-16a, Q8): core `nearestShort` — the first row, in display order, the ducats do not reach; only
-  // it says «Бракує N · час», the others are read out with their buttons.
-  const nearest = useGame((s) => nearestShort(s, mode, 'farm'));
   // «Найвигідніше» (UI-10, Q6/Q7): the balance bot's own pick for the picker's mode — one row, or none.
   const best = useGame((s) => bestBuy(s, mode));
   const fair = useGame((s) => landOf(s.village.id).fairBuilding);
@@ -406,7 +356,6 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
           id={id}
           fair={id === fair}
           mode={mode}
-          nearest={id === nearest}
           best={id === best}
           highlighted={id === marks.lit}
           current={id === marks.current}
@@ -418,26 +367,17 @@ function FarmList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
 
 function SichList({ mode, marks }: { mode: BuyMode; marks: Marks }) {
   const ids = useGame(visibleSichIds, sameIds);
-  // The nearest glory goal (UI-10, Q8): the first building the glory does not reach says by how much and when.
-  const nearest = useGame((s) => nearestShort(s, mode, 'sich'));
   return (
     <ul className={styles.list}>
       <HireRow mode={mode} highlighted={marks.lit === 'hire'} current={marks.current === 'hire'} />
       {ids.map((id) => (
-        <SichRow
-          key={id}
-          id={id}
-          mode={mode}
-          nearest={id === nearest}
-          highlighted={id === marks.lit}
-          current={id === marks.current}
-        />
+        <SichRow key={id} id={id} mode={mode} highlighted={id === marks.lit} current={id === marks.current} />
       ))}
     </ul>
   );
 }
 
-/** Layout numbers the sheet needs (css px): the box it lives in, its bar (tabs + border + safe area), the HUD. */
+/** Layout numbers the sheet needs (css px): the box it lives in, its bar (grip + tabs + safe area), the HUD. */
 interface Box {
   readonly h: number;
   readonly bottom: number;
@@ -513,6 +453,7 @@ export function Panel({
   const { t } = useText();
   const base = useId();
   const sectionRef = useRef<HTMLElement>(null);
+  const gripRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -555,16 +496,16 @@ export function Panel({
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const section = sectionRef.current;
+    const grip = gripRef.current;
     const bar = barRef.current;
     const parent = section?.parentElement;
-    if (!section || !bar || !parent) return undefined;
+    if (!section || !grip || !bar || !parent) return undefined;
     const measure = (): void => {
-      const pad = Number.parseFloat(getComputedStyle(section).paddingBottom);
       const top = parent.getBoundingClientRect().top;
       setBox({
         h: parent.clientHeight,
         bottom: top + parent.clientHeight,
-        bar: bar.offsetHeight + section.clientTop + (Number.isFinite(pad) ? pad : 0),
+        bar: grip.offsetHeight + bar.offsetHeight,
         hud: hudHeight(section),
       });
     };
@@ -572,6 +513,7 @@ export function Panel({
     if (typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(measure);
     observer.observe(parent);
+    observer.observe(grip);
     observer.observe(bar);
     return () => {
       observer.disconnect();
@@ -579,8 +521,8 @@ export function Panel({
   }, []);
   const heights = box ? heightsOf(box) : null;
 
-  // A drag on the bar (tabs + button): past the slop the sheet follows the finger; the release snaps (ui/sheet.ts).
-  // The press's moves and release are followed on the window: the finger leaves the 44-px bar at once, and capturing
+  // A drag on the grip or the tab bar: past the slop the sheet follows the finger; the release snaps (ui/sheet.ts).
+  // The press's moves and release are followed on the window: the finger leaves the bar at once, and capturing
   // the pointer on the bar would retarget the click of a plain tab press away from its tab.
   const [dragH, setDragH] = useState<number | null>(null);
   const swallowClick = useRef(false);
@@ -954,6 +896,15 @@ export function Panel({
   };
   const described = (id: Tab): string | undefined =>
     [lockOf[id] && `${base}-why-${id}`, dots[id] && `${base}-dot-${id}`].filter(Boolean).join(' ') || undefined;
+  const dragging = {
+    onPointerDown,
+    onClickCapture: (e: ReactMouseEvent<HTMLDivElement>): void => {
+      if (!swallowClick.current) return;
+      swallowClick.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
   return (
     <section
       ref={sectionRef}
@@ -980,27 +931,10 @@ export function Panel({
           {news.text}
         </p>
       )}
-      <div
-        ref={barRef}
-        className={styles.bar}
-        onPointerDown={onPointerDown}
-        onClickCapture={(e) => {
-          if (!swallowClick.current) return;
-          swallowClick.current = false;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-      >
-        {/* The bar is an oak beam (`frame` over `panel`, ADR 014); the frame's teeth hang over the list below it. */}
-        <span className={styles.board} aria-hidden="true">
-          <FrameArt id="panel" />
-        </span>
-        <span className={styles.beam} aria-hidden="true">
-          <FrameArt id="frame" />
-        </span>
-        {/* The handle (UI-08): a pill on the beam's top edge, its tap box over the world above; a tap walks the states
-            like the old ▼ (its description says what the next tap does), a drag moves the sheet as anywhere on the bar. First in
-            the DOM, as on screen (it stands above the tabs). */}
+      {/* The grip under the рушник: a tap walks the states (its description says what the next tap does), a drag moves the
+          sheet as one on the tabs does. First in the DOM, as on screen. */}
+      <div ref={gripRef} className={styles.grip} {...dragging}>
+        <Rushnyk place="sheet" />
         <button
           ref={toggleRef}
           type="button"
@@ -1014,6 +948,12 @@ export function Panel({
             dispatch({ type: 'toggle' });
           }}
         />
+        <span id={`${base}-handle-next`} hidden>
+          {t(`ui.sheet.${sheet}`)}
+        </span>
+      </div>
+      {/* The tabs: before their panel in the DOM, at the foot of the screen in the layout (`order`). */}
+      <div ref={barRef} className={styles.bar} {...dragging}>
         <div className={styles.tabs} role="tablist" aria-label={t('ui.tabs')} onKeyDown={onKeyDown}>
           {TABS.map((id) => (
             <button
@@ -1032,8 +972,8 @@ export function Panel({
               }}
             >
               <span className={styles.tabIcon}>
-                <Icon id={id === tab ? `tab-${id}` : `tab-${id}-dim`} />
-                {/* The lock stands outside the 16-px icon (ui.md). */}
+                <Icon id={`tab-${id}`} big />
+                {/* The lock stands outside the icon (ui.md). */}
                 {lockOf[id] !== null && (
                   <span className={styles.lock} data-lock="">
                     <Icon id="lock" />
@@ -1053,9 +993,6 @@ export function Panel({
             </span>
           );
         })}
-        <span id={`${base}-handle-next`} hidden>
-          {t(`ui.sheet.${sheet}`)}
-        </span>
         {TABS.map((id) => {
           const key = dots[id];
           return key === null ? null : (
@@ -1073,27 +1010,21 @@ export function Panel({
         hidden={collapsed}
         className={styles.body}
       >
-        {/* The sheet's head (UI-10): the quest strip, its line ending in the buy-amount chip — «Забрати» and the chip are
-            one action group that drops under the text whole (UI-15). On «Культура» the chip drives only the heroes: it
+        {/* A list's head: its name and the buy amount, always in sight. On «Культура» the amount drives only the heroes: it
             stands in their block (M4-13 review); «Край» buys nothing by it (M5-15). */}
-        {tab !== 'more' && (
+        {zoneOf(tab) !== null && (
           <div className={styles.head}>
-            <QuestStrip
-              onGo={onGo}
-              picker={zoneOf(tab) !== null ? <ModeChip mode={mode} onChange={setMode} /> : undefined}
-            />
+            <h2 className={styles.listTitle}>{t(`ui.tab.${tab}`)}</h2>
+            <ModePicker mode={mode} onChange={setMode} />
           </div>
         )}
-        {/* A «Ще» page's head (UI-11): «‹ Назад» to the menu, then the page's title on a plaque with the title band
-            (ADR 014: 2 px crimson, 1 px gold under it). The plaque spans the head (a full-width host: its repeated grain
-            stays on whole image px, frameFit); the button stands on it with a 2-px wood-0 gap on its right. */}
+        {/* A «Ще» page's head (UI-11): «‹ Назад» to the menu, then the page's title. */}
         {tab === 'more' && page !== null && (
           <div className={styles.pageHead}>
-            <FrameArt id="plaque" />
             <button type="button" className={styles.back} aria-label={t('ui.back.label')} onClick={backToMenu}>
-              <FrameArt id="control" />
+              <Surface kind="control" />
               <Icon id="back" />
-              <span className={styles.backText}>{t('ui.back')}</span>
+              <span>{t('ui.back')}</span>
             </button>
             <h2 className={styles.pageTitle}>{t(`ui.more.${page}`)}</h2>
           </div>
@@ -1106,12 +1037,12 @@ export function Panel({
             setGuide((g) => (g === 'shown' ? 'off' : g));
           }}
         >
-          {/* A list page: the rows, then floor boards over the rest of the sheet (UI-10 art review). */}
+          {/* The quest first: the next goal, then the list it leads into. */}
+          {tab !== 'more' && <QuestStrip onGo={onGo} />}
           {tab === 'farm' && (
             <div className={styles.listPage}>
               {nets && <LazySlot of={NETS_BLOCK} props={{ lit: netSlotOf(lit), current: netSlotOf(current) }} />}
               <FarmList mode={mode} marks={marks} />
-              <ListFloor />
             </div>
           )}
           {tab === 'sich' && (
@@ -1121,7 +1052,6 @@ export function Panel({
                 props={{ onChoose: onChooseRaid, lit: raidSlotOf(lit), current: raidSlotOf(current) }}
               />
               <SichList mode={mode} marks={marks} />
-              <ListFloor />
             </div>
           )}
           {tab === 'culture' && (
@@ -1129,7 +1059,7 @@ export function Panel({
               of={CULTURE_TAB}
               props={{
                 mode,
-                picker: <ModeChip mode={mode} onChange={setMode} />,
+                picker: <ModePicker mode={mode} onChange={setMode} />,
                 lit,
                 current,
                 openNode,
@@ -1142,17 +1072,12 @@ export function Panel({
             (page === null ? (
               <LazySlot of={MORE_MENU} props={{ onOpen: openPage, from }} />
             ) : (
-              // A page, then the lists' floor boards over whatever is left of the sheet (UI-17 art review: a short
-              // page — «Завдання» — ended on flat wood 0 next to planked lists). A long page (Settings) keeps its text
-              // on wood 0: planks under it would need a board layer per 54 px of scroll (FrameArt; a `--px` tiled
-              // grain seams at 412@3.5), and the floor then has no room left — nothing drawn.
               <div key={page} className={styles.listPage}>
                 {page === 'quests' ? (
                   <LazySlot of={QUESTS_PAGE} props={{ onGo }} />
                 ) : (
                   <LazySlot of={PAGE_CHUNKS[page]} props={NO_PROPS} />
                 )}
-                <ListFloor />
               </div>
             ))}
         </div>

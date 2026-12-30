@@ -1,6 +1,6 @@
-/* «Ще › Календар» and the daily/weekly sections of «Завдання» (plan M8-08; ADR 014): the quest lines' look
-   (QuestStrip.module.css) plus the calendar's 7 cells, the wood «▶» controls and the reason lines. Gold only on the one
-   claim of a view; «▶», «Інше», «Відкрити» are raised wood controls. Every state has its word, never colour
+/* «Ще › Календар» and the daily/weekly sections of «Завдання» (plan M8-08): the quest cards' look
+   (QuestStrip.module.css) plus the calendar's 7 cells, the «▶» controls and the reason lines. Gold only on the one
+   claim of a view; «▶», «Інше», «Відкрити» are controls. Every state has its word, never colour
    alone. */
 .page {
   display: grid;
@@ -18,7 +18,7 @@
 }
 
 .pad {
-  padding: 0 calc(6 * var(--px));
+  padding: 0 calc(8 * var(--px));
 }
 
 .quiet {
@@ -32,7 +32,7 @@
   grid-template-columns: repeat(auto-fill, minmax(calc(8ch + 10 * var(--px)), 1fr));
   gap: calc(4 * var(--px));
   margin: 0;
-  padding: 0 calc(6 * var(--px));
+  padding: 0 calc(8 * var(--px));
   list-style: none;
 }
 
@@ -53,12 +53,11 @@
   grid-column: 1 / -1;
 }
 
-/* Taken this cycle: sunken, «Взято». */
+/* Taken this cycle: «Взято». */
 .cell[data-cell='claimed'] {
   color: var(--ui-gain);
   background: var(--ui-card);
-  border-color: var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border-color: var(--ui-line);
 }
 
 /* The next to take: a 2-px gold rim (today's, or tomorrow's once today is taken) with its word. */
@@ -86,7 +85,7 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: calc(4 * var(--px));
-  padding: 0 calc(6 * var(--px));
+  padding: 0 calc(8 * var(--px));
 }
 
 .actions > button {
@@ -98,26 +97,30 @@
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(6 * var(--px));
   font: inherit;
-  word-spacing: inherit;
   color: var(--ui-buy-text);
   background: var(--ui-buy);
-  border: var(--px) solid var(--ui-edge);
+  border: none;
   box-shadow:
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
-    inset 0 var(--px) 0 var(--ui-buy-hi);
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
   cursor: pointer;
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
 .second {
   min-height: var(--tap, 44px);
   padding: calc(3 * var(--px)) calc(6 * var(--px));
   font: inherit;
-  word-spacing: inherit;
   color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 /* A control with an icon before its words («🥚 Інше · 20»): 3 px between, as the price buttons. */
@@ -142,15 +145,14 @@
 .second:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
 
 .claim:focus-visible,
 .second:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 /* A reason beside an off button (a limit, a countdown, «Реклама недоступна»): a whole line under the row. */
@@ -168,11 +170,13 @@
 
 .section {
   display: grid;
+  gap: calc(6 * var(--px));
+  padding-bottom: calc(10 * var(--px));
 }
 
-/* The section titles stand in the rows' inset (the quest lines pad 6 px), not on the sheet's edge. */
+/* The section titles stand in the rows' inset, not on the sheet's edge. */
 .section .heading {
-  padding-inline: calc(6 * var(--px));
+  padding-inline: calc(8 * var(--px));
 }
 
 .said {
@@ -197,5 +201,4 @@
 /* A section's quiet line under its heading («▶ — …», the weekly chest's rule): the quest lines' inset. */
 .section > .quiet {
   margin: 0;
-  padding-bottom: calc(3 * var(--px));
 }

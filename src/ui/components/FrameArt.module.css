@@ -13,46 +13,7 @@
   z-index: -1;
 }
 
-.frame {
-  border-image: var(--frame-frame);
-  border-width: var(--frame-frame-border);
-}
-
-.panel {
-  border-image: var(--frame-panel);
-  border-width: var(--frame-panel-border);
-}
-
-.card {
-  border-image: var(--frame-card);
-  border-width: var(--frame-card-border);
-}
-
-.control {
-  border-image: var(--frame-control);
-  border-width: var(--frame-control-border);
-}
-
-.plaque {
-  border-image: var(--frame-plaque);
-  border-width: var(--frame-plaque-border);
-}
-
 .rushnyk {
   border-image: var(--frame-rushnyk);
   border-width: var(--frame-rushnyk-border);
-}
-
-.parchment {
-  border-image: var(--frame-parchment);
-  border-width: var(--frame-parchment-border);
-}
-
-/* The board's grain: a tile anchored at the layer's top-left (1 css px = 1 image px here), under the caps. */
-.board {
-  border-image: var(--frame-board);
-  border-width: var(--frame-board-border);
-  background-image: var(--frame-board-grain);
-  background-repeat: repeat;
-  background-position: 0 var(--frame-board-grain-top);
 }

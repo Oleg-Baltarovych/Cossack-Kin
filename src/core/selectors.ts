@@ -117,6 +117,13 @@ function nextMilestone(level: number): Milestone | null {
   return FARM.milestones.find((m) => m.level > level) ?? null;
 }
 
+/** How far `level` is on its way from the last milestone to `next`, 0…1. */
+function milestoneShare(level: number, next: Milestone | null): number {
+  if (next === null) return 1;
+  const from = FARM.milestones.findLast((m) => m.level <= level)?.level ?? 0;
+  return (level - from) / (next.level - from);
+}
+
 export interface FarmRowView {
   readonly id: BuildingId;
   /** i18n key of the building's name. */
@@ -129,8 +136,8 @@ export interface FarmRowView {
    * tick-stable by reference).
    */
   readonly nextMilestone: Milestone | null;
-  /** Levels still to buy to it («до ×2: 18 рів.», UI-10); null past the last one. */
-  readonly milestoneLeft: number | null;
+  /** How far the level is from the last milestone to it, 0…1 (1 past the last one). */
+  readonly milestoneShare: number;
   readonly count: number;
   readonly price: Big;
   /** Ducats per second of this building now (modifiers and wind included). */
@@ -158,7 +165,7 @@ export function farmRowView(state: GameState, id: BuildingId, mode: BuyMode): Fa
     levelMax: FARM.levelMax,
     tier: tier(level, FARM_MILESTONES),
     nextMilestone: next,
-    milestoneLeft: next ? next.level - level : null,
+    milestoneShare: milestoneShare(level, next),
     count: o.count,
     price: o.price,
     incomeNow: Big.from(now),

@@ -1,41 +1,36 @@
-/* Shared pieces of the UI skin (ADR 014, plan M4-16a), composed by the components. Colours are roles (ui/theme.ts). */
+/* Shared pieces of the UI skin (ADR 029), composed by the components. Colours are roles (ui/theme.ts). */
 
-/* A section heading (ADR 014 place 2, UI-13; `SectionHeading` in Rushnyk.tsx): ochre words, then a one-tile рушник
-   on the line's middle. The strip (6 px) is shorter than the line, so it adds no height — the half sheet has none to
-   spare (raids-block «peek», .claude/rules/ui.md). */
+/* A section heading (`SectionHeading` in Rushnyk.tsx): bold words, on a page's first one a short рушник on the line's
+   middle — shorter than the line, so it adds no height. */
 .sectionHeading {
   display: flex;
   align-items: center;
-  gap: calc(6 * var(--px));
+  gap: calc(8 * var(--px));
+  font-size: calc(17 / 14 * var(--font-s));
+  font-weight: 700;
   color: var(--ui-heading);
 }
 
-/* A portrait or a picture on its plinth (direction C): a ground strip of earth under the feet, a 1-px rim lit on the
-   top and left, shaded on the bottom and right. The ground strip's height is the user's `--plinth` (4–6 logical px). */
-.plinth {
-  background: var(--ui-portrait);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow:
-    inset var(--px) var(--px) 0 var(--ui-plinth-hi),
-    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-plinth-lo),
-    inset 0 calc(-1 * var(--plinth, 6) * var(--px)) 0 var(--ui-plinth);
+/* A figure's picture: the sky with a strip of grass under the feet (`--ground`, logical px). */
+.picture {
+  background: linear-gradient(to top, var(--ui-ground) calc(var(--ground, 6) * var(--px)), var(--ui-tile) 0);
+  clip-path: var(--ui-corner);
 }
 
-/* A number that opens its sources (plan M4-14, UX audit H3): a raised wood chip around the number itself (ADR 014's
-   control recipe), 1 px of padding inside a -1-px margin — the line keeps its height (the HUD's and the half sheet's
-   budgets, ui.md). Its tap box is a transparent ::after over the nearest positioned ancestor (the whole block is the
-   target), at least 44 px high and centred on it. */
+/* A number that opens its sources (plan M4-14, UX audit H3): the number underlined with dots, as a word that explains
+   itself. Its tap box is a transparent ::after over the nearest positioned ancestor (the whole block is the target), at
+   least 44 px high and centred on it. */
 .tapNumber {
-  margin: calc(-1 * var(--px)) calc(-1 * var(--px));
-  padding: var(--px) calc(2 * var(--px));
+  margin: 0;
+  padding: 0;
   font: inherit;
   line-height: inherit;
-  word-spacing: inherit;
   color: inherit;
   text-align: inherit;
-  background: var(--ui-control);
+  text-decoration: underline dotted var(--px);
+  text-underline-offset: calc(3 * var(--px));
+  background: none;
   border: none;
-  box-shadow: var(--ui-raised);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -51,12 +46,12 @@
 }
 
 .tapNumber:active {
-  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
+  opacity: 0.7;
 }
 
 .tapNumber:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline-offset: calc(2 * var(--px));
 }
 
 /* Tokens joined by « · » (UI-10 review): each token whole, and a wrapped line never starts or ends with the dot — every

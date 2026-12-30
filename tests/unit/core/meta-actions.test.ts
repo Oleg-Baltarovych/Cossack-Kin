@@ -18,7 +18,6 @@ import { autoBuyEveryMs, autoBuyStep } from '../../../src/core/auto-buy.ts';
 import { FARM } from '../../../src/content/economy.ts';
 import { cultureClaimable, cultureView } from '../../../src/core/culture-selectors.ts';
 import { modifierBreakdown } from '../../../src/core/sources-selectors.ts';
-import { nearestShort } from '../../../src/core/hint-selectors.ts';
 import { farmRowView } from '../../../src/core/selectors.ts';
 import type { GameEvent } from '../../../src/core/events.ts';
 import { levelOf } from '../../../src/core/levels.ts';
@@ -544,16 +543,16 @@ describe('preview = charge under a buff (review M6-08): the row, the hint and th
     expect(rel(purse.sub(cheap.state.currencies.ducats), bulkCost(b, level, 5, land.scale, cut))).toBeLessThan(1e-12);
   });
 
-  it('nearestShort: a purse of the discounted price is short without the korobeinyk, not with him', () => {
+  it('a purse of the discounted price: the row is off without the korobeinyk, on with him', () => {
     const { s0, id } = onlyCheapest(15);
     const land = landOf(s0.village.id);
     const b = land.buildings.find((x) => x.id === id);
     if (b === undefined) throw new Error(id);
     const k = withDucats(buffedAt(s0, 'korobeinyk'), farmRowView(buffedAt(s0, 'korobeinyk'), id, 1).price);
-    expect(nearestShort(k, 1, 'farm')).toBeNull();
+    expect(farmRowView(k, id, 1).blocked).toBeNull();
     expect(of(run(k, { type: 'buyBuilding', id, mode: 1 }, T).events, 'BuildingUpgraded')).toHaveLength(1);
     const plain = withDucats(s0, k.currencies.ducats);
-    expect(nearestShort(plain, 1, 'farm')).toBe(id);
+    expect(farmRowView(plain, id, 1).blocked).toBe('ducats');
     expect(rejected(run(plain, { type: 'buyBuilding', id, mode: 1 }, T).events)).toBe('ducats');
   });
 

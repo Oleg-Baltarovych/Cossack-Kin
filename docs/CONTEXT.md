@@ -3,15 +3,15 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-29 (M6-20).
+> Last updated: 2026-12-29 (ADR 029).
 
 ## 1. Status
-- **M5 accepted (M5-23)**; open: web check, fps/cold start.
-- **Budgets:** prod start 480 088 B after M6-19 (`save-gate` 22 542, `audio` 42 267 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); ceilings: gate 24 540, `shared` 11 824 (now 9 824); ceiling 491 000 (aim 487 000); M6 Δ ≤ 8 300 (6 929 used). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
-- M0–M4.5 done (open: M2-29, M3-20, M4-19)
+- **M5 accepted**; open: web check, fps/cold start.
+- **Budgets:** prod start 480 088 B after M6-19 (`save-gate` 22 542, `audio` 42 267 ≤ 43 118, songs `khortytsia` 3 283 ≤ 4 283, `velykyi-luh` 3 149 ≤ 4 149; `playStore` native only); ceilings: gate 24 540, `shared` 11 824 (now 9 824); ceiling 491 000; M6 Δ ≤ 8 300 (6 929 used). `balance --check`: median of seeds 1…12; ads 1.25×, payer 1.43× free.
+- M0–M4.5 done
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19, 20 done (ADR 026–028); open: 18 (phone), 21. MVP = M0, M-ART, M1–M5, M8, lands 1–2.
+- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19, 20 done (ADR 026–028); open: 18 (phone), 21; new UI first (`docs/plans/2026-12-29-ui-bila-khata.md`). MVP = M0, M-ART, M1–M5, M8, lands 1–2.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -30,7 +30,7 @@ src/
              bridge.ts (selectors + events only), scene, screenMap, plotHit, layers/ (§6.2), lightMap, atmosphere/, fx/, agents/, debug/
   ui/        React DOM: App.tsx (+ GameUi), Hud (+ lazy hudFit/HudExplain), Panel (5 tabs + sheet), Rows, QuestStrip, StoryModal, windows;
              lazy chunks: Raids + RaidChest (`raidChunks.ts`, preloaded), RaidMap, Culture/CultureTree, Sources, MoreMenu + pages,
-             Kray + KrayLegacy, Nets, LandView (`landView.ts`); frames.ts + FrameArt, icons/atlasSource, prefs, backStack, motion,
+             Kray + KrayLegacy, Nets, LandView (`landView.ts`); Surface, thumbs, frames.ts + FrameArt (рушник), icons/atlasSource, prefs, backStack, motion,
              pageWindow, alerts.ts (`AlertSource`s: raids, nets, calendar, storage), notifier.ts (lazy planner), resettleRows.ts (lazy), debug/{gameDebug,loader}
   platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab,
              chunkReload, notifications (planned on leaving; native `notifyAdapter`), haptics (`byPlayer` only), analytics (mock, lazy,
@@ -65,7 +65,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | living village: continuous world, tiers + construction, camera/zoom, sheet, agents, story beats, chain + chores, juice | M2 | ✅ open items (phone fps, cold start) |
 | raids: slots, board, rumours, relics + pity, map, chest, treasury, squad on the scene, save v4 | M3 | ✅ open items — `systems/raids.ts`, `raid-selectors.ts`, `Raids/RaidMap/RaidChest/Treasury` |
 | culture (2 branches), 3 heroes, `modifierSources`, sources window, heroes on the scene, night light map, save v5 | M4 | ✅ — `systems/culture.ts`, `culture-selectors.ts`, `Culture/CultureTree/Sources`, `render/lightMap.ts`; SPEC §3.5 |
-| UI skin + refresh: `ui-frame` sheet, 2-row HUD, 5 tabs, «Ще» pages, settings, best-buy hints, larger text | M4/M4.5 | ✅ — `ui/theme.ts`, `frames.ts` + `FrameArt`, `hint-selectors`, `tab-selectors`; SPEC §6.1 |
+| UI: skin «Біла хата» (ADR 029), HUD plates, 5 tabs, building cards, «Ще», settings, larger text | M4.5 | ✅ — `ui/theme.ts`, `Surface`, `thumbs.ts`, `ModePicker`, `{hint,tab}-selectors`; SPEC §6.1 |
 | lands & prestige: land 2, Bloom, resettle, regalia, legacy tree, save v6, «Край», «Сіті», land view | M5 | ✅ M5-23 — `content/lands.ts`, `systems/{prestige,bloom}.ts`, `village-mechanics/nets*`, `kray-selectors.ts`, `ui/components/{Kray,KrayLegacy,Nets,LandView}.tsx` |
 | meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays (overlays: M10) | M6 | 🚧 time f(), multipliers, lazy `meta-actions` + `{meta,sources}-selectors`; `render/{birds,guests}.ts`, `ui/components/{Guests (+ holiday banner),NewsWindow,Achievements}.tsx`; content `meta-time.ts` start, `meta.ts` lazy |
 | audio | M7 | 🚧 ADR 025: 2 themes + night, switching, ambience (7 layers), SFX (`cuesOf`, pool ≤ 3), ad hush; `WorldApp.soundScene()`/`onCue` (knock, bird, thunder) via `render/onScreen.ts` |
@@ -81,7 +81,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - Continuous world (011): one world per land (`worldOf(land)`; a land change restarts the render app), 1920 px, zones as x-ranges; tabs follow the camera; 2 integer zooms; camera never in `GameState`.
 - Raids (012, SPEC §3.4): power snapshot; outcome rolled at `startRaid`; `returnAt` an `advance` breakpoint; preview = grant; relics append-only and per land, pity moves on the claim (v6), threshold per current land.
 - Culture & heroes (013, SPEC §3.5): glory currency, ranked nodes, no respec, derived unlocks; `modifierSources` folded by `collectModifiers` and read by the UI breakdown; raid time fixed at start.
-- UI skin (014, SPEC §6.1): oak + рушник; crimson = selection, gold = buy/claim now only, ochre = headings, green = gains, `crimson 5` + icon = shortage; parchment for documents. Night light map inside the grade (015). Device prefs in `ck.prefs`, outside the save (016). Save slot = higher write `seq` (017).
+- UI skin (029 over 014, SPEC §6.1): whitewash + blue by day, navy from dusk, no brown; Rubik; gold = buy/claim now only, blue = chosen, levels; рушник in 3 places. Night light map inside the grade (015). Device prefs in `ck.prefs`, outside the save (016). Save slot = higher write `seq` (017).
 - **Prestige (018, built M5):** `resettle` = `resettlePreview` over `RESETTLE`; regalia only on the move; legacy tree 4 ranked nodes («Господар» — store-run auto-buy, online only); tribute = source `lands` + a glory pool claimed by action; glory prices × `land.gloryScale`; land 2's Bloom → `noNextLand` until land 3 (M10+); «Край» opens with the church in land 1; no raid-slot node (Q6).
 - **Lands & save v6 (019, built M5):** `village` a union by land id (own building ids, mechanic `wind` | `nets`); completed lands = the lands before the current one; nets: water = pure `(seed, 30-min slot)`, catch and ducats fixed at `setNets`, `until` a breakpoint, catch moves only on the haul; land strings and layout lazy.
 - **Lazy action groups (020, built M5-08b):** `applyWith(state, now, type, act)`; `applyAction` (start), `applyPrestige`/`Nets`/`Raids`/`Culture` lazy; `store.run(apply, now)`; lazy UI imports its group's reducer, bot/debug/tests use `applyAny` (`core/action-groups.ts`); no registry; import-guard test.
@@ -102,7 +102,7 @@ Legend: — not started · 🚧 in progress · ✅ done.
 - **Node and pnpm:** Node 26 locally (CI 24); pnpm via `npm i -g`; `corepack enable` fails (EPERM). Node runs `.ts` directly: erasable-only tools code, relative imports end in `.ts`.
 - **Lint escapes:** only `eslint-disable-next-line <rule> -- <reason>`; a file-wide `/* eslint-disable */` silences the report about itself — catch it in review.
 - **Debug hooks (dev/test only, compiled out of `dist/`):** `window.__CK__` (render: `stats`, `land`, `plotAt`, `buildingAt`, `atlases()`), `window.__CK_GAME__` (`dispatch` — any `Action`, routed to its group; `notifications()`, `bestBuy(mode)`, `prefs.get/set`, `transfer.*`); `__CK_VERSION__`. Params beyond `CLAUDE.md`: `?noswatch`, `?land=<village>` (no-game shots), `?water=low|mid|high|flood`, `state=luh` (land 2, two nets, tribute piled), `state=bloom`, `state=news`, `state=tiers&tier=N&land=velykyi-luh`, `?frames`, `?lightprobe`, `?guests=on|off` (+ holiday banner; test off), `?ads=dismiss`. `body[data-ready]` = `"error"` on a failed atlas load.
-- **DOM pixel snap (UI-06):** `frameSnap` measured on emulated DSF only — recheck on WebView/WKWebView (ui.md).
+- **DOM pixel snap (UI-06):** a phone lays out in device px, no snap (`layoutUnit`); recheck WKWebView (ui.md).
 - **Cold start (ADR 023, opt-in):** `PERF=1 COLD_LABEL=<label> pnpm e2e --grep "cold start" --project 390x844@3 --workers=1` → `reports/perf/<date>/cold-start.md`. Runs drift ×1.3: compare builds interleaved in one session.
 - **Audio (M7-05…12):** `pnpm audio:render`, `@audio-perf` — CLAUDE.md; `--song khortytsia|velykyi-luh`; one perf theme: `--grep "@audio-perf.*Velykyi"`; `__CK_AUDIO__.pin({ minutes, weather, camX })` pins the sound's scene (dev/test).
 - **Android shell (M8-07):** `pnpm build && pnpm exec cap sync android && cd android && ./gradlew assembleDebug` (JDK 21 + SDK 36), or an APK from CI: `gh workflow run android-debug.yml` (new key each run: uninstall the old app). AdMob app id: Gradle `-PadmobAppId` (release fails without a valid one; debug = Google's test id). Debug shell: `VITE_ADMOB_TEST=1 pnpm build` (test unit; `VITE_UMP_DEBUG_GEOGRAPHY=EEA` for consent); a release needs `VITE_ADMOB_REWARDED_ID` in `.env.production.local`, else no ads; markers `__CK_ADS_TEST__` and `__CK_POLICY_TODO__` (`PRIVACY_POLICY_URL`, `content/links.ts`) fail `pnpm check:dist --release` and the Android release tasks. Web: `?ads=off|ready|fail|noads|privacy`, `?store=off|ok|pending|fail|refund|kill-before-save|kill-before-finish` (dev/test; Play's record in `sessionStorage`: a reload = a restart); `?audio=on|off` (M7-03): test build default off, dev on.
@@ -118,7 +118,7 @@ Read only the section you need: `grep -n "^##" docs/SPEC.md`, then read that ran
 | 1–2 | 29 | vision, pillars, loops, pacing + novelty + bounds, 2.4 discovery calendar (land 2 in M5), 2.5 story beats (+ Bloom beats), 2.6 seeded variety |
 | 3 | 188 | zones, currencies, buildings, taps, army/raids (+ relics per land), culture/heroes, 3.6 prestige (M5 model + «Як збудовано в M5»), 3.7 lands + nets/water (+ as built), offline + `ReturnReport`, meta, 3.10 quests |
 | 4 | 514 | monetization: principles, pysanky, shop + sinks, rewarded placements/caps, billing, onboarding (+ M8 as built) |
-| 5 | 616 | art direction: 320–400 px, sizes, palette, font, code-generated art |
+| 5 | 616 | art direction: 320–400 px, sizes, palette, font, art |
 | 6 | 657 | visuals: screen + UI as built through M5 (HUD + over-limit, tabs, «Край», «Сіті», land view, gold rule), skin, layers, atmosphere, characters, buildings, village life, juice, a11y |
 | 7 | 835 | audio |
 | 8 | 876 | tech stack |

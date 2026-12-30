@@ -56,7 +56,7 @@ const blockProblems = (page: Page, name: string) =>
       if (r.top + after > block.bottom + 0.5 || r.left < block.left || r.right > block.right)
         out.push(`chip ${b.textContent}: tap box outside the block`);
     }
-    for (const e of box.querySelectorAll<HTMLElement>('p:not([role="status"]), li span'))
+    for (const e of box.querySelectorAll<HTMLElement>('p:not([role="status"]), li span:not([data-icon])'))
       if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
     for (const li of box.querySelectorAll<HTMLElement>('li'))
       if (li.getBoundingClientRect().right > innerWidth + 0.5) out.push(`wide: ${li.textContent}`);
@@ -118,7 +118,7 @@ test.describe('M3-09 «Походи» block @screens', () => {
   }
 });
 
-// UI-14 (UX audit L4): a returned card's «Забрати» and «Ще раз» are one row of equal halves across the card, 4 logical
+// UI-14 (UX audit L4): a returned card's «Забрати» and «Ще раз» are one row of equal halves across the card, 8 logical
 // px apart, neither cut — uk + en, normal and larger text; at larger text they may wrap under each other instead.
 test.describe('UI-14 returned raid card buttons', () => {
   for (const lang of LANGS) {
@@ -149,10 +149,10 @@ test.describe('UI-14 returned raid card buttons', () => {
           expect(x.r.right).toBeLessThanOrEqual(row.card.right + 0.5);
         }
         if (Math.abs(a.r.top - b.r.top) < 0.5) {
-          // One row: equal halves, 4 px apart, together the card's width less its 6-px padding each side.
+          // One row: equal halves, 8 px apart, together the card's width less its 10-px padding each side.
           expect(Math.abs(a.r.width - b.r.width)).toBeLessThan(1);
-          expect(Math.abs(b.r.left - a.r.right - 4 * row.px)).toBeLessThan(0.5);
-          expect(Math.abs(b.r.right - a.r.left - (row.card.right - row.card.left - 12 * row.px))).toBeLessThan(1);
+          expect(Math.abs(b.r.left - a.r.right - 8 * row.px)).toBeLessThan(0.5);
+          expect(Math.abs(b.r.right - a.r.left - (row.card.right - row.card.left - 20 * row.px))).toBeLessThan(1);
         } else {
           expect(text, 'only larger text may stack the two').toBe('large');
         }

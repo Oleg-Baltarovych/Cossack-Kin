@@ -1,14 +1,12 @@
 // `?frames` (plan UI-06): every `ui-frame` nine-slice at the sizes of debug/frameBoxes.ts on the three phones.
 // - Seam guard (functional, permanent): inside every box each device px is a palette colour (no blend = no blur, no soft
-//   seam); the piece is painted within 1 device px of where its host lands (`round(edge · dpr)`, frames.ts `frameSnap`);
+//   seam); the piece is painted within 1 device px of where its host lands (`round(edge · dpr)`, pixelSnap.ts `layerSnap`);
 //   a colour changes only on the image-px grid — except across the run of an axis that repeats, whose tile may sit half
 //   an image px off at an odd length (whole device px still, so the palette check covers it).
 // - Review shots (@screens @frames, not baselines): reports/screens/<date>/frames/frames-<project>.png plus ×6 zoom
 //   crops of each piece's largest box (top-left and bottom-right corner with their joins) → frames-<project>-zoom-<id>.png.
-// - The рушник in the game (UI-17): every strip on screen (HUD + its fringe, a window's title, the section rules) is
-//   painted on whole device px, each image px one flat palette block — the HUD's fringe on the strip's own grid, its
-//   ends flush with the strip's.
-// - The documents' `parchment` (M6-19): the corners show the wood under them, never the host's own paper; no word in them.
+// - The рушник in the game (UI-17, ADR 029): every strip on screen (the sheet's top edge, a window's title, the section
+//   rules) is painted on whole device px, each image px one flat palette block.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -99,17 +97,16 @@ async function openFrames(page: Page): Promise<{ boxes: Box[]; k: number; shot: 
   return { boxes: boxes as Box[], k, shot: await page.screenshot({ fullPage: true }) };
 }
 
-/** A painted рушник strip on screen, device px: its FrameArt layer and, under the HUD's, the fringe row. */
+/** A painted рушник strip on screen, device px: its FrameArt layer. */
 interface Strip {
   readonly place: string;
   readonly x: number;
   readonly y: number;
   readonly w: number;
   readonly h: number;
-  readonly fringe: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
 }
 
-/** Every visible strip's layer and fringe rects (device px, unrounded) and the image-px size in device px. */
+/** Every visible strip's layer rect (device px, unrounded) and the image-px size in device px. */
 async function strips(page: Page): Promise<{ k: number; list: Strip[] }> {
   return page.evaluate(() => {
     const d = window.devicePixelRatio;
@@ -122,16 +119,14 @@ async function strips(page: Page): Promise<{ k: number; list: Strip[] }> {
       // Wholly on screen and not under a window's backdrop (an inert layer is dimmed).
       .filter((s) => {
         const r = s.getBoundingClientRect();
-        const fits = r.top >= 0 && r.bottom + 4 * k <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+        const fits = r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
         return fits && s.checkVisibility() && s.closest('[inert]') === null;
       })
       .map((s) => {
         const layer = s.querySelector('[data-frame="rushnyk"]');
-        const fringe = s.querySelector('[data-fringe]');
         return {
           place: s.dataset['rushnyk'] ?? '',
           ...(layer ? dev(layer) : { x: 0, y: 0, w: 0, h: 0 }),
-          fringe: fringe ? dev(fringe) : null,
         };
       });
     return { k, list };
@@ -142,14 +137,13 @@ async function strips(page: Page): Promise<{ k: number; list: Strip[] }> {
 function blockFaults(shot: RgbaImage, k: number, s: Strip, x0: number, y0: number): { off: number; split: number } {
   const cols = Math.round(s.w / k);
   const h = Math.round(s.h / k);
-  /** Image-px rows: the strip, then (HUD) the fringe's two opaque rows and its bottom row's crimson threads (odd px). */
-  const rows: { y: number; odd: boolean }[] = [];
-  for (let r = 0; r < h; r++) rows.push({ y: y0 + r * k, odd: false });
-  if (s.fringe) rows.push({ y: y0 + h * k, odd: false }, { y: y0 + (h + 1) * k, odd: true });
   let off = 0;
   let split = 0;
-  for (const { y, odd } of rows)
-    for (let c = odd ? 1 : 0; c < cols; c += odd ? 2 : 1) {
+  for (let r = 0; r < h; r++)
+    for (let c = 0; c < cols; c++) {
+      const y = y0 + r * k;
+      // A full-width strip overhangs a fractional screen (412@3.5): only its blocks wholly on screen are in the shot.
+      if (x0 + c * k < 0 || x0 + (c + 1) * k > shot.width) continue;
       const first = rgb(shot, x0 + c * k, y);
       for (let dy = 0; dy < k; dy++)
         for (let dx = 0; dx < k; dx++) {
@@ -164,8 +158,7 @@ function blockFaults(shot: RgbaImage, k: number, s: Strip, x0: number, y0: numbe
 /**
  * Problems of one strip in the shot. Where Chromium paints a FrameArt layer is read from the pixels, as the piece check
  * above does (its rect is the unrounded layout box; Chromium starts a layer on a whole css px): the origin within one
- * image px of the layer's rect whose image-px blocks are flat. A strip (or a fringe beside it) off the grid, blended, or a fringe on another phase than its strip
- * has no such origin.
+ * image px of the layer's rect whose image-px blocks are flat. A strip off the grid or blended has no such origin.
  */
 function stripProblems(shot: RgbaImage, k: number, s: Strip): string[] {
   const name = `${s.place}@${String(Math.round(s.x))},${String(Math.round(s.y))}`;
@@ -176,8 +169,6 @@ function stripProblems(shot: RgbaImage, k: number, s: Strip): string[] {
       if (f.off + f.split < best.off + best.split) best = { ...f, at: `${String(dx)},${String(dy)}` };
     }
   const out: string[] = [];
-  if (s.fringe && (Math.abs(s.fringe.x - s.x) > 0.5 || Math.abs(s.fringe.w - s.w) > 0.5))
-    out.push(`${name}: fringe ${String(s.fringe.x)}+${String(s.fringe.w)} ≠ strip ${String(s.x)}+${String(s.w)}`);
   if (best.off > 0) out.push(`${name}: ${String(best.off)} px off the palette (blend), best origin ${best.at}`);
   if (best.split > 0) out.push(`${name}: ${String(best.split)} px differ inside an image px, best origin ${best.at}`);
   return out;
@@ -186,7 +177,7 @@ function stripProblems(shot: RgbaImage, k: number, s: Strip): string[] {
 test.describe('UI-17 the рушник in the game', () => {
   test.use({ timezoneId: 'Europe/Kyiv' });
 
-  test('HUD strip + fringe, title and section strips: on the device grid, one flat colour per image px', async ({
+  test('the sheet’s edge, title and section strips: on the device grid, one flat colour per image px', async ({
     page,
   }) => {
     await page.clock.setFixedTime(new Date('2026-06-01T10:00:00Z'));
@@ -199,15 +190,12 @@ test.describe('UI-17 the рушник in the game', () => {
         list.map((s) => s.place),
         where,
       ).toEqual(expect.arrayContaining([...want]));
-      if (want.includes('hud'))
-        expect(list.find((s) => s.place === 'hud')?.fringe, `${where}: the HUD strip has its fringe`).toBeTruthy();
       const shot = decodePng(await page.screenshot());
       for (const s of list) problems.push(...stripProblems(shot, k, s).map((p) => `${where}: ${p}`));
     };
-    // The HUD's strip and its fringe over the world (a full sheet stands right under the HUD and covers the fringe).
-    await expect(page.locator('section[data-state]')).not.toHaveAttribute('data-state', 'full');
+    // The sheet's own strip, along its top edge.
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-    await check('world', ['hud']);
+    await check('sheet', ['sheet']);
     // The settings page's section stamp: on its first heading only (owner decision 2026-12-04, UI-19).
     await openMorePage(page, 'Ще', 'Налаштування');
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
@@ -227,107 +215,13 @@ test.describe('UI-17 the рушник in the game', () => {
   });
 });
 
-test.describe('M6-19 documents on parchment', () => {
-  const PIECE = 'public/atlases/ui-frame-parchment.png';
-  const PAPER = Number.parseInt((master.ramps['thatch']?.[6] ?? '').slice(1), 16);
-  const RIM = Number.parseInt((master.ramps['thatch']?.[4] ?? '').slice(1), 16);
-
-  /** The page's parchment sheet: its host's box (device px) and the words that reach into its worn corners. */
-  const sheet = (page: Page, corner: number) =>
-    page.locator('[data-frame="parchment"]').evaluate((layer, size) => {
-      const host = layer.parentElement;
-      if (!host) throw new Error('no host');
-      const d = devicePixelRatio;
-      const px = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px-n'));
-      const r = host.getBoundingClientRect();
-      const c = size * px;
-      const words: string[] = [];
-      const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
-      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-        const range = document.createRange();
-        range.selectNodeContents(n);
-        for (const t of range.getClientRects()) {
-          const x = t.left < r.left + c - 0.5 || t.right > r.right - c + 0.5;
-          const y = t.top < r.top + c - 0.5 || t.bottom > r.bottom - c + 0.5;
-          if (t.width > 0 && x && y) words.push(n.textContent ?? '');
-        }
-      }
-      return { k: Math.round(px * d), x: r.left * d, y: r.top * d, w: r.width * d, h: r.height * d, words };
-    }, corner);
-
-  for (const text of ['normal', 'large'] as const)
-    test(`the corners are worn through to the wood, no word in them, no blended row (${text})`, async ({ page }) => {
-      const piece = decodePng(readFileSync(PIECE));
-      const { slice, w: pw, h: ph } = FRAME_SPECS.parchment;
-      const size = slice[0];
-      const problems: string[] = [];
-      const check = async (where: string): Promise<void> => {
-        await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
-        const s = await sheet(page, size);
-        if (s.words.length > 0) problems.push(`${where}: in a corner: ${s.words.join(' | ')}`);
-        const shot = decodePng(await page.screenshot());
-        // Where the piece is painted: its second px in (thatch 4) along the middle of the left and of the top edge.
-        const from = (along: 'x' | 'y'): number => {
-          const [start, mid] = along === 'x' ? [s.x, Math.round(s.y + s.h / 2)] : [s.y, Math.round(s.x + s.w / 2)];
-          for (let p = Math.floor(start) - s.k; p < start + 3 * s.k; p++)
-            if ((along === 'x' ? rgb(shot, p, mid) : rgb(shot, mid, p)) === RIM) return p - s.k;
-          throw new Error(`${where}: no parchment edge along ${along}`);
-        };
-        const [x0, y0] = [from('x'), from('y')];
-        const cols = Math.round(s.w / s.k);
-        const rows = Math.round(s.h / s.k);
-        let bare = 0;
-        for (const bottom of [false, true])
-          for (const right of [false, true])
-            for (let v = 0; v < size; v++)
-              for (let u = 0; u < size; u++) {
-                const [cx, cy] = [right ? cols - 1 - u : u, bottom ? rows - 1 - v : v];
-                const alpha = piece.data[((bottom ? ph - 1 - v : v) * pw + (right ? pw - 1 - u : u)) * 4 + 3];
-                const [dx, dy] = [x0 + cx * s.k, y0 + cy * s.k];
-                if (dy + s.k > shot.height) continue;
-                for (let i = 0; i < s.k * s.k; i++) {
-                  const c = rgb(shot, dx + (i % s.k), dy + Math.floor(i / s.k));
-                  if (alpha === 0 && c === PAPER)
-                    problems.push(`${where}: paper outside the rim at ${String(cx)},${String(cy)}`);
-                  if (alpha !== 0 && !PALETTE.has(c)) problems.push(`${where}: a blend at ${String(cx)},${String(cy)}`);
-                }
-                if (alpha === 0) bare += 1;
-              }
-        expect(bare, 'the piece is worn').toBeGreaterThan(0);
-      };
-      const open = async (query: string): Promise<void> => {
-        await gotoReady(page, `/?time=13:00&freeze&still&ui=1&${query}`);
-        if (text === 'large')
-          await page.evaluate(() => {
-            window.__CK_GAME__?.prefs.set({ text: 'large' });
-          });
-      };
-      await open('seed=1&state=away');
-      await check('return');
-      await open('seed=1&state=fresh');
-      await page.evaluate(() => window.__CK_GAME__?.dispatch({ type: 'tap' }));
-      await expect(page.getByRole('dialog', { name: 'Берег Дніпра' })).toBeVisible();
-      await check('story');
-      await open('seed=45&state=news');
-      await page.getByRole('tab', { name: 'Ще' }).click();
-      await page.getByRole('button', { name: /^Вісті дня/u }).click();
-      await expect(page.locator('[data-news-window]')).toBeVisible();
-      await check('news');
-      await open('seed=1&state=mid');
-      await openMorePage(page, 'Ще', 'Про гру');
-      await check('about');
-      expect(problems).toEqual([]);
-    });
-});
-
 test.describe('UI-06 ui-frame nine-slices', () => {
   test('every piece at every size: on palette, where its host lands, on the image-px grid', async ({ page }) => {
     const { boxes, k, shot: png } = await openFrames(page);
     const shot = decodePng(png);
     const problems: string[] = [];
     for (const b of boxes) {
-      // The pieces painted in the box: the border-only frame lies over a panel (FramesPage).
-      const specs = (b.id === 'frame' ? (['panel', 'frame'] as const) : [b.id]).map((id) => FRAME_SPECS[id]);
+      const { repeat, slice } = FRAME_SPECS[b.id];
       // Where the piece is painted, read from the shot: the first non-sky px across a few lines.
       const scan = (along: 'x' | 'y'): number => {
         let best = Number.POSITIVE_INFINITY;
@@ -356,12 +250,8 @@ test.describe('UI-06 ui-frame nine-slices', () => {
           if (!PALETTE.has(rgb(shot, x, y))) off += 1;
           const rx = x - x0;
           const ry = y - y0;
-          const inRepeatX = specs.some(
-            ({ repeat, slice }) => repeat[0] === 'repeat' && rx >= slice[3] * k && rx < w - slice[1] * k,
-          );
-          const inRepeatY = specs.some(
-            ({ repeat, slice }) => repeat[1] === 'repeat' && ry >= slice[0] * k && ry < h - slice[2] * k,
-          );
+          const inRepeatX = repeat[0] === 'repeat' && rx >= slice[3] * k && rx < w - slice[1] * k;
+          const inRepeatY = repeat[1] === 'repeat' && ry >= slice[0] * k && ry < h - slice[2] * k;
           const edge =
             (rx % k !== 0 && !inRepeatX && rgb(shot, x, y) !== rgb(shot, x - 1, y)) ||
             (ry % k !== 0 && !inRepeatY && rgb(shot, x, y) !== rgb(shot, x, y - 1));
@@ -381,7 +271,7 @@ test.describe('UI-06 ui-frame nine-slices', () => {
     const shot = decodePng(png);
     // ×6 zoom: the largest box of each piece, its top-left and bottom-right corners with their joins.
     for (const id of FRAME_IDS) {
-      const b = boxes.filter((x) => x.id === id).at(-1);
+      const b = boxes.findLast((x) => x.box.startsWith(id));
       if (!b) continue;
       const cw = Math.min(CROP * k, Math.round(b.w));
       const ch = Math.min(CROP * k, Math.round(b.h));

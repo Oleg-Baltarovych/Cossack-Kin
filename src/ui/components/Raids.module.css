@@ -1,9 +1,7 @@
-/* The «Походи» block over the Sich list (plan M3-09): a darker board like the quest strip, one card per slot, the
-   gold buttons of the rows (≥ the --tap target). Every size in whole logical px (--px). The board is a `panel`, the
-   cards sunken (`card`, wood 0: meta and shortage text pass AA there). */
+/* The «Походи» block over the Sich list (plan M3-09): its heading line, then a card per slot as the rows' (ADR 029).
+   Every size in whole logical px (--px). */
 .block {
-  background: var(--ui-panel);
-  border-bottom: var(--px) solid var(--ui-edge);
+  padding: 0 calc(8 * var(--px)) calc(8 * var(--px));
 }
 
 .block:focus-visible {
@@ -15,44 +13,39 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: calc(3 * var(--px)) calc(8 * var(--px));
-  padding: var(--px) calc(6 * var(--px));
+  gap: calc(4 * var(--px)) calc(12 * var(--px));
+  min-height: calc(32 * var(--px));
+  padding-bottom: calc(5 * var(--px));
 }
 
-/* No stitch here (M4-14 review): the power chip beside it is the line's one accent. */
 .heading {
-  color: var(--ui-heading);
   margin: 0;
-  font-size: inherit;
-  font-weight: normal;
+  font-size: calc(17 / 14 * var(--font-s));
+  color: var(--ui-heading);
 }
 
 /* «Забрати все · N» (Q17) under the heading, over the cards, at the right like the cards' buttons. */
 .all {
   display: flex;
   justify-content: flex-end;
-  padding: 0 calc(6 * var(--px)) calc(4 * var(--px));
+  padding: 0 0 calc(6 * var(--px));
 }
 
-/* The cossack, then the chip (M4-14 review): the icon stands beside it, so the chip is only the text's height plus
-   2 px of padding — inset in the band, like the HUD's rate chips. */
+/* The cossack, then the power that opens its sources. */
 .powerLine {
   display: flex;
   align-items: center;
-  gap: calc(3 * var(--px));
+  gap: calc(4 * var(--px));
 }
 
 .power {
   composes: tapNumber from '../skin.module.css';
   position: relative;
-  margin: 0;
-  padding: calc(2 * var(--px)) calc(3 * var(--px));
-  line-height: 1;
   white-space: nowrap;
   color: var(--ui-body);
 }
 
-/* Its tap box grows down into the first squad card's text, never up over the mode picker (M4-14); the cards' own
+/* Its tap box grows down into the first squad card's text, never up over the head's buy amount (M4-14); the cards' own
    buttons are positioned and later in the tree, so they stay on top of it. Two classes: it must beat the
    centred box of `tapNumber`, whose sheet may load after this one. */
 .powerLine .power::after {
@@ -73,76 +66,54 @@
 .relic {
   display: inline-flex;
   align-items: center;
-  gap: calc(3 * var(--px));
+  gap: calc(4 * var(--px));
   max-width: 100%;
   overflow-wrap: anywhere;
   white-space: normal;
-  padding: var(--px) calc(3 * var(--px));
   color: var(--ui-heading);
-  border: var(--px) solid var(--ui-rule);
-  background: var(--ui-frame);
 }
 
 .cards {
+  display: grid;
+  gap: calc(8 * var(--px));
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: var(--px) solid var(--ui-edge);
 }
 
-/* A card is a floor board (ui-frame `board`, UI-10 art review: the rows' material and seam); FrameArt host. Rims are
-   ::after overlays — the board covers the host's own box-shadow. */
+/* A card: a `Surface` host. */
 .card {
   position: relative;
   isolation: isolate;
   display: flex;
   align-items: center;
-  gap: calc(6 * var(--px));
-  padding: calc(4 * var(--px)) calc(6 * var(--px));
+  gap: calc(8 * var(--px));
+  padding: calc(8 * var(--px)) calc(10 * var(--px));
 }
 
-.card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+/* The slot a raid quest led to (M3-15): the rows' crimson frame and pointer (the sheet also scrolls to it). */
+.cards .card.lit > [data-surface] {
+  --line: var(--ui-select);
+  --w: calc(3 * var(--px));
 }
 
-/* An idle card is one line beside its button: the button's tap height is the card's height. */
-.card[data-slot='idle'] {
-  padding-block: 0;
-}
-
-/* Larger text: the words outgrow the button — 3 px off the board's edges (the half-sheet peek is measured at normal). */
-:global([data-text='large']) .card[data-slot='idle'] {
-  padding-block: calc(3 * var(--px));
-}
-
-/* The slot a raid quest led to (M3-15): the rows' selection frame (the sheet also scrolls to it), over the returned
-   mark. */
-.cards .card.lit::after {
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
-}
-
-/* Not by colour alone: the rows' pointer notch on the left edge. */
 .cards .card.lit::before {
   content: '';
   position: absolute;
-  left: calc(2 * var(--px));
+  left: calc(3 * var(--px));
   top: 50%;
-  width: calc(3 * var(--px));
-  height: calc(6 * var(--px));
-  margin-top: calc(-3 * var(--px));
+  width: calc(4 * var(--px));
+  height: calc(8 * var(--px));
+  margin-top: calc(-4 * var(--px));
   background: var(--ui-select);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
-/* A raid that is back: an ochre rim on the left (gold stays on its «Забрати») — not by colour alone, the card says
-   «Загін повернувся». */
-.card[data-slot='returned']::after {
-  box-shadow: inset calc(2 * var(--px)) 0 0 var(--ui-heading);
+/* A raid that is back: the strong outline (gold stays on its «Забрати») — not by colour alone, the card says «Загін
+   повернувся». */
+.card[data-slot='returned'] > [data-surface] {
+  --line: var(--ui-heading);
+  --w: calc(2 * var(--px));
 }
 
 .text {
@@ -175,6 +146,7 @@
 }
 
 .name {
+  font-weight: 700;
   color: var(--ui-name);
 }
 
@@ -187,7 +159,7 @@
   color: var(--ui-heading);
 }
 
-/* «Чекає наказу»: the `desc` tier — `meta` read too weak on the sunken card (UI-08/09 art notes, UI-10). */
+/* «Чекає наказу»: the `desc` tier — `meta` read too weak on a card (UI-10). */
 .quiet {
   color: var(--ui-desc);
 }
@@ -204,13 +176,10 @@
 }
 
 /* The road bar (a squad's road, a net's water): the share behind, cut to whole logical px (round() where supported; a
-   plain share before that). Sunk in the card — lit along its bottom, so an empty one is no black divider (M5-17, M5-21
-   #15) — and at least a logical px of fill from the start on. */
+   plain share before that). At least a logical px of fill from the start on. */
 .bar {
-  height: calc(4 * var(--px));
-  background: var(--ui-edge);
-  border: var(--px) solid var(--ui-edge);
-  border-bottom-color: var(--ui-bevel-hi);
+  height: calc(6 * var(--px));
+  background: var(--ui-track);
 }
 
 .fill {
@@ -223,7 +192,7 @@
 }
 
 /* A returned card (UI-14, audit L4): the words, then «Забрати» and «Ще раз» as one row of equal halves across the
-   card (each at least its words, so they still wrap under each other when narrow), 4 px apart. */
+   card (each at least its words, so they still wrap under each other when narrow). */
 .card[data-slot='returned'] {
   flex-wrap: wrap;
 }
@@ -236,7 +205,7 @@
   flex: 1 1 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: calc(4 * var(--px));
+  gap: calc(8 * var(--px));
 }
 
 .actions > .button {
@@ -254,18 +223,23 @@
   word-spacing: inherit;
   color: var(--ui-buy-text);
   background: var(--ui-buy);
-  border: var(--px) solid var(--ui-edge);
+  border: none;
   box-shadow:
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
-    inset 0 var(--px) 0 var(--ui-buy-hi);
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
   cursor: pointer;
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
-/* «Ще раз» and «Обрати похід» (opens the map, buys nothing): a raised wood control. */
+/* «Ще раз» and «Обрати похід» (opens the map, buys nothing): a control. */
 .second {
   color: var(--ui-name);
   background: var(--ui-control);
-  box-shadow: var(--ui-raised);
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
+  font-weight: 600;
 }
 
 .button:active:not(:disabled) {
@@ -274,21 +248,20 @@
 }
 
 .second:active:not(:disabled) {
-  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-lo);
+  box-shadow: inset 0 calc(2 * var(--px)) 0 var(--ui-control-lo);
 }
 
-/* Off (ADR 014): flat wood in an ink rim and quiet text, no slate; the reason stands beside it. */
+/* Off: flat and quiet; the reason stands beside it. */
 .button:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
 
 .button:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 /* «Менше руху»: no pressed offset either (nothing else here moves). */

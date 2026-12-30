@@ -1,28 +1,21 @@
 /* «Культура» (plan M4-12, M4-13): the heroes' cards (portrait, words, a footer with the reason and «Підвищити»), then
-   the branch trees and the sticky node card. The look of the «Скарбниця» cards: sunken cards in an ink rim (ADR 014);
-   the nodes are raised controls. */
+   the branch trees and the sticky node card. The look of the building rows' cards (ADR 029);
+   the nodes are controls. */
 .block {
   display: grid;
-  gap: calc(4 * var(--px));
-  padding: calc(5 * var(--px)) calc(6 * var(--px));
+  gap: calc(8 * var(--px));
+  padding: calc(4 * var(--px)) calc(8 * var(--px)) calc(10 * var(--px));
 }
 
 .block p {
   margin: 0;
 }
 
-/* The shared ×1/×10/×25/Max picker inside «Герої» (it levels only them): the block's own padding is its margin. */
-.block > [role='group'] {
-  padding: 0;
-}
-
 .heading {
   margin: 0;
-  font-size: inherit;
-  font-weight: normal;
 }
 
-/* «Герої» and the buy-amount chip (UI-10): one line, the chip at its end. */
+/* «Герої» and the buy amount (UI-10): one line, the amount at its end. */
 .headRow {
   display: flex;
   align-items: center;
@@ -40,16 +33,16 @@
   padding: 0;
   list-style: none;
   display: grid;
-  gap: calc(4 * var(--px));
+  gap: calc(8 * var(--px));
 }
 
 .hero {
   display: grid;
   gap: calc(4 * var(--px));
-  padding: calc(4 * var(--px));
+  padding: calc(9 * var(--px)) calc(10 * var(--px));
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
 }
 
 /* The portrait (StoryModal's frame, ×2) beside the words; it does not float here. */
@@ -79,6 +72,7 @@
 }
 
 .name {
+  font-weight: 700;
   color: var(--ui-name);
 }
 
@@ -176,7 +170,7 @@
   min-width: 0;
 }
 
-/* «Бракує слави» (ADR 014): crimson, after the glory icon. */
+/* «Бракує слави»: crimson, after the glory icon. */
 .note[data-short] {
   color: var(--ui-short);
 }
@@ -189,17 +183,18 @@
   min-width: calc(112 * var(--px));
   max-width: 100%;
   min-height: var(--tap, 44px);
-  padding: calc(3 * var(--px));
+  padding: calc(4 * var(--px)) calc(6 * var(--px)) calc(7 * var(--px));
   font: inherit;
-  word-spacing: inherit;
-  line-height: 1.4;
+  line-height: 1.3;
   color: var(--ui-buy-text);
   background: var(--ui-buy);
-  border: var(--px) solid var(--ui-edge);
+  border: none;
   box-shadow:
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-buy-lo),
-    inset 0 var(--px) 0 var(--ui-buy-hi);
+    inset 0 calc(-4 * var(--px)) 0 var(--ui-buy-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-buy-hi);
   cursor: pointer;
+  font-weight: 700;
+  clip-path: var(--ui-corner);
 }
 
 .buy:active:not(:disabled) {
@@ -235,22 +230,21 @@
   animation: none;
 }
 
-/* Off (ADR 014): flat wood in an ink rim, quiet text, the price in dark ochre — no slate. */
+/* Off: the flat face, quiet text. */
 .buy:disabled {
   color: var(--ui-off-text);
   background: var(--ui-disabled);
-  border-color: var(--ui-edge-off);
   box-shadow: none;
   cursor: default;
 }
 
 .buy:disabled .price {
-  color: var(--ui-off-price);
+  color: var(--ui-off-text);
 }
 
 .buy:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 .price {
@@ -265,10 +259,10 @@
 .branch {
   display: grid;
   gap: calc(4 * var(--px));
-  padding: calc(4 * var(--px));
+  padding: calc(9 * var(--px)) calc(10 * var(--px));
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
 }
 
 .branchHead {
@@ -287,15 +281,12 @@
   border: var(--px) solid var(--ui-edge-off);
 }
 
-/* Open or learned: lit wood in the plinths' rim (ADR 014), no gold — gold is only for buy and claim. */
+/* Open or learned: the sky tile, no gold — gold is only for buy and claim. */
 .branch[data-open] > .branchHead .niche,
 .node[data-learned] .niche,
 .niche[data-learned] {
-  background: var(--ui-niche);
+  background: var(--ui-tile);
   border-color: var(--ui-edge);
-  box-shadow:
-    inset var(--px) var(--px) 0 var(--ui-plinth-hi),
-    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-plinth-lo);
 }
 
 .learned {
@@ -323,14 +314,17 @@
   margin: 0 calc(2 * var(--px));
   padding: calc(3 * var(--px));
   font: inherit;
-  word-spacing: inherit;
   line-height: 1.4;
   text-align: left;
   color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 .node[data-place='left'] {
@@ -345,7 +339,7 @@
   grid-column: 2 / 4;
 }
 
-/* Out of reach (closed branch, prerequisite): the flat off recipe (ADR 014, no slate), with the lock beside the ranks;
+/* Out of reach (closed branch, prerequisite): the flat off face, with the lock beside the ranks;
    still a button (it opens the card), so its words keep the `desc` tier (6.3:1). */
 .node[data-state='locked'],
 .node[data-state='prereq'] {
@@ -355,7 +349,7 @@
   box-shadow: none;
 }
 
-/* Can be learned now — a buy: a 2-px gold rim on the raised control, with the glory icon beside the ranks (a node too
+/* Can be learned now — a buy: a 2-px gold rim on the control, with the glory icon beside the ranks (a node too
    dear for now keeps the plain control and no icon). */
 .node[data-state='open'] {
   box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--ui-buy);
@@ -370,12 +364,12 @@
   transform: translateY(var(--press-y));
 }
 
-/* The node of the open card — a selection (ADR 014): the 2-px crimson frame outside, the state's own fill kept. */
+/* The node of the open card — a selection: the 2-px crimson frame outside, the state's own fill kept. */
 .node[aria-expanded='true'] {
   outline: calc(2 * var(--px)) solid var(--ui-select);
   outline-offset: 0;
   /* The frame's lit inner line (the 1-px border), so the crimson clears the fill. */
-  border-color: var(--ui-bevel-hi);
+  border-color: var(--ui-edge);
 }
 
 /* Focused and selected at once: the light focus ring outside the crimson frame. */
@@ -385,8 +379,8 @@
 }
 
 .node:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 /* Basis 0, floor its longest word: when the word and the niche do not fit one line (larger text at 360), the words
@@ -471,10 +465,7 @@
   line-height: 1.5;
   background: var(--ui-card);
   border-top: calc(2 * var(--px)) solid var(--ui-edge);
-  box-shadow:
-    inset 0 var(--px) 0 var(--ui-bevel-hi),
-    0 calc(-1 * var(--px)) 0 var(--ui-bevel-hi),
-    0 calc(-2 * var(--px)) 0 var(--ui-bevel-lo);
+  box-shadow: none;
 }
 
 .nodeCard p {
@@ -482,9 +473,8 @@
 }
 
 /* A half sheet's list is shorter than the card plus a node, so there the card is a window over the world above the
-   sheet (accepted at the UI-14 review): the oak `frame` over a `panel` (WindowArt; a FrameArt host — isolated, no
-   border), 4 logical px in from both screen edges at an even logical width (repeatFits on every phone), its foot one
-   tap target above the beam — the handle's tap box stands there. The sheet (positioned, no transform, contain or
+   sheet (accepted at the UI-14 review): WindowArt (a `Surface` host: isolated, no border), 4 logical
+   px in from both screen edges, its foot one tap target above the sheet's edge — the handle's tap box stands there. The sheet (positioned, no transform, contain or
    clip) is its containing block, so it neither scrolls nor clips; the whole list stays the tree's. */
 .nodeCard[data-over='world'] {
   position: absolute;
@@ -501,16 +491,11 @@
   box-shadow: none;
 }
 
-/* On the window's planks (wood 1) `meta` fails AA (ADR 014): the absolute numbers take `desc`. */
-.nodeCard[data-over='world'] .amount {
-  color: var(--ui-desc);
-}
-
 /* The card's icon socket carries the node's selection (art review): the 2-px crimson frame, the lit line inside. */
 .cardHead .niche {
   outline: calc(2 * var(--px)) solid var(--ui-select);
   outline-offset: 0;
-  border-color: var(--ui-bevel-hi);
+  border-color: var(--ui-edge);
 }
 
 /* «Вивчити» across the card: the label and the price on one line, the reason it is off under them, on the button. */
@@ -527,7 +512,7 @@
   gap: calc(2 * var(--px)) calc(6 * var(--px));
 }
 
-/* The reason on the off button (flat wood 1): the `desc` tier — `meta` fails AA there (ADR 014). Its lock runs in
+/* The reason on the off button. Its lock runs in
    the words' first line (a flex row would leave it at the far left of a wrapped, centred reason). */
 .why {
   display: block;
@@ -557,16 +542,20 @@
   min-height: var(--tap, 44px);
   padding: 0 calc(4 * var(--px));
   font: inherit;
-  color: var(--ui-body);
+  color: var(--ui-name);
   background: var(--ui-control);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-raised);
+  border: none;
+  box-shadow:
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo),
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi);
   cursor: pointer;
+  font-weight: 600;
+  clip-path: var(--ui-corner);
 }
 
 .close:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }
 
 /* The percent, then the absolute number on the same line (it wraps where it must). */
@@ -584,16 +573,14 @@
    and, not by colour alone, the pointer notch on the left edge. A static mark (nothing moves under «менше руху»). */
 .hero[data-lit] {
   position: relative;
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
+  box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--ui-select);
 }
 
 .hero[data-lit]::before,
 .node[data-lit]::before {
   content: '';
   position: absolute;
-  /* Over the portrait's plinth and the node's niche, which come later in the card. */
+  /* Over the portrait's tile and the node's niche, which come later in the card. */
   z-index: 1;
   left: calc(2 * var(--px));
   top: 50%;
@@ -614,6 +601,6 @@
 }
 
 .hero:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
 }

@@ -60,7 +60,7 @@ export interface SpriteGenerator {
   readonly layers?: readonly CompanionLayer[];
   /**
    * One image written alone as `public/atlases/<atlas>.png` — no Spritesheet JSON, not in index.json — for a CSS
-   * `border-image` source, which cannot crop a region of an atlas (`ui-frame`, plan UI-06). Exactly one frame, no
+   * `border-image` source (`ui-frame`, plan UI-06) or a background (`<land>-thumbs`). Exactly one frame, no
    * variants or layers, and no other generator in its atlas.
    */
   readonly standalone?: boolean;

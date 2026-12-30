@@ -6,6 +6,7 @@
 import { memo } from 'react';
 import { useDeviceSnap } from '../hooks/useDeviceSnap.ts';
 import { useIconAtlas, type IconRef } from '../icons.ts';
+import { layerSnap } from '../pixelSnap.ts';
 import styles from './Icon.module.css';
 
 export type IconProps = IconRef & {
@@ -17,7 +18,7 @@ export type IconProps = IconRef & {
 export const Icon = memo(function Icon(props: IconProps) {
   const { id, fallback, big = false } = props;
   const atlas = useIconAtlas(props);
-  const snapRef = useDeviceSnap([atlas]);
+  const snapRef = useDeviceSnap([atlas], layerSnap);
   const box = big ? [styles.icon, styles.big].join(' ') : styles.icon;
   if (atlas === 'loading') return <span className={box} aria-hidden="true" data-icon={id} />;
   const f = atlas === 'failed' ? undefined : atlas.frames.get(id);
@@ -31,8 +32,9 @@ export const Icon = memo(function Icon(props: IconProps) {
   // outline row — art-director M2-14, 412@3.5) is cut at its natural size (whole css px, exact) and scaled by a transform: a `background-size` in
   // `--px` units is rounded to 1/64 css px by layout, which on a 3.5-dpr phone puts a 1-px seam through the icon.
   return (
-    <span ref={snapRef} className={box} aria-hidden="true" data-icon={id}>
+    <span className={box} aria-hidden="true" data-icon={id}>
       <span
+        ref={snapRef}
         className={styles.sprite}
         style={{
           backgroundImage: `url("${atlas.url}")`,

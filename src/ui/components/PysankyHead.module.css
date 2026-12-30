@@ -1,7 +1,7 @@
 /* The pysanky a «Ще» page's head counts, with a claim's «+N» (M8-08; its own sheet since M6-15). */
 .have {
   margin: 0;
-  padding: 0 calc(6 * var(--px));
+  padding: 0 calc(8 * var(--px));
   display: flex;
   align-items: center;
   gap: calc(3 * var(--px));

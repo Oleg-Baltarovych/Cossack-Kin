@@ -1,0 +1,54 @@
+/* A box's face (Surface.tsx): the layer is the outline, its `::before` the fill, both cut by the pixel corners. */
+.surface {
+  --line: var(--ui-line);
+  --fill: var(--ui-card);
+  --w: var(--px);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--line);
+  clip-path: var(--ui-corner);
+  pointer-events: none;
+}
+
+.surface::before {
+  content: '';
+  position: absolute;
+  inset: var(--w);
+  background: var(--fill);
+  clip-path: var(--ui-corner);
+}
+
+.control {
+  --line: var(--ui-edge);
+  --fill: var(--ui-control);
+}
+
+.control::before {
+  box-shadow:
+    inset 0 calc(2 * var(--px)) 0 var(--ui-control-hi),
+    inset 0 calc(-3 * var(--px)) 0 var(--ui-control-lo);
+}
+
+.window {
+  --line: var(--ui-edge);
+  --fill: var(--ui-frame);
+  --w: calc(2 * var(--px));
+}
+
+.doc {
+  --fill: var(--ui-doc);
+}
+
+.plate {
+  --line: var(--ui-edge);
+  --w: calc(2 * var(--px));
+}
+
+.tile {
+  background: var(--ui-tile);
+}
+
+.tile::before {
+  content: none;
+}

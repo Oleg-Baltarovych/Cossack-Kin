@@ -9,7 +9,7 @@
 //             starter pack one card until land 3; «Куплено» once held. The web build: one line, no purchases chunk.
 // Buying goes only through `Purchases.buy` (the platform grants by its protocol, the UI never does): an order shows its
 // PENDING, failure or «Куплено» (from `PurchaseGranted`); saving off → buying off with the reason. Several buys stand
-// at once: each is a compact wood control in a 1-px gold rim (ui.md), never solid gold; off = flat with the reason in
+// at once: each is a compact control in a gold rim (ui.md), never solid gold; off = flat with the reason in
 // words. §4.5: nothing here pops up — the page shows only when the player opens it. The sinks' and products' icons come
 // from the shop's own lazy sheet (`ShopIcon`, M8-13); the pysanka beside counts and prices is the `ui` currency.
 import '../../i18n/areas/shop.ts';

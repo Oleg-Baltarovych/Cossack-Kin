@@ -1,16 +1,15 @@
-/* Bottom sheet (SPEC §6.1, plan M2-13): collapsed (the bar), half, full (up to the HUD). Collapsed and half heights
-   come from Panel.tsx (measured, inline); these are the fallbacks before the first measure. */
+/* Bottom sheet (SPEC §6.1, plan M2-13, ADR 029): collapsed (the grip and the tabs), half, full (up to the HUD).
+   Collapsed and half heights come from Panel.tsx (measured, inline); these are the fallbacks before the first measure.
+   The tabs stand at the foot of the screen in every state: nothing the thumb learned moves. */
 .panel {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   box-sizing: border-box;
-  height: 30%;
+  height: 46%;
   display: flex;
   flex-direction: column;
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  /* The sheet's wood; its top edge is the bar's oak beam (UI-08). */
   background: var(--ui-frame);
   color: var(--ui-body);
   transition: height var(--sheet-ms, 180ms) ease-out;
@@ -29,122 +28,25 @@
   transition: none;
 }
 
-/* The bar (UI-08): an oak beam — the `frame` over a plank `panel` (ADR 014) — with the five tabs, icon over label;
-   a drag on it moves the sheet (no page scroll, no pull-to-refresh). Over the list: its teeth hang 2 px below it. */
-.bar {
+/* The sheet's top: the рушник from edge to edge, the grip under it; a drag here moves the sheet (no page scroll, no
+   pull-to-refresh). */
+.grip {
   position: relative;
   isolation: isolate;
-  z-index: 1;
-  display: flex;
   flex: none;
+  height: calc(18 * var(--px));
   touch-action: none;
 }
 
-/* The planks (fallback colour until the PNG is in), under the frame's layer. */
-.board {
-  position: absolute;
-  inset: 0;
-  isolation: isolate;
-  z-index: -2;
-  background: var(--ui-panel);
-  pointer-events: none;
-}
-
-/* The frame: the bar's box plus the 2-px «зубці» lip under it (the gaps show the list's wood). */
-.beam {
-  position: absolute;
-  inset: 0 0 calc(-2 * var(--px));
-  isolation: isolate;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.tabs {
-  display: flex;
-  flex: 1;
-  padding: 0 calc(4 * var(--px));
-}
-
-/* A tab: its width by its label (the spare width shared), its 16-px icon over the label, one tap target tall. */
-.tab {
-  position: relative;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: calc(2 * var(--px));
-  min-width: var(--tap, 44px);
-  min-height: var(--tap, 44px);
-  /* 4 px at the sides: the selected frame is 3 px (crimson 2 + lit line 1), so a label keeps 1 px inside it (UI-15:
-     «Culture» touched it at 360 en larger text; 5 px overflows the bar there — 5 en labels = 307 css). */
-  padding: calc(3 * var(--px)) calc(4 * var(--px));
-  font: inherit;
-  word-spacing: inherit;
-  color: var(--ui-desc);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-/* The tab's icon box; «Край»'s lock stands just right of it, outside the 16-px icon (ui.md). */
-.tabIcon {
-  position: relative;
-  display: flex;
-}
-
-.lock {
-  position: absolute;
-  left: calc(100% + var(--px));
-  top: 0;
-}
-
-.tabLabel {
-  font-size: var(--font-s);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-/* Selection (ADR 014): the tab's place inside the beam (between its 3-px rails) sinks to the sheet's wood in a 2-px
-   crimson frame with a 1-px lit line inside; label and icon at full strength (the others: `-dim` icon, `desc`). */
-.tab::before {
-  content: '';
-  position: absolute;
-  inset: calc(3 * var(--px)) 0;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.tab[aria-selected='true'] {
-  color: var(--ui-title);
-}
-
-.tab[aria-selected='true']::before {
-  background: var(--ui-frame);
-  box-shadow:
-    inset 0 0 0 calc(2 * var(--px)) var(--ui-select),
-    inset 0 0 0 calc(3 * var(--px)) var(--ui-bevel-hi);
-}
-
-/* «Край» before M5 (UI-08): not choosable; its lock and condition come with UI-09. */
-.tab[aria-disabled='true'] {
-  cursor: default;
-}
-
-/* Pressed: a shade inside the rails (the tabs sit edge to edge in the beam, so they do not move). */
-.tab:active:not([aria-selected='true'], [aria-disabled='true'])::before {
-  box-shadow: inset 0 var(--press-y) 0 var(--ui-bevel-lo);
-}
-
-/* The handle (UI-08): a 24×6 pill astride the beam's top edge; its tap box (one tap target) stands over the world above
-   and reaches 3 px into the beam's rail, so no tab loses height. */
+/* The grip's pill; its tap box (one tap target) reaches over the world above. */
 .handle {
   position: absolute;
+  z-index: 1;
   left: 50%;
-  bottom: calc(100% - 3 * var(--px));
-  width: var(--tap, 44px);
+  bottom: 0;
+  width: calc(2 * var(--tap, 44px));
   height: var(--tap, 44px);
-  margin-left: calc(var(--tap, 44px) / -2);
+  margin-left: calc(-1 * var(--tap, 44px));
   padding: 0;
   background: none;
   border: none;
@@ -156,41 +58,119 @@
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 0;
-  width: calc(24 * var(--px));
-  height: calc(6 * var(--px));
-  margin-left: calc(-12 * var(--px));
-  box-sizing: border-box;
-  /* Two dark grooves across the middle: a grip. */
-  background:
-    linear-gradient(
-      90deg,
-      transparent calc(10 * var(--px)),
-      var(--ui-edge) calc(10 * var(--px)) calc(11 * var(--px)),
-      transparent calc(11 * var(--px)) calc(12 * var(--px)),
-      var(--ui-edge) calc(12 * var(--px)) calc(13 * var(--px)),
-      transparent calc(13 * var(--px))
-    ),
-    var(--ui-control);
-  background-origin: border-box;
-  border: var(--px) solid var(--ui-edge);
-  box-shadow:
-    inset var(--px) var(--px) 0 var(--ui-bevel-hi),
-    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-lo);
-}
-
-/* Full: the pill would lie on the HUD's рушник — the button stays (the tap cycle), the pill goes. */
-.panel[data-state='full'] .handle::before {
-  display: none;
-}
-
-.panel[data-state='full'] .handle:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: calc(-2 * var(--px));
+  bottom: calc(3 * var(--px));
+  width: calc(36 * var(--px));
+  height: calc(4 * var(--px));
+  margin-left: calc(-18 * var(--px));
+  background: var(--ui-link);
 }
 
 .handle:active::before {
-  box-shadow: inset var(--px) var(--px) 0 var(--ui-bevel-lo);
+  background: var(--ui-heading);
+}
+
+.handle:focus-visible {
+  outline: none;
+}
+
+.handle:focus-visible::before {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(2 * var(--px));
+}
+
+/* The tab bar: the foot of the screen, over the safe area. */
+.bar {
+  order: 1;
+  flex: none;
+  background: var(--ui-nav);
+  padding: calc(3 * var(--px)) calc(env(safe-area-inset-right) + 3 * var(--px))
+    calc(env(safe-area-inset-bottom) + 3 * var(--px)) calc(env(safe-area-inset-left) + 3 * var(--px));
+  touch-action: none;
+}
+
+.tabs {
+  display: flex;
+}
+
+/* A tab: its icon at ×2 over its label; equal widths, never under the label's own. */
+.tab {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2 * var(--px));
+  min-width: max(var(--tap, 44px), min-content);
+  min-height: calc(54 * var(--px));
+  padding: calc(2 * var(--px));
+  font: inherit;
+  color: var(--ui-nav-text);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.tabIcon {
+  position: relative;
+  display: flex;
+}
+
+/* «Край»'s lock stands just right of the icon (ui.md). */
+.lock {
+  position: absolute;
+  left: calc(100% - 4 * var(--px));
+  top: 0;
+}
+
+.tabLabel {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The chosen tab: a light plate with dark bold words — by shape and weight, not by colour alone. */
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: var(--ui-corner);
+  pointer-events: none;
+}
+
+.tab[aria-selected='true'] {
+  font-weight: 700;
+  color: var(--ui-nav-on-text);
+}
+
+.tab[aria-selected='true']::before {
+  background: var(--ui-nav-on);
+}
+
+/* «Край» before the church (UI-08): not choosable. */
+.tab[aria-disabled='true'] {
+  cursor: default;
+}
+
+.tab:active:not([aria-selected='true'], [aria-disabled='true']) {
+  transform: translateY(var(--press-y));
+}
+
+.tab:focus-visible {
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-4 * var(--px));
+}
+
+/* Something to claim (M2-25, SPEC §6.7): a crimson dot in a light rim at the tab's top right. */
+.dot {
+  position: absolute;
+  top: calc(3 * var(--px));
+  right: calc(50% - 24 * var(--px));
+  width: calc(8 * var(--px));
+  height: calc(8 * var(--px));
+  background: var(--ui-dot);
+  box-shadow: 0 0 0 calc(2 * var(--px)) var(--ui-dot-rim);
 }
 
 .body {
@@ -200,105 +180,35 @@
   flex-direction: column;
 }
 
+.body:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(-2 * var(--px));
+}
+
 /* Collapsed: the list is out of the page (no focus, no screen reader). */
 .body[hidden] {
   display: none;
 }
 
-/* The sheet's head (UI-10): the quest strip and the buy-amount chip on one darker board, one tap target high — the
-   picker's own row is gone (audit M4: the half sheet shows more). Its rule under it is the board's edge. */
+/* A list's head: its name, the buy amount. */
 .head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: calc(2 * var(--px));
-  background: var(--ui-panel);
-  border-bottom: var(--px) solid var(--ui-edge);
+  justify-content: space-between;
+  gap: calc(8 * var(--px));
+  padding: 0 calc(8 * var(--px)) calc(6 * var(--px));
 }
 
-/* The chip: a raised `control` (ui-frame) a tap target square at least, the amount in the body tier; it steps to the
-   next amount on a press. Host contract of FrameArt: positioned, isolated, no border. */
-.modeChip {
-  position: relative;
-  isolation: isolate;
-  flex: none;
-  min-width: var(--tap, 44px);
-  min-height: var(--tap, 44px);
-  margin-right: calc(6 * var(--px));
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: calc(2 * var(--px));
-  padding: 0 calc(5 * var(--px));
-  font: inherit;
-  color: var(--ui-name);
-  white-space: nowrap;
-  background: var(--ui-control);
-  border: none;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.modeText {
-  position: relative;
-}
-
-/* Four pips: the chip cycles, and this is where it stands (UI-10 review). */
-.pips {
-  position: relative;
-  display: flex;
-  gap: calc(2 * var(--px));
-}
-
-.pip {
-  width: calc(3 * var(--px));
-  height: calc(3 * var(--px));
-  background: var(--ui-edge-off);
-}
-
-.pip[data-on] {
-  background: var(--ui-name);
-}
-
-/* Макс: a brass inlay round the chip's face and brass pips — set apart from ×N by more than the word (UI-10 review). */
-.modeChip[data-mode='max']::after {
-  content: '';
-  position: absolute;
-  inset: var(--px);
-  box-shadow: inset 0 0 0 calc(2 * var(--px)) var(--ui-brass);
-  pointer-events: none;
-}
-
-.modeChip[data-mode='max'] .pip[data-on] {
-  background: var(--ui-brass);
-}
-
-/* A press, read out (the chip's own name changes too); never on screen. */
-.said {
-  composes: srOnly from '../a11y.module.css';
-}
-
-.modeChip:active {
-  transform: translateY(var(--press-y));
-}
-
-.modeChip:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: calc(-2 * var(--px));
-}
-
-.tab:focus-visible {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: calc(-2 * var(--px));
-}
-
-.handle:focus-visible {
-  outline: none;
-}
-
-.handle:focus-visible::before {
-  outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: var(--px);
+.listTitle,
+.pageTitle {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-m);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ui-title);
+  overflow-wrap: anywhere;
 }
 
 .scroll {
@@ -306,11 +216,11 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
-/* «Хутір» / «Січ»: the blocks at their own height, the floor boards in whatever is left of the sheet. */
+/* «Хутір» / «Січ» / a «Ще» page: the blocks one under the other. */
 .listPage {
-  min-height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -323,36 +233,15 @@
    loads, so the rows are not shoved down as it pops in; a list or block taller than that is untouched. CSS only: no
    wrapper in the start chunk. */
 .listPage > :first-child {
-  min-height: calc(28 * var(--px));
-}
-
-.listPage > :last-child {
-  flex: 1 1 0;
+  min-height: calc(48 * var(--px));
 }
 
 .list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Larger text (UI-15): the list is the grid its rows subgrid into — the text, then the price column as wide as the
-   list's widest price (Rows.module.css), 6 px apart. */
-:global([data-text='large']) .list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: calc(6 * var(--px));
-}
-
-/* Something to claim (M2-25, SPEC §6.7): a 4×4 crimson dot with an ink rim at the tab's top right. */
-.dot {
-  position: absolute;
-  top: calc(6 * var(--px));
-  right: calc(5 * var(--px));
-  width: calc(4 * var(--px));
-  height: calc(4 * var(--px));
-  background: var(--ui-dot);
-  box-shadow: 0 0 0 var(--px) var(--ui-edge);
+  gap: calc(8 * var(--px));
+  margin: 0;
+  padding: calc(2 * var(--px)) calc(8 * var(--px)) calc(10 * var(--px));
+  list-style: none;
 }
 
 /* The read-out of a quest tap (M3-15): off screen when a lit row shows the target … */
@@ -360,52 +249,35 @@
   composes: srOnly from '../a11y.module.css';
 }
 
-/* … and a hint (a counter, a locked or missing row) on screen too: a board over the world just above the sheet, so
+/* … and a hint (a counter, a locked or missing row) on screen too: a plate over the world just above the sheet, so
    nothing in the list moves; at full height (no world above) it lies over the bottom of the list. A press dismisses
    it (Panel), as does any action in the sheet. */
 .hint {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
+  z-index: 2;
+  left: calc(8 * var(--px));
+  right: calc(8 * var(--px));
+  bottom: calc(100% + 6 * var(--px));
   margin: 0;
-  padding: calc(3 * var(--px)) calc(6 * var(--px));
+  padding: calc(8 * var(--px)) calc(10 * var(--px));
   overflow-wrap: anywhere;
-  color: var(--ui-body);
-  background: var(--ui-panel);
-  border-top: var(--px) solid var(--ui-edge);
-  box-shadow: inset 0 var(--px) 0 var(--ui-bevel-hi);
+  color: var(--ui-on-text);
+  background: var(--ui-on);
+  clip-path: var(--ui-corner);
   cursor: pointer;
 }
 
 .panel[data-state='full'] > .hint {
-  bottom: env(safe-area-inset-bottom);
-  border-bottom: var(--px) solid var(--ui-edge);
+  bottom: calc(env(safe-area-inset-bottom) + 68 * var(--px));
 }
 
-/* A «Ще» page's head (UI-11 + art review): a `plaque` across the head (FrameArt host: positioned, isolated, no
-   border; wood 0 until the PNG is in) with its lower edge in the head's own bottom padding. «‹ Назад» stands on it, a raised `control` with a 2-px wood-0 gap on its right. */
+/* A «Ще» page's head (UI-11): «‹ Назад», then the title. */
 .pageHead {
-  position: relative;
-  isolation: isolate;
   flex: none;
   display: flex;
   align-items: center;
-  padding-bottom: calc(4 * var(--px));
-  background: var(--ui-frame);
-}
-
-/* The head's lower edge: a 1-px lit `bevel-hi` line over a 1-px wood 0 shadow (UI-17 art review: the old crimson band
-   read as a selection — crimson is selection only, ADR 014; it is decoration). */
-.pageHead::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: calc(2 * var(--px));
-  box-shadow:
-    inset 0 calc(-1 * var(--px)) 0 var(--ui-frame),
-    inset 0 calc(-2 * var(--px)) 0 var(--ui-bevel-hi);
-  pointer-events: none;
+  gap: calc(10 * var(--px));
+  padding: 0 calc(8 * var(--px)) calc(6 * var(--px));
 }
 
 .back {
@@ -414,23 +286,16 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: calc(3 * var(--px));
-  min-width: var(--tap, 44px);
+  gap: calc(4 * var(--px));
   min-height: var(--tap, 44px);
-  padding: 0 calc(6 * var(--px)) 0 calc(4 * var(--px));
+  padding: 0 calc(10 * var(--px)) calc(2 * var(--px));
   font: inherit;
-  word-spacing: inherit;
+  font-weight: 600;
   color: var(--ui-name);
   white-space: nowrap;
-  background: var(--ui-control);
+  background: none;
   border: none;
-  box-shadow: calc(2 * var(--px)) 0 0 var(--ui-frame);
   cursor: pointer;
-  touch-action: manipulation;
-}
-
-.backText {
-  position: relative;
 }
 
 .back:active {
@@ -439,18 +304,5 @@
 
 .back:focus-visible {
   outline: calc(2 * var(--px)) solid var(--ui-focus);
-  outline-offset: calc(-2 * var(--px));
-}
-
-/* The title in the `title` tier on the plaque; a long one wraps in its own column, never under the button. */
-.pageTitle {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: calc(3 * var(--px)) calc(8 * var(--px));
-  font-size: inherit;
-  font-weight: normal;
-  color: var(--ui-title);
-  overflow-wrap: anywhere;
+  outline-offset: calc(-5 * var(--px));
 }

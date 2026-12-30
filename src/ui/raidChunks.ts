@@ -3,7 +3,7 @@
 // on «Хутір», so its slot mounts, and fetches it, as a land-2 session starts). GameUi preloads both raid chunks once
 // the world is ready, so a slot mounted later renders at
 // once (`LazySlot`: no loading line). Their CSS modules stay in the start sheet (Panel and App import them): the skin
-// sheet must keep loading after them (`tapNumber`, `plinth` lose to a module rule that comes later).
+// sheet must keep loading after them (`tapNumber` loses to a module rule that comes later).
 import type { RaidChestProps } from './components/RaidChest.tsx';
 import type { NotifyCardProps } from './components/NotifyCard.tsx';
 import type { NetsBlockProps } from './components/Nets.tsx';

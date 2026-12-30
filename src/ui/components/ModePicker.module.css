@@ -1,0 +1,35 @@
+/* The buy amount: four segments in one outline, each at least a tap target (ADR 029). */
+.modes {
+  flex: none;
+  display: flex;
+  padding: var(--px);
+  background: var(--ui-line);
+  clip-path: var(--ui-corner);
+}
+
+.mode {
+  min-width: var(--tap, 44px);
+  min-height: var(--tap, 44px);
+  padding: 0 calc(5 * var(--px));
+  font: inherit;
+  font-weight: 600;
+  color: var(--ui-body);
+  background: var(--ui-card);
+  border: none;
+  cursor: pointer;
+}
+
+.mode[aria-checked='true'] {
+  font-weight: 700;
+  color: var(--ui-on-text);
+  background: var(--ui-on);
+}
+
+.mode:active {
+  transform: translateY(var(--press-y));
+}
+
+.mode:focus-visible {
+  outline: calc(2 * var(--px)) solid currentcolor;
+  outline-offset: calc(-5 * var(--px));
+}

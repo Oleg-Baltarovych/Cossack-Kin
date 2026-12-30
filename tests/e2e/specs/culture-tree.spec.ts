@@ -49,7 +49,7 @@ const treeProblems = (page: Page) =>
       const r = b.getBoundingClientRect();
       if (r.height < tap - 1) out.push(`small: ${b.textContent} ${String(r.height)}`);
       if (r.left < -0.5 || r.right > innerWidth + 0.5) out.push(`wide: ${b.textContent}`);
-      for (const e of b.querySelectorAll<HTMLElement>('span'))
+      for (const e of b.querySelectorAll<HTMLElement>('span:not([data-icon])'))
         if (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > r.right + 0.5)
           out.push(`clipped: ${e.textContent}`);
     }

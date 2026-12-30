@@ -63,7 +63,7 @@ export const CULTURE_ICON_IDS = [
   'customs',
 ] as const;
 /**
- * The `nav` atlas (plan M4.5 UI-07, Q5; assets-src/gen/nav/icon): the five tabs of the bar (each also `-dim`), the
+ * The `nav` atlas (plan M4.5 UI-07, Q5; assets-src/gen/nav/icon): the five tabs of the bar, the
  * settings gear, «Назад» and «Про гру». DOM-only, like `loot` and `culture`: the `ui` sheet does not grow.
  */
 export const NAV_ICON_IDS = [
@@ -76,12 +76,6 @@ export const NAV_ICON_IDS = [
   'back',
   'about',
   'power',
-  // Unselected tabs (art-director UI-07): the same icon in two stone tones, the ink kept; no CSS opacity.
-  'tab-farm-dim',
-  'tab-sich-dim',
-  'tab-culture-dim',
-  'tab-kray-dim',
-  'tab-more-dim',
 ] as const;
 export type UiIconId = (typeof ICON_IDS)[number];
 export type LootIconId = (typeof LOOT_ICON_IDS)[number];

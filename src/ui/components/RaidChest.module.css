@@ -1,4 +1,4 @@
-/* The raid's chest (plan M3-12): the return window's wood panel (one look for every window), the chest ×2 in a framed
+/* The raid's chest (plan M3-12): the return window's look (one for every window), the chest ×2 in a framed
    niche, the loot under it. Lines wait in their place, only invisible; a relic's card appears on its beat. */
 .backdrop {
   composes: backdrop from './ReturnModal.module.css';
@@ -22,7 +22,7 @@
 }
 
 /* A 2-px ink shade where the scrolled loot meets the footer (UI-13 art review), flush with the button's top edge
-   (UI-17: at the scroller's foot it stood as a stray rule across the planks between the last card and the button). */
+   (UI-17: at the scroller's foot it stood as a stray rule between the last card and the button). */
 .claim::before {
   content: '';
   position: absolute;
@@ -38,10 +38,10 @@
   margin: 0;
 }
 
-/* The chest on the portraits' plinth (ADR 014): neutral wood, a 5-px earth ground strip, a rim lit top-left. */
+/* The chest on the portraits' ground: the sky's tile, a 5-px strip of grass. */
 .chest {
-  composes: plinth from '../skin.module.css';
-  --plinth: 5;
+  composes: picture from '../skin.module.css';
+  --ground: 5;
   justify-self: center;
   display: grid;
   place-items: center;
@@ -77,14 +77,14 @@
   visibility: hidden;
 }
 
-/* One squad's part of the chest: a sunken card, like the return window's gains. */
+/* One squad's part of the chest: a card, like the return window's gains. */
 .squad {
   display: grid;
   gap: calc(4 * var(--px));
-  padding: calc(6 * var(--px));
+  padding: calc(9 * var(--px)) calc(10 * var(--px));
   background: var(--ui-card);
-  border: var(--px) solid var(--ui-edge);
-  box-shadow: var(--ui-sunken);
+  border: var(--px) solid var(--ui-line);
+  clip-path: var(--ui-corner);
 }
 
 .squadLine {
@@ -132,12 +132,18 @@
   align-items: flex-start;
   gap: calc(6 * var(--px));
   font-size: var(--font-m);
+  line-height: 1.4;
   color: var(--ui-name);
   overflow-wrap: anywhere;
 }
 
-/* A relic: its own beat — its legend on `parchment` (UI-13, ADR 014: a document): the relic ×2, its name, its bonus
-   and a fact in ink, the text clear of the 8-px worn corners (gold is only for buy and claim). A FrameArt host. */
+/* In the middle of that first line. */
+.item > [data-icon] {
+  margin-top: calc((1.4 * var(--font-m) - 16 * var(--px)) / 2);
+}
+
+/* A relic: its own beat — its legend on a document's page (UI-13): the relic ×2, its name, its bonus
+   and a fact in ink (gold is only for buy and claim). A `Surface` host. */
 .relic {
   position: relative;
   isolation: isolate;
@@ -146,10 +152,7 @@
   align-items: center;
   gap: calc(6 * var(--px));
   padding: calc(8 * var(--px)) calc(10 * var(--px));
-  color: var(--ui-parch-ink);
-  background: var(--ui-parchment);
-  /* Under the words alone: the piece's corners are worn through to the wood. */
-  background-clip: content-box;
+  color: var(--ui-doc-text);
 }
 
 .relicText {
@@ -161,16 +164,16 @@
 }
 
 .relicHead {
-  color: var(--ui-parch-head);
+  color: var(--ui-doc-head);
 }
 
 .relicName {
   font-size: var(--font-m);
-  color: var(--ui-parch-ink);
+  color: var(--ui-doc-text);
 }
 
 .fact {
-  color: var(--ui-parch-soft);
+  color: var(--ui-doc-soft);
 }
 
 /* The whole loot in words, for screen readers only. */

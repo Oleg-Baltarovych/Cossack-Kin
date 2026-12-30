@@ -1,4 +1,4 @@
-/* A story beat (plan M2-25): the return window's wood panel (one look for every window), a framed portrait beside the
+/* A story beat (plan M2-25): the return window's look (one for every window), a framed portrait beside the
    text. */
 .backdrop {
   composes: backdrop from './ReturnModal.module.css';
@@ -36,12 +36,10 @@
   margin: 0;
 }
 
-/* The ×2 sprite (PORTRAIT_MAX_PX atlas px at most) on its plinth (ADR 014, direction C): neutral wood, an earth ground
-   strip the boots stand on, a 1-px rim lit top-left: a framed likeness belongs to the frame's material, not the clock
-   (art-director M2-29 B1; a fixed noon sky was the loudest thing in a night window). */
+/* The ×2 sprite (PORTRAIT_MAX_PX atlas px at most) on its picture ground: the sky's tile and a strip of grass the boots stand on. */
 .portrait {
-  composes: plinth from '../skin.module.css';
-  --plinth: 6;
+  composes: picture from '../skin.module.css';
+  --ground: 6;
   position: relative;
   float: left;
   /* ×2 the largest portrait frame (PORTRAIT_MAX_PX, set by Portrait.tsx) + 2 px of ground under the feet. */
@@ -73,7 +71,7 @@
   mask-repeat: no-repeat;
 }
 
-/* The window's buttons and «До героя» (M4-16): the shared row and wood lead (ReturnModal.module.css). */
+/* The window's buttons and «До героя» (M4-16): the shared row and lead (ReturnModal.module.css). */
 .actions {
   composes: actions from './ReturnModal.module.css';
 }

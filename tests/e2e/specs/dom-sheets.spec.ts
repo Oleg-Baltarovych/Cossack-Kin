@@ -19,10 +19,6 @@ test.describe('UI-09 DOM icon sheets', () => {
     await gotoReady(page, '/?time=13:00&freeze&seed=1&state=mid&ui=1');
     const sprite = page.locator('header [data-icon="ducat"] > span');
     await expect.poll(() => sprite.evaluate((e) => (e as HTMLElement).style.backgroundImage)).toContain('ui.png');
-    // The frames' grain would cross the block grid: a flat fill under the icon.
-    await page.evaluate(() => {
-      for (const e of document.querySelectorAll<HTMLElement>('header [data-frame]')) e.style.visibility = 'hidden';
-    });
     const base = await sprite.evaluate((e) => {
       const url = /url\("(.+)"\)/.exec((e as HTMLElement).style.backgroundImage)?.[1] ?? '';
       return new URL(url.replace(/ui\.png.*$/, ''), document.baseURI).href;

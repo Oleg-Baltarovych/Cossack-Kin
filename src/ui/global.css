@@ -1,11 +1,21 @@
 /* Global layout and the UI font. Kept out of index.html so the M0-12 CSP can use style-src 'self'.
    No colours here: the world host background comes from the master palette (render/App.ts), UI colours from
    ui/theme.ts (`--ui-<role>`); only the recipes that combine roles live here (UI_RECIPES). */
+/* Rubik (SIL OFL 1.1, src/ui/fonts/OFL.txt; ADR 029): the variable font's Cyrillic and Latin subsets. */
 @font-face {
-  /* Press Start 2P (SIL OFL 1.1, src/ui/fonts/OFL.txt): the one checked pixel font with all Ukrainian letters (M1-17). */
-  font-family: 'Press Start 2P';
-  src: url('./fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-family: 'Rubik';
+  src: url('./fonts/Rubik-cyrillic.woff2') format('woff2');
+  font-weight: 400 800;
   font-display: block;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+2116;
+}
+
+@font-face {
+  font-family: 'Rubik';
+  src: url('./fonts/Rubik-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+02BB-02BC, U+2000-206F, U+20AC, U+2191, U+2193, U+2212;
 }
 
 html,
@@ -20,42 +30,64 @@ body,
 
 #root {
   position: relative;
-  font-family: 'Press Start 2P', monospace;
+  font-family: 'Rubik', system-ui, sans-serif;
   font-size: var(--font-s);
+  font-weight: 500;
   line-height: 1.25;
-  /* The font's space is a full 8-px cell: words read as separate blocks. Half a cell keeps them one phrase. */
-  word-spacing: -0.5em;
-  /* The font has an «fi»/«fl» ligature in half-width cells: «field», «filters» read as glyph soup (UI-11 review). */
-  font-variant-ligatures: none;
   font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 
 #root button {
-  /* Buttons do not inherit word-spacing (it is not part of the font shorthand), nor the ligatures off #root (the UA
-     button font resets them). */
-  word-spacing: inherit;
-  font-variant-ligatures: inherit;
   touch-action: manipulation;
 }
 
-/* Surface recipes (ADR 014, M4-16a): light from the top-left like the world. A raised control: `bevel-hi` on its top
-   and left, `bevel-lo` on its bottom and right; a sunken card the reverse; a panel stays flat. One logical px each. */
+/* Pixel corners (ADR 029): a box cut in whole logical px, two steps (`corner`) or one (`corner-s`) — the UI's shapes
+   belong to the world's pixels while its words stay smooth. A clip also cuts an outline and an overflowing tap box:
+   a control that needs either puts its face on a `Surface` layer (components/Surface.tsx) instead. */
 :root {
-  --ui-raised:
-    inset var(--px) var(--px) 0 var(--ui-bevel-hi), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-lo);
-  --ui-sunken:
-    inset var(--px) var(--px) 0 var(--ui-bevel-lo), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--ui-bevel-hi);
-  /* The « · » separator's box (skin `dotSep`; three cells less two half-cell word spacings = 2em on Windows) with room
-     for Linux Chromium's whole-px glyphs (10.667 → 11, ≤ 1 css px each; ui.md «Linux Chromium»; M5-15, M5-21 #14): one
-     width for every « · » list — Android WebView rasterises like Linux. `em` resolves where it is used. */
-  --dot-w: calc(2em + 4 * var(--px));
+  --ui-corner: polygon(
+    0 calc(4 * var(--px)),
+    calc(2 * var(--px)) calc(4 * var(--px)),
+    calc(2 * var(--px)) calc(2 * var(--px)),
+    calc(4 * var(--px)) calc(2 * var(--px)),
+    calc(4 * var(--px)) 0,
+    calc(100% - 4 * var(--px)) 0,
+    calc(100% - 4 * var(--px)) calc(2 * var(--px)),
+    calc(100% - 2 * var(--px)) calc(2 * var(--px)),
+    calc(100% - 2 * var(--px)) calc(4 * var(--px)),
+    100% calc(4 * var(--px)),
+    100% calc(100% - 4 * var(--px)),
+    calc(100% - 2 * var(--px)) calc(100% - 4 * var(--px)),
+    calc(100% - 2 * var(--px)) calc(100% - 2 * var(--px)),
+    calc(100% - 4 * var(--px)) calc(100% - 2 * var(--px)),
+    calc(100% - 4 * var(--px)) 100%,
+    calc(4 * var(--px)) 100%,
+    calc(4 * var(--px)) calc(100% - 2 * var(--px)),
+    calc(2 * var(--px)) calc(100% - 2 * var(--px)),
+    calc(2 * var(--px)) calc(100% - 4 * var(--px)),
+    0 calc(100% - 4 * var(--px))
+  );
+  --ui-corner-s: polygon(
+    0 calc(2 * var(--px)),
+    calc(2 * var(--px)) calc(2 * var(--px)),
+    calc(2 * var(--px)) 0,
+    calc(100% - 2 * var(--px)) 0,
+    calc(100% - 2 * var(--px)) calc(2 * var(--px)),
+    100% calc(2 * var(--px)),
+    100% calc(100% - 2 * var(--px)),
+    calc(100% - 2 * var(--px)) calc(100% - 2 * var(--px)),
+    calc(100% - 2 * var(--px)) 100%,
+    calc(2 * var(--px)) 100%,
+    calc(2 * var(--px)) calc(100% - 2 * var(--px)),
+    0 calc(100% - 2 * var(--px))
+  );
+  /* The « · » separator's box (skin `dotSep`): one width for every « · » list. `em` resolves where it is used. */
+  --dot-w: 1em;
 }
 
-/* The land view's warm vignette (LandView.tsx, M5-21): the frame's oak at its edges, a quarter lighter at night so the
-   night's navy darkens, not turns mauve. Static; a token here because the view's chunk has no sheet of its own. */
+/* The land view's vignette (LandView.tsx, M5-21): dark at its edges, a quarter lighter at night. Static; a token here because the view's chunk has no sheet of its own. */
 :root {
   --view-vignette: 60%;
 }
