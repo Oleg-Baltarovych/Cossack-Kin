@@ -998,6 +998,22 @@ export function Panel({
         <span id={`${base}-handle-next`} hidden>
           {t(`ui.sheet.${sheet}`)}
         </span>
+        {/* The way to the whole village in plain words: the handle alone went unseen (owner, 2026-12-30). */}
+        {sheet === 'half' && (
+          <button
+            type="button"
+            className={styles.fold}
+            data-fold=""
+            aria-controls={`${base}-panel`}
+            onClick={() => {
+              toggleRef.current?.focus({ preventScroll: true });
+              dispatch({ type: 'escape' });
+            }}
+          >
+            <Surface kind="plate" />
+            {t('ui.sheet.fold')}
+          </button>
+        )}
       </div>
       {/* The tabs: before their panel in the DOM, at the foot of the screen in the layout (`order`). */}
       <div ref={barRef} className={styles.bar} {...dragging}>
