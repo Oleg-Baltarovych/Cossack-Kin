@@ -66,8 +66,7 @@ function fakePlay(
 
 function mount(state: GameState, host: Partial<TransferHost> | null, ui: ReactNode = <ShopPage />): GameStore {
   const store = createStore(state);
-  const full: TransferHost | null =
-    host === null ? null : { saver: createSaver(memoryStorage(), null), ...host };
+  const full: TransferHost | null = host === null ? null : { saver: createSaver(memoryStorage(), null), ...host };
   render(
     <GameProvider store={store} now={() => store.getState().time.lastSeen}>
       <TransferHostContext value={full}>{ui}</TransferHostContext>
