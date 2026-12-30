@@ -9,7 +9,7 @@ paths:
 
 - Core and UI depend on interfaces (`AdsService`, `StoreService`, `StorageService`, `NotificationService`, `Analytics`, `PrefsService`, `Haptics`, `BackButton`), never on Capacitor plugins directly. Each has a web/mock implementation.
 - Ads: rewarded only. Reward only on the `rewarded` result (or instantly with an active `noAds` entitlement, ADR 010); `dismissed`/`failed` give nothing and show "Реклама недоступна". Google UMP consent before the first ad request; daily caps per placement (SPEC §4) enforced in core.
-- Analytics: only the events from SPEC §13 (`AnalyticsEvents`, a typed union), derived from store events by the pure `trackedOf`; no personal data, no money amounts, no order ids or tokens (`iap_completed` = `productId` only). Until M9 a dev/test mock (`check:dist` flags event names in `dist/`); the M9 SDK starts only after consent — nothing is tracked before it.
+- Analytics: only the events from SPEC §13 (`AnalyticsEvents`, a typed union), derived from store events by the pure `trackedOf`; no personal data, no money amounts, no order ids or tokens (`iap_completed` = `productId` only). A dev/test mock only: v1 ships no SDK (ADR 033; `check:dist` flags event names in `dist/`). A later SDK starts only after consent — nothing is tracked before it.
 - Notifications (ADR 027): only after the player opts in and the system says `granted`; ≤ 2 per local day over all sources together; 22:00–08:00 moves to 08:00; inexact only; planned on leaving, cancelled on return.
 - Lifecycle: `pause` → save; `resume` → `applyOffline` → return window.
 - Storage: two rotating save slots + checksum (SPEC §9.5); each slot write is atomic.

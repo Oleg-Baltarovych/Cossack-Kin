@@ -2,7 +2,7 @@
 
 - Status: **Draft for M8-17** (architect, 2026-12-15) · applies to the Android build `com.cossackkin.game` as of main 36b69ee (M8-16).
 - Sources checked: `android/app/src/main/AndroidManifest.xml`, `android/app/build.gradle`, `android/variables.gradle` (`playServicesAdsVersion = '25.4.0'`), `src/platform/{ads,admob,admobNative,store,playStore,playBilling,analytics,notifications,storage,prefs}.ts`, SPEC §4, §9.5, §13, §15, ADR 010, 021, 022; Google: [Mobile Ads SDK data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure), [Data safety help](https://support.google.com/googleplay/android-developer/answer/10787469).
-- Markers: `TODO(owner)` — needs the owner's decision; `TODO(M9)` — changes when the real analytics SDK ships (SPEC §13); `GAP` — the code does not yet do what the answer assumes.
+- Markers: `TODO(owner)` — needs the owner's decision; `Later` — changes if an analytics SDK ever ships (v1 has none, ADR 033); `GAP` — the code does not yet do what the answer assumes.
 - Re-check this file whenever a dependency, permission or SDK is added. Google's SDK disclosure page is per SDK version — re-read it at release.
 
 ## 0. Facts the answers rest on
@@ -46,7 +46,7 @@ Declared because of the **Google Mobile Ads SDK** (third-party SDK data counts a
 ### Not collected — do not tick
 | Category | Why not |
 |---|---|
-| Financial info › **Purchase history** | Play Billing collects payment directly; the app only keeps a local SHA-256 hash of each token in the save and never transmits it (Google: payment data collected by Google Play's billing system need not be declared if the app does not receive it off device). **TODO(M9):** if analytics sends `iap_completed { productId }` off device, declare *Purchase history* (and/or *App activity › Other actions*) with purpose Analytics. |
+| Financial info › **Purchase history** | Play Billing collects payment directly; the app only keeps a local SHA-256 hash of each token in the save and never transmits it (Google: payment data collected by Google Play's billing system need not be declared if the app does not receive it off device). **Later:** if analytics sends `iap_completed { productId }` off device, declare *Purchase history* (and/or *App activity › Other actions*) with purpose Analytics. |
 | Financial info › Payment info | Handled by Google Play only. |
 | Personal info (name, email, user IDs…) | No accounts, no forms, no contact collection. |
 | App activity › In-app search history, Installed apps, Other UGC | None exist. |
@@ -68,6 +68,6 @@ Declared because of the **Google Mobile Ads SDK** (third-party SDK data counts a
 - **TODO(owner) — `maxAdContentRating`.** Not set in code. *Recommended:* set it in AdMob › Blocking controls (app level) to match the IARC outcome (`iarc.md`: **PG** if the rating comes back ≤ PEGI 12 / ESRB E10+, **T** if PEGI 16 / ESRB Teen), and keep no child-directed tags (audience 13+).
 - **Done (M8-17b) — «Ad privacy» in Settings › Privacy.** Shown only while UMP's `privacyOptionsRequirementStatus` is `REQUIRED` (Google: hide the entry otherwise); opens `showPrivacyOptionsForm`. UMP is asked only by the ads adapter — consent info alone once a session at launch (`refreshConsent`, as soon as consent is allowed: not in S1, never for «Без реклами»), so the entry is there before the first ad.
 - **Done (M8-17b) — in-app privacy-policy link** in Settings › Privacy (`PRIVACY_POLICY_URL`, `src/content/links.ts`). **TODO(owner):** the hosted URL — the placeholder fails `pnpm check:dist --release` and the Android release tasks.
-- **TODO(M9) — analytics SDK.** When a real SDK ships (consent-gated, SPEC §13): add *App activity › App interactions / Other actions* (event names, ad placement, quest ids), *Device or other IDs* (the SDK's instance id), possibly *Purchase history* (`iap_completed`), purpose **Analytics**; re-check "shared" for that SDK; update `privacy-policy.md` §4.
+- **Later — analytics SDK** (none in v1, ADR 033). If one ships (consent-gated, SPEC §13): add *App activity › App interactions / Other actions* (event names, ad placement, quest ids), *Device or other IDs* (the SDK's instance id), possibly *Purchase history* (`iap_completed`), purpose **Analytics**; re-check "shared" for that SDK; update `privacy-policy.md` §4.
 - **Done (M6-12) — local notifications.** No data type changes (local only); named in the policy §8.
 - **M9 (known):** cdv-purchase logs raw purchase tokens with `Log.d` (on-device logcat, not transmitted) — R8 strip in release (ADR 021).

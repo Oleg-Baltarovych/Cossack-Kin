@@ -3,7 +3,7 @@
 > Orientation map for AI agents and humans: read this first instead of exploring. Keep it terse (≤ 20 KB).
 > Update it in the same change that alters structure, systems, commands or decisions. Area-specific traps live in
 > `.claude/rules/*.md` (load automatically for matching paths); per-task history lives in `docs/plans/` and git.
-> Last updated: 2026-12-30 (ADR 032).
+> Last updated: 2026-12-30 (ADR 033).
 
 ## 1. Status
 - **M5 accepted**; open: web check, fps/cold start.
@@ -11,7 +11,7 @@
 - M0–M4.5 done
 - **Demo:** `pnpm build:demo` (`demo/`): Pages, CI.
 - **M8 accepted (M8-21, 2026-12-15)** except device ACs 2/4/5/12 (M8-17); plan `docs/plans/2026-12-10-m8-monetization.md`.
-- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19, 20 done (ADR 026–028); open: 18 (phone), 21; new UI first (`docs/plans/2026-12-29-ui-bila-khata.md`). MVP = M0, M-ART, M1–M5, M8, lands 1–2.
+- **M7 (audio):** plan `docs/plans/2026-12-15-m7-audio.md` (01–13 done). **M6 (meta):** plan `docs/plans/2026-12-18-m6-meta.md` 01–17, 19, 20 done (ADR 026–028); open: 18 (phone), 21; UI `docs/plans/2026-12-29-ui-bila-khata.md`. MVP = M0, M-ART, M1–M5, M8, lands 1–2.
 
 ## 2. Repo map
 Layout per SPEC §9.1. Root: `package.json` (pnpm 12.21, Node ≥ 24), `capacitor.config.ts` (`com.cossackkin.game`, `webDir` dist), `.env.example` (native ad ids), `pnpm-workspace.yaml` (supply-chain settings), `tsconfig.{base,app,tools,tests}.json`, `vite.config.ts` (`START_CHUNK`, `__debug` group), `vitest.config.ts`, `playwright.config.ts`, `eslint.config.js`, `.github/`.
@@ -70,7 +70,7 @@ Commands: see `CLAUDE.md` «Commands» (single source).
 | meta: achievements, stork, notifications, weather/seasons, news, visitors, deal, holidays (overlays: M10) | M6 | 🚧 time f(), multipliers, lazy `meta-actions` + `{meta,sources}-selectors`; `render/{birds,guests}.ts`, `ui/components/{Guests (+ holiday banner),NewsWindow,Achievements}.tsx`; content `meta-time.ts` start, `meta.ts` lazy |
 | audio | M7 | 🚧 ADR 025: 2 themes + night, switching, ambience (7 layers), SFX (`cuesOf`, pool ≤ 3), ad hush; `WorldApp.soundScene()`/`onCue` (knock, bird, thunder) via `render/onScreen.ts` |
 | daily calendar + daily/weekly quests · ads (AdMob rewarded, UMP) M8a · shop + Play Billing + pysanky sinks M8b · save v7 · Android debug shell | M8 | ✅ `content/monetization.ts`, save v7/v8; `systems/{day-roll,daily,spend,ads,shop}`; `platform/{ads,admob*,store,playStore}`, `android/`; `ui/{adsHost,adPlace}`, `Daily`, `ShopPage` |
-| polish, en, a11y, Android release | M9 | — |
+| polish, en, Android release | M9 | plan `2026-12-30-m9-release.md` |
 Legend: — not started · 🚧 in progress · ✅ done.
 
 ## 4. Key decisions (details in `docs/adr/README.md`)
