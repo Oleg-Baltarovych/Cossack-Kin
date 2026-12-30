@@ -4,7 +4,7 @@
 - Date: 2026-11-16
 
 ## Context
-- Козацький хутір is a solo, portfolio-grade game developed together with AI coding agents (see `docs/AI-WORKFLOW.md`).
+- Cossack Kin is a solo, portfolio-grade game developed together with AI coding agents (see `docs/AI-WORKFLOW.md`).
 - Agents and future readers need the "why" behind stack, render pipeline, save format, art pipeline and monetization choices; `docs/SPEC.md` describes "what".
 - The SPEC review (`docs/SPEC-REVIEW.md`) produces decisions that need a durable record.
 

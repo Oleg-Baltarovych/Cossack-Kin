@@ -58,7 +58,7 @@ application behavior.
    ```
    </example-generation>
 
-# Game-specific notes (Козацький хутір)
+# Game-specific notes (Cossack Kin)
 - Viewport is always 390x844 (mobile portrait). The world is a WebGL canvas: accessibility snapshots see only the React DOM UI (HUD, tabs, bottom sheet, modals). Interact with the world only through DOM controls or the dev-only debug hook described in docs/CONTEXT.md.
 - Make runs deterministic with URL params `?seed=<n>&time=<iso>&freeze` and the fake clock; never rely on animation timing.
 - Screenshot specs are tagged `@screens` and compare day and night per village.

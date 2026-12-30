@@ -1,4 +1,4 @@
-# Козацький хутір · Cossack Kin: Idle Village *(В розробці)*
+# Cossack Kin: Idle Village *(В розробці)*
 
 An atmospheric pixel-art idle game for mobile. You revive a Cossack settlement on the Dnipro: grow the household, send Cossacks on raids, learn music and customs, meet the heroes of the Sich, and later move your kin from land to land. The world has living skies, weather, light shafts and a real day–night cycle.
 

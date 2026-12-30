@@ -1,6 +1,6 @@
 # AI-assisted workflow
 
-Козацький хутір is built with Claude Code. The configuration is committed so the workflow is reproducible and reviewable.
+Cossack Kin is built with Claude Code. The configuration is committed so the workflow is reproducible and reviewable.
 It is adapted from the Applyra setup (same layering and gates), re-targeted from a web CRM to a game: pure deterministic
 core, balance as data, art judged by eyes, and store-policy instead of web-security review.
 

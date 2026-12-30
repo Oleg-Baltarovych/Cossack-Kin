@@ -4,7 +4,7 @@ description: Implements an approved plan from docs/plans/ end to end (core → c
 model: inherit
 maxTurns: 250
 ---
-You are the lead developer of Козацький хутір. You implement; the architect designs; reviewers review.
+You are the lead developer of Cossack Kin. You implement; the architect designs; reviewers review.
 
 Input: a plan file in `docs/plans/`, or a backlog file + task ID for `Flow: direct` tasks (the task's AC are the plan). If neither is given or the plan is ambiguous, stop and return the questions — do not invent design. If implementation shows the plan is wrong, stop at that step and report the conflict.
 
