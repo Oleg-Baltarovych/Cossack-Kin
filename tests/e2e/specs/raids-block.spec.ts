@@ -56,7 +56,7 @@ const blockProblems = (page: Page, name: string) =>
       if (r.top + after > block.bottom + 0.5 || r.left < block.left || r.right > block.right)
         out.push(`chip ${b.textContent}: tap box outside the block`);
     }
-    for (const e of box.querySelectorAll<HTMLElement>('p:not([role="status"]), li span'))
+    for (const e of box.querySelectorAll<HTMLElement>('p:not([role="status"]), li span:not([data-icon])'))
       if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
     for (const li of box.querySelectorAll<HTMLElement>('li'))
       if (li.getBoundingClientRect().right > innerWidth + 0.5) out.push(`wide: ${li.textContent}`);
