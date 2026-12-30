@@ -1,27 +1,19 @@
 # CI (plan M0-09, .claude/rules/security.md). Hardening: every third-party action is pinned by full commit SHA
 # (tag in the comment; Dependabot github-actions bumps both), read-only token by default, no
 # pull_request_target, no secrets used, checkout without persisted credentials.
+# The full e2e with the screenshot matrix is a workflow of its own, `screens.yml`: its runs on a branch must not leave
+# skipped jobs under the names of the required checks.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-  # Nightly full e2e incl. the @screens matrices (skipped when main had no commits in the last 24 h).
-  schedule:
-    - cron: '0 2 * * *'
-  workflow_dispatch:
-    inputs:
-      update_snapshots:
-        description: 'Regenerate Linux toHaveScreenshot baselines and upload them as the "screenshot-baselines" artifact (commit them by hand)'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  # event_name: the nightly run must not cancel (or be cancelled by) a push run on main.
   # A push to main has its own group: a docs-only merge must not cancel the run that deploys the code before it.
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
@@ -29,7 +21,10 @@ concurrency:
 jobs:
   check:
     name: Check, build
-    if: github.event_name != 'schedule' # the nightly run is the e2e matrix only
+    needs: changes
+    # Not again on a push to main whose very files the PR's checks have passed (`changes`: tested). On anything else, and
+    # when `changes` failed, it runs.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.tested != 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -98,11 +93,11 @@ jobs:
   # counts as passed for a required check. Any other path, or a diff that cannot be computed, runs the e2e.
   changes:
     name: Changed paths
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,16 +114,24 @@ jobs:
           if echo "$files" | grep -qvE '(^docs/|^\.claude/|^[^/]*\.md$|^\.github/[^/]*\.md$)'; then code=true; else code=false; fi
           echo "$files" | sed 's/^/  /'
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+      # A merge commit with the same tree as the PR's head brings no file the required checks have not seen: main is
+      # protected, so that head was green. Main moved under the PR = another tree = the checks run on the push.
+      - id: tested
+        if: github.event_name == 'push'
+        run: |
+          if [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse --verify -q 'HEAD^2^{tree}')" ]; then tested=true; else tested=false; fi
+          echo "tested=$tested" | tee -a "$GITHUB_OUTPUT"
 
-  # Every push/PR: the functional e2e only (no @screens matrices, no @perf); the matrices run nightly and on manual
-  # dispatch in `e2e-full` below. Two jobs of about equal length, by phone: in one job it took 17-20 min, and on a slow
-  # runner 27-30 (the limit; run 52556277837). `e2e` below is the check that counts.
+  # Every PR: the functional e2e only (no @screens matrices, no @perf; those run in `screens.yml`). Not again on the push
+  # to main: the PR ran it on the merged tree, and a private repository pays for each minute. Two jobs of about equal
+  # length, by phone: in one job it took 17-20 min, and on a slow runner 27-30 (the limit; run 52556277837). `e2e` below
+  # is the check that counts.
   e2e-parts:
     name: e2e part (${{ matrix.name }})
     needs: changes
     # Runs unless `changes` positively said docs-only: a failed or skipped `changes` leaves the output empty, and a
     # job skipped because a `needs` job failed would report as passed to a required check.
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.code != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -186,7 +189,7 @@ jobs:
   e2e:
     name: e2e (functional)
     needs: [changes, e2e-parts]
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -196,116 +199,17 @@ jobs:
           echo "e2e parts: $RESULT"
           [ "$RESULT" = success ]
 
-  # Scheduled runs only when main moved in the last 24 h (26 h window: scheduled starts drift) (no minutes spent on a quiet day).
-  recent:
-    name: Commits in the last 24 h
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    outputs:
-      changed: ${{ steps.log.outputs.changed }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 50
-          persist-credentials: false
-      - id: log
-        run: |
-          if [ -n "$(git log --since='26 hours ago' --format=%H -1)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
-
-  # Full e2e (nightly / manual dispatch): split per phone project, the 390×844 project (all @screens matrices run there) further into shards: Playwright
-  # shards an ordered list, so plain --shard=N/4 gave shard 1 almost every 390-only test and it hit 30 min (run
-  # 44502063892) while other shards finished in 2–4 min. Each job builds its own test bundle via playwright webServer.
-  e2e-full:
-    name: e2e full (${{ matrix.project }} ${{ matrix.shard }})
-    needs: [recent]
-    # always(): `recent` is skipped on dispatch; run on dispatch, or on schedule when main changed.
-    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && needs.recent.outputs.changed == 'true'))
-    runs-on: ubuntu-26.04 # pinned: screenshot baselines depend on the OS image (fonts, SwiftShader)
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { project: 390x844@3, shard: 1/4 }
-          - { project: 390x844@3, shard: 2/4 }
-          - { project: 390x844@3, shard: 3/4 }
-          - { project: 390x844@3, shard: 4/4 }
-          - { project: 360x800@3, shard: 1/1 }
-          # 412@3.5 (1442×3203 device px a frame) in 2 jobs of 1 worker: two SwiftShader pages on one runner starved
-          # each other — run 45245190135 ran every 412 test 2–2.5× slower than run 45236717753 on the same app code
-          # and its screenshots timed out.
-          - { project: 412x915@3.5, shard: 1/2, workers: 1 }
-          - { project: 412x915@3.5, shard: 2/2, workers: 1 }
-    env:
-      UPDATE_SNAPSHOTS: ${{ github.event_name == 'workflow_dispatch' && inputs.update_snapshots }}
-      E2E_ARGS: --project=${{ matrix.project }} --shard=${{ matrix.shard }}${{ matrix.workers && format(' --workers={0}', matrix.workers) || '' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-      # Ubuntu package mirrors sometimes time out while fetching Chromium's font deps (run 44522096633: apt exit
-      # 100 in 2 of 6 jobs). Retry the whole install a few times before failing the job.
-      - name: Install Playwright Chromium (with retries)
-        run: |
-          for attempt in 1 2 3; do
-            pnpm exec playwright install --with-deps chromium && exit 0
-            echo "::warning title=playwright install::attempt $attempt failed, retrying in 20 s"
-            sleep 20
-          done
-          exit 1
-
-      # Baselines (tests/e2e/__screenshots__/, compared on Linux only) are created by a manual run with
-      # update_snapshots=true and committed by the owner. Until the first set is committed, comparisons are
-      # skipped with a warning; once any baseline exists, a missing or different one fails the run.
-      - name: e2e
-        run: |
-          if [ "$UPDATE_SNAPSHOTS" = "true" ]; then
-            pnpm e2e $E2E_ARGS --update-snapshots=all
-          elif [ -z "$(find tests/e2e/__screenshots__ -name '*.png' -print -quit 2>/dev/null)" ]; then
-            echo "::warning title=Screenshot baselines::none committed yet — toHaveScreenshot skipped. Run CI via workflow_dispatch with update_snapshots=true and commit the artifacts."
-            pnpm e2e $E2E_ARGS --ignore-snapshots
-          else
-            pnpm e2e $E2E_ARGS --update-snapshots=none
-          fi
-
-      - name: Upload e2e reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-reports-${{ strategy.job-index }}
-          path: |
-            reports/screens/
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Upload screenshot baselines
-        if: env.UPDATE_SNAPSHOTS == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: screenshot-baselines-${{ strategy.job-index }}
-          path: tests/e2e/__screenshots__/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # The public web demo (GitHub Pages): every push to main whose checks passed. Docs-only pushes skip the e2e, so they
-  # deploy nothing. Built and opened at its real sub-path here, with the read-only token; `demo-deploy` holds the
-  # Pages token and runs no repository code.
+  # The public web demo (GitHub Pages): every push to main whose checks passed, docs-only ones excepted. Built and
+  # opened at its real sub-path here, with the read-only token; `demo-deploy` holds the Pages token and runs no
+  # repository code.
   demo-build:
     name: Web demo (build)
-    needs: [check, e2e, secrets]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Oleg-Baltarovych/Cossack-Kin'
+    needs: [check, changes, secrets]
+    # `check` may be skipped (tested in the PR), never failed.
+    if: >-
+      !cancelled() && (needs.check.result == 'success' || (needs.check.result == 'skipped' && needs.changes.outputs.tested == 'true')) &&
+      needs.secrets.result == 'success' && needs.changes.outputs.code != 'false' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' && github.repository == 'Oleg-Baltarovych/Cossack-Kin'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -337,6 +241,8 @@ jobs:
   demo-deploy:
     name: Web demo (deploy)
     needs: demo-build
+    # Spelled out: the default `success()` also counts a skipped `check` further up the chain and would never deploy.
+    if: ${{ !cancelled() && needs.demo-build.result == 'success' }}
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -354,7 +260,6 @@ jobs:
 
   secrets:
     name: Secret scan (gitleaks)
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     # gitleaks CLI from a pinned release, verified by SHA-256, instead of gitleaks/gitleaks-action: the action
