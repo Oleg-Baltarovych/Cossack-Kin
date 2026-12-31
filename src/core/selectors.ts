@@ -554,8 +554,11 @@ export function firstBuyTarget(state: GameState): QuestTarget | null {
 
 const LAST_HINT = QUEST_CHAIN.findIndex((q) => q.id === ONBOARDING.steps.at(-1));
 
-/** The chain stands at or before the last step an arrow leads to (M9-06): the start's gate for the lazy hints. */
+/**
+ * The chain stands at or before the last step an arrow leads to, and the player has not gone past it on their own
+ * (M9-06): the start's gate for the lazy hints.
+ */
 export function inOnboarding(state: GameState): boolean {
   const { chain } = state.quests;
-  return chain.kind === 'listed' && chain.index <= LAST_HINT;
+  return chain.kind === 'listed' && chain.index <= LAST_HINT && levelOf(state.village, ONBOARDING.past) === 0;
 }

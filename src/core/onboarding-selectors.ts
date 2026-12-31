@@ -7,7 +7,7 @@ import { landOf, type BuildingId } from '../content/lands.ts';
 import { offer } from './economy.ts';
 import { levelOf } from './levels.ts';
 import { collectModifiers } from './modifiers.ts';
-import { questTarget, type QuestTarget } from './selectors.ts';
+import { inOnboarding, questTarget, type QuestTarget } from './selectors.ts';
 import type { GameState } from './state.ts';
 import { canHire } from './systems/army.ts';
 import { chainQuest } from './systems/quests.ts';
@@ -39,7 +39,7 @@ function buyable(state: GameState): { readonly id: BuildingId; readonly price: n
 /** The hint of the active chain step, or null: no hint for it, or it waits for money or men (an arrow
  * never points at a button that refuses). */
 export function onboardingHint(state: GameState): OnboardingHint | null {
-  const quest = chainQuest(state);
+  const quest = inOnboarding(state) ? chainQuest(state) : null;
   if (!quest || !STEPS.includes(quest.id) || dueBeats(state, state.story.seen).length > 0) return null;
   if (quest.done) return { kind: 'claim' };
   const target = questTarget(state, 'chain');

@@ -104,6 +104,13 @@ describe('inOnboarding: the start’s cheap gate', () => {
     expect(inOnboarding(on(game(), 'khortytsia.hire3'))).toBe(false);
   });
 
+  it('ends once the player went past the last hint on their own, whatever waits unclaimed', () => {
+    const late = built(tapped(game(1e6)), { field: 25, garden: 10, apiary: 5, windmill: 1 });
+    expect(inOnboarding(late)).toBe(false);
+    expect(onboardingHint(late)).toBeNull();
+    expect(inOnboarding(built(late, { windmill: 0 }))).toBe(true);
+  });
+
   it('the hints follow the chain’s order', () => {
     const at = ONBOARDING.steps.map(indexOf);
     expect(at).toEqual([...at].sort((a, b) => a - b));
