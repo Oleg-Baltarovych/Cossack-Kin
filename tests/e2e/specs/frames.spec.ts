@@ -17,7 +17,7 @@ import { decodePng, encodePng, type RgbaImage } from '../../../tools/lib/png.ts'
 import { FRAME_IDS, FRAME_SPECS, type FrameId } from '../../../src/ui/frames.ts';
 import { frameBoxes } from '../../../src/ui/debug/frameBoxes.ts';
 import { openMorePage } from '../helpers/more.ts';
-import { gotoReady } from '../helpers/world.ts';
+import { gotoReady, waitReady } from '../helpers/world.ts';
 
 const master = JSON.parse(readFileSync('assets-src/palettes/master.json', 'utf8')) as {
   ramps: Record<string, string[]>;
@@ -69,7 +69,7 @@ function sideBySide(a: RgbaImage, b: RgbaImage, gap: number): RgbaImage {
 
 async function openFrames(page: Page): Promise<{ boxes: Box[]; k: number; shot: Buffer }> {
   await page.goto('/?frames');
-  await expect(page.locator('body')).toHaveAttribute('data-ready', '1', { timeout: 20_000 });
+  await waitReady(page);
   const k = await page.evaluate(() =>
     Math.round(
       Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--px-n')) *

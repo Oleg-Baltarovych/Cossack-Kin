@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { screensDir } from '../helpers/reports.ts';
-import { cameraSettled, gotoReady } from '../helpers/world.ts';
+import { cameraSettled, gotoReady, waitReady } from '../helpers/world.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 
@@ -47,7 +47,7 @@ test.describe('UI-09 HUD chips', () => {
       await expect(dialog.getByText(c.row, { exact: true })).toBeVisible();
       await page.goBack();
       await expect(dialog).toHaveCount(0);
-      await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+      await waitReady(page);
     }
   });
 
