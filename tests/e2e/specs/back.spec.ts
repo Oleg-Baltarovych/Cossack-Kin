@@ -4,7 +4,7 @@
 // Esc with two layers (a window over the open sheet) closes only the window, the next Esc the sheet.
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
-import { gotoReady } from '../helpers/world.ts';
+import { gotoReady, waitReady } from '../helpers/world.ts';
 
 test.use({ timezoneId: 'Europe/Kyiv' });
 
@@ -38,7 +38,7 @@ test.describe('UI-04 back stack', () => {
     await page.goBack();
     await expect(map).toBeHidden();
     expect(await onGame(page)).toBe(true);
-    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+    await waitReady(page);
     // Nothing open: no guard is left, so the next Back is the browser's.
     await page.goBack();
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/luts/1300.png');
@@ -81,7 +81,7 @@ test.describe('UI-04 back stack', () => {
     await openMap(page);
     const opened = await historyLength(page);
     await page.reload();
-    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+    await waitReady(page);
     // The old guard is a plain entry now: the page stays on it (a step back at boot could leave the game, M6-17).
     await expect.poll(() => page.evaluate(() => history.state as unknown)).toBeNull();
     expect(await historyLength(page)).toBe(opened);
@@ -92,7 +92,7 @@ test.describe('UI-04 back stack', () => {
     // One Back over the plain entry changes nothing; the next is the browser's.
     await page.goBack();
     expect(await onGame(page)).toBe(true);
-    await expect(page.locator('body')).toHaveAttribute('data-ready', '1');
+    await waitReady(page);
     await page.goBack();
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe('/luts/1300.png');
   });
