@@ -171,6 +171,24 @@ describe('keys built at run time exist in both languages (M1-17 review)', () => 
   });
 });
 
+describe('English typography and words (M9-07)', () => {
+  const lines = Object.entries(allStrings('en')).flatMap(([key, v]) =>
+    (typeof v === 'string' ? [v] : Object.values(v as Record<string, string>)).map((text) => `${key}: ${text}`),
+  );
+
+  it('curly quotes and apostrophes, never «» or straight ones; no Ukrainian letters but the language’s own name', () => {
+    expect(lines.length).toBeGreaterThan(900);
+    expect(lines.filter((l) => /[«»„'"]/u.test(l))).toEqual([]);
+    expect(lines.filter((l) => /\p{Script=Cyrillic}/u.test(l))).toEqual(['lang.uk: Українська']);
+  });
+
+  it('one word per thing: a reward is claimed, the army is the Host, a duma’s plural is dumas', () => {
+    expect(lines.filter((l) => /: .*(\bcollect\b|\bKish\b|\bdumy\b|\bprovisions?\b|starter set)/iu.test(l))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('formatDuration (M1-18)', () => {
   it('minutes under an hour, with plurals', () => {
     expect(formatDuration('uk', 60)).toBe(nb('1 хвилина'));

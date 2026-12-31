@@ -110,7 +110,7 @@ describe('ReturnModal (M1-18)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Welcome back!' });
     expect(dialog.textContent).toContain(`Time away: 1${NBSP}hour`);
     expect(dialog.textContent).not.toMatch(/\p{Script=Cyrillic}/u);
-    screen.getByRole('button', { name: 'Collect' });
+    screen.getByRole('button', { name: 'Claim' });
   });
 
   it('the window takes the focus (no ring on its button until the keyboard moves there); Tab reaches «Забрати»', () => {

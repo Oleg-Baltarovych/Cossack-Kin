@@ -365,7 +365,7 @@ describe('the glossary of the English news', () => {
     };
     const { dialog } = await open(at('en'));
     const word = dialog.querySelector<HTMLDetailsElement>('details[data-glossary="lirnyk"]');
-    expect(word?.querySelector('summary')?.textContent).toBe('What is «lirnyk»?');
+    expect(word?.querySelector('summary')?.textContent).toBe('What is “lirnyk”?');
     expect(word?.textContent).toContain('hurdy-gurdy');
     cleanup();
     expect((await open(at('uk'))).dialog.querySelector('details')).toBeNull();

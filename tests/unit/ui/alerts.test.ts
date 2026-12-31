@@ -36,8 +36,8 @@ describe('ALERTS', () => {
     expect(textsOf(inEnglish(uk))).toEqual([
       'raid: A squad is back / Its chest waits at the Sich',
       'net: Net 1 is full / Time to haul it in',
-      "calendar: Your daily reward is waiting / Today's pysanky are in the Calendar",
-      'storage: The storehouse is almost full / Time to collect what you earned',
+      'calendar: Your daily reward is waiting / Today’s pysanky are in the Calendar',
+      'storage: The storehouse is almost full / Time to claim what you earned',
     ]);
   });
 });

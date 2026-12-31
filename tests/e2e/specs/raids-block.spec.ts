@@ -27,7 +27,7 @@ const T = {
     sheet: 'Шторка',
     again: /^Забрати й знову/,
   },
-  en: { sich: 'Sich', block: 'Raids', squad: 'Squad', sheet: 'Sheet', again: /^Collect and send/ },
+  en: { sich: 'Sich', block: 'Raids', squad: 'Squad', sheet: 'Sheet', again: /^Claim and send/ },
 } as const;
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -109,7 +109,7 @@ test.describe('M3-09 «Походи» block @screens', () => {
       // The claim's chest window (M3-12) comes first: «менше руху»-independent, its button closes it at once.
       await page
         .getByRole('dialog')
-        .getByRole('button', { name: lang === 'uk' ? 'Забрати' : 'Collect' })
+        .getByRole('button', { name: lang === 'uk' ? 'Забрати' : 'Claim' })
         .click();
       await expect(block.getByRole('progressbar')).toHaveCount(2);
       expect(await blockProblems(page, T[lang].block)).toEqual([]);

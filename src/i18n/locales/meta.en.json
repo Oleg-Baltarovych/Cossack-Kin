@@ -104,8 +104,8 @@
     "other": "Learn {count} ranks of the legacy tree"
   },
   "achievement.counter.calendarClaims": {
-    "one": "Collect the calendar reward on {count} day",
-    "other": "Collect the calendar reward on {count} days"
+    "one": "Claim the calendar reward on {count} day",
+    "other": "Claim the calendar reward on {count} days"
   },
   "achievement.counter.dailyClaims": {
     "one": "Complete {count} daily task",
@@ -140,7 +140,7 @@
   "ui.achievements.group.kin": "Kin and lands",
   "ui.achievements.group.days": "Days and guests",
   "ui.achievements.progress": "{have} of {need}",
-  "ui.achievements.claimLabel": "Claim for «{name}»: {reward}",
-  "ui.achievements.said": "«{name}»: received {reward}",
+  "ui.achievements.claimLabel": "Claim for “{name}”: {reward}",
+  "ui.achievements.said": "“{name}”: received {reward}",
   "ui.achievements.count": "Claimed {have} of {need}"
 }

@@ -260,9 +260,9 @@ describe('the chest window (M3-12)', () => {
 
   it('English, with its plurals', () => {
     mount(game([back(), back({}, 'm30'), IDLE], 'en'));
-    fireEvent.click(screen.getByRole('button', { name: /^Collect all/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Claim all/ }));
     const box = screen.getByRole('dialog', { name: `Loot of 2${NBSP}raids` });
     expect(box.textContent).not.toMatch(/\p{Script=Cyrillic}/u);
-    within(box).getByRole('button', { name: 'Collect' });
+    within(box).getByRole('button', { name: 'Claim' });
   });
 });

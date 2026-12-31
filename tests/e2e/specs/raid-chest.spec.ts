@@ -37,9 +37,9 @@ const T = {
   en: {
     sich: 'Sich',
     more: 'More',
-    all: /^Collect all · 2/,
+    all: /^Claim all · 2/,
     chest: 'Loot of 2 raids',
-    collect: 'Collect',
+    collect: 'Claim',
     back: 'Welcome back!',
     treasury: 'Treasury',
   },

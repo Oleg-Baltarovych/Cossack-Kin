@@ -32,7 +32,7 @@ const T = {
   en: {
     sich: 'Sich',
     choose: 'Squad 1: choose a raid',
-    collect: "Collect squad 1's loot",
+    collect: 'Claim squad 1’s loot',
     map: /^Raid map/,
     flags: 'Today’s raids',
     success: 'Success',
@@ -180,7 +180,7 @@ async function openRaids(page: Page, lang: (typeof LANGS)[number]) {
   // The claim's chest (M3-12) first.
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: lang === 'uk' ? 'Забрати' : 'Collect' })
+    .getByRole('button', { name: lang === 'uk' ? 'Забрати' : 'Claim' })
     .click();
   await page.getByRole('button', { name: T[lang].choose }).click();
   return page.getByRole('dialog', { name: T[lang].map });

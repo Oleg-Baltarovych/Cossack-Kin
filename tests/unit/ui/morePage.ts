@@ -10,6 +10,6 @@ export async function openMorePage(entry: string | RegExp, region: string | RegE
 
 /** An entry of the open «Ще» menu (its list, not the HUD's gear of the same name). */
 export async function menuEntry(entry: string | RegExp): Promise<HTMLElement> {
-  const menu = await screen.findByRole('list', { name: /^(Сторінки «Ще»|«More» pages)$/ });
+  const menu = await screen.findByRole('list', { name: /^(Сторінки «Ще»|“More” pages)$/ });
   return within(menu).getByRole('button', { name: entry });
 }

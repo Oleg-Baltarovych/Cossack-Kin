@@ -91,7 +91,7 @@ describe('«Ще» menu (UI-11)', () => {
     cleanup();
     mount({ ...game(), settings: { ...game().settings, lang: 'en' } });
     await openMorePage('Treasury');
-    const en = screen.getByRole('button', { name: 'Back to the «More» menu' });
+    const en = screen.getByRole('button', { name: 'Back to the “More” menu' });
     expect(en.textContent.trim()).toBe('Back');
     expect(en.getAttribute('aria-label')).toContain('Back');
   });
