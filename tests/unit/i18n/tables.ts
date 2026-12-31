@@ -10,6 +10,8 @@ import enCulture from '../../../src/i18n/locales/culture.en.json';
 import ukCulture from '../../../src/i18n/locales/culture.uk.json';
 import enGuests from '../../../src/i18n/locales/guests.en.json';
 import ukGuests from '../../../src/i18n/locales/guests.uk.json';
+import enHints from '../../../src/i18n/locales/hints.en.json';
+import ukHints from '../../../src/i18n/locales/hints.uk.json';
 import enLuh from '../../../src/i18n/locales/land.velykyi-luh.en.json';
 import ukLuh from '../../../src/i18n/locales/land.velykyi-luh.uk.json';
 import enMeta from '../../../src/i18n/locales/meta.en.json';
@@ -59,6 +61,8 @@ export const AREA_TABLES: Readonly<Record<string, Readonly<Record<'uk' | 'en', T
   news: { uk: ukNews, en: enNews },
   // M6-12: the notifications' question (in the raid chest's chunk) and the Android channel's name (native).
   notify: { uk: ukNotify, en: enNotify },
+  // M9-06: the onboarding arrow's words.
+  hints: { uk: ukHints, en: enHints },
 };
 
 /** One language's every string: the start table and all area tables. */
