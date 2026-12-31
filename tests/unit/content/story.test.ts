@@ -19,7 +19,7 @@ describe('story beats of land 1 (M2-22, Q7)', () => {
     for (const b of STORY_BEATS) expect(b.id.startsWith(`${b.land}.`), b.id).toBe(true);
   });
 
-  it('land 1: the four Q7 beats, then the M4 heroes (the tavern, raids won); then the Bloom («Вниз за пороги», M5-15)', () => {
+  it('land 1: the four Q7 beats, then the M4 heroes (the tavern, raids won); then the Bloom («Вниз за водою», M5-15)', () => {
     // Ids, kinds and buildings only: levels and counts are balance numbers (checked for range below).
     const target = (t: (typeof STORY_BEATS)[number]['trigger']): string =>
       t.kind === 'building' || t.kind === 'sich' ? `${t.kind}:${t.id}` : t.kind;

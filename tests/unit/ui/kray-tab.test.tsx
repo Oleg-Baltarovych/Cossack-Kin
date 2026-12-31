@@ -229,7 +229,7 @@ describe('the «Край» dot (M5-09 input (a)): quiet for a reason already see
   });
 });
 
-describe('«Вниз за пороги» leads to «Край» (M5-15)', () => {
+describe('«Вниз за водою» leads to «Край» (M5-15)', () => {
   it('the Bloom beat’s «До Краю» closes the window and opens the tab', async () => {
     const s0 = presetState('bloom', 1, T0);
     const s: GameState = { ...s0, story: { seen: s0.story.seen.filter((id) => id !== 'khortytsia.bloom') } };
@@ -242,7 +242,7 @@ describe('«Вниз за пороги» leads to «Край» (M5-15)', () => {
     act(() => {
       store.tick(s.time.lastSeen + 100);
     });
-    const dialog = screen.getByRole('dialog', { name: 'Вниз за пороги' });
+    const dialog = screen.getByRole('dialog', { name: 'Вниз за водою' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'До Краю' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('tab', { name: /Край/ }).getAttribute('aria-selected')).toBe('true');

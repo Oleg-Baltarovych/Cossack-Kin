@@ -41,7 +41,7 @@ function wealthy(seed = 5): GameState {
 /** Raids won that bring the Характерник (content; M4-08). */
 /** The beats of land 1, where every game here plays (another land's never fire in it, M5-04). */
 const LAND1_BEATS = STORY_BEATS.filter((b) => b.land === 'khortytsia');
-/** The beats a mid game can reach (the Bloom's «Вниз за пороги» needs the whole land: its own test below). */
+/** The beats a mid game can reach (the Bloom's «Вниз за водою» needs the whole land: its own test below). */
 const MID_BEATS = LAND1_BEATS.filter((b) => b.trigger.kind !== 'bloom');
 const WINS = LAND1_BEATS.reduce((n, b) => (b.trigger.kind === 'raidsWon' ? Math.max(n, b.trigger.count) : n), 0);
 
@@ -128,7 +128,7 @@ describe('story beats fire once (M2-22, SPEC §2.5)', () => {
   });
 });
 
-describe('«Вниз за пороги» (M5-15, SPEC §2.5): the Bloom of land 1', () => {
+describe('«Вниз за водою» (M5-15, SPEC §2.5): the Bloom of land 1', () => {
   it('fires once on the first step at the Bloom, with no reward (access, not a bonus)', () => {
     const s0 = bloomed(5);
     const s: GameState = { ...s0, story: { seen: s0.story.seen.filter((id) => id !== 'khortytsia.bloom') } };
