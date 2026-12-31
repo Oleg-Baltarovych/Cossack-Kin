@@ -1,6 +1,8 @@
 {
   "saveRefused.title": "Your save won't open",
   "saveRefused.body": "Your progress is saved — the game will write nothing over it. But this version could not open it, most likely because of our bug. Update the game and try again, or save a copy for a bug report.",
+  "saveRefused.newer.title": "Update the game",
+  "saveRefused.newer.body": "Your progress is safe: the game will write nothing over it. But a newer version of the game saved it, and this one cannot open it. Update the game and try again.",
   "saveRefused.export": "Save a copy",
   "saveRefused.exported": "Copy saved as a file.",
   "saveRefused.exportFailed": "Could not save the file. Try again.",

@@ -4,7 +4,7 @@
 // pasted text or an opened file → the decode check → one confirmation window with the summary (land, ducats, when it
 // was played; a save «from the future» is flagged — it freezes income until then) → the import. Reset = window 1 (the
 // warning and «export first») → window 2 naming the action, no timer. A refusal is its reason as text and changes
-// nothing; with saving off (a newer save, unreadable storage) import and reset are disabled and say why. While an
+// nothing; with saving off (unreadable storage) import and reset are disabled and say why. While an
 // action runs its buttons wait (`busy` in the transfer is the guard, this is the UX). «Відкладене збереження» (ADR
 // 024): while saves the game once refused are kept (`ck.save_refused_*` and their `_prev`), a block offers each as a
 // file (the latest played first, dated by its own last play); a reset erases them.
@@ -40,8 +40,6 @@ const MS_PER_SEC = 1000;
 
 /** One transfer per saver: its `busy` guard holds across the page's remounts (an import may outlive the page). */
 const transfers = new WeakMap<Saver, Transfer>();
-
-type Off = 'newer' | 'unavailable' | null;
 
 /** What the save section's line says (its live `role=status`). */
 type Line = { readonly key: string; readonly params?: Readonly<Record<string, string>> } | null;
@@ -204,7 +202,8 @@ export function SaveTransfer() {
     }
     return made;
   }, [host, store, now]);
-  const off: Off = !transfer || !transfer.saving ? (host?.notice === 'newer' ? 'newer' : 'unavailable') : null;
+  /** Saving is off: the storage cannot be read, or a refused save could not be kept aside. */
+  const off = !transfer?.saving;
 
   const [text, setText] = useState('');
   const [line, setLine] = useState<Line>(null);
@@ -229,7 +228,7 @@ export function SaveTransfer() {
   const pasteId = useId();
   const offId = useId();
   const resetDescId = useId();
-  const disabled = off !== null || pending;
+  const disabled = off || pending;
 
   const close = useCallback(() => {
     setStep({ kind: 'none' });
@@ -313,7 +312,7 @@ export function SaveTransfer() {
           autoCorrect="off"
           value={text}
           // Saving off: nothing to import into — the field reads, the reason says why.
-          readOnly={off !== null}
+          readOnly={off}
           aria-describedby={off ? offId : undefined}
           onChange={(e) => {
             setText(e.target.value);
@@ -352,7 +351,7 @@ export function SaveTransfer() {
         />
         {off && (
           <p id={offId} className={styles.reason}>
-            {t(`ui.settings.off.${off}`)}
+            {t('ui.settings.off.unavailable')}
           </p>
         )}
         <p className={styles.status} role="status">
@@ -386,7 +385,7 @@ export function SaveTransfer() {
         </div>
         {off && (
           <p className={styles.reason} aria-hidden="true">
-            {t(`ui.settings.off.${off}`)}
+            {t('ui.settings.off.unavailable')}
           </p>
         )}
         <p className={styles.status} role="status">

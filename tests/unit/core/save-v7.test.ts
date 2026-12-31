@@ -219,6 +219,7 @@ describe('v7 fields in saves: newer is never touched; a round trip loses nothing
     });
     expect(chooseSave(envelope(g, STATE_VERSION), envelope({ ...g, version: newer }, newer), MIGRATIONS)).toEqual({
       kind: 'newer',
+      slot: 'b',
     });
   });
 

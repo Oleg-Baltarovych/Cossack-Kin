@@ -33,6 +33,17 @@ describe('SaveRefused', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Зберегти копію' }));
   });
 
+  it('a save from a newer game: «Онови гру», the same ways out (M9-03)', () => {
+    const reload = vi.fn();
+    render(<SaveRefused refused={{ ...refused, kind: 'newer' }} reload={reload} startAnew={vi.fn()} />);
+    const dialog = screen.getByRole('alertdialog', { name: 'Онови гру' });
+    expect(dialog.textContent).toContain('новіша версія гри');
+    expect(dialog.textContent).not.toContain('помилк');
+    for (const name of ['Зберегти копію', 'Почати заново']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Спробувати ще' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('«Зберегти копію» downloads the refused slot in the export format: an import reads it to the same refusal', async () => {
     const blobs: Blob[] = [];
     vi.stubGlobal('URL', { ...URL, createObjectURL: (b: Blob) => (blobs.push(b), 'blob:x'), revokeObjectURL: vi.fn() });

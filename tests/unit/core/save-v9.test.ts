@@ -119,7 +119,10 @@ describe('migration v8 → v9 (M6-06)', () => {
     expect(STATE_VERSION).toBe(9);
     expect(decodeSave(envelope(g, 10), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
     expect(decodeSave(envelope({ ...g, version: 10 }, 9), MIGRATIONS)).toEqual({ ok: false, reason: 'newer' });
-    expect(chooseSave(envelope(g, 9), envelope({ ...g, version: 10 }, 10), MIGRATIONS)).toEqual({ kind: 'newer' });
+    expect(chooseSave(envelope(g, 9), envelope({ ...g, version: 10 }, 10), MIGRATIONS)).toEqual({
+      kind: 'newer',
+      slot: 'b',
+    });
   });
 });
 

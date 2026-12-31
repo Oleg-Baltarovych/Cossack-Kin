@@ -165,7 +165,7 @@ describe('chooseSave: two rotating slots (M1-13)', () => {
   it('a newer-version save in either slot blocks everything: nothing may overwrite it', () => {
     const e = envelope(older);
     const future = JSON.stringify({ ...e, version: SAVE_VERSION + 1 });
-    expect(chooseSave(newer, future, MIGRATIONS)).toEqual({ kind: 'newer' });
+    expect(chooseSave(newer, future, MIGRATIONS)).toEqual({ kind: 'newer', slot: 'b' });
   });
 });
 
@@ -197,7 +197,7 @@ describe('save safety (M1-13 security + platform review)', () => {
   });
 
   it('an unreadably large slot blocks overwriting like a newer save (it may be one)', () => {
-    expect(chooseSave(' '.repeat(SAVE.maxChars + 1), null, MIGRATIONS)).toEqual({ kind: 'newer' });
+    expect(chooseSave(' '.repeat(SAVE.maxChars + 1), null, MIGRATIONS)).toEqual({ kind: 'newer', slot: 'a' });
   });
 
   it('a migration step that throws is a refused save, not a crash', () => {

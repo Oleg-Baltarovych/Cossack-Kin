@@ -3,7 +3,7 @@
 // as `ck.save_refused_a/b`, then a fresh game starts and Settings offers the kept copy. A second tab sees `OtherTab`.
 // `@screens`: the screen and its confirmation at 390×844 (no world under them: day and night do not apply).
 import type { Page } from '@playwright/test';
-import { encodeSave } from '../../../src/core/save/encode.ts';
+import { encodeSave, SAVE_VERSION } from '../../../src/core/save/encode.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { openMorePage } from '../helpers/more.ts';
@@ -70,6 +70,19 @@ test.describe('M8-04b a refused save (ADR 024)', () => {
 
     const settings = await openMorePage(page, 'Ще', 'Налаштування');
     await expect(settings.getByRole('group', { name: 'Відкладене збереження' })).toBeVisible();
+  });
+
+  test('a save from a newer game: «Онови гру», nothing written over it (M9-03)', async ({ page }) => {
+    const newer = JSON.stringify({ version: SAVE_VERSION + 1, seq: 1, checksum: 0, payload: '{}' });
+    await page.clock.install({ time: T0 });
+    await page.addInitScript((env) => {
+      localStorage.setItem('ck.save_a', env);
+    }, newer);
+    await page.goto(URL);
+    await expect(page.getByRole('alertdialog', { name: 'Онови гру' })).toBeVisible();
+    await expect(page.getByRole('banner')).toHaveCount(0);
+    await page.clock.runFor(60_000);
+    expect(await stored(page)).toEqual({ a: newer, b: null, refusedA: null, refusedB: null });
   });
 
   test('a second tab sees «Гра вже відкрита»; the slots stay as they were', async ({ page, context }) => {

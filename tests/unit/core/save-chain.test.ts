@@ -44,7 +44,7 @@ describe('chooseSave(a, b, chain)', () => {
 
   it('a newer save still blocks before the chain is asked for', () => {
     const newer = JSON.stringify({ version: STATE_VERSION + 1 });
-    expect(chooseSave(raw('v6'), newer, null)).toEqual({ kind: 'newer' });
+    expect(chooseSave(raw('v6'), newer, null)).toEqual({ kind: 'newer', slot: 'b' });
   });
 
   it('with the chain, the same slots choose as before', () => {
