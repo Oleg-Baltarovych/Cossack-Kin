@@ -45,6 +45,8 @@ vi.mock('../../../src/render/index.ts', () => ({
         return () => undefined;
       },
       onZoneChange: off,
+      zoom: () => 0,
+      onZoom: () => () => undefined,
       focusZone: () => undefined,
       reveal: () => undefined,
       mark: () => undefined,

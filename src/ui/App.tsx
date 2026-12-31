@@ -34,6 +34,7 @@ import { SourcesWindow } from './components/Sources.tsx';
 import { StoryModal } from './components/StoryModal.tsx';
 import { TapFeedback } from './components/TapFeedback.tsx';
 import { TierBanner } from './components/TierBanner.tsx';
+import { GroundTap } from './components/WorldControls.tsx';
 import { WorldError } from './components/WorldError.tsx';
 import type { LandViewProps } from './components/LandView.tsx';
 import { debugModules } from './debug/loader.ts';
@@ -416,10 +417,13 @@ export function GameUi({
               <Hud onSettings={toSettings} />
               {/* The bird and the visitors (M6-15): their chips and controls, inert under a window like the sheet. */}
               {world && <GuestSlot place="guests" world={world} paused={windowOpen} covered={sheetFull} />}
+              {/* After the guests: a bird is gone in seconds, the ground waits. */}
+              <GroundTap />
               <LandViewContext value={setView}>
                 <Panel
                   onZone={(zone) => world?.focusZone(zone)}
                   zoneSource={world?.onZoneChange}
+                  zoomed={world}
                   reveal={reveal}
                   onReveal={(building, sheetTop, centre) => world?.reveal(building, sheetTop, centre)}
                   onSelect={(building) => world?.mark(building)}

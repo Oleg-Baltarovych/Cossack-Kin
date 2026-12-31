@@ -156,7 +156,7 @@ describe('beats of land 2 (SPEC §2.5)', () => {
     // «Повінь» comes with the step that lets the flood in.
     const flood = beats.find((b) => b.id === 'velykyi-luh.flood')?.trigger;
     expect(flood?.kind === 'mechanicStep' && flood.step).toBe(WATER.levels.find((w) => w.id === 'flood')?.fromStep);
-    // Appended as one block (M5-15's «Вниз за пороги» of land 1 comes after it: ids are only ever appended).
+    // Appended as one block (M5-15's «Вниз за водою» of land 1 comes after it: ids are only ever appended).
     const firstLand2 = STORY_BEAT_IDS.findIndex((id) => id.startsWith('velykyi-luh.'));
     expect(STORY_BEAT_IDS.slice(firstLand2, firstLand2 + beats.length)).toEqual(beats.map((b) => b.id));
   });
