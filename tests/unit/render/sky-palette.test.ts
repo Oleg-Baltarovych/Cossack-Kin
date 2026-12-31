@@ -39,3 +39,30 @@ describe('paintSkyBase', () => {
         }
     });
 });
+
+describe('the cross-fade of two keys (M9-11)', () => {
+  it('the day’s blue and the evening’s red never share the sky: they meet through a colour between', () => {
+    const channels = (c: number): readonly [number, number, number] => [c >> 16, (c >> 8) & 0xff, c & 0xff];
+    const cool = (c: number): boolean => channels(c)[2] - channels(c)[0] > 40;
+    const warm = (c: number): boolean => channels(c)[0] - channels(c)[2] > 40;
+    const [w, h] = [64, 270];
+    /** The share of side-by-side pixels where a cool colour touches a warm one. */
+    const clash = (minutes: number): number => {
+      const out = new Uint8Array(w * h * 4);
+      paintSkyBase(out, new Float32Array(w * h), w, h, dayCycle(minutes));
+      const at = (x: number, y: number): number => {
+        const o = (y * w + x) * 4;
+        return ((out[o] ?? 0) << 16) | ((out[o + 1] ?? 0) << 8) | (out[o + 2] ?? 0);
+      };
+      let n = 0;
+      for (let y = 0; y < h; y++)
+        for (let x = 1; x < w; x++) {
+          const [p, q] = [at(x - 1, y), at(x, y)];
+          if ((cool(p) && warm(q)) || (warm(p) && cool(q))) n += 1;
+        }
+      return n / (h * (w - 1));
+    };
+    const evening = Array.from({ length: 16 }, (_, k) => 17 * 60 + k * 10);
+    for (const minutes of evening) expect(clash(minutes), `${String(minutes)} min`).toBeLessThan(0.02);
+  });
+});

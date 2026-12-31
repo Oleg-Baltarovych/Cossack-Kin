@@ -3,7 +3,7 @@
 // list of palette colors (gradient + horizon glow + sun/moon halos), and Bayer 4×4 picks one of the two
 // neighbouring colors. Two keys cross-fade by a second, offset Bayer threshold. Every output pixel is a
 // palette color. Pure (no Pixi, no DOM): App/Sky.ts own the texture.
-import { rampColor } from '../palette.ts';
+import { rampColor, rampSize } from '../palette.ts';
 import type { Weather } from '../settings.ts';
 import {
   FOG_LOOKS,
@@ -206,9 +206,58 @@ interface Pt {
  * 75 % Bayer patterns — no rows of isolated 1/16 dots where a band begins.
  */
 export function pick(p: Prepared, pos: number, threshold: number): number {
+  return p.chain[pickAt(p, pos, threshold)] ?? 0;
+}
+/** The chain index `pick` takes. */
+export function pickAt(p: Prepared, pos: number, threshold: number): number {
   const i = Math.floor(pos);
   const f = Math.round((pos - i) * 4) / 4;
-  return (f > threshold ? p.chain[i + 1] : p.chain[i]) ?? p.chain[i] ?? 0;
+  return f > threshold && i + 1 < p.chain.length ? i + 1 : i;
+}
+
+/** The ramps the air may pass through between two keys: no leaf, wood or skin in the sky. */
+const AIR_RAMPS = ['sky', 'water', 'cloth', 'plaster', 'stone', 'gold'] as const;
+const channels = (c: number): readonly [number, number, number] => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];
+const apart = (a: number, b: number): number => {
+  const [p, q] = [channels(a), channels(b)];
+  return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
+};
+/** The palette's colour nearest to the middle of `a` and `b`; −1 when that is one of them (they already lie close). */
+function between(a: number, b: number): number {
+  const [p, q] = [channels(a), channels(b)];
+  const mean = ([0, 1, 2] as const).reduce<number>((c, k) => (c << 8) | Math.round((p[k] + q[k]) / 2), 0);
+  let best = a;
+  for (const ramp of AIR_RAMPS)
+    for (let i = 0; i < rampSize(ramp); i++) {
+      const c = rampColor(ramp, i);
+      if (apart(c, mean) < apart(best, mean)) best = c;
+    }
+  return best === a || apart(b, mean) <= apart(best, mean) ? -1 : best;
+}
+
+/** `fade(i, j, t, threshold)`: the colour between index `i` of one chain and `j` of the other. */
+export type Fade = (i: number, j: number, t: number, threshold: number) => number;
+const FADES = new WeakMap<Prepared, WeakMap<Prepared, Fade>>();
+/**
+ * The cross-fade of two keys (M9-11). The day's blue and the evening's red lie opposite: dithered straight into each
+ * other they read as red dots and stripes on a blue sky, and the river under it as brown. Such a pair goes through the
+ * colour between them — first half `a` → middle, second half middle → `b`; close pairs dither straight.
+ */
+export function fadeOf(a: Prepared, b: Prepared): Fade {
+  let from = FADES.get(a);
+  if (!from) FADES.set(a, (from = new WeakMap()));
+  let fade = from.get(b);
+  if (!fade) {
+    const n = b.chain.length;
+    const middle = a.chain.flatMap((p) => b.chain.map((q) => between(p, q)));
+    fade = (i, j, t, threshold) => {
+      const m = middle[i * n + j] ?? -1;
+      if (m < 0) return (t > threshold ? b.chain[j] : a.chain[i]) ?? 0;
+      return (t < 0.5 ? (2 * t > threshold ? m : a.chain[i]) : 2 * t - 1 > threshold ? b.chain[j] : m) ?? 0;
+    };
+    from.set(b, fade);
+  }
+  return fade;
 }
 
 function put(out: Uint8Array, w: number, x: number, y: number, color: number): void {
@@ -243,6 +292,7 @@ export function paintSkyBase(
   const a = prepared(cycle.keyA, weather);
   const b = prepared(cycle.keyB, weather);
   const { t } = cycle;
+  const fade = fadeOf(a, b);
   const sun = skyPixel(cycle.sun, w, h);
   const moon = moonShown(cycle, weather) ? skyPixel(cycle.moon, w, h) : null;
   const dominant = t < 0.5 ? a : b;
@@ -258,12 +308,13 @@ export function paintSkyBase(
       const gy = row[i] ?? 0;
       const noise = streak[i] ?? 0;
       const posA = chainPos(a, baseA[gy] ?? 0, noise, x, y, sun, moon);
-      let color = pick(a, posA, threshold);
+      const at = pickAt(a, posA, threshold);
+      let color = a.chain[at] ?? 0;
       let posDom = posA;
       if (t > 0) {
         const posB = chainPos(b, baseB[gy] ?? 0, noise, x, y, sun, moon);
         // Second threshold shifted by (2, 1): the cross-fade pattern does not line up with the gradient dither.
-        if (t > bayer(x + 2, y + 1)) color = pick(b, posB, threshold);
+        color = fade(at, pickAt(b, posB, threshold), t, bayer(x + 2, y + 1));
         if (dominant === b) posDom = posB;
       }
       put(out, w, x, y, color);
