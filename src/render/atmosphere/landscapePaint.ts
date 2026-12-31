@@ -11,10 +11,10 @@
 import type { FarPlane } from '../../content/villages/khortytsia.layout.ts';
 import type { Weather } from '../settings.ts';
 import { rampColor } from '../palette.ts';
-import { FOLIAGE_LEVELS } from './config.ts';
+import { FOLIAGE_LEVELS, type SkyKeyId } from './config.ts';
 import type { DayCycle } from './dayCycle.ts';
 import { keyLevel } from './emissive.ts';
-import { bayer, horizonPos, pick, prepared } from './skyPaint.ts';
+import { bayer, fadeOf, horizonPos, pickAt, prepared, type Prepared } from './skyPaint.ts';
 
 // --- profiles --------------------------------------------------------------------------------------
 
@@ -193,17 +193,27 @@ function airOf({ keyA, keyB, t }: DayCycle, weather: Weather): Air {
   const horizonA = horizonPos(keyA, weather);
   const horizonB = horizonPos(keyB, weather);
   const clamp = (p: number, chain: readonly number[]): number => Math.min(Math.max(0, p), chain.length - 2);
-  return (steps, x, y) =>
-    t > 0 && t > bayer(x + 2, y + 1)
-      ? pick(b, clamp(horizonB + steps, b.chain), bayer(x, y))
-      : pick(a, clamp(horizonA + steps, a.chain), bayer(x, y));
+  const fade = fadeOf(a, b);
+  return (steps, x, y) => {
+    const threshold = bayer(x, y);
+    const i = pickAt(a, clamp(horizonA + steps, a.chain), threshold);
+    if (t <= 0) return a.chain[i] ?? 0;
+    return fade(i, pickAt(b, clamp(horizonB + steps, b.chain), threshold), t, bayer(x + 2, y + 1));
+  };
 }
 
-/** One solid sky-chain colour (no dither) of the dominant key, `steps` from the horizon position. */
-function aerialSolid(cycle: DayCycle, steps: number, weather: Weather): number {
-  const id = cycle.t < 0.5 ? cycle.keyA : cycle.keyB;
-  const p = prepared(id, weather);
-  return pick(p, Math.min(Math.max(0, horizonPos(id, weather) + steps), p.chain.length - 2), 0.5);
+/**
+ * One solid sky-chain colour (no dither), `steps` from the horizon position: the first key's, the colour between the two
+ * where they lie far apart (`fadeOf`), the second's — each where it has the greater share of the sky.
+ */
+function aerialSolid({ keyA, keyB, t }: DayCycle, steps: number, weather: Weather): number {
+  const at = (id: SkyKeyId): readonly [Prepared, number] => {
+    const p = prepared(id, weather);
+    return [p, pickAt(p, Math.min(Math.max(0, horizonPos(id, weather) + steps), p.chain.length - 2), 0.5)];
+  };
+  const [a, i] = at(keyA);
+  const [b, j] = at(keyB);
+  return fadeOf(a, b)(i, j, t, 0.5);
 }
 
 export interface PaintPlaneOptions {

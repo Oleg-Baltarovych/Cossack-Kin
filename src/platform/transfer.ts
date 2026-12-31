@@ -22,6 +22,7 @@ import { MIGRATIONS } from '../core/save/migrations/index.ts';
 import { importSave, type DecodeFailure } from '../core/save/decode.ts';
 import { createInitialState, type GameState, type Lang, type VillageState } from '../core/state.ts';
 import type { GameStore } from '../core/store.ts';
+import { quietSeed } from '../core/systems/village-mechanics/wind.ts';
 import type { Saver } from './saves.ts';
 
 /** Why an import (or a reset: `saveOff`, `busy`) was refused; the UI names each one. */
@@ -126,7 +127,8 @@ export function createTransfer({ store, saver, loadLang, loadLand, newSeed, now 
         if (!saver.enabled) return { ok: false, reason: 'saveOff' };
         if (!(await saver.erase())) return { ok: false, reason: 'storage' };
         const settings = store.getState().settings;
-        return replaceAndWrite({ ...createInitialState({ seed: newSeed(), now: now() }), settings });
+        const at = now();
+        return replaceAndWrite({ ...createInitialState({ seed: quietSeed(newSeed, at), now: at }), settings });
       }),
   };
 }

@@ -3,6 +3,7 @@ import { KHORTYTSIA, type WindLevel } from '../../../src/content/villages/khorty
 import { collectModifiers, weatherMultAt } from '../../../src/core/modifiers.ts';
 import { createInitialState } from '../../../src/core/state.ts';
 import {
+  quietSeed,
   stormStarts,
   stormsSurvivedDuring,
   windAt,
@@ -107,5 +108,36 @@ describe('storms survived toward the Bloom goal (M1-07)', () => {
     expect(stormsSurvivedDuring(SEED, from, to, goal)).toBe(all);
     expect(stormsSurvivedDuring(SEED, from, to, goal + 10)).toBe(all);
     expect(stormsSurvivedDuring(SEED, from, to, goal - 1)).toBe(0);
+  });
+});
+
+describe('quietSeed (M9-11): a new game starts without a storm', () => {
+  const quiet = (seed: number, now: number): boolean => {
+    const until = now + KHORTYTSIA.mechanic.quietStartSec * 1000;
+    for (let t = now; t <= until; t += 30_000) if (windAt(seed, t) === 'storm') return false;
+    return true;
+  };
+
+  it('takes the first drawn seed with no storm for the first minutes, and leaves a quiet one as it is', () => {
+    let skipped = 0;
+    for (let k = 0; k < 200; k++) {
+      const now = T0 + k * 97_000;
+      const drawn: number[] = [];
+      const seed = quietSeed(() => {
+        drawn.push(k * 1000 + drawn.length);
+        return drawn.at(-1) ?? 0;
+      }, now);
+      expect(quiet(seed, now), `start ${String(k)}`).toBe(true);
+      expect(seed).toBe(drawn.at(-1));
+      expect(drawn.slice(0, -1).some((s) => quiet(s, now))).toBe(false);
+      if (drawn.length > 1) skipped += 1;
+    }
+    expect(skipped).toBeGreaterThan(40);
+  });
+
+  it('ends on a draw that never gives a quiet one', () => {
+    let stormy = 0;
+    while (quiet(stormy, T0)) stormy += 1;
+    expect(quietSeed(() => stormy, T0)).toBe(stormy);
   });
 });

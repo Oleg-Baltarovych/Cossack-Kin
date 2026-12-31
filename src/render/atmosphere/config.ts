@@ -556,9 +556,19 @@ export const HAZE_LEVELS: Readonly<Record<SkyKeyId, number>> = {
 };
 /**
  * Weather `fog`: haze at least this, plane depths scaled down and capped (far fades more than near), a tall dense
- * band over the ground whose top `leadRows` reach above the horizon over the bases of the far planes.
+ * band over the ground whose top `leadRows` reach above the horizon over the bases of the far planes. `nightCover`: the
+ * band's cover at full night (`emissiveLevel` 1): there the fog has the walls' own dark colour, and as dense as by day it
+ * left a mill's sails turning over nothing (M9-11).
  */
-export const FOG = { haze: 1, depthScale: 0.35, maxDepth: 0.8, bandRows: 110, bandCover: 0.85, leadRows: 12 } as const;
+export const FOG = {
+  haze: 1,
+  depthScale: 0.35,
+  maxDepth: 0.8,
+  bandRows: 110,
+  bandCover: 0.85,
+  nightCover: 0.6,
+  leadRows: 12,
+} as const;
 /**
  * Clear-air haze band under the horizon: rows at haze 0 and 1, top coverage at haze 1; `edge` px over which it fades
  * out before a zone without ground haze (M2-01: the Sich's rampart).
@@ -1492,13 +1502,14 @@ export const BIRD = {
    * colours are multiplied by `free` in the air — moonlit, one can see and catch it — and by `home` once caught, as dark
    * as the nest it goes to. The night begins past `from`, the golden hour's level (dawn's is just under it): at that hour
    * it is not cold but in the low sun's light, `golden`, which is gone by day and by night; `warm` — how
-   * much of it each key of the day has: dawn's sun is the paler one.
+   * much of it each key of the day has: dawn's sun is the paler one. From `moonlit` on the magpie wears its night frames.
    */
   night: {
     free: ['water', 6],
     home: ['water', 5],
     golden: ['sky', 7],
     from: 0.4,
+    moonlit: 0.7,
     warm: { dawn: 0.5, morning: 0.5, day: 1, golden: 1, dusk: 1, night: 1 },
   },
   /** What a finger hits (CSS px): a guest's target is at least this wide and high. */
