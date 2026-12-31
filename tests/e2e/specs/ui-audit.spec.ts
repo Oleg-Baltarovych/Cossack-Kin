@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/test.ts';
 import { screensDir } from '../helpers/reports.ts';
-import { closeWelcome } from '../helpers/story.ts';
+import { closeWelcome, intro } from '../helpers/story.ts';
 import { cameraSettled, gotoReady } from '../helpers/world.ts';
 import type { Action } from '../../../src/core/actions.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
@@ -109,7 +109,7 @@ test.describe('ui-audit @audit', () => {
       await page.clock.setFixedTime(T0);
       await gotoReady(page, url('fresh', time));
       expect(await dispatch(page, { type: 'tap' })).toContain('StoryBeatReached');
-      await expect(page.getByRole('dialog', { name: 'Берег Дніпра' })).toBeVisible();
+      await expect(intro(page)).toBeVisible();
       await shot(page, `01-fresh-welcome-modal-${key}`);
       await closeWelcome(page);
       await shot(page, `01-fresh-after-close-half-${key}`);

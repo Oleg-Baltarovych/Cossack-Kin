@@ -1,4 +1,4 @@
-// Story beat windows in e2e (plan M2-25): a new game greets the player with «Берег Дніпра» on its first tick, and the
+// Story beat windows in e2e (plan M2-25): a new game greets the player with the intro on its first tick (M9-05), and the
 // window makes the rest of the UI inert until it is closed.
 import { expect, type Page } from '@playwright/test';
 
@@ -13,5 +13,13 @@ export async function closeBeat(page: Page, title: string | RegExp): Promise<voi
   await expect(dialog).toBeHidden();
 }
 
-/** A new game's welcome beat (it fires on the first tick of a live clock). */
-export const closeWelcome = (page: Page): Promise<void> => closeBeat(page, 'Берег Дніпра');
+/** The first window of a new game: the intro on its first scene (uk or en). */
+export const intro = (page: Page) => page.getByRole('dialog', { name: /^(Рід рушає в дорогу|The Kin Sets Out)$/ });
+
+/** Skips a new game's intro (it comes on the first tick of a live clock). */
+export async function closeWelcome(page: Page): Promise<void> {
+  await intro(page)
+    .getByRole('button', { name: /^(Пропустити|Skip)$/ })
+    .click();
+  await expect(intro(page)).toBeHidden();
+}
