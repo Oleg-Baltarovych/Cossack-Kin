@@ -47,6 +47,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- `navigator.vibrate` in the WebView (src/platform/haptics.ts): silent without it. No plugin declares it. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Local notifications (ADR 027): POST_NOTIFICATIONS comes from the plugin's manifest. Its alarms are inexact; Play
          keeps the exact-alarm permissions for clocks and calendars, so the plugin's declaration is taken out. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />

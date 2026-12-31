@@ -34,6 +34,7 @@
   "ui.settings.copied": "Збереження скопійовано.",
   "ui.settings.copyFailed": "Не вдалося скопіювати. Збережіть файлом.",
   "ui.settings.fileSaved": "Файл {name} віддано на завантаження — перевірте завантаження.",
+  "ui.settings.fileShared": "Файл {name} передано.",
   "ui.settings.fileFailed": "Не вдалося зберегти файл. Скопіюйте збереження.",
   "ui.settings.paste": "Вставте збереження",
   "ui.settings.openFile": "Відкрити файл",

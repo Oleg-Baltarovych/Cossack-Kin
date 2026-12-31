@@ -12,7 +12,7 @@ import { t as text } from '../../i18n/index.ts';
 import '../../i18n/areas/saveRefused.ts';
 import type { RefusedBoot } from '../../platform/saves.ts';
 import { refusedFileName, startAnew as startAnewIn } from '../../platform/refusedSave.ts';
-import { downloadText } from '../download.ts';
+import { saveTextFile } from '../download.ts';
 import { trapTab } from '../hooks/useDialogFocus.ts';
 import modal from './ReturnModal.module.css';
 import { WindowArt, WindowTitle } from './WindowChrome.tsx';
@@ -73,7 +73,11 @@ export function SaveRefused({
   // The refused slot always holds text (chooseSave named it); without it there is nothing to offer, not a failure.
   const saved = refused.raw[refused.slot];
   const onExport = (): void => {
-    if (saved !== null) setLine(downloadText(exportRaw(saved), refusedFileName(saved)) ? 'exported' : 'exportFailed');
+    if (saved === null) return;
+    void saveTextFile(exportRaw(saved), refusedFileName(saved)).then((r) => {
+      // A closed share sheet: nothing to say, and what the line said before (a failed copy) still stands.
+      if (r !== 'cancelled') setLine(r === 'failed' ? 'exportFailed' : 'exported');
+    });
   };
   const exportButton = (ref?: typeof exportRef) =>
     saved !== null && (

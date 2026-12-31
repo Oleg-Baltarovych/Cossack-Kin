@@ -4,10 +4,10 @@
 // Capacitor bridge does the calls one by one in the order they were sent (one HandlerThread, 8.6.3 `Bridge.java`), so a
 // later write of a key is the one that stays. The promise of a write settles with the disk's answer: a save counts only
 // then. A refused write puts the memory back to what the disk holds, so no copy is ever believed kept that is not.
-// Lazy: only preferences.ts imports it, and only on native.
+// Lazy: only nativeShell.ts imports it, and only on native.
 import type { KeyValue } from './storage.ts';
 
-/** The subset of `@capacitor/preferences` used here (checked against the installed typings in preferences.ts). */
+/** The subset of `@capacitor/preferences` used here (checked against the installed typings in nativeShell.ts). */
 export interface PreferencesLike {
   keys(): Promise<{ keys: string[] }>;
   get(options: { key: string }): Promise<{ value: string | null }>;

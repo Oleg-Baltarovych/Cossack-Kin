@@ -35,12 +35,15 @@ export const CREDITS: readonly Credit[] = [
     holder: 'Ionic',
     license: 'MIT',
   },
+  { name: 'Capacitor App', pkg: '@capacitor/app', holder: 'Ionic', license: 'MIT' },
+  { name: 'Capacitor Filesystem', pkg: '@capacitor/filesystem', holder: 'Ionic', license: 'MIT' },
   {
     name: 'Capacitor Preferences',
     pkg: '@capacitor/preferences',
     holder: 'Ionic',
     license: 'MIT',
   },
+  { name: 'Capacitor Share', pkg: '@capacitor/share', holder: 'Ionic', license: 'MIT' },
   { name: 'Capacitor AdMob', pkg: '@capacitor-community/admob', holder: 'Capacitor Community', license: 'MIT' },
   {
     name: 'In-App Purchases (cdv-purchase)',

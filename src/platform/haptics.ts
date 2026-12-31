@@ -1,7 +1,8 @@
 // Vibration (SPEC §6.7 Q10, §9.4; plan M4.5 UI-04): on by default, only on the player's actions — a short pulse on a
 // purchase, a slightly longer one on «Забрати» (and «Переселитися», M5-15; the tribute, M5-16; «Витягти», M5-17), one per batch of events (one action), never from an absence or a
-// replaced state: `startHaptics` hands over only the player's batches (`byPlayer`, M5-18), and a replaced state vetoes. Gated by the device pref `vibration` (ADR 016). Web: `navigator.vibrate` where it exists (not on
-// iOS web — the settings page says «недоступно»); Capacitor Haptics in M9. The batch → kind rule is pure (`hapticOf`);
+// replaced state: `startHaptics` hands over only the player's batches (`byPlayer`, M5-18), and a replaced state vetoes. Gated by the device pref `vibration` (ADR 016). `navigator.vibrate` where it exists (not on
+// iOS web — the settings page says «недоступно»), in the Android app too: the WebView has it once the manifest asks for
+// `VIBRATE` (M9-04), so no plugin. The batch → kind rule is pure (`hapticOf`);
 // lifecycle.ts subscribes it to the store.
 import { HAPTICS } from '../content/juice.ts';
 import type { GameEvent } from '../core/events.ts';

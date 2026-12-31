@@ -34,6 +34,7 @@
   "ui.settings.copied": "Save copied.",
   "ui.settings.copyFailed": "Could not copy. Save it as a file.",
   "ui.settings.fileSaved": "File {name} handed to the browser to download — check your downloads.",
+  "ui.settings.fileShared": "File {name} shared.",
   "ui.settings.fileFailed": "Could not save the file. Copy the save instead.",
   "ui.settings.paste": "Paste a save",
   "ui.settings.openFile": "Open a file",
