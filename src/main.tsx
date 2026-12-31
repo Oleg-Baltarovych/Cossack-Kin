@@ -13,6 +13,8 @@ import { loadDebug } from './ui/debug/loader.ts';
 import { applyFrames } from './ui/frames.ts';
 import { initGame } from './ui/game.ts';
 import './ui/global.css';
+import { endLoading, trackLoading } from './ui/loading.ts';
+import './ui/loading.css';
 import { trackMotion } from './ui/motion.ts';
 import { startAppPrefs } from './ui/prefs.ts';
 import { applyPalette, applyRoles, themeOf, trackScale } from './ui/theme.ts';
@@ -23,6 +25,9 @@ if (!container) throw new Error('#root element is missing in index.html');
 applyPalette(document.documentElement);
 // The рушник's nine-slice (ui/frames.ts): `--frame-<id>` from FRAME_SPECS.
 applyFrames(document.documentElement, ATLAS_DIR);
+
+// The loading screen (index.html) stays until the world's first frame; a screen without a world ends it itself.
+trackLoading();
 
 // A page restored from the back/forward cache holds a stale game (and maybe no tab lock): start over from the save.
 window.addEventListener('pageshow', (e) => {
@@ -77,6 +82,7 @@ async function start(): Promise<void> {
         <OtherTab />
       </StrictMode>,
     );
+    endLoading();
     return;
   }
   const game = await initGame();
@@ -95,9 +101,11 @@ async function start(): Promise<void> {
       <App game={game} />
     );
   root.render(<StrictMode>{view}</StrictMode>);
+  if (game === null || 'kind' in game) endLoading();
 }
 
 start().catch((error: unknown) => {
   console.error('game start failed', error);
   root.render(<StartError />);
+  endLoading();
 });

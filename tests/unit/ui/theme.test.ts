@@ -111,7 +111,8 @@ const ratio = (a: string, b: string): number => {
 describe('colour roles (ADR 029)', () => {
   const palette = new Set([...Object.values(master.ramps), ...Object.values(own.ramps)].flat());
   const css = readdirSync(UI_DIR, { recursive: true, encoding: 'utf8' })
-    .filter((f) => f.endsWith('.css'))
+    // The loading screen is drawn before any variable exists: loading.test holds its two colours to the palette.
+    .filter((f) => f.endsWith('.css') && f !== 'loading.css')
     .map((f) => ({ file: f, text: readFileSync(join(UI_DIR, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
 
   it('every role resolves into a colour of master.json or ui/palette.json', () => {

@@ -34,8 +34,7 @@ async function shot(page: Page, name: string): Promise<void> {
 /** Stops the page's fake clock a moment from now (timers stay pending: a lit rim stays lit). */
 async function holdClock(page: Page): Promise<void> {
   // The fake clock runs while we read it: on a slow runner «now + 50» can already be past when `pauseAt` arrives
-  // («Cannot fast-forward to the past»). Any moment inside the hero rim's SHEET.highlightMs serves, so take a fresh one;
-  // any other error still fails the test.
+  // («Cannot fast-forward to the past»). Any moment serves, so take a fresh one; any other error still fails the test.
   for (let attempt = 1; ; attempt++) {
     try {
       await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
@@ -45,6 +44,18 @@ async function holdClock(page: Page): Promise<void> {
     }
   }
 }
+
+/**
+ * Moves a held clock in short steps until `check` passes, and leaves it held there: a lit rim lasts SHEET.highlightMs of
+ * the page's time, which a slow machine used to spend between two checks.
+ */
+async function stepUntil(page: Page, check: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    await page.clock.runFor(50);
+    await check();
+  }).toPass({ intervals: [50] });
+}
+const SOON = { timeout: 100 };
 
 const settled = (page: Page) =>
   page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
@@ -86,11 +97,12 @@ async function council(page: Page, time: string): Promise<void> {
 
 async function toHero(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog', { name: 'Рада на майдані' });
+  await holdClock(page);
   await dialog.getByRole('button', { name: 'До героя' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('tab', { name: 'Культура' })).toHaveAttribute('aria-selected', 'true');
   const card = page.locator('[data-target="hero.otaman"]');
-  await expect(card).toBeFocused();
+  await stepUntil(page, () => expect(card).toBeFocused(SOON));
   await expect(card).toHaveAttribute('data-lit', '');
 }
 
@@ -104,7 +116,7 @@ async function firstBuy(page: Page, time: string): Promise<void> {
 
 test.describe('M4-16 onboarding', () => {
   test.beforeEach(async ({ page }) => {
-    await page.clock.setFixedTime(new Date(T0));
+    await page.clock.install({ time: T0 });
   });
 
   test('«До героя»: the window closes, «Культура» on the hero’s card, lit and focused, in view', async ({ page }) => {
@@ -179,13 +191,14 @@ test.describe('M4-16 the culture1 step leads to its node', () => {
     await page.goto('/?time=13:00&seed=1&ui=1&lang=uk');
     await waitReady(page);
     const strip = page.getByRole('region', { name: 'Завдання' });
+    await holdClock(page);
     await strip.getByRole('button', { name: /показати ціль$/ }).click();
+    const says = page.locator('section[data-state] > p[role="status"]');
+    await stepUntil(page, () => expect(says).toHaveText('Ціль — на вкладці «Культура», рядок підсвічено.', SOON));
+    await expect(page.locator('[data-node="music.dumy"]')).toHaveAttribute('data-lit', '');
     await expect(page.getByRole('tab', { name: 'Культура' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[data-card="music.dumy"]')).toBeVisible();
     await expect(page.locator('[data-node="music.dumy"]')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('section[data-state] > p[role="status"]')).toHaveText(
-      'Ціль — на вкладці «Культура», рядок підсвічено.',
-    );
     await expect.poll(async () => (await nodePlace(page, 'music.dumy'))?.aboveCard ?? -1).toBeGreaterThanOrEqual(-0.5);
     expect((await nodePlace(page, 'music.dumy'))?.belowTop).toBeGreaterThanOrEqual(-0.5);
   });
@@ -193,7 +206,7 @@ test.describe('M4-16 the culture1 step leads to its node', () => {
 
 test.describe('M4-16 onboarding @screens', () => {
   test.beforeEach(async ({ page }) => {
-    // A running fake clock, paused once the rim is lit: the shot never races SHEET.highlightMs.
+    // A running fake clock, held from the press on: the shot never races SHEET.highlightMs.
     await page.clock.install({ time: T0 });
   });
 
@@ -205,7 +218,6 @@ test.describe('M4-16 onboarding @screens', () => {
       await council(page, time);
       await shot(page, `council-${key}`);
       await toHero(page);
-      await holdClock(page);
       await shot(page, `hero-${key}`);
       // Shot inside SHEET.highlightMs: the rim is in the picture.
       await expect(page.locator('[data-target="hero.otaman"]')).toHaveAttribute('data-lit', '');
