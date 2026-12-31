@@ -36,6 +36,36 @@
   margin: 0;
 }
 
+/* The intro (M9-05): a picture as wide as the page, cut evenly at both sides (ui/intro.ts), its texts in one cell — the
+   longest sets the height for all three. */
+.scene {
+  position: relative;
+  height: calc(150 * var(--px));
+  margin-bottom: calc(8 * var(--px));
+  overflow: hidden;
+}
+
+.scene > span {
+  position: absolute;
+  top: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  transform: scale(var(--px-n, 1));
+  transform-origin: 0 0;
+}
+
+.texts {
+  display: grid;
+}
+
+.texts > p {
+  grid-area: 1 / 1;
+}
+
+.texts > [data-off] {
+  visibility: hidden;
+}
+
 /* The ×2 sprite (PORTRAIT_MAX_PX atlas px at most) on its picture ground: the sky's tile and a strip of grass the boots stand on. */
 .portrait {
   composes: picture from '../skin.module.css';

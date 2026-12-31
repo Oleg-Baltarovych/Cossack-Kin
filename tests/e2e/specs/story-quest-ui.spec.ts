@@ -1,8 +1,8 @@
 // Story windows and the quest strip on the phones (plan M2-25 AC «знімки uk/en 3 телефони», SPEC §2.5, §3.10, §6.1):
-// review shots (not baselines) → reports/screens/<date>/m2-25-{strip,beat,welcome}-<lang>-<project>.png, by day, with
+// review shots (not baselines) → reports/screens/<date>/m2-25-{strip,beat,intro}-<lang>-<project>.png, by day, with
 // the game clock frozen. The strip: `state=mid` with its chain step («hire a Cossack») done, so «Забрати» shows. The
-// beat with a reward: `state=rich`, fields bought and three Cossacks hired → «Гонець з городка». The welcome: a fresh
-// game's first action → «Берег Дніпра». Each shot also checks the layout: claim buttons no taller than one tap target,
+// beat with a reward: `state=rich`, fields bought and three Cossacks hired → «Гонець з городка». The intro (M9-05): a fresh
+// game's first action → three scenes (baselines in uk). Each shot also checks the layout: claim buttons no taller than one tap target,
 // no strip text cut, the portrait at ×2 (whole logical px).
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -116,14 +116,27 @@ test.describe('M2-25 story windows and the quest strip @screens', () => {
       await shot(page, `beat-${lang}`);
     });
 
-    test(`welcome beat of a new game (${lang})`, async ({ page }) => {
+    test(`the intro of a new game (${lang})`, async ({ page }) => {
       await gotoReady(page, url('fresh', lang));
       expect(await dispatch(page, { type: 'tap' })).toContain('StoryBeatReached');
       const dialog = page.getByRole('dialog');
       await expect(dialog).toHaveCount(1);
-      await expect(dialog.locator('dl')).toHaveCount(0);
-      await portraitScale(page);
-      await shot(page, `welcome-${lang}`);
+      const box = await dialog.boundingBox();
+      for (const scene of ['road', 'rapids', 'shore']) {
+        // The picture is in, wide enough for the window's page, and the window has not moved under the finger.
+        const picture = dialog.locator(`[data-scene="${scene}"]`);
+        await expect(picture).toBeVisible();
+        const gap = await picture.evaluate((el) => {
+          const [page_, art] = [el, el.firstElementChild ?? el].map((e) => e.getBoundingClientRect());
+          return page_ && art ? Math.max(art.left - page_.left, page_.right - art.right) : NaN;
+        });
+        expect(gap).toBeLessThanOrEqual(0.5);
+        expect(await dialog.boundingBox()).toEqual(box);
+        if (lang === 'uk') await expect(page).toHaveScreenshot(`m905-intro-${scene}.png`);
+        else await shot(page, `intro-${scene}-${lang}`);
+        await dialog.getByRole('button', { name: /^(Далі|Next|Гаразд|Got it)/ }).click();
+      }
+      await expect(dialog).toHaveCount(0);
     });
   }
 });
@@ -172,6 +185,12 @@ test.describe('M2-25 windows on a small screen with larger text', () => {
         expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
       }
       await reachable(page, 'Гаразд');
+    });
+
+    test(`the intro at 360×${String(height)}: «Пропустити» stays reachable`, async ({ page }) => {
+      await small(page, url('fresh', 'uk'), height);
+      await dispatch(page, { type: 'tap' });
+      await reachable(page, 'Пропустити');
     });
 
     test(`the return window at 360×${String(height)}: the button stays reachable`, async ({ page }) => {

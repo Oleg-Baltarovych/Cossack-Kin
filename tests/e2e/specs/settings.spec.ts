@@ -16,7 +16,7 @@ import { validateState } from '../../../src/core/save/gate.ts';
 import type {} from '../../../src/ui/debug/gameDebug.ts';
 import { expectBaseline } from '../helpers/baseline.ts';
 import { openMorePage } from '../helpers/more.ts';
-import { closeBeat, closeWelcome } from '../helpers/story.ts';
+import { closeWelcome } from '../helpers/story.ts';
 import { expect, test } from '../helpers/test.ts';
 import { gotoReady, waitReady } from '../helpers/world.ts';
 import { levelOf } from '../../../src/core/levels.ts';
@@ -293,7 +293,7 @@ test.describe('UI-12 export / import / reset through the page', () => {
     const second = page.getByRole('alertdialog', { name: 'Скинути прогрес', exact: true });
     await expect(second.getByRole('button', { name: 'Скасувати' })).toBeFocused();
     await second.getByRole('button', { name: 'Так, скинути прогрес' }).click();
-    await closeBeat(page, 'Берег Дніпра');
+    await closeWelcome(page);
     const fresh = await gameState(page);
     expect([levelOf(fresh.village, 'field'), fresh.stats.purchases]).toEqual([0, 0]);
     expect(fresh.seed).not.toBe(old.seed);

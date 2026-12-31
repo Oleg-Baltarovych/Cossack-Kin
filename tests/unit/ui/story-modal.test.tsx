@@ -164,14 +164,47 @@ describe('story beat windows (M2-25)', () => {
     expect(dialog.querySelector('dd')?.textContent).toBe(`+${formatBig(granted, 'uk', 'words')} слави`);
   });
 
-  it('a fresh game greets with «Берег Дніпра» (no reward line)', () => {
+  it('a fresh game opens with the intro (M9-05): three scenes, «Далі» twice, then «Берег Дніпра» with «Гаразд»', () => {
     const store = mount(createInitialState({ seed: 3, now: T0 }));
     act(() => {
       store.tick(T0 + 100);
     });
-    const dialog = screen.getByRole('dialog', { name: 'Берег Дніпра' });
-    expect(dialog.querySelector('dl')).toBeNull();
-    expect(dialog.querySelector('[data-portrait="kobzar"]')).not.toBeNull();
+    const press = (name: string): void => {
+      fireEvent.click(screen.getByRole('button', { name }));
+    };
+    const scene = () => document.querySelector('[data-scene]')?.getAttribute('data-scene');
+    screen.getByRole('dialog', { name: 'Рід рушає в дорогу' });
+    expect(scene()).toBe('road');
+    press('Далі · 1/3');
+    screen.getByRole('dialog', { name: 'За порогами' });
+    expect(scene()).toBe('rapids');
+    press('Далі · 2/3');
+    const last = screen.getByRole('dialog', { name: 'Берег Дніпра' });
+    expect(scene()).toBe('shore');
+    expect(last.querySelector('dl')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Пропустити' })).toBeNull();
+    press('Гаразд');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('the intro is skipped by «Пропустити» and by Esc, from any scene, for good', () => {
+    for (const skip of [
+      () => fireEvent.click(screen.getByRole('button', { name: 'Пропустити' })),
+      () => fireEvent.keyDown(window, { key: 'Escape' }),
+    ]) {
+      const store = mount(createInitialState({ seed: 3, now: T0 }));
+      act(() => {
+        store.tick(T0 + 100);
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Далі · 1/3' }));
+      skip();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      act(() => {
+        store.tick(T0 + 200);
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      cleanup();
+    }
   });
 });
 
@@ -257,9 +290,9 @@ describe('onboarding from the windows (M4-16)', () => {
       store.tick(T0 + 100);
     });
     const lit = () => document.querySelector('li[data-target="field"]')?.className ?? '';
-    const welcome = screen.getByRole('dialog', { name: 'Берег Дніпра' });
+    const welcome = screen.getByRole('dialog', { name: 'Рід рушає в дорогу' });
     expect(lit()).not.toMatch(/lit/);
-    fireEvent.click(within(welcome).getByRole('button', { name: 'Гаразд' }));
+    fireEvent.click(within(welcome).getByRole('button', { name: 'Пропустити' }));
     await waitFor(() => {
       expect(lit()).toMatch(/lit/);
     });
