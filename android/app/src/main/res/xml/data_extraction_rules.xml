@@ -1,20 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Backup rules for Android 12+ (owner decision 3, 2026-12-15; M8-17b; docs/release/data-safety.md). Only the
-  WebView's localStorage is backed up: it holds the game (`ck.save_a`/`ck.save_b`, the kept refused copies) and the
-  device prefs (`ck.prefs`). An <include> backs up ONLY what is listed, so everything else stays out: the WebView's
-  cookies, IndexedDB, service workers and GPU cache, the AdMob/UMP files (shared prefs, databases, no_backup) and
-  every cache dir (never backed up anyway).
-  Path: Chromium's Android WebView keeps localStorage (LevelDB) in <dataDir>/app_webview/Default/Local Storage/ since
-  the WebView profile moved under `Default` (Chrome 81+; Capacitor 8.6 sets no data-directory suffix — checked in
-  @capacitor/android 8.6.3 Bridge.java). Check on a device: `adb shell run-as com.cossackkin.game ls -R app_webview`.
+  Backup rules for Android 12+ (owner decision 3, 2026-12-15; M8-17b, M9-03; docs/release/data-safety.md). Only the
+  game's own preferences are backed up: `CapacitorStorage.xml`, the file of @capacitor/preferences (its default group,
+  8.0.2 PreferencesConfiguration.java), holds the slots (`ck.save_a`/`ck.save_b`), the kept copies and the device
+  prefs (`ck.prefs`). An <include> backs up ONLY what is listed, so everything else stays out: the whole WebView
+  (localStorage, cookies, IndexedDB, caches) and the AdMob/UMP files (their own shared prefs, databases, no_backup).
+  Check on a device: `adb shell run-as com.cossackkin.game ls shared_prefs`.
   Keep in sync with backup_rules.xml (Android 11 and lower).
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="root" path="app_webview/Default/Local Storage/" />
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
     </cloud-backup>
     <device-transfer>
-        <include domain="root" path="app_webview/Default/Local Storage/" />
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
     </device-transfer>
 </data-extraction-rules>

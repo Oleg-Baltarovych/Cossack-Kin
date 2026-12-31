@@ -1,9 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { isNative, nativeBridge } from './platform/ads.ts';
 import { installChunkReload } from './platform/chunkReload.ts';
 import { loadSaveGate } from './platform/saves.ts';
 import { claimTab } from './platform/singleTab.ts';
-import { hasWebSave } from './platform/storage.ts';
+import { hasSave, useDeviceStore } from './platform/storage.ts';
 import { ATLAS_DIR } from './ui/atlasSource.ts';
 import { App } from './ui/App.tsx';
 import { OtherTab, SaveCodeError, StartError } from './ui/components/OtherTab.tsx';
@@ -34,9 +35,11 @@ const root = createRoot(container);
 
 // One tab owns the game (and its save); the save loads once, before React (a StrictMode double mount never reloads it).
 async function start(): Promise<void> {
+  // On the phone the game's storage is read whole before anything asks it (ADR 034); the web has its own at once.
+  if (isNative(nativeBridge())) useDeviceStore(await (await import('./platform/preferences.ts')).openPreferences());
   // A slot exists: fetch the save-reading chunk now, in parallel with the debug load and the tab claim (ADR 023). Its
   // failure is bootGame's to handle (the same promise): here it is only kept from being an unhandled rejection.
-  if (hasWebSave()) loadSaveGate().catch(() => undefined);
+  if (hasSave()) loadSaveGate().catch(() => undefined);
   // Dev/test: the debug chunk (presets, URL params) before anything reads it; production has none.
   const debug = __CK_DEBUG__ ? await loadDebug() : null;
   const params =

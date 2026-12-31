@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Backup rules for Android 11 and lower (`android:fullBackupContent`; M8-17b). The same single include as
-  data_extraction_rules.xml (Android 12+), which explains the path: the WebView's localStorage only.
+  data_extraction_rules.xml (Android 12+), which explains the file: the game's own preferences only.
 -->
 <full-backup-content>
-    <include domain="root" path="app_webview/Default/Local Storage/" />
+    <include domain="sharedpref" path="CapacitorStorage.xml" />
 </full-backup-content>

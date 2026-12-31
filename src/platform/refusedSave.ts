@@ -1,10 +1,9 @@
 // A refused save's way out (ADR 024, SPEC §9.5): «Почати заново» on the screen «Збереження не відкривається» and the
 // kept copies Settings offers as files. Only lazy code imports this module (the refused-save screen, the settings
 // page): the start keeps only the copy beside a readable slot (`StorageService.backup`, refused). A kept copy is never
-// destroyed before a newer verified one exists: a different one turns `_prev` (`keepCopy`, one level). Web storage
-// only; Capacitor storage comes in M9.
+// destroyed before a newer verified one exists: a different one turns `_prev` (`keepCopy`, one level).
 import type { Slot } from '../core/save/load.ts';
-import { copyKey, KEY, keepCopy, PREV, type KeyValue } from './storage.ts';
+import { copyKey, deviceStore, KEY, keepCopy, PREV, type KeyValue } from './storage.ts';
 
 const SLOTS: readonly Slot[] = ['a', 'b'];
 /** The last instant a `Date` holds (ECMAScript): past it `toISOString` throws. */
@@ -41,7 +40,7 @@ export function refusedFileName(raw: string): string {
  * Every kept refused copy (both slots, current and `_prev`) once, the latest played first (by `lastSeen`: the write
  * number restarts after a reset); [] when none is kept or the storage cannot be read.
  */
-export function refusedCopies(open: () => Pick<Storage, 'getItem'> = () => localStorage): Promise<string[]> {
+export function refusedCopies(open: () => Pick<KeyValue, 'getItem'> = deviceStore): Promise<string[]> {
   try {
     const s = open();
     const texts = SLOTS.flatMap((slot) => [copyKey(true, slot), copyKey(true, slot) + PREV]).map((key) =>
@@ -61,25 +60,25 @@ export function refusedCopies(open: () => Pick<Storage, 'getItem'> = () => local
  * («Почати без копії») skips the copies, not the slot check; a storage that will not remove them → `storage`.
  * `ck.prefs` and the damaged copies stay.
  */
-export function startAnew(
+export async function startAnew(
   raw: { readonly a: string | null; readonly b: string | null },
   force: boolean,
-  open: () => KeyValue = () => localStorage,
+  open: () => KeyValue = deviceStore,
 ): Promise<'done' | 'copyFailed' | 'storage'> {
   let s: KeyValue;
   try {
     s = open();
     const copied = SLOTS.filter((slot) => !force && raw[slot] !== null);
-    for (const slot of copied) keepCopy(s, copyKey(true, slot), raw[slot] ?? '');
-    if (copied.some((slot) => s.getItem(copyKey(true, slot)) !== raw[slot])) return Promise.resolve('copyFailed');
-    if (SLOTS.some((slot) => s.getItem(KEY[slot]) !== raw[slot])) return Promise.resolve('copyFailed');
+    for (const slot of copied) await keepCopy(s, copyKey(true, slot), raw[slot] ?? '');
+    if (copied.some((slot) => s.getItem(copyKey(true, slot)) !== raw[slot])) return 'copyFailed';
+    if (SLOTS.some((slot) => s.getItem(KEY[slot]) !== raw[slot])) return 'copyFailed';
   } catch {
-    return Promise.resolve('copyFailed');
+    return 'copyFailed';
   }
   try {
-    for (const slot of SLOTS) s.removeItem(KEY[slot]);
-    return Promise.resolve('done');
+    for (const slot of SLOTS) await s.removeItem(KEY[slot]);
+    return 'done';
   } catch {
-    return Promise.resolve('storage');
+    return 'storage';
   }
 }

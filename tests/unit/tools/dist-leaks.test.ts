@@ -385,6 +385,7 @@ describe('nativeInStart (ADR 021, M8-07)', () => {
     ['AdMob plugin name (M8-11: its back-reference was a control byte)', 'var t=n("AdMob",{})'],
     ['local notifications plugin (M6-12)', 'let t=n(`LocalNotifications`,{web:()=>null})'],
     ['local notifications adapter (M6-12)', 'schedule({notifications:[{id:1,isExactNotification:!1}]})'],
+    ['preferences plugin (M9-03)', 'let e=t(`Preferences`,{web:()=>null})'],
     ['cdv-purchase namespace', 'var CdvPurchase;(function(e){e.store=1})(CdvPurchase||={})'],
     ['cdv-purchase native plugin', 'let t=n(`PurchasePlugin`)'],
     ['the purchase protocol', 'e.run((t,n)=>r(t,{type:`grantPurchase`,productId:i},n),a())'],
