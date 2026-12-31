@@ -70,4 +70,4 @@ Declared because of the **Google Mobile Ads SDK** (third-party SDK data counts a
 - **Done (M8-17b) — in-app privacy-policy link** in Settings › Privacy (`PRIVACY_POLICY_URL`, `src/content/links.ts`). **TODO(owner):** the hosted URL — the placeholder fails `pnpm check:dist --release` and the Android release tasks.
 - **Later — analytics SDK** (none in v1, ADR 033). If one ships (consent-gated, SPEC §13): add *App activity › App interactions / Other actions* (event names, ad placement, quest ids), *Device or other IDs* (the SDK's instance id), possibly *Purchase history* (`iap_completed`), purpose **Analytics**; re-check "shared" for that SDK; update `privacy-policy.md` §4.
 - **Done (M6-12) — local notifications.** No data type changes (local only); named in the policy §8.
-- **M9 (known):** cdv-purchase logs raw purchase tokens with `Log.d` (on-device logcat, not transmitted) — R8 strip in release (ADR 021).
+- cdv-purchase logs raw purchase tokens with `Log.d` (on-device logcat, not transmitted): R8 strips every `Log.d` from a release (M9-10, ADR 021).

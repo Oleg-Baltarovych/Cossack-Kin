@@ -1,21 +1,13 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 rules of the app (M9-10). What Capacitor finds by reflection (plugins, their methods and annotations) is kept by the
+# consumer rules of @capacitor/android; the ads and billing libraries bring their own.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# cdv-purchase logs raw purchase tokens with Log.d (ADR 021): no debug or verbose log is left in a release.
+# android-debug.yml looks for one of its messages in the built code.
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Readable crash reports in Play Console: the bundle carries the mapping, the lines stay.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

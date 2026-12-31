@@ -13,8 +13,16 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
 - [ ] **Payments profile** — merchant account and tax data (needed before paid products can be activated).
 - [ ] **In-app products** (one-time; ids are frozen in `src/content/products.ts`): `no_ads` (non-consumable), `starter_pack` (non-consumable), `pysanky_basket_s`, `pysanky_basket_m`, `pysanky_basket_l` (consumable — Play has no type flag for one-time products; consumption is the app's). Prices from SPEC §4.2 as anchors ($4.99 / $1.99 / $0.99 / $4.99 / $9.99) via a **price template** with local prices (UAH, USD, EUR, PLN). Titles/descriptions uk + en.
 - [ ] **License testing** — add tester Google accounts (Settings › License testing) with test cards incl. the "slow" card for PENDING; the same accounts on the internal testing track.
-- [ ] **Internal testing track** — upload the build from lead (M8-17), add the testers, accept the opt-in link on the test device.
-- [ ] **AdMob** — create the Android app (link it to the Play listing once published), one **rewarded** ad unit; give lead the app id (`-PadmobAppId`, Gradle) and unit id (`VITE_ADMOB_REWARDED_ID`, `.env.production.local`) — never committed.
+- [ ] **Upload key** (M9-10, once) — in Git Bash, in a folder outside the repository; a long password, the same at every prompt:
+  1. `openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -subj "//CN=Cossack Kin" -keyout key.pem -out cert.pem`
+  2. `openssl pkcs12 -export -name upload -inkey key.pem -in cert.pem -out upload.p12`
+  3. `base64 -w0 upload.p12 | clip` — the clipboard now holds the secret `UPLOAD_KEY`.
+
+  Keep `upload.p12` and the password in two places (a password manager and an offline copy), then delete the two `.pem` files. Play App Signing holds the app's own key, so a lost upload key can be replaced through Play Console; a leaked one must be.
+- [ ] **GitHub secrets** (Settings › Secrets and variables › Actions) — `ADMOB_APP_ID` (`…~…`) and `ADMOB_REWARDED_ID` (`…/…`) for the repository; an environment `release` (deployment branch `main`, yourself as the required reviewer) with `UPLOAD_KEY` and `UPLOAD_KEY_PASSWORD`. A private repository on GitHub's free plan has no environment secrets: put those two with the repository's.
+- [ ] **Release bundle** — Actions › «Release bundle» › Run workflow on `main` → `cossack-kin-<version code>-<commit>.aab` (kept 30 days). Every run has a higher version code; the version name is `package.json`'s.
+- [ ] **Internal testing track** — upload that bundle, add the testers, accept the opt-in link on the test device.
+- [ ] **AdMob** — create the Android app (link it to the Play listing once published), one **rewarded** ad unit; both ids go into the GitHub secrets above, never into the repository.
 - [ ] **AdMob › Privacy & messaging** — publish a **GDPR (EEA/UK/CH) consent message**; decide on the **US state regulations** message (recommended: yes); add the privacy-policy URL to the message.
 - [ ] **AdMob › Blocking controls** — max ad content rating per `iarc.md` §3 (**TODO(owner)**; PG or T).
 - [ ] **AdMob test device** — register the phone (Settings › Test devices) for any build with the real unit; debug builds use Google's test unit (`VITE_ADMOB_TEST=1`).
@@ -47,4 +55,4 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
 2. ~~**In-app privacy-policy link**~~ — done M8-17b: Settings › «Конфіденційність» › «Політика конфіденційності» → `PRIVACY_POLICY_URL` (`src/content/links.ts`). **TODO(owner):** put the hosted URL there; until then `pnpm check:dist --release` and the Android release tasks refuse the build.
 3. ~~**Backup rules**~~ — done M8-17b: `dataExtractionRules` + `fullBackupContent` include only the game's own preferences (`CapacitorStorage.xml`, since M9-03); device check above.
 4. **`maxAdContentRating`** — AdMob console (decision 6) or the plugin's initialize options (verify the field names against the installed typings).
-5. Known for M9: R8 strip of cdv-purchase `Log.d` token logs (ADR 021).
+5. ~~R8 strip of cdv-purchase `Log.d` token logs (ADR 021)~~ — done M9-10 (`proguard-rules.pro`; `android-debug.yml` checks the built code).
