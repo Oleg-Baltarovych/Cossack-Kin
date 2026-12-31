@@ -4,11 +4,11 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from './test.ts';
 
 /** The «Ще» menu's list (uk or en). */
-export const moreMenu = (page: Page): Locator => page.getByRole('list', { name: /^(Сторінки «Ще»|«More» pages)$/u });
+export const moreMenu = (page: Page): Locator => page.getByRole('list', { name: /^(Сторінки «Ще»|“More” pages)$/u });
 
 /** «‹ Назад» in a page's head (uk or en). */
 export const moreBack = (page: Page): Locator =>
-  page.getByRole('button', { name: /^(Назад до меню «Ще»|Back to the «More» menu)$/u });
+  page.getByRole('button', { name: /^(Назад до меню «Ще»|Back to the “More” menu)$/u });
 
 /**
  * Chooses «Ще» (`tab` = its name in the page's language) and opens the page whose entry is `entry`; resolves to the

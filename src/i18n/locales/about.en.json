@@ -2,7 +2,7 @@
   "about.game": "Cossack Kin",
   "about.author": "Author: Oleg Baltarovych",
   "about.version": "Version {version}",
-  "about.made": "All the game's art is drawn by code.",
+  "about.made": "All the game’s art is drawn by code.",
   "about.libs": "Libraries",
   "about.libs.shader": "The ColorMapFilter shader, adapted",
   "about.license": "{license} licence, {holder}",

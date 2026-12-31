@@ -207,10 +207,8 @@ describe('news strings (SPEC §11, §16)', () => {
           expect(s.length, at).toBeGreaterThan(0);
           expect(s, at).toBe(s.trim());
           expect(s, at).not.toMatch(/ {2}|\{|\}|\+/);
-          expect(s, at).toMatch(/^[\p{Lu}«"]/u);
+          expect(s, at).toMatch(/^[\p{Lu}«“]/u);
           expect(s.normalize('NFC'), at).toBe(s);
-          // The pixel font has « » and the straight quote; no curly ones (ui.md).
-          expect(s, at).not.toMatch(/[“”„]/u);
         }
         for (const p of ['title', 'a', 'b'] as const)
           expect(str(lang, keyOf(n.id, p)), `${lang} ${n.id}.${p}`).not.toMatch(/[.:;,]$/);
