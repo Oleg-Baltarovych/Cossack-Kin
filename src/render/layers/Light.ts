@@ -213,7 +213,9 @@ export function createLightLayer({ quality, layout, lessMotion }: LightLayerOpti
       const rows = fog ? FOG.bandRows : Math.round(HAZE_BAND.rows[0] + (HAZE_BAND.rows[1] - HAZE_BAND.rows[0]) * h);
       // Fog covers the near ground too, even where the clear-air band is off (the Sich rampart, ART-17); clear air's top
       // cover is per column.
-      const cover = fog ? FOG.bandCover : hazeCovers.map((c) => HAZE_BAND.cover * h * c);
+      const cover = fog
+        ? FOG.bandCover + (FOG.nightCover - FOG.bandCover) * emissiveLevel(cycle)
+        : hazeCovers.map((c) => HAZE_BAND.cover * h * c);
       paintHazeBand(band.buf.pixels, band.buf.w, Math.min(rows, MAX_ROWS - lead), cycle, cover, lead, w);
       band.buf.source.update();
     };

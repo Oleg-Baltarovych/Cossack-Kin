@@ -19,6 +19,11 @@ const TONES: Legend = {
   w: ['plaster', 5],
   n: ['stone', 2],
 };
+/**
+ * The same bird in the moon's light (`magpie-night`, M9-11): its black turned blue, the sheen along the back pale — ink
+ * on a night sky left only the white of it to be seen, a bird without its tail.
+ */
+const NIGHT_TONES: Legend = { ...TONES, k: ['cloth', 3], K: ['cloth', 3], b: ['stone', 4], c: ['stone', 3] };
 
 const FLY: readonly (readonly string[])[] = [
   [
@@ -197,16 +202,18 @@ const LANDING: readonly (readonly string[])[] = [
   ],
 ];
 
-const magpie: SpriteGenerator = {
+const bird = (id: string, tones: Legend): SpriteGenerator => ({
   atlas: 'meta',
-  id: 'magpie',
+  id,
   size: { w: W, h: H },
   frames: { fly: 4, landing: 6 },
   anchor: { x: MAGPIE_FEET.x / W, y: (MAGPIE_FEET.y + 1) / H },
   generate(_rng, { anim, frame, buffer, rampSize }) {
     const rows = (anim === 'landing' ? LANDING : FLY)[frame] ?? [];
-    compose(buffer, [drawn(rows, TONES).part(1, 1)], rampSize, { light: false, occlusion: false });
+    compose(buffer, [drawn(rows, tones).part(1, 1)], rampSize, { light: false, occlusion: false });
   },
-};
+});
 
-export default magpie;
+export const magpie = bird('magpie', TONES);
+export const magpieNight = bird('magpie-night', NIGHT_TONES);
+export default [magpie, magpieNight];

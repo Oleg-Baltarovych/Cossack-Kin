@@ -232,8 +232,13 @@ const TRODDEN = {
     { cell: [16, 8], weight: 0.62 },
     { cell: [8, 4], weight: 0.38 },
   ],
-  /** Above it the earth lies bare; within `rim` over it snow and earth px take turns. */
-  bare: 0.52,
+  /**
+   * Above it the snow is trodden grey, and past `bare` the earth itself lies open: three variants of a tile come back
+   * often, and all of a patch in dark earth read as a printed pattern (M9-11). Within `rim` over either the px of both
+   * sides take turns.
+   */
+  grey: 0.5,
+  bare: 0.62,
   rim: 0.03,
 } as const;
 /** Px over which a drift fades beside trodden earth and the tile's sides (they differ from tile to tile). */
@@ -370,11 +375,10 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
     return { ramp: 'stone', shade: hollow ? COVER.hollow : COVER.snow };
   }
 
-  /** Trodden earth lies open here; the rim of a patch is broken, snow and earth px by turns. */
-  function worn(x: number, y: number): 'open' | 'rim' | null {
-    const over = wornness(key, spec.wear ?? 0, x, y) - TRODDEN.bare;
-    if (over < 0) return null;
-    return over < TRODDEN.rim && mod(x + y, 2) === 1 ? 'rim' : 'open';
+  /** What feet have left of the snow here; the rim of a patch is broken, px of both sides by turns. */
+  function worn(x: number, y: number): 'earth' | 'grey' | null {
+    const bareness = wornness(key, spec.wear ?? 0, x, y) - (mod(x + y, 2) === 1 ? TRODDEN.rim : 0);
+    return bareness >= TRODDEN.bare ? 'earth' : bareness >= TRODDEN.grey ? 'grey' : null;
   }
 
   function groundPx(px: Pixel, x: number, y: number, fades: boolean): { ramp: RampName; shade: number } | null {
@@ -397,9 +401,8 @@ export function snowGround(buf: IndexBuffer, key: string, spec: GroundSpec = {})
         if (earth === 'road') return shade >= 3 ? cover(x, y, false) : null;
         if (earth === 'trodden') {
           const here = worn(x, y);
-          if (here === 'open') return shade > 3 ? { ramp, shade: 3 } : null;
-          // The lip of the snow over a bare patch is in its own shade.
-          return { ramp: 'stone', shade: here === 'rim' || worn(x, y + 1) ? COVER.hollow : COVER.snow };
+          if (here === 'earth') return shade > 3 ? { ramp, shade: 3 } : null;
+          return { ramp: 'stone', shade: here === 'grey' ? COVER.hollow : COVER.snow };
         }
         return under(bare, x, y) ? null : { ramp: 'stone', shade: shade >= 3 ? COVER.snow : COVER.hollow };
       }

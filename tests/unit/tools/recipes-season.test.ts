@@ -135,18 +135,28 @@ describe('snowGround', () => {
     expect(differs).toBeGreaterThan(50);
   });
 
-  it('trodden earth lies bare on two fifths of it, on every variant differently, and runs on over every edge', () => {
+  it('trodden snow is grey on a third of it, bare earth on under a third, on every variant differently, and runs on over every edge', () => {
     const flat = (key: string, wear: number): IndexBuffer => {
       const b = buffer(64, 32);
       fill(b, 0, 63, 0, 31, 'earth', 3);
       snowGround(b, key, { earth: 'trodden', wear });
       return b;
     };
+    const greys = (b: IndexBuffer): number => {
+      let n = 0;
+      for (let y = 0; y < b.height; y++)
+        for (let x = 0; x < b.width; x++) if (b.get(x, y).ramp === 'stone' && b.get(x, y).shade === 4) n += 1;
+      return n;
+    };
     const tiles = [flat('ground.maidan', -0.06), flat('ground.maidan-b', 0), flat('ground.maidan-c', 0.06)];
     const bare = (b: IndexBuffer, x: number, y: number): boolean => b.get(x, y).ramp === 'earth';
     const share = tiles.map((b) => ramps(b).filter((r) => r === 'earth').length / (64 * 32));
-    expect(share.reduce((a, s) => a + s, 0) / 3).toBeGreaterThan(0.3);
-    expect(share.reduce((a, s) => a + s, 0) / 3).toBeLessThan(0.5);
+    const grey = tiles.map((b) => greys(b) / (64 * 32));
+    const mean = (xs: readonly number[]): number => xs.reduce((a, s) => a + s, 0) / xs.length;
+    expect(mean(share)).toBeGreaterThan(0.15);
+    expect(mean(share)).toBeLessThan(0.3);
+    expect(mean(grey)).toBeGreaterThan(0.2);
+    expect(mean(grey)).toBeLessThan(0.4);
     expect(new Set(share).size).toBe(3);
     // The tile's first row and column are the same on every variant: what a neighbour's last ones run into.
     for (const b of tiles.slice(1)) {

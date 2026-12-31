@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import dealPennant from '../../../assets-src/gen/meta/deal-pennant/index.ts';
-import magpie, { MAGPIE_FEET } from '../../../assets-src/gen/meta/magpie/index.ts';
+import { magpie, MAGPIE_FEET, magpieNight } from '../../../assets-src/gen/meta/magpie/index.ts';
 import stork, { STORK_FEET } from '../../../assets-src/gen/meta/stork/index.ts';
 import visitMark from '../../../assets-src/gen/meta/visit-mark/index.ts';
 import { drawn } from '../../../assets-src/gen/lib/drawn.ts';
@@ -68,6 +68,26 @@ describe('the birds (M6-15)', () => {
         expect(s.x1 - feet.x, f.name).toBeLessThanOrEqual(BIRD.half);
         expect(feet.y - s.y0, f.name).toBeLessThanOrEqual(2 * BIRD.body);
       }
+  });
+
+  it('the magpie of the night is the same bird, all of it paler than the night sky behind (M9-11)', () => {
+    const night = render(magpieNight);
+    const day = render(magpie);
+    /** The night sky's own dark blue (`water` 1), and the moonlight the bird is multiplied by. */
+    const [sky, moon] = [
+      [0x14, 0x2f, 0x52],
+      [0xa8, 0xd8, 0xea],
+    ];
+    const luma = ([r = 0, g = 0, b = 0]: readonly number[]): number => 0.3 * r + 0.59 * g + 0.11 * b;
+    night.forEach((f, i) => {
+      const { colours } = shape(f);
+      const count = (m: ReadonlyMap<string, number>): number => [...m.values()].reduce((a, n) => a + n, 0);
+      expect(count(colours)).toBe(count(shape(day[i] ?? f).colours));
+      for (const c of colours.keys()) {
+        const lit = c.split(',').map((v, k) => (Number(v) * (moon[k] ?? 255)) / 255);
+        expect(luma(lit), `${f.name} ${c}`).toBeGreaterThan(luma(sky));
+      }
+    });
   });
 
   it('the magpie is no small stork: no red on it, and mostly dark where the stork is mostly light', () => {

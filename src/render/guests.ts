@@ -158,11 +158,13 @@ export function createGuests({
   onTaken,
   onSeen,
 }: GuestsOptions): Guests {
-  const birdFrames = (kind: BirdKind) => ({
-    fly: frames(frame, `${kind}/fly`, 4),
-    landing: frames(frame, `${kind}/landing`, BIRD.landFrames),
+  const birdFrames = (id: string) => ({
+    fly: frames(frame, `${id}/fly`, 4),
+    landing: frames(frame, `${id}/landing`, BIRD.landFrames),
   });
   const textures = { stork: birdFrames('stork'), magpie: birdFrames('magpie') };
+  /** The magpie is mostly black: at night it has frames of its own, moonlit. */
+  const moonlit = { ...textures, magpie: birdFrames('magpie-night') };
   const signs = { ask: frame('visit-mark.ask/idle/00'), done: frame('visit-mark.done/idle/00') };
   const add = (into: Container, texture: Texture): Sprite => {
     const s = new Sprite({ texture, roundPixels: true, visible: false });
@@ -199,8 +201,8 @@ export function createGuests({
   let guestPose: AgentPose | null = null;
   let sky: BirdSky = { x0: 0, w: 0, top: 0, horizon: 0 };
 
-  const showBird = (kind: BirdKind, pose: BirdPose | null, tint: number): void => {
-    const texture = pose ? textures[kind][pose.anim][pose.frame] : undefined;
+  const showBird = (kind: BirdKind, pose: BirdPose | null, level: number, tint: number): void => {
+    const texture = pose ? (level < BIRD.night.moonlit ? textures : moonlit)[kind][pose.anim][pose.frame] : undefined;
     bird.visible = texture !== undefined;
     if (!texture || !pose) return;
     bird.texture = texture;
@@ -232,7 +234,7 @@ export function createGuests({
       caught = null;
       birdBox = crossing(kind, slot, s, f.sky, still, free);
       if (came && !frozen) onSeen(kind, birdBox.x, slot);
-      showBird(kind, birdBox, birdTint(f, night.free));
+      showBird(kind, birdBox, f.night, birdTint(f, night.free));
       const { bird } = now;
       return bird?.slot === slot && bird.kind === kind ? bird : { kind, slot };
     }
@@ -253,7 +255,7 @@ export function createGuests({
     const pose = caught && homing(caught.kind, caught.from, caught.spot, (t - caught.at) / 1000, still || frozen, home);
     if (pose) home.y += f.sky.horizon;
     else caught = null;
-    showBird(caught?.kind ?? 'stork', pose, birdTint(f, night.home));
+    showBird(caught?.kind ?? 'stork', pose, f.night, birdTint(f, night.home));
     return null;
   };
 
