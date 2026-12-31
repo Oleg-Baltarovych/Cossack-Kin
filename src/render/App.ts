@@ -163,6 +163,13 @@ export interface WorldApp {
   camY(): number;
   /** The zoom level on screen in the last frame (0 normal, 1 closer; pinch / ctrl+wheel, M2-03). */
   zoom(): ZoomLevel;
+  /**
+   * The closer view without a pinch (M9-08): the level switches about the middle of the world on screen, `bottom` being
+   * the client y where the sheet over it begins. Nothing while a finger is on the world.
+   */
+  setZoom(level: ZoomLevel, bottom: number): void;
+  /** Calls `listener` after each frame that changed `zoom()`; returns the unsubscribe. */
+  readonly onZoom: (listener: () => void) => () => void;
   /** Agents alive on the world by role (M2-16; debug stats). */
   agentCounts(): AgentCounts;
   /** Villagers in a work animation this frame (M2-18; debug stats). */
@@ -554,6 +561,7 @@ export async function createWorldApp(
     /** When the running camera shake began (performance.now ms), or null (M2-26). */
     let shakeFrom: number | null = null;
     const zoneListeners = new Set<(zone: ZoneId) => void>();
+    const zoomListeners = new Set<() => void>();
     let zone: ZoneId | null = null;
     let settled = true;
     /** `?wind=` (dev/test) pins the wind strength over whatever the game's wind is; `?water=` land 2's water (M5-14). */
@@ -723,7 +731,9 @@ export async function createWorldApp(
       const cam = split(motion.x, lv.scale, lv.bounds);
       // Vertical camera in whole logical px: rows stay on the scale×scale grid (row phase 0).
       const camY = Math.round(motion.y);
+      const zoomed = motion.level !== lastCam.level;
       lastCam = { ...cam, scale: lv.scale, y: camY, level: motion.level };
+      if (zoomed) for (const l of [...zoomListeners]) l();
       // The tab follows the camera once it has settled (not during a drag, coast, glide or pinch).
       const nowSettled = isSettled(motion);
       if (nowSettled && !settled) {
@@ -1042,6 +1052,7 @@ export async function createWorldApp(
       document.removeEventListener('visibilitychange', onAway);
       tapListeners.clear();
       zoneListeners.clear();
+      zoomListeners.clear();
     });
 
     const observer = new ResizeObserver(applyViewport);
@@ -1072,6 +1083,18 @@ export async function createWorldApp(
       camX: () => lastCam.worldPx + lastCam.fracDevicePx / lastCam.scale,
       camY: () => lastCam.y,
       zoom: () => lastCam.level,
+      setZoom: (level, bottom) => {
+        const rect = canvas.getBoundingClientRect();
+        const next = zoomTo(motion, level, screenAt(rect.left + rect.width / 2, (rect.top + bottom) / 2), cameraView());
+        if (next !== motion) settled = false; // as the wheel's: the tab may follow the new view centre
+        motion = next;
+      },
+      onZoom: (listener) => {
+        zoomListeners.add(listener);
+        return () => {
+          zoomListeners.delete(listener);
+        };
+      },
       agentCounts: () => agents.counts(),
       working: () => agents.working(),
       squads: () => agents.squads(),

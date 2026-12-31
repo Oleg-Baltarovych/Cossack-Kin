@@ -59,6 +59,7 @@ import { FarmRow, HireRow, SichRow, type ShowBuilding } from './Rows.tsx';
 import { ModePicker } from './ModePicker.tsx';
 import { Rushnyk } from './Rushnyk.tsx';
 import { Surface } from './Surface.tsx';
+import { ZoomButton, type ZoomWorld } from './WorldControls.tsx';
 import { Icon } from './Icon.tsx';
 
 import type { CultureTabProps, OpenNode } from './Culture.tsx';
@@ -127,6 +128,8 @@ export interface PanelProps {
   /** A tab was chosen: take the camera to its zone. */
   readonly onZone?: (zone: TabZone) => void;
   /** Subscribes to the zone the camera settles in (called with the current one at once); returns the unsubscribe. */
+  /** The world whose closer view the plate on the sheet's shoulder switches (M9-08); none — no plate. */
+  readonly zoomed?: ZoomWorld | null;
   readonly zoneSource?: ((listener: (zone: ZoneId) => void) => () => void) | undefined;
   /** A building tapped in the world (a new object per tap): open at least half on its row. */
   readonly reveal?: Reveal | null;
@@ -443,6 +446,7 @@ const selectCultureLock = (s: GameState): TabMarks['cultureLock'] => tabMarks(s,
 export function Panel({
   onZone,
   zoneSource,
+  zoomed,
   reveal = null,
   onReveal,
   onSelect,
@@ -998,6 +1002,7 @@ export function Panel({
         <span id={`${base}-handle-next`} hidden>
           {t(`ui.sheet.${sheet}`)}
         </span>
+        {zoomed && sheet !== 'full' && <ZoomButton world={zoomed} />}
         {/* The way to the whole village in plain words: the handle alone went unseen (owner, 2026-12-30). */}
         {sheet === 'half' && (
           <button

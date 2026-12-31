@@ -1,0 +1,76 @@
+/* The world's buttons (M9-08). */
+
+/* A plate on the sheet's left shoulder, across from «Згорнути»; the sign is drawn, so it is as crisp as the arrow there. */
+.zoom {
+  position: absolute;
+  z-index: 1;
+  isolation: isolate;
+  left: calc(env(safe-area-inset-left) + 6 * var(--px));
+  bottom: calc(100% + 4 * var(--px));
+  width: calc(30 * var(--px));
+  height: calc(30 * var(--px));
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* The tap box: the plate grown to a full target. */
+.zoom::after {
+  content: '';
+  position: absolute;
+  inset: calc((30 * var(--px) - var(--tap, 44px)) / 2);
+}
+
+/* «+»; «−» in the closer view. */
+.zoom::before {
+  content: '';
+  position: absolute;
+  inset: calc(9 * var(--px));
+  background:
+    linear-gradient(var(--ui-body), var(--ui-body)) center / 100% calc(2 * var(--px)) no-repeat,
+    linear-gradient(var(--ui-body), var(--ui-body)) center / calc(2 * var(--px)) 100% no-repeat;
+}
+
+.zoom[aria-pressed='true']::before {
+  background: linear-gradient(var(--ui-body), var(--ui-body)) center / 100% calc(2 * var(--px)) no-repeat;
+}
+
+.zoom:focus-visible {
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  outline-offset: calc(2 * var(--px));
+}
+
+/* The ground's button: out of sight, unless the keyboard stands on it — then a plate under the HUD. */
+.said {
+  composes: srOnly from '../a11y.module.css';
+}
+
+.ground:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ground:focus-visible {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--hud-h, 0px) + 6 * var(--px));
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: var(--tap, 44px);
+  padding: 0 calc(12 * var(--px));
+  font: inherit;
+  color: var(--ui-title);
+  background: var(--ui-control);
+  border: none;
+  outline: calc(2 * var(--px)) solid var(--ui-focus);
+  cursor: pointer;
+}
