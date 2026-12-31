@@ -415,9 +415,10 @@ export function GameUi({
           <SourcesContext value={setSources}>
             <PageWindowContext value={pageWindowHost}>
               <Hud onSettings={toSettings} />
-              <GroundTap />
               {/* The bird and the visitors (M6-15): their chips and controls, inert under a window like the sheet. */}
               {world && <GuestSlot place="guests" world={world} paused={windowOpen} covered={sheetFull} />}
+              {/* After the guests: a bird is gone in seconds, the ground waits. */}
+              <GroundTap />
               <LandViewContext value={setView}>
                 <Panel
                   onZone={(zone) => world?.focusZone(zone)}
