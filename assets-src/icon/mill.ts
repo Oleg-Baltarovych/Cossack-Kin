@@ -49,8 +49,8 @@ function outline(on: Layer): void {
   });
 }
 
-/** The mill alone: the tower with its lit door, the four sails, the hub. */
-function mill(): Layer {
+/** The mill alone: the tower with its lit door, the four sails (turned on by `spin`, radians), the hub. */
+function mill(spin = 0): Layer {
   const house = layer();
   paint(
     house,
@@ -65,7 +65,7 @@ function mill(): Layer {
 
   const sails = layer();
   for (let k = 0; k < 4; k++) {
-    const turn = SAIL.turn + (k * Math.PI) / 2;
+    const turn = SAIL.turn + spin + (k * Math.PI) / 2;
     paint(sails, (x, y) => {
       const along = (x - C) * Math.cos(turn) + (y - HUB_Y) * Math.sin(turn);
       const across = (y - HUB_Y) * Math.cos(turn) - (x - C) * Math.sin(turn);
@@ -98,8 +98,8 @@ const STARS: readonly (readonly [number, number])[] = [
   [49, 14],
 ];
 
-/** The whole picture, opaque to its edges. */
-export function drawIcon(palette: Palette): ReturnType<typeof quantize> {
+/** The whole picture, opaque to its edges; `spin` turns the sails (the loading screen's frames). */
+export function drawIcon(palette: Palette, spin = 0): ReturnType<typeof quantize> {
   const all = layer();
   paint(all, (_, y) => ['cloth', 0.3 + (2.1 * y) / ICON_PX]);
   for (const [x, y] of STARS) all[y * ICON_PX + x] = ['plaster', 6];
@@ -111,7 +111,7 @@ export function drawIcon(palette: Palette): ReturnType<typeof quantize> {
     const top = 51 + ((x - C) / C) ** 2 * 4;
     return y < top ? null : ['grass', y < top + 3 ? 4 : 3 - (y - top) / 12];
   });
-  const front = mill();
+  const front = mill(spin);
   paint(all, (x, y) => front[index(x, y)] ?? null);
   return picture(all, palette);
 }

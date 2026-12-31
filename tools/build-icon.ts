@@ -1,5 +1,5 @@
 // The app's icon from its drawing (assets-src/icon/mill.ts): `pnpm icon` writes the Android launcher pictures, the
-// notifications' small icon and the web page's icon. They are committed (the Android build reads them from `res/`); tests/unit/tools/app-icon.test.ts
+// notifications' small icon, the web page's icon and the loading screen's mill. They are committed (the Android build reads them from `res/`); tests/unit/tools/app-icon.test.ts
 // fails when they no longer match the drawing.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -16,6 +16,8 @@ const STATUS_DP = 24;
 /** The part of the picture a notification's icon shows: the mill alone, to the tips of its sails. */
 const STATUS_SHOWN_PX = 44;
 const WEB_PX = 192;
+/** The loading screen's frames (src/ui/loading.css): the sails' quarter turn, after which the mill looks the same. */
+export const LOADING_FRAMES = 12;
 
 /** Is (u, v), each −1…1, inside the mask? */
 type Mask = (u: number, v: number) => boolean;
@@ -53,6 +55,19 @@ const white = (img: RgbaImage): RgbaImage => ({
   data: img.data.map((v, i) => (i % 4 === 3 || (img.data[i - (i % 4) + 3] ?? 0) === 0 ? v : 255)),
 });
 
+/** Pictures of one size side by side. */
+function strip(frames: readonly RgbaImage[]): RgbaImage {
+  const [first] = frames;
+  if (!first) throw new Error('a strip of no frames');
+  const { width, height } = first;
+  const data = new Uint8Array(width * frames.length * height * 4);
+  frames.forEach((f, n) => {
+    for (let y = 0; y < height; y++)
+      data.set(f.data.subarray(y * width * 4, (y + 1) * width * 4), (y * frames.length + n) * width * 4);
+  });
+  return { width: width * frames.length, height, data };
+}
+
 /** Every picture of the icon by its path. */
 export function iconFiles(): Map<string, RgbaImage> {
   const { master } = loadSpritePalettes();
@@ -70,6 +85,8 @@ export function iconFiles(): Map<string, RgbaImage> {
     out.set(`${dir}/ic_launcher_round.png`, scaled(icon, ICON_VISIBLE_PX, LEGACY_DP * density, circle));
   }
   out.set('public/icon.png', scaled(icon, ICON_VISIBLE_PX, WEB_PX, squircle));
+  const spun = Array.from({ length: LOADING_FRAMES }, (_, n) => drawIcon(master, (n * Math.PI) / 2 / LOADING_FRAMES));
+  out.set('public/loading.png', strip(spun.map((f) => scaled(f, ICON_VISIBLE_PX, ICON_VISIBLE_PX, full))));
   return out;
 }
 

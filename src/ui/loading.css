@@ -1,0 +1,59 @@
+/* The loading screen (index.html, ui/loading.ts). It is drawn before any script, so no variable of ui/theme.ts is here
+   yet: the two colours are the master palette's own values (theme.test holds them to it) — the night blue of Android's
+   start screen and the plaster white. The mill stands where and as big as that screen shows it: a circle of 192 px in
+   the middle, 4 css px a pixel (whole device px on every phone). */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #151c3a;
+  color: #f5eee0;
+  font-family: 'Rubik', system-ui, sans-serif;
+  user-select: none;
+}
+
+#loading[data-done] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease-out;
+}
+
+#loading .mill {
+  position: absolute;
+  top: calc(50% - 96px);
+  left: calc(50% - 96px);
+  width: 192px;
+  height: 192px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+/* Twelve frames in a row, a quarter of a turn; moved as a layer, so a busy script does not stop the sails. */
+#loading .sails {
+  width: 1200%;
+  height: 100%;
+  background: url('/loading.png') 0 0 / 100% 100%;
+  image-rendering: pixelated;
+  animation: loading-sails 1.2s steps(12) infinite;
+}
+
+html[data-motion='reduced'] #loading .sails {
+  animation: none;
+}
+
+#loading p {
+  position: absolute;
+  top: calc(50% + 120px);
+  width: 100%;
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+
+@keyframes loading-sails {
+  to {
+    transform: translateX(-100%);
+  }
+}

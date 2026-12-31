@@ -46,6 +46,7 @@ import { GameProvider, useGame, useGameEvent, useGameEvents } from './hooks/useG
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import { useWorld, type StartWorld } from './hooks/useWorld.ts';
 import { LandViewContext, type ViewedLand } from './landView.ts';
+import { endLoading } from './loading.ts';
 import { lessMotion, onMotionChange } from './motion.ts';
 import { PageWindowContext, usePageWindowCount, type PageWindowHost } from './pageWindow.ts';
 import { appPrefs, usePrefs } from './prefs.ts';
@@ -177,6 +178,10 @@ export function App({ game }: { game: Game }) {
     [game, land, view],
   );
   const { world, failed, retry } = useWorld(hostRef, startWorld);
+  // No world: the loading screen gives way to the game and the notice with its retry.
+  useEffect(() => {
+    if (failed) endLoading();
+  }, [failed]);
   // «Менше руху» live (UI-03): the world follows every flip of the page's answer (prefs ⊕ system ⊕ `?still`).
   useEffect(() => {
     if (!world) return;
