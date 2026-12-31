@@ -883,7 +883,7 @@ MVP (M4): герої Кошовий отаман, Кобзар, Характер
 | Великі числа | `break_eternity.js` | idle-масштаби |
 | Мобільна обгортка | **Capacitor** | Android/iOS з одного вебкоду |
 | Плагіни Capacitor | `@capacitor/preferences`, `@capacitor/app`, `@capacitor/share` + `@capacitor/filesystem`, `@capacitor/local-notifications`, `@capacitor-community/admob` | вібрація — без плагіна (`navigator.vibrate`, M9-04) |
-| Аналітика | Firebase Analytics (через Capacitor-плагін) або PostHog | події воронки й балансу |
+| Аналітика | у v1 без SDK (ADR 033): Play Console; dev-mock `platform/analytics.ts` | встановлення, утримання, креші |
 | Тести | Vitest (core), Playwright (e2e, скриншоти) | — |
 | Лінт | ESLint + Prettier | — |
 | Пакетний менеджер | pnpm | — |

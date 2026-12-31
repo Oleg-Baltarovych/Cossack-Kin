@@ -1,4 +1,4 @@
-// Analytics (SPEC §13; plan M5 Q17, M5-18). Until M9 a mock: `devAnalytics` only logs in dev/test and keeps what it
+// Analytics (SPEC §13; plan M5 Q17, M5-18). A mock, also in v1 (ADR 033: no analytics SDK): `devAnalytics` only logs in dev/test and keeps what it
 // tracked; the debug hook (`ui/debug/gameDebug.ts` `installGameDebug`, behind `__CK_DEBUG__`) loads it as a lazy
 // chunk, so production has none of this module (`check:dist`: no logs).
 // M5 tracks only the §13 events of the prestige loop, read from the store's events: `village_bloom` (land),
@@ -9,7 +9,7 @@
 // `pysanky_earned` (source, count), `pysanky_spent` (sink, count). M6-09: `stork_caught`, `visitor_tapped` (id),
 // `news_choice` (id, answer). The §13 events of the platform and the UI (offers
 // shown, ads started/failed, the shop opened, a purchase started/failed/restored/revoked) need a production hook,
-// and come with the real SDK (consent first, ADR 006) in M9.
+// and come with a real SDK, if one is ever decided (consent first, ADR 006).
 import type { VillageId } from '../content/lands.ts';
 import type { LegacyNodeId } from '../content/legacy-tree.ts';
 import { SINKS, type AdPlacement, type SinkId } from '../content/monetization.ts';
@@ -39,7 +39,7 @@ export type PysankySource =
   | 'news'
   | 'achievement';
 
-/** SPEC §13: each event's props (the union grows with the SDK in M9). */
+/** SPEC §13: each event's props (the union grows with the events). */
 export interface AnalyticsEvents {
   readonly village_bloom: { readonly land: VillageId };
   readonly village_move: { readonly from: VillageId; readonly to: VillageId; readonly regalia: number };
