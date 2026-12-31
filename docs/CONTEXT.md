@@ -52,7 +52,7 @@ tests/       unit/{core,content,render,tools,ui,i18n,lint,e2e-helpers} · e2e/sp
              fixtures/saves/v1–v9.json + v6-land2, v8-shop (immutable) · fixtures/golden
 docs/        SPEC.md · SPEC-REVIEW.md · CONTEXT.md · AI-WORKFLOW.md · adr/ · plans/ · art/ (ART-BIBLE, palette, LICENSES)
 .claude/     rules/ · agents/ · skills/ · hooks/ (guard-paths, core-purity, format)
-android/     Capacitor 8 shell (debug; stock .gitignore); release in M9 · ios/ after
+android/     Capacitor 8 shell (debug, trial = R8); `release.yml` signs · ios/ after
 ```
 Commands: see `CLAUDE.md` «Commands» (single source).
 

@@ -5,8 +5,13 @@ apply plugin: 'com.android.application'
 // it; a debug build falls back to Google's published sample app id (test ads only).
 def ADMOB_TEST_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
 def admobAppId = project.findProperty('admobAppId') ?: ADMOB_TEST_APP_ID
+// The version (M9-10): the name is package.json's, as «Про гру» shows it; the code comes from the release workflow
+// (`-PappVersionCode`, its run number: Play wants a higher one each upload), 1 anywhere else.
+def appVersionName = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def appVersionCode = (project.findProperty('appVersionCode') ?: '1') as Integer
 gradle.taskGraph.whenReady { graph ->
-    if (graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+    // This app's own release only: `trial` (below) builds the libraries' release variants too.
+    if (graph.allTasks.any { it.project == project && it.name.contains('Release') }) {
         if (admobAppId == ADMOB_TEST_APP_ID) {
             throw new GradleException('Release build without -PadmobAppId (the real AdMob app id; see .env.example)')
         }
@@ -42,8 +47,8 @@ android {
         applicationId "com.cossackkin.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders = [admobAppId: admobAppId]
         aaptOptions {
@@ -54,8 +59,17 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // The optimizing defaults: `-assumenosideeffects` (proguard-rules.pro) does nothing without them.
+            // No `shrinkResources`: the notification icon is found by its name in capacitor.config.json, which it cannot see.
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        // The release's code as R8 leaves it, to try on a phone before there is a key (M9-10): Google's test ads, the
+        // machine's throwaway debug key, never for the store.
+        trial {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
         }
     }
 }
