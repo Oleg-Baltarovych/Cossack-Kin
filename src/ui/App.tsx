@@ -12,7 +12,7 @@ import {
   type Dispatch,
 } from 'react';
 import { RAID_UI_PRELOAD, SHEET } from '../content/juice.ts';
-import { firstBuyTarget } from '../core/selectors.ts';
+import { firstBuyTarget, inOnboarding } from '../core/selectors.ts';
 import type { GameState } from '../core/state.ts';
 import { startAutosave } from '../platform/autosave.ts';
 import { webHaptics } from '../platform/haptics.ts';
@@ -38,7 +38,7 @@ import { WorldError } from './components/WorldError.tsx';
 import type { LandViewProps } from './components/LandView.tsx';
 import { debugModules } from './debug/loader.ts';
 import { loadLandStrings } from '../i18n/lands.ts';
-import { AdsContext, GuestSlot } from './adsHost.ts';
+import { AdsContext, GuestSlot, HintSlot } from './adsHost.ts';
 import { installAudio } from './audioHost.ts';
 import { loadSavedLang, type Game } from './game.ts';
 import type { Notifier } from './notifier.ts';
@@ -381,6 +381,8 @@ export function GameUi({
   // The first purchase, once a session: a beat the same tick fired may still be on its way to its window (its queue
   // and the state render apart), so the lead waits one sheet snap and is dropped if a window opened meanwhile.
   const firstBuy = useGame(selectFirstBuy);
+  // The arrow over the first steps (M9-06), under every window.
+  const onboarding = useGame(inOnboarding);
   const guided = useRef(false);
   useEffect(() => {
     if (guided.current || windowOpen || !firstBuy) return undefined;
@@ -425,6 +427,7 @@ export function GameUi({
             </PageWindowContext>
           </SourcesContext>
         </div>
+        {onboarding && !windowOpen && !view && <HintSlot />}
         <div ref={setPageHost} className={styles.pageWindows} />
         {!view && <TierBanner />}
         {/* A window that opens on its own (a return, a beat) ends the view (`ended`): the player is wanted home. */}

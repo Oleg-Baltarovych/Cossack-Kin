@@ -281,10 +281,10 @@ export function checkSaveChunks(files: readonly string[], sizeOf: (path: string)
 
 /**
  * The lazy chunks a fresh game fetches by itself, without a tap (`index.html` lists only the start scripts): the world,
- * its guests (M6-15), the HUD's fitting, the raid UI preloaded once the world is up (`preloadRaidUi`), the
+ * its guests (M6-15), the onboarding arrow (M9-06), the HUD's fitting, the raid UI preloaded once the world is up (`preloadRaidUi`), the
  * notifier (native and debug builds). Another chunk fetched so goes in here: startup.spec fails on one that is not.
  */
-export const BOOT_CHUNKS = ['render', 'Guests', 'hudFit', 'Raids', 'RaidChest', 'notifier'] as const;
+export const BOOT_CHUNKS = ['render', 'Guests', 'Hints', 'hudFit', 'Raids', 'RaidChest', 'notifier'] as const;
 
 /** The chunks a built script imports statically (`import … from`, `export … from`, bare), dist-relative. */
 export function staticImports(code: string): string[] {

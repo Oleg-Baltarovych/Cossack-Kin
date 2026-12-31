@@ -33,7 +33,8 @@ import { PLOT_VARIANTS, VARIANT_SALT, type VariantPlot } from '../content/varian
 import { effectPercent } from './percent.ts';
 import { pickStable } from './rng.ts';
 import { AGENT_BUDGET, CART_PERIOD, VILLAGER_GROWTH } from '../content/agents.ts';
-import type { QuestGoal } from '../content/quests.ts';
+import { ONBOARDING } from '../content/hints.ts';
+import { QUEST_CHAIN, type QuestGoal } from '../content/quests.ts';
 import type { Reward } from '../content/rewards.ts';
 import { STORY_BEATS, storyKeys, type PortraitId, type StoryBeatId } from '../content/story.ts';
 import {
@@ -549,4 +550,12 @@ export function firstBuyTarget(state: GameState): QuestTarget | null {
   if (state.stats.purchases > 0 || dueBeats(state, state.story.seen).length > 0) return null;
   const target = questTarget(state, 'chain');
   return target.kind === 'none' ? null : target;
+}
+
+const LAST_HINT = QUEST_CHAIN.findIndex((q) => q.id === ONBOARDING.steps.at(-1));
+
+/** The chain stands at or before the last step an arrow leads to (M9-06): the start's gate for the lazy hints. */
+export function inOnboarding(state: GameState): boolean {
+  const { chain } = state.quests;
+  return chain.kind === 'listed' && chain.index <= LAST_HINT;
 }

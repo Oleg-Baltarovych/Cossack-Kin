@@ -1,0 +1,85 @@
+/* The onboarding arrow (M9-06): over the sheet and the world, never in the way — every tap goes through it. */
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* A few nudges, then it rests: nothing on the page moves for ever. Its box starts at the target's point (Hints.tsx writes `left`/`top`); it stands wholly above it. */
+.hint {
+  position: absolute;
+  visibility: hidden;
+  width: 0;
+  animation: nudge 400ms steps(4, end) 6 alternate;
+}
+
+.hint[data-on] {
+  visibility: visible;
+}
+
+.words {
+  position: absolute;
+  bottom: calc(19 * var(--px));
+  left: var(--shift, 0);
+  isolation: isolate;
+  padding: calc(5 * var(--px)) calc(8 * var(--px));
+  transform: translateX(-50%);
+  color: var(--ui-title);
+  font-size: var(--font-s);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* A stepped pixel arrow: the dark rim, and the gold inside it. */
+.arrow,
+.arrow::after {
+  position: absolute;
+  clip-path: polygon(
+    30% 0,
+    70% 0,
+    70% 42%,
+    100% 42%,
+    100% 58%,
+    85% 58%,
+    85% 72%,
+    70% 72%,
+    70% 86%,
+    58% 86%,
+    58% 100%,
+    42% 100%,
+    42% 86%,
+    30% 86%,
+    30% 72%,
+    15% 72%,
+    15% 58%,
+    0 58%,
+    0 42%,
+    30% 42%
+  );
+}
+
+.arrow {
+  bottom: 0;
+  left: calc(-10 * var(--px));
+  width: calc(20 * var(--px));
+  height: calc(20 * var(--px));
+  background: var(--c-ink-0);
+}
+
+.arrow::after {
+  content: '';
+  inset: calc(2 * var(--px));
+  background: var(--c-gold-4);
+}
+
+@keyframes nudge {
+  to {
+    margin-top: calc(-4 * var(--px));
+  }
+}
+
+:global([data-motion='reduced']) .hint {
+  animation: none;
+}

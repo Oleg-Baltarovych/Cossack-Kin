@@ -46,3 +46,8 @@ export const AdSlot = (props: AdPlacesProps): ReactElement =>
 /** The world's guests, or a row's «Товар дня». */
 export const GuestSlot = (props: GuestPlacesProps): ReactElement =>
   createElement(PlaceSlot<GuestPlacesProps>, { of: GUEST_PLACES, props });
+
+/** The onboarding arrow (M9-06): mounted only while the chain stands at its first steps. */
+const HINTS = retryable<object>(() => import('./components/Hints.tsx').then((m) => ({ default: m.Hints })));
+const NONE = {};
+export const HintSlot = (): ReactElement => createElement(PlaceSlot<object>, { of: HINTS, props: NONE });
