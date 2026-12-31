@@ -1,7 +1,7 @@
 // Page lifecycle (SPEC §3.8, rules/platform.md «pause → save; resume → applyOffline → return window»; plan M1-18).
 // A hidden page is away: browsers only throttle background timers, so the loop is stopped on `visibilitychange`
 // hidden and on `pagehide`, and the first tick back counts the gap through `applyOffline` — the return window then
-// shows the report. `onPause` is where the save goes (M1-13). Capacitor pause/resume map onto the same calls in M9.
+// shows the report. `onPause` is where the save goes (M1-13). In the Android app the WebView fires the same events as the activity stops and starts.
 import type { GameStore } from '../core/store.ts';
 import { hapticOf, type Haptics } from './haptics.ts';
 import { createLoop, type LoopOptions } from './loop.ts';

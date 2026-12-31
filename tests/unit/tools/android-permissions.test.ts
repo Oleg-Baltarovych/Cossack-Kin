@@ -1,4 +1,5 @@
-// The notification permissions of the Android app (ADR 027, M6-12): the plugin's own manifest brings POST_NOTIFICATIONS
+// The permissions of the Android app. Vibration (M9-04): the WebView's `navigator.vibrate` is silent without VIBRATE,
+// and no plugin asks for it. Notifications (ADR 027, M6-12): the plugin's own manifest brings POST_NOTIFICATIONS
 // and declares an exact-alarm permission, which Play keeps for clocks and calendars — ours takes it out of the merged
 // manifest. Read from both sources (no Gradle here), so a plugin upgrade that declares another one fails this test.
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ const permissions = (path: string): readonly (readonly [name: string, removed: b
   );
 };
 
-describe('notification permissions', () => {
+describe('Android permissions', () => {
   const plugin = permissions('node_modules/@capacitor/local-notifications/android/src/main/AndroidManifest.xml');
   const app = permissions('android/app/src/main/AndroidManifest.xml');
   const removed = app.filter(([, gone]) => gone).map(([name]) => name);
@@ -23,6 +24,10 @@ describe('notification permissions', () => {
     expect(merged).toContain('POST_NOTIFICATIONS');
     expect(merged).toContain('RECEIVE_BOOT_COMPLETED');
     expect(merged.filter((n) => n.includes('EXACT_ALARM'))).toEqual([]);
+  });
+
+  it('the app asks for vibration itself', () => {
+    expect(merged).toContain('VIBRATE');
   });
 
   it('both exact-alarm permissions are taken out, whoever declares them', () => {

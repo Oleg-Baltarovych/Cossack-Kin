@@ -229,7 +229,7 @@ describe('settings page: export, import, reset (UI-12)', () => {
     });
   });
 
-  it('«Зберегти файлом» downloads a .txt through a blob link', () => {
+  it('«Зберегти файлом» downloads a .txt through a blob link', async () => {
     const blobs: Blob[] = [];
     vi.stubGlobal('URL', {
       ...URL,
@@ -245,7 +245,9 @@ describe('settings page: export, import, reset (UI-12)', () => {
     expect(clicks).toEqual(['cossack-kin-save.txt']);
     expect(blobs[0]?.type).toBe('text/plain');
     // It cannot know the file landed: it says it was handed over and where to look.
-    expect(status('Збереження')).toBe('Файл cossack-kin-save.txt віддано на завантаження — перевірте завантаження.');
+    await waitFor(() => {
+      expect(status('Збереження')).toBe('Файл cossack-kin-save.txt віддано на завантаження — перевірте завантаження.');
+    });
     click.mockRestore();
   });
 
@@ -404,7 +406,9 @@ describe('settings page: export, import, reset (UI-12)', () => {
       ).toEqual(['Копія за 2026-06-01', 'Зберегти файлом']);
       fireEvent.click(within(block).getByRole('button', { name: 'Зберегти файлом' }));
       expect(atob((await blobs[0]?.text()) ?? '')).toBe(kept);
-      expect(within(block).getByRole('status').textContent).toContain('cossack-kin-save-refused.txt');
+      await waitFor(() => {
+        expect(within(block).getByRole('status').textContent).toContain('cossack-kin-save-refused.txt');
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Скинути прогрес' }));
       fireEvent.click(screen.getByRole('button', { name: 'Далі до скидання' }));
       fireEvent.click(screen.getByRole('button', { name: 'Так, скинути прогрес' }));

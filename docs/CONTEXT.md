@@ -32,7 +32,7 @@ src/
              lazy chunks: Raids + RaidChest (`raidChunks.ts`, preloaded), RaidMap, Culture/CultureTree, Sources, MoreMenu + pages,
              Kray + KrayLegacy, Nets, LandView (`landView.ts`); Surface, thumbs, frames.ts + FrameArt (рушник), icons/atlasSource, prefs, backStack, motion,
              pageWindow, alerts.ts (`AlertSource`s: raids, nets, calendar, storage), notifier.ts (lazy planner), resettleRows.ts (lazy), debug/{gameDebug,loader}
-  platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab, nativeStore (native, ADR 034),
+  platform/  loop (10 Hz), lifecycle (driveGame), storage, saves, prefs (`ck.prefs`, ADR 016), autosave (`IMPORTANT`), singleTab, native{Shell,Store,Back,Share},
              chunkReload, notifications (planned on leaving; native `notifyAdapter`), haptics (`byPlayer` only), analytics (mock, lazy,
              debug only), back, transfer + refusedSave (lazy), ads (`AdsService`, `MockAds`, runtime web/native pick),
              admob + admobNative (lazy, native only: UMP → init → load, offer watcher), store (lazy: `StoreService`,

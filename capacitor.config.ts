@@ -14,6 +14,8 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    // «Назад» is Android's until the game has something open (src/platform/nativeBack.ts, M9-04).
+    App: { disableBackButtonHandler: true },
     // The mill's white shape (res/drawable-*, `pnpm icon`), coloured crimson 3 in the shade (M9-02).
     LocalNotifications: { smallIcon: 'ic_stat_mill', iconColor: '#b8203f' },
   },

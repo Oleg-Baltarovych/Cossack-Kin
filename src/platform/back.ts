@@ -2,8 +2,7 @@
 // close the game's topmost window (ui/backStack.ts decides what that is). The web build has no back event, only
 // history: while something is open, one guard entry (the same URL, marked as ours) sits on top, and its `popstate`
 // is the back press. With nothing open there is no guard and the browser behaves as usual — the game never traps
-// the player on the page. Capacitor's `backButton` comes in M9: there `guard(on)` adds/removes the listener, so with
-// nothing open Android's default (to the background) applies (SPEC §9.4); M9 replaces `appBackButton`'s factory.
+// the player on the page. On the phone main.tsx puts Android's own button here instead (nativeBack.ts, M9-04).
 //
 // Traps: `history.back()` (dropping the guard when the last window closed by its own button) moves later and fires a
 // `popstate` that is ours, not the player's; a window may open before it arrives. A reload (or a restored session)
@@ -158,6 +157,11 @@ export function webBack(
 }
 
 let app: BackButton | null = null;
+
+/** The phone's own button instead of the browser's (main.tsx, before anything asks for it). */
+export function useBackButton(button: BackButton): void {
+  app = button;
+}
 
 /** The page's back button (one per document: one popstate listener, one guard). */
 export function appBackButton(): BackButton {

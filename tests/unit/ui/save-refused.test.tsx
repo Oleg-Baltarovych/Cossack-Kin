@@ -57,7 +57,9 @@ describe('SaveRefused', () => {
     expect(names).toEqual(['cossack-kin-save-refused-2027-01-15.txt']);
     const text = await blobs[0]?.text();
     expect(importSave(text ?? '', MIGRATIONS)).toEqual({ ok: false, reason: 'invalid', seq: 7 });
-    expect(status()).toBe('Копію збережено файлом.');
+    await waitFor(() => {
+      expect(status()).toBe('Копію збережено файлом.');
+    });
   });
 
   it('«Спробувати ще» reloads', () => {

@@ -1,6 +1,6 @@
 // «Збереження» and «Скинути прогрес» on the settings page (UI-12; SPEC §9.5, Q3/Q12/Q13). Everything goes through
 // `platform/transfer.ts` (this chunk only): export = the base64 envelope, «Копіювати» (Clipboard API) first, «Зберегти
-// файлом» as a `.txt` through an `<a download>` blob (no file-system API, nothing the strict CSP blocks); import = a
+// файлом» as a `.txt` through `ui/download.ts` (the browser's download, the phone's share sheet); import = a
 // pasted text or an opened file → the decode check → one confirmation window with the summary (land, ducats, when it
 // was played; a save «from the future» is flagged — it freezes income until then) → the import. Reset = window 1 (the
 // warning and «export first») → window 2 naming the action, no timer. A refusal is its reason as text and changes
@@ -26,7 +26,7 @@ import {
 } from '../../platform/transfer.ts';
 import { useGameHandle } from '../hooks/useGame.ts';
 import { useText } from '../hooks/useText.ts';
-import { downloadText } from '../download.ts';
+import { saveTextFile, type FileResult } from '../download.ts';
 import { useTransferHost } from '../transferHost.ts';
 import { ConfirmWindow } from './ConfirmWindow.tsx';
 import styles from './SettingsPage.module.css';
@@ -51,6 +51,13 @@ type Step =
   | { readonly kind: 'reset2' };
 
 const refusalLine = (reason: TransferRefusal | 'storage'): Line => ({ key: `ui.settings.refused.${reason}` });
+
+/** What «Зберегти файлом» says; a closed share sheet needs no words. */
+function fileLine(result: FileResult, name: string): Line {
+  if (result === 'cancelled') return null;
+  if (result === 'failed') return { key: 'ui.settings.fileFailed' };
+  return { key: result === 'shared' ? 'ui.settings.fileShared' : 'ui.settings.fileSaved', params: { name } };
+}
 
 /** The browser's clipboard, if it lets the page write (a permission, an insecure page or an old WebView may not). */
 async function copyText(text: string): Promise<boolean> {
@@ -94,10 +101,9 @@ function ExportButtons({
         type="button"
         className={styles.action}
         onClick={() => {
-          const ok = downloadText(exportText(read()), FILE_NAME);
-          onLine(
-            ok ? { key: 'ui.settings.fileSaved', params: { name: FILE_NAME } } : { key: 'ui.settings.fileFailed' },
-          );
+          void saveTextFile(exportText(read()), FILE_NAME).then((r) => {
+            onLine(fileLine(r, FILE_NAME));
+          });
         }}
       >
         {t('ui.settings.file')}
@@ -132,8 +138,9 @@ function KeptSaves({ texts }: { texts: readonly string[] }) {
               className={styles.action}
               onClick={() => {
                 const name = refusedFileName(text);
-                const ok = downloadText(exportRaw(text), name);
-                setLine(ok ? { key: 'ui.settings.fileSaved', params: { name } } : { key: 'ui.settings.fileFailed' });
+                void saveTextFile(exportRaw(text), name).then((r) => {
+                  setLine(fileLine(r, name));
+                });
               }}
             >
               {day === null ? t('ui.settings.setAside.export') : t('ui.settings.setAside.exportAt', { date: day })}
