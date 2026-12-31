@@ -92,6 +92,19 @@ export function windBreakpoints(seed: number, from: number, to: number, village:
   return boundaries(seed, from, to, village, (a, b) => a !== b);
 }
 
+/** Draws `quietSeed` makes at most, whatever `draw` gives: two seeds in five have a storm that early, 32 in a row never. */
+const SEED_DRAWS = 32;
+/** A new game's seed: the first `draw` whose wind brings no storm for `quietStartSec` from `now` (M9-11). */
+export function quietSeed(draw: () => number, now: number, village: WindLand = KHORTYTSIA): number {
+  const until = now + village.mechanic.quietStartSec * 1000;
+  let seed = draw();
+  for (let i = 1; i < SEED_DRAWS; i++) {
+    if (windAt(seed, now, village) !== 'storm' && stormStarts(seed, now, until, village).length === 0) break;
+    seed = draw();
+  }
+  return seed;
+}
+
 /** Every time in (from, to] a storm begins (a storm slot after a non-storm slot), in order. */
 export function stormStarts(seed: number, from: number, to: number, village: WindLand = KHORTYTSIA): number[] {
   return boundaries(seed, from, to, village, (a, b) => b === 'storm' && a !== 'storm');

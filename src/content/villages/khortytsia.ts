@@ -37,6 +37,8 @@ export interface WindMechanic {
   /** The building the wind of the moment multiplies (`collectModifiers`; the breakdown names it, M4-07). */
   readonly building: KhortytsiaBuildingId;
   readonly slotSec: number;
+  /** No storm this long from the start of a new game (`quietSeed`). */
+  readonly quietStartSec: number;
   readonly levels: readonly WindLook[];
 }
 
@@ -133,6 +135,9 @@ export const KHORTYTSIA: LandDef<'khortytsia'> = {
     kind: 'wind',
     building: 'windmill',
     slotSec: 600,
+    // A new game has no storm for its first session and a while after (M9-11): ×3 in the first minutes bought levels faster
+    // than one could read them, and the first storm is news of sessions 2–6 (`PACING`).
+    quietStartSec: 1200,
     // Weights: гіпотеза (a storm roughly every hour and a half on average).
     levels: [
       { id: 'calm', weight: 0.3, windmillMult: 0.5, nameKey: 'wind.calm' },

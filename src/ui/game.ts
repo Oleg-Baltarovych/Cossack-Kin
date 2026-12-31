@@ -4,6 +4,7 @@
 import type { PlotVariants, VisualTiers } from '../core/selectors.ts';
 import { createInitialState, type GameState, type Lang } from '../core/state.ts';
 import { createStore, type GameStore } from '../core/store.ts';
+import { quietSeed } from '../core/systems/village-mechanics/wind.ts';
 import { appAds, isNative, nativeBridge, playRights, type AdsMode, type AdsService } from '../platform/ads.ts';
 import { newSeed } from '../platform/loop.ts';
 import type { NotifyMode } from '../platform/notifications.ts';
@@ -133,7 +134,10 @@ async function loadGame(): Promise<Game | RefusedBoot | null> {
     }
   }
   const now = Date.now;
-  const boot = await bootGame(webStorage(), () => createInitialState({ seed: newSeed(), now: now() }));
+  const boot = await bootGame(webStorage(), () => {
+    const at = now();
+    return createInitialState({ seed: quietSeed(newSeed, at), now: at });
+  });
   if (boot === null || 'kind' in boot) return boot;
   const store = createStore(boot.state);
   return {

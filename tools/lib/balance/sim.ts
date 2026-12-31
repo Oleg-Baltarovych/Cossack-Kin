@@ -87,8 +87,9 @@ import {
   type Profile,
 } from './monetization-policy.ts';
 import { isNetsVillage, netsStepAt } from '../../../src/core/systems/village-mechanics/nets.ts';
-import { isWindLand, stormStarts } from '../../../src/core/systems/village-mechanics/wind.ts';
+import { isWindLand, quietSeed, stormStarts } from '../../../src/core/systems/village-mechanics/wind.ts';
 import { levelOf } from '../../../src/core/levels.ts';
+import { hash32 } from '../../../src/core/rng.ts';
 
 const MS = 1000;
 /** The income split is sampled once per this many seconds of a session. */
@@ -542,6 +543,12 @@ function nextAction(
   return null;
 }
 
+/** The seeds a player's device would draw one after another, the run's own first. */
+function drawsOf(seed: number): () => number {
+  let n = 0;
+  return () => (n++ === 0 ? seed : hash32(seed, n));
+}
+
 export function simulate(options: SimOptions): SimResult {
   const taps = options.taps ?? true;
   const epoch = options.initial
@@ -549,7 +556,7 @@ export function simulate(options: SimOptions): SimResult {
     : (options.epoch ?? DEFAULT_EPOCH);
   const starts = sessionStarts(epoch, options.days);
   const t0 = starts[0] ?? epoch;
-  let state = options.initial ?? createInitialState({ seed: options.seed, now: t0 });
+  let state = options.initial ?? createInitialState({ seed: quietSeed(drawsOf(options.seed), t0), now: t0 });
   const church = SICH_BUILDINGS.find((b) => b.id === 'church');
   const sec = (t: number): number => Math.round((t - t0) / MS);
   const delaySessions = options.resettleDelaySessions ?? 0;
