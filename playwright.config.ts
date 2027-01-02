@@ -6,6 +6,9 @@ import { defineConfig, type Project } from '@playwright/test';
 const PORT = 4317;
 const BASE_URL = `http://127.0.0.1:${String(PORT)}`;
 const TEST_OUT_DIR = 'dist-test';
+/** The store's own build, debug code out (release.spec.ts). */
+const PROD_PORT = 4318;
+const PROD_OUT_DIR = 'dist-prod';
 
 /** WebGL in headless Chromium: software ANGLE (SwiftShader). Never `--disable-gpu` (kills WebGL). */
 const WEBGL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
@@ -39,10 +42,19 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [phone(390, 844, 3), phone(360, 800, 3), phone(412, 915, 3.5)],
-  webServer: {
-    command: `node tools/build-sprites.ts && node tools/build-luts.ts && vite build --mode test --outDir ${TEST_OUT_DIR} --emptyOutDir && vite preview --outDir ${TEST_OUT_DIR} --host 127.0.0.1 --port ${String(PORT)} --strictPort`,
-    url: BASE_URL,
-    reuseExistingServer: !process.env['CI'],
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `node tools/build-sprites.ts && node tools/build-luts.ts && vite build --mode test --outDir ${TEST_OUT_DIR} --emptyOutDir && vite preview --outDir ${TEST_OUT_DIR} --host 127.0.0.1 --port ${String(PORT)} --strictPort`,
+      url: BASE_URL,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 120_000,
+    },
+    // After the first one: it needs the atlases that one writes.
+    {
+      command: `vite build --outDir ${PROD_OUT_DIR} --emptyOutDir && vite preview --outDir ${PROD_OUT_DIR} --host 127.0.0.1 --port ${String(PROD_PORT)} --strictPort`,
+      url: `http://127.0.0.1:${String(PROD_PORT)}`,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 120_000,
+    },
+  ],
 });

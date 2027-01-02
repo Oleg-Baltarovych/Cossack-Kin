@@ -83,6 +83,7 @@ export default defineConfig(
     ignores: [
       'dist/',
       'dist-test/',
+      'dist-prod/',
       'dist-demo/',
       'coverage/',
       'reports/',

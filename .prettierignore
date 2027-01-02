@@ -1,6 +1,7 @@
 # Generated / byte-exact (mirrors .claude/hooks/format.mjs)
 dist/
 dist-test/
+dist-prod/
 dist-demo/
 coverage/
 reports/
