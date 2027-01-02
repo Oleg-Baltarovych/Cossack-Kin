@@ -6,6 +6,7 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
 |---|---|
 | [data-safety.md](data-safety.md) | Data safety form answer by answer; App content declarations (ads, advertising ID); `allowBackup`, `maxAdContentRating` |
 | [iarc.md](iarc.md) | IARC questionnaire answers and an estimated rating |
+| [listing.md](listing.md) | Store texts uk + en; the pictures: `pnpm store --build` → `reports/store/` |
 | [privacy-policy.md](privacy-policy.md) | Public privacy policy text (publish at a stable URL) |
 
 ## Owner actions (Play Console / AdMob)
@@ -35,7 +36,7 @@ Drafts for M8-17 (plan `docs/plans/2026-12-10-m8-monetization.md`; SPEC §4, §1
   - while away: `adb shell pm list packages -U com.cossackkin.game` gives the uid (the appId is `appId` in `capacitor.config.ts` — read it, never change it); `adb shell dumpsys audio | grep -i "u/pid:<uid>"` shows no `state:started`;
   - calls with the game in the foreground: a heads-up incoming call declined, the same answered, a full-screen incoming call (screen locked). Record what the sound does in each. If it plays over a call, the owner decides in M7-14: accept it, or Q8 — `@capacitor/app` (`pause`/`resume` → the audio manager's `pause`/`resume`), a new dependency with its reason. The same fallback if `hidden` never arrives;
   - a rewarded ad (test unit): the sound fades before the ad, stays silent through the ad **and its end card**, and returns only after the close — rewarded, dismissed early, and failed (airplane mode).
-- [ ] **Store listing** — «Contains ads · In-app purchases» appears from the declarations; closed testing requirement for new personal accounts (SPEC §15) — check current terms.
+- [ ] **Store listing** — paste the texts and upload the pictures of `listing.md`; «Contains ads · In-app purchases» appears from the declarations; closed testing requirement for new personal accounts (SPEC §15) — check current terms.
 
 ## Owner decisions (TODO(owner)) — recommended defaults
 | # | Decision | Recommended default |

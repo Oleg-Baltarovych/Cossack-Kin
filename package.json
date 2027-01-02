@@ -16,6 +16,7 @@
     "sprites:cosmetics": "node tools/cosmetics-preview.ts",
     "audio:render": "node tools/audio-render.ts",
     "icon": "node tools/build-icon.ts",
+    "store": "node tools/build-store.ts",
     "luts": "node tools/build-luts.ts",
     "balance": "node tools/balance-sim.ts",
     "build": "pnpm sprites && pnpm luts && vite build",
